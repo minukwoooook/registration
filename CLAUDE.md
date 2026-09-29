@@ -52,6 +52,23 @@ The docs are written in Korean. Domain terms stay in English (Project, Revision,
 - **Auth adapter**: the only code that reads `X-User-Id`. It resolves the user's team through `V_HR_USER`; a team listed in the `ADMIN_TEAM` code group means ADMIN. Only ADMIN may call `/admin/*`.
 - **Clock**: backend code gets "today" only from the clock module, so DONE and D-N logic can be tested with a fixed date.
 
+## Development workflow: TDD
+
+All implementation is test-driven. For each behavior:
+
+1. **Red**: write one failing test for the next behavior, run it, and confirm it fails for the expected reason.
+2. **Green**: write the minimum production code that makes it pass.
+3. **Refactor**: clean up while all tests stay green.
+
+Never write production code ahead of its test. Fixing a bug starts with a test that reproduces it. Pick the test layer from the testing strategy in `docs/implementation-plan.md`: `backend/tests/unit` for pure logic, `backend/tests/db` for repositories, services, and APIs, Vitest for the frontend, and `e2e/` for stage scenarios.
+
+**Code files are edited only with Edit or Write.** Never create or change `.py/.ts/.tsx/.js/.jsx` files through Bash (`cat >`, `sed -i`, `tee`, heredocs, scripts). The `scripts/tdd-guard.sh` PreToolUse hook (`.claude/settings.json`) only sees Edit and Write. It blocks a production code file until a matching test exists:
+
+- `backend/app/**/x.py` needs `backend/tests/**/test_x*.py`, or a test that imports the module.
+- `frontend/src/**/Foo.tsx` needs `Foo.test.tsx` or `Foo.spec.tsx`.
+
+Test files, config, type, style, and framework skeleton files, as well as SQL, are exempt. When the guard blocks an edit, write the test first. Do not look for a way around the guard, and do not edit `scripts/tdd-guard.sh`. If an exemption seems wrong, ask the user.
+
 ## Planned commands and layout (from implementation-plan.md, not yet created)
 
 - `make up` / `make down`: docker compose with the services `oracle`, `db-init`, `backend`, `frontend`
