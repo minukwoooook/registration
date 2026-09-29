@@ -6,7 +6,7 @@
 flowchart LR
     Portal["기존 사내 포털<br/>(SSO 로그인)"] -- iframe + 사용자 ID --> FE["Frontend<br/>React (TypeScript)"]
     FE -- REST --> BE["Backend<br/>FastAPI (신규 서비스)"]
-    BE -- python-oracledb<br/>동기 풀 --> DB[("Oracle 12c<br/>부서 DB (서비스 계정)")]
+    BE -- python-oracledb<br/>동기 풀 --> DB[("Oracle 19c<br/>부서 DB (서비스 계정)")]
     Airflow -- "POST /internal/jobs/*" --> BE
     BE -- INSERT --> Mail[("메일 발송 테이블")]
     DB -. 읽기 전용 View .- ERP[("전사 Project / Milestone")]
@@ -68,3 +68,31 @@ flowchart LR
 - 외부 테이블은 모두 `V_` 접두어의 읽기 전용 View 뒤에 둔다. 실제 이름이 확정되면 View만 다시 정의한다.
 - 전사 DB와 연결된 테이블에는 쓰지 않는다. [ADR-0003](adr/0003-snapshot-erp-project.md)
 - 메일의 링크는 포털 URL에 우리 경로를 파라미터로 붙인 형태다. 포털이 이 경로를 iframe의 src로 전달해야 한다. (미결)
+
+## 개발·검증 환경
+
+이 환경에서 개발하고 동작을 확인한 뒤 회사 환경으로 옮긴다. 로컬 환경은 docker compose 하나로 전체를 띄운다. [ADR-0019](adr/0019-local-container-env-21c-xe.md)
+
+| 서비스 | 구성 | 비고 |
+|---|---|---|
+| `oracle` | `gvenzl/oracle-xe:21` (PDB `XEPDB1`), 볼륨으로 데이터 유지 | 운영은 19c다. 19c에 없는 기능은 쓰지 않는다. |
+| `db-init` | 마이그레이션(`db/migrations`) 적용 후, 개발용 stub(`db/dev`)과 seed 적용 | stub은 외부 테이블(`V_ERP_*`, `V_HR_USER`, `PRODUCT_TYPE`, 메일 발송 테이블)을 흉내 낸다. |
+| `backend` | FastAPI (uvicorn) | 접속 정보, 내부 API 토큰은 환경 변수로 받는다. |
+| `frontend` | Vite 개발 서버, 또는 빌드 결과를 정적 서빙 | 포털이 없으므로 사용자 ID를 고르는 개발용 셸 페이지가 iframe으로 앱을 띄운다. |
+
+- **19c 호환 규칙**: JSON 데이터 타입, SQL 매크로, Blockchain 테이블처럼 20c 이후에 나온 기능은 쓰지 않는다. 식별자는 30자 이내로 짓는다([erd.md](erd.md)).
+- Airflow는 로컬에 띄우지 않는다. 대신 `/internal/jobs/*`를 직접 호출하는 스크립트로 배치를 검증한다.
+
+### 회사 환경으로 이관
+
+코드와 마이그레이션 SQL은 그대로 쓰고, 아래 항목만 바꾼다.
+
+| 항목 | 로컬 | 회사 |
+|---|---|---|
+| DB 접속 (DSN, 계정) | 컨테이너 XE | 부서 19c DB 서비스 계정 (환경 변수) |
+| 외부 테이블 | `db/dev`의 stub 테이블과 `V_` View | 실제 전사·인사 테이블을 가리키도록 `V_` View만 다시 정의 |
+| 메일 | stub 테이블에 INSERT만 함 | 실제 메일 발송 테이블 |
+| 사용자 ID | 개발용 셸 페이지에서 선택 | 포털 iframe (auth adapter) |
+| 배치 | 스크립트로 내부 API 호출 | Airflow DAG |
+
+- 이관할 때는 `db/dev`를 적용하지 않는다. 마이그레이션 적용 후 스모크 테스트로 확인한다.
