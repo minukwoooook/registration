@@ -1,0 +1,70 @@
+# Architecture
+
+## 구성
+
+```mermaid
+flowchart LR
+    Portal["기존 사내 포털<br/>(SSO 로그인)"] -- iframe + 사용자 ID --> FE["Frontend<br/>React (TypeScript)"]
+    FE -- REST --> BE["Backend<br/>FastAPI (신규 서비스)"]
+    BE -- python-oracledb<br/>동기 풀 --> DB[("Oracle 12c<br/>부서 DB (서비스 계정)")]
+    Airflow -- "POST /internal/jobs/*" --> BE
+    BE -- INSERT --> Mail[("메일 발송 테이블")]
+    DB -. 읽기 전용 View .- ERP[("전사 Project / Milestone")]
+    DB -. 읽기 전용 View .- HR[("인사 테이블")]
+    Owners["각 System"] -- "SELECT V_REG_*" --> DB
+```
+
+| 구성요소 | 선택 | 근거 |
+|---|---|---|
+| Frontend | React + TypeScript, 포털 안에 iframe으로 삽입 | [ADR-0002](adr/0002-iframe-and-separate-backend.md) |
+| Backend | FastAPI 신규 서비스, 동기 `def` 엔드포인트 | [ADR-0002](adr/0002-iframe-and-separate-backend.md) |
+| DB 접근 | python-oracledb(thin) + 직접 작성한 SQL Repository, ORM 미사용 | [ADR-0001](adr/0001-python-oracledb-without-orm.md) |
+| 스키마 변경 | 번호 SQL 파일(`V001__init.sql` …)을 수동으로 적용하고 `SCHEMA_VERSION`에 기록 | |
+| 배치 | Airflow DAG가 Backend 내부 API를 호출 | [ADR-0004](adr/0004-airflow-calls-backend.md) |
+| 메일 | 메일 발송 테이블에 INSERT (발송은 기존 인프라가 담당) | |
+
+## Frontend
+
+| 항목 | 선택 | 비고 |
+|---|---|---|
+| UI 라이브러리 | Ant Design (잠정) | 사내 디자인 가이드 md를 확인한 뒤 톤과 컴포넌트를 조정 |
+| 서버 상태 | TanStack Query | |
+| 라우팅 | React Router | 화면과 라우트는 [screens.md](screens.md) |
+| 폼 | react-hook-form | `INPUT_TYPE_ATTR_DEF` 기반 동적 폼 |
+| 의존 그래프 | React Flow + dagre | 선행 → 후행을 왼쪽에서 오른쪽으로 자동 배치 |
+
+- **iframe 가정**: 포털의 iframe은 고정 높이이고, 앱 안에서 스크롤한다. 라우트가 바뀔 때마다 `postMessage`로 현재 경로를 부모 창에 알린다. 포털이 이를 반영할지는 미결이다.
+- 목록 화면의 필터, 정렬, 스크롤 상태는 URL 쿼리에 보관한다. 브라우저 뒤로 가기에 의존하지 않고, 화면 안의 [← 목록] 링크로 복원한다.
+
+## Backend 모듈
+
+| 모듈 | 책임 |
+|---|---|
+| **auth adapter** | `X-User-Id` 헤더에서 사용자 ID를 꺼내 `V_HR_USER`로 팀을 조회하고, 팀이 `ADMIN_TEAM` 코드에 있으면 ADMIN으로 판별한다. `/admin/*`은 ADMIN만 호출할 수 있다. ID 전달 방식이 확정되면 이 모듈만 바꾼다. |
+| **screen queries** | 화면 단위 조회 API의 조합과 계산(추천, 칸 우선순위, 표시명). [ADR-0018](adr/0018-screen-level-read-apis.md) |
+| **repositories** | 테이블 단위 SQL. 결과는 Pydantic 모델로 변환한다. |
+| **query executor** | ADMIN Query를 실행하는 유일한 경로. SELECT/WITH만 허용하고, 바인드 변수는 화이트리스트 방식, 타임아웃 5초, 최대 1000행으로 제한한다. [ADR-0005](adr/0005-admin-query-execution-policy.md) |
+| **status engine** | `compute_status(reg)` 한 곳에서 상태와 누락 수를 계산하고, 바뀌면 저장과 이력 기록을 함께 한다. [ADR-0009](adr/0009-stored-status-single-engine.md) |
+| **link sync** | 선행 값이 바뀌면 후행 Registration의 Link 값을 갱신하고(연쇄 전파), 비어 있는 Prefill 칸을 채우고, 상태를 다시 계산한다. 호출 경로는 spec의 '동기화 시점'이며, 원래 작업과 같은 트랜잭션에서 실행한다. [ADR-0010](adr/0010-materialize-link-values.md) |
+| **default resolver** | 값 칸이 생길 때 기본값(고정 값 또는 쿼리)을 채운다. 참조 `:in_*`가 비어 채우지 못한 칸은, 저장 시 참조 값이 채워지고 칸이 비어 있으면 채운다. |
+| **action plugins** | Checkbox Action. SQL Action은 query executor를 거치고, 외부 API(Jira 등)는 코드 플러그인으로 처리한다. [ADR-0014](adr/0014-checkbox-actions-sql-and-plugins.md) |
+| **versioning** | System Version의 Draft 생성, 발행, 일괄 적용(미리보기 포함). [ADR-0008](adr/0008-input-definition-versioning.md) |
+| **jobs** | `/internal/jobs/*`: 상태 일일 재계산, Milestone 알람, Health Check, 이력 정리 |
+| **job runner** | 화면에서 요청한 장시간 작업(전체 Health Check)을 백그라운드로 실행하고 `GET /jobs/{id}`로 진행률을 제공한다. |
+
+## 배치 작업 (Airflow → Backend)
+
+| 작업 | 주기 | 내용 |
+|---|---|---|
+| `recompute-status` | 매일 00:10 (KST) | 모든 Registration의 상태를 다시 계산한다. 날짜가 지나 DONE이 된 건, MTO 변경, 전사 데이터 변경을 반영한다. |
+| `milestone-alarm` | 매일 08:00 (KST) | Alarm Rule과 전사 Milestone을 대조해 대상에게 메일을 INSERT한다. `NOTI_LOG`로 중복을 막는다. |
+| `health-check` | 매시간 | IN_PROGRESS이면서 Health Check 쿼리가 있는 System의 Registration을 체크한다. |
+| `purge-history` | 매일 | 90일이 지난 `HEALTH_HIST`를 삭제한다. |
+
+내부 API는 Airflow만 호출할 수 있도록 공유 토큰으로 보호한다.
+
+## 연동 가정
+
+- 외부 테이블은 모두 `V_` 접두어의 읽기 전용 View 뒤에 둔다. 실제 이름이 확정되면 View만 다시 정의한다.
+- 전사 DB와 연결된 테이블에는 쓰지 않는다. [ADR-0003](adr/0003-snapshot-erp-project.md)
+- 메일의 링크는 포털 URL에 우리 경로를 파라미터로 붙인 형태다. 포털이 이 경로를 iframe의 src로 전달해야 한다. (미결)

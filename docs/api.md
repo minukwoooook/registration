@@ -1,0 +1,248 @@
+# API
+
+기능 규칙은 [spec.md](spec.md), 화면은 [screens.md](screens.md)를 따른다.
+
+## 규약
+
+| 항목 | 규칙 |
+|---|---|
+| 기본 경로 | `/api/v1` |
+| 형식 | JSON. 필드 이름은 **camelCase**(Pydantic alias로 변환). DB 컬럼 이름은 드러내지 않는다. 날짜는 `YYYY-MM-DD`, 시각은 ISO 8601. |
+| 사용자 | 모든 요청에 `X-User-Id` 헤더. Frontend는 포털이 iframe에 넘긴 ID를 메모리에 보관해 붙인다. Backend는 auth adapter에서만 읽는다. (가정, [ADR-0002](adr/0002-iframe-and-separate-backend.md)) |
+| 권한 | `/admin/*`은 ADMIN만 호출할 수 있다. 그 밖의 API는 로그인한 사용자 누구나 호출할 수 있다. |
+| 내부 API | `/internal/*`는 Airflow만 호출하며, 공유 토큰(`Authorization: Bearer …`)으로 보호한다. |
+| 조회와 쓰기 | **조회는 화면 단위**로, 상태·추천·우선순위를 계산한 결과를 돌려준다. **쓰기는 자원 단위**다. [ADR-0018](adr/0018-screen-level-read-apis.md) |
+| 페이지 나누기 | 목록은 전체를 반환한다. **이력만** 커서 방식(`?cursor=&limit=`, 응답 `nextCursor`)이다. |
+| 동시 편집 | 잠금 없음. 값 저장은 변경된 칸만 보내고, 같은 칸은 마지막 저장이 이긴다. [ADR-0017](adr/0017-changed-fields-last-write-wins.md) |
+
+### 오류 응답
+
+```json
+{ "code": "VALIDATION_FAILED",
+  "message": "입력값을 확인하세요",
+  "fields": [ { "inputKey": "jira_key", "item": null, "reason": "REGEX_MISMATCH" } ] }
+```
+
+| HTTP | 경우 | `code` 예 |
+|---|---|---|
+| 400 | 검증 실패(형식 오류, 옵션에 없는 값, Link Input 수정) | `VALIDATION_FAILED` |
+| 403 | ADMIN이 아닌 사용자가 `/admin/*` 호출 | `FORBIDDEN` |
+| 404 | 대상 없음 | `NOT_FOUND` |
+| 409 | 규칙 위반(등록 건이 있는 System의 Scope 변경·삭제, 순환 관계, PR→P 선행, 규칙을 어기게 되는 Scope 변경, Input 연결이 남은 선행 제거, 허용되지 않는 Input 연결(Checkbox, Item→공통, 타입 불일치), 읽기 전용 코드 수정) | `RULE_VIOLATION` |
+| 422 | ADMIN Query 규약 위반(SELECT 외 문장, 허용되지 않은 바인드 변수, P System의 `:revision`, 다중 값 Input이나 다른 Item Section을 가리키는 `:in_*`, Health Check의 `:user_id`, 결과 컬럼 누락, 타임아웃) | `QUERY_REJECTED` |
+
+필수 누락은 오류가 아니다. 저장이 성공하고, 응답에 다시 계산한 `status`와 `missingCount`가 담긴다.
+
+## 엔드포인트
+
+삭제 API(`DELETE`)에 `?dryRun=true`를 붙이면 지우지 않고 함께 지워질 건과 영향받는 후행 목록만 돌려준다. 화면은 이것으로 확인 대화상자를 그린다.
+
+### 공통
+| 메서드 · 경로 | 용도 |
+|---|---|
+| `GET /me` | 사용자 ID, 이름, 팀, ADMIN 여부(`isAdmin`) |
+| `GET /lookups` | Product Type, 코드, Sub Category 타입 등 기준 데이터 |
+
+### 화면 단위 조회
+| 메서드 · 경로 | 화면 |
+|---|---|
+| `GET /overview?view=project\|system&team=mine\|all&status=ongoing\|all&system=&q=` | S1 등록 현황 |
+| `GET /projects/{id}/hub` | S3 허브 |
+| `GET /projects/{id}/system-candidates?revisionId=` | S4 System 선택 |
+| `POST /registration-plans` | S4 등록 계획(누락된 선행 System을 순서대로) |
+| `GET /registrations/{id}/form` | S5 입력 |
+| `GET /registrations/{id}/history?cursor=` | S5 변경 이력(값 이력 + 이벤트 이력) |
+| `GET /systems/{id}/registrations?team=&status=&inputs=` | S12 등록 목록 |
+| `GET /systems/{id}/compare?regs=&base=` | S12 값 비교 |
+| `GET /health/heatmap?view=project\|revision&team=&status=&projectIds=&systemIds=` | S6 히트맵 |
+| `GET /health/{regId}/history?cursor=` | S6 체크 이력 |
+
+### Project · Revision
+| 메서드 · 경로 | 용도 |
+|---|---|
+| `GET /erp/projects?q=` · `GET /erp/projects/{code}` · `GET /erp/projects/{code}/revisions` | 전사 검색, 자동 채움, Revision 후보 |
+| `POST /projects` | 생성. P Default System을 자동 등록한다. |
+| `DELETE /projects/{id}` | 삭제. 남은 Registration이 모두 요청자가 삭제할 수 있는 건이면 함께 지우고, 아니면 409 |
+| `PATCH /projects/{id}` | 메타데이터, 상태(진행/종료) |
+| `POST /projects/{id}/resync` | 전사 값 재동기화(`fields` 선택) |
+| `PATCH /projects/{id}/code` | Project Code 변경(이력 기록). 다른 Project가 쓰는 코드면 409와 그 Project ID |
+| `PUT /projects/{id}/teams` · `PUT /projects/{id}/aliases` | 관련 팀, 팀별 과제명 |
+| `POST /projects/{id}/revisions` | Revision 추가. PR Default System을 자동 등록하고, 그 Project의 모든 P Registration 상태를 다시 계산한다(기본 종료일이 바뀔 수 있음). |
+| `DELETE /revisions/{rid}` | 삭제. 조건은 Project 삭제와 같다. P Registration 상태를 다시 계산한다. |
+| `PATCH /revisions/{rid}` | 이름 변경(이력 기록), MTO 수정. 해당 Revision의 PR Registration과 Project의 모든 P Registration 상태를 다시 계산한다. |
+
+### Registration
+| 메서드 · 경로 | 용도 |
+|---|---|
+| `POST /registrations` | 생성(`changes`로 초기 값 포함 가능). 기본값을 채우고 상태를 계산한다. |
+| `PATCH /registrations/{id}/values` | **변경된 칸만** 저장. 검증, Link 동기화, 상태 재계산 |
+| `PATCH /registrations/{id}` | 지원 기간(상태 재계산) |
+| `POST /registrations/{id}/deactivate` · `POST /registrations/{id}/reactivate` | 비활성, 해제. Link로 연결된 후행 Registration도 다시 계산한다. |
+| `DELETE /registrations/{id}` | 삭제. PM은 사용자 입력이 없는 건만, ADMIN은 언제나. Link로 연결된 후행을 다시 계산한다. |
+| `GET /registrations/{id}/copy-sources` · `POST /registrations/{id}/copy-preview` | 값 불러오기 대상, 미리보기(적용은 values PATCH, 출처 `COPY`) |
+
+### 실행 (ADMIN Query · Action)
+등록 건이 아직 없어도 호출할 수 있도록, 등록 건 ID 대신 **(System, 버전, Project, Revision)**을 받는다. 화면의 현재 값을 `formValues`로 보낸다. `formValues.common`은 공통 Section 값, `formValues.item`은 호출한 Input이 속한 Item의 값이다.
+
+| 메서드 · 경로 | 용도 |
+|---|---|
+| `POST /runtime/options` | Dropdown/Button 목록 |
+| `POST /runtime/action` | Checkbox 검증 |
+| `POST /runtime/subcat-candidates` | Block/Label 후보 목록 |
+
+### 시스템 현황
+| 메서드 · 경로 | 용도 |
+|---|---|
+| `POST /health/{regId}/run` | 한 건 즉시 체크(동기, 최대 5초) |
+| `POST /health/run-all` | 전체 체크(비동기). 202 + `jobId` |
+| `GET /jobs/{jobId}` | 진행률, 완료 여부 |
+
+### ADMIN
+| 메서드 · 경로 | 용도 |
+|---|---|
+| `GET /admin/systems` · `POST /admin/systems` | 목록, 생성 |
+| `GET /admin/systems/{id}` · `PATCH /admin/systems/{id}` · `DELETE /admin/systems/{id}` | 기본 정보(Scope 변경은 등록 건이 있으면 409, 삭제는 등록 건이 있거나 다른 System이 참조하면 409) |
+| `PUT /admin/systems/{id}/owners` · `PUT /admin/systems/{id}/health-query` | 담당자, 상태 체크 쿼리(바로 적용) |
+| `POST /admin/systems/{id}/draft` · `GET` · `PUT` · `DELETE` | Draft 생성(최신 발행 버전 복사), 조회, **전체 저장**(충돌 검사 없음, 마지막 저장 우선), 폐기(Draft에서 새로 만든 논리 Input·Section도 삭제) |
+| `POST /admin/systems/{id}/draft/publish` | 발행. 변경 요약을 반환한다. |
+| `PATCH /admin/versions/{vid}/display` | 라벨, 설명, 순서만 바로 수정. `vid`는 최신 발행 버전이어야 하며(아니면 409), Draft가 있으면 같이 반영한다. |
+| `GET /admin/systems/{id}/versions` | 버전 목록 |
+| `POST /admin/versions/{vid}/apply-preview` · `POST /admin/versions/{vid}/apply` | 일괄 적용 미리보기, 적용 |
+| `PUT /admin/systems/{id}/predecessors` · `GET /admin/systems/{id}/dependents` · `GET /admin/graph` | 선행 지정, 참조하는 후행, 전체 그래프 |
+| `PUT /admin/systems/{id}/default-ptypes` | 기본 적용 Product Type |
+| `GET /admin/product-types/{code}/defaults` · `PUT` | Product Type별 기본 구성 |
+| `POST /admin/product-types/{code}/apply-existing/preview` · `POST /admin/product-types/{code}/apply-existing` | 기존 진행 중 Project에 적용 |
+| `GET/POST/PATCH/DELETE /admin/systems/{id}/alarm-rules[/{ruleId}]` | 알람 규칙 |
+| `GET/POST/PATCH/DELETE /admin/queries[/{qid}]` | ADMIN Query 관리. 버전과 무관하게 공유되며, 수정은 참조하는 모든 버전에 즉시 반영된다. 조회 응답에 참조하는 System·버전 목록을 담는다. 참조 중이면 삭제는 409 |
+| `POST /admin/queries/test` | 쿼리 테스트(샘플 등록 건으로 바인딩, 규약 검증) |
+| `GET /admin/systems/{id}/pivot-sql?version=&section=&activeOnly=` | PIVOT SQL |
+| `GET/POST/PATCH/DELETE /admin/subcat-types` · `/admin/project-attr-defs` | 기준 정보 |
+| `GET /admin/codes` · `PUT /admin/codes/{group}` | 코드(`SYSTEM_YN='Y'` 그룹은 409) |
+| `GET /admin/aliases` · `PUT /admin/aliases` | 팀별 과제명 일괄 관리 |
+
+### 내부
+`POST /internal/jobs/{recompute-status|milestone-alarm|health-check|purge-history}`
+
+## 주요 요청 · 응답 예시
+
+### `GET /overview?view=project&team=mine`
+```json
+{ "alerts": [
+    { "kind": "DUE_SOON", "projectId": 1, "revisionId": 5, "systemId": 7,
+      "label": "A칩/EVT1 · Perf", "daysLeft": 14, "target": { "screen": "S4" } },
+    { "kind": "INCOMPLETE", "registrationId": 31, "label": "A칩 · BusCfg", "missingCount": 2, "daysLeft": 7, "target": { "screen": "S5" } } ],
+  "rows": [
+    { "projectId": 1, "code": "PRJ1", "displayName": "A칩", "productType": "SoC",
+      "revisionCount": 2, "latestMto": "2026-07-22",
+      "counts": { "registered": 9, "inProgress": 6, "incomplete": 2, "dueSoon": 1, "recommended": 2 } } ],
+  "systemColumn": null }
+```
+`system=` 필터가 있으면 각 행에 `systemColumn: { "cells": [ { "revisionName": "EVT0", "status": "IN_PROGRESS", "registrationId": 30 } ] }`가 붙는다. `displayName`은 조회자 팀의 Alias, 없으면 공통명이다. `DUE_SOON`은 알람이 도래한 미등록 건, `INCOMPLETE`는 입력 필요 건이며 알람이 도래했으면 `daysLeft`가 붙는다.
+
+### `GET /projects/{id}/hub`
+```json
+{ "project": { "id": 1, "code": "PRJ1", "name": "A-Chip", "displayName": "A칩", "productType": "SoC",
+               "plmCode": "PLM-0012", "boiCode": "B-77", "source": "ERP", "status": "ONGOING",
+               "erpDiff": [ { "field": "plmName", "ours": "A-Chip Platform", "erp": "A-Chip Platform v2" } ],
+               "teams": ["SOC_DEV", "VERIFY"], "aliases": [ { "teamCode": "VERIFY", "alias": "A칩" } ] },
+  "revisions": [ { "id": 5, "name": "EVT1", "mto": "2026-07-22",
+                   "milestones": [ { "code": "ML2", "date": "2026-05-15" } ] } ],
+  "commonSystems": [ { "systemId": 1, "name": "JIRA", "registrationId": 20, "status": "IN_PROGRESS" },
+                     { "systemId": 9, "name": "LibMgr", "registrationId": null, "recommend": ["DEFAULT_SYSTEM"] } ],
+  "revisionMatrix": [
+    { "systemId": 3, "name": "DVFS", "predecessors": ["JIRA"],
+      "cells": { "4": { "registrationId": 30, "status": "IN_PROGRESS" },
+                 "5": { "registrationId": 31, "status": "INCOMPLETE", "missingCount": 1 } } },
+    { "systemId": 7, "name": "Perf", "cells": { "5": { "registrationId": null, "recommend": ["ALARM_DUE"], "daysLeft": 14 } } } ],
+  "recommendedOnly": [ { "systemId": 11, "name": "PowerSim", "recommend": ["SUCCESSOR_OF_REGISTERED"] } ] }
+```
+
+### `GET /registrations/{id}/form`
+```json
+{ "registration": { "id": 31, "systemId": 3, "versionId": 12, "versionNo": 2, "projectId": 1, "revisionId": 5,
+                    "status": "INCOMPLETE", "missingCount": 3, "origin": "MANUAL",
+                    "supportStart": null, "supportEnd": null, "supportEndDefault": "2026-07-22" },
+  "predecessors": [ { "systemId": 1, "name": "JIRA", "status": "IN_PROGRESS" } ],
+  "sections": [
+    { "sectionKey": "common", "name": "공통", "subcat": null,
+      "inputs": [
+        { "inputKey": "jira_key", "label": "Jira Project Key", "type": "TEXT", "required": true,
+          "attrs": { "regex": "^[A-Z]+-[A-Z]$" } },
+        { "inputKey": "result_path", "label": "결과 경로", "type": "TEXT", "reuse": { "mode": "LINK", "from": "JIRA.out_path" } } ] },
+    { "sectionKey": "block", "name": "Block별 설정", "subcat": { "type": "BLOCK", "minItems": 1 },
+      "inputs": [ { "inputKey": "owner_mods", "label": "담당 모듈", "type": "BUTTON",
+                    "attrs": { "optionSource": "QUERY", "multi": true, "dependsOn": ["jira_key"] } } ] } ],
+  "items": [ { "sectionKey": "block", "name": "CPU", "inSourceList": true },
+             { "sectionKey": "block", "name": "NPU", "inSourceList": false } ],
+  "values": [ { "inputKey": "jira_key", "item": null, "values": ["DVFS-A"], "source": "USER" },
+              { "inputKey": "result_path", "item": null, "values": ["/proj/a/dvfs/out"], "source": "LINK" } ],
+  "missing": [ { "inputKey": "spec_path", "item": "CPU", "cause": "DIRECT" },
+               { "inputKey": "pd_list", "item": null, "cause": "PREDECESSOR", "detail": "PRED_DEACTIVATED" },
+               { "sectionKey": "block", "cause": "DIRECT", "detail": "MIN_ITEMS" } ] }
+```
+`missing`은 누락 사유 목록이다. `cause`는 `DIRECT`(직접 입력 필요) 또는 `PREDECESSOR`(Link Input 누락)이고, `detail`은 `EMPTY`, `MIN_ITEMS`, `PRED_EMPTY`, `PRED_DEACTIVATED` 중 하나다(`EMPTY`는 생략).
+ADMIN Query의 SQL은 응답에 넣지 않는다. `dependsOn`은 참조하는 `:in_*` 목록으로, 비어 있으면 버튼을 비활성화하는 데 쓴다.
+
+### `PATCH /registrations/{id}/values`
+```json
+{ "changes": [
+    { "inputKey": "jira_key", "item": null, "values": ["DVFS-A2"] },
+    { "inputKey": "owner_mods", "item": "CPU", "values": ["mod_core", "mod_l2"], "source": "USER" } ],
+  "itemsAdded": [ { "sectionKey": "block", "name": "GPU" } ],
+  "itemsRemoved": [] }
+```
+응답:
+```json
+{ "status": "INCOMPLETE", "missingCount": 2,
+  "invalidated": [ { "inputKey": "perm_ok", "item": "CPU", "reason": "ACTION_FAIL", "message": "Jira Admin 권한 없음" } ],
+  "linkedUpdated": 3 }
+```
+요청의 `source`는 `USER`(생략 시 기본) 또는 `COPY`(값 불러오기 적용)만 받는다. Link Input을 바꾸려 하면 400(`reason: READ_ONLY`)이다. 저장 뒤 참조 값이 채워진 빈 기본값 칸은 서버가 채운다.
+
+`invalidated`는 저장 시 서버가 Action을 다시 실행한 결과 해제된 Checkbox다. `reason`은 `ACTION_FAIL` 또는 `ACTION_ERROR`(타임아웃, 외부 오류)다. `linkedUpdated`는 Link 동기화로 갱신된 후행 등록 건 수다.
+
+### `POST /runtime/options`
+```json
+{ "systemId": 3, "versionId": 12, "projectId": 1, "revisionId": 5,
+  "inputKey": "owner_mods", "item": "CPU",
+  "formValues": { "common": { "jira_key": "DVFS-A" }, "item": { "spec_path": "/spec/a/cpu.yaml" } } }
+```
+응답: `{ "options": [ { "value": "mod_core", "label": "mod_core" } ], "truncated": false }`
+
+### `GET /health/heatmap?view=project`
+```json
+{ "summary": { "ERROR": 10, "WARNING": 18, "INCOMPLETE": 39, "OK": 199, "DONE": 21, "DEACTIVATED": 15 },
+  "columns": [ { "systemId": 3, "name": "DVFS", "scope": "PR" } ],
+  "rows": [ { "projectId": 1, "displayName": "A칩", "productType": "SoC",
+              "cells": { "3": { "state": "ERROR",
+                                "detail": [ { "revisionName": "EVT1", "state": "ERROR", "message": "spec 경로 없음", "streak": 3 },
+                                            { "revisionName": "EVT0", "state": "OK" } ] } } } ],
+  "checkedAt": "2026-09-28T14:00:00+09:00" }
+```
+칸이 없는 조합은 미등록이다. `state`는 spec의 칸 우선순위로 계산한다.
+
+### `GET /systems/{id}/compare?regs=31,40,52&base=31`
+```json
+{ "columns": [ { "registrationId": 31, "label": "A칩/EVT1", "versionNo": 2, "status": "INCOMPLETE" } ],
+  "rows": [
+    { "sectionKey": "common", "item": null, "inputKey": "power_domain", "label": "Power Domain",
+      "cells": { "31": { "absent": "NOT_IN_VERSION" }, "40": { "values": ["PD_MAIN"], "diff": true } } },
+    { "sectionKey": "block", "item": "NPU", "inputKey": "spec_path", "label": "Spec 경로",
+      "cells": { "31": { "absent": "NO_ITEM" }, "52": { "values": ["/spec/c/npu.yaml"], "diff": true } } } ] }
+```
+
+### `PUT /admin/systems/{id}/draft`
+Draft 전체를 보낸다. 서버가 저장된 Draft를 통째로 바꾼다.
+```json
+{ "sections": [ { "sectionKey": "common", "name": "공통", "subcatType": null, "minItems": 0,
+                  "inputs": [ { "inputKey": "power_domain", "type": "DROPDOWN", "label": "Power Domain",
+                                "required": true,
+                                "attrs": [ { "key": "option_source", "values": ["QUERY"] },
+                                           { "key": "option_query_id", "values": ["88"] },
+                                           { "key": "default_source", "values": ["QUERY"] } ],
+                                "options": [], "reuse": null } ] } ] }
+```
+`POST …/draft/publish` 응답: `{ "versionId": 13, "versionNo": 4, "changes": [ { "kind": "INPUT_ADDED", "inputKey": "power_domain" }, { "kind": "REQUIRED_CHANGED", "inputKey": "spec_path" } ] }`
+
+### `POST /admin/versions/{vid}/apply-preview`
+요청 `{ "fromVersionIds": [12] }` → 응답은 등록 건마다 `currentStatus`, `afterStatus`, `defaultsFilled`, `reasons`, `selectedByDefault`(INCOMPLETE·IN_PROGRESS면 true)를 담는다. `apply`는 `{ "registrationIds": [...] }`를 받는다.

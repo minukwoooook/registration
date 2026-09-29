@@ -1,0 +1,292 @@
+# 기능 명세
+
+용어는 [CONTEXT.md](../CONTEXT.md)를 따른다.
+
+## 사용자와 권한
+
+- 사용자는 포털 SSO에서 전달받은 ID로 식별한다. 소속 팀(조직도 기준, 1인 1팀)은 인사 테이블에서 조회한다.
+- 사용자는 **PM**과 **ADMIN** 두 종류다. ADMIN은 우리 부서 팀(`CODE` 그룹 `ADMIN_TEAM`)에 속한 사용자이고, 나머지는 PM이다.
+  - **PM**: ADMIN 페이지를 뺀 모든 화면과 기능(등록 현황, Project 허브, System 추가·입력, System 기준 화면, 시스템 현황, 비활성화·해제, 지원 기간 수정)을 쓸 수 있다.
+  - **ADMIN**: PM의 기능에 더해 ADMIN 페이지(System 정의, 의존 그래프, 기본 구성, 기준 정보)를 쓸 수 있다.
+- 같은 권한 안에서는 세밀하게 제한하지 않는다. ADMIN이면 누구나 모든 System을 정의·수정하고, 로그인한 사용자면 누구나 Registration 값을 입력·수정한다. 대신 추적이 필요한 변경은 이력으로 남긴다. [ADR-0016](adr/0016-open-edit-with-history.md)
+
+## 1. 시스템 관리 (ADMIN) 페이지
+
+- System 정의 항목: System Code(변하지 않음), 이름, 설명, Scope(P/PR), System Owner(여러 명), Health Check 쿼리(선택)
+  - Scope는 Registration이 1건이라도 있으면 바꿀 수 없다. Registration이 없어도, 바꾼 Scope에서 최신 발행 버전이나 Draft가 규칙을 어기면(P System의 Block/Label Section, `:revision` 쿼리, PR→P 선후행) 위반 목록과 함께 막는다.
+  - System은 Registration이 없을 때만 삭제할 수 있다. 다른 System이 이 System을 선행으로 지정했거나 Input 연결의 원본으로 쓰고 있으면 참조 목록과 함께 막는다. 이 System에만 속한 것(자신의 선행 지정, 기본 구성, Alarm Rule, 버전)은 함께 지운다.
+  - **사용 중지**(`USE_YN='N'`)는 신규 등록만 막는다. 기존 Registration은 그대로 유지하고, 사용 중지된 System은 추천과 알람 대상에서 빠진다.
+  - 기본 정보, Owner, Health Check 쿼리는 버전 관리 대상이 아니므로 바로 저장된다.
+- Section을 정의한다.
+  - Sub Category가 없는 System은 Section이 **1개**뿐이다.
+  - Sub Category가 있는 System은 공통 Section 0~1개와 Sub Category Section 1개 이상으로 구성한다. 한 System이 Block Section과 Label Section을 함께 가질 수 있다.
+  - Sub Category 단계는 한 단계뿐이다.
+  - Section의 Sub Category 타입(공통 포함)은 바꿀 수 없다. 바꾸려면 새 Section Key로 만든다.
+  - Revision이 필요한 Sub Category(Block, Label)는 P System에서 쓸 수 없다. User Defined는 P와 PR 모두에서 쓸 수 있다.
+  - Section마다 `MIN_ITEMS`(기본값 1)를 둔다.
+- Input을 정의한다.
+  - 공통 속성: Input Key, 라벨, 설명, 필수 여부, 순서
+  - 타입별 속성(아래 표)
+  - 선행 Input 연결(Link 또는 Prefill). **Checkbox는 선행 연결을 받을 수 없다**(Draft 저장·발행 시 검사).
+- Input 타입
+
+  | 타입 | 동작 | 저장 |
+  |---|---|---|
+  | Text | 자유롭게 입력, 정규식 검증(선택) | 값 1행 |
+  | Dropdown | 정적 목록이나 ADMIN Query에서 선택 | 값 1행 |
+  | Button | 누르면 ADMIN Query를 실행해 목록을 보여주고, 단일 또는 다중 선택 | 선택값 1개당 1행 |
+  | Checkbox | 체크할 때 Action을 실행하고, FAIL이면 체크를 막고 메시지를 보여줌 | `Y` + 검증 시각 |
+
+- **버전 관리**: 편집하면 Draft가 생기고, 발행하면 새 System Version이 된다.
+  - 라벨, 설명(도움말 역할), 순서는 새 버전 없이 **최신 발행 버전**을 직접 수정할 수 있다. Draft가 있으면 같은 수정을 Draft에도 반영한다. 옛 버전은 수정하지 않는다.
+  - Input 추가·삭제, 필수 여부, 속성, 옵션, 기본값, 연결을 바꾸는 것은 새 버전이 필요하다.
+  - Input 타입과 소속 Section은 바꿀 수 없다. 바꾸려면 새 Input Key로 만든다.
+  - 기존 Registration은 원래 버전을 그대로 따른다. 새 Registration은 System의 **최신 발행 버전**을 따른다. [ADR-0008](adr/0008-input-definition-versioning.md)
+  - 발행된 버전이 없는(Draft만 있는) System은 PM에게 보이지 않는다. System 추가 화면, 추천, 알람에서 빠지고 Default System 자동 등록에서도 건너뛴다. ADMIN 화면에는 "미발행"로 표시한다.
+  - ADMIN Query는 버전에 속하지 않고 공유된다. 쿼리를 고치면 그 쿼리를 참조하는 모든 버전에 즉시 반영된다. 쿼리 편집 화면에는 참조하는 System과 버전을 보여주고, 참조 중인 쿼리는 삭제할 수 없다.
+  - 옛 버전을 따르는 Registration이 0건이 되면 그 버전은 자동으로 **RETIRED**(종료)가 된다. 정의는 이력으로 남는다.
+- **일괄 적용**: 대상 Registration을 미리보기로 보여준다. 기본 선택은 INCOMPLETE와 IN_PROGRESS이고, 적용 후 INCOMPLETE가 되는 건수도 표시한다. 적용하면 대상의 버전을 새 버전으로 바꾸고, 새 Input에 기본값을 채우고, 상태를 다시 계산한다. 새 버전에서 빠진 Input의 값은 보존하되 View에서 `IN_VERSION_YN='N'`으로 표시한다.
+- **선후행 관계**: 후행 System 화면에서 선행 System을 지정한다.
+  - 여러 선행과 다단계 연결을 허용한다.
+  - 순환 관계와 PR→P 관계는 금지한다.
+  - Input 연결은 선행 목록에 있는 System만 가리킬 수 있다. 이 System의 최신 발행 버전이나 Draft에 어떤 선행을 가리키는 연결이 있으면, 그 선행은 목록에서 뺄 수 없다.
+  - 선행 System 화면에는 "이 Input을 참조하는 후행 System"을 표시한다. 참조되는 Input을 바꾸거나 삭제하려 하면 경고한다.
+  - 전체 의존 그래프 화면을 제공한다(1차 범위에 포함).
+- **Default System**: System 화면에서 "기본 적용 Product Type"을 체크한다. Product Type별 목록 탭도 따로 둔다. 선행 System이 기본 목록에 없으면 경고한다.
+- **Alarm Rule**: System, Product Type, Milestone, 사전 알림 일수 목록(예: 30, 14, 7)으로 구성한다.
+- **PIVOT SQL 복사**: 해당 System의 가로형 조회 SQL을 만들어 준다. [ADR-0015](adr/0015-long-format-owner-views.md)
+- **기준 정보**: Sub Category 타입, Project 확장 속성, 팀별 과제명·관련 팀 일괄 관리, 코드를 다룬다.
+  - 프로그램 로직이 의존하는 코드 그룹(`CODE.SYSTEM_YN='Y'`: 상태값, Input 타입 등)은 화면에서 **읽기 전용**이다. 이 코드는 마이그레이션 SQL로만 바꾼다.
+  - 팀별 과제명과 관련 팀은 허브(Project 단위)와 기준 정보(여러 Project 일괄) 양쪽에서 편집할 수 있다.
+
+## 2. 등록 현황 페이지
+
+- **Project 기준 보기(기본)**: Project 1개를 1줄로 요약한다. 열은 Revision 수·최근 MTO, 등록 수, 지원 중, 입력 필요, 곧 등록 필요, 추천, 진행 막대이며 개수 열로 정렬할 수 있다. System이 수십 개여도 열로 펼치지 않는다.
+  - 행을 클릭하면 Project 허브로 이동한다. 펼침 영역은 두지 않는다. 필터, 정렬, 스크롤 상태는 URL에 보관하고, 허브의 [← 등록 현황]으로 돌아오면 복원한다.
+  - System 필터를 적용하면 목록을 해당 System이 등록되었거나 추천되는 Project로 좁히고, **해당 System 상태 열**(PR System은 Revision별 칩)을 추가한다. [값 비교]를 누르면 System 기준 화면으로 간다.
+- **System 기준 보기(전환)**: 행은 System이고, 그 System이 지원하는 Project를 상태 칩으로 보여준다. System 이름을 누르면 System 기준 화면으로 간다.
+- 상단의 **"내 팀 Project 알림"** 줄: 내 팀이 Related Team인 Project에서 입력 필요와 곧 등록 필요 건을 칩으로 보여준다. 입력 필요 칩을 누르면 입력 화면으로, 곧 등록 필요 칩을 누르면 System과 Revision이 미리 선택된 System 추가 화면으로 간다.
+- 기본 필터는 "내 팀 + 진행 중 Project"이고, [전체]로 모두 볼 수 있다.
+- Project 이름은 조회자 팀의 Team Alias로 보여주고, 없으면 공통명을 쓴다. Project 검색은 공통명과 모든 Alias를 대상으로 한다.
+
+## 3. Project 허브 (Project와 Revision 추가)
+
+- 상단에 단계 표시 `①Project → ②Revision → ③System`가 있다. 순서를 강제하지 않고 진행 상태만 보여준다.
+- 신규 Project: 전사 목록에서 검색해 선택하면 값이 자동으로 채워지고 수정할 수 있다. 목록에 없으면 직접 입력한다(LOCAL). 생성자의 팀이 Related Team으로 자동 등록된다.
+- 전사 Project에서 가져온 값과 전사의 현재 값이 다르면 "전사 값과 다름"을 표시하고 [재동기화]를 제공한다. [ADR-0003](adr/0003-snapshot-erp-project.md)
+- 상단에 [← 등록 현황]을 둔다. 누르면 목록의 필터, 정렬, 스크롤이 복원된다.
+- **Project 공통 System**: P System을 상태 칩으로 보여주고 [+ System 추가]를 둔다. Revision이 없어도 추가할 수 있다.
+- **Revision별 System**: 행은 System, 열은 Revision(열 머리에 MTO와 전사 Milestone)인 매트릭스다. 마지막 열은 [+ Revision 추가]다.
+  - 행은 **이 Project에 등록된 System과 추천 System**만 보여준다. 어느 Revision에도 없는 추천 System은 아래 별도 구역에 모은다. 나머지 System은 [+ System 추가]에서 찾는다.
+  - 빈 칸의 `+ 추가`를 누르면 System과 Revision이 미리 선택된 채로 System 추가 화면이 열린다.
+- Revision 이름은 전사 목록을 먼저 보여주고, 없으면 직접 입력한다. 저장할 때 대문자로 바꾸고 공백을 없앤다('evt 1' → 'EVT1'). 전사 Milestone과 맞출 때는 전사 쪽 이름도 같은 방식으로 정규화한다.
+- Project Code 변경(LOCAL Project를 전사 코드로 다시 연결)은 이력을 남긴다. 그 코드를 이미 다른 Project가 쓰고 있으면 막고, 그 Project로 가는 링크를 보여준다. System 담당자에게 따로 알리지는 않는다.
+- Revision 이름은 바꿀 수 있고 이력을 남긴다.
+- Revision과 Project는 남은 Registration이 모두 요청자가 삭제할 수 있는 건(아래 '삭제' 규칙)일 때만 삭제할 수 있다. 확인을 받은 뒤 그 Registration들과 함께 지운다. 하나라도 삭제할 수 없는 건이 있으면 막는다. Revision을 지우면 그 Project의 P Registration을 다시 계산한다.
+- Project Status(진행/종료): 가장 늦은 MTO가 지나면 "종료 제안" 배지를 보여주고, 전환은 수동으로 한다.
+  - 종료는 **표시·필터용**이다. Registration의 상태와 Health Check에는 영향을 주지 않으므로, 종료된 Project에 지원 중인 Registration이 남을 수 있다.
+  - 종료된 Project에는 알람 메일을 보내지 않고 추천도 하지 않는다.
+- Related Team과 Team Alias를 관리한다.
+
+## 4. System 추가·입력 페이지
+
+- 상단에 허브와 같은 단계 표시를 둔다. 메일 딥링크는 이 페이지로 연결된다.
+- **System 선택**: 추천 System은 카드로(추천 사유 표시), 전체 System은 표로 보여준다. [추천 | 전체 | 내가 담당] 전환과 Scope 필터가 있다.
+  - 검색은 **System 이름**만 대상으로 한다. 이미 등록된 System은 흐리게 표시한다.
+  - 오른쪽 **등록 계획 패널**에는 선택한 System, 선행 확인, 진행 순서를 보여준다.
+- **입력 폼**: Section별로 구성한다. Sub Category Section은 **Item마다 카드(아코디언)**로 보여주고, 카드를 접으면 값 요약과 상태를 표시한다.
+  - Link 값은 "○○에서 연결 · 읽기 전용", 기본값은 "기본값" 배지로 구분한다.
+  - [다른 등록에서 불러오기], [다른 등록과 비교](System 기준 화면으로 이동), [변경 이력] 버튼을 둔다.
+- **선행 System 순차 등록** [ADR-0011](adr/0011-predecessor-warn-and-sequential-flow.md)
+  1. 아직 등록되지 않은 선행 System을 모두(선행의 선행까지) 체크박스로 보여주고 함께 등록할지 묻는다.
+  2. 고른 System을 선후행 순서대로 하위 단계로 표시한다. 예: `[Z(선행)] → [A(선행)] → [B]`
+  3. 각 단계에서 [저장하고 다음] / [나중에 입력] / [이 System 제외] 중 하나를 고른다. Registration은 [저장하고 다음]이나 [나중에 입력]을 누를 때 만들어지고, [이 System 제외]는 아무것도 만들지 않는다. 진행 순서와 현재 단계는 URL에 두어 새로고침해도 이어서 진행한다.
+  4. 후행 단계에서는 선행 값이 Link나 Prefill로 채워져 있고, 선행 System의 상태 배지도 함께 보인다.
+- **Sub Category Section**: 먼저 System만 추가하고(INCOMPLETE 상태), 나중에 Block을 고르거나 User Defined 항목을 추가해도 된다. 선택한 Block이 원본 목록에서 사라지면 값은 보존하고 경고를 표시한다.
+  - Block·Label Item의 이름(`ITEM_NAME`, `:item_name`)은 목록 쿼리의 `VALUE`다. 비교, 값 불러오기, Link의 Item 매칭도 이 값으로 한다. `LABEL`은 화면 표시에만 쓴다.
+  - 삭제한 Item을 같은 이름으로 다시 추가하면 예전 값을 그대로 복원한다. 값이 없는 칸만 기본값·Link로 채운다.
+- **값 불러오기**: 같은 System의 다른 Registration(다른 Project나 Revision 포함)에서 값을 불러온다.
+  - Block과 Label은 이름이 같은 Item끼리만 매칭하고, 매칭되지 않은 건수를 알려준다. User Defined는 그대로 복사한다.
+  - Link Input은 불러오기에서 제외한다. Prefill Input은 현재 선행 값을 우선한다.
+  - 기존 값을 덮어쓰기 전에 확인을 받고, 저장 전 미리보기를 보여준다.
+- **지원 기간**: 시작일과 종료일 모두 선택 입력이다.
+  - 비워 두면 NULL로 저장하고, 화면에는 계산된 기본값을 표시한다.
+  - 시작일은 정보용이며 상태와 Health Check에 영향을 주지 않는다. 둘 다 입력하면 시작일 ≤ 종료일이어야 한다.
+  - PR System의 기본 종료일은 해당 Revision의 MTO다. MTO가 비어 있으면 기본 종료일은 없음(무기한)이고 "MTO 미정"으로 표시한다.
+  - P System의 기본 종료일은 가장 늦은 Revision의 MTO다. Revision이 하나도 없거나 MTO가 비어 있는 Revision이 하나라도 있으면 기본 종료일은 **없음(무기한)**이고, 화면에는 "MTO 미정"으로 표시한다. 이 동안에는 DONE이 되지 않는다.
+- **변경 이력 탭**: 값 변경 이력과 Registration 이벤트(생성, 상태, 버전, 비활성화, 지원 기간, Item 추가·삭제)를 보여준다.
+- **비활성화 / 해제**를 할 수 있다.
+- **삭제**: PM은 사용자 입력(`USER`, `COPY` 값)이 하나도 없는 Registration만, ADMIN은 언제나 삭제할 수 있다. 값, Item, 값 이력, 이벤트 이력을 함께 지운다. 이 Registration의 값을 Link로 받던 후행은 연결 끊김이 되므로, 삭제 전에 영향받는 후행 목록을 보여주고 확인을 받는다.
+
+## 4-1. System 기준 화면
+
+한 System의 모든 Registration을 모아 보고, 여러 Project의 값을 비교하는 화면이다.
+
+- **등록 목록 탭**: 행은 이 System의 Registration 전체다. 열은 상태, 버전, 지원 기간과 **사용자가 고른 Input 열**이다. 고른 열은 브라우저에 기억한다.
+  - Sub Category Input은 Item 목록으로 요약해서 보여준다.
+  - 체크박스로 등록 건을 고르고 [선택 비교]를 누르면 값 비교 탭으로 간다.
+- **값 비교 탭**: 열은 고른 Registration(2개 이상), 행은 Input이다.
+  - 첫 열이 **기준**이고, 기준과 다른 칸을 강조한다. 기준 열은 칩을 클릭해서 바꿀 수 있다. [차이만 보기] 토글이 있다.
+  - 행은 **Input Key**로 맞춘다. 라벨은 최신 버전 것을 쓰고, 그 등록 건의 버전에 없는 Input은 "해당 버전에 없음"으로 표시한다.
+  - Sub Category Section은 **같은 이름의 Item끼리** 비교하고, 한쪽에만 있는 Item은 "Item 없음"으로 표시한다.
+- 진입 경로: System 기준 보기의 System 이름, 등록 현황 System 필터의 [값 비교], 입력 폼의 [다른 등록과 비교], 시스템 현황 히트맵의 열 머리.
+
+## 5. 시스템 현황 (Health Check) 페이지
+
+- **히트맵**: 행은 Project, 열은 System이다(이름은 가로로 쓰고 Project 열은 고정한다). 칸 안의 작은 사각형 색으로 상태를 표시한다.
+
+  | 상태 | 조건 | 표시 |
+  |---|---|---|
+  | 오류 | IN_PROGRESS이고 Health Check 결과가 FAIL | 붉은색 |
+  | 경고 | IN_PROGRESS이고 결과가 WARN | 노란색 |
+  | 입력 필요 | INCOMPLETE | 속이 빈 사각형 |
+  | 정상 | IN_PROGRESS이고 결과가 OK, 또는 **Health Check 쿼리가 없음**(툴팁에 "체크 없음") | 초록색 |
+  | Done | DONE (지원 기간 종료) | 진회색 |
+  | 비활성 | DEACTIVATED | 연회색 |
+  | 미등록 | Registration 없음 | 점 |
+
+- 칸 우선순위: `오류 > 경고 > 입력 필요 > 정상 > Done > 비활성`. Project 단위 보기에서 PR System 칸은 그 Project의 Revision 중 가장 우선순위가 높은 상태를 표시한다.
+- [Project 단위 | Revision 단위] 전환을 제공한다. Revision 단위에서는 행이 Project·Revision이고, P System 칸은 Project의 첫 행에만 표시한다.
+- 상단에 상태별 **등록 건수**(오류, 경고, 입력 필요, 정상, Done, 비활성)를 보여주고, 누르면 그 상태로 필터한다.
+- 필터: 진행 중(기본, Project 상태 ONGOING 기준)/전체, 내 팀(기본)/전체 팀, Project, System. 보이는 Project 중 아무도 쓰지 않는 System 열은 숨긴다.
+- 칸 툴팁에는 Revision별 결과, 메시지, 연속 횟수, 마지막 체크 시각을 보여준다. 칸을 누르면 입력 화면이나 체크 이력으로, 행을 누르면 허브로, 열 머리를 누르면 System 기준 화면으로 간다. [지금 체크] 버튼이 있다.
+- Health Check 실행 대상은 **IN_PROGRESS이면서 Health Check 쿼리가 있고 사용(`HEALTH_USE_YN='Y'`)인 System**의 Registration이다. 사용을 끄면 쿼리가 없는 것과 같이 취급한다(히트맵 "체크 없음").
+- 쿼리 규약: `STATUS`('OK'/'WARN'/'FAIL')와 `MESSAGE`를 반환한다.
+- 결과는 최신값(`HEALTH_LATEST`)과 이력(`HEALTH_HIST`, 90일)으로 저장한다.
+- FAIL이 **연속 2회** 나면 System Owner에게 메일을 보낸다. 연속 횟수가 정확히 2가 되는 순간에만 보내고, 3회째부터는 보내지 않는다. OK나 WARN이 한 번이라도 나오면 연속 횟수를 0으로 되돌린다.
+- 체크 쿼리 자체의 실행 오류(타임아웃, SQL 오류)는 FAIL로 기록하고, 메시지에 "체크 쿼리 실행 실패: …"를 담는다.
+
+## 6. Milestone 알람
+
+- Alarm Rule의 사전 알림 일수(D-N)가 되면 메일을 보낸다.
+  - PR System은 해당 Revision의 Milestone을 기준으로 한다.
+  - P System은 **가장 이른 Revision의 Milestone**을 기준으로 한다.
+  - 전사 Milestone이 조회되지 않으면 보내지 않는다.
+  - 매일 배치에서 남은 일수 ≤ N인 단계 중 **가장 작은 N 하나**에 대해, 아직 보내지 않았으면 보낸다. 배치가 빠졌거나 규칙을 늦게 만들어도 놓친 단계 중 가장 최근 것 하나만 보낸다.
+  - Milestone이 지나면 메일은 더 보내지 않는다. 미등록이면 추천에는 계속 남기고 "D+N"(기한 지남)으로 표시한다.
+- 수신자는 Project 생성자, 해당 Project에 System을 등록한 이력이 있는 사람, System Owner다. Registration이 이미 있으면 그 Registration을 만든 사람도 포함한다.
+- 알람 대상은 **미등록이거나 INCOMPLETE인** System이다. Registration이 IN_PROGRESS, DONE, DEACTIVATED 중 하나가 되면 그 System의 알람을 멈춘다.
+- 화면 표시: 미등록 건은 "곧 등록 필요"(추천, 알림 칩 → System 추가 화면)로, INCOMPLETE 건은 "입력 필요" 칩에 D-N을 덧붙여(→ 입력 화면) 보여준다. 한 건이 두 칩으로 중복되지 않는다.
+- 메일에는 선행 System의 상태와 딥링크를 넣는다. 미등록이면 `/projects/{id}/systems/new?revision={rev}&system={sid}`(P System이면 `revision` 생략), INCOMPLETE이면 `/registrations/{regId}`다. 제목과 본문의 Project 이름은 수신자 팀의 Alias를 쓴다.
+- `NOTI_LOG`의 UK(규칙, Project, Revision, 일수, 수신자)로 중복 발송을 막는다. P System은 Revision을 NULL로 기록해, 기준 Revision이 바뀌어도 같은 단계는 한 번만 보낸다.
+
+## 비즈니스 규칙
+
+- 날짜 판정(DONE, D-N, 기한 지남)은 모두 한국 시간(KST) 기준이다.
+
+### Registration Status
+
+판정 우선순위: `DEACTIVATED` > `DONE` > `INCOMPLETE` > `IN_PROGRESS`
+
+| 상태 | 조건 |
+|---|---|
+| DEACTIVATED | 수동으로 비활성화함 (해제할 수 있음) |
+| DONE | 실제 지원 종료일 < 오늘. 입력이 미완료인 채 기간이 끝나도 DONE으로 보고, "미완료 종료" 배지로 구분한다. |
+| INCOMPLETE | 누락 수 > 0 |
+| IN_PROGRESS | 그 외 |
+
+- 누락 수는 Registration이 따르는 System Version을 기준으로 센다.
+  - 공통 Section: 비어 있는 필수 Input 1개당 1
+  - Sub Category Section: Item 수가 `MIN_ITEMS`보다 적으면 부족한 만큼 더하고, Item마다 비어 있는 필수 Input 1개당 1을 더한다.
+  - Link Input: 선행 값이 없거나 연결이 끊겼으면(아래 '선행 Input 연결'의 연결 끊김) 누락으로 센다. 후행에 복사된 값이 남아 있어도 선행이 DEACTIVATED이면 누락이다.
+- 입력 폼에서는 누락 사유를 Input별로 구분해 보여준다. Link Input의 누락은 **선행 원인**(선행 값 없음, 선행 비활성)이고, 나머지(비어 있는 직접 입력 Input, Item 수 부족)는 **직접 입력 필요**다. 목록 화면의 배지는 구분하지 않는다.
+- 상태는 저장한다. 다음 경우에 대상 Registration을 다시 계산하고, 상태가 바뀌면 이벤트 이력을 남긴다. 괄호 안은 `REG_EVENT_HIST.REASON` 코드다. 재계산 트리거 목록은 이 문서를 기준으로 한다. [ADR-0009](adr/0009-stored-status-single-engine.md)
+
+  | 트리거 | 대상 | REASON |
+  |---|---|---|
+  | Registration 생성 | 해당 Registration | `CREATE` |
+  | 값 저장 | 해당 Registration | `INPUT_CHANGE` |
+  | Item 추가·삭제 | 해당 Registration | `ITEM_CHANGE` |
+  | 버전 일괄 적용 | 적용 대상 Registration | `VERSION_APPLY` |
+  | Link 값 동기화 | 값이 갱신된 후행 Registration | `LINK_CHANGE` |
+  | 선행 비활성화 · 해제 | Link로 연결된 후행 Registration | `PRED_DEACTIVATE` · `PRED_REACTIVATE` |
+  | 선행 삭제 | Link로 연결된 후행 Registration | `PRED_DELETE` |
+  | MTO 변경 | 해당 Revision의 PR Registration과 그 Project의 모든 P Registration | `MTO_CHANGE` |
+  | Revision 추가 · 삭제 | 그 Project의 모든 P Registration | `REVISION_ADD` · `REVISION_DELETE` |
+  | 지원 기간 변경 | 해당 Registration | `SUPPORT_PERIOD` |
+  | 비활성화 · 해제 | 해당 Registration | `MANUAL` |
+  | 일일 배치 | 모든 Registration | `DATE` |
+
+- 상태가 IN_PROGRESS이더라도 필수 값이 비면 INCOMPLETE로 돌아간다. DONE은 필수 값이 비어도 DONE을 유지한다.
+
+### 선행 Input 연결 (Link / Prefill)
+
+- 연결은 후행 Input 하나가 선행 System의 Input 하나를 가리키는 방식이다(`SYS_INPUT_VER.SRC_INPUT_ID`). 아래 규칙은 Link와 Prefill에 똑같이 적용된다.
+- **어느 선행 Registration인가**: 같은 Project의 Registration을 쓴다. 선행이 P System이면 그 Project의 P Registration을, 선행과 후행이 모두 PR System이면 같은 Revision의 Registration을 쓴다. P 선행 → PR 후행이면 모든 Revision이 같은 값을 받는다. PR 선행 → P 후행은 금지다.
+- **Section 조합**
+  - 공통 → 공통: 그대로 연결한다.
+  - 공통 → Item: 후행의 모든 Item이 같은 값을 받는다.
+  - Item → Item: 두 Section의 Sub Category 타입이 같아야 하고, 이름이 같은 Item끼리 연결한다. 선행에 같은 이름의 Item이 없으면 선행 값이 없는 것으로 본다.
+  - Item → 공통: 금지한다(어느 Item의 값인지 정할 수 없다).
+- **타입 호환**: 같은 타입끼리 연결한다. Button은 다중 선택 여부도 같아야 한다. 예외로 Text는 Dropdown과 단일 선택 Button에서 값을 받을 수 있다. Checkbox는 연결할 수 없다. 다중 값은 순서(`VALUE_SEQ`)를 유지해 모두 복사한다.
+- **연쇄**: Link Input도 다른 Link의 원본이 될 수 있다(A → B → C). 원본 값이 바뀌면 연쇄를 따라 끝까지 전파한다.
+- **동기화 시점**: 값 저장, Registration 생성(자기 연결을 채우고 이미 있는 후행에도 반영), Item 추가·삭제, 버전 일괄 적용, 선행 비활성화·해제·삭제 때 동기화한다. 원래 작업과 같은 트랜잭션에서 후행 값 갱신, 상태 재계산, 이력 기록까지 처리한다.
+- **Prefill 복사 시점**: 값 칸이 생길 때 선행 값을 복사한다. 그때 선행 값이 없었으면, 나중에 선행 값이 생길 때 후행 칸이 **비어 있으면** 복사한다. 후행 칸에 값이 있으면 어떤 경우에도 덮어쓰지 않는다.
+- **연결 끊김**: 선행 Registration이 없거나, DEACTIVATED이거나, 선행이 선행 목록에서 빠졌거나(옛 버전의 연결), 선행 Registration이 따르는 버전에 원본 Input이 없으면 선행 값이 없는 것으로 본다. 원본 Input이 빠진 경우 보존된 값이 있어도 따라가지 않는다. 선행이 DONE이면 연결을 유지한다.
+
+### 값의 출처와 기본값
+
+- **새 값 칸을 채우는 순서**: 값 칸이 생길 때 Link Input이면 `LINK`, 그 외에는 `PREFILL`(선행 값이 있으면) → `DEFAULT`(기본값이 있으면) → 빈 칸 순으로 채운다.
+- **값의 출처(`VALUE_SOURCE`)**는 마지막으로 값을 쓴 경로다. 사용자가 입력하면 `USER`, 값 불러오기를 적용하면 `COPY`가 된다. `LINK`, `PREFILL`, `DEFAULT`는 서버만 쓴다.
+- 기본값은 없음, 고정 값(여러 개 가능), ADMIN Query 결과(`VALUE` 컬럼, 여러 행 가능) 중 하나다.
+  - Action이 붙은 Checkbox와 Link Input에는 기본값을 둘 수 없다.
+- 기본값은 **값 칸이 생길 때 자동으로** 채운다. 값 칸이 생기는 시점은 Registration 생성, Item 추가, 버전 일괄 적용이다.
+  - 이미 값이 있으면 덮어쓰지 않는다.
+  - 참조하는 `:in_xxx`가 비어 있어 채우지 못했으면, 나중에 저장할 때 참조 값이 채워져 있고 기본값 칸이 **비어 있으면** 채운다(Prefill과 같은 규칙).
+  - 옵션에 없는 기본값은 버리고 경고를 표시한다. 쿼리가 실패하거나 결과가 0행이면 빈 값으로 둔다.
+- **기본값은 어떤 경로로 채워졌든 입력 완료로 인정한다.** 기본값이 없는 필수 Input은 누락으로 센다. [ADR-0012](adr/0012-default-value-counts-as-filled.md)
+
+### Registration 생성 경로 (`ORIGIN`)
+
+| ORIGIN | 경로 |
+|---|---|
+| MANUAL | PM이 직접 추가 (메일 딥링크 포함) |
+| DEFAULT_SYS | Default System 자동 추가: Project 생성 시(P System), Revision 생성 시(PR System), "기존 진행 중 Project에 적용" 버튼 |
+| PREDECESSOR | 후행 System을 등록하는 흐름에서 선행 System으로 함께 추가 |
+
+- Default System 목록이나 Product Type이 바뀌어도 기존 Project에 자동으로 반영하지 않는다. 누락된 기본 System을 안내하고, 적용 버튼을 제공한다.
+
+### 추천 (Recommendation)
+
+어떤 Project(또는 Revision)에 등록되지 않은 System 중에서 다음 중 하나에 해당하면 추천한다. 사용 중지된 System은 추천하지 않는다.
+
+1. 그 Project의 Product Type의 Default System인데 아직 등록되지 않았다.
+2. Alarm Rule의 사전 알림 일수(D-N)가 도래했다.
+3. 이미 등록된 System의 후행 System이다. P 선행의 후행이 PR System이면 후행이 없는 모든 Revision에서 추천하고, PR 선행 → PR 후행이면 선행이 등록된 Revision에서만 추천한다. DEACTIVATED인 선행은 근거가 되지 않는다.
+
+- DEACTIVATED인 Registration은 **등록됨**으로 본다. 그 System은 다시 추천하지 않고, System 추가 화면에서는 "비활성"으로 흐리게 표시하며 [해제]를 제공한다.
+
+추천은 등록 현황의 추천 수, 허브의 추천 행, System 추가 화면의 추천 카드에 쓰인다. 시스템 현황 히트맵에는 표시하지 않는다.
+
+### ADMIN Query 바인드 변수
+
+`:project_code`, `:revision`, `:item_name`(Sub Category Section), `:user_id`, `:in_<input_key>`(같은 Registration의 다른 Input 값이며, Link된 선행 값도 포함). 참조하는 Input이 비어 있으면 해당 버튼이나 Action을 비활성화한다.
+
+- **P System의 쿼리는 `:revision`을 쓸 수 없다.** 쿼리를 저장하거나 [테스트 실행]할 때 검사해서 막는다. 아래의 금지 규칙도 같은 방식으로 검사한다.
+- `:in_<key>`는 **단일 값 Input만** 참조할 수 있다. 다중 선택 Button은 참조할 수 없다.
+- Item Section의 Input이 `:in_<key>`를 참조하면, 참조 대상이 같은 Section에 있을 때는 **같은 Item의 값**을, 공통 Section에 있을 때는 공통 값을 쓴다. 다른 Item Section의 Input은 참조할 수 없다.
+- `:user_id`는 그 동작을 일으킨 사용자다. Project 생성으로 인한 자동 등록은 생성자, 저장으로 인한 Link 동기화는 저장한 사람이다. **Health Check 쿼리는 사용자 없이 실행되므로 `:user_id`를 쓸 수 없다.**
+- `:in_<key>`에는 **화면의 현재 값(저장 전 값 포함)**을 바인딩한다. 사용자가 입력하고 저장하지 않은 상태에서 버튼 목록 조회, Action을 실행해도 방금 입력한 값이 쓰인다. 값은 바인드 변수로만 들어가고 SQL 문에는 끼워 넣지 않는다.
+- Checkbox Action은 체크할 때 바로 실행해 화면에 결과를 보여주고, **저장할 때 서버가 다시 실행**한다.
+  - 다시 실행하는 대상: 이번 저장에서 새로 체크한 칸, 그리고 이미 체크되어 있지만 Action이 참조하는 Input(`:in_*`, `{{in.*}}`)이 이번 저장에서 바뀐 칸. 값 불러오기로 들어온 체크도 새로 체크한 칸으로 본다.
+  - 결과가 FAIL이거나 실행 오류(타임아웃 등)이면 그 칸만 체크를 해제하고 나머지 값은 저장한다. 응답에 해제된 칸과 사유를 담는다.
+  - Link 동기화나 버전 일괄 적용처럼 사용자의 저장이 아닌 경로로 참조 값이 바뀌면 체크를 **유지**한다. 다시 검증하지 않는다.
+
+### 저장과 동시 편집
+
+- 입력 화면은 [저장]을 한 번 눌러 저장하되, 요청에는 **이번에 바뀐 칸만** 담는다. 다른 사람이 고친 다른 칸은 덮어쓰지 않는다.
+- 편집 잠금은 두지 않는다. 같은 칸을 두 사람이 고치면 **마지막 저장이 이긴다.** 모든 변경은 `REG_VALUE_HIST`에 남는다. [ADR-0017](adr/0017-changed-fields-last-write-wins.md)
+- 형식 오류(정규식 불일치, 옵션에 없는 값, 값 하나가 4000바이트 초과)는 저장을 막는다. 필수 누락은 저장을 허용하고 상태만 INCOMPLETE가 된다.
+- System Draft는 편집기의 [저장] 버튼으로 Draft 전체를 저장한다. 저장하지 않은 변경이 있으면 "저장 안 됨"을 표시하고, 떠날 때 경고한다. [버전 발행]을 누르면 먼저 저장한 뒤 발행한다.
+- Draft 저장에는 충돌 검사가 없다. 두 사람이 같은 Draft를 고치면 마지막 저장이 이긴다(ADMIN 수가 적어 드물다고 본다).
+- Draft를 폐기하면, 어느 발행 버전에도 쓰인 적 없는 논리 Input·Section(그 Draft에서 새로 만든 것)도 함께 지운다. 그 Key는 다시 쓸 수 있다.
+
+### 결과 규약
+
+| 용도 | 반환 컬럼 |
+|---|---|
+| OPTION | `VALUE`, `LABEL` |
+| SUBCAT_LIST | `VALUE`, `LABEL`(선택, 없으면 `VALUE`를 표시) |
+| DEFAULT | `VALUE` |
+| ACTION | `STATUS`('OK'/'FAIL'), `MESSAGE` |
+| HEALTH | `STATUS`('OK'/'WARN'/'FAIL'), `MESSAGE` |

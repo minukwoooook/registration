@@ -1,0 +1,125 @@
+# 화면 설계
+
+- 기능 규칙은 [spec.md](spec.md)를 따른다. 이 문서는 화면 구성, 라우트, 화면 간 이동만 다룬다.
+- 시안은 디자인 캔버스에 있다: https://claude.ai/artifact/DS5D8mrr9wwQgRE6XmXC33
+  - "PM 최종안" 페이지: PM이 쓰는 화면
+  - "ADMIN · 시스템 현황 후보" 페이지: ADMIN 화면과 시스템 현황 (확정)
+  - "후보" 페이지: 검토했던 대안 (참고용)
+- 색상과 글꼴은 잠정안이다. 사내 디자인 가이드를 확인한 뒤 바꾼다.
+
+## 전역 레이아웃
+
+- 포털의 좌측 사이드바 안에 iframe으로 들어간다. 그래서 우리 앱은 **상단 가로 메뉴**만 둔다: `등록 현황 · 시스템 현황 · Project 추가 · ADMIN ▾`, 오른쪽에 사용자 이름과 팀. `ADMIN ▾` 메뉴는 ADMIN에게만 보이고, PM이 ADMIN 라우트에 들어오면 권한 없음 화면을 보여준다.
+- ADMIN 하위 화면은 ADMIN ▾ 메뉴와 System 관리 화면 상단의 전환 버튼 `[System 목록 | 의존 그래프 | 기본 구성 | 기준 정보]` 양쪽에서 들어갈 수 있다.
+- PM 흐름 화면(허브, System 추가, 입력)에는 단계 표시 `①Project → ②Revision → ③System`을 둔다. 순서를 강제하지 않고 진행 상태만 보여준다.
+
+## 라우트
+
+| ID | 라우트 | 화면 | 캔버스 시안 |
+|---|---|---|---|
+| S1 | `/overview?view=project\|system&team=mine\|all&system=&...` | 등록 현황 | S1 등록 현황 (기본) · System 필터 · System 기준 보기 |
+| S3 | `/projects/new` · `/projects/:pid` | Project 허브 (신규 모드와 상세 모드) | S3 Project 허브 |
+| S4 | `/projects/:pid/systems/new?revision=&system=&plan=&step=` | System 추가 + 저장 전 입력 단계 (메일 딥링크 대상) | S4 System 추가 |
+| S5 | `/registrations/:regId` | 등록 입력 | S5 등록 입력 |
+| S12 | `/systems/:sid?tab=list\|compare&regs=` | System 기준 화면 | S12 등록 목록 · 값 비교 |
+| S6 | `/health?view=project\|revision&...` | 시스템 현황 | S6 히트맵 Project 단위 · Revision 단위 |
+| S7 | `/admin/systems` | System 목록 | S7 System 목록 |
+| S8 | `/admin/systems/:sid?tab=basic\|inputs\|deps\|defaults\|health\|versions\|pivot` | System 편집 | S8 각 탭 |
+| S9 | `/admin/graph` | 의존 그래프 | S9 의존 그래프 |
+| S10 | `/admin/defaults?ptype=` | 기본 구성 | S10 기본 구성 |
+| S11 | `/admin/settings?tab=` | 기준 정보 | S11 기준 정보 |
+
+신규 Project 생성은 별도 화면이 아니라 S3의 신규 모드다. 저장하면 같은 화면이 상세 모드로 바뀐다.
+
+## 화면 간 이동
+
+```mermaid
+flowchart LR
+    S1[S1 등록 현황] -- 행 --> S3[S3 허브]
+    S1 -- "입력 필요 칩" --> S5[S5 입력]
+    S1 -- "곧 등록 필요 칩" --> S4
+    S1 -- System 필터 값 비교 --> S12[S12 System 기준]
+    S3 -- "+ 추가 / + System 추가" --> S4[S4 System 추가]
+    S3 -- 등록된 칸 --> S5
+    S4 -- "입력 단계 저장 후" --> S5
+    S5 -- 다른 등록과 비교 --> S12
+    S6[S6 시스템 현황] -- 칸 --> S5
+    S6 -- 행 --> S3
+    S6 -- 열 머리 --> S12
+    Mail([알람 메일]) --> S4
+    S7[S7 System 목록] --> S8[S8 System 편집]
+    S9[S9 의존 그래프] --> S8
+```
+
+## PM 화면
+
+### S1 등록 현황
+- Project 기준 보기: Project 1줄 요약 표(펼침 없음). System 필터를 걸면 해당 System 상태 열이 추가된다.
+- System 기준 보기: System 행 + Project 상태 칩.
+- 상단: 보기 전환, 내 팀/전체, System·상태 필터, Project·별칭 검색, [+ Project], "내 팀 Project 알림" 줄.
+
+### S3 Project 허브
+- 상단: [← 등록 현황](목록 상태 복원), 단계 표시.
+- Project 정보 카드: 메타데이터, "전사 값과 다름" 배지와 [비교·재동기화], 관련 팀과 팀별 과제명의 [관리] 링크, [Project 삭제].
+- Revision 열 머리 메뉴: [이름 변경] [MTO 수정] [삭제].
+- Project 공통 System 칩 영역, Revision별 System 매트릭스(등록된 System + 추천만, 열 = Revision).
+
+### S4 System 추가
+- 추천 카드(추천 사유 표시), 전체 System 표(이름 검색, 이미 등록된 System은 흐리게, 비활성 등록은 "비활성" 표시와 [해제]), [추천 | 전체 | 내가 담당] 전환, Scope 필터.
+- 오른쪽 등록 계획 패널: 선행 확인 체크박스, 진행 순서, [다음].
+- [다음]을 누르면 같은 S4 주소에서 입력 단계로 넘어간다. 진행 순서(`plan`, System ID 목록)와 현재 단계(`step`)는 URL 쿼리에 두어 새로고침해도 이어서 진행한다. 이미 저장한 단계는 Registration이 있는지로 판단한다.
+- 입력 단계는 S5와 같은 입력 폼 컴포넌트를 쓴다. 저장하기 전이므로 Registration은 아직 없다. 마지막 단계를 저장하면 그 Registration의 S5로 이동한다.
+
+### S5 등록 입력
+- 헤더: System, Project/Revision, 상태, 버전, 선행 상태 배지, [다른 등록에서 불러오기], [다른 등록과 비교], [변경 이력], 더보기 메뉴([비활성화/해제] [삭제]).
+- 지원 기간 입력, 공통 Section 폼, Sub Category Section은 Item별 카드(아코디언).
+- 하단: [저장].
+- S4의 입력 단계도 같은 폼을 쓴다. 이때는 하위 단계 줄 `[TraceX(선행) ✓] → [Perf]`을 표시하고, 하단 버튼은 [이 System 제외] [나중에 입력] [저장하고 다음]이다.
+
+### S12 System 기준 화면
+- 등록 목록 탭(Input 열 선택, 체크 후 [선택 비교])과 값 비교 탭(기준 열, 차이 강조, [차이만 보기]).
+
+## 시스템 현황
+
+### S6 히트맵
+- 상단 상태별 건수 카드(누르면 필터), 범례, [Project 단위 | Revision 단위], 진행 중/전체, 내 팀/전체 팀, Project·System 필터, [지금 체크].
+- 표: 행 Project(고정 열), 열 System(이름 가로 표기, 폭 약 64px, 넘치면 가로 스크롤), 칸 안 작은 사각형.
+
+## ADMIN 화면
+
+### S7 System 목록
+- 열: System, Code, Scope, 담당, 버전 상태(Draft 여부 표시), 등록 수(진행/전체), 기본 적용 Product Type, 상태 체크 사용 여부, 수정자·수정일.
+
+### S8 System 편집
+- 상단: [← System 목록], System 이름·Code·Scope, **Draft 줄**(저장 상태 "저장 안 됨/저장됨", 변경 건수, [저장] [변경 요약] [Draft 폐기] [버전 발행]). [버전 발행]은 변경 요약 확인 후 발행한다. 저장하지 않고 떠나면 경고한다.
+- 탭
+
+  | 탭 | 구성 |
+  |---|---|
+  | 기본 정보 | 이름, Code(읽기 전용), 설명, Scope(등록이 있으면 잠김), 사용/사용 중지, 담당자, 삭제(등록이 있으면 비활성) |
+  | 입력 정의 | **3단 편집기**: 왼쪽 Section/Input 트리, 가운데 PM 화면 미리보기(샘플 Project 선택), 오른쪽 Input 속성 패널(타입별 속성, 쿼리와 [테스트 실행], 기본값, 선행 연결) |
+  | 선후행 · 연결 | 선행 System 목록, Input 연결 표(LINK/PREFILL, 타입 호환), 이 System을 참조하는 후행 목록, [의존 그래프에서 보기] |
+  | 기본 적용 · 알람 | 기본 적용 Product Type, 선행 누락 경고, [기존 진행 중 Project에 적용…], Alarm Rule 표(Milestone, D-N 칩, 다음 발송 예정) |
+  | 상태 체크 | 사용 여부, 쿼리 편집기, 결과 규약, 샘플 등록으로 [테스트 실행], 최근 결과 요약 |
+  | 버전 · 일괄 적용 | 버전 목록(Draft/발행/종료), 변경 요약, 일괄 적용 미리보기(현재 → 적용 후, 변화 사유, 대상 선택). 발행 직후 이 탭으로 이동 |
+  | PIVOT SQL | 기준 버전·Section 선택, "지원 중만" 옵션, 생성된 SQL과 [복사] |
+
+### S9 의존 그래프
+- 선행 → 후행 그래프, System 검색과 Scope 필터, 노드를 누르면 선행·후행 경로 강조, 오른쪽 패널(선행, 후행, 연결된 Input, [System 편집 열기]).
+
+### S10 기본 구성
+- Product Type 탭별 기본 System 표(Scope, 선행 충족 여부, 기본값 없는 필수 Input 수), System 추가·제외, [기존 진행 중 Project에 적용: 미리보기 후 적용…].
+
+### S11 기준 정보
+- 탭: Sub Category 타입(목록 쿼리, Revision 필요, 사용 중 System, 테스트) · Project 확장 속성 · 팀별 과제명·관련 팀 일괄 관리 · 코드(`SYSTEM_YN='Y'`는 읽기 전용).
+
+## 공통 표시 규칙
+
+| 대상 | 표시 |
+|---|---|
+| Registration Status 배지 | 지원 중(파랑 채움) · 입력 필요(연주황) · 완료(회색) · 비활성(점선 취소선) · 미등록 `+ 추가`(점선) · 곧 등록 필요 `D-N`(굵은 주황 테두리) · 기한 지남 `D+N`(굵은 빨강 테두리) |
+| 값 출처 배지 | Link "○○에서 연결 · 읽기 전용"(파랑) · 기본값(보라) |
+| 추천 | 점선 칩 + 추천 사유 |
+| 히트맵 칸 | 오류 붉은색 · 경고 노란색 · 입력 필요 속 빈 사각형 · 정상 초록색 · Done 진회색 · 비활성 연회색 · 미등록 점 |
+
+색만으로 구분하지 않도록 모양(채움/빈 사각형/점선)과 글자(배지 문구, 툴팁)를 함께 쓴다.

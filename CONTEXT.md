@@ -1,0 +1,117 @@
+# Project-System 등록
+
+부서가 개발·운영하는 System들을 신규 Project에 지원하기 위해, PM이 각 System에 필요한 정보를 입력(등록)하고 ADMIN(부서원)이 그 현황과 지원 상태를 관리하는 도메인.
+
+## Language
+
+### 사용자
+
+**PM**:
+Project에 System을 등록하고 값을 입력하는 사람. 부서 밖 사람일 수 있으며, 포털에 로그인한 사용자라면 누구나 PM 화면을 쓸 수 있다.
+
+**ADMIN**:
+System을 개발·운영하는 우리 부서원. ADMIN 권한을 가지며, ADMIN 페이지에서 System을 정의한다. 부서 소속 여부는 인사 테이블의 팀으로 판별한다.
+
+**ADMIN 페이지**:
+ADMIN만 접근할 수 있는 System 관리 화면(System 목록·편집, 의존 그래프, 기본 구성, 기준 정보).
+
+### Project 구분
+
+**Project**:
+부서 System들이 지원하는 개발 과제. 전사 Project에서 가져오거나 자체적으로 추가한다.
+_Avoid_: 과제(공통명으로만 사용), Program
+
+**Revision**:
+Project 안의 개발 차수(EVT0, EVT1 …). Project 안에서만 의미가 있으며 [Project, Revision]이 전체 구분 단위다.
+_Avoid_: Version, Phase
+
+**MTO**:
+[Project, Revision]마다 우리 쪽에서 입력하는 일정으로, 전사 Milestone과는 별개다. 지원 기간의 기본 종료일이 된다.
+
+**Milestone**:
+전사 DB에서 [Project, Revision] 단위로 조회하는 개발 일정 지점(ML1, ML2 …). 체계는 Product Type마다 다르다.
+
+**Product Type**:
+Project의 제품 분류(SoC, Sensor, LSI, Custom …). 확장될 수 있다.
+
+**Related Team (관련 팀)**:
+Project에 관여하는 조직도상의 팀. "우리 팀 Project" 필터의 기준이 된다.
+
+**Team Alias (팀별 과제명)**:
+특정 팀이 Project를 부르는 이름. 없으면 공통 Project 이름을 쓴다.
+_Avoid_: 별명, Nickname
+
+### System 정의
+
+**System**:
+부서원이 개발해 Project에 지원하는 시스템. 어떤 Input을 받을지 정의한다.
+_Avoid_: 서비스, Service, Tool
+
+**System Owner (System 담당자)**:
+System을 책임지는 부서원. 한 System에 여러 명이 있을 수 있다.
+_Avoid_: ADMIN(ADMIN은 부서원 전체를 가리키고, System Owner는 특정 System의 책임자다)
+
+**Scope**:
+System이 등록되는 단위. P([Project]) 또는 PR([Project, Revision]) 중 하나이며 System마다 고정이다.
+
+**Section**:
+System 안에서 Input을 묶는 단위. 공통 Section이거나, Sub Category 하나에 연결된 Section이다. 이 구분은 바뀌지 않는다.
+
+**Sub Category**:
+Section 안의 값을 반복 입력하는 기준(Block, Label, User Defined). 단계는 한 단계뿐이다.
+
+**Item**:
+Sub Category Section에서 PM이 고르거나(Block/Label) 직접 이름 붙인(User Defined) 개별 항목. Input 값은 Item마다 입력한다.
+
+**Input**:
+System이 등록 시 받는 정보 한 가지(Jira Project Key, File Path 등). Input Key로 식별하며, 타입과 소속 Section은 바뀌지 않는다.
+_Avoid_: 필드, 항목(Item과 혼동)
+
+**System Version**:
+System의 Section·Input 정의를 담은 불변 스냅샷. 각 Registration은 하나의 System Version을 따른다.
+_Avoid_: Revision(Project Revision과 혼동)
+
+**Default System**:
+특정 Product Type의 Project나 Revision이 생기면 자동으로 등록되는 System.
+
+**Predecessor / Successor (선행 / 후행)**:
+어떤 System을 등록하기 전에 먼저 등록되어 있어야 하는 System과, 그 System에 의존하는 System의 관계.
+
+**Link / Prefill**:
+후행 Input이 선행 Input의 값을 재사용하는 두 방식이다. Link는 선행 값을 항상 따라가는 읽기 전용 방식이고, Prefill은 후행 값이 비어 있을 때만 선행 값을 복사하고, 그 뒤로는 따로 수정할 수 있는 방식이다.
+
+**Default Value (기본값)**:
+ADMIN이 Input에 지정한 초기값. 고정 값 목록이거나 쿼리 결과이며, 지정하지 않을 수도 있다.
+
+**ADMIN Query**:
+ADMIN 페이지에서 부서원이 입력하는 조회 쿼리. 옵션 목록, Sub Category 목록, 기본값, Action, Health Check에 쓰인다.
+
+**Action**:
+Checkbox Input을 체크할 때 실행하는 검증 동작(예: Jira에서 Admin 권한 확인). 결과는 OK 또는 FAIL이다.
+
+### 등록과 운영
+
+**Registration (등록)**:
+특정 System을 특정 Project(Scope가 PR이면 Project와 Revision)에 지원하기로 하고 필요한 Input 값을 담은 단위.
+_Avoid_: 신청, Subscription
+
+**Registration Status**:
+Registration의 상태. INCOMPLETE(필수 입력 누락), IN_PROGRESS(지원 중), DONE(지원 기간 종료), DEACTIVATED(수동 비활성) 중 하나다.
+_Avoid_: Submit, Active, Done을 "준비 완료"의 뜻으로 쓰는 것
+
+**Support Period (지원 기간)**:
+Registration의 지원 시작일과 종료일. 비어 있으면 MTO 규칙을 따른다.
+
+**Health Check (상태 체크)**:
+System Owner가 등록한 쿼리로, IN_PROGRESS인 Registration이 실제로 정상 지원되고 있는지 판정하는 것.
+
+**Recommendation (추천)**:
+아직 등록되지 않았지만 등록이 필요해 보이는 System. 대상은 기본 System 미등록, 알람 도래, 등록된 System의 후행이다.
+_Avoid_: 제안, 권장
+
+**System 사용 중지**:
+System이 신규 Registration을 더 받지 않는 상태. 기존 Registration은 영향을 받지 않는다.
+_Avoid_: 삭제, 비활성(Registration의 DEACTIVATED와 혼동)
+
+**Alarm Rule**:
+"이 System은 이 Product Type의 이 Milestone보다 N일 전에 등록되어야 한다"는 알림 규칙.
