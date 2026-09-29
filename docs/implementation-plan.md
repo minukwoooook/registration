@@ -1,0 +1,408 @@
+# 구현 계획
+
+용어는 [CONTEXT.md](../CONTEXT.md), 규칙은 [spec.md](spec.md), 구성은 [architecture.md](architecture.md)를 따른다. 이 문서는 **무엇을 어떤 순서로 만들고, 각 단계를 어떻게 통합 테스트할지**만 다룬다.
+
+## 진행 방식
+
+- **환경 셋업(P0)을 먼저 끝낸 뒤** 기능 단계(P1~P10)를 진행한다.
+- 각 단계는 DB · Backend · Frontend를 함께 만드는 **세로 조각**이다. 단계가 끝나면 docker compose로 전체를 띄워 통합 테스트를 통과해야 다음 단계로 넘어간다.
+- 단계마다 마이그레이션 파일을 하나 이상 추가한다(`V00N__<단계>.sql`). 앞 단계의 테이블은 뒤 단계에서 필요한 만큼만 확장한다.
+- 설계 문서와 다르게 구현해야 하는 것이 생기면 먼저 문서를 고친다. 되돌리기 어려운 결정이면 ADR을 추가한다.
+- 아래 **결정 필요** 항목(D1~D10)은 표시한 단계를 시작하기 전에 정한다.
+
+```mermaid
+flowchart LR
+    P0[P0 환경] --> P1[P1 기반]
+    P1 --> P2[P2 System 정의]
+    P1 --> P3[P3 Project]
+    P2 --> P4[P4 Registration 기본]
+    P3 --> P4
+    P4 --> P5[P5 Registration 확장]
+    P5 --> P6[P6 선후행 · Link]
+    P6 --> P7[P7 기본 System · 추천 · 알람]
+    P7 --> P8[P8 Health Check]
+    P7 --> P9[P9 일괄 적용 · 비교 · View]
+    P8 --> P10[P10 이관 준비]
+    P9 --> P10
+```
+
+### 단계 완료 기준 (모든 단계 공통)
+
+1. 빈 DB에서 `make db-reset`으로 모든 마이그레이션과 stub·seed가 적용된다.
+2. DB 규칙 검사(식별자 30자, 19c 금지 기능)를 통과한다.
+3. Backend 단위·DB 통합 테스트, Frontend 컴포넌트 테스트가 통과한다.
+4. 그 단계의 **통합 테스트 시나리오**가 compose 환경에서 E2E로 통과한다. 앞 단계 시나리오도 다시 통과한다(회귀).
+5. 문서와 달라진 점이 있으면 문서에 반영했다.
+
+## 저장소 구성 (P0에서 만든다)
+
+```
+docker-compose.yml     oracle · db-init · backend · frontend
+Makefile               up, down, db-reset, test, e2e, job, lint
+db/
+  migrations/          V001__base.sql … (회사 환경에도 그대로 적용)
+  dev/                 외부 테이블 stub, V_ View, seed (로컬 전용)
+  tools/               마이그레이션 적용기, DB 규칙 검사
+backend/
+  app/                 api/ · auth/ · repositories/ · services/ · engine/ · jobs/ · actions/
+  tests/               unit/ · db/
+frontend/
+  src/                 app/ · api/ · components/ · features/<화면>/
+  dev-shell/           포털 대신 사용자 ID를 고르고 앱을 iframe으로 띄우는 페이지
+e2e/                   Playwright 시나리오 (단계별 폴더)
+scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
+```
+
+## 테스트 전략
+
+| 층 | 도구 | 대상 |
+|---|---|---|
+| DB | 적용기 + 검사 스크립트 | 빈 DB에서 전체 적용, 식별자 30자, 금지 기능(JSON 타입, SQL 매크로 등) grep, View 조회 |
+| Backend 단위 | pytest | DB 없이 도는 순수 로직: 상태 판정, 누락 수, 지원 기간 기본값, 연결 매칭, 추천, 칸 우선순위, Revision 정규화, 쿼리 검증 |
+| Backend DB 통합 | pytest + XE 컨테이너 | Repository, 트랜잭션 단위 서비스(값 저장 → Link 동기화 → 상태 → 이력), API(httpx TestClient) |
+| Frontend | Vitest + Testing Library + MSW | 입력 렌더러, 폼 변경 추적, 화면 상태(URL 쿼리) |
+| 통합(E2E) | Playwright | compose 전체. dev-shell에서 사용자를 골라 화면을 조작하고, 필요하면 DB를 직접 조회해 확인 |
+| 배치 | `scripts/run-job.sh` + pytest | 날짜를 고정하고 내부 API 호출 후 결과 테이블 확인 |
+
+- **시각 고정**: DONE, D-N, 기한 지남은 날짜에 의존한다. Backend의 "오늘"은 clock 모듈 한 곳에서만 얻고, 로컬에서는 고정할 수 있게 한다(D7).
+- **테스트 데이터**: seed는 화면 확인용 기본 시나리오(A칩 등)만 둔다. E2E 시나리오는 시작할 때 API로 필요한 데이터를 만들고, 스위트 시작 전에 DB를 초기화한다.
+
+---
+
+## P0. 환경 셋업
+
+**목표**: `make up` 한 번으로 DB · Backend · Frontend가 뜨고, 세 층이 연결된 것을 E2E로 확인한다.
+
+**DB**
+- compose `oracle`: `gvenzl/oracle-xe:21`, PDB `XEPDB1`, 앱 계정 생성, 데이터 볼륨, healthcheck.
+- 마이그레이션 적용기(D2): `db/migrations`의 미적용 파일을 순서대로 실행하고 `SCHEMA_VERSION`에 기록한다. `db-init` 서비스가 적용기 → `db/dev` stub → seed 순으로 실행한다.
+- `V001__base.sql`: `SCHEMA_VERSION`, `CODE`(최소한 `ADMIN_TEAM` 그룹).
+- `db/dev`: `V_HR_USER`, `V_ERP_PROJECT`, `V_ERP_MILESTONE`, `PRODUCT_TYPE`, 메일 발송 테이블의 stub(D8)과 `V_` View. seed: PM 사용자 2명, ADMIN 사용자 2명, Product Type 3종.
+- DB 규칙 검사 스크립트(식별자 30자, 금지 기능).
+
+**Backend**
+- FastAPI 골격, 환경 변수 설정(DSN, 계정, 내부 API 토큰), python-oracledb thin 동기 풀.
+- **트랜잭션 헬퍼**: 요청 하나를 연결 하나·트랜잭션 하나로 묶는다. 이후 "원래 작업과 같은 트랜잭션에서 Link 동기화·상태·이력"을 이 위에서 구현한다.
+- 공통: camelCase 응답 모델 기반 클래스, 오류 응답 형식(`code`, `message`, `fields`), clock 모듈, 로깅.
+- auth adapter 최소판: `X-User-Id` → `V_HR_USER` 조회 → `ADMIN_TEAM`이면 ADMIN. `GET /api/v1/me`.
+- pytest 구성: 테스트용 스키마(D9), DB fixture.
+
+**Frontend**
+- Vite + React + TypeScript, Ant Design, React Router, TanStack Query, ESLint/Prettier, Vitest.
+- API 클라이언트: 메모리에 보관한 사용자 ID를 `X-User-Id`로 붙이고, 오류 응답을 공통 처리한다(D4).
+- 전역 레이아웃 골격: 상단 가로 메뉴, 사용자 이름·팀, 라우트 변경 시 `postMessage`로 경로 알림.
+- dev-shell: 사용자 선택 → 앱을 iframe(고정 높이)으로 띄움.
+
+**브라우저 확인 (Claude Code)** — 설정 완료
+- Claude Code가 WSL 안의 헤드리스 Chromium으로 화면을 직접 열어 클릭·입력·스크린샷·콘솔 에러를 확인한다. `e2e/`의 Playwright 시나리오와는 별개인 개발 보조 도구다.
+- Playwright MCP `@playwright/mcp@0.0.83`을 user 범위로 등록한다. 옵션은 `--headless --browser chromium`이다.
+  ```bash
+  sudo npx playwright install-deps chromium                        # Chromium용 OS 라이브러리 (별도 터미널에서 실행)
+  npx @playwright/mcp@0.0.83 install-browser chrome-for-testing    # MCP 버전에 맞는 브라우저 빌드
+  claude mcp add playwright -s user -- npx -y @playwright/mcp@0.0.83 --headless --browser chromium
+  ```
+- 기본값(`chrome` 채널)은 설치되지 않은 Google Chrome을 찾으므로 `--browser chromium`을 붙인다.
+- MCP는 버전마다 필요한 브라우저 빌드가 다르다. 그래서 버전을 고정하고, 올릴 때는 새 버전으로 `install-browser`를 먼저 실행한다.
+- sudo는 `!` 프롬프트에서 비밀번호를 받지 못하므로 별도 터미널에서 실행한다.
+
+**통합 테스트**
+- 빈 볼륨에서 `make up` → `SCHEMA_VERSION`에 V001이 기록된다. `make db-reset`을 두 번 실행해도 결과가 같다.
+- dev-shell에서 PM을 고르면 이름·팀이 보이고 `ADMIN ▾`이 없다. ADMIN을 고르면 `ADMIN ▾`이 보인다.
+- `make test`, `make e2e`, `make lint`가 모두 돈다.
+
+---
+
+## P1. 기반: 권한 · 기준 데이터 · ADMIN Query 실행기
+
+**목표**: 이후 모든 단계가 기대는 권한 경계와 **쿼리 실행기(보안 경계, ADR-0005)**를 먼저 완성한다.
+
+**DB** (`V002`)
+- `CODE` 전체 그룹 seed(`SYSTEM_YN='Y'`: SCOPE, INPUT_TYPE, REG_STATUS, REG_ORIGIN, VALUE_SOURCE, REUSE_MODE, ACTION_TYPE, EVENT_TYPE, QUERY_PURPOSE 등).
+- `ADMIN_QUERY`, `SUBCAT_TYPE`, `INPUT_TYPE_ATTR_DEF`(+ 4개 타입의 속성 정의 seed), `PROJECT_ATTR_DEF`.
+- `db/dev`: Block·Label 목록 stub 테이블.
+
+**Backend**
+- `/admin/*` 권한 검사(403 `FORBIDDEN`), `GET /lookups`.
+- **query executor**: SELECT/WITH 한 문장만 허용, 바인드 변수 화이트리스트, 타임아웃 5초(`call_timeout`), 최대 1000행(`truncated`), 용도별 결과 컬럼 검사, 위반은 422 `QUERY_REJECTED`. System 문맥이 필요한 검사(P System의 `:revision`, `:in_*` 대상)는 검사 함수의 자리만 두고 P2에서 채운다.
+- `/admin/queries` CRUD + `POST /admin/queries/test`, 참조 중 삭제 409(참조는 P2부터 생김).
+- `/admin/subcat-types`, `/admin/project-attr-defs`, `/admin/codes`(`SYSTEM_YN='Y'`는 409).
+
+**Frontend**
+- ADMIN 라우트 가드와 권한 없음 화면, `ADMIN ▾` 메뉴, ADMIN 전환 버튼 줄.
+- **쿼리 편집기 컴포넌트**(SQL 입력, [테스트 실행], 결과 표·오류 표시). 이후 옵션·기본값·Action·Health Check에서 재사용한다.
+- S11 기준 정보: Sub Category 타입, Project 확장 속성, 코드 탭(팀별 과제명 탭은 P3).
+
+**테스트 중점**: 실행기 단위 테스트를 가장 촘촘히 한다. DML·DDL·PL/SQL 블록, 여러 문장, 주석·문자열 안의 키워드, 화이트리스트 밖 바인드, 타임아웃, 1000행 초과, 결과 컬럼 누락.
+
+**통합 테스트**
+- ADMIN이 Block 타입을 만들고 목록 쿼리를 [테스트 실행]하면 stub의 Block 목록이 보인다.
+- `DELETE FROM …`이나 `:foo` 바인드는 422와 사유를 보여준다.
+- PM이 `/admin/settings`에 들어가면 권한 없음 화면이 보이고, API를 직접 부르면 403이다.
+- `SYSTEM_YN='Y'` 코드는 화면에서 읽기 전용이고, API로 바꾸려 하면 409다.
+
+---
+
+## P2. System 정의와 버전 (ADMIN)
+
+**목표**: ADMIN이 System과 Input을 정의하고 Draft → 발행까지 할 수 있다. (선후행 연결 설정은 P6, 일괄 적용은 P9)
+
+**DB** (`V003`)
+- `SYS_SYSTEM`, `SYS_OWNER`, `SYS_VERSION`, `SYS_SECTION`, `SYS_SECTION_VER`, `SYS_INPUT`, `SYS_INPUT_VER`, `SYS_INPUT_ATTR`, `SYS_INPUT_OPTION`.
+
+**Backend**
+- `/admin/systems` 목록·생성·조회·수정·삭제, owners. (등록 건·참조 검사는 해당 테이블이 생기는 P4·P6에서 추가)
+- **versioning**: Draft 생성(최신 발행 버전 복사), 조회, 전체 저장, 폐기(Draft에서 새로 만든 논리 Section·Input 삭제), 발행(변경 요약), `PATCH /admin/versions/{vid}/display`, 버전 목록.
+- Draft 검증: Sub Category 없는 System은 Section 1개, P System에 Block·Label 금지, 타입·Section·Sub Category 변경 금지, 쿼리 문맥 검사(P System의 `:revision`, `:in_*`는 단일 값 Input만, 다른 Item Section 참조 금지), Action Checkbox·Link Input의 기본값 금지.
+
+**Frontend**
+- **입력 렌더러 컴포넌트**(Text, Dropdown, Button, Checkbox): 이 단계에서는 미리보기용 표시만 한다. P4에서 같은 컴포넌트로 입력 폼을 만든다.
+- S7 System 목록(이 단계의 열만).
+- S8 System 편집: Draft 줄(저장 안 됨/저장됨, 변경 건수, 떠날 때 경고, 발행 전 변경 요약), 기본 정보 탭, 입력 정의 3단 편집기(트리, 미리보기, `INPUT_TYPE_ATTR_DEF` 기반 속성 패널, 쿼리 편집기), 버전 탭(목록만).
+- 미리보기의 "샘플 Project 선택"과 옵션 쿼리 실행은 P3·P5 이후 연결한다.
+
+**통합 테스트**
+- ADMIN이 PR System을 만들고 공통 Section + Block Section, 네 가지 타입 Input, 정규식·정적 옵션·기본값을 넣어 Draft를 저장한다. 새로고침해도 그대로다.
+- 발행하면 v1이 되고 변경 요약이 보인다. 최신 발행 버전의 라벨을 바로 고치면 Draft에도 반영된다.
+- Input을 추가한 Draft를 폐기하면 그 Input Key를 다시 쓸 수 있다.
+- P System에 Block Section을 넣거나 쿼리에 `:revision`을 쓰면 저장이 막힌다.
+- 저장하지 않고 탭·화면을 떠나면 경고가 뜬다.
+
+---
+
+## P3. Project · Revision · 허브
+
+**목표**: PM이 Project와 Revision을 만들고 관리한다. 허브는 Registration 없이 뼈대만 보여준다.
+
+**DB** (`V004`)
+- `PROJECT`, `PROJECT_ATTR`, `PROJECT_REVISION`, `PROJECT_TEAM`, `PROJECT_ALIAS`, `PROJECT_CODE_HIST`, `REVISION_NAME_HIST`.
+- `db/dev`: 전사 Project·Milestone stub 데이터(Product Type마다 다른 Milestone 체계).
+
+**Backend**
+- `/erp/projects` 검색·조회·Revision 후보.
+- `POST /projects`(생성자 팀을 Related Team으로), `PATCH`, `resync`(필드 선택), `PATCH /code`(다른 Project가 쓰면 409 + ID, 이력), teams, aliases, `/admin/aliases` 일괄.
+- Revision 추가·수정(이름 정규화 `'evt 1'→'EVT1'`, 이름 이력, MTO)·삭제. 전사 Milestone 매칭 시 전사 이름도 정규화.
+- 표시명 계산(조회자 팀 Alias → 공통명)을 screen queries 공통 함수로 둔다.
+- `GET /projects/{id}/hub`: Project 정보, `erpDiff`, Revision(MTO, Milestone). System 영역은 빈 배열.
+- Project·Revision 삭제(이 단계에는 Registration이 없으므로 규칙은 P4에서 완성).
+
+**Frontend**
+- 단계 표시 컴포넌트 `①Project → ②Revision → ③System`.
+- S3 신규 모드(전사 검색·자동 채움, LOCAL 직접 입력) → 저장하면 상세 모드.
+- S3 상세 모드: 정보 카드, "전사 값과 다름" 배지와 비교·재동기화 대화상자, 관련 팀·팀별 과제명 관리, Revision 열 머리 메뉴([이름 변경] [MTO 수정] [삭제]), [+ Revision 추가](전사 후보 먼저), 종료 전환.
+- S11 팀별 과제명·관련 팀 일괄 관리 탭.
+
+**통합 테스트**
+- 전사 Project를 골라 만들고 값을 고친다. stub의 전사 값을 바꾸면 "전사 값과 다름"이 뜨고, 고른 필드만 재동기화된다.
+- LOCAL Project의 코드를 이미 쓰이는 전사 코드로 바꾸면 409와 그 Project 링크가 보인다. 다른 코드로 바꾸면 `PROJECT_CODE_HIST`에 남는다.
+- Revision `evt 1`을 추가하면 `EVT1`로 저장되고 전사 Milestone이 열 머리에 보인다.
+- 팀 B의 Alias를 넣으면 팀 B 사용자에게 Alias로 보이고, 검색은 공통명과 Alias 모두로 된다.
+
+---
+
+## P4. Registration 기본: 생성 · 입력 폼 · 상태 엔진
+
+**목표**: PM이 System을 추가하고 값을 입력하면 상태가 규칙대로 계산·저장된다. 시스템의 핵심 엔진을 이 단계에서 만든다.
+
+**DB** (`V005`)
+- `REGISTRATION`, `REG_ITEM`, `REG_VALUE`, `REG_VALUE_HIST`, `REG_EVENT_HIST`.
+
+**Backend**
+- **status engine** `compute_status(reg)`: 판정 우선순위, 누락 수(공통 필수, `MIN_ITEMS`, Item별 필수), 지원 기간 기본 종료일(PR·P MTO 규칙, KST), 상태가 바뀌면 저장 + `REG_EVENT_HIST`. Link 누락 판정은 자리만 두고 P6에서 채운다.
+- **default resolver**: 값 칸이 생길 때 STATIC·QUERY 기본값을 채운다. `:in_*`가 비어 못 채운 칸은 저장 시 참조 값이 채워지고 칸이 비어 있으면 채운다. 옵션에 없는 기본값은 버리고 경고.
+- `POST /registrations`(ORIGIN `MANUAL`, `changes` 포함), `GET /registrations/{id}/form`, `PATCH /registrations/{id}/values`(변경된 칸만, 정규식·옵션·4000바이트 검증, `REG_VALUE_HIST`), User Defined Item 추가·삭제(소프트 삭제, 같은 이름 재추가 시 복원), `PATCH /registrations/{id}`(지원 기간, 시작일 ≤ 종료일).
+- 재계산 트리거: `CREATE`, `INPUT_CHANGE`, `ITEM_CHANGE`, `SUPPORT_PERIOD`, `MTO_CHANGE`, `REVISION_ADD`·`REVISION_DELETE`.
+- 앞 단계 규칙 완성: 등록 건이 있는 System의 Scope 변경·삭제 409, 사용 중지 System은 신규 등록 불가, 미발행 System은 PM에게 숨김, Project·Revision 삭제 규칙(요청자가 지울 수 있는 건만 있으면 함께 삭제, `dryRun`).
+- `GET /projects/{id}/system-candidates`(추천 없이 전체 목록, 등록 여부, 내가 담당), 허브의 공통 System·Revision 매트릭스에 등록 건 표시.
+
+**Frontend**
+- S4 기본판: 전체 System 표(이름 검색, Scope 필터, [전체 | 내가 담당], 등록된 System 흐리게) → 입력 단계(Registration 없이 폼) → 저장하면 생성 후 S5로 이동. 추천 카드와 등록 계획 패널은 P6·P7.
+- S5 입력: 헤더(상태, 버전), 지원 기간(비우면 계산된 기본값·"MTO 미정" 표시), 공통 Section 폼, Sub Category Section의 Item 카드(아코디언, 접으면 요약·상태), "기본값" 배지, Input별 누락 표시, **변경 추적**(바뀐 칸만 전송), [저장].
+- S3 허브: 공통 System 칩, Revision 매트릭스 칸(상태 배지, 빈 칸 `+ 추가` → System·Revision이 미리 선택된 S4).
+
+**테스트 중점**: `compute_status`와 지원 기간 기본값은 표 기반 단위 테스트로 spec의 모든 경우를 덮는다(MTO 미정, Revision 없음, 미완료 종료, DEACTIVATED 우선 등).
+
+**통합 테스트**
+- 허브 빈 칸 `+ 추가` → S4 → 입력 단계 → 저장 → S5. 필수 2개 누락이면 INCOMPLETE, 누락 2다. 채우면 IN_PROGRESS가 되고 이벤트 이력이 남는다.
+- 모든 필수에 기본값이 있는 System은 추가하자마자 IN_PROGRESS다(ADR-0012).
+- Block Section `MIN_ITEMS=1`에서 Item이 없으면 누락 1. User Defined Item을 지웠다 같은 이름으로 다시 추가하면 값이 복원된다.
+- 오늘을 MTO 다음 날로 고정하면 지원 종료일 기본값이 지나 DONE("미완료 종료" 포함)이 된다. MTO를 고치면 해당 PR Registration과 P Registration이 다시 계산된다.
+- 두 브라우저에서 같은 Registration의 서로 다른 칸을 고쳐 저장하면 두 값이 모두 남는다(ADR-0017).
+- 정규식 불일치, 4000바이트 초과는 400과 칸별 사유를 보여준다.
+
+---
+
+## P5. Registration 확장: 런타임 쿼리 · Action · 값 불러오기 · 이력 · 비활성화 · 삭제
+
+**목표**: 쿼리 기반 입력과 Checkbox 검증, 입력 화면의 부가 기능을 완성한다.
+
+**DB** (`V006`, 필요 시): 인덱스 보강 정도. 새 테이블 없음.
+
+**Backend**
+- `/runtime/options`, `/runtime/subcat-candidates`, `/runtime/action`: (System, 버전, Project, Revision) + `formValues`로 바인딩, 모두 query executor 경유.
+- **action plugins**: SQL Action, 플러그인 레지스트리와 `{{in.<key>}}` 템플릿, 로컬 테스트용 가짜 플러그인. 실제 Jira 플러그인은 회사 환경 정보가 필요하므로 인터페이스만 만든다.
+- 저장 시 Action 재실행(새로 체크한 칸, 참조 값이 바뀐 칸, COPY로 들어온 체크) → FAIL·오류인 칸만 해제하고 `invalidated`로 응답.
+- Block·Label 원본 목록에서 사라진 Item 표시(`inSourceList`).
+- 값 불러오기: `copy-sources`, `copy-preview`(Item 이름 매칭, 미매칭 수, Link 제외, Prefill은 현재 선행 값 우선) → 적용은 values PATCH `source=COPY`.
+- `GET /registrations/{id}/history`(값 이력 + 이벤트, 커서).
+- 비활성화·해제(`MANUAL`), 삭제(PM은 `USER`·`COPY` 값이 없는 건만, ADMIN은 언제나, `dryRun`). 후행 영향 목록은 P6에서 채운다.
+- 입력 폼 미리보기(S8)에 샘플 Project를 골라 옵션 쿼리를 실행하는 경로 연결.
+
+**Frontend**
+- Dropdown·Button 쿼리 옵션(참조 `:in_*`가 비면 비활성, 저장 전 값 사용), 다중 선택 Button, Checkbox 즉시 검증(FAIL이면 체크 막고 메시지), 저장 후 해제된 칸 안내.
+- Block·Label 후보에서 Item 고르기, "원본 목록에 없음" 경고.
+- [다른 등록에서 불러오기] 대화상자(대상 선택 → 미리보기 → 덮어쓰기 확인), [변경 이력] 탭, 더보기 메뉴([비활성화/해제] [삭제] 확인 대화상자).
+- S4 표에서 비활성 등록은 "비활성" 표시와 [해제].
+
+**통합 테스트**
+- `jira_key`를 입력하고 **저장하지 않은 채** Button을 누르면 그 값으로 바인딩된 목록이 뜬다. `jira_key`가 비면 버튼이 비활성이다.
+- Action이 FAIL을 반환하면 체크가 막힌다. 체크 후 참조 값을 바꿔 저장했는데 서버 재실행이 FAIL이면, 그 칸만 해제되고 나머지는 저장된다.
+- Block 후보에서 CPU·NPU를 고르고 stub 목록에서 NPU를 지우면 "원본 목록에 없음"이 뜬다.
+- 다른 Project의 Registration에서 불러오면 이름이 같은 Item만 채워지고 미매칭 수가 표시된다. 적용된 값의 출처는 `COPY`다.
+- PM은 직접 입력한 값이 있는 Registration을 지울 수 없고, ADMIN은 지울 수 있다. 이력 탭에 생성·상태·Item·값 변경이 모두 보인다.
+
+---
+
+## P6. 선후행 · Link/Prefill · 순차 등록
+
+**목표**: System 간 의존과 값 재사용을 완성한다. 규칙이 가장 많은 단계이므로 단위 테스트 비중을 높인다.
+
+**DB** (`V007`)
+- `SYS_DEP`. (`SYS_INPUT_VER.SRC_INPUT_ID`, `REUSE_MODE`, `REG_VALUE.SRC_VALUE_ID`는 이미 있음)
+
+**Backend**
+- `PUT /admin/systems/{id}/predecessors`(순환·PR→P 금지, 연결이 남은 선행 제거 409), `dependents`, `GET /admin/graph`.
+- Draft 연결 검증: 선행 목록 안의 System만, Checkbox 금지, Item→공통 금지, Item→Item은 Sub Category 타입 동일, 타입 호환(Text ← Dropdown·단일 Button, Button 다중 여부 동일).
+- Scope 변경 검사에 PR→P 관계 추가, System 삭제 시 선행·연결 원본 참조 409.
+- **link sync**: 선행 Registration 찾기(Scope 조합, 같은 Revision), Section 조합, Item 이름 매칭, 다중 값 순서 유지, **연쇄 전파**, Prefill은 빈 칸만, 연결 끊김 규칙(없음·DEACTIVATED·선행 목록에서 빠짐·원본 Input 없음, DONE은 유지). 동기화 시점 전부에 연결: 값 저장, 생성, Item 추가·삭제, 비활성화·해제, 삭제. 사용자 저장이 아닌 경로로 참조 값이 바뀐 Checkbox는 유지.
+- status engine에 Link 누락(`PRED_EMPTY`, `PRED_DEACTIVATED`)과 트리거 `LINK_CHANGE`, `PRED_*` 추가.
+- Link Input 직접 수정 400 `READ_ONLY`. 삭제 `dryRun`에 영향받는 후행 목록.
+- `POST /registration-plans`(누락된 선행을 선행의 선행까지 위상 순서로), ORIGIN `PREDECESSOR`.
+
+**Frontend**
+- S8 선후행·연결 탭(선행 목록, Input 연결 표, 참조하는 후행, 참조되는 Input 수정·삭제 경고), 속성 패널의 선행 연결 설정.
+- S9 의존 그래프(React Flow + dagre, 검색·Scope 필터, 경로 강조, 오른쪽 패널).
+- S4 등록 계획 패널(선행 체크박스, 진행 순서) → 하위 단계 줄, [저장하고 다음] / [나중에 입력] / [이 System 제외], `plan`·`step`을 URL에 보관.
+- S5: Link 배지("○○에서 연결 · 읽기 전용"), 선행 상태 배지, 누락 원인 구분(직접 입력 필요 / 선행 원인).
+
+**테스트 중점**: link sync는 Scope 조합(P→P, P→PR, PR→PR) × Section 조합 × 끊김 사유를 표 기반으로 테스트한다. 연쇄(A→B→C)와 한 트랜잭션 안에서의 롤백도 DB 통합 테스트로 확인한다.
+
+**통합 테스트**
+- Z → A → B 체인(Z는 P, A·B는 PR)을 정의한다. 순환이나 PR→P를 지정하면 409다.
+- PM이 B를 추가하면 Z·A를 함께 등록할지 묻는다. Z [저장하고 다음] → 새로고침해도 A 단계에서 이어진다 → A [나중에 입력] → B에서 Link 값이 채워져 있고 선행 배지가 보인다.
+- Z 값을 바꾸면 A를 거쳐 B까지 전파되고 각 이력이 남는다. 모든 Revision의 B가 같은 값을 받는다.
+- A를 비활성화하면 B가 INCOMPLETE(선행 원인)가 되고, 해제하면 돌아온다.
+- Prefill 칸은 사용자가 고친 뒤에는 선행 값이 바뀌어도 그대로다.
+- A를 삭제하려 하면 영향받는 B 목록이 확인 대화상자에 나온다.
+
+---
+
+## P7. Default System · 추천 · 알람 · 등록 현황
+
+**목표**: 자동 등록과 추천, Milestone 알람, 그리고 이것들을 모아 보여주는 S1을 완성한다.
+
+**DB** (`V008`)
+- `PTYPE_DEFAULT_SYS`, `ALARM_RULE`, `ALARM_RULE_DAY`, `NOTI_LOG`.
+
+**Backend**
+- 기본 구성: `default-ptypes`, `product-types/{code}/defaults`, `apply-existing` 미리보기·적용.
+- Project 생성 시 P Default System, Revision 생성 시 PR Default System 자동 등록(ORIGIN `DEFAULT_SYS`, `:user_id`는 생성자). 미발행·사용 중지 System은 건너뜀.
+- **추천 엔진**: 기본 System 미등록, 알람 도래, 등록된 System의 후행(Scope 조합 규칙, DEACTIVATED 선행 제외). 종료 Project·사용 중지·미발행 제외, DEACTIVATED 등록은 등록됨으로 봄.
+- 알람 규칙 CRUD, 알람 도래 계산(PR은 해당 Revision, P는 가장 이른 Revision의 Milestone), **`milestone-alarm` 작업**(가장 작은 N 하나, `NOTI_LOG` UK, 수신자 규칙, 수신자 팀 Alias, 딥링크).
+- 메일 adapter(D8), 내부 API 토큰 검사, `scripts/run-job.sh`.
+- `GET /overview`(Project·System 보기, 알림 줄, System 필터 열, 개수 정렬용 값), 허브의 추천 행·`recommendedOnly`, system-candidates의 추천 사유, "종료 제안" 배지.
+
+**Frontend**
+- S1 등록 현황: Project 기준·System 기준 보기, 내 팀/전체, 진행 중/전체, System 필터와 상태 열, 검색, 알림 줄 칩(입력 필요 → S5, 곧 등록 필요 → S4). 필터·정렬·스크롤을 URL에 보관하고 허브의 [← 등록 현황]으로 복원.
+- S3 추천 칩(점선 + 사유), S4 추천 카드와 [추천 | 전체 | 내가 담당].
+- S8 기본 적용·알람 탭(선행 누락 경고, 기존 Project 적용, Alarm Rule 표와 D-N 칩, 다음 발송 예정), S10 기본 구성.
+
+**통합 테스트**
+- SoC 기본 System으로 JIRA(P)와 DVFS(PR)를 지정한다. SoC Project를 만들면 JIRA가, Revision을 추가하면 DVFS가 자동 등록된다.
+- 기본 목록에 System을 추가해도 기존 Project에는 자동 반영되지 않는다. [기존 진행 중 Project에 적용] 미리보기 후 적용하면 등록된다.
+- 규칙(ML2, 30/14/7)을 만들고 오늘을 ML2 10일 전으로 고정해 작업을 실행하면, 수신자마다 D-14 메일 1건이 들어간다. 다시 실행해도 늘지 않는다. 등록해서 IN_PROGRESS가 되면 멈춘다.
+- S1에서 알림 칩과 추천 수가 보이고, 칩을 누르면 올바른 화면으로 간다. 허브에서 [← 등록 현황]을 누르면 필터·정렬·스크롤이 복원된다.
+- 종료한 Project는 추천과 알람에서 빠진다.
+
+---
+
+## P8. Health Check · 시스템 현황
+
+**목표**: 지원 중인 Registration의 실제 상태를 주기적으로 확인하고 히트맵으로 보여준다.
+
+**DB** (`V009`)
+- `HEALTH_LATEST`, `HEALTH_HIST`. 전체 체크 진행률 저장 방식에 따라 작업 테이블 추가(D6).
+
+**Backend**
+- `PUT /admin/systems/{id}/health-query`(`:user_id` 금지), `HEALTH_USE_YN`.
+- **`health-check` 작업**: 대상(IN_PROGRESS + 쿼리 있음 + 사용), 연속 FAIL 횟수, 정확히 2가 될 때만 Owner에게 메일, OK·WARN이면 0, 쿼리 실행 오류는 FAIL + "체크 쿼리 실행 실패: …".
+- `POST /health/{regId}/run`(동기), `POST /health/run-all`(202 + `jobId`), `GET /jobs/{jobId}`(job runner).
+- `GET /health/heatmap`(칸 우선순위, Project·Revision 보기, 쓰지 않는 열 숨김, 상태별 건수), `GET /health/{regId}/history`, `purge-history` 작업(90일).
+
+**Frontend**
+- S8 상태 체크 탭(사용 여부, 쿼리 편집기, 샘플 등록으로 테스트, 최근 결과).
+- S6 히트맵: 상태별 건수 카드(필터), 범례, 보기 전환, 필터, 고정 Project 열과 가로 스크롤, 칸 툴팁(Revision별 결과, 연속 횟수, 시각), 칸·행·열 머리 이동, [지금 체크]와 진행률.
+
+**통합 테스트**
+- 특정 Registration에 FAIL을 반환하는 쿼리를 걸고 작업을 두 번 실행하면 Owner 메일이 1건, 세 번째에는 추가되지 않는다. OK가 한 번 나오면 연속 횟수가 0이 된다.
+- 쿼리가 타임아웃이면 FAIL과 "체크 쿼리 실행 실패"가 기록된다.
+- 히트맵에서 PR System 칸은 Revision 중 가장 우선순위가 높은 상태를 보이고, 쿼리 없는 System은 초록("체크 없음")이다.
+- [지금 체크]를 누르면 진행률이 올라가고 끝나면 히트맵이 갱신된다.
+
+---
+
+## P9. 버전 일괄 적용 · System 기준 화면 · 담당자 View
+
+**목표**: 버전 전환, 여러 Registration 비교, System 담당자에게 주는 SQL 인터페이스를 완성한다.
+
+**DB** (`V010`)
+- `V_REG_SUMMARY`, `V_REG_VALUE`(`SUPPORT_END_EFF`, `IN_VERSION_YN`, 삭제 Item 제외, `UPDATED_AT` 규칙).
+- 담당자 계정 권한 부여 SQL 템플릿(로컬에서는 테스트용 계정 하나로 확인).
+
+**Backend**
+- `apply-preview`·`apply`: 버전 포인터 변경, 새 Input 기본값 채움, link sync, 재계산(`VERSION_APPLY`), Checkbox 유지. 따르는 Registration이 0건이 된 옛 버전은 RETIRED.
+- `GET /systems/{id}/registrations`, `GET /systems/{id}/compare`(Input Key 맞춤, 최신 라벨, "해당 버전에 없음", Item 이름 매칭, `diff`).
+- `GET /admin/systems/{id}/pivot-sql`.
+- **`recompute-status` 작업**(모든 Registration, `DATE`).
+- S7 등록 수(진행/전체) 열.
+
+**Frontend**
+- S8 버전·일괄 적용 탭(현재 → 적용 후, 사유, 대상 선택, 적용 후 INCOMPLETE 건수), 발행 직후 이 탭으로 이동. PIVOT SQL 탭([복사]).
+- S12 등록 목록(Input 열 선택을 브라우저에 기억, 체크 후 [선택 비교])과 값 비교(기준 열 전환, 차이 강조, [차이만 보기]).
+- S1 System 필터의 [값 비교], S5 [다른 등록과 비교], S6 열 머리에서 S12로 이동 연결.
+
+**통합 테스트**
+- v2에서 필수 Input 하나(기본값 있음)를 추가하고 하나를 빼서 발행한다. 미리보기가 현재 → 적용 후 상태를 보여주고, 적용하면 버전이 바뀐다. 빠진 Input의 값은 `V_REG_VALUE`에 `IN_VERSION_YN='N'`으로 남는다. v1을 따르는 건이 없으면 RETIRED다.
+- 세 Project의 Registration을 비교하면 기준과 다른 칸이 강조되고, 한쪽에만 있는 Item은 "Item 없음"이다.
+- 복사한 PIVOT SQL을 담당자 계정으로 실행하면 가로형 결과가 나온다.
+- 오늘을 이동시켜 `recompute-status`를 실행하면 기간이 끝난 건이 DONE이 되고 이벤트 이력(`DATE`)이 남는다.
+
+---
+
+## P10. 이관 준비 · 전체 회귀
+
+**목표**: 회사 19c 환경으로 옮길 수 있는 상태를 만든다.
+
+- 전체 E2E 회귀, 운영 규모 seed(예: Project 50 × System 30)로 화면 단위 조회 응답 시간 확인.
+- 이관 문서: 환경 변수 목록, `V_` View 재정의 대상과 컬럼 대응표, 메일 adapter 교체 지점, auth adapter 교체 지점, 마이그레이션 적용 절차.
+- Airflow DAG 정의(`recompute-status` 00:10, `milestone-alarm` 08:00, `health-check` 매시간, `purge-history` 매일).
+- 19c 스모크 테스트 체크리스트: 마이그레이션 적용, `/me`, System 정의·발행, Registration 생성·저장, Link 동기화, 배치 4종, 담당자 View 조회.
+- `README.md`의 미결 사항(디자인 가이드, iframe 높이, 외부 테이블 이름, ID 전달, 딥링크) 중 확정된 것을 반영한다.
+
+---
+
+## 결정 필요
+
+추천안을 적어 두었다. 표시한 단계를 시작하기 전에 정한다.
+
+| # | 항목 | 추천안 | 다른 선택지 | 필요 시점 |
+|---|---|---|---|---|
+| D1 | 패키지·빌드 도구 | Backend `uv` + ruff, Frontend `npm` | pip/venv, pnpm (회사 사내 미러 지원 여부에 따라) | P0 |
+| D2 | 마이그레이션 적용기 | Python 스크립트(python-oracledb, `/` 구분 PL/SQL 지원). 회사에서도 같은 스크립트 사용 | 컨테이너 안 sqlplus로 파일 실행 | P0 |
+| D3 | 마이그레이션 불변 시점 | 회사 첫 적용 전까지는 V001~ 파일을 고쳐도 됨(로컬은 `db-reset`). 첫 적용 이후에는 추가만 | 처음부터 추가만 | P0 |
+| D4 | dev-shell → 앱 사용자 ID 전달 | iframe src 쿼리 파라미터(`?userId=`)로 받아 메모리에 보관. 포털 방식이 정해지면 이 한 곳만 바꿈 | `postMessage` | P0 |
+| D5 | API 타입 공유 | FastAPI OpenAPI에서 `openapi-typescript`로 TS 타입 생성 | 손으로 작성 | P1 |
+| D6 | 전체 Health Check 진행률 저장 | DB 작업 테이블(`JOB_RUN`) 추가 — uvicorn worker가 여러 개여도 `GET /jobs/{id}`가 동작. **ERD에 없는 테이블이라 문서 추가 필요** | 메모리 저장 + worker 1개 고정 | P8 |
+| D7 | 테스트용 날짜 고정 | 로컬 전용 환경 변수로 켜는 `POST /internal/dev/clock`(운영 설정에서는 라우트 자체를 등록하지 않음) | 환경 변수 + 재시작 | P4 |
+| D8 | 메일 발송 테이블 stub | 메일 adapter 한 곳에서 INSERT하고, stub은 제목·본문·수신자·생성 시각만 둔 임시 테이블 | 실제 테이블 구조 확인 후 맞춤 | P7 |
+| D9 | Backend DB 테스트 격리 | 같은 XE 컨테이너에 테스트 전용 스키마를 두고, 테스트마다 테이블 비우기 | 테스트마다 트랜잭션 롤백(서비스가 commit하므로 연결 주입 필요) | P0 |
+| D10 | E2E 도구 | Playwright(dev-shell iframe 안을 조작) | Cypress | P0 |
