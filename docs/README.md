@@ -8,6 +8,8 @@
 | [erd.md](erd.md) | 테이블, 관계, System 담당자에게 제공하는 View |
 | [screens.md](screens.md) | 화면 목록, 라우트, 화면별 구성과 동작 |
 | [api.md](api.md) | API 규약, 엔드포인트, 주요 요청·응답 예시 |
+| [implementation-plan.md](implementation-plan.md) | 구현 단계(P0~P10), 단계별 통합 테스트, 결정 필요 항목 |
+| [progress.md](progress.md) | 단계별 진행 기록 |
 | [adr/](adr/) | 되돌리기 어려운 설계 결정 기록 |
 
 ## 미결 사항

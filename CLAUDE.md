@@ -2,9 +2,9 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Current state
+## Progress
 
-The repo holds **design docs only**. No code, build files, or tests exist yet. Implementation follows `docs/implementation-plan.md`: stage P0 (environment) comes first, then P1–P10. The commands and layout below are **planned** in that doc. Check that a command exists before you run it.
+Implementation follows `docs/implementation-plan.md` stage by stage (P0 environment, then P1–P10). Which stages are done, what changed from the docs, and what is left are recorded in `docs/progress.md`; read it before starting work. When a stage is finished and the user confirms it, update that file and tag the commit `pN-done`.
 
 The docs are written in Korean. Domain terms stay in English (Project, Revision, System, Registration, Input, Item, …). Use the exact terms defined in `CONTEXT.md`, and avoid the words it lists under `_Avoid_` (e.g. never call a System Version a "Revision", and never say "Submit" or "Active" for a Registration Status).
 
@@ -69,7 +69,7 @@ Never write production code ahead of its test. Fixing a bug starts with a test t
 
 Test files, config, type, style, and framework skeleton files, as well as SQL, are exempt. When the guard blocks an edit, write the test first. Do not look for a way around the guard, and do not edit `scripts/tdd-guard.sh`. If an exemption seems wrong, ask the user.
 
-## Planned commands and layout (from implementation-plan.md, not yet created)
+## Commands and layout (from implementation-plan.md)
 
 - `make up` / `make down`: docker compose with the services `oracle`, `db-init`, `backend`, `frontend`
 - `make db-reset`: apply all migrations, then the `db/dev` stubs, then seed. Running it twice must give the same result.
@@ -86,7 +86,7 @@ To be done, a stage must pass all of the following on a fresh DB, and the earlie
 - the frontend tests
 - that stage's E2E scenario
 
-Tooling choices D1–D10 (e.g. `uv` + ruff, npm, openapi-typescript) are recommendations until the user decides. Confirm with the user before relying on them.
+Decisions D1–D10 in `docs/implementation-plan.md` are recommendations until marked **확정**. Confirm an undecided one with the user before relying on it.
 
 ## Browser checks
 
