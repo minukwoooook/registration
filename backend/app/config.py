@@ -1,0 +1,12 @@
+from pydantic_settings import BaseSettings
+
+
+class Settings(BaseSettings):
+    """Read from environment variables (DB_DSN, DB_USER, ...)."""
+
+    db_dsn: str
+    db_user: str
+    db_password: str
+    db_pool_min: int = 1
+    db_pool_max: int = 10
+    internal_api_token: str

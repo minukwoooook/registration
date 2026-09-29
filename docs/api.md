@@ -26,10 +26,13 @@
 | HTTP | 경우 | `code` 예 |
 |---|---|---|
 | 400 | 검증 실패(형식 오류, 옵션에 없는 값, Link Input 수정) | `VALIDATION_FAILED` |
+| 401 | `X-User-Id` 헤더가 없거나 `V_HR_USER`에 없는 사용자 | `UNAUTHENTICATED` |
 | 403 | ADMIN이 아닌 사용자가 `/admin/*` 호출 | `FORBIDDEN` |
 | 404 | 대상 없음 | `NOT_FOUND` |
 | 409 | 규칙 위반(등록 건이 있는 System의 Scope 변경·삭제, 순환 관계, PR→P 선행, 규칙을 어기게 되는 Scope 변경, Input 연결이 남은 선행 제거, 허용되지 않는 Input 연결(Checkbox, Item→공통, 타입 불일치), 읽기 전용 코드 수정) | `RULE_VIOLATION` |
 | 422 | ADMIN Query 규약 위반(SELECT 외 문장, 허용되지 않은 바인드 변수, P System의 `:revision`, 다중 값 Input이나 다른 Item Section을 가리키는 `:in_*`, Health Check의 `:user_id`, 결과 컬럼 누락, 타임아웃) | `QUERY_REJECTED` |
+
+`fields`의 형식은 두 가지다. Input 값 검증은 위 예처럼 `{ inputKey, item, reason }`이다. 요청 본문 자체의 형식 오류(필드 누락, 타입 불일치)는 `{ field, reason }`이며, `field`는 camelCase 경로(예: `changes.0.values`)다.
 
 필수 누락은 오류가 아니다. 저장이 성공하고, 응답에 다시 계산한 `status`와 `missingCount`가 담긴다.
 

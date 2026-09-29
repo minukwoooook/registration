@@ -1,0 +1,77 @@
+name: reg
+
+services:
+  oracle:
+    image: gvenzl/oracle-xe:21
+    environment:
+      ORACLE_PASSWORD: ${ORACLE_PASSWORD:-oracle}
+      APP_USER: ${DB_USER:-REG}
+      APP_USER_PASSWORD: ${DB_PASSWORD:-reg}
+    ports:
+      - "1521:1521"
+    volumes:
+      - oracle-data:/opt/oracle/oradata
+      - ./db/docker-init:/container-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+  # Applies pending migrations, then the local db/dev stubs and seed.
+  db-init:
+    build: ./backend
+    command: ["python", "/db/tools/migrate.py", "apply", "--dev"]
+    environment: &db-env
+      DB_DSN: oracle:1521/XEPDB1
+      DB_USER: ${DB_USER:-REG}
+      DB_PASSWORD: ${DB_PASSWORD:-reg}
+    volumes:
+      - ./db:/db:ro
+    depends_on:
+      oracle:
+        condition: service_healthy
+
+  backend:
+    build: ./backend
+    command: ["uvicorn", "--factory", "app.main:create_app","--host", "0.0.0.0", "--port", "8000", "--reload"]
+    environment:
+      <<: *db-env
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-local-dev-token}
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend/app:/app/app
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  frontend:
+    image: node:24-slim
+    working_dir: /app
+    command: ["sh", "-c", "npm ci && npm run dev -- --host 0.0.0.0"]
+    environment:
+      BACKEND_URL: http://backend:8000
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app
+      - frontend-node-modules:/app/node_modules
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:5173/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 60
+
+volumes:
+  oracle-data:
+  frontend-node-modules:
