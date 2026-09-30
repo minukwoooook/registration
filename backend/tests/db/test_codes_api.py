@@ -22,10 +22,12 @@ def test_lists_groups_with_their_system_flag(api):
 
 
 def test_put_replaces_an_editable_group(api):
-    body = {"codes": [
-        {"code": "DESIGN_SYS", "name": "설계시스템팀", "sortOrder": 1, "use": True},
-        {"code": "NEW_TEAM", "name": "새 팀", "sortOrder": 2, "use": False},
-    ]}
+    body = {
+        "codes": [
+            {"code": "DESIGN_SYS", "name": "설계시스템팀", "sortOrder": 1, "use": True},
+            {"code": "NEW_TEAM", "name": "새 팀", "sortOrder": 2, "use": False},
+        ]
+    }
     r = api.put(f"{BASE}/ADMIN_TEAM", json=body, headers=ADMIN)
     assert r.status_code == 200
     codes = _groups(api)["ADMIN_TEAM"]["codes"]

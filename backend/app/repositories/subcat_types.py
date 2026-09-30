@@ -10,8 +10,13 @@ _COLS = "SUBCAT_TYPE_ID, TYPE_CODE, TYPE_NAME, LIST_QUERY_ID, NEED_REVISION_YN, 
 
 def _out(row) -> SubcatTypeOut:
     return SubcatTypeOut(
-        id=row[0], type_code=row[1], type_name=row[2], list_query_id=row[3],
-        need_revision=is_y(row[4]), use=is_y(row[5]), user_defined=row[3] is None,
+        id=row[0],
+        type_code=row[1],
+        type_name=row[2],
+        list_query_id=row[3],
+        need_revision=is_y(row[4]),
+        use=is_y(row[5]),
+        user_defined=row[3] is None,
     )
 
 
@@ -30,8 +35,14 @@ def get(conn: oracledb.Connection, type_id: int) -> SubcatTypeOut | None:
 
 
 def insert(
-    conn: oracledb.Connection, *, type_code: str, type_name: str, list_query_id: int | None,
-    need_revision: bool, use: bool, user_id: str,
+    conn: oracledb.Connection,
+    *,
+    type_code: str,
+    type_name: str,
+    list_query_id: int | None,
+    need_revision: bool,
+    use: bool,
+    user_id: str,
 ) -> int:
     with conn.cursor() as cur:
         new_id = cur.var(int)
@@ -39,8 +50,13 @@ def insert(
             "INSERT INTO SUBCAT_TYPE (TYPE_CODE, TYPE_NAME, LIST_QUERY_ID, NEED_REVISION_YN,"
             " USE_YN, CREATED_BY, UPDATED_BY) VALUES (:code, :name, :q, :rev, :use, :u, :u)"
             " RETURNING SUBCAT_TYPE_ID INTO :new_id",
-            code=type_code, name=type_name, q=list_query_id, rev=yn(need_revision),
-            use=yn(use), u=user_id, new_id=new_id,
+            code=type_code,
+            name=type_name,
+            q=list_query_id,
+            rev=yn(need_revision),
+            use=yn(use),
+            u=user_id,
+            new_id=new_id,
         )
         return new_id.getvalue()[0]
 
@@ -51,8 +67,12 @@ def update(conn: oracledb.Connection, t: SubcatTypeOut, user_id: str) -> None:
             "UPDATE SUBCAT_TYPE SET TYPE_NAME = :name, LIST_QUERY_ID = :q,"
             " NEED_REVISION_YN = :rev, USE_YN = :use, UPDATED_BY = :u, UPDATED_AT = SYSTIMESTAMP"
             " WHERE SUBCAT_TYPE_ID = :id",
-            name=t.type_name, q=t.list_query_id, rev=yn(t.need_revision), use=yn(t.use),
-            u=user_id, id=t.id,
+            name=t.type_name,
+            q=t.list_query_id,
+            rev=yn(t.need_revision),
+            use=yn(t.use),
+            u=user_id,
+            id=t.id,
         )
 
 

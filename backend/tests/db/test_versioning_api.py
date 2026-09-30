@@ -31,25 +31,42 @@ def full_definition(api):
     return [
         section(
             "common",
-            text_input("jira_key", required=True,
-                       attrs=[{"key": "regex", "values": ["^[A-Z]+-[A-Z]$"]}]),
-            {"inputKey": "power_domain", "type": "DROPDOWN", "label": "Power Domain",
-             "description": "도움말", "required": True,
-             "attrs": [{"key": "option_source", "values": ["STATIC"]},
-                       {"key": "default_source", "values": ["STATIC"]},
-                       {"key": "default_value", "values": ["PD_MAIN"]}],
-             "options": [{"value": "PD_MAIN", "label": "Main"},
-                         {"value": "PD_AUX", "label": "Aux"}]},
+            text_input(
+                "jira_key", required=True, attrs=[{"key": "regex", "values": ["^[A-Z]+-[A-Z]$"]}]
+            ),
+            {
+                "inputKey": "power_domain",
+                "type": "DROPDOWN",
+                "label": "Power Domain",
+                "description": "도움말",
+                "required": True,
+                "attrs": [
+                    {"key": "option_source", "values": ["STATIC"]},
+                    {"key": "default_source", "values": ["STATIC"]},
+                    {"key": "default_value", "values": ["PD_MAIN"]},
+                ],
+                "options": [
+                    {"value": "PD_MAIN", "label": "Main"},
+                    {"value": "PD_AUX", "label": "Aux"},
+                ],
+            },
             name="공통",
         ),
         section(
             "blk",
-            {"inputKey": "owner_mods", "type": "BUTTON", "label": "담당 모듈",
-             "attrs": [{"key": "option_source", "values": ["QUERY"]},
-                       {"key": "option_query_id", "values": [str(q)]},
-                       {"key": "multi_yn", "values": ["Y"]}]},
+            {
+                "inputKey": "owner_mods",
+                "type": "BUTTON",
+                "label": "담당 모듈",
+                "attrs": [
+                    {"key": "option_source", "values": ["QUERY"]},
+                    {"key": "option_query_id", "values": [str(q)]},
+                    {"key": "multi_yn", "values": ["Y"]},
+                ],
+            },
             {"inputKey": "perm_ok", "type": "CHECKBOX", "label": "권한 확인"},
-            subcat="BLOCK", name="Block별 설정",
+            subcat="BLOCK",
+            name="Block별 설정",
         ),
     ]
 
@@ -58,8 +75,10 @@ def _normalized(sections):
     """What GET returns for what was PUT (defaults filled in)."""
     out = []
     for s in sections:
-        inputs = [{"description": None, "required": False, "attrs": [], "options": [], **i}
-                  for i in s["inputs"]]
+        inputs = [
+            {"description": None, "required": False, "attrs": [], "options": [], **i}
+            for i in s["inputs"]
+        ]
         out.append({**s, "inputs": inputs})
     return out
 
@@ -94,13 +113,25 @@ def test_p_system_cannot_have_a_block_section(api):
 def test_p_system_query_cannot_use_revision(api):
     s = create_system(api, scope="P")
     q = create_query(api, "OPTION", "SELECT :revision VALUE, 1 LABEL FROM DUAL")
-    dd = {"inputKey": "dd", "type": "DROPDOWN", "label": "dd",
-          "attrs": [{"key": "option_source", "values": ["QUERY"]},
-                    {"key": "option_query_id", "values": [str(q)]}]}
+    dd = {
+        "inputKey": "dd",
+        "type": "DROPDOWN",
+        "label": "dd",
+        "attrs": [
+            {"key": "option_source", "values": ["QUERY"]},
+            {"key": "option_query_id", "values": [str(q)]},
+        ],
+    }
     r = put_draft(api, s["id"], section("common", dd))
     assert r.status_code == 422
-    assert r.json()["fields"] == [{"sectionKey": "common", "inputKey": "dd",
-                                   "reason": "BIND_NOT_ALLOWED", "detail": "revision"}]
+    assert r.json()["fields"] == [
+        {
+            "sectionKey": "common",
+            "inputKey": "dd",
+            "reason": "BIND_NOT_ALLOWED",
+            "detail": "revision",
+        }
+    ]
 
 
 def test_publish_makes_v1_and_ends_the_draft(api, full_definition):
@@ -190,13 +221,17 @@ def test_display_edit_on_the_latest_version_also_updates_the_draft(api):
     api.post(f"{SYS}/{s['id']}/draft", headers=ADMIN)
     r = api.patch(
         f"/api/v1/admin/versions/{v1}/display",
-        json={"inputs": [{"inputKey": "a", "label": "새 라벨", "description": "도움말"}],
-              "sections": [{"sectionKey": "common", "name": "공통 정보"}]},
+        json={
+            "inputs": [{"inputKey": "a", "label": "새 라벨", "description": "도움말"}],
+            "sections": [{"sectionKey": "common", "name": "공통 정보"}],
+        },
         headers=ADMIN,
     )
     assert r.status_code == 200
-    for got in (api.get(f"/api/v1/admin/versions/{v1}", headers=ADMIN).json(),
-                _draft(api, s["id"]).json()):
+    for got in (
+        api.get(f"/api/v1/admin/versions/{v1}", headers=ADMIN).json(),
+        _draft(api, s["id"]).json(),
+    ):
         sec = got["sections"][0]
         assert sec["name"] == "공통 정보"
         assert (sec["inputs"][0]["label"], sec["inputs"][0]["description"]) == ("새 라벨", "도움말")
@@ -206,9 +241,11 @@ def test_display_edit_can_reorder(api):
     s = create_system(api)
     put_draft(api, s["id"], section("common", text_input("a"), text_input("b")))
     v1 = _publish(api, s["id"]).json()["versionId"]
-    api.patch(f"/api/v1/admin/versions/{v1}/display", headers=ADMIN,
-              json={"inputs": [{"inputKey": "a", "sortOrder": 2},
-                               {"inputKey": "b", "sortOrder": 1}]})
+    api.patch(
+        f"/api/v1/admin/versions/{v1}/display",
+        headers=ADMIN,
+        json={"inputs": [{"inputKey": "a", "sortOrder": 2}, {"inputKey": "b", "sortOrder": 1}]},
+    )
     got = api.get(f"/api/v1/admin/versions/{v1}", headers=ADMIN).json()
     assert [i["inputKey"] for i in got["sections"][0]["inputs"]] == ["b", "a"]
 
@@ -220,8 +257,11 @@ def test_display_edit_only_on_the_latest_published_version(api):
     api.post(f"{SYS}/{s['id']}/draft", headers=ADMIN)
     put_draft(api, s["id"], section("common", text_input("a"), text_input("b")))
     _publish(api, s["id"])
-    r = api.patch(f"/api/v1/admin/versions/{v1}/display", headers=ADMIN,
-                  json={"inputs": [{"inputKey": "a", "label": "x"}]})
+    r = api.patch(
+        f"/api/v1/admin/versions/{v1}/display",
+        headers=ADMIN,
+        json={"inputs": [{"inputKey": "a", "label": "x"}]},
+    )
     assert r.status_code == 409
 
 
@@ -229,8 +269,11 @@ def test_display_edit_with_an_unknown_key_is_400(api):
     s = create_system(api)
     put_draft(api, s["id"], section("common", text_input("a")))
     v1 = _publish(api, s["id"]).json()["versionId"]
-    r = api.patch(f"/api/v1/admin/versions/{v1}/display", headers=ADMIN,
-                  json={"inputs": [{"inputKey": "zzz", "label": "x"}]})
+    r = api.patch(
+        f"/api/v1/admin/versions/{v1}/display",
+        headers=ADMIN,
+        json={"inputs": [{"inputKey": "zzz", "label": "x"}]},
+    )
     assert r.status_code == 400
     assert r.json()["fields"] == [{"field": "inputs", "reason": "UNKNOWN_KEY", "detail": "zzz"}]
 
@@ -245,7 +288,9 @@ def test_version_list_puts_the_draft_first(api):
     api.post(f"{SYS}/{s['id']}/draft", headers=ADMIN)
     got = api.get(f"{SYS}/{s['id']}/versions", headers=ADMIN).json()
     assert [(v["versionNo"], v["state"], v["note"]) for v in got] == [
-        (None, "DRAFT", None), (2, "PUBLISHED", "v2"), (1, "PUBLISHED", "v1"),
+        (None, "DRAFT", None),
+        (2, "PUBLISHED", "v2"),
+        (1, "PUBLISHED", "v1"),
     ]
     assert got[1]["publishedBy"] == "adm01"
 

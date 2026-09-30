@@ -75,19 +75,31 @@ def text(key="jira_key", **kw):
 
 
 def dropdown(key="dd", *, query=Q_OPTION, **kw):
-    attrs = [{"key": "option_source", "values": ["QUERY"]},
-             {"key": "option_query_id", "values": [str(query)]}]
+    attrs = [
+        {"key": "option_source", "values": ["QUERY"]},
+        {"key": "option_query_id", "values": [str(query)]},
+    ]
     return {"inputKey": key, "type": "DROPDOWN", "label": key, "attrs": attrs, **kw}
 
 
 def common(*inputs, key="common"):
-    return {"sectionKey": key, "name": "공통", "subcatType": None, "minItems": 0,
-            "inputs": list(inputs)}
+    return {
+        "sectionKey": key,
+        "name": "공통",
+        "subcatType": None,
+        "minItems": 0,
+        "inputs": list(inputs),
+    }
 
 
 def block(*inputs, key="block", subcat="BLOCK"):
-    return {"sectionKey": key, "name": "Block", "subcatType": subcat, "minItems": 1,
-            "inputs": list(inputs)}
+    return {
+        "sectionKey": key,
+        "name": "Block",
+        "subcatType": subcat,
+        "minItems": 1,
+        "inputs": list(inputs),
+    }
 
 
 def d(*sections) -> Definition:
@@ -121,21 +133,33 @@ def test_an_empty_draft_can_be_saved_but_not_published():
 
 
 def test_static_options_and_defaults_pass():
-    dd = {"inputKey": "dd", "type": "DROPDOWN", "label": "x",
-          "attrs": [{"key": "option_source", "values": ["STATIC"]},
-                    {"key": "default_source", "values": ["STATIC"]},
-                    {"key": "default_value", "values": ["A"]}],
-          "options": [{"value": "A", "label": "a"}, {"value": "B", "label": "b"}]}
+    dd = {
+        "inputKey": "dd",
+        "type": "DROPDOWN",
+        "label": "x",
+        "attrs": [
+            {"key": "option_source", "values": ["STATIC"]},
+            {"key": "default_source", "values": ["STATIC"]},
+            {"key": "default_value", "values": ["A"]},
+        ],
+        "options": [{"value": "A", "label": "a"}, {"value": "B", "label": "b"}],
+    }
     check_draft(d(common(dd)), CTX)
 
 
 def test_button_may_have_several_default_values():
-    btn = {"inputKey": "b", "type": "BUTTON", "label": "b",
-           "attrs": [{"key": "option_source", "values": ["STATIC"]},
-                     {"key": "multi_yn", "values": ["Y"]},
-                     {"key": "default_source", "values": ["STATIC"]},
-                     {"key": "default_value", "values": ["A", "B"]}],
-           "options": [{"value": "A", "label": "a"}, {"value": "B", "label": "b"}]}
+    btn = {
+        "inputKey": "b",
+        "type": "BUTTON",
+        "label": "b",
+        "attrs": [
+            {"key": "option_source", "values": ["STATIC"]},
+            {"key": "multi_yn", "values": ["Y"]},
+            {"key": "default_source", "values": ["STATIC"]},
+            {"key": "default_value", "values": ["A", "B"]},
+        ],
+        "options": [{"value": "A", "label": "a"}, {"value": "B", "label": "b"}],
+    }
     check_draft(d(common(btn)), CTX)
 
 
@@ -177,7 +201,8 @@ def test_attribute_given_twice():
 
 def test_attribute_without_values():
     assert reasons(d(common(text(attrs=[{"key": "regex", "values": []}])))) == (
-        400, {"EMPTY_ATTR"},
+        400,
+        {"EMPTY_ATTR"},
     )
 
 
@@ -188,7 +213,8 @@ def test_several_values_for_a_single_value_attribute():
 
 def test_bad_regex():
     assert reasons(d(common(text(attrs=[{"key": "regex", "values": ["(["]}])))) == (
-        400, {"BAD_REGEX"},
+        400,
+        {"BAD_REGEX"},
     )
 
 
@@ -199,10 +225,16 @@ def test_code_value_must_be_in_its_code_group():
 
 
 def test_yn_value():
-    btn = {"inputKey": "b", "type": "BUTTON", "label": "b",
-           "attrs": [{"key": "option_source", "values": ["QUERY"]},
-                     {"key": "option_query_id", "values": [str(Q_OPTION)]},
-                     {"key": "multi_yn", "values": ["yes"]}]}
+    btn = {
+        "inputKey": "b",
+        "type": "BUTTON",
+        "label": "b",
+        "attrs": [
+            {"key": "option_source", "values": ["QUERY"]},
+            {"key": "option_query_id", "values": [str(Q_OPTION)]},
+            {"key": "multi_yn", "values": ["yes"]},
+        ],
+    }
     assert reasons(d(common(btn))) == (400, {"BAD_VALUE"})
 
 
@@ -224,14 +256,22 @@ def test_required_attribute_missing():
 
 
 def test_query_option_source_needs_a_query():
-    dd = {"inputKey": "dd", "type": "DROPDOWN", "label": "x",
-          "attrs": [{"key": "option_source", "values": ["QUERY"]}]}
+    dd = {
+        "inputKey": "dd",
+        "type": "DROPDOWN",
+        "label": "x",
+        "attrs": [{"key": "option_source", "values": ["QUERY"]}],
+    }
     assert fails(d(common(dd)))[1] == [("common", "dd", "MISSING_ATTR", "option_query_id")]
 
 
 def test_static_option_source_needs_options():
-    dd = {"inputKey": "dd", "type": "DROPDOWN", "label": "x",
-          "attrs": [{"key": "option_source", "values": ["STATIC"]}]}
+    dd = {
+        "inputKey": "dd",
+        "type": "DROPDOWN",
+        "label": "x",
+        "attrs": [{"key": "option_source", "values": ["STATIC"]}],
+    }
     assert fails(d(common(dd)))[1] == [("common", "dd", "MISSING_OPTIONS", None)]
 
 
@@ -242,14 +282,19 @@ def test_query_option_source_takes_no_static_options():
 
 def test_options_only_on_dropdown_and_button():
     assert reasons(d(common(text(options=[{"value": "A", "label": "a"}])))) == (
-        400, {"OPTIONS_NOT_ALLOWED"},
+        400,
+        {"OPTIONS_NOT_ALLOWED"},
     )
 
 
 def test_duplicate_option_values():
-    dd = {"inputKey": "dd", "type": "DROPDOWN", "label": "x",
-          "attrs": [{"key": "option_source", "values": ["STATIC"]}],
-          "options": [{"value": "A", "label": "a"}, {"value": "A", "label": "b"}]}
+    dd = {
+        "inputKey": "dd",
+        "type": "DROPDOWN",
+        "label": "x",
+        "attrs": [{"key": "option_source", "values": ["STATIC"]}],
+        "options": [{"value": "A", "label": "a"}, {"value": "A", "label": "b"}],
+    }
     assert reasons(d(common(dd))) == (400, {"DUPLICATE_OPTION"})
 
 
@@ -302,8 +347,9 @@ def test_p_system_cannot_use_revision_sub_categories():
 
 
 def test_published_input_type_and_section_are_fixed():
-    ctx = replace(CTX, fixed_inputs={"jira_key": ("TEXT", "common")},
-                  fixed_sections={"common": None})
+    ctx = replace(
+        CTX, fixed_inputs={"jira_key": ("TEXT", "common")}, fixed_sections={"common": None}
+    )
     changed_type = dropdown("jira_key")
     assert reasons(d(common(changed_type)), ctx) == (409, {"TYPE_CHANGED"})
     assert reasons(d(common(), block(text("jira_key"))), ctx) == (409, {"SECTION_CHANGED"})
@@ -315,11 +361,17 @@ def test_published_section_sub_category_is_fixed():
 
 
 def test_action_checkbox_cannot_have_a_default():
-    cb = {"inputKey": "ok", "type": "CHECKBOX", "label": "ok",
-          "attrs": [{"key": "action_type", "values": ["SQL"]},
-                    {"key": "action_query_id", "values": [str(Q_ACTION)]},
-                    {"key": "default_source", "values": ["STATIC"]},
-                    {"key": "default_value", "values": ["Y"]}]}
+    cb = {
+        "inputKey": "ok",
+        "type": "CHECKBOX",
+        "label": "ok",
+        "attrs": [
+            {"key": "action_type", "values": ["SQL"]},
+            {"key": "action_query_id", "values": [str(Q_ACTION)]},
+            {"key": "default_source", "values": ["STATIC"]},
+            {"key": "default_value", "values": ["Y"]},
+        ],
+    }
     assert fails(d(common(cb)))[1] == [("common", "ok", "DEFAULT_NOT_ALLOWED", None)]
 
 
@@ -333,23 +385,31 @@ def test_format_errors_are_reported_before_structure_errors():
 def test_p_system_query_cannot_use_revision():
     p = replace(CTX, scope=Scope.P)
     assert fails(d(common(dropdown(query=Q_REVISION))), p) == (
-        422, [("common", "dd", "BIND_NOT_ALLOWED", "revision")],
+        422,
+        [("common", "dd", "BIND_NOT_ALLOWED", "revision")],
     )
     check_draft(d(common(dropdown(query=Q_REVISION))), CTX)
 
 
 def test_in_bind_must_name_an_input_of_the_draft():
     assert fails(d(common(dropdown(query=Q_IN_JIRA)))) == (
-        422, [("common", "dd", "BIND_NOT_ALLOWED", "in_jira_key")],
+        422,
+        [("common", "dd", "BIND_NOT_ALLOWED", "in_jira_key")],
     )
     check_draft(d(common(text(), dropdown(query=Q_IN_JIRA))), CTX)
 
 
 def test_in_bind_cannot_name_a_multi_value_button():
-    btn = {"inputKey": "jira_key", "type": "BUTTON", "label": "b",
-           "attrs": [{"key": "option_source", "values": ["QUERY"]},
-                     {"key": "option_query_id", "values": [str(Q_OPTION)]},
-                     {"key": "multi_yn", "values": ["Y"]}]}
+    btn = {
+        "inputKey": "jira_key",
+        "type": "BUTTON",
+        "label": "b",
+        "attrs": [
+            {"key": "option_source", "values": ["QUERY"]},
+            {"key": "option_query_id", "values": [str(Q_OPTION)]},
+            {"key": "multi_yn", "values": ["Y"]},
+        ],
+    }
     assert fails(d(common(btn, dropdown(query=Q_IN_JIRA))))[0] == 422
 
 
@@ -376,10 +436,17 @@ def test_item_name_only_in_sub_category_sections():
 
 
 def test_default_and_action_queries_are_checked_too():
-    p = replace(CTX, scope=Scope.P, queries={**QUERIES, 9: (QueryPurpose.DEFAULT,
-                                                           "SELECT :revision VALUE FROM DUAL")})
-    t = text(attrs=[{"key": "default_source", "values": ["QUERY"]},
-                    {"key": "default_query_id", "values": ["9"]}])
+    p = replace(
+        CTX,
+        scope=Scope.P,
+        queries={**QUERIES, 9: (QueryPurpose.DEFAULT, "SELECT :revision VALUE FROM DUAL")},
+    )
+    t = text(
+        attrs=[
+            {"key": "default_source", "values": ["QUERY"]},
+            {"key": "default_query_id", "values": ["9"]},
+        ]
+    )
     assert fails(d(common(t)), p)[0] == 422
 
 

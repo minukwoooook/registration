@@ -64,6 +64,7 @@ const LOOKUPS: Lookups = {
     },
   ],
   projectAttrDefs: [],
+  teams: [],
 };
 
 const V1: Definition = {

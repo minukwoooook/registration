@@ -28,8 +28,12 @@ def replace_group(
         raise ApiError(409, "RULE_VIOLATION", "시스템 코드는 화면에서 바꿀 수 없습니다")
     codes = [c.code for c in body.codes]
     if len(codes) != len(set(codes)):
-        raise ApiError(400, "VALIDATION_FAILED", "코드가 중복되었습니다",
-                       [{"field": "codes", "reason": "DUPLICATE"}])
+        raise ApiError(
+            400,
+            "VALIDATION_FAILED",
+            "코드가 중복되었습니다",
+            [{"field": "codes", "reason": "DUPLICATE"}],
+        )
     repo.replace_group(conn, group, body.codes, user.user_id)
     found = [g for g in repo.list_groups(conn) if g.group == group]
     return found[0] if found else CodeGroupOut(group=group, system_yn=False, codes=[])

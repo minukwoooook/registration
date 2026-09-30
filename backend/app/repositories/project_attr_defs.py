@@ -31,7 +31,11 @@ def insert(conn: oracledb.Connection, d: ProjectAttrDefOut, user_id: str) -> Non
         cur.execute(
             "INSERT INTO PROJECT_ATTR_DEF (ATTR_KEY, LABEL, SORT_ORDER, USE_YN, CREATED_BY,"
             " UPDATED_BY) VALUES (:k, :label, :sort, :use, :u, :u)",
-            k=d.attr_key, label=d.label, sort=d.sort_order, use=yn(d.use), u=user_id,
+            k=d.attr_key,
+            label=d.label,
+            sort=d.sort_order,
+            use=yn(d.use),
+            u=user_id,
         )
 
 
@@ -40,7 +44,11 @@ def update(conn: oracledb.Connection, d: ProjectAttrDefOut, user_id: str) -> Non
         cur.execute(
             "UPDATE PROJECT_ATTR_DEF SET LABEL = :label, SORT_ORDER = :sort, USE_YN = :use,"
             " UPDATED_BY = :u, UPDATED_AT = SYSTIMESTAMP WHERE ATTR_KEY = :k",
-            k=d.attr_key, label=d.label, sort=d.sort_order, use=yn(d.use), u=user_id,
+            k=d.attr_key,
+            label=d.label,
+            sort=d.sort_order,
+            use=yn(d.use),
+            u=user_id,
         )
 
 

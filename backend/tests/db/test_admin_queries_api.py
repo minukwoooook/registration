@@ -92,8 +92,12 @@ def test_query_used_by_a_subcat_type_cannot_be_deleted(api):
     q = _create(api)
     r = api.post(
         "/api/v1/admin/subcat-types",
-        json={"typeCode": "BLOCK", "typeName": "Block", "listQueryId": q["id"],
-              "needRevision": True},
+        json={
+            "typeCode": "BLOCK",
+            "typeName": "Block",
+            "listQueryId": q["id"],
+            "needRevision": True,
+        },
         headers=ADMIN,
     )
     assert r.status_code == 201
@@ -128,6 +132,47 @@ def test_test_run_binds_the_requester_as_user_id_and_leaves_the_rest_null(api):
     assert r.json()["rows"] == [["adm01", "null"]]
 
 
+def test_test_run_binds_a_sample_project_and_revision(api):
+    from tests.db.helpers import create_project
+
+    p = create_project(api, "PRJ7", "Seven")
+    rev = api.post(
+        f"/api/v1/projects/{p['id']}/revisions", json={"name": "EVT1"}, headers=ADMIN
+    ).json()
+    r = api.post(
+        f"{BASE}/test",
+        headers=ADMIN,
+        json={
+            "purpose": "OPTION",
+            "sqlText": "SELECT :project_code VALUE, :revision LABEL FROM DUAL",
+            "sampleProjectId": p["id"],
+            "sampleRevisionId": rev["id"],
+        },
+    )
+    assert r.json()["rows"] == [["PRJ7", "EVT1"]]
+
+
+def test_sample_revision_must_belong_to_the_sample_project(api):
+    from tests.db.helpers import create_project
+
+    p = create_project(api, "PRJ7", "Seven")
+    q = create_project(api, "PRJ8", "Eight")
+    rev = api.post(
+        f"/api/v1/projects/{q['id']}/revisions", json={"name": "EVT1"}, headers=ADMIN
+    ).json()
+    r = api.post(
+        f"{BASE}/test",
+        headers=ADMIN,
+        json={
+            "purpose": "OPTION",
+            "sqlText": "SELECT 1 VALUE, 1 LABEL FROM DUAL",
+            "sampleProjectId": p["id"],
+            "sampleRevisionId": rev["id"],
+        },
+    )
+    assert r.status_code == 400
+
+
 def test_test_run_rejects_bad_statements(api):
     r = _test(api, "DELETE FROM DEV_BLOCK")
     assert r.status_code == 422
@@ -150,9 +195,15 @@ def test_test_run_reports_oracle_errors(api):
 
 
 def _dropdown_using(query_id: int) -> dict:
-    return {"inputKey": "dd", "type": "DROPDOWN", "label": "dd",
-            "attrs": [{"key": "option_source", "values": ["QUERY"]},
-                      {"key": "option_query_id", "values": [str(query_id)]}]}
+    return {
+        "inputKey": "dd",
+        "type": "DROPDOWN",
+        "label": "dd",
+        "attrs": [
+            {"key": "option_source", "values": ["QUERY"]},
+            {"key": "option_query_id", "values": [str(query_id)]},
+        ],
+    }
 
 
 def test_query_used_by_an_input_lists_the_system_and_version(api):
@@ -172,8 +223,17 @@ def test_editing_a_shared_query_is_checked_against_every_version_using_it(api):
     q = _create(api, "SELECT 'a' VALUE, 'a' LABEL FROM DUAL", "OPTION")
     s = create_system(api, "PSYS", scope="P")
     put_draft(api, s["id"], section("common", _dropdown_using(q["id"])))
-    r = api.patch(f"{BASE}/{q['id']}", headers=ADMIN,
-                  json={"sqlText": "SELECT :revision VALUE, 'a' LABEL FROM DUAL"})
+    r = api.patch(
+        f"{BASE}/{q['id']}",
+        headers=ADMIN,
+        json={"sqlText": "SELECT :revision VALUE, 'a' LABEL FROM DUAL"},
+    )
     assert r.status_code == 422
-    assert r.json()["fields"] == [{"sectionKey": "common", "inputKey": "dd",
-                                   "reason": "BIND_NOT_ALLOWED", "detail": "revision"}]
+    assert r.json()["fields"] == [
+        {
+            "sectionKey": "common",
+            "inputKey": "dd",
+            "reason": "BIND_NOT_ALLOWED",
+            "detail": "revision",
+        }
+    ]

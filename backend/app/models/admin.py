@@ -151,3 +151,4 @@ class LookupsOut(CamelModel):
     subcat_types: list[SubcatTypeOut]
     input_type_attr_defs: list[InputTypeAttrDefOut]
     project_attr_defs: list[ProjectAttrDefOut]
+    teams: list[LookupCode]

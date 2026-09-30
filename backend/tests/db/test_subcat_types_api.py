@@ -15,8 +15,12 @@ def _query(api, purpose="SUBCAT_LIST") -> int:
 
 
 def _block(api, **overrides):
-    body = {"typeCode": "BLOCK", "typeName": "Block", "listQueryId": _query(api),
-            "needRevision": True} | overrides
+    body = {
+        "typeCode": "BLOCK",
+        "typeName": "Block",
+        "listQueryId": _query(api),
+        "needRevision": True,
+    } | overrides
     return api.post(BASE, json=body, headers=ADMIN)
 
 
@@ -76,7 +80,10 @@ def test_patch_updates_name_flags_and_query(api):
     assert r.status_code == 200
     got = r.json()
     assert (got["typeName"], got["use"], got["needRevision"], got["listQueryId"]) == (
-        "블록", False, False, q2,
+        "블록",
+        False,
+        False,
+        q2,
     )
     assert got["typeCode"] == "BLOCK"
 

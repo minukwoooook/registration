@@ -73,7 +73,9 @@ def create_version(conn: oracledb.Connection, system_id: int, user_id: str) -> i
         cur.execute(
             "INSERT INTO SYS_VERSION (SYSTEM_ID, STATE, CREATED_BY, UPDATED_BY)"
             " VALUES (:s, 'DRAFT', :u, :u) RETURNING SYS_VERSION_ID INTO :new_id",
-            s=system_id, u=user_id, new_id=new_id,
+            s=system_id,
+            u=user_id,
+            new_id=new_id,
         )
         return new_id.getvalue()[0]
 
@@ -91,7 +93,10 @@ def publish(
             "UPDATE SYS_VERSION SET STATE = 'PUBLISHED', VERSION_NO = :no, NOTE = :note,"
             " PUBLISHED_BY = :u, PUBLISHED_AT = SYSTIMESTAMP, UPDATED_BY = :u,"
             " UPDATED_AT = SYSTIMESTAMP WHERE SYS_VERSION_ID = :v",
-            no=version_no, note=note, u=user_id, v=version_id,
+            no=version_no,
+            note=note,
+            u=user_id,
+            v=version_id,
         )
     return version_no
 
@@ -106,7 +111,11 @@ def list_versions(conn: oracledb.Connection, system_id: int) -> list[VersionSumm
         )
         return [
             VersionSummary(
-                version_id=r[0], version_no=r[1], state=r[2], note=r[3], published_by=r[4],
+                version_id=r[0],
+                version_no=r[1],
+                state=r[2],
+                note=r[3],
+                published_by=r[4],
                 published_at=r[5],
             )
             for r in cur.fetchall()
@@ -124,7 +133,8 @@ def touch(conn: oracledb.Connection, version_id: int, user_id: str) -> None:
         cur.execute(
             "UPDATE SYS_VERSION SET UPDATED_BY = :u, UPDATED_AT = SYSTIMESTAMP"
             " WHERE SYS_VERSION_ID = :v",
-            u=user_id, v=version_id,
+            u=user_id,
+            v=version_id,
         )
 
 
@@ -154,7 +164,10 @@ def load_definition(conn: oracledb.Connection, version_id: int) -> Definition:
         inputs: dict[int, InputDef] = {}
         for input_id, section_id, key, type_, label, descr, required in cur.fetchall():
             inp = InputDef(
-                input_key=key, type=type_, label=label, description=descr,
+                input_key=key,
+                type=type_,
+                label=label,
+                description=descr,
                 required=is_y(required),
             )
             inputs[input_id] = inp
@@ -223,9 +236,7 @@ def replace_definition(
             "SELECT SECTION_KEY, SECTION_ID FROM SYS_SECTION WHERE SYSTEM_ID = :s", s=system_id
         )
         section_ids = dict(cur.fetchall())
-        cur.execute(
-            "SELECT INPUT_KEY, INPUT_ID FROM SYS_INPUT WHERE SYSTEM_ID = :s", s=system_id
-        )
+        cur.execute("SELECT INPUT_KEY, INPUT_ID FROM SYS_INPUT WHERE SYSTEM_ID = :s", s=system_id)
         input_ids = dict(cur.fetchall())
 
         for s_pos, s in enumerate(defn.sections, start=1):
@@ -234,16 +245,23 @@ def replace_definition(
                 cur.execute(
                     "INSERT INTO SYS_SECTION (SYSTEM_ID, SECTION_KEY, SUBCAT_TYPE_ID, CREATED_BY,"
                     " UPDATED_BY) VALUES (:s, :k, :t, :u, :u) RETURNING SECTION_ID INTO :new_id",
-                    s=system_id, k=s.section_key,
+                    s=system_id,
+                    k=s.section_key,
                     t=subcat_ids[s.subcat_type] if s.subcat_type else None,
-                    u=user_id, new_id=new_id,
+                    u=user_id,
+                    new_id=new_id,
                 )
                 section_ids[s.section_key] = new_id.getvalue()[0]
             sid = section_ids[s.section_key]
             cur.execute(
                 "INSERT INTO SYS_SECTION_VER (SYS_VERSION_ID, SECTION_ID, SECTION_NAME, MIN_ITEMS,"
                 " SORT_ORDER, CREATED_BY, UPDATED_BY) VALUES (:v, :s, :n, :m, :o, :u, :u)",
-                v=version_id, s=sid, n=s.name, m=s.min_items, o=s_pos, u=user_id,
+                v=version_id,
+                s=sid,
+                n=s.name,
+                m=s.min_items,
+                o=s_pos,
+                u=user_id,
             )
             for i_pos, inp in enumerate(s.inputs, start=1):
                 if inp.input_key not in input_ids:
@@ -252,7 +270,11 @@ def replace_definition(
                         "INSERT INTO SYS_INPUT (SYSTEM_ID, SECTION_ID, INPUT_KEY, INPUT_TYPE,"
                         " CREATED_BY, UPDATED_BY) VALUES (:sys, :sec, :k, :t, :u, :u)"
                         " RETURNING INPUT_ID INTO :new_id",
-                        sys=system_id, sec=sid, k=inp.input_key, t=inp.type, u=user_id,
+                        sys=system_id,
+                        sec=sid,
+                        k=inp.input_key,
+                        t=inp.type,
+                        u=user_id,
                         new_id=new_id,
                     )
                     input_ids[inp.input_key] = new_id.getvalue()[0]
@@ -261,15 +283,26 @@ def replace_definition(
                     "INSERT INTO SYS_INPUT_VER (SYS_VERSION_ID, INPUT_ID, LABEL, DESCRIPTION,"
                     " REQUIRED_YN, SORT_ORDER, CREATED_BY, UPDATED_BY)"
                     " VALUES (:v, :i, :l, :d, :r, :o, :u, :u)",
-                    v=version_id, i=iid, l=inp.label, d=inp.description, r=yn(inp.required),
-                    o=i_pos, u=user_id,
+                    v=version_id,
+                    i=iid,
+                    l=inp.label,
+                    d=inp.description,
+                    r=yn(inp.required),
+                    o=i_pos,
+                    u=user_id,
                 )
                 cur.executemany(
                     "INSERT INTO SYS_INPUT_ATTR (SYS_VERSION_ID, INPUT_ID, ATTR_KEY, ATTR_SEQ,"
                     " ATTR_VALUE, CREATED_BY, UPDATED_BY) VALUES (:v, :i, :k, :q, :val, :u, :u)",
                     [
-                        {"v": version_id, "i": iid, "k": a.key, "q": seq, "val": value,
-                         "u": user_id}
+                        {
+                            "v": version_id,
+                            "i": iid,
+                            "k": a.key,
+                            "q": seq,
+                            "val": value,
+                            "u": user_id,
+                        }
                         for a in inp.attrs
                         for seq, value in enumerate(a.values, start=1)
                     ],
@@ -278,8 +311,14 @@ def replace_definition(
                     "INSERT INTO SYS_INPUT_OPTION (SYS_VERSION_ID, INPUT_ID, OPT_VALUE, OPT_LABEL,"
                     " SORT_ORDER, CREATED_BY, UPDATED_BY) VALUES (:v, :i, :val, :l, :o, :u, :u)",
                     [
-                        {"v": version_id, "i": iid, "val": o.value, "l": o.label, "o": pos,
-                         "u": user_id}
+                        {
+                            "v": version_id,
+                            "i": iid,
+                            "val": o.value,
+                            "l": o.label,
+                            "o": pos,
+                            "u": user_id,
+                        }
                         for pos, o in enumerate(inp.options, start=1)
                     ],
                 )
@@ -327,7 +366,11 @@ def patch_display(
                     " WHERE sv.SYS_VERSION_ID = :v AND sv.SECTION_ID = (SELECT s.SECTION_ID"
                     "   FROM SYS_SECTION s JOIN SYS_VERSION x ON x.SYSTEM_ID = s.SYSTEM_ID"
                     "  WHERE x.SYS_VERSION_ID = :v AND s.SECTION_KEY = :k)",
-                    n=s.name, o=s.sort_order, u=user_id, v=v, k=s.section_key,
+                    n=s.name,
+                    o=s.sort_order,
+                    u=user_id,
+                    v=v,
+                    k=s.section_key,
                 )
             for i in patch.inputs:
                 fields = i.model_dump(exclude_unset=True)
@@ -338,8 +381,13 @@ def patch_display(
                     " WHERE iv.SYS_VERSION_ID = :v AND iv.INPUT_ID = (SELECT i.INPUT_ID"
                     "   FROM SYS_INPUT i JOIN SYS_VERSION x ON x.SYSTEM_ID = i.SYSTEM_ID"
                     "  WHERE x.SYS_VERSION_ID = :v AND i.INPUT_KEY = :k)",
-                    l=i.label, set_d=1 if "description" in fields else 0, d=i.description,
-                    o=i.sort_order, u=user_id, v=v, k=i.input_key,
+                    l=i.label,
+                    set_d=1 if "description" in fields else 0,
+                    d=i.description,
+                    o=i.sort_order,
+                    u=user_id,
+                    v=v,
+                    k=i.input_key,
                 )
 
 
@@ -374,7 +422,5 @@ def query_uses(conn: oracledb.Connection, query_id: int) -> list[QueryUse]:
 
 def subcat_in_use(conn: oracledb.Connection, subcat_type_id: int) -> bool:
     with conn.cursor() as cur:
-        cur.execute(
-            "SELECT COUNT(*) FROM SYS_SECTION WHERE SUBCAT_TYPE_ID = :t", t=subcat_type_id
-        )
+        cur.execute("SELECT COUNT(*) FROM SYS_SECTION WHERE SUBCAT_TYPE_ID = :t", t=subcat_type_id)
         return cur.fetchone()[0] > 0

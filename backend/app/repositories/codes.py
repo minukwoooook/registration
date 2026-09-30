@@ -22,23 +22,25 @@ def list_groups(conn: oracledb.Connection) -> list[CodeGroupOut]:
 
 def is_system_group(conn: oracledb.Connection, group: str) -> bool:
     with conn.cursor() as cur:
-        cur.execute(
-            "SELECT COUNT(*) FROM CODE WHERE CODE_GROUP = :g AND SYSTEM_YN = 'Y'", g=group
-        )
+        cur.execute("SELECT COUNT(*) FROM CODE WHERE CODE_GROUP = :g AND SYSTEM_YN = 'Y'", g=group)
         return cur.fetchone()[0] > 0
 
 
-def replace_group(
-    conn: oracledb.Connection, group: str, codes: list[CodeIn], user_id: str
-) -> None:
+def replace_group(conn: oracledb.Connection, group: str, codes: list[CodeIn], user_id: str) -> None:
     with conn.cursor() as cur:
         cur.execute("DELETE FROM CODE WHERE CODE_GROUP = :g", g=group)
         cur.executemany(
             "INSERT INTO CODE (CODE_GROUP, CODE, CODE_NAME, SORT_ORDER, USE_YN, CREATED_BY,"
             " UPDATED_BY) VALUES (:g, :code, :name, :sort, :use, :u, :u)",
             [
-                {"g": group, "code": c.code, "name": c.name, "sort": c.sort_order,
-                 "use": yn(c.use), "u": user_id}
+                {
+                    "g": group,
+                    "code": c.code,
+                    "name": c.name,
+                    "sort": c.sort_order,
+                    "use": yn(c.use),
+                    "u": user_id,
+                }
                 for c in codes
             ],
         )

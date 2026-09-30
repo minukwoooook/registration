@@ -1,8 +1,9 @@
-import { useMutation } from "@tanstack/react-query";
-import { Alert, Button, Input, Space, Table, Typography } from "antd";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { Alert, Button, Input, Select, Space, Table, Typography } from "antd";
+import { useState } from "react";
 import { apiFetch } from "../api/client";
 import { describeRejection } from "../api/queryRejection";
-import type { QueryPurpose, QueryTestResult } from "../api/types";
+import type { Hub, ProjectSummary, QueryPurpose, QueryTestResult } from "../api/types";
 
 // Result columns per purpose (docs/spec.md → 결과 규약).
 const COLUMNS: Record<QueryPurpose, string> = {
@@ -27,11 +28,30 @@ type Props = {
 // SQL input + [테스트 실행] for every ADMIN Query (options, lists, defaults, Actions, Health
 // Check). The server validates and runs it; this only shows the outcome.
 export function QueryEditor({ purpose, value, onChange, errors, readOnly }: Props) {
+  // Sample Project/Revision give :project_code and :revision a value in the test run.
+  const [q, setQ] = useState("");
+  const [projectId, setProjectId] = useState<number | null>(null);
+  const [revisionId, setRevisionId] = useState<number | null>(null);
+  const projects = useQuery({
+    queryKey: ["projects", "search", q],
+    queryFn: () => apiFetch<ProjectSummary[]>(`/projects?q=${encodeURIComponent(q)}`),
+    enabled: q.trim().length > 0,
+  });
+  const hub = useQuery({
+    queryKey: ["hub", projectId],
+    queryFn: () => apiFetch<Hub>(`/projects/${projectId}/hub`),
+    enabled: projectId != null,
+  });
   const test = useMutation({
     mutationFn: () =>
       apiFetch<QueryTestResult>("/admin/queries/test", {
         method: "POST",
-        body: { purpose, sqlText: value },
+        body: {
+          purpose,
+          sqlText: value,
+          ...(projectId != null && { sampleProjectId: projectId }),
+          ...(revisionId != null && { sampleRevisionId: revisionId }),
+        },
       }),
     meta: { silent: true },
   });
@@ -51,9 +71,44 @@ export function QueryEditor({ purpose, value, onChange, errors, readOnly }: Prop
       <Typography.Text type="secondary">
         반환 컬럼: {COLUMNS[purpose]} · 바인드 변수: {BINDS}
       </Typography.Text>
-      <Button onClick={() => test.mutate()} loading={test.isPending} disabled={!value.trim()}>
-        테스트 실행
-      </Button>
+      <Space wrap>
+        <Select
+          aria-label="샘플 Project"
+          placeholder="샘플 Project (선택)"
+          showSearch
+          allowClear
+          filterOption={false}
+          style={{ minWidth: 220 }}
+          onSearch={setQ}
+          value={projectId ?? undefined}
+          onChange={(id?: number) => {
+            setProjectId(id ?? null);
+            setRevisionId(null);
+          }}
+          options={(projects.data ?? []).map((p) => ({
+            value: p.id,
+            label: `${p.code} · ${p.displayName}`,
+            title: `${p.code} · ${p.displayName}`,
+          }))}
+        />
+        <Select
+          aria-label="샘플 Revision"
+          placeholder="샘플 Revision (선택)"
+          allowClear
+          disabled={projectId == null}
+          style={{ minWidth: 140 }}
+          value={revisionId ?? undefined}
+          onChange={(id?: number) => setRevisionId(id ?? null)}
+          options={(hub.data?.revisions ?? []).map((r) => ({
+            value: r.id,
+            label: r.name,
+            title: r.name,
+          }))}
+        />
+        <Button onClick={() => test.mutate()} loading={test.isPending} disabled={!value.trim()}>
+          테스트 실행
+        </Button>
+      </Space>
       {shown && shown.length > 0 && (
         <Alert
           type="error"

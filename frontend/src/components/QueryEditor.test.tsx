@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { useState } from "react";
@@ -41,6 +41,48 @@ describe("QueryEditor", () => {
     expect(screen.getByText("NPU")).toBeInTheDocument();
     expect(screen.getByText("2행")).toBeInTheDocument();
     expect(sent).toEqual({ purpose: "SUBCAT_LIST", sqlText: "SELECT 1 VALUE FROM DUAL" });
+  });
+
+  it("binds a sample Project and Revision when chosen", async () => {
+    let sent: unknown;
+    server.use(
+      http.get(`${API}/projects`, () =>
+        HttpResponse.json([
+          {
+            id: 7,
+            code: "PRJ7",
+            name: "Seven",
+            displayName: "칠번",
+            productType: null,
+            status: "ONGOING",
+          },
+        ]),
+      ),
+      http.get(`${API}/projects/7/hub`, () =>
+        HttpResponse.json({
+          project: {},
+          revisions: [{ id: 71, name: "EVT1", mto: null, milestones: [] }],
+        }),
+      ),
+      http.post(`${API}/admin/queries/test`, async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json({ columns: ["VALUE"], rows: [], truncated: false });
+      }),
+    );
+    renderAt(<Harness initial="SELECT :project_code VALUE FROM DUAL" />);
+    await userEvent.type(screen.getByLabelText("샘플 Project"), "prj");
+    await userEvent.click(await screen.findByTitle("PRJ7 · 칠번"));
+    await userEvent.click(screen.getByLabelText("샘플 Revision"));
+    await userEvent.click(await screen.findByTitle("EVT1"));
+    await userEvent.click(screen.getByRole("button", { name: "테스트 실행" }));
+    await waitFor(() =>
+      expect(sent).toEqual({
+        purpose: "SUBCAT_LIST",
+        sqlText: "SELECT :project_code VALUE FROM DUAL",
+        sampleProjectId: 7,
+        sampleRevisionId: 71,
+      }),
+    );
   });
 
   it("says when the result was cut at 1000 rows", async () => {

@@ -1,0 +1,217 @@
+"""/projects: create, edit, resync, code change, teams, aliases, search, delete."""
+
+import pytest
+
+from tests.db.helpers import ADMIN, PM, add_erp_project, add_user, create_project
+
+BASE = "/api/v1/projects"
+
+
+@pytest.fixture
+def erp(admin_conn):
+    add_erp_project(admin_conn, "PRJ1", "A-Chip", plm_name="A-Chip Platform")
+    add_erp_project(admin_conn, "PRJ2", "B-Sensor", product_type="SENSOR")
+
+
+def _hub(api, pid, headers=PM):
+    return api.get(f"{BASE}/{pid}/hub", headers=headers).json()["project"]
+
+
+def test_pm_creates_an_erp_project_and_their_team_becomes_related(api, erp):
+    p = create_project(
+        api,
+        "PRJ1",
+        "A-Chip (수정)",
+        source="ERP",
+        productType="SOC",
+        plmCode="PLM-1",
+        plmName="A-Chip Platform",
+        boiCode="B-1",
+    )
+    assert p["source"] == "ERP"
+    assert p["status"] == "ONGOING"
+    card = _hub(api, p["id"])
+    assert card["name"] == "A-Chip (수정)"
+    assert card["teams"] == ["SOC_DEV"]
+
+
+def test_erp_source_needs_an_erp_code(api, erp):
+    r = api.post(BASE, json={"code": "NOPE", "name": "x", "source": "ERP"}, headers=PM)
+    assert r.status_code == 400
+    assert r.json()["fields"] == [{"field": "code", "reason": "NOT_IN_ERP", "detail": "NOPE"}]
+
+
+def test_local_project(api):
+    p = create_project(api, "LOCAL-1", "로컬 과제")
+    assert p["source"] == "LOCAL"
+
+
+def test_duplicate_code_is_409_with_the_existing_project(api):
+    first = create_project(api, "DUP")
+    r = api.post(BASE, json={"code": "DUP", "name": "y", "source": "LOCAL"}, headers=PM)
+    assert r.status_code == 409
+    assert r.json()["fields"] == [{"field": "code", "reason": "IN_USE", "detail": str(first["id"])}]
+
+
+def test_patch_values_status_and_extension_attributes(api):
+    api.post(
+        "/api/v1/admin/project-attr-defs",
+        json={"attrKey": "owner_div", "label": "담당 사업부"},
+        headers=ADMIN,
+    )
+    p = create_project(api)
+    r = api.patch(
+        f"{BASE}/{p['id']}",
+        headers=PM,
+        json={
+            "name": "새 이름",
+            "boiCode": "B-9",
+            "status": "CLOSED",
+            "attrs": {"owner_div": "System LSI"},
+        },
+    )
+    assert r.status_code == 200
+    card = _hub(api, p["id"])
+    assert (card["name"], card["boiCode"], card["status"]) == ("새 이름", "B-9", "CLOSED")
+    assert card["attrs"] == [{"key": "owner_div", "label": "담당 사업부", "value": "System LSI"}]
+    api.patch(f"{BASE}/{p['id']}", json={"attrs": {"owner_div": None}}, headers=PM)
+    assert _hub(api, p["id"])["attrs"] == [
+        {"key": "owner_div", "label": "담당 사업부", "value": None}
+    ]
+
+
+def test_unknown_extension_attribute_is_rejected(api):
+    p = create_project(api)
+    r = api.patch(f"{BASE}/{p['id']}", json={"attrs": {"nope": "x"}}, headers=PM)
+    assert r.status_code == 400
+    assert r.json()["fields"] == [{"field": "attrs", "reason": "UNKNOWN_ATTR", "detail": "nope"}]
+
+
+def test_erp_changes_show_as_a_diff_and_only_chosen_fields_resync(api, admin_conn, erp):
+    p = create_project(
+        api,
+        "PRJ1",
+        "A-Chip",
+        source="ERP",
+        productType="SOC",
+        plmCode="PLM-1",
+        plmName="A-Chip Platform",
+        boiCode="B-1",
+    )
+    assert _hub(api, p["id"])["erpDiff"] == []
+    with admin_conn.cursor() as cur:
+        cur.execute(
+            "UPDATE DEV_ERP_PROJECT SET PLM_NAME = 'v2', BOI_CODE = 'B-2'"
+            " WHERE PROJECT_CODE = 'PRJ1'"
+        )
+    admin_conn.commit()
+    assert _hub(api, p["id"])["erpDiff"] == [
+        {"field": "plmName", "ours": "A-Chip Platform", "erp": "v2"},
+        {"field": "boiCode", "ours": "B-1", "erp": "B-2"},
+    ]
+    r = api.post(f"{BASE}/{p['id']}/resync", json={"fields": ["plmName"]}, headers=PM)
+    assert r.status_code == 200
+    card = _hub(api, p["id"])
+    assert card["plmName"] == "v2"
+    assert card["erpDiff"] == [{"field": "boiCode", "ours": "B-1", "erp": "B-2"}]
+
+
+def test_resync_rejects_unknown_fields(api, erp):
+    p = create_project(api, "PRJ1", "A-Chip", source="ERP")
+    r = api.post(f"{BASE}/{p['id']}/resync", json={"fields": ["code"]}, headers=PM)
+    assert r.status_code == 400
+
+
+def test_code_change_to_a_used_code_is_409_with_that_project(api, erp):
+    taken = create_project(api, "PRJ1", "A-Chip", source="ERP")
+    local = create_project(api, "LOCAL-1", "로컬")
+    r = api.patch(f"{BASE}/{local['id']}/code", json={"code": "PRJ1"}, headers=PM)
+    assert r.status_code == 409
+    assert r.json()["fields"] == [{"field": "code", "reason": "IN_USE", "detail": str(taken["id"])}]
+
+
+def test_code_change_to_an_erp_code_links_the_project_and_is_recorded(api, admin_conn, erp):
+    local = create_project(api, "LOCAL-1", "로컬")
+    r = api.patch(f"{BASE}/{local['id']}/code", json={"code": "PRJ2"}, headers=PM)
+    assert r.status_code == 200
+    card = _hub(api, local["id"])
+    assert (card["code"], card["source"], card["name"]) == ("PRJ2", "ERP", "로컬")
+    assert {d["field"] for d in card["erpDiff"]} >= {"projectName"}
+    api.patch(f"{BASE}/{local['id']}/code", json={"code": "LOCAL-2"}, headers=PM)
+    assert _hub(api, local["id"])["source"] == "LOCAL"
+    with admin_conn.cursor() as cur:
+        cur.execute("SELECT OLD_CODE, NEW_CODE, CHANGED_BY FROM PROJECT_CODE_HIST ORDER BY HIST_ID")
+        assert cur.fetchall() == [("LOCAL-1", "PRJ2", "pm01"), ("PRJ2", "LOCAL-2", "pm01")]
+
+
+def test_teams_are_replaced_and_must_exist(api, admin_conn):
+    add_user(admin_conn, "u1", "TEAM_B")
+    p = create_project(api)
+    r = api.put(f"{BASE}/{p['id']}/teams", json={"teamCodes": ["TEAM_B", "SOC_DEV"]}, headers=PM)
+    assert r.status_code == 200
+    assert _hub(api, p["id"])["teams"] == ["SOC_DEV", "TEAM_B"]
+    r = api.put(f"{BASE}/{p['id']}/teams", json={"teamCodes": ["NOPE"]}, headers=PM)
+    assert r.status_code == 400
+    assert r.json()["fields"] == [
+        {"field": "teamCodes", "reason": "UNKNOWN_TEAM", "detail": "NOPE"}
+    ]
+
+
+def test_team_alias_is_what_that_team_sees(api, admin_conn):
+    add_user(admin_conn, "b01", "TEAM_B")
+    p = create_project(api, "PRJ9", "Nine")
+    r = api.put(
+        f"{BASE}/{p['id']}/aliases",
+        json={"aliases": [{"teamCode": "TEAM_B", "alias": "구번"}]},
+        headers=PM,
+    )
+    assert r.status_code == 200
+    assert _hub(api, p["id"], {"X-User-Id": "b01"})["displayName"] == "구번"
+    assert _hub(api, p["id"], PM)["displayName"] == "Nine"
+    assert _hub(api, p["id"])["aliases"] == [{"teamCode": "TEAM_B", "alias": "구번"}]
+
+
+def test_search_matches_code_common_name_and_any_alias(api, admin_conn):
+    add_user(admin_conn, "b01", "TEAM_B")
+    p = create_project(api, "PRJ9", "Nine")
+    create_project(api, "OTHER", "Other")
+    api.put(
+        f"{BASE}/{p['id']}/aliases",
+        json={"aliases": [{"teamCode": "TEAM_B", "alias": "구번"}]},
+        headers=PM,
+    )
+    for q in ("prj9", "nin", "구번"):
+        got = api.get(f"{BASE}?q={q}", headers=PM).json()
+        assert [x["id"] for x in got] == [p["id"]], q
+    got = api.get(f"{BASE}?q=nine", headers={"X-User-Id": "b01"}).json()
+    assert got == [
+        {
+            "id": p["id"],
+            "code": "PRJ9",
+            "name": "Nine",
+            "displayName": "구번",
+            "productType": None,
+            "status": "ONGOING",
+        }
+    ]
+    assert api.get(f"{BASE}?q=", headers=PM).json() == []
+
+
+def test_delete_removes_the_project_with_its_revisions_teams_and_aliases(api, admin_conn):
+    p = create_project(api)
+    api.post(f"{BASE}/{p['id']}/revisions", json={"name": "EVT0"}, headers=PM)
+    api.put(
+        f"{BASE}/{p['id']}/aliases",
+        json={"aliases": [{"teamCode": "SOC_DEV", "alias": "a"}]},
+        headers=PM,
+    )
+    assert api.delete(f"{BASE}/{p['id']}", headers=PM).status_code == 204
+    assert api.get(f"{BASE}/{p['id']}/hub", headers=PM).status_code == 404
+    with admin_conn.cursor() as cur:
+        for t in ("PROJECT", "PROJECT_REVISION", "PROJECT_TEAM", "PROJECT_ALIAS"):
+            cur.execute(f"SELECT COUNT(*) FROM {t}")
+            assert cur.fetchone()[0] == 0, t
+
+
+def test_missing_project_is_404(api):
+    assert api.patch(f"{BASE}/999999", json={"name": "x"}, headers=PM).status_code == 404

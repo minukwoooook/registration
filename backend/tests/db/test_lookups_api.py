@@ -14,21 +14,36 @@ def test_returns_reference_data_to_a_pm(api, admin_conn):
             "INSERT INTO CODE (CODE_GROUP, CODE, CODE_NAME, USE_YN) VALUES ('MY', 'OFF', 'x', 'N')"
         )
     admin_conn.commit()
-    api.post("/api/v1/admin/subcat-types",
-             json={"typeCode": "UD", "typeName": "User Defined"}, headers=ADMIN)
-    api.post("/api/v1/admin/subcat-types",
-             json={"typeCode": "OLD", "typeName": "Old", "use": False}, headers=ADMIN)
-    api.post("/api/v1/admin/project-attr-defs",
-             json={"attrKey": "k1", "label": "K1", "sortOrder": 1}, headers=ADMIN)
-    api.post("/api/v1/admin/project-attr-defs",
-             json={"attrKey": "k2", "label": "K2", "sortOrder": 2, "use": False}, headers=ADMIN)
+    api.post(
+        "/api/v1/admin/subcat-types",
+        json={"typeCode": "UD", "typeName": "User Defined"},
+        headers=ADMIN,
+    )
+    api.post(
+        "/api/v1/admin/subcat-types",
+        json={"typeCode": "OLD", "typeName": "Old", "use": False},
+        headers=ADMIN,
+    )
+    api.post(
+        "/api/v1/admin/project-attr-defs",
+        json={"attrKey": "k1", "label": "K1", "sortOrder": 1},
+        headers=ADMIN,
+    )
+    api.post(
+        "/api/v1/admin/project-attr-defs",
+        json={"attrKey": "k2", "label": "K2", "sortOrder": 2, "use": False},
+        headers=ADMIN,
+    )
 
     r = api.get("/api/v1/lookups", headers=PM)
     assert r.status_code == 200
     body = r.json()
     assert body["productTypes"] == [{"code": "SOC", "name": "SoC"}]
     assert [c["code"] for c in body["codes"]["REG_STATUS"]] == [
-        "INCOMPLETE", "IN_PROGRESS", "DONE", "DEACTIVATED",
+        "INCOMPLETE",
+        "IN_PROGRESS",
+        "DONE",
+        "DEACTIVATED",
     ]
     assert body["codes"]["REG_STATUS"][1] == {"code": "IN_PROGRESS", "name": "지원 중"}
     assert "MY" not in body["codes"]  # its only code is not in use
@@ -38,5 +53,20 @@ def test_returns_reference_data_to_a_pm(api, admin_conn):
     regex = next(
         d for d in body["inputTypeAttrDefs"] if (d["inputType"], d["attrKey"]) == ("TEXT", "regex")
     )
-    assert regex == {"inputType": "TEXT", "attrKey": "regex", "label": "정규식",
-                     "valueKind": "TEXT", "required": False, "multi": False, "sortOrder": 1}
+    assert regex == {
+        "inputType": "TEXT",
+        "attrKey": "regex",
+        "label": "정규식",
+        "valueKind": "TEXT",
+        "required": False,
+        "multi": False,
+        "sortOrder": 1,
+    }
+
+
+def test_teams_come_from_hr_once_each(api):
+    teams = api.get("/api/v1/lookups", headers=PM).json()["teams"]
+    assert teams == [
+        {"code": "DESIGN_SYS", "name": "team-DESIGN_SYS"},
+        {"code": "SOC_DEV", "name": "team-SOC_DEV"},
+    ]

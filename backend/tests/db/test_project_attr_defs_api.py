@@ -39,3 +39,16 @@ def test_patch_and_delete(api):
     assert r.json() == {"attrKey": "boi_owner", "label": "BOI 책임자", "sortOrder": 1, "use": False}
     assert api.delete(f"{BASE}/boi_owner", headers=ADMIN).status_code == 204
     assert api.patch(f"{BASE}/boi_owner", json={"label": "x"}, headers=ADMIN).status_code == 404
+
+
+def test_attribute_with_project_values_cannot_be_deleted(api):
+    from tests.db.helpers import PM, create_project
+
+    _create(api)
+    p = create_project(api)
+    api.patch(f"/api/v1/projects/{p['id']}", json={"attrs": {"boi_owner": "kim"}}, headers=PM)
+    r = api.delete(f"{BASE}/boi_owner", headers=ADMIN)
+    assert r.status_code == 409
+    assert r.json()["code"] == "RULE_VIOLATION"
+    api.patch(f"/api/v1/projects/{p['id']}", json={"attrs": {"boi_owner": None}}, headers=PM)
+    assert api.delete(f"{BASE}/boi_owner", headers=ADMIN).status_code == 204

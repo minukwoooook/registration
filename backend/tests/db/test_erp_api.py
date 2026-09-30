@@ -1,0 +1,79 @@
+"""/erp/projects: search, auto-fill, Revision candidates (read-only ERP views)."""
+
+import pytest
+
+from tests.db.helpers import PM, add_erp_project, create_project
+
+
+@pytest.fixture
+def erp(admin_conn):
+    add_erp_project(
+        admin_conn,
+        "PRJ1",
+        "A-Chip",
+        plm_code="PLM-0012",
+        plm_name="A-Chip Platform",
+        boi_code="B-77",
+        milestones=[
+            ("EVT0", "ML1", "2026-02-01"),
+            ("Evt 1", "ML2", "2026-05-15"),
+            ("Evt 1", "ML1", "2026-04-01"),
+        ],
+    )
+    add_erp_project(admin_conn, "PRJ2", "B-Sensor", product_type="SENSOR")
+
+
+def test_search_by_code_or_name(api, erp):
+    got = api.get("/api/v1/erp/projects?q=chip", headers=PM).json()
+    assert [p["code"] for p in got] == ["PRJ1"]
+    assert got[0] == {
+        "code": "PRJ1",
+        "name": "A-Chip",
+        "plmCode": "PLM-0012",
+        "plmName": "A-Chip Platform",
+        "productType": "SOC",
+        "boiCode": "B-77",
+        "registeredProjectId": None,
+    }
+    assert [p["code"] for p in api.get("/api/v1/erp/projects?q=prj2", headers=PM).json()] == [
+        "PRJ2"
+    ]
+
+
+def test_search_marks_projects_already_registered(api, erp):
+    ours = create_project(api, "PRJ1", "A-Chip", source="ERP")
+    got = api.get("/api/v1/erp/projects?q=PRJ1", headers=PM).json()
+    assert got[0]["registeredProjectId"] == ours["id"]
+
+
+def test_get_one_for_auto_fill(api, erp):
+    assert api.get("/api/v1/erp/projects/PRJ2", headers=PM).json()["name"] == "B-Sensor"
+    assert api.get("/api/v1/erp/projects/NOPE", headers=PM).status_code == 404
+
+
+def test_revision_candidates_are_normalized_with_their_milestones(api, erp):
+    got = api.get("/api/v1/erp/projects/PRJ1/revisions", headers=PM).json()
+    assert got == [
+        {
+            "name": "EVT0",
+            "erpName": "EVT0",
+            "added": False,
+            "milestones": [{"code": "ML1", "date": "2026-02-01"}],
+        },
+        {
+            "name": "EVT1",
+            "erpName": "Evt 1",
+            "added": False,
+            "milestones": [
+                {"code": "ML1", "date": "2026-04-01"},
+                {"code": "ML2", "date": "2026-05-15"},
+            ],
+        },
+    ]
+
+
+def test_revision_candidates_say_which_are_already_added(api, erp):
+    p = create_project(api, "PRJ1", "A-Chip", source="ERP")
+    api.post(f"/api/v1/projects/{p['id']}/revisions", json={"name": "evt 1"}, headers=PM)
+    got = api.get("/api/v1/erp/projects/PRJ1/revisions", headers=PM).json()
+    assert [(c["name"], c["added"]) for c in got] == [("EVT0", False), ("EVT1", True)]

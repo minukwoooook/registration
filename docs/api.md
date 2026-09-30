@@ -47,7 +47,7 @@
 |---|---|
 | `GET /me` | 사용자 ID, 이름, 팀, ADMIN 여부(`isAdmin`) |
 | `GET /users?q=` | 사용자 검색(ID·이름, 최대 20명). System 담당자 선택 등에 쓴다. |
-| `GET /lookups` | Product Type, 코드, Sub Category 타입 등 기준 데이터 |
+| `GET /lookups` | Product Type, 코드, Sub Category 타입, 팀(`V_HR_USER`의 팀 목록) 등 기준 데이터 |
 
 ### 화면 단위 조회
 | 메서드 · 경로 | 화면 |
@@ -66,12 +66,13 @@
 ### Project · Revision
 | 메서드 · 경로 | 용도 |
 |---|---|
+| `GET /projects?q=` | 우리 Project 검색(공통명·모든 Alias·코드, 최대 20건). 이름은 조회자 팀의 표시명이다. Project 선택 상자(쿼리 테스트의 샘플 Project 등)에 쓴다. |
 | `GET /erp/projects?q=` · `GET /erp/projects/{code}` · `GET /erp/projects/{code}/revisions` | 전사 검색, 자동 채움, Revision 후보 |
 | `POST /projects` | 생성. P Default System을 자동 등록한다. |
 | `DELETE /projects/{id}` | 삭제. 남은 Registration이 모두 요청자가 삭제할 수 있는 건이면 함께 지우고, 아니면 409 |
 | `PATCH /projects/{id}` | 메타데이터, 상태(진행/종료) |
 | `POST /projects/{id}/resync` | 전사 값 재동기화(`fields` 선택) |
-| `PATCH /projects/{id}/code` | Project Code 변경(이력 기록). 다른 Project가 쓰는 코드면 409와 그 Project ID |
+| `PATCH /projects/{id}/code` | Project Code 변경(이력 기록). 다른 Project가 쓰는 코드면 409와 그 Project ID. 새 코드가 전사에 있으면 SOURCE가 ERP, 없으면 LOCAL이 된다. |
 | `PUT /projects/{id}/teams` · `PUT /projects/{id}/aliases` | 관련 팀, 팀별 과제명 |
 | `POST /projects/{id}/revisions` | Revision 추가. PR Default System을 자동 등록하고, 그 Project의 모든 P Registration 상태를 다시 계산한다(기본 종료일이 바뀔 수 있음). |
 | `DELETE /revisions/{rid}` | 삭제. 조건은 Project 삭제와 같다. P Registration 상태를 다시 계산한다. |

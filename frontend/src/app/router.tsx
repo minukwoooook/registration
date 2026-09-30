@@ -1,5 +1,7 @@
 import { Empty } from "antd";
 import { createBrowserRouter, Navigate } from "react-router";
+import { ProjectHubPage } from "../features/projects/ProjectHubPage";
+import { ProjectNewPage } from "../features/projects/ProjectNewPage";
 import { SettingsPage } from "../features/settings/SettingsPage";
 import { SystemEditPage } from "../features/systems/SystemEditPage";
 import { SystemListPage } from "../features/systems/SystemListPage";
@@ -16,7 +18,8 @@ export const router = createBrowserRouter([
       { index: true, element: <Navigate to="/overview" replace /> },
       { path: "/overview", element: soon("등록 현황") },
       { path: "/health", element: soon("시스템 현황") },
-      { path: "/projects/new", element: soon("Project 추가") },
+      { path: "/projects/new", element: <ProjectNewPage /> },
+      { path: "/projects/:pid", element: <ProjectHubPage /> },
       {
         path: "/admin",
         element: <AdminLayout />,

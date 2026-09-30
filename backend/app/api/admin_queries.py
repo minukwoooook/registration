@@ -16,7 +16,7 @@ from app.models.admin import (
     QueryTestOut,
 )
 from app.repositories import admin_queries as repo
-from app.repositories import versioning
+from app.repositories import projects, revisions, versioning
 from app.services import versioning as versioning_service
 
 router = APIRouter(prefix="/queries")
@@ -26,8 +26,11 @@ def _input_refs(conn: oracledb.Connection, query_id: int) -> list[QueryRef]:
     refs = []
     for u in versioning.query_uses(conn, query_id):
         version = "Draft" if u.state == "DRAFT" else f"v{u.version_no}"
-        refs.append(QueryRef(kind="INPUT", id=u.version_id,
-                             name=f"{u.system_code} {version} · {u.input_key}"))
+        refs.append(
+            QueryRef(
+                kind="INPUT", id=u.version_id, name=f"{u.system_code} {version} · {u.input_key}"
+            )
+        )
     return refs
 
 
@@ -61,8 +64,24 @@ def test_query(
     conn: oracledb.Connection = Depends(get_conn),
     user: CurrentUser = Depends(current_user),
 ):
-    # Sample Project/Revision binds arrive in P3; until then only :user_id has a value.
-    result = query_executor.execute(conn, body.sql_text, body.purpose, {"user_id": user.user_id})
+    binds = {"user_id": user.user_id}
+    if body.sample_project_id is not None:
+        p = projects.get(conn, body.sample_project_id)
+        if p is None:
+            raise ApiError(404, "NOT_FOUND", "샘플 Project가 없습니다")
+        binds["project_code"] = p.code
+    if body.sample_revision_id is not None:
+        r = revisions.get(conn, body.sample_revision_id)
+        if r is None or r.project_id != body.sample_project_id:
+            raise ApiError(
+                400,
+                "VALIDATION_FAILED",
+                "샘플 Revision이 샘플 Project에 없습니다",
+                [{"field": "sampleRevisionId", "reason": "NOT_IN_PROJECT"}],
+            )
+        binds["revision"] = r.name
+    # :item_name and :in_* come from a sample Registration (P5).
+    result = query_executor.execute(conn, body.sql_text, body.purpose, binds)
     return QueryTestOut(columns=result.columns, rows=result.rows, truncated=result.truncated)
 
 

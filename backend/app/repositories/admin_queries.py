@@ -44,7 +44,10 @@ def insert(conn: oracledb.Connection, purpose: str, sql_text: str, user_id: str)
         cur.execute(
             "INSERT INTO ADMIN_QUERY (PURPOSE, SQL_TEXT, CREATED_BY, UPDATED_BY)"
             " VALUES (:purpose, :sql_text, :u, :u) RETURNING QUERY_ID INTO :new_id",
-            purpose=purpose, sql_text=sql_text, u=user_id, new_id=new_id,
+            purpose=purpose,
+            sql_text=sql_text,
+            u=user_id,
+            new_id=new_id,
         )
         return new_id.getvalue()[0]
 
@@ -55,7 +58,9 @@ def update_sql(conn: oracledb.Connection, query_id: int, sql_text: str, user_id:
         cur.execute(
             "UPDATE ADMIN_QUERY SET SQL_TEXT = :sql_text, UPDATED_BY = :u,"
             " UPDATED_AT = SYSTIMESTAMP WHERE QUERY_ID = :id",
-            sql_text=sql_text, u=user_id, id=query_id,
+            sql_text=sql_text,
+            u=user_id,
+            id=query_id,
         )
 
 

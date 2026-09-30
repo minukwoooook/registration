@@ -2,9 +2,17 @@
 
 from fastapi import APIRouter, Depends
 
-from app.api import admin_queries, codes, project_attr_defs, subcat_types, systems, versioning
+from app.api import (
+    admin_queries,
+    aliases,
+    codes,
+    project_attr_defs,
+    subcat_types,
+    systems,
+    versioning,
+)
 from app.auth.adapter import require_admin
 
 router = APIRouter(prefix="/admin", dependencies=[Depends(require_admin)])
-for sub in (admin_queries, subcat_types, project_attr_defs, codes, systems, versioning):
+for sub in (admin_queries, subcat_types, project_attr_defs, codes, systems, versioning, aliases):
     router.include_router(sub.router)

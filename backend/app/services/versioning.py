@@ -67,8 +67,12 @@ def view_version(conn: oracledb.Connection, version_id: int) -> VersionDefinitio
     defn = repo.load_definition(conn, version_id)
     changes = diff(_latest_definition(conn, v.system_id), defn) if v.state == "DRAFT" else []
     return VersionDefinitionOut(
-        version_id=v.version_id, system_id=v.system_id, version_no=v.version_no, state=v.state,
-        sections=defn.sections, changes=changes,
+        version_id=v.version_id,
+        system_id=v.system_id,
+        version_no=v.version_no,
+        state=v.state,
+        sections=defn.sections,
+        changes=changes,
     )
 
 
@@ -133,7 +137,9 @@ def patch_display(
     unknown += [("inputs", i.input_key) for i in patch.inputs if i.input_key not in input_keys]
     if unknown:
         raise ApiError(
-            400, "VALIDATION_FAILED", "없는 Key입니다",
+            400,
+            "VALIDATION_FAILED",
+            "없는 Key입니다",
             [{"field": f, "reason": "UNKNOWN_KEY", "detail": k} for f, k in unknown],
         )
     targets = [version_id]
@@ -147,8 +153,10 @@ def check_scope_change(conn: oracledb.Connection, system_id: int, new_scope: Sco
     """The latest published version and the Draft must both fit the new Scope (409)."""
     ctx = build_context(conn, system_id, new_scope)
     fields = []
-    for vid in (getattr(repo.latest_published(conn, system_id), "version_id", None),
-                repo.draft_id(conn, system_id)):
+    for vid in (
+        getattr(repo.latest_published(conn, system_id), "version_id", None),
+        repo.draft_id(conn, system_id),
+    ):
         if vid is not None:
             fields += draft_validator.rule_violations(repo.load_definition(conn, vid), ctx)
     if fields:
@@ -161,8 +169,9 @@ def check_query_edit(
 ) -> None:
     """A shared ADMIN Query must still fit every Draft/published version that uses it (422)."""
     fields = []
-    uses = {(u.version_id, u.system_id) for u in repo.query_uses(conn, query_id)
-            if u.state != "RETIRED"}
+    uses = {
+        (u.version_id, u.system_id) for u in repo.query_uses(conn, query_id) if u.state != "RETIRED"
+    }
     for version_id, system_id in sorted(uses):
         system = systems.get(conn, system_id)
         ctx = build_context(conn, system_id, system.scope, query_override=(query_id, purpose, sql))

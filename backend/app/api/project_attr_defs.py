@@ -55,7 +55,12 @@ def update_def(
 
 @router.delete("/{attr_key}", status_code=204)
 def delete_def(attr_key: str, conn: oracledb.Connection = Depends(get_conn)):
-    # Values in PROJECT_ATTR arrive in P3; the delete rule is completed there.
-    if not repo.delete(conn, attr_key):
+    try:
+        deleted = repo.delete(conn, attr_key)
+    except oracledb.IntegrityError:  # some Project has a value for it
+        raise ApiError(
+            409, "RULE_VIOLATION", "값이 있는 확장 속성은 삭제할 수 없습니다. 사용 중지하세요"
+        ) from None
+    if not deleted:
         raise ApiError(404, "NOT_FOUND", "확장 속성이 없습니다")
     return Response(status_code=204)

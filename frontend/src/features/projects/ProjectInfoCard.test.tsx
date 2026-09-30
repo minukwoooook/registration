@@ -1,0 +1,118 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
+import { describe, expect, it, vi } from "vitest";
+import type { ProjectCard } from "../../api/types";
+import { server } from "../../mocks/server";
+import { API, renderAt } from "../../test/render";
+import { CARD, LOOKUPS } from "../../test/projectFixtures";
+import { ProjectInfoCard } from "./ProjectInfoCard";
+
+function show(card: ProjectCard = CARD, onChanged = vi.fn(), onDeleted = vi.fn()) {
+  renderAt(
+    <ProjectInfoCard card={card} lookups={LOOKUPS} onChanged={onChanged} onDeleted={onDeleted} />,
+  );
+  return { onChanged, onDeleted };
+}
+
+const capture = (method: "patch" | "post" | "put", path: string) => {
+  const seen: { body?: unknown } = {};
+  server.use(
+    http[method](`${API}${path}`, async ({ request }) => {
+      seen.body = await request.json();
+      return HttpResponse.json({ id: 1 });
+    }),
+  );
+  return seen;
+};
+
+describe("ProjectInfoCard", () => {
+  it("shows the project with its display name, common name and attributes", () => {
+    show();
+    expect(screen.getByText("A칩")).toBeInTheDocument();
+    expect(screen.getByText("공통명 A-Chip")).toBeInTheDocument();
+    expect(screen.getByText("SoC")).toBeInTheDocument();
+    expect(screen.getByText("System LSI")).toBeInTheDocument();
+    expect(screen.queryByText("전사 값과 다름")).not.toBeInTheDocument();
+  });
+
+  it("resyncs only the fields ticked in the comparison", async () => {
+    const seen = capture("post", "/projects/1/resync");
+    const { onChanged } = show({
+      ...CARD,
+      erpDiff: [
+        { field: "plmName", ours: "A-Chip Platform", erp: "v2" },
+        { field: "boiCode", ours: "B-77", erp: "B-78" },
+      ],
+    });
+    expect(screen.getByText("전사 값과 다름")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "비교 · 재동기화" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("v2")).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("checkbox", { name: "PLM 이름" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "재동기화" }));
+    await waitFor(() => expect(seen.body).toEqual({ fields: ["plmName"] }));
+    expect(onChanged).toHaveBeenCalled();
+  });
+
+  it("edits values and extension attributes", async () => {
+    const seen = capture("patch", "/projects/1");
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "수정" }));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.clear(within(dialog).getByLabelText("Project 이름"));
+    await userEvent.type(within(dialog).getByLabelText("Project 이름"), "A-Chip 2");
+    await userEvent.clear(within(dialog).getByLabelText("담당 사업부"));
+    await userEvent.click(within(dialog).getByRole("button", { name: "저장" }));
+    await waitFor(() =>
+      expect(seen.body).toEqual({
+        name: "A-Chip 2",
+        productType: "SOC",
+        plmCode: "PLM-0012",
+        plmName: "A-Chip Platform",
+        boiCode: "B-77",
+        attrs: { owner_div: null },
+      }),
+    );
+  });
+
+  it("links to the project already using a new code", async () => {
+    server.use(
+      http.patch(`${API}/projects/1/code`, () =>
+        HttpResponse.json(
+          {
+            code: "RULE_VIOLATION",
+            message: "이미 다른 Project가 쓰는 코드입니다",
+            fields: [{ field: "code", reason: "IN_USE", detail: "7" }],
+          },
+          { status: 409 },
+        ),
+      ),
+    );
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "코드 변경" }));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.clear(within(dialog).getByLabelText("새 Project Code"));
+    await userEvent.type(within(dialog).getByLabelText("새 Project Code"), "PRJ7");
+    await userEvent.click(within(dialog).getByRole("button", { name: "변경" }));
+    expect(await within(dialog).findByRole("link", { name: "그 Project 열기" })).toHaveAttribute(
+      "href",
+      "/projects/7",
+    );
+  });
+
+  it("closes the project", async () => {
+    const seen = capture("patch", "/projects/1");
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "종료로 전환" }));
+    await waitFor(() => expect(seen.body).toEqual({ status: "CLOSED" }));
+  });
+
+  it("deletes after confirmation", async () => {
+    server.use(http.delete(`${API}/projects/1`, () => new HttpResponse(null, { status: 204 })));
+    const { onDeleted } = show();
+    await userEvent.click(screen.getByRole("button", { name: "Project 삭제" }));
+    await userEvent.click(await screen.findByRole("button", { name: "삭제" }));
+    await waitFor(() => expect(onDeleted).toHaveBeenCalled());
+  });
+});

@@ -29,8 +29,12 @@ def _check_list_query(conn: oracledb.Connection, query_id: int | None) -> None:
     if q is not None and q.purpose != QueryPurpose.SUBCAT_LIST:
         reason = "WRONG_PURPOSE"
     if reason:
-        raise ApiError(400, "VALIDATION_FAILED", "목록 쿼리를 확인하세요",
-                       [{"field": "listQueryId", "reason": reason}])
+        raise ApiError(
+            400,
+            "VALIDATION_FAILED",
+            "목록 쿼리를 확인하세요",
+            [{"field": "listQueryId", "reason": reason}],
+        )
 
 
 @router.get("", response_model=list[SubcatTypeOut])
@@ -47,8 +51,12 @@ def create_type(
     _check_list_query(conn, body.list_query_id)
     try:
         new_id = repo.insert(
-            conn, type_code=body.type_code, type_name=body.type_name,
-            list_query_id=body.list_query_id, need_revision=body.need_revision, use=body.use,
+            conn,
+            type_code=body.type_code,
+            type_name=body.type_name,
+            list_query_id=body.list_query_id,
+            need_revision=body.need_revision,
+            use=body.use,
             user_id=user.user_id,
         )
     except oracledb.IntegrityError:

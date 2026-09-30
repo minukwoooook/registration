@@ -41,7 +41,10 @@ def current_user(
             row = cur.fetchone()
         if row:
             return CurrentUser(
-                user_id=row[0], name=row[1], team_code=row[2], team_name=row[3],
+                user_id=row[0],
+                name=row[1],
+                team_code=row[2],
+                team_name=row[3],
                 is_admin=bool(row[4]),
             )
     raise ApiError(401, "UNAUTHENTICATED", "사용자 정보를 확인할 수 없습니다")

@@ -4,8 +4,7 @@ import migrate
 def _objects(conn) -> list[tuple[str, str]]:
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT OBJECT_TYPE, OBJECT_NAME FROM USER_OBJECTS"
-            " WHERE GENERATED = 'N' ORDER BY 1, 2"
+            "SELECT OBJECT_TYPE, OBJECT_NAME FROM USER_OBJECTS WHERE GENERATED = 'N' ORDER BY 1, 2"
         )
         return cur.fetchall()
 

@@ -82,6 +82,8 @@
   - 빈 칸의 `+ 추가`를 누르면 System과 Revision이 미리 선택된 채로 System 추가 화면이 열린다.
 - Revision 이름은 전사 목록을 먼저 보여주고, 없으면 직접 입력한다. 저장할 때 대문자로 바꾸고 공백을 없앤다('evt 1' → 'EVT1'). 전사 Milestone과 맞출 때는 전사 쪽 이름도 같은 방식으로 정규화한다.
 - Project Code 변경(LOCAL Project를 전사 코드로 다시 연결)은 이력을 남긴다. 그 코드를 이미 다른 Project가 쓰고 있으면 막고, 그 Project로 가는 링크를 보여준다. System 담당자에게 따로 알리지는 않는다.
+  - 새 코드가 전사에 있으면 SOURCE를 ERP로 바꾸고, 우리 값은 덮어쓰지 않는다. 다른 값은 "전사 값과 다름"으로 보이고 [재동기화]로 맞춘다. 전사에 없는 코드로 바꾸면 LOCAL이 된다.
+  - 전사 값과 비교·재동기화하는 필드는 Project 이름, PLM 코드, PLM 이름, Product Type, BOI 코드다.
 - Revision 이름은 바꿀 수 있고 이력을 남긴다.
 - Revision과 Project는 남은 Registration이 모두 요청자가 삭제할 수 있는 건(아래 '삭제' 규칙)일 때만 삭제할 수 있다. 확인을 받은 뒤 그 Registration들과 함께 지운다. 하나라도 삭제할 수 없는 건이 있으면 막는다. Revision을 지우면 그 Project의 P Registration을 다시 계산한다.
 - Project Status(진행/종료): 가장 늦은 MTO가 지나면 "종료 제안" 배지를 보여주고, 전환은 수동으로 한다.

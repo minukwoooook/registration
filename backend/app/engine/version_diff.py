@@ -67,6 +67,8 @@ def diff(old: Definition | None, new: Definition) -> list[Change]:
     return sorted(
         changes,
         key=lambda c: (
-            rank[(c.kind, c.input_key is not None)], c.section_key or "", c.input_key or ""
+            rank[(c.kind, c.input_key is not None)],
+            c.section_key or "",
+            c.input_key or "",
         ),
     )

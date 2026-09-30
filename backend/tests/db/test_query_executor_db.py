@@ -55,25 +55,19 @@ def test_bind_values_are_never_spliced_into_the_sql(admin_conn, blocks):
 
 
 def test_more_than_1000_rows_are_cut_and_flagged(admin_conn):
-    r = execute(
-        admin_conn, "SELECT LEVEL VALUE FROM DUAL CONNECT BY LEVEL <= 1500", SUBCAT, {}
-    )
+    r = execute(admin_conn, "SELECT LEVEL VALUE FROM DUAL CONNECT BY LEVEL <= 1500", SUBCAT, {})
     assert len(r.rows) == 1000
     assert r.truncated is True
 
 
 def test_exactly_1000_rows_is_not_truncated(admin_conn):
-    r = execute(
-        admin_conn, "SELECT LEVEL VALUE FROM DUAL CONNECT BY LEVEL <= 1000", SUBCAT, {}
-    )
+    r = execute(admin_conn, "SELECT LEVEL VALUE FROM DUAL CONNECT BY LEVEL <= 1000", SUBCAT, {})
     assert len(r.rows) == 1000
     assert r.truncated is False
 
 
 def test_slow_query_times_out_and_the_connection_stays_usable(admin_conn):
-    slow = (
-        "SELECT COUNT(*) VALUE FROM ALL_OBJECTS a, ALL_OBJECTS b, ALL_OBJECTS c"
-    )
+    slow = "SELECT COUNT(*) VALUE FROM ALL_OBJECTS a, ALL_OBJECTS b, ALL_OBJECTS c"
     with pytest.raises(QueryRejected) as e:
         execute(admin_conn, slow, SUBCAT, {}, timeout_ms=500)
     assert _reason(e) == {"TIMEOUT"}

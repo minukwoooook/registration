@@ -27,3 +27,14 @@ export type VersionDefinition = S["VersionDefinitionOut"];
 export type VersionSummary = S["VersionSummary"];
 export type Change = S["Change"];
 export type PublishResult = S["PublishOut"];
+
+export type ErpProject = S["ErpProjectOut"];
+export type RevisionCandidate = S["RevisionCandidate"];
+export type ProjectSummary = S["ProjectSummary"];
+export type ProjectOut = S["ProjectOut"];
+export type Hub = S["HubOut"];
+export type ProjectCard = S["ProjectCard"];
+export type Revision = S["RevisionOut"];
+export type ErpDiff = S["ErpDiff"];
+export type AliasItem = S["AliasItem"];
+export type ProjectTeams = S["ProjectTeamsOut"];

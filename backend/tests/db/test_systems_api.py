@@ -75,11 +75,20 @@ def test_scope_change_is_blocked_when_the_draft_breaks_the_new_scope(api):
 
 def test_scope_change_is_blocked_by_revision_binds_in_the_published_version(api):
     s = create_system(api, scope="PR")
-    q = api.post("/api/v1/admin/queries", headers=ADMIN, json={
-        "purpose": "OPTION", "sqlText": "SELECT :revision VALUE, 1 LABEL FROM DUAL"}).json()["id"]
-    dd = {"inputKey": "dd", "type": "DROPDOWN", "label": "dd",
-          "attrs": [{"key": "option_source", "values": ["QUERY"]},
-                    {"key": "option_query_id", "values": [str(q)]}]}
+    q = api.post(
+        "/api/v1/admin/queries",
+        headers=ADMIN,
+        json={"purpose": "OPTION", "sqlText": "SELECT :revision VALUE, 1 LABEL FROM DUAL"},
+    ).json()["id"]
+    dd = {
+        "inputKey": "dd",
+        "type": "DROPDOWN",
+        "label": "dd",
+        "attrs": [
+            {"key": "option_source", "values": ["QUERY"]},
+            {"key": "option_query_id", "values": [str(q)]},
+        ],
+    }
     put_draft(api, s["id"], section("common", dd))
     assert api.post(f"{BASE}/{s['id']}/draft/publish", json={}, headers=ADMIN).status_code == 200
     r = api.patch(f"{BASE}/{s['id']}", json={"scope": "P"}, headers=ADMIN)

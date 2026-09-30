@@ -25,4 +25,5 @@ def get_lookups(
         subcat_types=subcat_types.list_all(conn, in_use_only=True),
         input_type_attr_defs=lookups.input_type_attr_defs(conn),
         project_attr_defs=project_attr_defs.list_all(conn, in_use_only=True),
+        teams=lookups.teams(conn),
     )

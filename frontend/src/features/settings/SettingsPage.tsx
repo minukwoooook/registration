@@ -1,5 +1,6 @@
-import { Empty, Tabs } from "antd";
+import { Tabs } from "antd";
 import { useSearchParams } from "react-router";
+import { AliasesTab } from "./AliasesTab";
 import { CodesTab } from "./CodesTab";
 import { ProjectAttrDefsTab } from "./ProjectAttrDefsTab";
 import { SubcatTypesTab } from "./SubcatTypesTab";
@@ -7,11 +8,7 @@ import { SubcatTypesTab } from "./SubcatTypesTab";
 const TABS = [
   { key: "subcat", label: "Sub Category 타입", children: <SubcatTypesTab /> },
   { key: "attrs", label: "Project 확장 속성", children: <ProjectAttrDefsTab /> },
-  {
-    key: "aliases",
-    label: "팀별 과제명 · 관련 팀",
-    children: <Empty description="Project가 생기는 P3에서 제공합니다" />,
-  },
+  { key: "aliases", label: "팀별 과제명 · 관련 팀", children: <AliasesTab /> },
   { key: "codes", label: "코드", children: <CodesTab /> },
 ];
 

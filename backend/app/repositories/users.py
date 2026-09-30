@@ -19,11 +19,11 @@ def search(conn: oracledb.Connection, q: str) -> list[UserOut]:
             " WHERE UPPER(USER_ID) LIKE UPPER(:p) || '%' ESCAPE '\\'"
             "    OR UPPER(USER_NAME) LIKE '%' || UPPER(:p) || '%' ESCAPE '\\'"
             " ORDER BY USER_ID FETCH FIRST :n ROWS ONLY",
-            p=pattern, n=MAX_RESULTS,
+            p=pattern,
+            n=MAX_RESULTS,
         )
         return [
-            UserOut(user_id=r[0], name=r[1], team_code=r[2], team_name=r[3])
-            for r in cur.fetchall()
+            UserOut(user_id=r[0], name=r[1], team_code=r[2], team_name=r[3]) for r in cur.fetchall()
         ]
 
 

@@ -7,8 +7,13 @@ def d(*sections) -> Definition:
 
 
 def sec(key="common", *inputs, name="공통", subcat=None, min_items=0):
-    return {"sectionKey": key, "name": name, "subcatType": subcat, "minItems": min_items,
-            "inputs": list(inputs)}
+    return {
+        "sectionKey": key,
+        "name": name,
+        "subcatType": subcat,
+        "minItems": min_items,
+        "inputs": list(inputs),
+    }
 
 
 def inp(key, **kw):
@@ -44,15 +49,20 @@ def test_added_and_removed_inputs_and_sections():
 
 def test_required_attrs_and_options_changes():
     old = d(sec("common", inp("a"), inp("b", attrs=[{"key": "regex", "values": ["x"]}])))
-    new = d(sec("common", inp("a", required=True),
-                inp("b", attrs=[{"key": "regex", "values": ["y"]}])))
+    new = d(
+        sec("common", inp("a", required=True), inp("b", attrs=[{"key": "regex", "values": ["y"]}]))
+    )
     assert kinds(old, new) == [
         ("REQUIRED_CHANGED", "common", "a"),
         ("ATTRS_CHANGED", "common", "b"),
     ]
-    dd = {"inputKey": "dd", "type": "DROPDOWN", "label": "dd",
-          "attrs": [{"key": "option_source", "values": ["STATIC"]}],
-          "options": [{"value": "A", "label": "a"}]}
+    dd = {
+        "inputKey": "dd",
+        "type": "DROPDOWN",
+        "label": "dd",
+        "attrs": [{"key": "option_source", "values": ["STATIC"]}],
+        "options": [{"value": "A", "label": "a"}],
+    }
     dd2 = {**dd, "options": [{"value": "A", "label": "a"}, {"value": "B", "label": "b"}]}
     assert kinds(d(sec("common", dd)), d(sec("common", dd2))) == [
         ("OPTIONS_CHANGED", "common", "dd")

@@ -1,0 +1,34 @@
+// Test fixtures for the Project hub screens.
+import type { Lookups, ProjectCard } from "../api/types";
+
+export const LOOKUPS: Lookups = {
+  productTypes: [
+    { code: "SOC", name: "SoC" },
+    { code: "SENSOR", name: "Sensor" },
+  ],
+  codes: {},
+  subcatTypes: [],
+  inputTypeAttrDefs: [],
+  projectAttrDefs: [{ attrKey: "owner_div", label: "담당 사업부", sortOrder: 1, use: true }],
+  teams: [
+    { code: "SOC_DEV", name: "SoC개발팀" },
+    { code: "VERIFY", name: "검증팀" },
+  ],
+};
+
+export const CARD: ProjectCard = {
+  id: 1,
+  code: "PRJ1",
+  name: "A-Chip",
+  displayName: "A칩",
+  productType: "SOC",
+  plmCode: "PLM-0012",
+  plmName: "A-Chip Platform",
+  boiCode: "B-77",
+  source: "ERP",
+  status: "ONGOING",
+  erpDiff: [],
+  teams: ["SOC_DEV"],
+  aliases: [{ teamCode: "VERIFY", alias: "A칩" }],
+  attrs: [{ key: "owner_div", label: "담당 사업부", value: "System LSI" }],
+};

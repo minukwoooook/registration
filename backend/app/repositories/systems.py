@@ -43,9 +43,18 @@ def _rows(conn: oracledb.Connection, where: str = "", **binds) -> list[SystemOut
     owners = _owners(conn, [r[0] for r in rows])
     return [
         SystemOut(
-            id=r[0], system_code=r[1], system_name=r[2], description=r[3], scope=r[4],
-            use=is_y(r[5]), updated_by=r[6], updated_at=r[7], latest_version_id=r[8],
-            latest_version_no=r[9], draft_version_id=r[10], owners=owners[r[0]],
+            id=r[0],
+            system_code=r[1],
+            system_name=r[2],
+            description=r[3],
+            scope=r[4],
+            use=is_y(r[5]),
+            updated_by=r[6],
+            updated_at=r[7],
+            latest_version_id=r[8],
+            latest_version_no=r[9],
+            draft_version_id=r[10],
+            owners=owners[r[0]],
         )
         for r in rows
     ]
@@ -67,8 +76,12 @@ def insert(conn: oracledb.Connection, s: SystemIn, user_id: str) -> int:
             "INSERT INTO SYS_SYSTEM (SYSTEM_CODE, SYSTEM_NAME, DESCRIPTION, SCOPE, CREATED_BY,"
             " UPDATED_BY) VALUES (:code, :name, :descr, :scope, :u, :u)"
             " RETURNING SYSTEM_ID INTO :new_id",
-            code=s.system_code, name=s.system_name, descr=s.description, scope=s.scope,
-            u=user_id, new_id=new_id,
+            code=s.system_code,
+            name=s.system_name,
+            descr=s.description,
+            scope=s.scope,
+            u=user_id,
+            new_id=new_id,
         )
         return new_id.getvalue()[0]
 
@@ -78,7 +91,11 @@ def update(conn: oracledb.Connection, s: SystemOut, user_id: str) -> None:
         cur.execute(
             "UPDATE SYS_SYSTEM SET SYSTEM_NAME = :name, DESCRIPTION = :descr, SCOPE = :scope,"
             " USE_YN = :use, UPDATED_BY = :u, UPDATED_AT = SYSTIMESTAMP WHERE SYSTEM_ID = :id",
-            name=s.system_name, descr=s.description, scope=s.scope, use=yn(s.use), u=user_id,
+            name=s.system_name,
+            descr=s.description,
+            scope=s.scope,
+            use=yn(s.use),
+            u=user_id,
             id=s.id,
         )
 
@@ -94,7 +111,8 @@ def set_owners(conn: oracledb.Connection, system_id: int, user_ids: list[str], b
         cur.execute(
             "UPDATE SYS_SYSTEM SET UPDATED_BY = :who, UPDATED_AT = SYSTIMESTAMP"
             " WHERE SYSTEM_ID = :id",
-            who=by, id=system_id,
+            who=by,
+            id=system_id,
         )
 
 

@@ -11,9 +11,7 @@ from tests.db.helpers import make_settings
 
 def _insert(conn, code: str) -> None:
     with conn.cursor() as cur:
-        cur.execute(
-            "INSERT INTO CODE (CODE_GROUP, CODE, CODE_NAME) VALUES ('T', :c, :c)", c=code
-        )
+        cur.execute("INSERT INTO CODE (CODE_GROUP, CODE, CODE_NAME) VALUES ('T', :c, :c)", c=code)
 
 
 @pytest.fixture
