@@ -40,6 +40,42 @@ describe("ProjectHubPage (S3 상세 모드)", () => {
     expect(screen.getByText("Project 공통 System")).toBeInTheDocument();
   });
 
+  it("shows registered Systems and links empty cells to System 추가", async () => {
+    show({
+      ...HUB,
+      revisions: [
+        { id: 11, name: "EVT1", mto: null, milestones: [] },
+        { id: 12, name: "EVT2", mto: null, milestones: [] },
+      ],
+      commonSystems: [
+        { systemId: 4, name: "Jira", registrationId: 20, status: "IN_PROGRESS", missingCount: 0 },
+      ],
+      revisionMatrix: [
+        {
+          systemId: 3,
+          name: "DVFS",
+          cells: { "11": { registrationId: 30, status: "INCOMPLETE", missingCount: 2 } },
+        },
+      ],
+    });
+    const jira = await screen.findByRole("link", { name: /Jira/ });
+    expect(jira).toHaveAttribute("href", "/registrations/20");
+    expect(screen.getByRole("link", { name: /입력 필요 2/ })).toHaveAttribute(
+      "href",
+      "/registrations/30",
+    );
+    expect(screen.getByRole("link", { name: "DVFS EVT2 + 추가" })).toHaveAttribute(
+      "href",
+      "/projects/1/systems/new?revision=12&system=3",
+    );
+    expect(screen.getByRole("link", { name: "+ System 추가" })).toHaveAttribute(
+      "href",
+      "/projects/1/systems/new",
+    );
+    const steps = screen.getAllByRole("listitem").map((s) => s.getAttribute("data-done"));
+    expect(steps).toEqual(["true", "true", "true"]);
+  });
+
   it("marks the Revision step open when there is no Revision", async () => {
     show({ ...HUB, revisions: [] });
     await screen.findByText("A칩");

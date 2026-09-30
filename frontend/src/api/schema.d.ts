@@ -134,7 +134,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete */
+        /**
+         * Delete
+         * @description Deletes the Project with its Registrations, only if the requester may delete them all.
+         */
         delete: operations["delete_api_v1_projects__project_id__delete"];
         options?: never;
         head?: never;
@@ -254,12 +257,121 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete */
+        /**
+         * Delete
+         * @description Deletes the Revision with its PR Registrations, only if the requester may delete them.
+         */
         delete: operations["delete_api_v1_revisions__revision_id__delete"];
         options?: never;
         head?: never;
         /** Update */
         patch: operations["update_api_v1_revisions__revision_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/registrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create */
+        post: operations["create_api_v1_registrations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/registrations/{reg_id}/form": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Form */
+        get: operations["get_form_api_v1_registrations__reg_id__form_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/registrations/{reg_id}/values": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Save Values */
+        patch: operations["save_values_api_v1_registrations__reg_id__values_patch"];
+        trace?: never;
+    };
+    "/api/v1/registrations/{reg_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Set Support Period */
+        patch: operations["set_support_period_api_v1_registrations__reg_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/systems/{system_id}/new-form": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** New Form */
+        get: operations["new_form_api_v1_systems__system_id__new_form_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/system-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * System Candidates
+         * @description S4 table: published Systems (in use, or already registered here), without
+         *     recommendations (P7).
+         */
+        get: operations["system_candidates_api_v1_projects__project_id__system_candidates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/admin/queries": {
@@ -686,6 +798,32 @@ export interface components {
             /** Code */
             code: string;
         };
+        /** CreateOut */
+        CreateOut: {
+            /** Status */
+            status: string;
+            /** Missingcount */
+            missingCount: number;
+            /**
+             * Invalidated
+             * @default []
+             */
+            invalidated: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Linkedupdated
+             * @default 0
+             */
+            linkedUpdated: number;
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: components["schemas"]["Warning"][];
+            /** Id */
+            id: number;
+        };
         /** CurrentUser */
         CurrentUser: {
             /** Userid */
@@ -706,6 +844,24 @@ export interface components {
              * @default []
              */
             sections: components["schemas"]["SectionDef"][];
+        };
+        /** DeletableRegistration */
+        DeletableRegistration: {
+            /** Id */
+            id: number;
+            /** Systemname */
+            systemName: string;
+            /** Revisionname */
+            revisionName: string | null;
+            /** Deletable */
+            deletable: boolean;
+        };
+        /** DeleteDryRun */
+        DeleteDryRun: {
+            /** Deletable */
+            deletable: boolean;
+            /** Registrations */
+            registrations: components["schemas"]["DeletableRegistration"][];
         };
         /** DisplayInput */
         DisplayInput: {
@@ -766,10 +922,138 @@ export interface components {
             /** Registeredprojectid */
             registeredProjectId?: number | null;
         };
+        /** FormInput */
+        FormInput: {
+            /** Inputkey */
+            inputKey: string;
+            type: components["schemas"]["InputType"];
+            /** Label */
+            label: string;
+            /** Description */
+            description?: string | null;
+            /**
+             * Required
+             * @default false
+             */
+            required: boolean;
+            /**
+             * Attrs
+             * @default []
+             */
+            attrs: components["schemas"]["AttrDef"][];
+            /**
+             * Options
+             * @default []
+             */
+            options: components["schemas"]["OptionDef"][];
+            /**
+             * Dependson
+             * @default []
+             */
+            dependsOn: string[];
+            /** Reuse */
+            reuse?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** FormItem */
+        FormItem: {
+            /** Sectionkey */
+            sectionKey: string;
+            /** Name */
+            name: string;
+            /**
+             * Insourcelist
+             * @default true
+             */
+            inSourceList: boolean;
+        };
+        /** FormOut */
+        FormOut: {
+            registration: components["schemas"]["RegistrationHeader"] | null;
+            /**
+             * Predecessors
+             * @default []
+             */
+            predecessors: {
+                [key: string]: unknown;
+            }[];
+            /** Sections */
+            sections: components["schemas"]["FormSection"][];
+            /** Items */
+            items: components["schemas"]["FormItem"][];
+            /** Values */
+            values: components["schemas"]["FormValue"][];
+            /** Missing */
+            missing: components["schemas"]["MissingOut"][];
+        };
+        /** FormSection */
+        FormSection: {
+            /** Sectionkey */
+            sectionKey: string;
+            /** Name */
+            name: string;
+            /** Subcattype */
+            subcatType?: string | null;
+            /**
+             * Minitems
+             * @default 1
+             */
+            minItems: number;
+            /**
+             * Inputs
+             * @default []
+             */
+            inputs: components["schemas"]["FormInput"][];
+        };
+        /** FormValue */
+        FormValue: {
+            /** Inputkey */
+            inputKey: string;
+            /** Item */
+            item: string | null;
+            /** Values */
+            values: string[];
+            /** Source */
+            source: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HubCell */
+        HubCell: {
+            /** Registrationid */
+            registrationId: number;
+            /** Status */
+            status: string;
+            /** Missingcount */
+            missingCount: number;
+        };
+        /** HubCommonSystem */
+        HubCommonSystem: {
+            /** Registrationid */
+            registrationId: number;
+            /** Status */
+            status: string;
+            /** Missingcount */
+            missingCount: number;
+            /** Systemid */
+            systemId: number;
+            /** Name */
+            name: string;
+        };
+        /** HubMatrixRow */
+        HubMatrixRow: {
+            /** Systemid */
+            systemId: number;
+            /** Name */
+            name: string;
+            /** Cells */
+            cells: {
+                [key: string]: components["schemas"]["HubCell"];
+            };
         };
         /** HubOut */
         HubOut: {
@@ -780,16 +1064,12 @@ export interface components {
              * Commonsystems
              * @default []
              */
-            commonSystems: {
-                [key: string]: unknown;
-            }[];
+            commonSystems: components["schemas"]["HubCommonSystem"][];
             /**
              * Revisionmatrix
              * @default []
              */
-            revisionMatrix: {
-                [key: string]: unknown;
-            }[];
+            revisionMatrix: components["schemas"]["HubMatrixRow"][];
             /**
              * Recommendedonly
              * @default []
@@ -845,6 +1125,13 @@ export interface components {
             /** Sortorder */
             sortOrder: number;
         };
+        /** ItemRef */
+        ItemRef: {
+            /** Sectionkey */
+            sectionKey: string;
+            /** Name */
+            name: string;
+        };
         /** LookupCode */
         LookupCode: {
             /** Code */
@@ -875,6 +1162,19 @@ export interface components {
             code: string;
             /** Date */
             date: string | null;
+        };
+        /** MissingOut */
+        MissingOut: {
+            /** Sectionkey */
+            sectionKey: string;
+            /** Inputkey */
+            inputKey: string | null;
+            /** Item */
+            item: string | null;
+            /** Cause */
+            cause: string;
+            /** Detail */
+            detail: string | null;
         };
         /** OptionDef */
         OptionDef: {
@@ -1015,6 +1315,15 @@ export interface components {
                 [key: string]: string | null;
             } | null;
         };
+        /** ProjectRef */
+        ProjectRef: {
+            /** Id */
+            id: number;
+            /** Code */
+            code: string;
+            /** Displayname */
+            displayName: string;
+        };
         /**
          * ProjectSource
          * @enum {string}
@@ -1119,6 +1428,61 @@ export interface components {
             /** Truncated */
             truncated: boolean;
         };
+        /** RefName */
+        RefName: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
+        /** RegistrationHeader */
+        RegistrationHeader: {
+            /** Id */
+            id: number;
+            system: components["schemas"]["SystemRef"];
+            project: components["schemas"]["ProjectRef"];
+            revision: components["schemas"]["RefName"] | null;
+            /** Versionid */
+            versionId: number;
+            /** Versionno */
+            versionNo: number;
+            /** Status */
+            status: string;
+            /** Missingcount */
+            missingCount: number;
+            /** Origin */
+            origin: string;
+            /** Supportstart */
+            supportStart: string | null;
+            /** Supportend */
+            supportEnd: string | null;
+            /** Supportenddefault */
+            supportEndDefault: string | null;
+        };
+        /** RegistrationIn */
+        RegistrationIn: {
+            /**
+             * Changes
+             * @default []
+             */
+            changes: components["schemas"]["ValueChange"][];
+            /**
+             * Itemsadded
+             * @default []
+             */
+            itemsAdded: components["schemas"]["ItemRef"][];
+            /**
+             * Itemsremoved
+             * @default []
+             */
+            itemsRemoved: components["schemas"]["ItemRef"][];
+            /** Systemid */
+            systemId: number;
+            /** Projectid */
+            projectId: number;
+            /** Revisionid */
+            revisionId?: number | null;
+        };
         /** ResyncIn */
         ResyncIn: {
             /** Fields */
@@ -1163,6 +1527,35 @@ export interface components {
             /** Mto */
             mto?: string | null;
         };
+        /** SaveOut */
+        SaveOut: {
+            /** Status */
+            status: string;
+            /** Missingcount */
+            missingCount: number;
+            /**
+             * Invalidated
+             * @default []
+             */
+            invalidated: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Linkedupdated
+             * @default 0
+             */
+            linkedUpdated: number;
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: components["schemas"]["Warning"][];
+        };
+        /**
+         * SaveSource
+         * @enum {string}
+         */
+        SaveSource: "USER" | "COPY";
         /**
          * Scope
          * @enum {string}
@@ -1234,6 +1627,30 @@ export interface components {
             /** Use */
             use?: boolean | null;
         };
+        /** SupportPeriodPatch */
+        SupportPeriodPatch: {
+            /** Supportstart */
+            supportStart?: string | null;
+            /** Supportend */
+            supportEnd?: string | null;
+        };
+        /** SystemCandidate */
+        SystemCandidate: {
+            /** Systemid */
+            systemId: number;
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Scope */
+            scope: string;
+            /** Registrationid */
+            registrationId: number | null;
+            /** Status */
+            status: string | null;
+            /** Mine */
+            mine: boolean;
+        };
         /** SystemIn */
         SystemIn: {
             /** Systemcode */
@@ -1283,6 +1700,17 @@ export interface components {
             /** Use */
             use?: boolean | null;
         };
+        /** SystemRef */
+        SystemRef: {
+            /** Id */
+            id: number;
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Scope */
+            scope: string;
+        };
         /** TeamsPut */
         TeamsPut: {
             /** Teamcodes */
@@ -1311,6 +1739,35 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** ValueChange */
+        ValueChange: {
+            /** Inputkey */
+            inputKey: string;
+            /** Item */
+            item?: string | null;
+            /** Values */
+            values: string[];
+            /** @default USER */
+            source: components["schemas"]["SaveSource"];
+        };
+        /** ValuesPatch */
+        ValuesPatch: {
+            /**
+             * Changes
+             * @default []
+             */
+            changes: components["schemas"]["ValueChange"][];
+            /**
+             * Itemsadded
+             * @default []
+             */
+            itemsAdded: components["schemas"]["ItemRef"][];
+            /**
+             * Itemsremoved
+             * @default []
+             */
+            itemsRemoved: components["schemas"]["ItemRef"][];
         };
         /** VersionDefinitionOut */
         VersionDefinitionOut: {
@@ -1347,6 +1804,15 @@ export interface components {
             publishedBy: string | null;
             /** Publishedat */
             publishedAt: string | null;
+        };
+        /** Warning */
+        Warning: {
+            /** Inputkey */
+            inputKey: string;
+            /** Item */
+            item: string | null;
+            /** Reason */
+            reason: string;
         };
     };
     responses: never;
@@ -1621,7 +2087,9 @@ export interface operations {
     };
     delete_api_v1_projects__project_id__delete: {
         parameters: {
-            query?: never;
+            query?: {
+                dryRun?: boolean;
+            };
             header?: {
                 "x-user-id"?: string | null;
             };
@@ -1633,11 +2101,13 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            204: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["DeleteDryRun"] | null;
+                };
             };
             /** @description Validation Error */
             422: {
@@ -1907,7 +2377,9 @@ export interface operations {
     };
     delete_api_v1_revisions__revision_id__delete: {
         parameters: {
-            query?: never;
+            query?: {
+                dryRun?: boolean;
+            };
             header?: {
                 "x-user-id"?: string | null;
             };
@@ -1919,11 +2391,13 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            204: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["DeleteDryRun"] | null;
+                };
             };
             /** @description Validation Error */
             422: {
@@ -1960,6 +2434,219 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RevisionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_api_v1_registrations_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegistrationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_form_api_v1_registrations__reg_id__form_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path: {
+                reg_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_values_api_v1_registrations__reg_id__values_patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path: {
+                reg_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ValuesPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaveOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_support_period_api_v1_registrations__reg_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path: {
+                reg_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupportPeriodPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaveOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    new_form_api_v1_systems__system_id__new_form_get: {
+        parameters: {
+            query: {
+                projectId: number;
+                revisionId?: number | null;
+            };
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path: {
+                system_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    system_candidates_api_v1_projects__project_id__system_candidates_get: {
+        parameters: {
+            query?: {
+                revisionId?: number | null;
+            };
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemCandidate"][];
                 };
             };
             /** @description Validation Error */

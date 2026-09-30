@@ -4,69 +4,121 @@ import type { InputDef } from "../api/types";
 
 const attr = (input: InputDef, key: string) => input.attrs.find((a) => a.key === key)?.values ?? [];
 
-type Props = { input: InputDef };
+type Props = {
+  input: InputDef;
+  /** Current values of the cell. Omitted: S8 preview (static defaults shown). */
+  values?: string[];
+  /** Given: the field is editable (S4/S5 input form). */
+  onChange?: (values: string[]) => void;
+  /** VALUE_SOURCE of the saved cell (DEFAULT shows the 기본값 badge). */
+  source?: string | null;
+  missing?: boolean;
+};
 
-// Renders one Input the way the PM will see it. In P2 this is a read-only preview for the
-// S8 editor: static options and static defaults are shown, queries are not run.
-// P4 reuses it for the real input form.
-export function InputRenderer({ input }: Props) {
+// One Input as the PM sees it. In the S8 preview it shows static options and defaults and runs
+// no query; in the input form it edits the cell. Query options (Dropdown/Button) arrive in P5.
+export function InputRenderer({ input, values, onChange, source, missing }: Props) {
   const id = useId();
-  const defaults =
+  const editing = onChange !== undefined;
+  const staticDefaults =
     attr(input, "default_source")[0] === "STATIC" ? attr(input, "default_value") : [];
+  const shown = values ?? staticDefaults;
+  const isDefault = editing ? source === "DEFAULT" : staticDefaults.length > 0;
   const fromQuery = attr(input, "option_source")[0] === "QUERY";
+  const multi = attr(input, "multi_yn")[0] === "Y";
+  const options = input.options.map((o) => ({ value: o.value, label: o.label, title: o.label }));
+  const set = (v: string[]) => onChange?.(v);
+
+  const label = (
+    <Space size={6}>
+      {input.type !== "CHECKBOX" && (
+        <label htmlFor={id}>
+          {input.label}
+          {input.required && (
+            <Typography.Text type="danger" style={{ marginLeft: 4 }}>
+              *
+            </Typography.Text>
+          )}
+        </label>
+      )}
+      {isDefault && <Tag color="purple">기본값</Tag>}
+      {missing && <Tag color="orange">입력 필요</Tag>}
+    </Space>
+  );
+
+  let control;
+  if (input.type === "TEXT") {
+    control = (
+      <Input
+        id={id}
+        value={shown[0] ?? ""}
+        readOnly={!editing}
+        onChange={(e) => set(e.target.value ? [e.target.value] : [])}
+      />
+    );
+  } else if (input.type === "CHECKBOX") {
+    control = (
+      <Space>
+        <Checkbox
+          checked={shown[0] === "Y"}
+          onChange={(e) => editing && set(e.target.checked ? ["Y"] : [])}
+        >
+          {input.label}
+          {input.required && " *"}
+        </Checkbox>
+        {attr(input, "action_type").length > 0 && (
+          <Typography.Text type="secondary">체크하면 확인을 실행합니다</Typography.Text>
+        )}
+      </Space>
+    );
+  } else if (fromQuery && editing) {
+    control = (
+      <Space wrap>
+        {shown.map((v) => (
+          <Tag key={v}>{v}</Tag>
+        ))}
+        <Typography.Text type="secondary">
+          쿼리 목록은 다음 단계(P5)에서 고를 수 있습니다
+        </Typography.Text>
+      </Space>
+    );
+  } else if (input.type === "DROPDOWN" || editing) {
+    const many = input.type === "BUTTON" && multi;
+    control = (
+      <Select
+        id={id}
+        style={{ width: "100%" }}
+        mode={many ? "multiple" : undefined}
+        allowClear={editing}
+        open={editing ? undefined : false}
+        value={many ? shown : shown[0]}
+        placeholder={fromQuery ? "쿼리 결과에서 고릅니다 (미리보기에서는 실행하지 않음)" : "선택"}
+        options={options}
+        onChange={(v?: string | string[]) => set(v == null ? [] : Array.isArray(v) ? v : [v])}
+      />
+    );
+  } else {
+    // BUTTON preview in S8
+    control = (
+      <Space wrap>
+        <Button>목록에서 선택</Button>
+        {multi && <Typography.Text type="secondary">(여러 개 선택)</Typography.Text>}
+        {fromQuery && (
+          <Typography.Text type="secondary">
+            쿼리 결과에서 고릅니다 (미리보기에서는 실행하지 않음)
+          </Typography.Text>
+        )}
+        {shown.map((v) => (
+          <Tag key={v}>{input.options.find((o) => o.value === v)?.label ?? v}</Tag>
+        ))}
+      </Space>
+    );
+  }
 
   return (
     <Space orientation="vertical" size={4} style={{ width: "100%" }}>
-      <Space size={6}>
-        {input.type !== "CHECKBOX" && (
-          <label htmlFor={id}>
-            {input.label}
-            {input.required && (
-              <Typography.Text type="danger" style={{ marginLeft: 4 }}>
-                *
-              </Typography.Text>
-            )}
-          </label>
-        )}
-        {defaults.length > 0 && <Tag color="purple">기본값</Tag>}
-      </Space>
-      {input.type === "TEXT" && <Input id={id} value={defaults[0] ?? ""} readOnly />}
-      {input.type === "DROPDOWN" && (
-        <Select
-          id={id}
-          style={{ width: "100%" }}
-          value={defaults[0]}
-          placeholder={fromQuery ? "쿼리 결과에서 고릅니다 (미리보기에서는 실행하지 않음)" : "선택"}
-          options={input.options.map((o) => ({ value: o.value, label: o.label }))}
-        />
-      )}
-      {input.type === "BUTTON" && (
-        <Space wrap>
-          <Button>목록에서 선택</Button>
-          {attr(input, "multi_yn")[0] === "Y" && (
-            <Typography.Text type="secondary">(여러 개 선택)</Typography.Text>
-          )}
-          {fromQuery && (
-            <Typography.Text type="secondary">
-              쿼리 결과에서 고릅니다 (미리보기에서는 실행하지 않음)
-            </Typography.Text>
-          )}
-          {defaults.map((v) => (
-            <Tag key={v}>{input.options.find((o) => o.value === v)?.label ?? v}</Tag>
-          ))}
-        </Space>
-      )}
-      {input.type === "CHECKBOX" && (
-        <Space>
-          <Checkbox checked={defaults[0] === "Y"}>
-            {input.label}
-            {input.required && " *"}
-          </Checkbox>
-          {attr(input, "action_type").length > 0 && (
-            <Typography.Text type="secondary">체크하면 확인을 실행합니다</Typography.Text>
-          )}
-        </Space>
-      )}
+      {label}
+      {control}
       {input.description && (
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
           {input.description}

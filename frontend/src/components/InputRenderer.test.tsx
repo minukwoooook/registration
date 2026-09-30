@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
 import type { InputDef } from "../api/types";
 import { InputRenderer } from "./InputRenderer";
 
@@ -61,6 +62,66 @@ describe("InputRenderer (preview)", () => {
     expect(screen.getByRole("button", { name: /목록에서 선택/ })).toBeInTheDocument();
     expect(screen.getByText(/여러 개 선택/)).toBeInTheDocument();
     expect(screen.getByText(/쿼리 결과/)).toBeInTheDocument();
+  });
+
+  it("edits a Text value", async () => {
+    const onChange = vi.fn();
+    const input: InputDef = { ...base, inputKey: "jira_key", type: "TEXT", label: "Jira Key" };
+    render(<InputRenderer input={input} values={["AB"]} onChange={onChange} />);
+    await userEvent.type(screen.getByLabelText(/Jira Key/), "C");
+    expect(onChange).toHaveBeenLastCalledWith(["ABC"]);
+  });
+
+  it("picks static options, several for a multi Button", async () => {
+    const onChange = vi.fn();
+    const input: InputDef = {
+      ...base,
+      inputKey: "mods",
+      type: "BUTTON",
+      label: "담당 모듈",
+      attrs: [
+        { key: "option_source", values: ["STATIC"] },
+        { key: "multi_yn", values: ["Y"] },
+      ],
+      options: [
+        { value: "m1", label: "Mod 1" },
+        { value: "m2", label: "Mod 2" },
+      ],
+    };
+    render(<InputRenderer input={input} values={["m1"]} onChange={onChange} />);
+    await userEvent.click(screen.getByLabelText(/담당 모듈/));
+    await userEvent.click(await screen.findByTitle("Mod 2"));
+    expect(onChange).toHaveBeenLastCalledWith(["m1", "m2"]);
+  });
+
+  it("ticks a Checkbox as Y and clears it", async () => {
+    const onChange = vi.fn();
+    const input: InputDef = { ...base, inputKey: "ok", type: "CHECKBOX", label: "확인" };
+    render(<InputRenderer input={input} values={[]} onChange={onChange} />);
+    await userEvent.click(screen.getByRole("checkbox", { name: "확인" }));
+    expect(onChange).toHaveBeenLastCalledWith(["Y"]);
+  });
+
+  it("shows the source and what is missing", () => {
+    const input: InputDef = { ...base, inputKey: "a", type: "TEXT", label: "A", required: true };
+    const { rerender } = render(
+      <InputRenderer input={input} values={["x"]} source="DEFAULT" onChange={() => {}} />,
+    );
+    expect(screen.getByText("기본값")).toBeInTheDocument();
+    rerender(<InputRenderer input={input} values={[]} missing onChange={() => {}} />);
+    expect(screen.getByText("입력 필요")).toBeInTheDocument();
+  });
+
+  it("says query options arrive later and keeps the field read-only", () => {
+    const input: InputDef = {
+      ...base,
+      inputKey: "dd",
+      type: "DROPDOWN",
+      label: "DD",
+      attrs: [{ key: "option_source", values: ["QUERY"] }],
+    };
+    render(<InputRenderer input={input} values={["saved"]} onChange={() => {}} />);
+    expect(screen.getByText(/쿼리 목록은 다음 단계/)).toBeInTheDocument();
   });
 
   it("renders a Checkbox and notes its Action", () => {

@@ -102,6 +102,47 @@ def create_project(
     return r.json()
 
 
+def publish_system(api, code: str, scope: str, *sections) -> dict:
+    """Create a System, save the Draft with `sections`, publish it. Returns the System."""
+    s = create_system(api, code, scope)
+    r = put_draft(api, s["id"], *sections)
+    assert r.status_code == 200, r.json()
+    r = api.post(f"/api/v1/admin/systems/{s['id']}/draft/publish", json={}, headers=ADMIN)
+    assert r.status_code == 200, r.json()
+    return api.get(f"/api/v1/admin/systems/{s['id']}", headers=ADMIN).json()
+
+
+def add_revision(api, project_id: int, name: str, mto: str | None = None) -> dict:
+    r = api.post(
+        f"/api/v1/projects/{project_id}/revisions", json={"name": name, "mto": mto}, headers=PM
+    )
+    assert r.status_code == 201, r.json()
+    return r.json()
+
+
+def register(
+    api, system_id: int, project_id: int, revision_id: int | None = None, *, headers=PM, **body
+) -> dict:
+    r = api.post(
+        "/api/v1/registrations",
+        json={"systemId": system_id, "projectId": project_id, "revisionId": revision_id, **body},
+        headers=headers,
+    )
+    assert r.status_code == 201, r.json()
+    return r.json()
+
+
+def events(conn, reg_id: int) -> list[tuple]:
+    """(type, from, to, reason) of a Registration, oldest first."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT EVENT_TYPE, FROM_VALUE, TO_VALUE, REASON FROM REG_EVENT_HIST"
+            " WHERE REG_ID = :r ORDER BY HIST_ID",
+            r=reg_id,
+        )
+        return cur.fetchall()
+
+
 def add_user(conn, user_id: str, team_code: str, *, admin_team: bool = False) -> None:
     with conn.cursor() as cur:
         cur.execute(

@@ -9,8 +9,10 @@ from app.auth.adapter import CurrentUser, current_user
 from app.db import get_conn
 from app.engine.project_rules import normalize_revision
 from app.models.projects import RevisionIn, RevisionOut, RevisionPatch
+from app.models.registrations import DeleteDryRun
 from app.repositories import revisions
 from app.repositories.revisions import RevisionRow
+from app.services import registrations
 
 router = APIRouter()
 
@@ -49,13 +51,15 @@ def add(
     conn: oracledb.Connection = Depends(get_conn),
     user: CurrentUser = Depends(current_user),
 ):
-    # P4 recomputes the Project's P Registrations; P7 adds PR Default Systems.
+    # P7 adds the PR Default Systems here.
     project_or_404(conn, project_id)
     name = _name(body.name)
     try:
         rid = revisions.insert(conn, project_id, name, body.mto, user.user_id)
     except oracledb.IntegrityError:
         raise _taken() from None
+    # A new Revision can move the default end of the Project's P Registrations.
+    registrations.recompute_for_project(conn, project_id, "REVISION_ADD", user.user_id)
     return _out(_revision_or_404(conn, rid))
 
 
@@ -73,22 +77,33 @@ def update(
         if new_name != r.name:
             revisions.record_rename(conn, r.id, r.name, new_name, user.user_id)
             r.name = new_name
+    mto_changed = "mto" in changes and body.mto != r.mto
     if "mto" in changes:
         r.mto = body.mto
     try:
         revisions.update(conn, r, user.user_id)
     except oracledb.IntegrityError:
         raise _taken() from None
+    if mto_changed:
+        registrations.recompute_for_project(
+            conn, r.project_id, "MTO_CHANGE", user.user_id, revision_id=r.id
+        )
     return _out(r)
 
 
-@router.delete("/revisions/{revision_id}", status_code=204)
+@router.delete("/revisions/{revision_id}", response_model=DeleteDryRun | None)
 def delete(
     revision_id: int,
+    dryRun: bool = False,  # noqa: N803 (query parameter name)
     conn: oracledb.Connection = Depends(get_conn),
-    _: CurrentUser = Depends(current_user),
+    user: CurrentUser = Depends(current_user),
 ):
-    # Registrations arrive in P4, which completes the delete rule.
-    _revision_or_404(conn, revision_id)
+    """Deletes the Revision with its PR Registrations, only if the requester may delete them."""
+    r = _revision_or_404(conn, revision_id)
+    plan = registrations.dry_run(conn, "g.REVISION_ID = :r", user, r=revision_id)
+    if dryRun:
+        return plan
+    registrations.delete_with(conn, plan)
     revisions.delete(conn, revision_id)
+    registrations.recompute_for_project(conn, r.project_id, "REVISION_DELETE", user.user_id)
     return Response(status_code=204)

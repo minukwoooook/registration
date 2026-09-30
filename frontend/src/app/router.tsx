@@ -2,6 +2,8 @@ import { Empty } from "antd";
 import { createBrowserRouter, Navigate } from "react-router";
 import { ProjectHubPage } from "../features/projects/ProjectHubPage";
 import { ProjectNewPage } from "../features/projects/ProjectNewPage";
+import { RegistrationPage } from "../features/registrations/RegistrationPage";
+import { SystemAddPage } from "../features/registrations/SystemAddPage";
 import { SettingsPage } from "../features/settings/SettingsPage";
 import { SystemEditPage } from "../features/systems/SystemEditPage";
 import { SystemListPage } from "../features/systems/SystemListPage";
@@ -20,6 +22,8 @@ export const router = createBrowserRouter([
       { path: "/health", element: soon("시스템 현황") },
       { path: "/projects/new", element: <ProjectNewPage /> },
       { path: "/projects/:pid", element: <ProjectHubPage /> },
+      { path: "/projects/:pid/systems/new", element: <SystemAddPage /> },
+      { path: "/registrations/:regId", element: <RegistrationPage /> },
       {
         path: "/admin",
         element: <AdminLayout />,

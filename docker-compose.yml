@@ -39,6 +39,7 @@ services:
     environment:
       <<: *db-env
       INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-local-dev-token}
+      DEV_CLOCK_ENABLED: "true"  # local only: POST /internal/dev/clock (D7)
     ports:
       - "8000:8000"
     volumes:

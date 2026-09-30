@@ -21,9 +21,10 @@ from app.models.projects import (
     ResyncIn,
     TeamsPut,
 )
+from app.models.registrations import DeleteDryRun
 from app.repositories import erp, lookups, project_attr_defs, projects
 from app.repositories.projects import ProjectRow
-from app.services import hub
+from app.services import hub, registrations
 
 router = APIRouter(prefix="/projects")
 
@@ -209,14 +210,19 @@ def put_aliases(
     return _out(p)
 
 
-@router.delete("/{project_id}", status_code=204)
+@router.delete("/{project_id}", response_model=DeleteDryRun | None)
 def delete(
     project_id: int,
+    dryRun: bool = False,  # noqa: N803 (query parameter name)
     conn: oracledb.Connection = Depends(get_conn),
-    _: CurrentUser = Depends(current_user),
+    user: CurrentUser = Depends(current_user),
 ):
-    # Registrations arrive in P4, which completes the delete rule (dryRun, deletable ones only).
+    """Deletes the Project with its Registrations, only if the requester may delete them all."""
     project_or_404(conn, project_id)
+    plan = registrations.dry_run(conn, "g.PROJECT_ID = :p", user, p=project_id)
+    if dryRun:
+        return plan
+    registrations.delete_with(conn, plan)
     projects.delete(conn, project_id)
     return Response(status_code=204)
 

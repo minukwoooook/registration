@@ -12,7 +12,8 @@ from app.models.projects import (
     RevisionCandidate,
     RevisionOut,
 )
-from app.repositories import erp, projects, revisions
+from app.models.registrations import HubCell, HubCommonSystem, HubMatrixRow
+from app.repositories import erp, projects, registrations, revisions
 from app.repositories.projects import ProjectRow
 
 
@@ -75,7 +76,25 @@ def hub(conn: oracledb.Connection, project_id: int, viewer_team: str | None) -> 
         RevisionOut(id=r.id, name=r.name, mto=r.mto, milestones=ms.get(r.name, [None, []])[1])
         for r in revisions.list_for(conn, project_id)
     ]
-    return HubOut(project=card, revisions=revs)
+    common, matrix = _registration_cells(conn, project_id)
+    return HubOut(project=card, revisions=revs, common_systems=common, revision_matrix=matrix)
+
+
+def _registration_cells(conn: oracledb.Connection, project_id: int):
+    """P Registrations as chips; PR Registrations as a System x Revision matrix.
+    Recommended but unregistered Systems join them in P7."""
+    common: list[HubCommonSystem] = []
+    rows: dict[int, HubMatrixRow] = {}
+    for reg_id, system_id, name, scope, revision_id, _, status, missing in registrations.summaries(
+        conn, "g.PROJECT_ID = :p", p=project_id
+    ):
+        cell = {"registration_id": reg_id, "status": status, "missing_count": missing}
+        if scope == "P":
+            common.append(HubCommonSystem(system_id=system_id, name=name, **cell))
+        else:
+            row = rows.setdefault(system_id, HubMatrixRow(system_id=system_id, name=name, cells={}))
+            row.cells[str(revision_id)] = HubCell(**cell)
+    return common, list(rows.values())
 
 
 def revision_candidates(conn: oracledb.Connection, code: str) -> list[RevisionCandidate]:

@@ -402,7 +402,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 | D4 | dev-shell → 앱 사용자 ID 전달 | **확정(2026-09-29)** iframe src 쿼리 파라미터(`?userId=`)로 받아 메모리에 보관. 포털 방식이 정해지면 이 한 곳만 바꿈 | `postMessage` | P0 |
 | D5 | API 타입 공유 | **확정(2026-09-29)** FastAPI OpenAPI에서 `openapi-typescript`로 TS 타입 생성 | 손으로 작성 | P1 |
 | D6 | 전체 Health Check 진행률 저장 | DB 작업 테이블(`JOB_RUN`) 추가 — uvicorn worker가 여러 개여도 `GET /jobs/{id}`가 동작. **ERD에 없는 테이블이라 문서 추가 필요** | 메모리 저장 + worker 1개 고정 | P8 |
-| D7 | 테스트용 날짜 고정 | 로컬 전용 환경 변수로 켜는 `POST /internal/dev/clock`(운영 설정에서는 라우트 자체를 등록하지 않음) | 환경 변수 + 재시작 | P4 |
+| D7 | 테스트용 날짜 고정 | **확정(2026-09-30)** 로컬 전용 환경 변수로 켜는 `POST /internal/dev/clock`(운영 설정에서는 라우트 자체를 등록하지 않음) | 환경 변수 + 재시작 | P4 |
 | D8 | 메일 발송 테이블 stub | **확정(2026-09-29, P0에서 stub 생성)** 메일 adapter 한 곳에서 INSERT하고, stub은 제목·본문·수신자·생성 시각만 둔 임시 테이블 | 실제 테이블 구조 확인 후 맞춤 | P7 |
 | D9 | Backend DB 테스트 격리 | **확정(2026-09-29)** 같은 XE 컨테이너에 테스트 전용 스키마를 두고, 테스트마다 테이블 비우기 | 테스트마다 트랜잭션 롤백(서비스가 commit하므로 연결 주입 필요) | P0 |
 | D10 | E2E 도구 | **확정(2026-09-29)** Playwright(dev-shell iframe 안을 조작) | Cypress | P0 |

@@ -6,6 +6,7 @@ from enum import StrEnum
 from pydantic import Field
 
 from app.models.base import CamelModel
+from app.models.registrations import HubCommonSystem, HubMatrixRow
 
 
 class ProjectSource(StrEnum):
@@ -160,8 +161,8 @@ class HubOut(CamelModel):
     project: ProjectCard
     revisions: list[RevisionOut]
     # Registrations (P4) and Recommendations (P7) fill these.
-    common_systems: list[dict] = []
-    revision_matrix: list[dict] = []
+    common_systems: list[HubCommonSystem] = []
+    revision_matrix: list[HubMatrixRow] = []
     recommended_only: list[dict] = []
 
 

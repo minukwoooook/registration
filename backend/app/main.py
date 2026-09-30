@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 
-from app.api import admin, erp, lookups, me, projects, revisions, users
+from app.api import admin, dev, erp, lookups, me, projects, registrations, revisions, users
 from app.api.errors import install_error_handlers
 from app.config import Settings
 from app.db import lifespan
@@ -9,8 +9,11 @@ from app.logging_config import configure_logging
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     configure_logging()
-    app = FastAPI(title="Project-System Registration", lifespan=lifespan(settings or Settings()))
+    settings = settings or Settings()
+    app = FastAPI(title="Project-System Registration", lifespan=lifespan(settings))
     install_error_handlers(app)
+    if settings.dev_clock_enabled:  # local only (D7)
+        app.include_router(dev.router)
     for router in (
         me.router,
         lookups.router,
@@ -18,6 +21,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         erp.router,
         projects.router,
         revisions.router,
+        registrations.router,
         admin.router,
     ):
         app.include_router(router, prefix="/api/v1")

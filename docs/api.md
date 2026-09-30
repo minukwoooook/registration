@@ -41,6 +41,7 @@
 ## 엔드포인트
 
 삭제 API(`DELETE`)에 `?dryRun=true`를 붙이면 지우지 않고 함께 지워질 건과 영향받는 후행 목록만 돌려준다. 화면은 이것으로 확인 대화상자를 그린다.
+Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ { "id": 31, "systemName": "BusCfg", "revisionName": "EVT1", "deletable": false } ] }`이다. 요청자가 지울 수 없는 건이 하나라도 있으면 실제 삭제는 409다.
 
 ### 공통
 | 메서드 · 경로 | 용도 |
@@ -57,6 +58,7 @@
 | `GET /projects/{id}/system-candidates?revisionId=` | S4 System 선택 |
 | `POST /registration-plans` | S4 등록 계획(누락된 선행 System을 순서대로) |
 | `GET /registrations/{id}/form` | S5 입력 |
+| `GET /systems/{id}/new-form?projectId=&revisionId=` | S4 입력 단계(Registration 생성 전 폼과 기본값 미리보기) |
 | `GET /registrations/{id}/history?cursor=` | S5 변경 이력(값 이력 + 이벤트 이력) |
 | `GET /systems/{id}/registrations?team=&status=&inputs=` | S12 등록 목록 |
 | `GET /systems/{id}/compare?regs=&base=` | S12 값 비교 |
@@ -131,6 +133,8 @@
 ### 내부
 `POST /internal/jobs/{recompute-status|milestone-alarm|health-check|purge-history}`
 
+`POST /internal/dev/clock` `{ "date": "YYYY-MM-DD" | null }`: 테스트용으로 "오늘"을 고정하거나 푼다(D7). 로컬 설정(`DEV_CLOCK_ENABLED=true`)에서만 라우트를 등록하고, 운영에는 없다.
+
 ## 주요 요청 · 응답 예시
 
 ### `GET /overview?view=project&team=mine`
@@ -172,14 +176,18 @@
                     "supportStart": null, "supportEnd": null, "supportEndDefault": "2026-07-22" },
   "predecessors": [ { "systemId": 1, "name": "JIRA", "status": "IN_PROGRESS" } ],
   "sections": [
-    { "sectionKey": "common", "name": "공통", "subcat": null,
+    { "sectionKey": "common", "name": "공통", "subcatType": null, "minItems": 0,
       "inputs": [
         { "inputKey": "jira_key", "label": "Jira Project Key", "type": "TEXT", "required": true,
-          "attrs": { "regex": "^[A-Z]+-[A-Z]$" } },
-        { "inputKey": "result_path", "label": "결과 경로", "type": "TEXT", "reuse": { "mode": "LINK", "from": "JIRA.out_path" } } ] },
-    { "sectionKey": "block", "name": "Block별 설정", "subcat": { "type": "BLOCK", "minItems": 1 },
+          "attrs": [ { "key": "regex", "values": ["^[A-Z]+-[A-Z]$"] } ], "options": [], "dependsOn": [] },
+        { "inputKey": "result_path", "label": "결과 경로", "type": "TEXT", "attrs": [], "options": [],
+          "dependsOn": [], "reuse": { "mode": "LINK", "from": "JIRA.out_path" } } ] },
+    { "sectionKey": "block", "name": "Block별 설정", "subcatType": "BLOCK", "minItems": 1,
       "inputs": [ { "inputKey": "owner_mods", "label": "담당 모듈", "type": "BUTTON",
-                    "attrs": { "optionSource": "QUERY", "multi": true, "dependsOn": ["jira_key"] } } ] } ],
+                    "attrs": [ { "key": "option_source", "values": ["QUERY"] },
+                               { "key": "option_query_id", "values": ["88"] },
+                               { "key": "multi_yn", "values": ["Y"] } ],
+                    "options": [], "dependsOn": ["jira_key"] } ] } ],
   "items": [ { "sectionKey": "block", "name": "CPU", "inSourceList": true },
              { "sectionKey": "block", "name": "NPU", "inSourceList": false } ],
   "values": [ { "inputKey": "jira_key", "item": null, "values": ["DVFS-A"], "source": "USER" },
@@ -189,7 +197,9 @@
                { "sectionKey": "block", "cause": "DIRECT", "detail": "MIN_ITEMS" } ] }
 ```
 `missing`은 누락 사유 목록이다. `cause`는 `DIRECT`(직접 입력 필요) 또는 `PREDECESSOR`(Link Input 누락)이고, `detail`은 `EMPTY`, `MIN_ITEMS`, `PRED_EMPTY`, `PRED_DEACTIVATED` 중 하나다(`EMPTY`는 생략).
-ADMIN Query의 SQL은 응답에 넣지 않는다. `dependsOn`은 참조하는 `:in_*` 목록으로, 비어 있으면 버튼을 비활성화하는 데 쓴다.
+Section과 Input은 System 정의(Draft 저장 형식)와 같은 모양이다. `attrs`는 `{ key, values }` 목록, `options`는 정적 옵션이다. ADMIN Query의 SQL은 응답에 넣지 않는다. `dependsOn`은 그 Input의 쿼리가 참조하는 `:in_*` 대상 Input Key 목록으로, 비어 있으면 버튼을 비활성화하는 데 쓴다.
+
+`GET /systems/{id}/new-form?projectId=&revisionId=`는 Registration이 아직 없는 S4 입력 단계용으로, 같은 모양에 `registration: null`이고 `values`에 기본값 미리보기(출처 `DEFAULT`)를 담는다. 최신 발행 버전 기준이다.
 
 ### `PATCH /registrations/{id}/values`
 ```json
@@ -203,11 +213,14 @@ ADMIN Query의 SQL은 응답에 넣지 않는다. `dependsOn`은 참조하는 `:
 ```json
 { "status": "INCOMPLETE", "missingCount": 2,
   "invalidated": [ { "inputKey": "perm_ok", "item": "CPU", "reason": "ACTION_FAIL", "message": "Jira Admin 권한 없음" } ],
-  "linkedUpdated": 3 }
+  "linkedUpdated": 3,
+  "warnings": [ { "inputKey": "power_domain", "item": null, "reason": "DEFAULT_NOT_IN_OPTIONS" } ] }
 ```
+형식 오류는 칸마다 `{ inputKey, item, reason }`로 돌려주고 아무것도 저장하지 않는다. `reason`: `UNKNOWN_INPUT`, `UNKNOWN_ITEM`, `REGEX_MISMATCH`, `TOO_LONG`(4000바이트 초과), `NOT_IN_OPTIONS`(정적 옵션; 쿼리 옵션은 P5부터), `MULTI_NOT_ALLOWED`, `DUPLICATE_VALUE`, `BAD_CHECKBOX_VALUE`(Checkbox는 `["Y"]` 또는 `[]`). Item 추가·삭제 오류는 `{ sectionKey, item, reason }`(`UNKNOWN_SECTION`, `UNKNOWN_ITEM`)이다. `values: []`는 칸을 비운다.
+
 요청의 `source`는 `USER`(생략 시 기본) 또는 `COPY`(값 불러오기 적용)만 받는다. Link Input을 바꾸려 하면 400(`reason: READ_ONLY`)이다. 저장 뒤 참조 값이 채워진 빈 기본값 칸은 서버가 채운다.
 
-`invalidated`는 저장 시 서버가 Action을 다시 실행한 결과 해제된 Checkbox다. `reason`은 `ACTION_FAIL` 또는 `ACTION_ERROR`(타임아웃, 외부 오류)다. `linkedUpdated`는 Link 동기화로 갱신된 후행 등록 건 수다.
+`invalidated`는 저장 시 서버가 Action을 다시 실행한 결과 해제된 Checkbox다. `reason`은 `ACTION_FAIL` 또는 `ACTION_ERROR`(타임아웃, 외부 오류)다. `linkedUpdated`는 Link 동기화로 갱신된 후행 등록 건 수다. `warnings`는 옵션에 없어 버린 기본값이다(`DEFAULT_NOT_IN_OPTIONS`). `POST /registrations` 응답에도 같은 `status`·`missingCount`·`warnings`가 담긴다. 입력 화면은 경고를 알림으로 보여준다.
 
 ### `POST /runtime/options`
 ```json
