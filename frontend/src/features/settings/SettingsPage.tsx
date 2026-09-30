@@ -17,6 +17,12 @@ export function SettingsPage() {
   const [params, setParams] = useSearchParams();
   const active = TABS.some((t) => t.key === params.get("tab")) ? params.get("tab")! : "subcat";
   return (
-    <Tabs activeKey={active} onChange={(tab) => setParams({ tab })} items={TABS} destroyOnHidden />
+    <Tabs
+      type="card"
+      activeKey={active}
+      onChange={(tab) => setParams({ tab })}
+      items={TABS}
+      destroyOnHidden
+    />
   );
 }

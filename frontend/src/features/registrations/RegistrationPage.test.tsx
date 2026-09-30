@@ -74,18 +74,18 @@ describe("RegistrationPage (S5)", () => {
   it("shows the System, where it is registered, its status and version", async () => {
     show();
     expect(await screen.findByText("Bus Config")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "칠번 / EVT1" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "칠번 (PRJ7) / EVT1" })).toHaveAttribute(
       "href",
       "/projects/7",
     );
     expect(screen.getByText("입력 필요 1")).toBeInTheDocument();
     expect(screen.getByText("v2")).toBeInTheDocument();
-    expect(screen.getByText("기본 종료일 2026-12-31 (MTO)")).toBeInTheDocument();
+    expect(screen.getByText("비우면 MTO 2026-12-31")).toBeInTheDocument();
   });
 
   it("says MTO 미정 when there is no default end", async () => {
     show({ ...FORM, registration: { ...FORM.registration!, supportEndDefault: null } });
-    expect(await screen.findByText("기본 종료일 없음 (MTO 미정)")).toBeInTheDocument();
+    expect(await screen.findByText("비우면 종료일 없음 (MTO 미정)")).toBeInTheDocument();
   });
 
   it("saves changed values and shows the new status", async () => {

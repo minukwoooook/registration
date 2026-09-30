@@ -33,7 +33,17 @@ describe("ProjectInfoCard", () => {
     expect(screen.getByText("공통명 A-Chip")).toBeInTheDocument();
     expect(screen.getByText("SoC")).toBeInTheDocument();
     expect(screen.getByText("System LSI")).toBeInTheDocument();
-    expect(screen.queryByText("전사 값과 다름")).not.toBeInTheDocument();
+    expect(screen.getByText("진행 중")).toBeInTheDocument();
+    expect(screen.getByText("PLM-0012")).toBeInTheDocument();
+    expect(screen.getByText(/관련 팀: SoC개발팀/)).toBeInTheDocument();
+    expect(screen.getByText(/팀별 과제명: 검증팀 → A칩/)).toBeInTheDocument();
+    expect(screen.queryByText(/전사 값과 다름/)).not.toBeInTheDocument();
+  });
+
+  it("opens the teams dialog from either 관리 link", async () => {
+    show();
+    await userEvent.click(screen.getAllByRole("button", { name: "관리" })[1]);
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });
 
   it("resyncs only the fields ticked in the comparison", async () => {
@@ -45,8 +55,8 @@ describe("ProjectInfoCard", () => {
         { field: "boiCode", ours: "B-77", erp: "B-78" },
       ],
     });
-    expect(screen.getByText("전사 값과 다름")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "비교 · 재동기화" }));
+    expect(screen.getByText("전사 값과 다름 2")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "비교·재동기화" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("v2")).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole("checkbox", { name: "PLM 이름" }));
@@ -58,7 +68,7 @@ describe("ProjectInfoCard", () => {
   it("edits values and extension attributes", async () => {
     const seen = capture("patch", "/projects/1");
     show();
-    await userEvent.click(screen.getByRole("button", { name: "수정" }));
+    await userEvent.click(screen.getByRole("button", { name: "편집" }));
     const dialog = await screen.findByRole("dialog");
     await userEvent.clear(within(dialog).getByLabelText("Project 이름"));
     await userEvent.type(within(dialog).getByLabelText("Project 이름"), "A-Chip 2");
@@ -90,7 +100,8 @@ describe("ProjectInfoCard", () => {
       ),
     );
     show();
-    await userEvent.click(screen.getByRole("button", { name: "코드 변경" }));
+    await userEvent.click(screen.getByRole("button", { name: "Project 메뉴" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "코드 변경" }));
     const dialog = await screen.findByRole("dialog");
     await userEvent.clear(within(dialog).getByLabelText("새 Project Code"));
     await userEvent.type(within(dialog).getByLabelText("새 Project Code"), "PRJ7");
@@ -104,14 +115,16 @@ describe("ProjectInfoCard", () => {
   it("closes the project", async () => {
     const seen = capture("patch", "/projects/1");
     show();
-    await userEvent.click(screen.getByRole("button", { name: "종료로 전환" }));
+    await userEvent.click(screen.getByRole("button", { name: "Project 메뉴" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "종료로 전환" }));
     await waitFor(() => expect(seen.body).toEqual({ status: "CLOSED" }));
   });
 
   it("deletes after confirmation", async () => {
     server.use(http.delete(`${API}/projects/1`, () => new HttpResponse(null, { status: 204 })));
     const { onDeleted } = show();
-    await userEvent.click(screen.getByRole("button", { name: "Project 삭제" }));
+    await userEvent.click(screen.getByRole("button", { name: "Project 메뉴" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Project 삭제" }));
     await userEvent.click(await screen.findByRole("button", { name: "삭제" }));
     await waitFor(() => expect(onDeleted).toHaveBeenCalled());
   });

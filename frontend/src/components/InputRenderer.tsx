@@ -1,6 +1,8 @@
 import { Button, Checkbox, Input, Select, Space, Tag, Typography } from "antd";
 import { useId } from "react";
 import type { InputDef } from "../api/types";
+import { C } from "../app/theme";
+import { SourceBadge } from "./SourceBadge";
 
 const attr = (input: InputDef, key: string) => input.attrs.find((a) => a.key === key)?.values ?? [];
 
@@ -29,20 +31,16 @@ export function InputRenderer({ input, values, onChange, source, missing }: Prop
   const options = input.options.map((o) => ({ value: o.value, label: o.label, title: o.label }));
   const set = (v: string[]) => onChange?.(v);
 
+  const status = missing ? ("warning" as const) : undefined;
   const label = (
     <Space size={6}>
       {input.type !== "CHECKBOX" && (
-        <label htmlFor={id}>
+        <label htmlFor={id} className="reg-label">
           {input.label}
-          {input.required && (
-            <Typography.Text type="danger" style={{ marginLeft: 4 }}>
-              *
-            </Typography.Text>
-          )}
+          {input.required && <span style={{ color: C.required, marginLeft: 4 }}>*</span>}
         </label>
       )}
-      {isDefault && <Tag color="purple">기본값</Tag>}
-      {missing && <Tag color="orange">입력 필요</Tag>}
+      {isDefault && <SourceBadge kind="default" />}
     </Space>
   );
 
@@ -53,6 +51,8 @@ export function InputRenderer({ input, values, onChange, source, missing }: Prop
         id={id}
         value={shown[0] ?? ""}
         readOnly={!editing}
+        status={status}
+        placeholder={missing ? "필수 입력" : undefined}
         onChange={(e) => set(e.target.value ? [e.target.value] : [])}
       />
     );
@@ -91,8 +91,15 @@ export function InputRenderer({ input, values, onChange, source, missing }: Prop
         mode={many ? "multiple" : undefined}
         allowClear={editing}
         open={editing ? undefined : false}
+        status={status}
         value={many ? shown : shown[0]}
-        placeholder={fromQuery ? "쿼리 결과에서 고릅니다 (미리보기에서는 실행하지 않음)" : "선택"}
+        placeholder={
+          fromQuery
+            ? "쿼리 결과에서 고릅니다 (미리보기에서는 실행하지 않음)"
+            : missing
+              ? "필수 입력"
+              : "선택"
+        }
         options={options}
         onChange={(v?: string | string[]) => set(v == null ? [] : Array.isArray(v) ? v : [v])}
       />

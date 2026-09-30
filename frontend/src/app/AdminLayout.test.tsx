@@ -1,10 +1,10 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes, useLocation } from "react-router";
 import { describe, expect, it } from "vitest";
 import { server } from "../mocks/server";
 import { ADMIN_ME, meHandler, PM_ME, renderAt } from "../test/render";
-import { AdminLayout } from "./AdminLayout";
+import { AdminLayout, AdminToolbar } from "./AdminLayout";
 
 function Where() {
   return <p>at {useLocation().pathname}</p>;
@@ -33,6 +33,35 @@ describe("AdminLayout", () => {
     for (const label of ["System 목록", "의존 그래프", "기본 구성", "기준 정보"]) {
       expect(screen.getByText(label)).toBeInTheDocument();
     }
+  });
+
+  it("titles the ADMIN screens and takes page actions into the title row", async () => {
+    server.use(meHandler(ADMIN_ME));
+    renderAt(
+      <Routes>
+        <Route element={<AdminLayout />}>
+          <Route
+            path="/admin/*"
+            element={
+              <AdminToolbar>
+                <button>+ System</button>
+              </AdminToolbar>
+            }
+          />
+        </Route>
+      </Routes>,
+      "/admin/systems",
+    );
+    const title = await screen.findByRole("heading", { name: "System 관리" });
+    const row = title.closest("[data-admin-header]") as HTMLElement;
+    expect(within(row).getByRole("button", { name: "+ System" })).toBeInTheDocument();
+  });
+
+  it("has no switch buttons inside a System (S8 has its own header)", async () => {
+    server.use(meHandler(ADMIN_ME));
+    renderAt(tree, "/admin/systems/5");
+    expect(await screen.findByText("at /admin/systems/5")).toBeInTheDocument();
+    expect(screen.queryByText("의존 그래프")).not.toBeInTheDocument();
   });
 
   it("switch buttons move between ADMIN screens", async () => {

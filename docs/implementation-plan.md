@@ -8,6 +8,7 @@
 - 각 단계는 DB · Backend · Frontend를 함께 만드는 **세로 조각**이다. 단계가 끝나면 docker compose로 전체를 띄워 통합 테스트를 통과해야 다음 단계로 넘어간다.
 - 단계마다 마이그레이션 파일을 하나 이상 추가한다(`V00N__<단계>.sql`). 앞 단계의 테이블은 뒤 단계에서 필요한 만큼만 확장한다.
 - 설계 문서와 다르게 구현해야 하는 것이 생기면 먼저 문서를 고친다. 되돌리기 어려운 결정이면 ADR을 추가한다.
+- 각 단계의 화면은 [screens.md](screens.md)가 가리키는 캔버스 시안 보드(PM 최종안, ADMIN 페이지)를 기준으로 구현한다. 색·글꼴·배치·배지 모양을 시안에 맞추고, 시안에 없는 부분은 같은 톤으로 만든다. 뒤 단계 기능이 들어갈 자리(추천 카드, [다른 등록에서 불러오기] 등)는 그 단계에서 채운다.
 - 아래 **결정 필요** 항목(D1~D10)은 표시한 단계를 시작하기 전에 정한다.
 
 ```mermaid
@@ -17,7 +18,8 @@ flowchart LR
     P1 --> P3[P3 Project]
     P2 --> P4[P4 Registration 기본]
     P3 --> P4
-    P4 --> P5[P5 Registration 확장]
+    P4 --> P4a[P4a 화면 시안 정렬]
+    P4a --> P5[P5 Registration 확장]
     P5 --> P6[P6 선후행 · Link]
     P6 --> P7[P7 기본 System · 추천 · 알람]
     P7 --> P8[P8 Health Check]
@@ -228,6 +230,30 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 - 오늘을 MTO 다음 날로 고정하면 지원 종료일 기본값이 지나 DONE("미완료 종료" 포함)이 된다. MTO를 고치면 해당 PR Registration과 P Registration이 다시 계산된다.
 - 두 브라우저에서 같은 Registration의 서로 다른 칸을 고쳐 저장하면 두 값이 모두 남는다(ADR-0017).
 - 정규식 불일치, 4000바이트 초과는 400과 칸별 사유를 보여준다.
+
+---
+
+## P4a. 화면 시안 정렬
+
+**목표**: P1~P4에서 만든 화면을 캔버스 시안(screens.md)에 맞춘다. 업무 규칙과 API 규칙은 바꾸지 않는다. 이후 단계는 처음부터 시안 기준으로 만든다.
+
+**공통**
+- 디자인 토큰 한 곳(`frontend/src/app/theme.ts`)을 Ant Design `ConfigProvider` 테마로 쓴다: 글꼴 IBM Plex Sans KR · IBM Plex Mono(코드 값), 포인트 `#1d4fa3`, 바탕 `#f4f5f7`, 카드·표 선 `#dde1e6`, 글자 `#1d232b`, 기본 13px, 입력·버튼 모서리 6px, 카드 8px. 글꼴은 npm 패키지로 번들한다(사내망에서 Google Fonts를 못 쓸 수 있음).
+- 상단 메뉴: 높이 52px, 선택 메뉴는 파랑 글자 + 밑줄, 오른쪽에 "이름 · 팀".
+- Registration Status 배지(둥근 알약): 지원 중 파랑 채움, 입력 필요 연주황 + 주황 테두리, 완료 회색, 비활성 점선 취소선. System 칩은 모양 기호(●/◐)와 이름을 함께 쓴다.
+- 값 출처 배지: 기본값(보라), Link(파랑). 필수 누락 칸은 주황 테두리와 "필수 입력" 안내.
+- 단계 표시: 원형 번호(완료 ✓ 채움, 현재 테두리, 남은 단계 회색)와 연결선, Revision·System 개수.
+- 문구는 CONTEXT.md·screens.md의 용어를 따른다(시안의 "게시"는 "발행").
+
+**화면**
+- S3: Project 정보 카드(이름·코드·Product Type·진행 상태 한 줄, 메타 한 줄), 공통 System 칩, Revision별 System 표(열 머리 = Revision 이름·MTO·Milestone과 메뉴, 마지막 열 [+ Revision 추가], [System 찾기], 빈 칸 `+ 추가`).
+- S4: 제목 "System 추가"와 Project/Revision, 이름 검색, [전체 | 내가 담당] 전환과 Scope 선택, 전체 System 표(선택 라디오 · System · 설명 · 담당 · 이 Revision 상태, 등록된 행은 흐리게), 오른쪽 등록 계획 패널(선택한 System → Project/Revision, PR System이면 Revision 선택, [다음]). 추천 카드와 선행 확인은 P6·P7. 이를 위해 `system-candidates`에 설명과 담당자 이름을 더한다.
+- S5: 헤더 한 줄(System · Project/Revision · 상태 · 버전), 지원 기간 한 줄("비우면 MTO …"), 공통 Section은 3열 격자 카드, Sub Category Section 카드(제목 · 타입 · 최소 개수 · Item 수)와 Item 행(▶ 이름 · 상태 배지 · 값 요약, 펼치면 3열 격자), 하단 오른쪽 [저장].
+- S7: 제목 "System 관리" + ADMIN 전환 버튼 + 이름 검색 + [+ System], 시안의 표 열.
+- S8: [← System 목록], 헤더(이름 · Code · Scope · 담당 · 등록 수 · 발행 버전), Draft 줄(연주황 바탕), 탭 모양, 기본 정보 2열 폼.
+- S11: 제목과 전환 버튼, 탭 모양.
+
+**통합 테스트**: 컴포넌트 테스트는 바뀐 문구·동작에 맞춰 먼저 고친다. P0~P4 E2E가 모두 다시 통과한다(S4 선택 방식이 바뀌므로 P4 시나리오는 새 흐름으로 고친다). Playwright로 각 화면을 캡처해 시안과 비교한다.
 
 ---
 

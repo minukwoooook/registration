@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Card, Form, Input, Result, Space, Spin, Tag, Typography, message } from "antd";
+import { Button, Input, Result, Space, Spin, Tag, Typography, message } from "antd";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { ApiError, apiFetch, type ErrorField } from "../../api/client";
@@ -10,6 +10,7 @@ import type {
   SaveResult,
   ValuesPatch,
 } from "../../api/types";
+import { C } from "../../app/theme";
 import { useLeaveGuard } from "../../app/useLeaveGuard";
 import { StatusBadge } from "../../components/StatusBadge";
 import { StepIndicator } from "../../components/StepIndicator";
@@ -52,19 +53,22 @@ export function RegistrationPage() {
   const reg = form.data.registration!;
 
   return (
-    <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
+    <Space orientation="vertical" size={12} style={{ width: "100%" }}>
       <StepIndicator project revision={reg.revision != null || reg.system.scope === "P"} system />
-      <Space align="center" wrap data-testid="reg-header">
-        <Typography.Title level={4} style={{ margin: 0 }}>
+      <div
+        data-testid="reg-header"
+        style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}
+      >
+        <Typography.Title level={1} style={{ margin: 0, fontSize: 20 }}>
           {reg.system.name}
         </Typography.Title>
-        <Link to={`/projects/${reg.project.id}`}>
-          {reg.project.displayName}
+        <Link to={`/projects/${reg.project.id}`} style={{ color: C.muted }}>
+          {`${reg.project.displayName} (${reg.project.code})`}
           {reg.revision ? ` / ${reg.revision.name}` : ""}
         </Link>
         <StatusBadge status={reg.status} missingCount={reg.missingCount} />
-        <Tag>v{reg.versionNo}</Tag>
-      </Space>
+        <Tag variant="filled">v{reg.versionNo}</Tag>
+      </div>
       <SupportPeriod
         key={`${reg.supportStart}-${reg.supportEnd}`}
         reg={reg}
@@ -96,36 +100,33 @@ function SupportPeriod({ reg, onSaved }: { reg: RegistrationHeader; onSaved: () 
   });
   const changed = (start || null) !== reg.supportStart || (end || null) !== reg.supportEnd;
   return (
-    <Card size="small" title="지원 기간">
-      <Form layout="inline">
-        <Form.Item label="지원 시작일" htmlFor="support-start">
-          <Input
-            id="support-start"
-            type="date"
-            value={start}
-            onChange={(e) => setStart(e.target.value)}
-          />
-        </Form.Item>
-        <Form.Item label="지원 종료일" htmlFor="support-end">
-          <Input
-            id="support-end"
-            type="date"
-            value={end}
-            onChange={(e) => setEnd(e.target.value)}
-          />
-        </Form.Item>
-        <Button disabled={!changed} loading={save.isPending} onClick={() => save.mutate()}>
+    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+      <span className="reg-label">지원 기간</span>
+      <Input
+        aria-label="지원 시작일"
+        type="date"
+        style={{ width: 150 }}
+        value={start}
+        onChange={(e) => setStart(e.target.value)}
+      />
+      ~
+      <Input
+        aria-label="지원 종료일"
+        type="date"
+        style={{ width: 150 }}
+        value={end}
+        onChange={(e) => setEnd(e.target.value)}
+      />
+      <Typography.Text type="secondary">
+        {reg.supportEndDefault
+          ? `비우면 MTO ${reg.supportEndDefault}`
+          : "비우면 종료일 없음 (MTO 미정)"}
+      </Typography.Text>
+      {changed && (
+        <Button size="small" loading={save.isPending} onClick={() => save.mutate()}>
           기간 저장
         </Button>
-      </Form>
-      <Space size={4}>
-        <Typography.Text type="secondary">
-          {reg.supportEndDefault
-            ? `기본 종료일 ${reg.supportEndDefault} (MTO)`
-            : "기본 종료일 없음 (MTO 미정)"}
-        </Typography.Text>
-        <Typography.Text type="secondary">· 비워 두면 기본 종료일을 따릅니다</Typography.Text>
-      </Space>
-    </Card>
+      )}
+    </div>
   );
 }

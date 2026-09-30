@@ -1,4 +1,5 @@
 import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { Route, Routes } from "react-router";
 import { describe, expect, it } from "vitest";
@@ -68,12 +69,15 @@ describe("ProjectHubPage (S3 상세 모드)", () => {
       "href",
       "/projects/1/systems/new?revision=12&system=3",
     );
-    expect(screen.getByRole("link", { name: "+ System 추가" })).toHaveAttribute(
-      "href",
-      "/projects/1/systems/new",
-    );
+    for (const add of screen.getAllByRole("link", { name: "+ System 추가" }))
+      expect(add).toHaveAttribute("href", "/projects/1/systems/new");
     const steps = screen.getAllByRole("listitem").map((s) => s.getAttribute("data-done"));
     expect(steps).toEqual(["true", "true", "true"]);
+    expect(screen.getByText("Revision (2)")).toBeInTheDocument();
+    expect(screen.getByText("System (2)")).toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText("System 찾기"), "zz");
+    expect(screen.queryByText("DVFS")).not.toBeInTheDocument();
   });
 
   it("marks the Revision step open when there is no Revision", async () => {

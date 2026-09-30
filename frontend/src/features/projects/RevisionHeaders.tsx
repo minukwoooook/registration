@@ -1,21 +1,10 @@
 import { MoreOutlined, PlusOutlined } from "@ant-design/icons";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import {
-  Button,
-  Card,
-  Checkbox,
-  Dropdown,
-  Form,
-  Input,
-  Modal,
-  Radio,
-  Space,
-  Tag,
-  Typography,
-} from "antd";
-import { useState } from "react";
+import { Button, Checkbox, Dropdown, Form, Input, Modal, Radio, Space } from "antd";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { apiFetch } from "../../api/client";
-import type { Revision, RevisionCandidate } from "../../api/types";
+import type { HubMatrixRow, Revision, RevisionCandidate } from "../../api/types";
+import { C } from "../../app/theme";
 
 type Props = {
   projectId: number;
@@ -23,14 +12,41 @@ type Props = {
   source: string;
   revisions: Revision[];
   onChanged: () => void;
+  /** System rows of the matrix; each cell is drawn by `renderCell`. */
+  rows?: HubMatrixRow[];
+  renderCell?: (row: HubMatrixRow, revision: Revision) => ReactNode;
 };
 type Editing = { kind: "rename" | "mto"; revision: Revision } | { kind: "add" } | null;
 
 const monthDay = (iso: string | null | undefined) => (iso ? iso.slice(5) : "");
+const short = (iso: string) => iso.slice(2);
+const th: CSSProperties = {
+  fontSize: 12,
+  fontWeight: 600,
+  color: C.textSub,
+  textAlign: "left",
+  padding: "10px 12px",
+  background: C.headBg,
+  borderBottom: `1px solid ${C.line}`,
+  verticalAlign: "top",
+};
+const td: CSSProperties = {
+  padding: "9px 12px",
+  borderBottom: `1px solid ${C.lineSoft}`,
+  verticalAlign: "middle",
+};
 
-// Column headers of the S3 Revision matrix: name, MTO, ERP milestones, and the header menu
-// ([이름 변경] [MTO 수정] [삭제]); the last column is [+ Revision 추가].
-export function RevisionHeaders({ projectId, projectCode, source, revisions, onChanged }: Props) {
+// The S3 System × Revision table. Column headers show name, MTO and ERP milestones with the
+// header menu ([이름 변경] [MTO 수정] [삭제]); the last column is [+ Revision 추가].
+export function RevisionHeaders({
+  projectId,
+  projectCode,
+  source,
+  revisions,
+  onChanged,
+  rows = [],
+  renderCell,
+}: Props) {
   const [editing, setEditing] = useState<Editing>(null);
   const done = () => {
     setEditing(null);
@@ -50,57 +66,94 @@ export function RevisionHeaders({ projectId, projectCode, source, revisions, onC
     });
 
   return (
-    <Space align="start" wrap>
-      {revisions.map((r) => (
-        <Card
-          key={r.id}
-          size="small"
-          data-revision
-          style={{ width: 200 }}
-          title={r.name}
-          extra={
-            <Dropdown
-              trigger={["click"]}
-              menu={{
-                items: [
-                  { key: "rename", label: "이름 변경" },
-                  { key: "mto", label: "MTO 수정" },
-                  { key: "delete", label: "삭제", danger: true },
-                ],
-                onClick: ({ key }) =>
-                  key === "delete"
-                    ? confirmDelete(r)
-                    : setEditing({ kind: key as "rename" | "mto", revision: r }),
-              }}
-            >
-              <Button
-                size="small"
-                type="text"
-                icon={<MoreOutlined />}
-                aria-label={`${r.name} 메뉴`}
-              />
-            </Dropdown>
-          }
-        >
-          <Space orientation="vertical" size={4}>
-            <Typography.Text type={r.mto ? undefined : "warning"}>
-              {r.mto ? `MTO ${r.mto}` : "MTO 미정"}
-            </Typography.Text>
-            <Space size={4} wrap>
-              {r.milestones.map((m) => (
-                <Tag key={m.code}>{`${m.code} ${monthDay(m.date)}`}</Tag>
-              ))}
-            </Space>
-          </Space>
-        </Card>
-      ))}
-      <Button
-        icon={<PlusOutlined />}
-        aria-label="Revision 추가"
-        onClick={() => setEditing({ kind: "add" })}
+    <>
+      <table
+        style={{
+          borderCollapse: "separate",
+          borderSpacing: 0,
+          width: "100%",
+          background: "#fff",
+          border: `1px solid ${C.line}`,
+          borderRadius: 8,
+          overflow: "hidden",
+        }}
       >
-        Revision 추가
-      </Button>
+        <thead>
+          <tr>
+            <th scope="col" style={{ ...th, width: 220 }}>
+              System
+            </th>
+            {revisions.map((r) => (
+              <th scope="col" key={r.id} data-revision style={th}>
+                <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                  <span>{r.name}</span>
+                  <Dropdown
+                    trigger={["click"]}
+                    menu={{
+                      items: [
+                        { key: "rename", label: "이름 변경" },
+                        { key: "mto", label: "MTO 수정" },
+                        { key: "delete", label: "삭제", danger: true },
+                      ],
+                      onClick: ({ key }) =>
+                        key === "delete"
+                          ? confirmDelete(r)
+                          : setEditing({ kind: key as "rename" | "mto", revision: r }),
+                    }}
+                  >
+                    <Button
+                      size="small"
+                      type="text"
+                      icon={<MoreOutlined />}
+                      aria-label={`${r.name} 메뉴`}
+                    />
+                  </Dropdown>
+                </div>
+                <div style={{ fontWeight: 400, color: r.mto ? C.muted : C.warn }}>
+                  {[
+                    r.mto ? `MTO ${short(r.mto)}` : "MTO 미정",
+                    ...r.milestones.map((m) => `${m.code} ${monthDay(m.date)}`),
+                  ].join(" · ")}
+                </div>
+              </th>
+            ))}
+            <th scope="col" style={{ ...th, width: 160 }}>
+              <Button
+                type="text"
+                size="small"
+                icon={<PlusOutlined />}
+                aria-label="Revision 추가"
+                style={{ color: C.primary }}
+                onClick={() => setEditing({ kind: "add" })}
+              >
+                Revision 추가
+              </Button>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.systemId}>
+              <td style={td}>
+                <b>{row.name}</b>
+              </td>
+              {revisions.map((r) => (
+                <td key={r.id} style={td}>
+                  {renderCell?.(row, r)}
+                </td>
+              ))}
+              <td style={td} />
+            </tr>
+          ))}
+          {rows.length === 0 && (
+            <tr>
+              <td colSpan={revisions.length + 2} style={{ ...td, color: C.muted }}>
+                Revision별로 등록된 System이 없습니다 · [+ System 추가]에서 추가하세요
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
       {editing?.kind === "add" && (
         <AddDialog
           projectId={projectId}
@@ -116,7 +169,7 @@ export function RevisionHeaders({ projectId, projectCode, source, revisions, onC
       {editing?.kind === "mto" && (
         <MtoDialog revision={editing.revision} onDone={done} onCancel={() => setEditing(null)} />
       )}
-    </Space>
+    </>
   );
 }
 

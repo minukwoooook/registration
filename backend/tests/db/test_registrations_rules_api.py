@@ -157,6 +157,7 @@ def test_candidates_list_published_systems_with_registration_and_ownership(api, 
         ("PRS", "PR", reg["id"], "IN_PROGRESS", False),
         ("PS", "P", None, None, True),
     ]
+    assert [(c["description"], c["ownerNames"]) for c in got] == [(None, []), (None, ["name-pm01"])]
     without_rev = api.get(f"/api/v1/projects/{p['id']}/system-candidates", headers=PM).json()
     assert [c["registrationId"] for c in without_rev] == [None, None]
 

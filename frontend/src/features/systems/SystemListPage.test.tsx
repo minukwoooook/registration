@@ -66,6 +66,10 @@ describe("SystemListPage (S7)", () => {
     expect(within(jira).getByText("미발행")).toBeInTheDocument();
     expect(within(jira).getByText("Draft")).toBeInTheDocument();
     expect(within(jira).getByText("사용 중지")).toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText("System 이름 검색"), "jir");
+    expect(screen.queryByText("Bus Config")).not.toBeInTheDocument();
+    expect(screen.getByText("Jira")).toBeInTheDocument();
   });
 
   it("opens a system from its name", async () => {
@@ -85,7 +89,7 @@ describe("SystemListPage (S7)", () => {
       }),
     );
     renderAt(tree, "/admin/systems");
-    await userEvent.click(await screen.findByRole("button", { name: "System 추가" }));
+    await userEvent.click(await screen.findByRole("button", { name: "+ System" }));
     const dialog = await screen.findByRole("dialog");
     await userEvent.type(within(dialog).getByLabelText("System Code"), "DVFS");
     await userEvent.type(within(dialog).getByLabelText("이름"), "DVFS");

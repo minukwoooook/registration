@@ -1,6 +1,7 @@
 import { Layout, Menu, Result, Spin, Typography, type MenuProps } from "antd";
 import { Outlet, useLocation, useNavigate } from "react-router";
 import { useMe } from "../api/me";
+import { C } from "./theme";
 import { useRouteNotifier } from "./useRouteNotifier";
 
 const PM_MENU: MenuProps["items"] = [
@@ -11,7 +12,7 @@ const PM_MENU: MenuProps["items"] = [
 
 const ADMIN_MENU: NonNullable<MenuProps["items"]>[number] = {
   key: "admin",
-  label: "ADMIN",
+  label: "ADMIN ▾",
   children: [
     { key: "/admin/systems", label: "System 목록" },
     { key: "/admin/graph", label: "의존 그래프" },
@@ -46,7 +47,14 @@ export function AppLayout() {
 
   return (
     <Layout style={{ height: "100vh" }}>
-      <Layout.Header style={{ display: "flex", alignItems: "center", gap: 16, background: "#fff" }}>
+      <Layout.Header
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 16,
+          borderBottom: `1px solid ${C.line}`,
+        }}
+      >
         <Menu
           mode="horizontal"
           items={items}
@@ -54,10 +62,11 @@ export function AppLayout() {
           onClick={({ key }) => navigate(key)}
           style={{ flex: 1, minWidth: 0, borderBottom: "none" }}
         />
-        <Typography.Text strong>{user.name}</Typography.Text>
-        <Typography.Text type="secondary">{user.teamName}</Typography.Text>
+        <Typography.Text style={{ color: C.textSub }}>
+          <span>{user.name}</span> · <span>{user.teamName}</span>
+        </Typography.Text>
       </Layout.Header>
-      <Layout.Content style={{ overflow: "auto", padding: 24 }}>
+      <Layout.Content style={{ overflow: "auto", padding: "20px 28px" }}>
         <Outlet />
       </Layout.Content>
     </Layout>

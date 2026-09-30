@@ -43,7 +43,7 @@ describe("AppLayout", () => {
     expect(screen.getByText("등록 현황")).toBeInTheDocument();
     expect(screen.getByText("시스템 현황")).toBeInTheDocument();
     expect(screen.getByText("Project 추가")).toBeInTheDocument();
-    expect(screen.queryByText("ADMIN")).not.toBeInTheDocument();
+    expect(screen.queryByText("ADMIN ▾")).not.toBeInTheDocument();
     expect(screen.getByText("overview page")).toBeInTheDocument();
   });
 
@@ -51,7 +51,7 @@ describe("AppLayout", () => {
     server.use(me(true));
     renderLayout();
     expect(await screen.findByText("박서연")).toBeInTheDocument();
-    expect(screen.getByText("ADMIN")).toBeInTheDocument();
+    expect(screen.getByText("ADMIN ▾")).toBeInTheDocument();
   });
 
   it("shows a notice instead of the app when the user is unknown", async () => {

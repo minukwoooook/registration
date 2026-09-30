@@ -1,6 +1,7 @@
-import { Alert, Button, Modal, Popconfirm, Space, Tag, Typography } from "antd";
+import { Alert, Button, Modal, Popconfirm, Space, Typography } from "antd";
 import { useState } from "react";
 import type { Change } from "../../api/types";
+import { C } from "../../app/theme";
 import { changeLabel } from "./labels";
 
 type Props = {
@@ -47,14 +48,44 @@ export function DraftBar(p: Props) {
 
   return (
     <Space orientation="vertical" style={{ width: "100%" }}>
-      <Space wrap>
-        <Tag color="gold">Draft</Tag>
-        {p.dirty ? <Tag color="orange">저장 안 됨</Tag> : <Tag color="green">저장됨</Tag>}
-        <Typography.Text>변경 {p.changes.length}건</Typography.Text>
-        <Button type="primary" loading={p.busy} onClick={p.onSave}>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 10,
+          flexWrap: "wrap",
+          padding: "10px 14px",
+          background: C.draftBg,
+          border: `1px solid ${C.incLine}`,
+          borderRadius: 8,
+        }}
+      >
+        <span
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            height: 22,
+            padding: "0 8px",
+            borderRadius: 11,
+            fontSize: 12,
+            fontWeight: 500,
+            background: C.incBg,
+            color: C.incText,
+            border: `1px solid ${C.incLine}`,
+          }}
+        >
+          Draft
+        </span>
+        <span>{p.versionNo != null ? `발행된 v${p.versionNo} 기준으로 편집 중` : "편집 중"}</span>
+        {p.dirty ? <b style={{ color: C.incText }}>저장 안 됨</b> : <span>저장됨</span>}
+        <span>변경 {p.changes.length}건</span>
+        <span style={{ flexGrow: 1 }} />
+        <Button size="small" type="primary" loading={p.busy} onClick={p.onSave}>
           저장
         </Button>
-        <Button onClick={() => setShowChanges(true)}>변경 요약</Button>
+        <Button size="small" onClick={() => setShowChanges(true)}>
+          변경 요약
+        </Button>
         <Popconfirm
           title="Draft를 폐기할까요?"
           description="Draft에서 새로 만든 Section·Input도 함께 지워집니다."
@@ -62,12 +93,14 @@ export function DraftBar(p: Props) {
           cancelText="취소"
           onConfirm={p.onDiscard}
         >
-          <Button danger>Draft 폐기</Button>
+          <Button size="small" danger>
+            Draft 폐기
+          </Button>
         </Popconfirm>
-        <Button onClick={p.onPublish} loading={p.busy}>
+        <Button size="small" onClick={p.onPublish} loading={p.busy}>
           버전 발행
         </Button>
-      </Space>
+      </div>
       {p.errors.length > 0 && (
         <Alert
           type="error"

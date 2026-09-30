@@ -117,7 +117,8 @@ test("hub + 추가 → S4 → save: two required fields missing is 입력 필요
 
   const app = await open(page, `/projects/${prj.id}`);
   await app.getByRole("link", { name: `${sys.name} EVT2 + 추가` }).click();
-  await expect(app.getByText(`${sys.name} · EVT2`)).toBeVisible();
+  await expect(app.getByRole("heading", { name: sys.name })).toBeVisible();
+  await expect(app.getByText(/\/ EVT2$/)).toBeVisible();
   await app.getByRole("button", { name: "저장하고 등록" }).click();
 
   const regId = await regIdFromRoute(page);
@@ -162,11 +163,12 @@ test("a System whose required fields all have defaults is 지원 중 as soon as 
   const prj = await newProject(request);
 
   const app = await open(page, `/projects/${prj.id}`);
-  await app.getByRole("link", { name: "+ System 추가" }).click();
+  await app.getByRole("link", { name: "+ System 추가" }).first().click();
   await app.getByLabel("System 이름 검색").fill(sys.name);
+  await app.getByRole("radio", { name: `${sys.name} 선택` }).check();
   await app
-    .getByRole("row", { name: new RegExp(sys.name) })
-    .getByRole("button", { name: "선택" })
+    .getByRole("region", { name: "등록 계획" })
+    .getByRole("button", { name: "다음" })
     .click();
   await expect(app.getByText("기본값")).toBeVisible();
   await app.getByRole("button", { name: "저장하고 등록" }).click();
@@ -242,7 +244,7 @@ test("past the MTO the default end has passed (완료 · 미완료 종료); fixi
   let app = await open(page, `/registrations/${prReg.id}`);
   await expect(header(app).getByText("완료", { exact: true })).toBeVisible();
   await expect(header(app).getByText("미완료 종료")).toBeVisible();
-  await expect(app.getByText("기본 종료일 2026-10-01 (MTO)")).toBeVisible();
+  await expect(app.getByText("비우면 MTO 2026-10-01")).toBeVisible();
 
   app = await open(page, `/projects/${prj.id}`);
   await expect(app.getByText("미완료 종료")).toHaveCount(2); // PR cell and P chip
@@ -253,7 +255,7 @@ test("past the MTO the default end has passed (완료 · 미완료 종료); fixi
   await dialog.getByRole("button", { name: "저장" }).click();
   await expect(dialog).toBeHidden();
   await expect(app.getByText("미완료 종료")).toHaveCount(0);
-  await expect(app.getByText("입력 필요 1", { exact: true })).toHaveCount(2);
+  await expect(app.locator('[data-status="INCOMPLETE"]')).toHaveCount(2); // PR cell and P chip
 });
 
 test("two sessions saving different cells of one Registration keep both values", async ({

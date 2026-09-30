@@ -1642,8 +1642,12 @@ export interface components {
             code: string;
             /** Name */
             name: string;
+            /** Description */
+            description: string | null;
             /** Scope */
             scope: string;
+            /** Ownernames */
+            ownerNames: string[];
             /** Registrationid */
             registrationId: number | null;
             /** Status */

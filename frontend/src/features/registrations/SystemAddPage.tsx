@@ -1,9 +1,9 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
-  Alert,
   Button,
   Card,
   Input,
+  Radio,
   Segmented,
   Select,
   Space,
@@ -17,13 +17,21 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { ApiError, apiFetch, type ErrorField } from "../../api/client";
 import { useLookups } from "../../api/lookups";
 import type { CreateResult, Form, Hub, SystemCandidate, ValuesPatch } from "../../api/types";
+import { C } from "../../app/theme";
 import { useLeaveGuard } from "../../app/useLeaveGuard";
 import { StatusBadge } from "../../components/StatusBadge";
 import { StepIndicator } from "../../components/StepIndicator";
 import { InputForm } from "./InputForm";
 
-// S4 System 추가 (/projects/:pid/systems/new?revision=&system=): pick a System, then the input
-// step (no Registration yet) saves and opens S5. Recommendations and the plan panel: P6/P7.
+const where = (hub: Hub, revision: number | null, withCode = true) => {
+  const rev = hub.revisions.find((r) => r.id === revision)?.name;
+  const code = withCode ? ` (${hub.project.code})` : "";
+  return `${hub.project.displayName}${code}${rev ? ` / ${rev}` : ""}`;
+};
+
+// S4 System 추가 (/projects/:pid/systems/new?revision=&system=), canvas "S4 System 추가":
+// the System table and the 등록 계획 panel, then [다음] opens the input step (no Registration
+// yet), whose save creates it and opens S5. Recommendation cards and 선행 확인 arrive in P6/P7.
 export function SystemAddPage() {
   const pid = Number(useParams().pid);
   const [params, setParams] = useSearchParams();
@@ -42,31 +50,27 @@ export function SystemAddPage() {
   });
   if (!hub.data || !candidates.data) return <Spin />;
   const chosen = candidates.data.find((c) => c.systemId === systemId);
+  const inputStep = chosen && (chosen.scope === "P" || revision);
 
   return (
-    <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
-      <Space size="large">
-        <Link to={`/projects/${pid}`}>← {hub.data.project.displayName}</Link>
-        <StepIndicator project revision={hub.data.revisions.length > 0} system={false} />
-      </Space>
-      {chosen && (chosen.scope === "P" || revision) ? (
+    <Space orientation="vertical" size={14} style={{ width: "100%" }}>
+      <Link to={`/projects/${pid}`}>← {hub.data.project.displayName}</Link>
+      <StepIndicator project revision={hub.data.revisions.length > 0} system={false} />
+      {inputStep ? (
         <InputStep
           projectId={pid}
           system={chosen}
           revisionId={chosen.scope === "PR" ? revision : null}
-          revisionName={hub.data.revisions.find((r) => r.id === revision)?.name}
+          where={where(hub.data, chosen.scope === "PR" ? revision : null)}
           onBack={() => setParams(revision ? { revision: String(revision) } : {})}
         />
       ) : (
-        <SystemTable
+        <Picker
           hub={hub.data}
           candidates={candidates.data}
           revision={revision}
-          onPick={(s, rev) =>
+          onNext={(s, rev) =>
             setParams({ system: String(s), ...(rev ? { revision: String(rev) } : {}) })
-          }
-          onRevision={(rev) =>
-            setParams({ ...(systemId ? { system: String(systemId) } : {}), revision: String(rev) })
           }
         />
       )}
@@ -74,110 +78,195 @@ export function SystemAddPage() {
   );
 }
 
-function SystemTable({
+function Picker({
   hub,
   candidates,
   revision,
-  onPick,
-  onRevision,
+  onNext,
 }: {
   hub: Hub;
   candidates: SystemCandidate[];
   revision: number | null;
-  onPick: (systemId: number, revision: number | null) => void;
-  onRevision: (revision: number) => void;
+  onNext: (systemId: number, revision: number | null) => void;
 }) {
   const [q, setQ] = useState("");
   const [scope, setScope] = useState("ALL");
   const [mine, setMine] = useState(false);
-  const [pending, setPending] = useState<number | null>(null);
+  const [picked, setPicked] = useState<number | null>(null);
+  const [planRev, setPlanRev] = useState<number | null>(revision);
   const shown = candidates.filter(
     (c) =>
       c.name.toLowerCase().includes(q.trim().toLowerCase()) &&
       (scope === "ALL" || c.scope === scope) &&
       (!mine || c.mine),
   );
+  const pick = candidates.find((c) => c.systemId === picked);
+  const needsRev = pick?.scope === "PR" && planRev == null;
+
   return (
-    <Card size="small" title="System 추가">
-      <Space orientation="vertical" style={{ width: "100%" }}>
-        <Space wrap>
-          <Input
-            aria-label="System 이름 검색"
-            placeholder="System 이름"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-          />
-          <Segmented
-            value={scope}
-            onChange={(v) => setScope(String(v))}
-            options={[
-              { value: "ALL", label: "전체 Scope" },
-              { value: "P", label: "P" },
-              { value: "PR", label: "PR" },
+    <>
+      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+        <Typography.Title level={1} style={{ margin: 0, fontSize: 20 }}>
+          System 추가
+        </Typography.Title>
+        <Typography.Text type="secondary">{where(hub, revision)}</Typography.Text>
+        <span style={{ flexGrow: 1 }} />
+        <Input
+          aria-label="System 이름 검색"
+          placeholder="System 이름 검색"
+          style={{ width: 240 }}
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+      </div>
+      <div style={{ display: "flex", gap: 16, alignItems: "flex-start" }}>
+        <Space orientation="vertical" size={12} style={{ flexGrow: 1, minWidth: 0 }}>
+          <Space>
+            <Segmented
+              value={mine ? "MINE" : "ALL"}
+              onChange={(v) => setMine(v === "MINE")}
+              options={[
+                { value: "ALL", label: `전체 ${candidates.length}` },
+                { value: "MINE", label: `내가 담당 ${candidates.filter((c) => c.mine).length}` },
+              ]}
+            />
+            <Select
+              aria-label="Scope"
+              style={{ width: 130 }}
+              value={scope}
+              onChange={setScope}
+              options={[
+                { value: "ALL", label: "전체 Scope", title: "전체 Scope" },
+                { value: "P", label: "Scope P", title: "P" },
+                { value: "PR", label: "Scope PR", title: "PR" },
+              ]}
+            />
+          </Space>
+          <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+            <Typography.Title level={2} style={{ margin: 0, fontSize: 14 }}>
+              전체 System
+            </Typography.Title>
+            <Typography.Text type="secondary">
+              {shown.length} · 이름순 · 이미 등록된 System은 흐리게
+            </Typography.Text>
+          </div>
+          <Table
+            rowKey="systemId"
+            size="small"
+            bordered={false}
+            pagination={false}
+            dataSource={[...shown].sort((a, b) => a.name.localeCompare(b.name))}
+            onRow={(c) => ({ style: c.registrationId ? { opacity: 0.5 } : undefined })}
+            columns={[
+              {
+                key: "pick",
+                width: 36,
+                render: (_, c) =>
+                  c.registrationId ? null : (
+                    <Radio
+                      aria-label={`${c.name} 선택`}
+                      checked={picked === c.systemId}
+                      onChange={() => setPicked(c.systemId)}
+                    />
+                  ),
+              },
+              { title: "System", key: "name", render: (_, c) => <b>{c.name}</b> },
+              {
+                title: "설명",
+                key: "description",
+                render: (_, c) => (
+                  <Typography.Text type="secondary">{c.description ?? "─"}</Typography.Text>
+                ),
+              },
+              { title: "담당", key: "owners", render: (_, c) => c.ownerNames.join(", ") || "─" },
+              {
+                title: "Scope",
+                key: "scope",
+                render: (_, c) => (
+                  <span
+                    style={{
+                      padding: "0 6px",
+                      borderRadius: 4,
+                      background: C.chipBg,
+                      fontSize: 11,
+                      fontWeight: 600,
+                    }}
+                  >
+                    {c.scope}
+                  </span>
+                ),
+              },
+              {
+                title:
+                  revision || candidates.every((c) => c.scope === "P") ? "이 Revision" : "등록",
+                key: "status",
+                render: (_, c) =>
+                  c.registrationId ? (
+                    <Link to={`/registrations/${c.registrationId}`}>
+                      <StatusBadge status={c.status!} />
+                    </Link>
+                  ) : (
+                    <Typography.Text type="secondary">─</Typography.Text>
+                  ),
+              },
             ]}
-          />
-          <Segmented
-            value={mine ? "MINE" : "ALL"}
-            onChange={(v) => setMine(v === "MINE")}
-            options={[
-              { value: "ALL", label: "전체" },
-              { value: "MINE", label: "내가 담당" },
-            ]}
-          />
-          <Select
-            aria-label="Revision"
-            placeholder="Revision (PR System)"
-            style={{ minWidth: 160 }}
-            value={revision ?? undefined}
-            onChange={(rev: number) => {
-              if (pending) onPick(pending, rev);
-              else onRevision(rev);
-            }}
-            options={hub.revisions.map((r) => ({ value: r.id, label: r.name, title: r.name }))}
           />
         </Space>
-        {pending && !revision && (
-          <Alert type="info" showIcon message="PR System은 Revision을 고르세요" />
-        )}
-        <Table
-          rowKey="systemId"
+        <Card
           size="small"
-          pagination={false}
-          dataSource={shown}
-          rowClassName={(c) => (c.registrationId ? "row-registered" : "")}
-          onRow={(c) => ({ style: c.registrationId ? { opacity: 0.55 } : undefined })}
-          columns={[
-            { title: "System", dataIndex: "name" },
-            { title: "Code", dataIndex: "code" },
-            { title: "Scope", dataIndex: "scope" },
-            {
-              title: "상태",
-              render: (_, c) =>
-                c.registrationId ? (
-                  <Link to={`/registrations/${c.registrationId}`}>
-                    <StatusBadge status={c.status!} />
-                  </Link>
-                ) : null,
-            },
-            {
-              title: "",
-              render: (_, c) => (
-                <Button
-                  size="small"
-                  disabled={c.registrationId != null}
-                  onClick={() => {
-                    if (c.scope === "PR" && !revision) setPending(c.systemId);
-                    else onPick(c.systemId, c.scope === "PR" ? revision : null);
-                  }}
-                >
-                  선택
-                </Button>
-              ),
-            },
-          ]}
-        />
-      </Space>
-    </Card>
+          role="region"
+          aria-label="등록 계획"
+          style={{ width: 320, flexShrink: 0 }}
+          styles={{ body: { padding: 18 } }}
+        >
+          <Space orientation="vertical" size={12} style={{ width: "100%" }}>
+            <Typography.Title level={2} style={{ margin: 0, fontSize: 15 }}>
+              등록 계획
+            </Typography.Title>
+            <div>
+              <div className="reg-label">선택한 System</div>
+              {pick ? (
+                <div style={{ marginTop: 4 }}>
+                  <b>{pick.name}</b> → {where(hub, pick.scope === "PR" ? planRev : null, false)}
+                </div>
+              ) : (
+                <Typography.Text type="secondary">표에서 System을 고르세요</Typography.Text>
+              )}
+            </div>
+            {pick?.scope === "PR" && (
+              <div>
+                <div className="reg-label">Revision</div>
+                <Select
+                  aria-label="Revision"
+                  placeholder="Revision 선택"
+                  style={{ width: "100%", marginTop: 4 }}
+                  value={planRev ?? undefined}
+                  onChange={(v: number) => setPlanRev(v)}
+                  options={hub.revisions.map((r) => ({
+                    value: r.id,
+                    label: r.name,
+                    title: r.name,
+                  }))}
+                />
+                {needsRev && (
+                  <Typography.Text style={{ color: C.incText, fontSize: 12 }}>
+                    PR System은 Revision을 고르세요
+                  </Typography.Text>
+                )}
+              </div>
+            )}
+            <Button
+              type="primary"
+              block
+              disabled={!pick || needsRev}
+              onClick={() => pick && onNext(pick.systemId, pick.scope === "PR" ? planRev : null)}
+            >
+              다음
+            </Button>
+          </Space>
+        </Card>
+      </div>
+    </>
   );
 }
 
@@ -185,13 +274,13 @@ function InputStep({
   projectId,
   system,
   revisionId,
-  revisionName,
+  where,
   onBack,
 }: {
   projectId: number;
   system: SystemCandidate;
   revisionId: number | null;
-  revisionName?: string;
+  where: string;
   onBack: () => void;
 }) {
   const navigate = useNavigate();
@@ -230,14 +319,15 @@ function InputStep({
   });
   if (!form.data || !lookups.data) return <Spin />;
   return (
-    <Space orientation="vertical" style={{ width: "100%" }}>
-      <Space>
-        <Button onClick={onBack}>← System 선택</Button>
-        <Typography.Title level={5} style={{ margin: 0 }}>
+    <Space orientation="vertical" size={12} style={{ width: "100%" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <Typography.Title level={1} style={{ margin: 0, fontSize: 20 }}>
           {system.name}
-          {revisionName ? ` · ${revisionName}` : ""}
         </Typography.Title>
-      </Space>
+        <Typography.Text type="secondary">{where}</Typography.Text>
+        <span style={{ flexGrow: 1 }} />
+        <Button onClick={onBack}>← System 선택</Button>
+      </div>
       <InputForm
         form={form.data}
         subcatTypes={lookups.data.subcatTypes}

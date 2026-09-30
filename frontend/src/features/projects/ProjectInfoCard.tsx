@@ -1,14 +1,14 @@
+import { MoreOutlined } from "@ant-design/icons";
 import { useMutation } from "@tanstack/react-query";
 import {
   Alert,
   Button,
   Card,
   Checkbox,
-  Descriptions,
+  Dropdown,
   Form,
   Input,
   Modal,
-  Popconfirm,
   Select,
   Space,
   Table,
@@ -19,6 +19,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { ApiError, apiFetch } from "../../api/client";
 import type { Lookups, ProjectCard } from "../../api/types";
+import { C } from "../../app/theme";
 import { TeamsAliasesDialog } from "./TeamsAliasesDialog";
 
 // Compared/resynced ERP fields (spec.md → Project 허브).
@@ -61,60 +62,113 @@ export function ProjectInfoCard({ card, lookups, onChanged, onDeleted }: Props) 
   });
 
   const closed = card.status === "CLOSED";
-  return (
-    <Card
+  const confirmDelete = () =>
+    Modal.confirm({
+      title: "Project를 삭제할까요?",
+      content: "Revision, 관련 팀, 팀별 과제명도 함께 지워집니다.",
+      okText: "삭제",
+      okButtonProps: { danger: true },
+      cancelText: "취소",
+      onOk: () => remove.mutateAsync(),
+    });
+  const manage = (
+    <Button
+      type="link"
       size="small"
-      title={
-        <Space wrap>
-          <Typography.Title level={4} style={{ margin: 0 }}>
+      style={{ padding: 0, height: "auto" }}
+      onClick={() => setDialog("teams")}
+    >
+      관리
+    </Button>
+  );
+  const strong = (v: string | null) => (
+    <b className="mono" style={{ color: C.text }}>
+      {v ?? "─"}
+    </b>
+  );
+
+  return (
+    <Card size="small" styles={{ body: { padding: "16px 20px" } }}>
+      <Space orientation="vertical" size={8} style={{ width: "100%" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <Typography.Title level={1} style={{ margin: 0, fontSize: 20 }}>
             {card.displayName}
           </Typography.Title>
           {card.displayName !== card.name && (
             <Typography.Text type="secondary">공통명 {card.name}</Typography.Text>
           )}
-          <Tag>{card.code}</Tag>
-          <Tag color={card.source === "ERP" ? "blue" : "default"}>
-            {card.source === "ERP" ? "전사" : "LOCAL"}
-          </Tag>
-          {closed && <Tag>종료</Tag>}
-          {card.erpDiff.length > 0 && <Tag color="orange">전사 값과 다름</Tag>}
-        </Space>
-      }
-      extra={
-        <Space wrap>
+          <span className="mono" style={{ color: C.muted }}>
+            {card.code}
+          </span>
+          {card.productType && <Tag variant="filled">{productType(card.productType)}</Tag>}
+          {card.source === "LOCAL" && <Tag variant="filled">LOCAL</Tag>}
+          <Pill closed={closed} />
+          <span style={{ flexGrow: 1 }} />
           {card.erpDiff.length > 0 && (
-            <Button onClick={() => setDialog("resync")}>비교 · 재동기화</Button>
+            <>
+              <span
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  height: 22,
+                  padding: "0 8px",
+                  borderRadius: 11,
+                  fontSize: 12,
+                  fontWeight: 700,
+                  border: `1.5px solid ${C.warn}`,
+                  color: C.incText,
+                }}
+              >
+                전사 값과 다름 {card.erpDiff.length}
+              </span>
+              <Button size="small" onClick={() => setDialog("resync")}>
+                비교·재동기화
+              </Button>
+            </>
           )}
-          <Button onClick={() => setDialog("edit")}>수정</Button>
-          <Button onClick={() => setDialog("code")}>코드 변경</Button>
-          <Button onClick={() => setDialog("teams")}>관련 팀 · 팀별 과제명</Button>
-          <Button onClick={() => setStatus.mutate(closed ? "ONGOING" : "CLOSED")}>
-            {closed ? "진행으로 전환" : "종료로 전환"}
+          <Button size="small" onClick={() => setDialog("edit")}>
+            편집
           </Button>
-          <Popconfirm
-            title="Project를 삭제할까요?"
-            description="Revision, 관련 팀, 팀별 과제명도 함께 지워집니다."
-            okText="삭제"
-            cancelText="취소"
-            onConfirm={() => remove.mutate()}
+          <Dropdown
+            trigger={["click"]}
+            menu={{
+              items: [
+                { key: "code", label: "코드 변경" },
+                { key: "status", label: closed ? "진행으로 전환" : "종료로 전환" },
+                { type: "divider" },
+                { key: "delete", label: "Project 삭제", danger: true },
+              ],
+              onClick: ({ key }) =>
+                key === "code"
+                  ? setDialog("code")
+                  : key === "status"
+                    ? setStatus.mutate(closed ? "ONGOING" : "CLOSED")
+                    : confirmDelete(),
+            }}
           >
-            <Button danger>Project 삭제</Button>
-          </Popconfirm>
-        </Space>
-      }
-    >
-      <Descriptions size="small" column={3}>
-        <Descriptions.Item label="Product Type">{productType(card.productType)}</Descriptions.Item>
-        <Descriptions.Item label="PLM 코드">{card.plmCode}</Descriptions.Item>
-        <Descriptions.Item label="PLM 이름">{card.plmName}</Descriptions.Item>
-        <Descriptions.Item label="BOI 코드">{card.boiCode}</Descriptions.Item>
-        <Descriptions.Item label="관련 팀">{card.teams.map(teamName).join(", ")}</Descriptions.Item>
-        {card.attrs.map((a) => (
-          <Descriptions.Item key={a.key} label={a.label}>
-            {a.value}
-          </Descriptions.Item>
-        ))}
-      </Descriptions>
+            <Button size="small" icon={<MoreOutlined />} aria-label="Project 메뉴" />
+          </Dropdown>
+        </div>
+        <div style={{ display: "flex", gap: 18, flexWrap: "wrap", fontSize: 12, color: C.muted }}>
+          <span>
+            PLM {strong(card.plmCode)} {card.plmName}
+          </span>
+          <span>BOI {strong(card.boiCode)}</span>
+          <span>
+            관련 팀: {card.teams.map(teamName).join(", ") || "없음"} {manage}
+          </span>
+          <span>
+            팀별 과제명:{" "}
+            {card.aliases.map((a) => `${teamName(a.teamCode)} → ${a.alias}`).join(", ") || "없음"}{" "}
+            {manage}
+          </span>
+          {card.attrs.map((a) => (
+            <span key={a.key}>
+              {a.label} <b style={{ color: C.text }}>{a.value}</b>
+            </span>
+          ))}
+        </div>
+      </Space>
       {dialog === "resync" && <ResyncDialog card={card} onDone={done} onCancel={close} />}
       {dialog === "edit" && (
         <EditDialog card={card} lookups={lookups} onDone={done} onCancel={close} />
@@ -124,6 +178,27 @@ export function ProjectInfoCard({ card, lookups, onChanged, onDeleted }: Props) 
         <TeamsAliasesDialog card={card} lookups={lookups} onSaved={done} onCancel={close} />
       )}
     </Card>
+  );
+}
+
+function Pill({ closed }: { closed: boolean }) {
+  return (
+    <span
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        height: 22,
+        padding: "0 8px",
+        borderRadius: 11,
+        fontSize: 12,
+        fontWeight: 500,
+        ...(closed
+          ? { background: C.doneBg, color: C.doneText }
+          : { background: C.primary, color: "#fff" }),
+      }}
+    >
+      {closed ? "종료" : "진행 중"}
+    </span>
   );
 }
 

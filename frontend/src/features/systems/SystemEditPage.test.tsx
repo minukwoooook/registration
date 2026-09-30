@@ -47,7 +47,9 @@ describe("SystemEditPage (S8)", () => {
   it("shows the system header and the tabs, starting on basic info", async () => {
     setup("/admin/systems/1");
     expect(await screen.findByText("Bus Config")).toBeInTheDocument();
-    expect(screen.getByText("BUSCFG · PR")).toBeInTheDocument();
+    expect(screen.getByText("BUSCFG")).toBeInTheDocument();
+    expect(screen.getByText("PR")).toBeInTheDocument();
+    expect(screen.getByText("담당 없음 · 미발행")).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "기본 정보", selected: true })).toBeInTheDocument();
     for (const name of [
       "입력 정의",

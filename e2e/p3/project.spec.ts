@@ -42,7 +42,7 @@ test("an ERP project shows 'differs from ERP' after the ERP changes; only chosen
   );
   await page.reload();
   const again = page.frameLocator("#app");
-  await again.getByRole("button", { name: "비교 · 재동기화" }).click();
+  await again.getByRole("button", { name: "비교·재동기화" }).click();
   const dialog = again.getByRole("dialog");
   await expect(
     dialog.getByRole("cell", { name: "B-Sensor Line v2" }),
@@ -70,7 +70,8 @@ test("a LOCAL project cannot take a code in use, and a code change is recorded",
   await expect(app.getByText("로컬 과제", { exact: true })).toBeVisible();
   const id = await hubIdFromUrl(page);
 
-  await app.getByRole("button", { name: "코드 변경" }).click();
+  await app.getByRole("button", { name: "Project 메뉴" }).click();
+  await app.getByRole("menuitem", { name: "코드 변경" }).click();
   const dialog = app.getByRole("dialog");
   await dialog.getByLabel("새 Project Code").fill("PRJ1"); // the seeded A칩 uses it
   await dialog.getByRole("button", { name: "변경" }).click();
@@ -110,9 +111,7 @@ test("Revision 'evt 1' is stored as EVT1 and shows its ERP milestones", async ({
   await expect(dialog).toBeHidden();
 
   const column = app.locator("[data-revision]").filter({ hasText: "EVT1" });
-  await expect(column.getByText("MTO 2027-02-28")).toBeVisible();
-  await expect(column.getByText("ML1 12-01")).toBeVisible();
-  await expect(column.getByText("ML2 01-15")).toBeVisible();
+  await expect(column).toContainText("MTO 27-02-28 · ML1 12-01 · ML2 01-15");
 });
 
 test("a team's alias is what that team sees, and search finds both names", async ({
@@ -128,7 +127,7 @@ test("a team's alias is what that team sees, and search finds both names", async
 
   await page.goto(`/dev-shell/?user=pm01&path=/projects/${id}`);
   const app = page.frameLocator("#app");
-  await app.getByRole("button", { name: "관련 팀 · 팀별 과제명" }).click();
+  await app.getByRole("button", { name: "관리" }).first().click();
   const dialog = app.getByRole("dialog");
   await dialog.getByLabel("다른 팀 과제명 추가").click();
   await app.getByTitle("검증팀", { exact: true }).click();

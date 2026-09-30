@@ -13,6 +13,15 @@ describe("StatusBadge", () => {
     expect(screen.getByText(text)).toBeInTheDocument();
   });
 
+  it("as a hub chip shows the System name with a shape, not colour alone", () => {
+    const { rerender } = render(<StatusBadge status="IN_PROGRESS" name="JIRA" chip />);
+    expect(screen.getByText("JIRA").closest("[data-status]")).toHaveTextContent("●JIRA");
+    rerender(<StatusBadge status="INCOMPLETE" missingCount={2} name="BusCfg" chip />);
+    expect(screen.getByText(/BusCfg/).closest("[data-status]")).toHaveTextContent(
+      "◐BusCfg 입력 필요 2",
+    );
+  });
+
   it("marks a Registration that ended incomplete", () => {
     render(<StatusBadge status="DONE" missingCount={3} />);
     expect(screen.getByText("완료")).toBeInTheDocument();

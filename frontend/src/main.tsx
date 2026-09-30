@@ -7,12 +7,14 @@ import { RouterProvider } from "react-router";
 import { queryClient } from "./app/queryClient";
 import { router } from "./app/router";
 import { initUserIdFromUrl } from "./app/session";
+import { theme } from "./app/theme";
+import "./styles/global.css";
 
 initUserIdFromUrl(window.location.search);
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <ConfigProvider locale={koKR}>
+    <ConfigProvider locale={koKR} theme={theme}>
       <QueryClientProvider client={queryClient}>
         <RouterProvider router={router} />
       </QueryClientProvider>

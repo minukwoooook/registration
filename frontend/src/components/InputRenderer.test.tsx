@@ -109,7 +109,11 @@ describe("InputRenderer (preview)", () => {
     );
     expect(screen.getByText("기본값")).toBeInTheDocument();
     rerender(<InputRenderer input={input} values={[]} missing onChange={() => {}} />);
-    expect(screen.getByText("입력 필요")).toBeInTheDocument();
+    const field = screen.getByLabelText(/A/);
+    expect(field).toHaveAttribute("placeholder", "필수 입력");
+    expect(field.closest(".ant-input-status-warning, .ant-input")).toHaveClass(
+      "ant-input-status-warning",
+    );
   });
 
   it("says query options arrive later and keeps the field read-only", () => {

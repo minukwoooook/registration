@@ -4,56 +4,127 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { apiFetch } from "../../api/client";
 import type { Scope, SystemInfo } from "../../api/types";
+import { AdminToolbar } from "../../app/AdminLayout";
+import { C } from "../../app/theme";
 
-// S7 System 목록 (/admin/systems). Registration counts, default Product Types and Health Check
-// columns arrive with their stages (P4, P7, P8).
+const pill = (style: React.CSSProperties) => ({
+  display: "inline-flex",
+  alignItems: "center",
+  height: 20,
+  padding: "0 8px",
+  borderRadius: 10,
+  fontSize: 12,
+  fontWeight: 500,
+  ...style,
+});
+
+// S7 System 목록 (/admin/systems), canvas "S7 System 목록". Registration counts, default
+// Product Types and Health Check columns arrive with their stages (P7, P8, P9).
 export function SystemListPage() {
   const systems = useQuery({
     queryKey: ["admin", "systems"],
     queryFn: () => apiFetch<SystemInfo[]>("/admin/systems"),
   });
   const [adding, setAdding] = useState(false);
+  const [q, setQ] = useState("");
+  const shown = (systems.data ?? []).filter((s) =>
+    s.systemName.toLowerCase().includes(q.trim().toLowerCase()),
+  );
 
   return (
-    <Space orientation="vertical" style={{ width: "100%" }}>
-      <Button type="primary" onClick={() => setAdding(true)}>
-        System 추가
-      </Button>
+    <>
+      <AdminToolbar>
+        <Input
+          aria-label="System 이름 검색"
+          placeholder="System 이름 검색"
+          style={{ width: 200 }}
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+        <Button type="primary" onClick={() => setAdding(true)}>
+          + System
+        </Button>
+      </AdminToolbar>
       <Table
         rowKey="id"
         loading={systems.isPending}
-        dataSource={systems.data}
+        dataSource={shown}
         pagination={false}
         columns={[
           {
             title: "System",
-            render: (_, s) => <Link to={`/admin/systems/${s.id}`}>{s.systemName}</Link>,
+            render: (_, s) => (
+              <Link to={`/admin/systems/${s.id}`} style={{ fontWeight: 600, color: C.text }}>
+                {s.systemName}
+              </Link>
+            ),
           },
-          { title: "Code", dataIndex: "systemCode" },
-          { title: "Scope", dataIndex: "scope" },
-          { title: "담당", render: (_, s) => s.owners.map((o) => o.name).join(", ") },
+          {
+            title: "Code",
+            render: (_, s) => <span className="mono">{s.systemCode}</span>,
+          },
+          {
+            title: "Scope",
+            render: (_, s) => <Tag variant="filled">{s.scope}</Tag>,
+          },
+          { title: "담당", render: (_, s) => s.owners.map((o) => o.name).join(", ") || "─" },
           {
             title: "버전",
             render: (_, s) => (
-              <Space size={4}>
-                {s.latestVersionNo != null ? `v${s.latestVersionNo}` : <Tag>미발행</Tag>}
-                {s.draftVersionId != null && <Tag color="gold">Draft</Tag>}
+              <Space size={6}>
+                {s.latestVersionNo != null ? (
+                  `v${s.latestVersionNo}`
+                ) : (
+                  <span style={pill({ border: `1px dashed ${C.primaryDashed}`, color: C.primary })}>
+                    미발행
+                  </span>
+                )}
+                {s.draftVersionId != null && (
+                  <span
+                    style={pill({
+                      background: C.incBg,
+                      color: C.incText,
+                      border: `1px solid ${C.incLine}`,
+                    })}
+                  >
+                    Draft
+                  </span>
+                )}
               </Space>
             ),
           },
-          { title: "상태", render: (_, s) => (s.use ? "사용" : <Tag color="red">사용 중지</Tag>) },
+          {
+            title: "상태",
+            render: (_, s) =>
+              s.use ? (
+                <span style={pill({ background: C.primary, color: "#fff" })}>사용</span>
+              ) : (
+                <span
+                  style={pill({
+                    border: `1px dashed ${C.offLine}`,
+                    color: C.muted,
+                    textDecoration: "line-through",
+                  })}
+                >
+                  사용 중지
+                </span>
+              ),
+          },
           {
             title: "수정",
             render: (_, s) => (
               <Typography.Text type="secondary">
-                {s.updatedBy} · {s.updatedAt.slice(0, 10)}
+                {s.updatedAt.slice(5, 10)} {s.updatedBy}
               </Typography.Text>
             ),
           },
         ]}
       />
+      <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+        이름을 누르면 System 편집으로 이동합니다
+      </Typography.Text>
       {adding && <AddSystemDialog onClose={() => setAdding(false)} />}
-    </Space>
+    </>
   );
 }
 

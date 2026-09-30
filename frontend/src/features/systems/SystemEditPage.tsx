@@ -1,8 +1,9 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Empty, Space, Spin, Tabs, Typography } from "antd";
+import { Empty, Space, Spin, Tabs, Tag, Typography } from "antd";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { apiFetch } from "../../api/client";
 import type { SystemInfo } from "../../api/types";
+import { C } from "../../app/theme";
 import { BasicTab } from "./BasicTab";
 import { InputsTab } from "./InputsTab";
 import { VersionsTab } from "./VersionsTab";
@@ -67,17 +68,31 @@ export function SystemEditPage() {
   const tab = items.some((t) => t.key === params.get("tab")) ? params.get("tab")! : "basic";
 
   return (
-    <Space orientation="vertical" style={{ width: "100%" }}>
-      <Link to="/admin/systems">← System 목록</Link>
-      <Space align="baseline">
-        <Typography.Title level={4} style={{ margin: 0 }}>
+    <Space orientation="vertical" size={12} style={{ width: "100%" }}>
+      <Link to="/admin/systems" style={{ fontSize: 12 }}>
+        ← System 목록
+      </Link>
+      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <Typography.Title level={1} style={{ margin: 0, fontSize: 20 }}>
           {s.systemName}
         </Typography.Title>
+        <span className="mono" style={{ color: C.muted }}>
+          {s.systemCode}
+        </span>
+        <Tag variant="filled">{s.scope}</Tag>
         <Typography.Text type="secondary">
-          {s.systemCode} · {s.scope}
+          {`담당 ${s.owners.map((o) => o.name).join(", ") || "없음"} · ${
+            s.latestVersionNo != null ? `발행 v${s.latestVersionNo}` : "미발행"
+          }`}
         </Typography.Text>
-      </Space>
-      <Tabs activeKey={tab} onChange={(t) => setParams({ tab: t })} items={items} destroyOnHidden />
+      </div>
+      <Tabs
+        type="card"
+        activeKey={tab}
+        onChange={(t) => setParams({ tab: t })}
+        items={items}
+        destroyOnHidden
+      />
     </Space>
   );
 }

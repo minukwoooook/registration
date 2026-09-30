@@ -84,15 +84,17 @@ describe("InputForm", () => {
   it("shows saved values, defaults and what is missing", () => {
     show();
     expect(screen.getByLabelText(/메모/)).toHaveValue("old");
-    const jira = screen.getByText("Jira").closest("[data-input]")!;
-    expect(within(jira as HTMLElement).getByText("입력 필요")).toBeInTheDocument();
+    expect(screen.getByLabelText(/Jira/)).toHaveAttribute("placeholder", "필수 입력");
+    expect(screen.getByText("User Defined · 최소 1개 · Item 1개")).toBeInTheDocument();
   });
 
-  it("shows an Item card collapsed with its summary, and its fields when opened", async () => {
+  it("shows an Item row collapsed with its status and values, and its fields when opened", async () => {
     show();
     const cpu = screen.getByText("CPU").closest("[data-item]") as HTMLElement;
-    expect(within(cpu).getByText("완료")).toBeInTheDocument();
-    await userEvent.click(within(cpu).getByText("CPU"));
+    expect(within(cpu).getByText("입력 완료")).toBeInTheDocument();
+    expect(within(cpu).getByText("/cpu")).toBeInTheDocument();
+    expect(within(cpu).queryByLabelText(/Spec/)).not.toBeInTheDocument();
+    await userEvent.click(within(cpu).getByRole("button", { expanded: false }));
     expect(within(cpu).getByLabelText(/Spec/)).toHaveValue("/cpu");
     expect(within(cpu).getByText("기본값")).toBeInTheDocument();
   });

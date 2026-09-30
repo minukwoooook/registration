@@ -76,7 +76,7 @@ test("ADMIN defines a PR System with all four input types and the Draft survives
   const code = unique("PRSYS");
   await page.goto("/dev-shell/?user=adm01&path=/admin/systems");
   const app = page.frameLocator("#app");
-  await app.getByRole("button", { name: "System 추가" }).click();
+  await app.getByRole("button", { name: "+ System" }).click();
   const d = app.getByRole("dialog");
   await d.getByLabel("System Code").fill(code);
   await d.getByLabel("이름").fill("PR System");

@@ -41,10 +41,28 @@ describe("RevisionHeaders", () => {
   it("shows each Revision with its MTO and ERP milestones", () => {
     show();
     const evt1 = screen.getByText("EVT1").closest("[data-revision]")!;
-    expect(within(evt1 as HTMLElement).getByText("MTO 2026-07-22")).toBeInTheDocument();
-    expect(within(evt1 as HTMLElement).getByText("ML1 04-01")).toBeInTheDocument();
+    expect(
+      within(evt1 as HTMLElement).getByText("MTO 26-07-22 · ML1 04-01 · ML2 05-15"),
+    ).toBeInTheDocument();
     const proto = screen.getByText("PROTO").closest("[data-revision]")!;
     expect(within(proto as HTMLElement).getByText("MTO 미정")).toBeInTheDocument();
+  });
+
+  it("is the header row of the System × Revision table", () => {
+    renderAt(
+      <RevisionHeaders
+        projectId={1}
+        projectCode="PRJ1"
+        source="ERP"
+        revisions={REVS}
+        onChanged={vi.fn()}
+        rows={[{ systemId: 3, name: "DVFS", cells: {} }]}
+        renderCell={(row, rev) => `${row.name}@${rev.name}`}
+      />,
+    );
+    const headers = screen.getAllByRole("columnheader").map((h) => h.textContent);
+    expect(headers[0]).toBe("System");
+    expect(screen.getByRole("cell", { name: "DVFS@PROTO" })).toBeInTheDocument();
   });
 
   it("adds a Revision from the ERP candidates first", async () => {

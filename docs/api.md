@@ -55,7 +55,7 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 |---|---|
 | `GET /overview?view=project\|system&team=mine\|all&status=ongoing\|all&system=&q=` | S1 등록 현황 |
 | `GET /projects/{id}/hub` | S3 허브 |
-| `GET /projects/{id}/system-candidates?revisionId=` | S4 System 선택 |
+| `GET /projects/{id}/system-candidates?revisionId=` | S4 System 선택: 발행된 System(사용 중이거나 이미 등록됨)마다 Code, 이름, 설명, Scope, 담당자 이름, 이 Project(PR은 그 Revision)의 등록 ID·상태, 내가 담당 여부 |
 | `POST /registration-plans` | S4 등록 계획(누락된 선행 System을 순서대로) |
 | `GET /registrations/{id}/form` | S5 입력 |
 | `GET /systems/{id}/new-form?projectId=&revisionId=` | S4 입력 단계(Registration 생성 전 폼과 기본값 미리보기) |

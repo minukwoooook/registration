@@ -1,5 +1,4 @@
-import { DeleteOutlined } from "@ant-design/icons";
-import { Alert, Button, Card, Collapse, Input, Space, Typography } from "antd";
+import { Alert, Button, Card, Input, Space, Typography } from "antd";
 import { useEffect, useMemo, useState } from "react";
 import type { ErrorField } from "../../api/client";
 import type {
@@ -10,6 +9,7 @@ import type {
   SubcatType,
   ValuesPatch,
 } from "../../api/types";
+import { C } from "../../app/theme";
 import { InputRenderer } from "../../components/InputRenderer";
 
 type Props = {
@@ -128,120 +128,191 @@ export function InputForm({
     });
 
   return (
-    <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
+    <Space orientation="vertical" size={12} style={{ width: "100%" }}>
       {form.sections.map((s) =>
         s.subcatType == null ? (
-          <Card key={s.sectionKey} size="small" title={s.name}>
-            <Space orientation="vertical" style={{ width: "100%" }}>
-              {s.inputs.map((i) => field(i, null))}
-            </Space>
+          <Card key={s.sectionKey} size="small" styles={{ body: { padding: "16px 20px" } }}>
+            <div style={GRID}>{s.inputs.map((i) => field(i, null))}</div>
           </Card>
         ) : (
           <ItemSection
             key={s.sectionKey}
             section={s}
             items={itemsOf(s)}
-            userDefined={subcatTypes.find((t) => t.typeCode === s.subcatType)?.userDefined ?? false}
+            subcat={subcatTypes.find((t) => t.typeCode === s.subcatType)}
             missingIn={(item) =>
               s.inputs.filter((i) => i.required && valueOf(i.inputKey, item).length === 0).length
             }
+            summaryOf={(item) => s.inputs.flatMap((i) => valueOf(i.inputKey, item)).join(" · ")}
             field={field}
             onAdd={(name) => addItem(s, name)}
             onRemove={(name) => removeItem(s, name)}
           />
         ),
       )}
-      <Button type="primary" disabled={!dirty && !saveUnchanged} loading={saving} onClick={save}>
-        {saveLabel}
-      </Button>
+      <div style={{ display: "flex", justifyContent: "flex-end" }}>
+        <Button type="primary" disabled={!dirty && !saveUnchanged} loading={saving} onClick={save}>
+          {saveLabel}
+        </Button>
+      </div>
     </Space>
   );
 }
 
+const GRID: React.CSSProperties = {
+  display: "grid",
+  gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+  gap: 16,
+};
+
+const pill = (missing: number): React.CSSProperties => ({
+  display: "inline-flex",
+  alignItems: "center",
+  height: 22,
+  padding: "0 8px",
+  borderRadius: 11,
+  fontSize: 12,
+  fontWeight: 500,
+  whiteSpace: "nowrap",
+  ...(missing
+    ? { background: C.incBg, color: C.incText, border: `1px solid ${C.incLine}` }
+    : { background: C.primary, color: "#fff" }),
+});
+
 function ItemSection({
   section,
   items,
-  userDefined,
+  subcat,
   missingIn,
+  summaryOf,
   field,
   onAdd,
   onRemove,
 }: {
   section: FormSection;
   items: string[];
-  userDefined: boolean;
+  subcat?: SubcatType;
   missingIn: (item: string) => number;
+  summaryOf: (item: string) => string;
   field: (inp: FormInput, item: string | null) => React.ReactNode;
   onAdd: (name: string) => void;
   onRemove: (name: string) => void;
 }) {
   const [name, setName] = useState("");
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const toggle = (item: string) =>
+    setOpen((s) => {
+      const next = new Set(s);
+      if (next.has(item)) next.delete(item);
+      else next.add(item);
+      return next;
+    });
   const short = section.minItems - items.length;
   return (
-    <Card size="small" title={`${section.name} · ${section.subcatType}`}>
-      <Space orientation="vertical" style={{ width: "100%" }}>
+    <Card size="small" styles={{ body: { padding: "16px 20px" } }}>
+      <Space orientation="vertical" size={10} style={{ width: "100%" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <Typography.Title level={2} style={{ margin: 0, fontSize: 15 }}>
+            {section.name}
+          </Typography.Title>
+          <Typography.Text type="secondary">
+            {`${subcat?.typeName ?? section.subcatType} · 최소 ${section.minItems}개 · Item ${items.length}개`}
+          </Typography.Text>
+          <span style={{ flexGrow: 1 }} />
+          {subcat?.userDefined && (
+            <Space.Compact>
+              <Input
+                size="small"
+                aria-label={`${section.name} Item 이름`}
+                placeholder="Item 이름"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+              <Button
+                size="small"
+                onClick={() => {
+                  onAdd(name.trim());
+                  setName("");
+                }}
+              >
+                Item 추가
+              </Button>
+            </Space.Compact>
+          )}
+        </div>
         {short > 0 && (
           <Alert type="warning" showIcon message={`Item이 ${section.minItems}개 이상 필요합니다`} />
         )}
         {items.map((item) => {
           const missing = missingIn(item);
+          const expanded = open.has(item);
           return (
-            <div key={item} data-item>
-              <Collapse
-                size="small"
-                items={[
-                  {
-                    key: item,
-                    label: (
-                      <Space>
-                        <Typography.Text strong>{item}</Typography.Text>
-                        <Typography.Text type={missing ? "warning" : "secondary"}>
-                          {missing ? `입력 필요 ${missing}` : "완료"}
-                        </Typography.Text>
-                      </Space>
-                    ),
-                    extra: (
-                      <Button
-                        size="small"
-                        type="text"
-                        danger
-                        icon={<DeleteOutlined />}
-                        aria-label={`${item} 삭제`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onRemove(item);
-                        }}
-                      />
-                    ),
-                    children: (
-                      <Space orientation="vertical" style={{ width: "100%" }}>
-                        {section.inputs.map((i) => field(i, item))}
-                      </Space>
-                    ),
-                  },
-                ]}
-              />
+            <div
+              key={item}
+              data-item
+              style={{
+                border: `1px solid ${expanded ? C.primary : C.line}`,
+                borderRadius: 6,
+                padding: expanded ? "12px 14px" : "10px 14px",
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <button
+                  type="button"
+                  aria-expanded={expanded}
+                  onClick={() => toggle(item)}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 10,
+                    flexGrow: 1,
+                    minWidth: 0,
+                    padding: 0,
+                    border: "none",
+                    background: "none",
+                    font: "inherit",
+                    color: "inherit",
+                    textAlign: "left",
+                    cursor: "pointer",
+                  }}
+                >
+                  <span aria-hidden>{expanded ? "▼" : "▶"}</span>
+                  <b>{item}</b>
+                  <span style={pill(missing)}>
+                    {missing ? `입력 필요 ${missing}` : "입력 완료"}
+                  </span>
+                  {!expanded && (
+                    <span
+                      style={{
+                        color: C.muted,
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {summaryOf(item)}
+                    </span>
+                  )}
+                </button>
+                <Button
+                  type="text"
+                  size="small"
+                  style={{ color: C.primary }}
+                  aria-label={`${item} 삭제`}
+                  onClick={() => onRemove(item)}
+                >
+                  삭제
+                </Button>
+              </div>
+              {expanded && (
+                <div style={{ ...GRID, marginTop: 12 }}>
+                  {section.inputs.map((i) => field(i, item))}
+                </div>
+              )}
             </div>
           );
         })}
-        {userDefined ? (
-          <Space.Compact style={{ width: "100%" }}>
-            <Input
-              aria-label={`${section.name} Item 이름`}
-              placeholder="Item 이름"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-            <Button
-              onClick={() => {
-                onAdd(name.trim());
-                setName("");
-              }}
-            >
-              Item 추가
-            </Button>
-          </Space.Compact>
-        ) : (
+        {!subcat?.userDefined && (
           <Typography.Text type="secondary">
             목록에서 고르는 기능은 다음 단계(P5)에서 제공합니다
           </Typography.Text>

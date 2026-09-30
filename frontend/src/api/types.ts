@@ -54,4 +54,5 @@ export type SaveResult = S["SaveOut"];
 export type CreateResult = S["CreateOut"];
 export type SystemCandidate = S["SystemCandidate"];
 export type HubCell = S["HubCell"];
+export type HubMatrixRow = S["HubMatrixRow"];
 export type DeleteDryRun = S["DeleteDryRun"];

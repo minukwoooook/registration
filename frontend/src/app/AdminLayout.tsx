@@ -1,4 +1,6 @@
-import { Result, Segmented, Space, Spin } from "antd";
+import { Result, Segmented, Space, Spin, Typography } from "antd";
+import { createContext, useContext, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Outlet, useLocation, useNavigate } from "react-router";
 import { useMe } from "../api/me";
 
@@ -9,12 +11,25 @@ const SCREENS = [
   { value: "/admin/settings", label: "기준 정보" },
 ];
 
-// Route guard for /admin/* plus the switch-button row shared by the ADMIN screens.
-// The server enforces the same rule (403); this only decides what to show.
+// Where a page's actions (search, [+ System]) go: the right end of the title row.
+const ToolbarSlot = createContext<HTMLElement | null>(null);
+
+/** Page actions shown in the ADMIN title row; inline when there is no row (tests, S8). */
+export function AdminToolbar({ children }: { children: ReactNode }) {
+  const slot = useContext(ToolbarSlot);
+  if (slot) return createPortal(children, slot);
+  return <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>{children}</div>;
+}
+
+// Route guard for /admin/* plus the title row shared by the ADMIN screens: "System 관리",
+// the switch buttons and the page's actions (canvas "S7 System 목록"). Inside a System (S8) the
+// page draws its own header. The server enforces the same rule (403); this only decides what to
+// show.
 export function AdminLayout() {
   const me = useMe();
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
 
   if (me.isPending) return <Spin />;
   if (!me.data?.isAdmin) {
@@ -23,11 +38,22 @@ export function AdminLayout() {
     );
   }
 
+  const insideSystem = /^\/admin\/systems\/[^/]+/.test(pathname);
+  if (insideSystem) return <Outlet />;
   const current = SCREENS.find((s) => pathname.startsWith(s.value))?.value;
   return (
-    <Space orientation="vertical" size="middle" style={{ width: "100%" }}>
-      <Segmented options={SCREENS} value={current} onChange={(v) => navigate(v)} />
-      <Outlet />
+    <Space orientation="vertical" size={12} style={{ width: "100%" }}>
+      <div data-admin-header style={{ display: "flex", alignItems: "center", gap: 12 }}>
+        <Typography.Title level={1} style={{ margin: 0, fontSize: 20 }}>
+          System 관리
+        </Typography.Title>
+        <Segmented options={SCREENS} value={current} onChange={(v) => navigate(v)} />
+        <span style={{ flexGrow: 1 }} />
+        <div ref={setSlot} style={{ display: "flex", gap: 8, alignItems: "center" }} />
+      </div>
+      <ToolbarSlot.Provider value={slot}>
+        <Outlet />
+      </ToolbarSlot.Provider>
     </Space>
   );
 }

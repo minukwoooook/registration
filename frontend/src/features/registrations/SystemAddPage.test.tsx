@@ -26,7 +26,9 @@ const CANDIDATES: SystemCandidate[] = [
     systemId: 3,
     code: "BUSCFG",
     name: "Bus Config",
+    description: "Bus 설정",
     scope: "PR",
+    ownerNames: ["김하늘"],
     registrationId: null,
     status: null,
     mine: true,
@@ -35,7 +37,9 @@ const CANDIDATES: SystemCandidate[] = [
     systemId: 4,
     code: "JIRA",
     name: "Jira",
+    description: null,
     scope: "P",
+    ownerNames: [],
     registrationId: 20,
     status: "IN_PROGRESS",
     mine: false,
@@ -91,11 +95,15 @@ function show(path: string) {
 }
 
 describe("SystemAddPage (S4)", () => {
-  it("lists Systems and dims the ones already registered", async () => {
+  it("lists Systems with description and owners, and dims the ones already registered", async () => {
     show("/projects/1/systems/new");
     const jira = (await screen.findByText("Jira")).closest("tr")!;
     expect(within(jira).getByText("지원 중")).toBeInTheDocument();
-    expect(within(jira).getByRole("button", { name: "선택" })).toBeDisabled();
+    expect(within(jira).queryByRole("radio")).not.toBeInTheDocument();
+    const bus = screen.getByText("Bus Config").closest("tr")!;
+    expect(within(bus).getByText("Bus 설정")).toBeInTheDocument();
+    expect(within(bus).getByText("김하늘")).toBeInTheDocument();
+    expect(within(bus).getByRole("radio", { name: "Bus Config 선택" })).toBeInTheDocument();
   });
 
   it("filters by name, Scope and 내가 담당", async () => {
@@ -104,10 +112,12 @@ describe("SystemAddPage (S4)", () => {
     await userEvent.type(screen.getByLabelText("System 이름 검색"), "bus");
     expect(screen.queryByText("Jira")).not.toBeInTheDocument();
     await userEvent.clear(screen.getByLabelText("System 이름 검색"));
-    await userEvent.click(screen.getByTitle("P"));
+    await userEvent.click(screen.getByLabelText("Scope"));
+    await userEvent.click(await screen.findByTitle("P"));
     expect(screen.queryByText("Bus Config")).not.toBeInTheDocument();
-    await userEvent.click(screen.getByTitle("전체 Scope"));
-    await userEvent.click(screen.getByTitle("내가 담당"));
+    await userEvent.click(screen.getByLabelText("Scope"));
+    await userEvent.click(await screen.findByTitle("전체 Scope"));
+    await userEvent.click(screen.getByTitle("내가 담당 1"));
     expect(screen.getByText("Bus Config")).toBeInTheDocument();
     expect(screen.queryByText("Jira")).not.toBeInTheDocument();
   });
@@ -151,13 +161,24 @@ describe("SystemAddPage (S4)", () => {
     expect(await screen.findByText("입력 화면")).toBeInTheDocument();
   });
 
-  it("asks for a Revision before a PR System's input step", async () => {
+  it("plans the pick in the side panel and asks a PR System for its Revision", async () => {
     const router = show("/projects/1/systems/new");
-    const bus = (await screen.findByText("Bus Config")).closest("tr")!;
-    await userEvent.click(within(bus).getByRole("button", { name: "선택" }));
-    expect(await screen.findByText("PR System은 Revision을 고르세요")).toBeInTheDocument();
-    await userEvent.click(screen.getByLabelText("Revision"));
+    await userEvent.click(await screen.findByRole("radio", { name: "Bus Config 선택" }));
+    const plan = screen.getByRole("region", { name: "등록 계획" });
+    expect(within(plan).getByText("Bus Config")).toBeInTheDocument();
+    expect(within(plan).getByText("PR System은 Revision을 고르세요")).toBeInTheDocument();
+    expect(within(plan).getByRole("button", { name: "다음" })).toBeDisabled();
+    await userEvent.click(within(plan).getByLabelText("Revision"));
     await userEvent.click(await screen.findByTitle("EVT2"));
+    await userEvent.click(within(plan).getByRole("button", { name: "다음" }));
     expect(router.state.location.search).toBe("?system=3&revision=6");
+  });
+
+  it("takes the Revision from the hub cell into the plan", async () => {
+    show("/projects/1/systems/new?revision=5");
+    await userEvent.click(await screen.findByRole("radio", { name: "Bus Config 선택" }));
+    const plan = screen.getByRole("region", { name: "등록 계획" });
+    expect(within(plan).getByText(/A칩 \/ EVT1/)).toBeInTheDocument();
+    expect(within(plan).getByRole("button", { name: "다음" })).toBeEnabled();
   });
 });

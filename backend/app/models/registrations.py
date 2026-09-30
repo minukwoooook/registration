@@ -155,7 +155,9 @@ class SystemCandidate(CamelModel):
     system_id: int
     code: str
     name: str
+    description: str | None
     scope: str
+    owner_names: list[str]
     registration_id: int | None
     status: str | None
     mine: bool  # the viewer is a System Owner
