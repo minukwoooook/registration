@@ -1,5 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
+import { Modal } from "antd";
 import { afterAll, afterEach, beforeAll } from "vitest";
 import { server } from "../mocks/server";
 
@@ -28,6 +29,10 @@ globalThis.ResizeObserver ??= class {
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterEach(() => {
   cleanup();
+  // Static Modal.confirm dialogs live outside the rendered tree and close with an animation,
+  // so their DOM would leak into the next test.
+  Modal.destroyAll();
+  document.body.innerHTML = "";
   server.resetHandlers();
 });
 afterAll(() => server.close());

@@ -1,0 +1,173 @@
+"""System Version workflow: Draft → save → publish, display edits, discard (ADR-0008)."""
+
+import oracledb
+
+from app.api.errors import ApiError
+from app.engine import draft_validator
+from app.engine.draft_validator import AttrSpec, DraftContext
+from app.engine.query_executor import QueryPurpose
+from app.engine.version_diff import diff
+from app.models.systems import (
+    Definition,
+    DisplayPatch,
+    PublishOut,
+    Scope,
+    VersionDefinitionOut,
+)
+from app.repositories import admin_queries, codes, lookups, subcat_types, systems
+from app.repositories import versioning as repo
+
+
+def _not_found(what: str) -> ApiError:
+    return ApiError(404, "NOT_FOUND", f"{what}이(가) 없습니다")
+
+
+def build_context(
+    conn: oracledb.Connection,
+    system_id: int,
+    scope: Scope,
+    *,
+    query_override: tuple[int, QueryPurpose, str] | None = None,
+) -> DraftContext:
+    specs: dict[str, dict[str, AttrSpec]] = {}
+    for d in lookups.input_type_attr_defs(conn):
+        specs.setdefault(d.input_type, {})[d.attr_key] = AttrSpec(d.value_kind, d.required, d.multi)
+    queries = {q.id: (q.purpose, q.sql_text) for q in admin_queries.list_all(conn)}
+    if query_override:
+        qid, purpose, sql = query_override
+        queries[qid] = (purpose, sql)
+    fixed_sections, fixed_inputs = repo.fixed_logical(conn, system_id)
+    return DraftContext(
+        scope=scope,
+        subcat_need_revision={t.type_code: t.need_revision for t in subcat_types.list_all(conn)},
+        attr_specs=specs,
+        codes={g: {c for c, _ in rows} for g, rows in codes.in_use_by_group(conn).items()},
+        queries=queries,
+        fixed_sections=fixed_sections,
+        fixed_inputs=fixed_inputs,
+    )
+
+
+def _draft_or_404(conn: oracledb.Connection, system_id: int) -> int:
+    vid = repo.draft_id(conn, system_id)
+    if vid is None:
+        raise _not_found("Draft")
+    return vid
+
+
+def _latest_definition(conn: oracledb.Connection, system_id: int) -> Definition | None:
+    latest = repo.latest_published(conn, system_id)
+    return repo.load_definition(conn, latest.version_id) if latest else None
+
+
+def view_version(conn: oracledb.Connection, version_id: int) -> VersionDefinitionOut:
+    v = repo.get_version(conn, version_id)
+    if v is None:
+        raise _not_found("버전")
+    defn = repo.load_definition(conn, version_id)
+    changes = diff(_latest_definition(conn, v.system_id), defn) if v.state == "DRAFT" else []
+    return VersionDefinitionOut(
+        version_id=v.version_id, system_id=v.system_id, version_no=v.version_no, state=v.state,
+        sections=defn.sections, changes=changes,
+    )
+
+
+def view_draft(conn: oracledb.Connection, system_id: int) -> VersionDefinitionOut:
+    return view_version(conn, _draft_or_404(conn, system_id))
+
+
+def create_draft(conn: oracledb.Connection, system_id: int, user_id: str) -> int:
+    if repo.draft_id(conn, system_id) is not None:
+        raise ApiError(409, "RULE_VIOLATION", "이미 Draft가 있습니다")
+    vid = repo.create_version(conn, system_id, user_id)
+    latest = repo.latest_published(conn, system_id)
+    if latest:
+        subcat_ids = {t.type_code: t.id for t in subcat_types.list_all(conn)}
+        defn = repo.load_definition(conn, latest.version_id)
+        repo.replace_definition(conn, system_id, vid, defn, subcat_ids, user_id)
+    return vid
+
+
+def save_draft(
+    conn: oracledb.Connection, system_id: int, scope: Scope, defn: Definition, user_id: str
+) -> None:
+    vid = _draft_or_404(conn, system_id)
+    draft_validator.check_draft(defn, build_context(conn, system_id, scope))
+    subcat_ids = {t.type_code: t.id for t in subcat_types.list_all(conn)}
+    repo.replace_definition(conn, system_id, vid, defn, subcat_ids, user_id)
+    repo.touch(conn, vid, user_id)
+
+
+def discard_draft(conn: oracledb.Connection, system_id: int) -> None:
+    repo.delete_version(conn, _draft_or_404(conn, system_id))
+    repo.delete_orphans(conn, system_id)
+
+
+def publish(
+    conn: oracledb.Connection, system_id: int, scope: Scope, note: str | None, user_id: str
+) -> PublishOut:
+    vid = _draft_or_404(conn, system_id)
+    defn = repo.load_definition(conn, vid)
+    draft_validator.check_draft(defn, build_context(conn, system_id, scope), publishing=True)
+    changes = diff(_latest_definition(conn, system_id), defn)
+    version_no = repo.publish(conn, vid, system_id, note, user_id)
+    return PublishOut(version_id=vid, version_no=version_no, changes=changes)
+
+
+def patch_display(
+    conn: oracledb.Connection, version_id: int, patch: DisplayPatch, user_id: str
+) -> None:
+    """Label/description/order on the latest published version, mirrored into the Draft."""
+    v = repo.get_version(conn, version_id)
+    if v is None:
+        raise _not_found("버전")
+    latest = repo.latest_published(conn, v.system_id)
+    if latest is None or latest.version_id != version_id:
+        raise ApiError(409, "RULE_VIOLATION", "최신 발행 버전만 바로 고칠 수 있습니다")
+    defn = repo.load_definition(conn, version_id)
+    section_keys = {s.section_key for s in defn.sections}
+    input_keys = {i.input_key for s in defn.sections for i in s.inputs}
+    unknown = [
+        ("sections", s.section_key) for s in patch.sections if s.section_key not in section_keys
+    ]
+    unknown += [("inputs", i.input_key) for i in patch.inputs if i.input_key not in input_keys]
+    if unknown:
+        raise ApiError(
+            400, "VALIDATION_FAILED", "없는 Key입니다",
+            [{"field": f, "reason": "UNKNOWN_KEY", "detail": k} for f, k in unknown],
+        )
+    targets = [version_id]
+    draft = repo.draft_id(conn, v.system_id)
+    if draft is not None:
+        targets.append(draft)
+    repo.patch_display(conn, targets, patch, user_id)
+
+
+def check_scope_change(conn: oracledb.Connection, system_id: int, new_scope: Scope) -> None:
+    """The latest published version and the Draft must both fit the new Scope (409)."""
+    ctx = build_context(conn, system_id, new_scope)
+    fields = []
+    for vid in (getattr(repo.latest_published(conn, system_id), "version_id", None),
+                repo.draft_id(conn, system_id)):
+        if vid is not None:
+            fields += draft_validator.rule_violations(repo.load_definition(conn, vid), ctx)
+    if fields:
+        message = "바꾼 Scope에서 규칙을 어기는 정의가 있습니다"
+        raise ApiError(409, "RULE_VIOLATION", message, fields)
+
+
+def check_query_edit(
+    conn: oracledb.Connection, query_id: int, purpose: QueryPurpose, sql: str
+) -> None:
+    """A shared ADMIN Query must still fit every Draft/published version that uses it (422)."""
+    fields = []
+    uses = {(u.version_id, u.system_id) for u in repo.query_uses(conn, query_id)
+            if u.state != "RETIRED"}
+    for version_id, system_id in sorted(uses):
+        system = systems.get(conn, system_id)
+        ctx = build_context(conn, system_id, system.scope, query_override=(query_id, purpose, sql))
+        for f in draft_validator.query_violations(repo.load_definition(conn, version_id), ctx):
+            if f not in fields:
+                fields.append(f)
+    if fields:
+        raise ApiError(422, "QUERY_REJECTED", "쿼리 규약을 위반했습니다", fields)

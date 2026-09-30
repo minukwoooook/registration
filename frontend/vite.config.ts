@@ -14,9 +14,9 @@ export default defineConfig({
   build: {
     rollupOptions: {
       input: {
-        app: resolve(__dirname, "index.html"),
+        app: resolve(import.meta.dirname, "index.html"),
         // Local-only stand-in for the portal (not deployed in the company environment).
-        devShell: resolve(__dirname, "dev-shell/index.html"),
+        devShell: resolve(import.meta.dirname, "dev-shell/index.html"),
       },
     },
   },

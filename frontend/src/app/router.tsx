@@ -1,6 +1,8 @@
 import { Empty } from "antd";
 import { createBrowserRouter, Navigate } from "react-router";
 import { SettingsPage } from "../features/settings/SettingsPage";
+import { SystemEditPage } from "../features/systems/SystemEditPage";
+import { SystemListPage } from "../features/systems/SystemListPage";
 import { AdminLayout } from "./AdminLayout";
 import { AppLayout } from "./AppLayout";
 
@@ -19,7 +21,8 @@ export const router = createBrowserRouter([
         path: "/admin",
         element: <AdminLayout />,
         children: [
-          { path: "systems", element: soon("System 목록") },
+          { path: "systems", element: <SystemListPage /> },
+          { path: "systems/:sid", element: <SystemEditPage /> },
           { path: "graph", element: soon("의존 그래프") },
           { path: "defaults", element: soon("기본 구성") },
           { path: "settings", element: <SettingsPage /> },

@@ -1,0 +1,78 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { describe, expect, it } from "vitest";
+import { server } from "../../mocks/server";
+import { API, newQueryClient } from "../../test/render";
+import { SystemEditPage } from "./SystemEditPage";
+
+const SYS = {
+  id: 1,
+  systemCode: "BUSCFG",
+  systemName: "Bus Config",
+  description: null,
+  scope: "PR",
+  use: true,
+  owners: [],
+  latestVersionId: null,
+  latestVersionNo: null,
+  draftVersionId: 3,
+  updatedBy: "adm01",
+  updatedAt: "2026-09-29T00:00:00",
+};
+
+function setup(path: string) {
+  server.use(
+    http.get(`${API}/admin/systems/1`, () => HttpResponse.json(SYS)),
+    http.get(`${API}/admin/systems/1/versions`, () => HttpResponse.json([])),
+  );
+  const router = createMemoryRouter(
+    [
+      { path: "/admin/systems/:sid", element: <SystemEditPage /> },
+      { path: "/admin/systems", element: <p>목록 화면</p> },
+    ],
+    { initialEntries: [path] },
+  );
+  render(
+    <QueryClientProvider client={newQueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  return router;
+}
+
+describe("SystemEditPage (S8)", () => {
+  it("shows the system header and the tabs, starting on basic info", async () => {
+    setup("/admin/systems/1");
+    expect(await screen.findByText("Bus Config")).toBeInTheDocument();
+    expect(screen.getByText("BUSCFG · PR")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "기본 정보", selected: true })).toBeInTheDocument();
+    for (const name of [
+      "입력 정의",
+      "선후행 · 연결",
+      "기본 적용 · 알람",
+      "상태 체크",
+      "버전 · 일괄 적용",
+      "PIVOT SQL",
+    ]) {
+      expect(screen.getByRole("tab", { name })).toBeInTheDocument();
+    }
+  });
+
+  it("keeps the tab in the URL", async () => {
+    const router = setup("/admin/systems/1?tab=versions");
+    expect(
+      await screen.findByRole("tab", { name: "버전 · 일괄 적용", selected: true }),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("tab", { name: "기본 정보" }));
+    expect(router.state.location.search).toBe("?tab=basic");
+  });
+
+  it("goes back to the list", async () => {
+    setup("/admin/systems/1");
+    await userEvent.click(await screen.findByText("← System 목록"));
+    expect(await screen.findByText("목록 화면")).toBeInTheDocument();
+  });
+});

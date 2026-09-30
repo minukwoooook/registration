@@ -16,6 +16,46 @@ def make_settings() -> Settings:
     )
 
 
+def create_query(api, purpose: str, sql: str) -> int:
+    r = api.post("/api/v1/admin/queries", json={"purpose": purpose, "sqlText": sql}, headers=ADMIN)
+    assert r.status_code == 201, r.json()
+    return r.json()["id"]
+
+
+def create_subcat(api, code: str, *, need_revision: bool, listed: bool = True) -> None:
+    body = {"typeCode": code, "typeName": code, "needRevision": need_revision}
+    if listed:
+        body["listQueryId"] = create_query(api, "SUBCAT_LIST", "SELECT 'CPU' VALUE FROM DUAL")
+    r = api.post("/api/v1/admin/subcat-types", json=body, headers=ADMIN)
+    assert r.status_code == 201, r.json()
+
+
+def create_system(api, code: str = "SYS1", scope: str = "PR") -> dict:
+    r = api.post(
+        "/api/v1/admin/systems",
+        json={"systemCode": code, "systemName": f"{code} name", "scope": scope},
+        headers=ADMIN,
+    )
+    assert r.status_code == 201, r.json()
+    return r.json()
+
+
+def put_draft(api, system_id: int, *sections):
+    return api.put(
+        f"/api/v1/admin/systems/{system_id}/draft", json={"sections": list(sections)},
+        headers=ADMIN,
+    )
+
+
+def text_input(key: str, **kw) -> dict:
+    return {"inputKey": key, "type": "TEXT", "label": key, **kw}
+
+
+def section(key: str, *inputs, subcat: str | None = None, name: str | None = None) -> dict:
+    return {"sectionKey": key, "name": name or key, "subcatType": subcat,
+            "minItems": 0 if subcat is None else 1, "inputs": list(inputs)}
+
+
 def add_user(conn, user_id: str, team_code: str, *, admin_team: bool = False) -> None:
     with conn.cursor() as cur:
         cur.execute(

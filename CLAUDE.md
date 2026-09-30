@@ -62,7 +62,7 @@ All implementation is test-driven. For each behavior:
 
 Never write production code ahead of its test. Fixing a bug starts with a test that reproduces it. Pick the test layer from the testing strategy in `docs/implementation-plan.md`: `backend/tests/unit` for pure logic, `backend/tests/db` for repositories, services, and APIs, Vitest for the frontend, and `e2e/` for stage scenarios.
 
-**Code files are edited only with Edit or Write.** Never create or change `.py/.ts/.tsx/.js/.jsx` files through Bash (`cat >`, `sed -i`, `tee`, heredocs, scripts). The `scripts/tdd-guard.sh` PreToolUse hook (`.claude/settings.json`) only sees Edit and Write. It blocks a production code file until a matching test exists:
+**Code files are edited only with Edit or Write.** Never create or change `.py/.ts/.tsx/.js/.jsx` files through Bash (`cat >`, `sed -i`, `tee`, heredocs, scripts). The only exception is the formatters, which change layout but not behavior: `npx prettier --write` and `uv run ruff format`. The `scripts/tdd-guard.sh` PreToolUse hook (`.claude/settings.json`) only sees Edit and Write. It blocks a production code file until a matching test exists:
 
 - `backend/app/**/x.py` needs `backend/tests/**/test_x*.py`, or a test that imports the module.
 - `frontend/src/**/Foo.tsx` needs `Foo.test.tsx` or `Foo.spec.tsx`.

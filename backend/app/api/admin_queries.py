@@ -7,17 +7,35 @@ from app.api.errors import ApiError
 from app.auth.adapter import CurrentUser, current_user
 from app.db import get_conn
 from app.engine import query_executor
-from app.models.admin import AdminQueryOut, QueryIn, QueryPatch, QueryTestIn, QueryTestOut
+from app.models.admin import (
+    AdminQueryOut,
+    QueryIn,
+    QueryPatch,
+    QueryRef,
+    QueryTestIn,
+    QueryTestOut,
+)
 from app.repositories import admin_queries as repo
+from app.repositories import versioning
+from app.services import versioning as versioning_service
 
 router = APIRouter(prefix="/queries")
+
+
+def _input_refs(conn: oracledb.Connection, query_id: int) -> list[QueryRef]:
+    refs = []
+    for u in versioning.query_uses(conn, query_id):
+        version = "Draft" if u.state == "DRAFT" else f"v{u.version_no}"
+        refs.append(QueryRef(kind="INPUT", id=u.version_id,
+                             name=f"{u.system_code} {version} · {u.input_key}"))
+    return refs
 
 
 def _get_or_404(conn: oracledb.Connection, query_id: int) -> AdminQueryOut:
     q = repo.get(conn, query_id)
     if q is None:
         raise ApiError(404, "NOT_FOUND", "쿼리가 없습니다")
-    q.references = repo.references(conn, query_id)
+    q.references = repo.references(conn, query_id) + _input_refs(conn, query_id)
     return q
 
 
@@ -62,6 +80,8 @@ def update_query(
 ):
     q = _get_or_404(conn, query_id)
     query_executor.validate(body.sql_text, q.purpose)
+    # Shared by every version that uses it: it must still fit each of them (ADR-0008).
+    versioning_service.check_query_edit(conn, query_id, q.purpose, body.sql_text)
     repo.update_sql(conn, query_id, body.sql_text, user.user_id)
     return _get_or_404(conn, query_id)
 

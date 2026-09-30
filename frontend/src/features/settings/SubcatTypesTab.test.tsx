@@ -61,7 +61,8 @@ describe("SubcatTypesTab", () => {
     await userEvent.type(within(dialog).getByLabelText("타입 코드"), "BLOCK");
     await userEvent.type(within(dialog).getByLabelText("이름"), "Block");
     await userEvent.click(within(dialog).getByLabelText("Revision 필요"));
-    await userEvent.type(within(dialog).getByLabelText("SQL"), "SELECT 1 VALUE FROM DUAL");
+    await userEvent.click(within(dialog).getByLabelText("SQL"));
+    await userEvent.paste("SELECT 1 VALUE FROM DUAL");
     await userEvent.click(within(dialog).getByRole("button", { name: "저장" }));
     await waitFor(() => expect(calls).toHaveLength(2));
     expect(calls[0]).toEqual({
@@ -130,7 +131,8 @@ describe("SubcatTypesTab", () => {
     const dialog = await screen.findByRole("dialog");
     await userEvent.type(within(dialog).getByLabelText("타입 코드"), "BLOCK");
     await userEvent.type(within(dialog).getByLabelText("이름"), "Block");
-    await userEvent.type(within(dialog).getByLabelText("SQL"), "DELETE FROM T");
+    await userEvent.click(within(dialog).getByLabelText("SQL"));
+    await userEvent.paste("DELETE FROM T");
     await userEvent.click(within(dialog).getByRole("button", { name: "저장" }));
     expect(
       await within(dialog).findByText("SELECT 또는 WITH 문만 쓸 수 있습니다"),
@@ -165,7 +167,8 @@ describe("SubcatTypesTab", () => {
     const sql = within(dialog).getByLabelText("SQL");
     await waitFor(() => expect(sql).toHaveValue("SELECT 'A' VALUE FROM DUAL"));
     await userEvent.clear(sql);
-    await userEvent.type(sql, "SELECT 'B' VALUE FROM DUAL");
+    await userEvent.click(sql);
+    await userEvent.paste("SELECT 'B' VALUE FROM DUAL");
     await userEvent.click(within(dialog).getByRole("button", { name: "저장" }));
     await waitFor(() => expect(calls).toHaveLength(2));
     expect(calls[0]).toEqual({ path: "query", body: { sqlText: "SELECT 'B' VALUE FROM DUAL" } });

@@ -30,6 +30,12 @@ select.addEventListener("change", () => load(select.value, "/overview"));
 window.addEventListener("message", (e) => {
   if (e.origin === window.location.origin && e.data?.type === "reg:route") {
     route.textContent = e.data.path;
+    // Keep the app's route in our own URL, so reloading the shell returns to the same screen
+    // (what the portal is assumed to do; docs/README.md → 미결 사항).
+    const url = new URL(e.data.path, window.location.origin);
+    url.searchParams.delete("userId");
+    const shell = new URLSearchParams({ user: select.value, path: url.pathname + url.search });
+    history.replaceState(null, "", `?${shell}`);
   }
 });
 

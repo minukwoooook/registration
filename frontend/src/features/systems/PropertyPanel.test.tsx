@@ -1,0 +1,195 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
+import { describe, expect, it, vi } from "vitest";
+import type { InputTypeAttrDef } from "../../api/types";
+import { API } from "../../test/render";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { http, HttpResponse } from "msw";
+import { server } from "../../mocks/server";
+import { PropertyPanel } from "./PropertyPanel";
+import { addInput, fromDefinition, type EInput, type ESection } from "./definitionModel";
+
+const d = (
+  inputType: string,
+  attrKey: string,
+  label: string,
+  valueKind: string,
+  sortOrder: number,
+) =>
+  ({
+    inputType,
+    attrKey,
+    label,
+    valueKind,
+    required: false,
+    multi: false,
+    sortOrder,
+  }) as InputTypeAttrDef;
+
+const DEFS = [
+  d("TEXT", "regex", "정규식", "TEXT", 1),
+  d("DROPDOWN", "option_source", "옵션 출처", "CODE", 1),
+  d("DROPDOWN", "option_query_id", "옵션 쿼리", "QUERY_REF", 2),
+  d("BUTTON", "multi_yn", "다중 선택", "YN", 3),
+];
+const CODES = {
+  OPTION_SOURCE: [
+    { code: "STATIC", name: "정적 목록" },
+    { code: "QUERY", name: "쿼리" },
+  ],
+  INPUT_TYPE: [
+    { code: "TEXT", name: "Text" },
+    { code: "DROPDOWN", name: "Dropdown" },
+    { code: "BUTTON", name: "Button" },
+    { code: "CHECKBOX", name: "Checkbox" },
+  ],
+};
+
+const saved = fromDefinition({
+  sections: [
+    {
+      sectionKey: "common",
+      name: "공통",
+      subcatType: null,
+      minItems: 0,
+      inputs: [
+        { inputKey: "a", type: "TEXT", label: "A", required: false, attrs: [], options: [] },
+      ],
+    },
+  ],
+});
+
+function InputHarness({
+  start,
+  mode = "edit" as const,
+  onChange = vi.fn(),
+}: {
+  start: EInput;
+  mode?: "edit" | "display" | "readonly";
+  onChange?: (i: EInput) => void;
+}) {
+  const [input, setInput] = useState(start);
+  return (
+    <QueryClientProvider client={new QueryClient()}>
+      <PropertyPanel
+        input={input}
+        attrDefs={DEFS}
+        codes={CODES}
+        subcatTypes={[]}
+        querySqlById={{ 88: "SELECT 'x' VALUE, 'x' LABEL FROM DUAL" }}
+        mode={mode}
+        onSectionChange={() => {}}
+        onInputChange={(i) => {
+          setInput(i);
+          onChange(i);
+        }}
+      />
+    </QueryClientProvider>
+  );
+}
+
+describe("PropertyPanel", () => {
+  it("locks key and type of a saved input", () => {
+    render(<InputHarness start={saved[0].inputs[0]} />);
+    expect(screen.getByLabelText("Input Key")).toBeDisabled();
+    expect(screen.getByLabelText("라벨")).toBeEnabled();
+  });
+
+  it("lets a new input change key and type", () => {
+    const s = addInput(saved, saved[0].uid, { inputKey: "b", type: "TEXT", label: "B" });
+    render(<InputHarness start={s[0].inputs[1]} />);
+    expect(screen.getByLabelText("Input Key")).toBeEnabled();
+  });
+
+  it("edits label, required and a text attribute", async () => {
+    const onChange = vi.fn();
+    render(<InputHarness start={saved[0].inputs[0]} onChange={onChange} />);
+    await userEvent.clear(screen.getByLabelText("라벨"));
+    await userEvent.type(screen.getByLabelText("라벨"), "Jira");
+    await userEvent.click(screen.getByRole("switch", { name: "필수" }));
+    await userEvent.type(screen.getByLabelText("정규식"), "^x$");
+    const last = onChange.mock.calls.at(-1)![0] as EInput;
+    expect(last.label).toBe("Jira");
+    expect(last.required).toBe(true);
+    expect(last.attrs).toEqual([{ key: "regex", values: ["^x$"] }]);
+  });
+
+  it("shows the static option editor once the source is STATIC", async () => {
+    const onChange = vi.fn();
+    const s = addInput(saved, saved[0].uid, { inputKey: "dd", type: "DROPDOWN", label: "DD" });
+    render(<InputHarness start={s[0].inputs[1]} onChange={onChange} />);
+    expect(screen.queryByRole("button", { name: "옵션 추가" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByLabelText("옵션 출처"));
+    await userEvent.click(await screen.findByTitle("정적 목록"));
+    await userEvent.click(screen.getByRole("button", { name: "옵션 추가" }));
+    await userEvent.type(screen.getByLabelText("옵션 값"), "A");
+    await userEvent.type(screen.getByLabelText("옵션 이름"), "에이");
+    const last = onChange.mock.calls.at(-1)![0] as EInput;
+    expect(last.attrs).toEqual([{ key: "option_source", values: ["STATIC"] }]);
+    expect(last.options).toEqual([{ value: "A", label: "에이" }]);
+  });
+
+  it("edits the SQL of a query attribute in place", async () => {
+    server.use(http.post(`${API}/admin/queries/test`, () => HttpResponse.json({})));
+    const onChange = vi.fn();
+    const s = addInput(saved, saved[0].uid, { inputKey: "dd", type: "DROPDOWN", label: "DD" });
+    const start = {
+      ...s[0].inputs[1],
+      attrs: [
+        { key: "option_source", values: ["QUERY"] },
+        { key: "option_query_id", values: ["88"] },
+      ],
+    };
+    render(<InputHarness start={start} onChange={onChange} />);
+    const sql = screen.getByLabelText("SQL");
+    expect(sql).toHaveValue("SELECT 'x' VALUE, 'x' LABEL FROM DUAL");
+    await userEvent.clear(sql);
+    await userEvent.click(sql);
+    await userEvent.paste("SELECT 1 VALUE, 1 LABEL FROM DUAL");
+    const last = onChange.mock.calls.at(-1)![0] as EInput;
+    expect(last.querySql).toEqual({ option_query_id: "SELECT 1 VALUE, 1 LABEL FROM DUAL" });
+  });
+
+  it("only allows display fields on a published version", () => {
+    render(<InputHarness start={saved[0].inputs[0]} mode="display" />);
+    expect(screen.getByLabelText("라벨")).toBeEnabled();
+    expect(screen.getByLabelText("설명")).toBeEnabled();
+    expect(screen.getByRole("switch", { name: "필수" })).toBeDisabled();
+    expect(screen.getByLabelText("정규식")).toBeDisabled();
+  });
+
+  it("keeps query SQL read-only on a published version", () => {
+    const start = {
+      ...saved[0].inputs[0],
+      type: "DROPDOWN" as const,
+      attrs: [
+        { key: "option_source", values: ["QUERY"] },
+        { key: "option_query_id", values: ["88"] },
+      ],
+    };
+    render(<InputHarness start={start} mode="display" />);
+    expect(screen.getByLabelText("SQL")).toHaveAttribute("readonly");
+  });
+
+  it("edits a section: key only while new, min items only for sub categories", () => {
+    const section: ESection = { ...saved[0], subcatType: "BLOCK", minItems: 1 };
+    const onSectionChange = vi.fn();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <PropertyPanel
+          section={section}
+          attrDefs={DEFS}
+          codes={CODES}
+          subcatTypes={[]}
+          querySqlById={{}}
+          mode="edit"
+          onSectionChange={onSectionChange}
+          onInputChange={() => {}}
+        />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByLabelText("Section Key")).toBeDisabled();
+    expect(screen.getByLabelText("최소 Item 수")).toBeEnabled();
+  });
+});

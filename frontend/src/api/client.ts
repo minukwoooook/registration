@@ -4,7 +4,7 @@ const BASE = "/api/v1";
 
 export type ErrorField = {
   field?: string;
-  inputKey?: string;
+  inputKey?: string | null;
   item?: string | null;
   reason: string;
   detail?: string | null;

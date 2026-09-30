@@ -20,11 +20,13 @@ type Props = {
   onChange: (sql: string) => void;
   /** Lines to show under the editor, e.g. why saving was rejected. */
   errors?: string[] | null;
+  /** Show and test the SQL without editing it (e.g. a published version). */
+  readOnly?: boolean;
 };
 
 // SQL input + [테스트 실행] for every ADMIN Query (options, lists, defaults, Actions, Health
 // Check). The server validates and runs it; this only shows the outcome.
-export function QueryEditor({ purpose, value, onChange, errors }: Props) {
+export function QueryEditor({ purpose, value, onChange, errors, readOnly }: Props) {
   const test = useMutation({
     mutationFn: () =>
       apiFetch<QueryTestResult>("/admin/queries/test", {
@@ -41,6 +43,7 @@ export function QueryEditor({ purpose, value, onChange, errors }: Props) {
       <Input.TextArea
         aria-label="SQL"
         value={value}
+        readOnly={readOnly}
         onChange={(e) => onChange(e.target.value)}
         autoSize={{ minRows: 4, maxRows: 16 }}
         style={{ fontFamily: "monospace" }}

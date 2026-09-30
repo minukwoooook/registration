@@ -26,6 +26,7 @@
   - Section마다 `MIN_ITEMS`(기본값 1)를 둔다.
 - Input을 정의한다.
   - 공통 속성: Input Key, 라벨, 설명, 필수 여부, 순서
+  - Input Key와 Section Key는 영문 소문자로 시작하는 소문자·숫자·밑줄 30자 이내다(`:in_<key>` 바인드에 그대로 쓰이므로). System 안에서 Input Key는 Section이 달라도 겹칠 수 없다.
   - 타입별 속성(아래 표)
   - 선행 Input 연결(Link 또는 Prefill). **Checkbox는 선행 연결을 받을 수 없다**(Draft 저장·발행 시 검사).
 - Input 타입
@@ -265,6 +266,7 @@
 - **P System의 쿼리는 `:revision`을 쓸 수 없다.** 쿼리를 저장하거나 [테스트 실행]할 때 검사해서 막는다. 아래의 금지 규칙도 같은 방식으로 검사한다.
 - `:in_<key>`는 **단일 값 Input만** 참조할 수 있다. 다중 선택 Button은 참조할 수 없다.
 - Item Section의 Input이 `:in_<key>`를 참조하면, 참조 대상이 같은 Section에 있을 때는 **같은 Item의 값**을, 공통 Section에 있을 때는 공통 값을 쓴다. 다른 Item Section의 Input은 참조할 수 없다.
+- 공통 Section의 Input은 Item Section의 Input을 `:in_<key>`로 참조할 수 없고(어느 Item의 값인지 정할 수 없다), `:item_name`도 쓸 수 없다.
 - `:user_id`는 그 동작을 일으킨 사용자다. Project 생성으로 인한 자동 등록은 생성자, 저장으로 인한 Link 동기화는 저장한 사람이다. **Health Check 쿼리는 사용자 없이 실행되므로 `:user_id`를 쓸 수 없다.**
 - `:in_<key>`에는 **화면의 현재 값(저장 전 값 포함)**을 바인딩한다. 사용자가 입력하고 저장하지 않은 상태에서 버튼 목록 조회, Action을 실행해도 방금 입력한 값이 쓰인다. 값은 바인드 변수로만 들어가고 SQL 문에는 끼워 넣지 않는다.
 - Checkbox Action은 체크할 때 바로 실행해 화면에 결과를 보여주고, **저장할 때 서버가 다시 실행**한다.

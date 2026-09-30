@@ -1,0 +1,56 @@
+// Readable text for version changes and Draft violations (docs/api.md → PUT draft).
+import type { Change } from "../../api/types";
+import type { ErrorField } from "../../api/client";
+import { rejectionMessages } from "../../api/queryRejection";
+
+const CHANGE: Record<string, string> = {
+  SECTION_ADDED: "Section 추가",
+  SECTION_REMOVED: "Section 삭제",
+  MIN_ITEMS_CHANGED: "최소 Item 수 변경",
+  DISPLAY_CHANGED: "표시 정보 변경",
+  INPUT_ADDED: "Input 추가",
+  INPUT_REMOVED: "Input 삭제",
+  REQUIRED_CHANGED: "필수 여부 변경",
+  ATTRS_CHANGED: "속성 변경",
+  OPTIONS_CHANGED: "옵션 변경",
+};
+
+export function changeLabel(c: Change): string {
+  const where = [c.sectionKey, c.inputKey].filter(Boolean).join(" › ");
+  return `${CHANGE[c.kind] ?? c.kind} · ${where}`;
+}
+
+const VIOLATION: Record<string, string> = {
+  KEY_FORMAT: "Key 형식 오류 (영문 소문자로 시작, 소문자·숫자·밑줄 30자 이내)",
+  DUPLICATE_KEY: "Key 중복",
+  UNKNOWN_SUBCAT: "없는 Sub Category 타입",
+  UNKNOWN_ATTR: "이 타입에 없는 속성",
+  DUPLICATE_ATTR: "속성 중복",
+  EMPTY_ATTR: "속성 값이 비어 있음",
+  MULTI_NOT_ALLOWED: "값을 하나만 넣을 수 있는 속성",
+  BAD_VALUE: "속성 값 형식 오류",
+  BAD_REGEX: "정규식 오류",
+  UNKNOWN_QUERY: "없는 쿼리",
+  WRONG_PURPOSE: "용도가 다른 쿼리",
+  MISSING_ATTR: "필요한 속성이 없음",
+  MISSING_OPTIONS: "정적 옵션이 없음",
+  OPTIONS_NOT_ALLOWED: "정적 옵션을 쓸 수 없음",
+  DUPLICATE_OPTION: "옵션 값 중복",
+  SECTION_COUNT: "Section 구성: Sub Category가 없으면 1개, 공통 Section은 0~1개",
+  SUBCAT_NOT_ALLOWED: "P System에서 쓸 수 없는 Sub Category",
+  TYPE_CHANGED: "발행된 Input의 타입은 바꿀 수 없음",
+  SECTION_CHANGED: "발행된 Input의 Section은 바꿀 수 없음",
+  SUBCAT_CHANGED: "발행된 Section의 Sub Category는 바꿀 수 없음",
+  DEFAULT_NOT_ALLOWED: "Action이 있는 Checkbox는 기본값을 둘 수 없음",
+  EMPTY_DEFINITION: "Section이 하나도 없음",
+};
+
+export function violationLabel(f: ErrorField & { sectionKey?: string | null }): string {
+  const where = [f.sectionKey, f.inputKey].filter(Boolean).join(" › ");
+  // Query-context reasons (BIND_NOT_ALLOWED, …) share the executor's wording; unknown reasons
+  // come back from it as "REASON: detail", shown as "REASON (detail)".
+  const text = VIOLATION[f.reason]
+    ? VIOLATION[f.reason] + (f.detail ? ` (${f.detail})` : "")
+    : rejectionMessages([f])[0].replace(/^([A-Z_]+): (.*)$/, "$1 ($2)");
+  return where ? `${where}: ${text}` : text;
+}

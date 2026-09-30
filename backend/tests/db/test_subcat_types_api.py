@@ -98,3 +98,14 @@ def test_delete(api):
     assert api.delete(f"{BASE}/{t['id']}", headers=ADMIN).status_code == 204
     assert api.get(BASE, headers=ADMIN).json() == []
     assert api.delete(f"{BASE}/{t['id']}", headers=ADMIN).status_code == 404
+
+
+def test_type_used_by_a_section_cannot_be_deleted(api):
+    from tests.db.helpers import create_system, put_draft, section
+
+    t = _block(api).json()
+    s = create_system(api)
+    assert put_draft(api, s["id"], section("blk", subcat="BLOCK")).status_code == 200
+    r = api.delete(f"{BASE}/{t['id']}", headers=ADMIN)
+    assert r.status_code == 409
+    assert r.json()["code"] == "RULE_VIOLATION"

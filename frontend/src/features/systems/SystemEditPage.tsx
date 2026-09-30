@@ -1,0 +1,83 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Empty, Space, Spin, Tabs, Typography } from "antd";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { apiFetch } from "../../api/client";
+import type { SystemInfo } from "../../api/types";
+import { BasicTab } from "./BasicTab";
+import { InputsTab } from "./InputsTab";
+import { VersionsTab } from "./VersionsTab";
+
+const later = (stage: string) => <Empty description={`${stage}에서 제공합니다`} />;
+
+// S8 System 편집 (/admin/systems/:sid?tab=). The tab lives in the URL.
+export function SystemEditPage() {
+  const sid = Number(useParams().sid);
+  const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const key = ["admin", "system", sid];
+  const system = useQuery({
+    queryKey: key,
+    queryFn: () => apiFetch<SystemInfo>(`/admin/systems/${sid}`),
+  });
+  const reload = () => {
+    qc.invalidateQueries({ queryKey: key });
+    qc.invalidateQueries({ queryKey: ["admin", "systems"] });
+  };
+
+  if (!system.data) return <Spin />;
+  const s = system.data;
+  const items = [
+    {
+      key: "basic",
+      label: "기본 정보",
+      children: (
+        <BasicTab
+          key={s.updatedAt}
+          system={s}
+          onSaved={reload}
+          onDeleted={() => {
+            qc.invalidateQueries({ queryKey: ["admin", "systems"] });
+            navigate("/admin/systems");
+          }}
+        />
+      ),
+    },
+    {
+      key: "inputs",
+      label: "입력 정의",
+      children: (
+        <InputsTab
+          system={s}
+          onChanged={reload}
+          onPublished={() => {
+            reload();
+            qc.invalidateQueries({ queryKey: ["admin", "versions", sid] });
+            setParams({ tab: "versions" });
+          }}
+        />
+      ),
+    },
+    { key: "deps", label: "선후행 · 연결", children: later("P6") },
+    { key: "defaults", label: "기본 적용 · 알람", children: later("P7") },
+    { key: "health", label: "상태 체크", children: later("P8") },
+    { key: "versions", label: "버전 · 일괄 적용", children: <VersionsTab systemId={sid} /> },
+    { key: "pivot", label: "PIVOT SQL", children: later("P9") },
+  ];
+  const tab = items.some((t) => t.key === params.get("tab")) ? params.get("tab")! : "basic";
+
+  return (
+    <Space orientation="vertical" style={{ width: "100%" }}>
+      <Link to="/admin/systems">← System 목록</Link>
+      <Space align="baseline">
+        <Typography.Title level={4} style={{ margin: 0 }}>
+          {s.systemName}
+        </Typography.Title>
+        <Typography.Text type="secondary">
+          {s.systemCode} · {s.scope}
+        </Typography.Text>
+      </Space>
+      <Tabs activeKey={tab} onChange={(t) => setParams({ tab: t })} items={items} destroyOnHidden />
+    </Space>
+  );
+}

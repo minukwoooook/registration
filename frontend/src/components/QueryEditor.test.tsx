@@ -34,7 +34,8 @@ describe("QueryEditor", () => {
       }),
     );
     renderAt(<Harness />);
-    await userEvent.type(screen.getByLabelText("SQL"), "SELECT 1 VALUE FROM DUAL");
+    await userEvent.click(screen.getByLabelText("SQL"));
+    await userEvent.paste("SELECT 1 VALUE FROM DUAL");
     await userEvent.click(screen.getByRole("button", { name: "테스트 실행" }));
     expect(await screen.findByText("CPU cluster")).toBeInTheDocument();
     expect(screen.getByText("NPU")).toBeInTheDocument();
@@ -73,6 +74,19 @@ describe("QueryEditor", () => {
     await userEvent.click(screen.getByRole("button", { name: "테스트 실행" }));
     expect(await screen.findByText("SELECT 또는 WITH 문만 쓸 수 있습니다")).toBeInTheDocument();
     expect(screen.getByText("허용되지 않는 바인드 변수: :foo")).toBeInTheDocument();
+  });
+
+  it("can be read-only and still be tested", () => {
+    renderAt(
+      <QueryEditor
+        purpose="OPTION"
+        value="SELECT 1 VALUE, 1 LABEL FROM DUAL"
+        onChange={() => {}}
+        readOnly
+      />,
+    );
+    expect(screen.getByLabelText("SQL")).toHaveAttribute("readonly");
+    expect(screen.getByRole("button", { name: "테스트 실행" })).toBeEnabled();
   });
 
   it("cannot test an empty query", () => {

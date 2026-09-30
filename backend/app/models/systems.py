@@ -1,0 +1,155 @@
+"""Models for System definition, versions and Drafts (ADR-0007, ADR-0008)."""
+
+from datetime import datetime
+from enum import StrEnum
+
+from pydantic import Field
+
+from app.models.base import CamelModel
+
+
+class Scope(StrEnum):
+    P = "P"
+    PR = "PR"
+
+
+class InputType(StrEnum):
+    TEXT = "TEXT"
+    DROPDOWN = "DROPDOWN"
+    BUTTON = "BUTTON"
+    CHECKBOX = "CHECKBOX"
+
+
+# --- definition (the body of PUT /draft, and GET /draft, GET /versions/{vid}) ----------------
+
+
+class AttrDef(CamelModel):
+    key: str
+    values: list[str]
+
+
+class OptionDef(CamelModel):
+    value: str = Field(min_length=1, max_length=4000)
+    label: str = Field(min_length=1, max_length=4000)
+
+
+class InputDef(CamelModel):
+    input_key: str
+    type: InputType
+    label: str = Field(min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=4000)
+    required: bool = False
+    attrs: list[AttrDef] = []
+    options: list[OptionDef] = []
+    # Link/Prefill from a predecessor arrives in P6.
+
+
+class SectionDef(CamelModel):
+    section_key: str
+    name: str = Field(min_length=1, max_length=200)
+    subcat_type: str | None = None  # SUBCAT_TYPE.TYPE_CODE; None = common Section
+    min_items: int = Field(default=1, ge=0)
+    inputs: list[InputDef] = []
+
+
+class Definition(CamelModel):
+    sections: list[SectionDef] = []
+
+
+class Change(CamelModel):
+    kind: str
+    section_key: str | None = None
+    input_key: str | None = None
+
+
+class VersionDefinitionOut(Definition):
+    version_id: int
+    system_id: int
+    version_no: int | None
+    state: str
+    changes: list[Change] = []  # Draft only: against the latest published version
+
+
+class PublishIn(CamelModel):
+    note: str | None = Field(default=None, max_length=1000)
+
+
+class PublishOut(CamelModel):
+    version_id: int
+    version_no: int
+    changes: list[Change]
+
+
+class VersionSummary(CamelModel):
+    version_id: int
+    version_no: int | None
+    state: str
+    note: str | None
+    published_by: str | None
+    published_at: datetime | None
+
+
+class DisplaySection(CamelModel):
+    section_key: str
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    sort_order: int | None = None
+
+
+class DisplayInput(CamelModel):
+    input_key: str
+    label: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=4000)
+    sort_order: int | None = None
+
+
+class DisplayPatch(CamelModel):
+    sections: list[DisplaySection] = []
+    inputs: list[DisplayInput] = []
+
+
+# --- System ----------------------------------------------------------------------------------
+
+
+class Owner(CamelModel):
+    user_id: str
+    name: str
+
+
+class SystemIn(CamelModel):
+    system_code: str = Field(min_length=1, max_length=30)
+    system_name: str = Field(min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=4000)
+    scope: Scope
+
+
+class SystemPatch(CamelModel):
+    system_name: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = Field(default=None, max_length=4000)
+    scope: Scope | None = None
+    use: bool | None = None
+
+
+class SystemOut(CamelModel):
+    id: int
+    system_code: str
+    system_name: str
+    description: str | None
+    scope: Scope
+    use: bool
+    owners: list[Owner]
+    latest_version_id: int | None
+    latest_version_no: int | None  # None = never published ("미발행")
+    draft_version_id: int | None
+    updated_by: str | None
+    updated_at: datetime
+
+
+class OwnersPut(CamelModel):
+    user_ids: list[str]
+
+
+class UserOut(CamelModel):
+    user_id: str
+    name: str
+    team_code: str
+    team_name: str

@@ -144,3 +144,36 @@ def test_test_run_reports_oracle_errors(api):
     r = _test(api, "SELECT X VALUE FROM NO_SUCH_TABLE")
     assert r.status_code == 422
     assert r.json()["fields"][0]["reason"] == "SQL_ERROR"
+
+
+# --- references from Inputs (P2) ---------------------------------------------------------------
+
+
+def _dropdown_using(query_id: int) -> dict:
+    return {"inputKey": "dd", "type": "DROPDOWN", "label": "dd",
+            "attrs": [{"key": "option_source", "values": ["QUERY"]},
+                      {"key": "option_query_id", "values": [str(query_id)]}]}
+
+
+def test_query_used_by_an_input_lists_the_system_and_version(api):
+    from tests.db.helpers import create_system, put_draft, section
+
+    q = _create(api, "SELECT 'a' VALUE, 'a' LABEL FROM DUAL", "OPTION")
+    s = create_system(api, "BUSCFG")
+    put_draft(api, s["id"], section("common", _dropdown_using(q["id"])))
+    refs = api.get(f"{BASE}/{q['id']}", headers=ADMIN).json()["references"]
+    assert refs == [{"kind": "INPUT", "id": s["draftVersionId"], "name": "BUSCFG Draft · dd"}]
+    assert api.delete(f"{BASE}/{q['id']}", headers=ADMIN).status_code == 409
+
+
+def test_editing_a_shared_query_is_checked_against_every_version_using_it(api):
+    from tests.db.helpers import create_system, put_draft, section
+
+    q = _create(api, "SELECT 'a' VALUE, 'a' LABEL FROM DUAL", "OPTION")
+    s = create_system(api, "PSYS", scope="P")
+    put_draft(api, s["id"], section("common", _dropdown_using(q["id"])))
+    r = api.patch(f"{BASE}/{q['id']}", headers=ADMIN,
+                  json={"sqlText": "SELECT :revision VALUE, 'a' LABEL FROM DUAL"})
+    assert r.status_code == 422
+    assert r.json()["fields"] == [{"sectionKey": "common", "inputKey": "dd",
+                                   "reason": "BIND_NOT_ALLOWED", "detail": "revision"}]

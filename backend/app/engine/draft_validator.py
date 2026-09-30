@@ -1,0 +1,284 @@
+"""Draft checks for System definitions (docs/api.md → PUT /admin/systems/{id}/draft).
+
+Three tiers, checked in order; the first tier with violations is reported in full:
+  400 VALIDATION_FAILED  format (keys, attributes and their values, option/query pairing)
+  409 RULE_VIOLATION     structure (Section count, P System sub categories, fixed logical values)
+  422 QUERY_REJECTED     query context (:revision in a P System, :in_* targets, :item_name)
+Pure logic: everything it needs from the DB comes in a DraftContext.
+"""
+
+import re
+from dataclasses import dataclass
+
+from app.api.errors import ApiError
+from app.engine import query_executor
+from app.engine.query_executor import QueryPurpose, QueryRejected
+from app.models.systems import Definition, InputDef, InputType, Scope
+
+KEY_FORMAT = re.compile(r"^[a-z][a-z0-9_]{0,29}$")
+
+# Attribute key -> purpose its ADMIN Query must have.
+QUERY_ATTRS = {
+    "option_query_id": QueryPurpose.OPTION,
+    "default_query_id": QueryPurpose.DEFAULT,
+    "action_query_id": QueryPurpose.ACTION,
+}
+
+
+@dataclass(frozen=True)
+class AttrSpec:
+    value_kind: str  # TEXT / NUMBER / YN / CODE / QUERY_REF / INPUT_REF
+    required: bool
+    multi: bool
+
+
+@dataclass(frozen=True)
+class DraftContext:
+    scope: Scope
+    subcat_need_revision: dict[str, bool]  # SUBCAT_TYPE.TYPE_CODE -> NEED_REVISION_YN
+    attr_specs: dict[str, dict[str, AttrSpec]]  # INPUT_TYPE -> ATTR_KEY -> spec
+    codes: dict[str, set[str]]  # CODE_GROUP -> codes (CODE attributes use the upper-cased key)
+    queries: dict[int, tuple[QueryPurpose, str]]  # QUERY_ID -> (purpose, SQL)
+    fixed_sections: dict[str, str | None]  # published SECTION_KEY -> subcat type code
+    fixed_inputs: dict[str, tuple[str, str]]  # published INPUT_KEY -> (type, SECTION_KEY)
+
+
+Field = dict[str, str | None]
+
+
+def _f(section: str | None, inp: str | None, reason: str, detail: str | None = None) -> Field:
+    return {"sectionKey": section, "inputKey": inp, "reason": reason, "detail": detail}
+
+
+def _attrs(inp: InputDef) -> dict[str, list[str]]:
+    return {a.key: a.values for a in inp.attrs}
+
+
+def _first(attrs: dict[str, list[str]], key: str) -> str | None:
+    values = attrs.get(key)
+    return values[0] if values else None
+
+
+def _query_id(value: str | None) -> int | None:
+    return int(value) if value is not None and value.isdigit() else None
+
+
+# --- 400 -------------------------------------------------------------------------------------
+
+
+def _check_attr_values(sk: str, inp: InputDef, ctx: DraftContext) -> list[Field]:
+    out: list[Field] = []
+    specs = ctx.attr_specs.get(inp.type, {})
+    seen: set[str] = set()
+    for a in inp.attrs:
+        spec = specs.get(a.key)
+        if spec is None:
+            out.append(_f(sk, inp.input_key, "UNKNOWN_ATTR", a.key))
+            continue
+        if a.key in seen:
+            out.append(_f(sk, inp.input_key, "DUPLICATE_ATTR", a.key))
+            continue
+        seen.add(a.key)
+        if not a.values:
+            out.append(_f(sk, inp.input_key, "EMPTY_ATTR", a.key))
+            continue
+        if len(a.values) > 1 and not spec.multi:
+            out.append(_f(sk, inp.input_key, "MULTI_NOT_ALLOWED", a.key))
+        for v in a.values:
+            reason = _bad_value(a.key, v, spec, ctx)
+            if reason:
+                out.append(_f(sk, inp.input_key, reason, a.key))
+                break
+    for key, spec in specs.items():
+        if spec.required and key not in seen:
+            out.append(_f(sk, inp.input_key, "MISSING_ATTR", key))
+    return out
+
+
+def _bad_value(key: str, value: str, spec: AttrSpec, ctx: DraftContext) -> str | None:
+    kind = spec.value_kind
+    if kind == "YN" and value not in ("Y", "N"):
+        return "BAD_VALUE"
+    if kind == "NUMBER" and not re.fullmatch(r"-?\d+", value):
+        return "BAD_VALUE"
+    if kind == "CODE" and value not in ctx.codes.get(key.upper(), set()):
+        return "BAD_VALUE"
+    if kind == "QUERY_REF":
+        q = ctx.queries.get(_query_id(value) or -1)
+        if q is None:
+            return "UNKNOWN_QUERY"
+        if key in QUERY_ATTRS and q[0] != QUERY_ATTRS[key]:
+            return "WRONG_PURPOSE"
+    if key == "regex":
+        try:
+            re.compile(value)
+        except re.error:
+            return "BAD_REGEX"
+    return None
+
+
+def _check_pairing(sk: str, inp: InputDef) -> list[Field]:
+    out: list[Field] = []
+    attrs = _attrs(inp)
+    key = inp.input_key
+
+    def need(attr: str) -> None:
+        if not attrs.get(attr):
+            out.append(_f(sk, key, "MISSING_ATTR", attr))
+
+    has_options = inp.type in (InputType.DROPDOWN, InputType.BUTTON)
+    option_source = _first(attrs, "option_source")
+    if inp.options and (not has_options or option_source != "STATIC"):
+        out.append(_f(sk, key, "OPTIONS_NOT_ALLOWED"))
+    if option_source == "QUERY":
+        need("option_query_id")
+    if option_source == "STATIC" and not inp.options:
+        out.append(_f(sk, key, "MISSING_OPTIONS"))
+    values = [o.value for o in inp.options]
+    if len(values) != len(set(values)):
+        out.append(_f(sk, key, "DUPLICATE_OPTION"))
+
+    default_source = _first(attrs, "default_source")
+    if default_source == "STATIC":
+        need("default_value")
+    elif default_source == "QUERY":
+        need("default_query_id")
+    elif ("default_value" in attrs or "default_query_id" in attrs) and default_source != "NONE":
+        out.append(_f(sk, key, "MISSING_ATTR", "default_source"))
+
+    action_type = _first(attrs, "action_type")
+    if action_type == "SQL":
+        need("action_query_id")
+    elif action_type == "PLUGIN":
+        need("action_key")
+    return out
+
+
+def format_violations(defn: Definition, ctx: DraftContext) -> list[Field]:
+    out: list[Field] = []
+    section_keys: set[str] = set()
+    input_keys: set[str] = set()
+    for s in defn.sections:
+        sk = s.section_key
+        if not KEY_FORMAT.match(sk):
+            out.append(_f(sk, None, "KEY_FORMAT"))
+        if sk in section_keys:
+            out.append(_f(sk, None, "DUPLICATE_KEY"))
+        section_keys.add(sk)
+        if s.subcat_type is not None and s.subcat_type not in ctx.subcat_need_revision:
+            out.append(_f(sk, None, "UNKNOWN_SUBCAT", s.subcat_type))
+        for inp in s.inputs:
+            if not KEY_FORMAT.match(inp.input_key):
+                out.append(_f(sk, inp.input_key, "KEY_FORMAT"))
+            if inp.input_key in input_keys:
+                out.append(_f(sk, inp.input_key, "DUPLICATE_KEY"))
+            input_keys.add(inp.input_key)
+            attr_errors = _check_attr_values(sk, inp, ctx)
+            out += attr_errors or _check_pairing(sk, inp)
+    return out
+
+
+# --- 409 -------------------------------------------------------------------------------------
+
+
+def structure_violations(defn: Definition, ctx: DraftContext) -> list[Field]:
+    out: list[Field] = []
+    commons = [s for s in defn.sections if s.subcat_type is None]
+    has_subcat = len(commons) < len(defn.sections)
+    if (not has_subcat and len(defn.sections) > 1) or len(commons) > 1:
+        out.append(_f(None, None, "SECTION_COUNT"))
+    for s in defn.sections:
+        sk = s.section_key
+        if (
+            ctx.scope == Scope.P
+            and s.subcat_type is not None
+            and ctx.subcat_need_revision.get(s.subcat_type)
+        ):
+            out.append(_f(sk, None, "SUBCAT_NOT_ALLOWED", s.subcat_type))
+        if sk in ctx.fixed_sections and ctx.fixed_sections[sk] != s.subcat_type:
+            out.append(_f(sk, None, "SUBCAT_CHANGED"))
+        for inp in s.inputs:
+            fixed = ctx.fixed_inputs.get(inp.input_key)
+            if fixed and fixed[0] != inp.type:
+                out.append(_f(sk, inp.input_key, "TYPE_CHANGED"))
+            if fixed and fixed[1] != sk:
+                out.append(_f(sk, inp.input_key, "SECTION_CHANGED"))
+            attrs = _attrs(inp)
+            has_default = _first(attrs, "default_source") in ("STATIC", "QUERY")
+            if inp.type == InputType.CHECKBOX and attrs.get("action_type") and has_default:
+                out.append(_f(sk, inp.input_key, "DEFAULT_NOT_ALLOWED"))
+    return out
+
+
+# --- 422 -------------------------------------------------------------------------------------
+
+
+def query_violations(defn: Definition, ctx: DraftContext) -> list[Field]:
+    """Checks that need the System around a query: which binds make sense where."""
+    out: list[Field] = []
+    where: dict[str, tuple[str, bool]] = {}  # input key -> (section key, is common section)
+    multi: set[str] = set()
+    for s in defn.sections:
+        for inp in s.inputs:
+            where[inp.input_key] = (s.section_key, s.subcat_type is None)
+            if inp.type == InputType.BUTTON and _first(_attrs(inp), "multi_yn") == "Y":
+                multi.add(inp.input_key)
+
+    for s in defn.sections:
+        sk, is_common = s.section_key, s.subcat_type is None
+        for inp in s.inputs:
+            for attr, values in _attrs(inp).items():
+                if attr not in QUERY_ATTRS:
+                    continue
+                purpose, sql = ctx.queries[int(values[0])]
+                try:
+                    binds = query_executor.validate(sql, purpose)
+                except QueryRejected as e:
+                    out += [_f(sk, inp.input_key, f["reason"], f["detail"]) for f in e.fields]
+                    continue
+                for b in binds:
+                    if _bind_not_allowed(b, sk, is_common, where, multi, ctx):
+                        out.append(_f(sk, inp.input_key, "BIND_NOT_ALLOWED", b))
+    return out
+
+
+def _bind_not_allowed(
+    bind: str,
+    section_key: str,
+    is_common: bool,
+    where: dict[str, tuple[str, bool]],
+    multi: set[str],
+    ctx: DraftContext,
+) -> bool:
+    if bind == "revision":
+        return ctx.scope == Scope.P
+    if bind == "item_name":
+        return is_common
+    if not bind.startswith("in_"):
+        return False
+    target = bind[3:]
+    if target not in where or target in multi:
+        return True
+    target_section, target_common = where[target]
+    return not target_common and (is_common or target_section != section_key)
+
+
+# --- entry points ----------------------------------------------------------------------------
+
+
+def check_draft(defn: Definition, ctx: DraftContext, *, publishing: bool = False) -> None:
+    """Raise the first tier that has violations (400 → 409 → 422)."""
+    if fields := format_violations(defn, ctx):
+        raise ApiError(400, "VALIDATION_FAILED", "입력 정의를 확인하세요", fields)
+    fields = structure_violations(defn, ctx)
+    if publishing and not defn.sections:
+        fields.append(_f(None, None, "EMPTY_DEFINITION"))
+    if fields:
+        raise ApiError(409, "RULE_VIOLATION", "입력 정의 규칙을 어겼습니다", fields)
+    if fields := query_violations(defn, ctx):
+        raise ApiError(422, "QUERY_REJECTED", "쿼리 규약을 위반했습니다", fields)
+
+
+def rule_violations(defn: Definition, ctx: DraftContext) -> list[Field]:
+    """Structure and query problems together, e.g. for a Scope change (reported as 409)."""
+    return structure_violations(defn, ctx) + query_violations(defn, ctx)

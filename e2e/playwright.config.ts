@@ -6,6 +6,8 @@ export default defineConfig({
   testMatch: "*/**/*.spec.ts",
   globalSetup: "./global-setup.ts",
   workers: 1,
+  // Stage scenarios drive long flows inside the dev-shell iframe; 30 s is too tight.
+  timeout: 90_000,
   fullyParallel: false,
   reporter: [["list"]],
   use: {

@@ -1,0 +1,543 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  Card,
+  Col,
+  Form,
+  Input,
+  Modal,
+  Row,
+  Segmented,
+  Select,
+  Space,
+  Spin,
+  Typography,
+} from "antd";
+import { useEffect, useState } from "react";
+import { ApiError, apiFetch, type ErrorField } from "../../api/client";
+import { useLookups } from "../../api/lookups";
+import type {
+  AdminQuery,
+  Change,
+  Definition,
+  InputType,
+  Lookups,
+  PublishResult,
+  SystemInfo,
+  VersionDefinition,
+} from "../../api/types";
+import { useLeaveGuard } from "../../app/useLeaveGuard";
+import { InputRenderer } from "../../components/InputRenderer";
+import { DefinitionTree } from "./DefinitionTree";
+import { DraftBar } from "./DraftBar";
+import { PropertyPanel } from "./PropertyPanel";
+import {
+  QUERY_ATTR_PURPOSE,
+  addInput,
+  addSection,
+  fixedKeysOf,
+  fromDefinition,
+  getAttr,
+  moveInput,
+  moveSection,
+  removeInput,
+  removeSection,
+  setAttr,
+  toDefinition,
+  updateInput,
+  updateSection,
+  type EditorState,
+} from "./definitionModel";
+import { changeLabel, violationLabel } from "./labels";
+
+type Props = {
+  system: SystemInfo;
+  /** After a version is published (the page moves to the versions tab). */
+  onPublished: () => void;
+  /** After a Draft is created or discarded (the page reloads the System). */
+  onChanged: () => void;
+};
+
+const draftKey = (id: number) => ["admin", "draft", id];
+
+// S8 → 입력 정의: Draft editor, or the latest published version read-only (labels editable).
+export function InputsTab({ system, onPublished, onChanged }: Props) {
+  const qc = useQueryClient();
+  const [view, setView] = useState<"draft" | "published">("draft");
+  const [editorDirty, setEditorDirty] = useState(false);
+  const lookups = useLookups();
+  const queries = useQuery({
+    queryKey: ["admin", "queries"],
+    queryFn: () => apiFetch<AdminQuery[]>("/admin/queries"),
+  });
+  const draft = useQuery({
+    queryKey: draftKey(system.id),
+    meta: { silent: true },
+    queryFn: () =>
+      apiFetch<VersionDefinition>(`/admin/systems/${system.id}/draft`).catch((e) => {
+        if (e instanceof ApiError && e.status === 404) return null;
+        throw e;
+      }),
+  });
+  const published = useQuery({
+    queryKey: ["admin", "version", system.latestVersionId],
+    queryFn: () => apiFetch<VersionDefinition>(`/admin/versions/${system.latestVersionId}`),
+    enabled: system.latestVersionId != null,
+  });
+  const startEdit = useMutation({
+    mutationFn: () => apiFetch(`/admin/systems/${system.id}/draft`, { method: "POST" }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: draftKey(system.id) });
+      onChanged();
+    },
+  });
+
+  const waiting =
+    lookups.isPending ||
+    queries.isPending ||
+    draft.isPending ||
+    (system.latestVersionId != null && published.isPending);
+  if (waiting) return <Spin />;
+  if (!lookups.data || !queries.data) return null;
+
+  const querySqlById = Object.fromEntries(queries.data.map((q) => [q.id, q.sqlText]));
+  const both = draft.data && published.data;
+  const shown = (view === "published" && published.data) || draft.data || published.data || null;
+  if (!shown) {
+    return (
+      <DraftBar
+        mode="readonly"
+        versionNo={null}
+        dirty={false}
+        changes={[]}
+        errors={[]}
+        busy={startEdit.isPending}
+        onStartEdit={() => startEdit.mutate()}
+        onSaveDisplay={() => {}}
+        onSave={() => {}}
+        onDiscard={() => {}}
+        onPublish={() => {}}
+      />
+    );
+  }
+  return (
+    <Space orientation="vertical" style={{ width: "100%" }}>
+      {both && (
+        // Labels of the latest published version can be fixed even while a Draft is open
+        // (the server mirrors them into the Draft). Unsaved Draft edits must be saved first.
+        <Segmented
+          value={shown.state === "DRAFT" ? "draft" : "published"}
+          onChange={(v) => setView(v as "draft" | "published")}
+          options={[
+            { value: "draft", label: "Draft", disabled: editorDirty && view !== "draft" },
+            {
+              value: "published",
+              label: `발행 버전 v${published.data!.versionNo}`,
+              disabled: editorDirty && view !== "published",
+            },
+          ]}
+        />
+      )}
+      <Editor
+        key={`${shown.state}-${shown.versionId}`}
+        system={system}
+        version={shown}
+        published={published.data ?? null}
+        lookups={lookups.data}
+        querySqlById={querySqlById}
+        onStartEdit={() => startEdit.mutate()}
+        startingEdit={startEdit.isPending}
+        onPublished={onPublished}
+        onDirtyChange={setEditorDirty}
+        onDisplaySaved={() => qc.invalidateQueries({ queryKey: draftKey(system.id) })}
+        onChanged={() => {
+          qc.invalidateQueries({ queryKey: draftKey(system.id) });
+          onChanged();
+        }}
+      />
+    </Space>
+  );
+}
+
+type EditorProps = {
+  system: SystemInfo;
+  version: VersionDefinition;
+  published: VersionDefinition | null;
+  lookups: Lookups;
+  querySqlById: Record<number, string>;
+  onStartEdit: () => void;
+  startingEdit: boolean;
+  onPublished: () => void;
+  onChanged: () => void;
+  onDirtyChange: (dirty: boolean) => void;
+  onDisplaySaved: () => void;
+};
+
+type Rejection = { errors: string[]; keys: Set<string> };
+
+function toRejection(e: unknown, where?: { sectionKey: string; inputKey: string }): Rejection {
+  if (!(e instanceof ApiError)) return { errors: [String(e)], keys: new Set() };
+  if (e.fields.length === 0) return { errors: [e.message], keys: new Set() };
+  const fields = e.fields.map((f) => ({ ...where, ...f }) as ErrorField & { sectionKey?: string });
+  // Mark the most specific place: the Input if there is one, else the Section.
+  const keys = new Set(
+    fields.map((f) => f.inputKey ?? f.sectionKey).filter((k): k is string => !!k),
+  );
+  return { errors: fields.map(violationLabel), keys };
+}
+
+function Editor(p: EditorProps) {
+  const qc = useQueryClient();
+  const isDraft = p.version.state === "DRAFT";
+  const defs = p.lookups.inputTypeAttrDefs;
+  const fixed = isDraft ? fixedKeysOf(p.published) : undefined;
+  const [state, setState] = useState<EditorState>(() => fromDefinition(p.version, fixed));
+  const [baseline, setBaseline] = useState<Definition>(p.version);
+  const [dirty, setDirty] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [changes, setChanges] = useState<Change[]>(p.version.changes);
+  const [rejection, setRejection] = useState<Rejection>({ errors: [], keys: new Set() });
+  const [addingSection, setAddingSection] = useState(false);
+  const [addingInputTo, setAddingInputTo] = useState<string | null>(null);
+  useLeaveGuard(dirty);
+  const { onDirtyChange } = p;
+  useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
+
+  const edit = (next: EditorState) => {
+    setState(next);
+    setDirty(true);
+  };
+
+  // Save edited ADMIN Queries first (they are shared, not versioned), then the whole Draft.
+  async function saveDraft(): Promise<void> {
+    let s = state;
+    for (const sec of s) {
+      for (const inp of sec.inputs) {
+        for (const [key, sql] of Object.entries(inp.querySql)) {
+          const id = getAttr(inp, key)[0];
+          try {
+            if (id) {
+              await apiFetch(`/admin/queries/${id}`, { method: "PATCH", body: { sqlText: sql } });
+            } else {
+              const q = await apiFetch<AdminQuery>("/admin/queries", {
+                method: "POST",
+                body: { purpose: QUERY_ATTR_PURPOSE[key], sqlText: sql },
+              });
+              s = updateInput(s, inp.uid, (i) => setAttr(i, key, [String(q.id)]));
+            }
+            s = updateInput(s, inp.uid, (i) => {
+              const rest = { ...i.querySql };
+              delete rest[key];
+              return { ...i, querySql: rest };
+            });
+          } catch (e) {
+            setState(s);
+            throw {
+              rejection: toRejection(e, { sectionKey: sec.sectionKey, inputKey: inp.inputKey }),
+            };
+          }
+        }
+      }
+    }
+    setState(s);
+    qc.invalidateQueries({ queryKey: ["admin", "queries"] });
+    try {
+      const saved = await apiFetch<VersionDefinition>(`/admin/systems/${p.system.id}/draft`, {
+        method: "PUT",
+        body: toDefinition(s, defs),
+      });
+      setChanges(saved.changes);
+      setDirty(false);
+      setRejection({ errors: [], keys: new Set() });
+    } catch (e) {
+      throw { rejection: toRejection(e) };
+    }
+  }
+
+  const onFail = (e: unknown) =>
+    setRejection((e as { rejection?: Rejection }).rejection ?? toRejection(e));
+
+  const save = useMutation({ mutationFn: saveDraft, meta: { silent: true }, onError: onFail });
+  const publish = useMutation({
+    meta: { silent: true },
+    mutationFn: async () => {
+      if (dirty) await saveDraft();
+      try {
+        return await apiFetch<PublishResult>(`/admin/systems/${p.system.id}/draft/publish`, {
+          method: "POST",
+          body: {},
+        });
+      } catch (e) {
+        throw { rejection: toRejection(e) };
+      }
+    },
+    onError: onFail,
+    onSuccess: (r) => {
+      setDirty(false);
+      Modal.success({
+        title: `v${r.versionNo}를 발행했습니다`,
+        okText: "확인",
+        content: (
+          <ul>
+            {r.changes.map((c) => (
+              <li key={changeLabel(c)}>{changeLabel(c)}</li>
+            ))}
+          </ul>
+        ),
+        onOk: p.onPublished,
+      });
+    },
+  });
+  const discard = useMutation({
+    mutationFn: () => apiFetch(`/admin/systems/${p.system.id}/draft`, { method: "DELETE" }),
+    onSuccess: () => {
+      setDirty(false);
+      p.onChanged();
+    },
+  });
+  const saveDisplay = useMutation({
+    mutationFn: () => {
+      const current = toDefinition(state, defs);
+      const before = new Map(baseline.sections.map((s) => [s.sectionKey, s]));
+      const beforeInputs = new Map(
+        baseline.sections.flatMap((s) => s.inputs.map((i) => [i.inputKey, i] as const)),
+      );
+      const sections = current.sections
+        .filter((s) => before.get(s.sectionKey)?.name !== s.name)
+        .map((s) => ({ sectionKey: s.sectionKey, name: s.name }));
+      const inputs = current.sections
+        .flatMap((s) => s.inputs)
+        .filter((i) => {
+          const b = beforeInputs.get(i.inputKey);
+          return b?.label !== i.label || (b?.description ?? null) !== (i.description ?? null);
+        })
+        .map((i) => ({ inputKey: i.inputKey, label: i.label, description: i.description ?? null }));
+      return apiFetch(`/admin/versions/${p.version.versionId}/display`, {
+        method: "PATCH",
+        body: { sections, inputs },
+      });
+    },
+    onSuccess: () => {
+      setBaseline(toDefinition(state, defs));
+      setDirty(false);
+      qc.invalidateQueries({ queryKey: ["admin", "version", p.version.versionId] });
+      p.onDisplaySaved(); // the server mirrored the edits into the Draft
+    },
+  });
+
+  const selectedSection = state.find((s) => s.uid === selected);
+  const selectedInput = state.flatMap((s) => s.inputs).find((i) => i.uid === selected);
+  const busy = save.isPending || publish.isPending || discard.isPending || saveDisplay.isPending;
+  return (
+    <Space orientation="vertical" style={{ width: "100%" }} size="middle">
+      <DraftBar
+        mode={isDraft ? "draft" : "readonly"}
+        versionNo={p.version.versionNo ?? null}
+        dirty={dirty}
+        changes={changes}
+        errors={rejection.errors}
+        busy={busy || p.startingEdit}
+        onStartEdit={p.onStartEdit}
+        onSaveDisplay={() => saveDisplay.mutate()}
+        onSave={() => save.mutate()}
+        onDiscard={() => discard.mutate()}
+        onPublish={() => publish.mutate()}
+      />
+      <Row gutter={16}>
+        <Col span={6}>
+          <Card size="small" title="Section / Input">
+            <DefinitionTree
+              state={state}
+              selected={selected}
+              onSelect={setSelected}
+              readOnly={!isDraft}
+              errorKeys={rejection.keys}
+              onAddSection={() => setAddingSection(true)}
+              onAddInput={setAddingInputTo}
+              onMove={(uid, dir) => edit(moveInput(moveSection(state, uid, dir), uid, dir))}
+              onRemove={(uid) => {
+                edit(removeInput(removeSection(state, uid), uid));
+                if (selected === uid) setSelected(null);
+              }}
+            />
+          </Card>
+        </Col>
+        <Col span={10}>
+          <Card size="small" title="PM 화면 미리보기">
+            <Preview state={state} />
+          </Card>
+        </Col>
+        <Col span={8}>
+          <Card size="small" title="속성">
+            <PropertyPanel
+              section={selectedSection}
+              input={selectedInput}
+              attrDefs={defs}
+              codes={p.lookups.codes}
+              subcatTypes={p.lookups.subcatTypes}
+              querySqlById={p.querySqlById}
+              mode={isDraft ? "edit" : "display"}
+              onSectionChange={(patch) =>
+                selectedSection && edit(updateSection(state, selectedSection.uid, patch))
+              }
+              onInputChange={(next) => edit(updateInput(state, next.uid, () => next))}
+            />
+          </Card>
+        </Col>
+      </Row>
+      {addingSection && (
+        <AddSectionDialog
+          lookups={p.lookups}
+          onCancel={() => setAddingSection(false)}
+          onAdd={(s) => {
+            const next = addSection(state, s);
+            edit(next);
+            setSelected(next[next.length - 1].uid);
+            setAddingSection(false);
+          }}
+        />
+      )}
+      {addingInputTo && (
+        <AddInputDialog
+          lookups={p.lookups}
+          onCancel={() => setAddingInputTo(null)}
+          onAdd={(i) => {
+            const next = addInput(state, addingInputTo, i);
+            const inputs = next.find((s) => s.uid === addingInputTo)!.inputs;
+            edit(next);
+            setSelected(inputs[inputs.length - 1].uid);
+            setAddingInputTo(null);
+          }}
+        />
+      )}
+    </Space>
+  );
+}
+
+function Preview({ state }: { state: EditorState }) {
+  if (state.length === 0) {
+    return <Typography.Text type="secondary">Section을 추가하세요</Typography.Text>;
+  }
+  return (
+    <Space orientation="vertical" style={{ width: "100%" }}>
+      {state.map((s) => (
+        <Card
+          key={s.uid}
+          size="small"
+          type="inner"
+          title={s.subcatType ? `${s.name} · Item 예시` : s.name}
+        >
+          <Space orientation="vertical" style={{ width: "100%" }}>
+            {s.inputs.map((i) => (
+              <InputRenderer key={i.uid} input={i} />
+            ))}
+          </Space>
+        </Card>
+      ))}
+    </Space>
+  );
+}
+
+function AddSectionDialog({
+  lookups,
+  onAdd,
+  onCancel,
+}: {
+  lookups: Lookups;
+  onAdd: (s: { sectionKey: string; name: string; subcatType: string | null }) => void;
+  onCancel: () => void;
+}) {
+  const [sectionKey, setKey] = useState("");
+  const [name, setName] = useState("");
+  const [subcat, setSubcat] = useState("");
+  return (
+    <Modal
+      open
+      title="Section 추가"
+      okText="추가"
+      cancelText="취소"
+      okButtonProps={{ disabled: !sectionKey.trim() || !name.trim() }}
+      onOk={() =>
+        onAdd({ sectionKey: sectionKey.trim(), name: name.trim(), subcatType: subcat || null })
+      }
+      onCancel={onCancel}
+    >
+      <Form layout="vertical">
+        <Form.Item
+          label="Section Key"
+          htmlFor="new-sec-key"
+          extra="소문자·숫자·밑줄. 발행 후에는 바꿀 수 없습니다"
+        >
+          <Input id="new-sec-key" value={sectionKey} onChange={(e) => setKey(e.target.value)} />
+        </Form.Item>
+        <Form.Item label="이름" htmlFor="new-sec-name">
+          <Input id="new-sec-name" value={name} onChange={(e) => setName(e.target.value)} />
+        </Form.Item>
+        <Form.Item label="Sub Category" htmlFor="new-sec-subcat">
+          <Select
+            id="new-sec-subcat"
+            value={subcat}
+            onChange={setSubcat}
+            options={[
+              { value: "", label: "공통 Section (Sub Category 없음)", title: "공통 Section" },
+              ...lookups.subcatTypes.map((t) => ({
+                value: t.typeCode,
+                label: t.typeName,
+                title: t.typeName,
+              })),
+            ]}
+          />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+
+function AddInputDialog({
+  lookups,
+  onAdd,
+  onCancel,
+}: {
+  lookups: Lookups;
+  onAdd: (i: { inputKey: string; type: InputType; label: string }) => void;
+  onCancel: () => void;
+}) {
+  const [inputKey, setKey] = useState("");
+  const [type, setType] = useState<InputType>("TEXT");
+  const [label, setLabel] = useState("");
+  return (
+    <Modal
+      open
+      title="Input 추가"
+      okText="추가"
+      cancelText="취소"
+      okButtonProps={{ disabled: !inputKey.trim() || !label.trim() }}
+      onOk={() => onAdd({ inputKey: inputKey.trim(), type, label: label.trim() })}
+      onCancel={onCancel}
+    >
+      <Form layout="vertical">
+        <Form.Item
+          label="Input Key"
+          htmlFor="new-in-key"
+          extra="소문자·숫자·밑줄. 발행 후에는 타입·Section과 함께 고정됩니다"
+        >
+          <Input id="new-in-key" value={inputKey} onChange={(e) => setKey(e.target.value)} />
+        </Form.Item>
+        <Form.Item label="타입" htmlFor="new-in-type">
+          <Select
+            id="new-in-type"
+            value={type}
+            onChange={setType}
+            options={(lookups.codes.INPUT_TYPE ?? []).map((c) => ({
+              value: c.code,
+              label: c.name,
+              title: c.name,
+            }))}
+          />
+        </Form.Item>
+        <Form.Item label="라벨" htmlFor="new-in-label">
+          <Input id="new-in-label" value={label} onChange={(e) => setLabel(e.target.value)} />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}

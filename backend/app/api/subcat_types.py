@@ -8,7 +8,7 @@ from app.auth.adapter import CurrentUser, current_user
 from app.db import get_conn
 from app.engine.query_executor import QueryPurpose
 from app.models.admin import SubcatTypeIn, SubcatTypeOut, SubcatTypePatch
-from app.repositories import admin_queries
+from app.repositories import admin_queries, versioning
 from app.repositories import subcat_types as repo
 
 router = APIRouter(prefix="/subcat-types")
@@ -78,7 +78,8 @@ def update_type(
 
 @router.delete("/{type_id}", status_code=204)
 def delete_type(type_id: int, conn: oracledb.Connection = Depends(get_conn)):
-    # Sections referencing the type arrive in P2; the delete rule is completed there.
+    if versioning.subcat_in_use(conn, type_id):
+        raise ApiError(409, "RULE_VIOLATION", "System Section에서 쓰는 타입은 삭제할 수 없습니다")
     if not repo.delete(conn, type_id):
         raise ApiError(404, "NOT_FOUND", "Sub Category 타입이 없습니다")
     return Response(status_code=204)

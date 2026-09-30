@@ -1,0 +1,99 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
+import { Route, Routes, useLocation } from "react-router";
+import { describe, expect, it } from "vitest";
+import type { SystemInfo } from "../../api/types";
+import { server } from "../../mocks/server";
+import { API, renderAt } from "../../test/render";
+import { SystemListPage } from "./SystemListPage";
+
+const sys = (over: Partial<SystemInfo>): SystemInfo => ({
+  id: 1,
+  systemCode: "BUSCFG",
+  systemName: "Bus Config",
+  description: null,
+  scope: "PR",
+  use: true,
+  owners: [{ userId: "adm01", name: "박서연" }],
+  latestVersionId: 10,
+  latestVersionNo: 2,
+  draftVersionId: null,
+  updatedBy: "adm01",
+  updatedAt: "2026-09-29T10:00:00",
+  ...over,
+});
+
+function Where() {
+  const l = useLocation();
+  return <p>at {l.pathname + l.search}</p>;
+}
+
+const tree = (
+  <Routes>
+    <Route path="/admin/systems" element={<SystemListPage />} />
+    <Route path="/admin/systems/:sid" element={<Where />} />
+  </Routes>
+);
+
+describe("SystemListPage (S7)", () => {
+  it("lists systems with scope, owners and version state", async () => {
+    server.use(
+      http.get(`${API}/admin/systems`, () =>
+        HttpResponse.json([
+          sys({}),
+          sys({
+            id: 2,
+            systemCode: "JIRA",
+            systemName: "Jira",
+            scope: "P",
+            latestVersionId: null,
+            latestVersionNo: null,
+            draftVersionId: 7,
+            use: false,
+            owners: [],
+          }),
+        ]),
+      ),
+    );
+    renderAt(tree, "/admin/systems");
+    const bus = (await screen.findByText("Bus Config")).closest("tr")!;
+    expect(within(bus).getByText("BUSCFG")).toBeInTheDocument();
+    expect(within(bus).getByText("PR")).toBeInTheDocument();
+    expect(within(bus).getByText("박서연")).toBeInTheDocument();
+    expect(within(bus).getByText("v2")).toBeInTheDocument();
+    const jira = screen.getByText("Jira").closest("tr")!;
+    expect(within(jira).getByText("미발행")).toBeInTheDocument();
+    expect(within(jira).getByText("Draft")).toBeInTheDocument();
+    expect(within(jira).getByText("사용 중지")).toBeInTheDocument();
+  });
+
+  it("opens a system from its name", async () => {
+    server.use(http.get(`${API}/admin/systems`, () => HttpResponse.json([sys({})])));
+    renderAt(tree, "/admin/systems");
+    await userEvent.click(await screen.findByText("Bus Config"));
+    expect(await screen.findByText("at /admin/systems/1")).toBeInTheDocument();
+  });
+
+  it("adds a system and goes to its input definition", async () => {
+    let body: unknown;
+    server.use(
+      http.get(`${API}/admin/systems`, () => HttpResponse.json([])),
+      http.post(`${API}/admin/systems`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json(sys({ id: 42 }), { status: 201 });
+      }),
+    );
+    renderAt(tree, "/admin/systems");
+    await userEvent.click(await screen.findByRole("button", { name: "System 추가" }));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.type(within(dialog).getByLabelText("System Code"), "DVFS");
+    await userEvent.type(within(dialog).getByLabelText("이름"), "DVFS");
+    await userEvent.click(within(dialog).getByLabelText("Project · Revision (PR)"));
+    await userEvent.click(within(dialog).getByRole("button", { name: "저장" }));
+    await waitFor(() =>
+      expect(body).toEqual({ systemCode: "DVFS", systemName: "DVFS", scope: "PR" }),
+    );
+    expect(await screen.findByText("at /admin/systems/42?tab=inputs")).toBeInTheDocument();
+  });
+});

@@ -1,0 +1,194 @@
+// Editing state for the S8 input-definition editor, and the rules for building the
+// PUT /admin/systems/{id}/draft body from it. Pure functions; the server validates again.
+import type {
+  Definition,
+  InputDef,
+  InputType,
+  InputTypeAttrDef,
+  QueryPurpose,
+  SectionDef,
+} from "../../api/types";
+
+export type EInput = InputDef & {
+  uid: string;
+  /** Added in this editor session: its key and type can still change. */
+  isNew: boolean;
+  /** Edited SQL of QUERY_REF attributes (attr key → SQL), saved as ADMIN Queries first. */
+  querySql: Record<string, string>;
+};
+export type ESection = Omit<SectionDef, "inputs"> & {
+  uid: string;
+  isNew: boolean;
+  inputs: EInput[];
+};
+export type EditorState = ESection[];
+
+/** Purpose of the ADMIN Query each QUERY_REF attribute points to. */
+export const QUERY_ATTR_PURPOSE: Record<string, QueryPurpose> = {
+  option_query_id: "OPTION",
+  default_query_id: "DEFAULT",
+  action_query_id: "ACTION",
+};
+
+// Attributes that only apply when another attribute has a given value.
+const SHOWN_WHEN: Record<string, [string, string]> = {
+  option_query_id: ["option_source", "QUERY"],
+  default_value: ["default_source", "STATIC"],
+  default_query_id: ["default_source", "QUERY"],
+  action_query_id: ["action_type", "SQL"],
+  action_key: ["action_type", "PLUGIN"],
+};
+
+let counter = 0;
+const uid = () => `u${++counter}`;
+
+export type FixedKeys = { sections: Set<string>; inputs: Set<string> };
+
+/** Keys used by a published version (their key, type and Section can no longer change). */
+export function fixedKeysOf(defn: Definition | null | undefined): FixedKeys {
+  const sections = defn?.sections ?? [];
+  return {
+    sections: new Set(sections.map((s) => s.sectionKey)),
+    inputs: new Set(sections.flatMap((s) => s.inputs.map((i) => i.inputKey))),
+  };
+}
+
+/** `fixed` omitted: everything loaded counts as fixed. */
+export function fromDefinition(defn: Definition, fixed?: FixedKeys): EditorState {
+  const isNewSection = (key: string) => (fixed ? !fixed.sections.has(key) : false);
+  const isNewInput = (key: string) => (fixed ? !fixed.inputs.has(key) : false);
+  return defn.sections.map((s) => ({
+    ...s,
+    uid: uid(),
+    isNew: isNewSection(s.sectionKey),
+    inputs: s.inputs.map((i) => ({
+      ...i,
+      uid: uid(),
+      isNew: isNewInput(i.inputKey),
+      querySql: {},
+    })),
+  }));
+}
+
+export function getAttr(input: InputDef, key: string): string[] {
+  return input.attrs.find((a) => a.key === key)?.values ?? [];
+}
+
+export function setAttr<T extends InputDef>(input: T, key: string, values: string[]): T {
+  const others = input.attrs.filter((a) => a.key !== key);
+  const exists = input.attrs.some((a) => a.key === key);
+  if (values.length === 0) return { ...input, attrs: others };
+  const attrs = exists
+    ? input.attrs.map((a) => (a.key === key ? { key, values } : a))
+    : [...input.attrs, { key, values }];
+  return { ...input, attrs };
+}
+
+export function visibleAttrs(input: InputDef, defs: InputTypeAttrDef[]): InputTypeAttrDef[] {
+  return defs
+    .filter((d) => d.inputType === input.type)
+    .filter((d) => {
+      const rule = SHOWN_WHEN[d.attrKey];
+      return !rule || getAttr(input, rule[0])[0] === rule[1];
+    })
+    .sort((a, b) => a.sortOrder - b.sortOrder);
+}
+
+export function hasStaticOptions(input: InputDef): boolean {
+  return (
+    (input.type === "DROPDOWN" || input.type === "BUTTON") &&
+    getAttr(input, "option_source")[0] === "STATIC"
+  );
+}
+
+export function toDefinition(state: EditorState, defs: InputTypeAttrDef[]): Definition {
+  return {
+    sections: state.map((s) => ({
+      sectionKey: s.sectionKey,
+      name: s.name,
+      subcatType: s.subcatType,
+      minItems: s.minItems,
+      inputs: s.inputs.map((i) => {
+        const shown = new Set(visibleAttrs(i, defs).map((d) => d.attrKey));
+        return {
+          inputKey: i.inputKey,
+          type: i.type,
+          label: i.label,
+          description: i.description,
+          required: i.required,
+          attrs: i.attrs.filter((a) => shown.has(a.key) && a.values.length > 0),
+          options: hasStaticOptions(i) ? i.options : [],
+        };
+      }),
+    })),
+  };
+}
+
+export function addSection(
+  state: EditorState,
+  s: { sectionKey: string; name: string; subcatType: string | null },
+): EditorState {
+  const minItems = s.subcatType ? 1 : 0;
+  return [...state, { ...s, minItems, uid: uid(), isNew: true, inputs: [] }];
+}
+
+export function addInput(
+  state: EditorState,
+  sectionUid: string,
+  i: { inputKey: string; type: InputType; label: string },
+): EditorState {
+  const input: EInput = {
+    ...i,
+    required: false,
+    attrs: [],
+    options: [],
+    uid: uid(),
+    isNew: true,
+    querySql: {},
+  };
+  return state.map((s) => (s.uid === sectionUid ? { ...s, inputs: [...s.inputs, input] } : s));
+}
+
+export function removeSection(state: EditorState, sectionUid: string): EditorState {
+  return state.filter((s) => s.uid !== sectionUid);
+}
+
+export function removeInput(state: EditorState, inputUid: string): EditorState {
+  return state.map((s) => ({ ...s, inputs: s.inputs.filter((i) => i.uid !== inputUid) }));
+}
+
+function move<T extends { uid: string }>(items: T[], id: string, dir: -1 | 1): T[] {
+  const from = items.findIndex((x) => x.uid === id);
+  const to = from + dir;
+  if (from < 0 || to < 0 || to >= items.length) return items;
+  const out = [...items];
+  [out[from], out[to]] = [out[to], out[from]];
+  return out;
+}
+
+export function moveSection(state: EditorState, sectionUid: string, dir: -1 | 1): EditorState {
+  return move(state, sectionUid, dir);
+}
+
+export function moveInput(state: EditorState, inputUid: string, dir: -1 | 1): EditorState {
+  return state.map((s) => ({ ...s, inputs: move(s.inputs, inputUid, dir) }));
+}
+
+export function updateSection(
+  state: EditorState,
+  sectionUid: string,
+  patch: Partial<Omit<ESection, "uid" | "inputs">>,
+): EditorState {
+  return state.map((s) => (s.uid === sectionUid ? { ...s, ...patch } : s));
+}
+
+export function updateInput(
+  state: EditorState,
+  inputUid: string,
+  change: (i: EInput) => EInput,
+): EditorState {
+  return state.map((s) => ({
+    ...s,
+    inputs: s.inputs.map((i) => (i.uid === inputUid ? change(i) : i)),
+  }));
+}

@@ -38,6 +38,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search Users */
+        get: operations["search_users_api_v1_users_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/queries": {
         parameters: {
             query?: never;
@@ -198,6 +215,148 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/systems": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Systems */
+        get: operations["list_systems_api_v1_admin_systems_get"];
+        put?: never;
+        /** Create System */
+        post: operations["create_system_api_v1_admin_systems_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/systems/{system_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get System */
+        get: operations["get_system_api_v1_admin_systems__system_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete System */
+        delete: operations["delete_system_api_v1_admin_systems__system_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update System */
+        patch: operations["update_system_api_v1_admin_systems__system_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/admin/systems/{system_id}/owners": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Put Owners */
+        put: operations["put_owners_api_v1_admin_systems__system_id__owners_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/systems/{system_id}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Draft */
+        get: operations["get_draft_api_v1_admin_systems__system_id__draft_get"];
+        /** Save Draft */
+        put: operations["save_draft_api_v1_admin_systems__system_id__draft_put"];
+        /** Create Draft */
+        post: operations["create_draft_api_v1_admin_systems__system_id__draft_post"];
+        /** Discard Draft */
+        delete: operations["discard_draft_api_v1_admin_systems__system_id__draft_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/systems/{system_id}/draft/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publish */
+        post: operations["publish_api_v1_admin_systems__system_id__draft_publish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/systems/{system_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Versions */
+        get: operations["list_versions_api_v1_admin_systems__system_id__versions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/versions/{version_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Version */
+        get: operations["get_version_api_v1_admin_versions__version_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/versions/{version_id}/display": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Patch Display */
+        patch: operations["patch_display_api_v1_admin_versions__version_id__display_patch"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -221,6 +380,22 @@ export interface components {
              * @default []
              */
             references: components["schemas"]["QueryRef"][];
+        };
+        /** AttrDef */
+        AttrDef: {
+            /** Key */
+            key: string;
+            /** Values */
+            values: string[];
+        };
+        /** Change */
+        Change: {
+            /** Kind */
+            kind: string;
+            /** Sectionkey */
+            sectionKey?: string | null;
+            /** Inputkey */
+            inputKey?: string | null;
         };
         /** CodeGroupOut */
         CodeGroupOut: {
@@ -277,11 +452,82 @@ export interface components {
             /** Isadmin */
             isAdmin: boolean;
         };
+        /** Definition */
+        Definition: {
+            /**
+             * Sections
+             * @default []
+             */
+            sections: components["schemas"]["SectionDef"][];
+        };
+        /** DisplayInput */
+        DisplayInput: {
+            /** Inputkey */
+            inputKey: string;
+            /** Label */
+            label?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Sortorder */
+            sortOrder?: number | null;
+        };
+        /** DisplayPatch */
+        DisplayPatch: {
+            /**
+             * Sections
+             * @default []
+             */
+            sections: components["schemas"]["DisplaySection"][];
+            /**
+             * Inputs
+             * @default []
+             */
+            inputs: components["schemas"]["DisplayInput"][];
+        };
+        /** DisplaySection */
+        DisplaySection: {
+            /** Sectionkey */
+            sectionKey: string;
+            /** Name */
+            name?: string | null;
+            /** Sortorder */
+            sortOrder?: number | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** InputDef */
+        InputDef: {
+            /** Inputkey */
+            inputKey: string;
+            type: components["schemas"]["InputType"];
+            /** Label */
+            label: string;
+            /** Description */
+            description?: string | null;
+            /**
+             * Required
+             * @default false
+             */
+            required: boolean;
+            /**
+             * Attrs
+             * @default []
+             */
+            attrs: components["schemas"]["AttrDef"][];
+            /**
+             * Options
+             * @default []
+             */
+            options: components["schemas"]["OptionDef"][];
+        };
+        /**
+         * InputType
+         * @enum {string}
+         */
+        InputType: "TEXT" | "DROPDOWN" | "BUTTON" | "CHECKBOX";
         /** InputTypeAttrDefOut */
         InputTypeAttrDefOut: {
             /** Inputtype */
@@ -321,6 +567,25 @@ export interface components {
             /** Projectattrdefs */
             projectAttrDefs: components["schemas"]["ProjectAttrDefOut"][];
         };
+        /** OptionDef */
+        OptionDef: {
+            /** Value */
+            value: string;
+            /** Label */
+            label: string;
+        };
+        /** Owner */
+        Owner: {
+            /** Userid */
+            userId: string;
+            /** Name */
+            name: string;
+        };
+        /** OwnersPut */
+        OwnersPut: {
+            /** Userids */
+            userIds: string[];
+        };
         /** ProjectAttrDefIn */
         ProjectAttrDefIn: {
             /** Attrkey */
@@ -357,6 +622,20 @@ export interface components {
             sortOrder?: number | null;
             /** Use */
             use?: boolean | null;
+        };
+        /** PublishIn */
+        PublishIn: {
+            /** Note */
+            note?: string | null;
+        };
+        /** PublishOut */
+        PublishOut: {
+            /** Versionid */
+            versionId: number;
+            /** Versionno */
+            versionNo: number;
+            /** Changes */
+            changes: components["schemas"]["Change"][];
         };
         /** QueryIn */
         QueryIn: {
@@ -401,6 +680,30 @@ export interface components {
             rows: unknown[][];
             /** Truncated */
             truncated: boolean;
+        };
+        /**
+         * Scope
+         * @enum {string}
+         */
+        Scope: "P" | "PR";
+        /** SectionDef */
+        SectionDef: {
+            /** Sectionkey */
+            sectionKey: string;
+            /** Name */
+            name: string;
+            /** Subcattype */
+            subcatType?: string | null;
+            /**
+             * Minitems
+             * @default 1
+             */
+            minItems: number;
+            /**
+             * Inputs
+             * @default []
+             */
+            inputs: components["schemas"]["InputDef"][];
         };
         /** SubcatTypeIn */
         SubcatTypeIn: {
@@ -449,6 +752,66 @@ export interface components {
             /** Use */
             use?: boolean | null;
         };
+        /** SystemIn */
+        SystemIn: {
+            /** Systemcode */
+            systemCode: string;
+            /** Systemname */
+            systemName: string;
+            /** Description */
+            description?: string | null;
+            scope: components["schemas"]["Scope"];
+        };
+        /** SystemOut */
+        SystemOut: {
+            /** Id */
+            id: number;
+            /** Systemcode */
+            systemCode: string;
+            /** Systemname */
+            systemName: string;
+            /** Description */
+            description: string | null;
+            scope: components["schemas"]["Scope"];
+            /** Use */
+            use: boolean;
+            /** Owners */
+            owners: components["schemas"]["Owner"][];
+            /** Latestversionid */
+            latestVersionId: number | null;
+            /** Latestversionno */
+            latestVersionNo: number | null;
+            /** Draftversionid */
+            draftVersionId: number | null;
+            /** Updatedby */
+            updatedBy: string | null;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+        };
+        /** SystemPatch */
+        SystemPatch: {
+            /** Systemname */
+            systemName?: string | null;
+            /** Description */
+            description?: string | null;
+            scope?: components["schemas"]["Scope"] | null;
+            /** Use */
+            use?: boolean | null;
+        };
+        /** UserOut */
+        UserOut: {
+            /** Userid */
+            userId: string;
+            /** Name */
+            name: string;
+            /** Teamcode */
+            teamCode: string;
+            /** Teamname */
+            teamName: string;
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -461,6 +824,42 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** VersionDefinitionOut */
+        VersionDefinitionOut: {
+            /**
+             * Sections
+             * @default []
+             */
+            sections: components["schemas"]["SectionDef"][];
+            /** Versionid */
+            versionId: number;
+            /** Systemid */
+            systemId: number;
+            /** Versionno */
+            versionNo: number | null;
+            /** State */
+            state: string;
+            /**
+             * Changes
+             * @default []
+             */
+            changes: components["schemas"]["Change"][];
+        };
+        /** VersionSummary */
+        VersionSummary: {
+            /** Versionid */
+            versionId: number;
+            /** Versionno */
+            versionNo: number | null;
+            /** State */
+            state: string;
+            /** Note */
+            note: string | null;
+            /** Publishedby */
+            publishedBy: string | null;
+            /** Publishedat */
+            publishedAt: string | null;
         };
     };
     responses: never;
@@ -520,6 +919,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LookupsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_users_api_v1_users_get: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserOut"][];
                 };
             };
             /** @description Validation Error */
@@ -1058,6 +1490,484 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CodeGroupOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_systems_api_v1_admin_systems_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_system_api_v1_admin_systems_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SystemIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_system_api_v1_admin_systems__system_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path: {
+                system_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_system_api_v1_admin_systems__system_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path: {
+                system_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_system_api_v1_admin_systems__system_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path: {
+                system_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SystemPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_owners_api_v1_admin_systems__system_id__owners_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path: {
+                system_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnersPut"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_draft_api_v1_admin_systems__system_id__draft_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path: {
+                system_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionDefinitionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_draft_api_v1_admin_systems__system_id__draft_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path: {
+                system_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Definition"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionDefinitionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_draft_api_v1_admin_systems__system_id__draft_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path: {
+                system_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionDefinitionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    discard_draft_api_v1_admin_systems__system_id__draft_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path: {
+                system_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publish_api_v1_admin_systems__system_id__draft_publish_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path: {
+                system_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_versions_api_v1_admin_systems__system_id__versions_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path: {
+                system_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionSummary"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_version_api_v1_admin_versions__version_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path: {
+                version_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionDefinitionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_display_api_v1_admin_versions__version_id__display_patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path: {
+                version_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisplayPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionDefinitionOut"];
                 };
             };
             /** @description Validation Error */

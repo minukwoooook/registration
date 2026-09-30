@@ -1,0 +1,257 @@
+"""Draft → publish, display edits, discard, version list (ADR-0008)."""
+
+import pytest
+
+from tests.db.helpers import (
+    ADMIN,
+    create_query,
+    create_subcat,
+    create_system,
+    put_draft,
+    section,
+    text_input,
+)
+
+SYS = "/api/v1/admin/systems"
+
+
+def _draft(api, sid):
+    return api.get(f"{SYS}/{sid}/draft", headers=ADMIN)
+
+
+def _publish(api, sid, note=None):
+    return api.post(f"{SYS}/{sid}/draft/publish", json={"note": note}, headers=ADMIN)
+
+
+@pytest.fixture
+def full_definition(api):
+    """Common + Block Section with all four Input types, regex, static options, defaults."""
+    create_subcat(api, "BLOCK", need_revision=True)
+    q = create_query(api, "OPTION", "SELECT 'm1' VALUE, 'm1' LABEL FROM DUAL")
+    return [
+        section(
+            "common",
+            text_input("jira_key", required=True,
+                       attrs=[{"key": "regex", "values": ["^[A-Z]+-[A-Z]$"]}]),
+            {"inputKey": "power_domain", "type": "DROPDOWN", "label": "Power Domain",
+             "description": "도움말", "required": True,
+             "attrs": [{"key": "option_source", "values": ["STATIC"]},
+                       {"key": "default_source", "values": ["STATIC"]},
+                       {"key": "default_value", "values": ["PD_MAIN"]}],
+             "options": [{"value": "PD_MAIN", "label": "Main"},
+                         {"value": "PD_AUX", "label": "Aux"}]},
+            name="공통",
+        ),
+        section(
+            "blk",
+            {"inputKey": "owner_mods", "type": "BUTTON", "label": "담당 모듈",
+             "attrs": [{"key": "option_source", "values": ["QUERY"]},
+                       {"key": "option_query_id", "values": [str(q)]},
+                       {"key": "multi_yn", "values": ["Y"]}]},
+            {"inputKey": "perm_ok", "type": "CHECKBOX", "label": "권한 확인"},
+            subcat="BLOCK", name="Block별 설정",
+        ),
+    ]
+
+
+def _normalized(sections):
+    """What GET returns for what was PUT (defaults filled in)."""
+    out = []
+    for s in sections:
+        inputs = [{"description": None, "required": False, "attrs": [], "options": [], **i}
+                  for i in s["inputs"]]
+        out.append({**s, "inputs": inputs})
+    return out
+
+
+def test_draft_round_trips_and_survives_a_reload(api, full_definition):
+    s = create_system(api)
+    r = put_draft(api, s["id"], *full_definition)
+    assert r.status_code == 200, r.json()
+    got = _draft(api, s["id"]).json()
+    assert got["sections"] == _normalized(full_definition)
+    assert got["versionNo"] is None
+    assert {c["kind"] for c in got["changes"]} == {"SECTION_ADDED", "INPUT_ADDED"}
+
+
+def test_invalid_draft_is_rejected_and_the_saved_draft_is_kept(api):
+    s = create_system(api)
+    put_draft(api, s["id"], section("common", text_input("a")))
+    r = put_draft(api, s["id"], section("common", text_input("Bad-Key")))
+    assert r.status_code == 400
+    assert r.json()["fields"][0]["reason"] == "KEY_FORMAT"
+    assert _draft(api, s["id"]).json()["sections"][0]["inputs"][0]["inputKey"] == "a"
+
+
+def test_p_system_cannot_have_a_block_section(api):
+    create_subcat(api, "BLOCK", need_revision=True)
+    s = create_system(api, scope="P")
+    r = put_draft(api, s["id"], section("blk", subcat="BLOCK"))
+    assert r.status_code == 409
+    assert r.json()["fields"][0]["reason"] == "SUBCAT_NOT_ALLOWED"
+
+
+def test_p_system_query_cannot_use_revision(api):
+    s = create_system(api, scope="P")
+    q = create_query(api, "OPTION", "SELECT :revision VALUE, 1 LABEL FROM DUAL")
+    dd = {"inputKey": "dd", "type": "DROPDOWN", "label": "dd",
+          "attrs": [{"key": "option_source", "values": ["QUERY"]},
+                    {"key": "option_query_id", "values": [str(q)]}]}
+    r = put_draft(api, s["id"], section("common", dd))
+    assert r.status_code == 422
+    assert r.json()["fields"] == [{"sectionKey": "common", "inputKey": "dd",
+                                   "reason": "BIND_NOT_ALLOWED", "detail": "revision"}]
+
+
+def test_publish_makes_v1_and_ends_the_draft(api, full_definition):
+    s = create_system(api)
+    put_draft(api, s["id"], *full_definition)
+    r = _publish(api, s["id"], "첫 발행")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["versionNo"] == 1
+    assert ("INPUT_ADDED", "jira_key") in [(c["kind"], c["inputKey"]) for c in body["changes"]]
+    assert _draft(api, s["id"]).status_code == 404
+    sys_ = api.get(f"{SYS}/{s['id']}", headers=ADMIN).json()
+    assert (sys_["latestVersionNo"], sys_["draftVersionId"]) == (1, None)
+    v1 = api.get(f"/api/v1/admin/versions/{body['versionId']}", headers=ADMIN).json()
+    assert v1["state"] == "PUBLISHED"
+    assert v1["sections"] == _normalized(full_definition)
+
+
+def test_empty_draft_cannot_be_published(api):
+    s = create_system(api)
+    r = _publish(api, s["id"])
+    assert r.status_code == 409
+    assert r.json()["fields"][0]["reason"] == "EMPTY_DEFINITION"
+
+
+def test_new_draft_copies_the_latest_published_version(api, full_definition):
+    s = create_system(api)
+    put_draft(api, s["id"], *full_definition)
+    _publish(api, s["id"])
+    r = api.post(f"{SYS}/{s['id']}/draft", headers=ADMIN)
+    assert r.status_code == 201
+    got = _draft(api, s["id"]).json()
+    assert got["sections"] == _normalized(full_definition)
+    assert got["changes"] == []
+    assert api.post(f"{SYS}/{s['id']}/draft", headers=ADMIN).status_code == 409
+
+
+def test_changes_are_against_the_latest_published_version(api):
+    s = create_system(api)
+    put_draft(api, s["id"], section("common", text_input("a"), text_input("b")))
+    _publish(api, s["id"])
+    api.post(f"{SYS}/{s['id']}/draft", headers=ADMIN)
+    put_draft(api, s["id"], section("common", text_input("a", required=True), text_input("c")))
+    got = [(c["kind"], c["inputKey"]) for c in _draft(api, s["id"]).json()["changes"]]
+    assert got == [("INPUT_ADDED", "c"), ("INPUT_REMOVED", "b"), ("REQUIRED_CHANGED", "a")]
+
+
+def test_published_input_type_cannot_change(api):
+    s = create_system(api)
+    put_draft(api, s["id"], section("common", text_input("a")))
+    _publish(api, s["id"])
+    api.post(f"{SYS}/{s['id']}/draft", headers=ADMIN)
+    cb = {"inputKey": "a", "type": "CHECKBOX", "label": "a"}
+    r = put_draft(api, s["id"], section("common", cb))
+    assert r.status_code == 409
+    assert r.json()["fields"][0]["reason"] == "TYPE_CHANGED"
+
+
+def test_draft_only_input_can_change_type_between_saves(api):
+    s = create_system(api)
+    put_draft(api, s["id"], section("common", text_input("a")))
+    cb = {"inputKey": "a", "type": "CHECKBOX", "label": "a"}
+    assert put_draft(api, s["id"], section("common", cb)).status_code == 200
+    assert _draft(api, s["id"]).json()["sections"][0]["inputs"][0]["type"] == "CHECKBOX"
+
+
+def test_discarding_a_draft_frees_its_new_keys(api, admin_conn):
+    s = create_system(api)
+    put_draft(api, s["id"], section("common", text_input("a")))
+    _publish(api, s["id"])
+    api.post(f"{SYS}/{s['id']}/draft", headers=ADMIN)
+    put_draft(api, s["id"], section("common", text_input("a"), text_input("new_x")))
+    assert api.delete(f"{SYS}/{s['id']}/draft", headers=ADMIN).status_code == 204
+    assert _draft(api, s["id"]).status_code == 404
+    with admin_conn.cursor() as cur:
+        cur.execute("SELECT INPUT_KEY FROM SYS_INPUT ORDER BY 1")
+        assert [r[0] for r in cur.fetchall()] == ["a"]
+    api.post(f"{SYS}/{s['id']}/draft", headers=ADMIN)
+    cb = {"inputKey": "new_x", "type": "CHECKBOX", "label": "x"}
+    assert put_draft(api, s["id"], section("common", text_input("a"), cb)).status_code == 200
+
+
+def test_display_edit_on_the_latest_version_also_updates_the_draft(api):
+    s = create_system(api)
+    put_draft(api, s["id"], section("common", text_input("a"), text_input("b")))
+    v1 = _publish(api, s["id"]).json()["versionId"]
+    api.post(f"{SYS}/{s['id']}/draft", headers=ADMIN)
+    r = api.patch(
+        f"/api/v1/admin/versions/{v1}/display",
+        json={"inputs": [{"inputKey": "a", "label": "새 라벨", "description": "도움말"}],
+              "sections": [{"sectionKey": "common", "name": "공통 정보"}]},
+        headers=ADMIN,
+    )
+    assert r.status_code == 200
+    for got in (api.get(f"/api/v1/admin/versions/{v1}", headers=ADMIN).json(),
+                _draft(api, s["id"]).json()):
+        sec = got["sections"][0]
+        assert sec["name"] == "공통 정보"
+        assert (sec["inputs"][0]["label"], sec["inputs"][0]["description"]) == ("새 라벨", "도움말")
+
+
+def test_display_edit_can_reorder(api):
+    s = create_system(api)
+    put_draft(api, s["id"], section("common", text_input("a"), text_input("b")))
+    v1 = _publish(api, s["id"]).json()["versionId"]
+    api.patch(f"/api/v1/admin/versions/{v1}/display", headers=ADMIN,
+              json={"inputs": [{"inputKey": "a", "sortOrder": 2},
+                               {"inputKey": "b", "sortOrder": 1}]})
+    got = api.get(f"/api/v1/admin/versions/{v1}", headers=ADMIN).json()
+    assert [i["inputKey"] for i in got["sections"][0]["inputs"]] == ["b", "a"]
+
+
+def test_display_edit_only_on_the_latest_published_version(api):
+    s = create_system(api)
+    put_draft(api, s["id"], section("common", text_input("a")))
+    v1 = _publish(api, s["id"]).json()["versionId"]
+    api.post(f"{SYS}/{s['id']}/draft", headers=ADMIN)
+    put_draft(api, s["id"], section("common", text_input("a"), text_input("b")))
+    _publish(api, s["id"])
+    r = api.patch(f"/api/v1/admin/versions/{v1}/display", headers=ADMIN,
+                  json={"inputs": [{"inputKey": "a", "label": "x"}]})
+    assert r.status_code == 409
+
+
+def test_display_edit_with_an_unknown_key_is_400(api):
+    s = create_system(api)
+    put_draft(api, s["id"], section("common", text_input("a")))
+    v1 = _publish(api, s["id"]).json()["versionId"]
+    r = api.patch(f"/api/v1/admin/versions/{v1}/display", headers=ADMIN,
+                  json={"inputs": [{"inputKey": "zzz", "label": "x"}]})
+    assert r.status_code == 400
+    assert r.json()["fields"] == [{"field": "inputs", "reason": "UNKNOWN_KEY", "detail": "zzz"}]
+
+
+def test_version_list_puts_the_draft_first(api):
+    s = create_system(api)
+    put_draft(api, s["id"], section("common", text_input("a")))
+    _publish(api, s["id"], "v1")
+    api.post(f"{SYS}/{s['id']}/draft", headers=ADMIN)
+    put_draft(api, s["id"], section("common", text_input("a"), text_input("b")))
+    _publish(api, s["id"], "v2")
+    api.post(f"{SYS}/{s['id']}/draft", headers=ADMIN)
+    got = api.get(f"{SYS}/{s['id']}/versions", headers=ADMIN).json()
+    assert [(v["versionNo"], v["state"], v["note"]) for v in got] == [
+        (None, "DRAFT", None), (2, "PUBLISHED", "v2"), (1, "PUBLISHED", "v1"),
+    ]
+    assert got[1]["publishedBy"] == "adm01"
+
+
+def test_saving_without_a_draft_is_404(api):
+    s = create_system(api)
+    put_draft(api, s["id"], section("common", text_input("a")))
+    _publish(api, s["id"])
+    assert put_draft(api, s["id"], section("common", text_input("a"))).status_code == 404

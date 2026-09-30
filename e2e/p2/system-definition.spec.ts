@@ -1,0 +1,236 @@
+import { expect, test, type FrameLocator, type Page } from "@playwright/test";
+import {
+  admin,
+  commonSection,
+  createSystem,
+  ensureBlockType,
+  textInput,
+  unique,
+} from "../helpers/api";
+
+// P2 통합 테스트: System 정의와 버전 (ADMIN).
+
+async function openSystem(page: Page, id: number, tab = "inputs") {
+  await page.goto(
+    `/dev-shell/?user=adm01&path=/admin/systems/${id}?tab=${tab}`,
+  );
+  return page.frameLocator("#app");
+}
+
+async function addSection(
+  app: FrameLocator,
+  key: string,
+  name: string,
+  subcat?: string,
+) {
+  await app.getByRole("button", { name: "Section 추가" }).click();
+  const d = app.getByRole("dialog", { name: "Section 추가" });
+  await d.getByLabel("Section Key").fill(key);
+  await d.getByLabel("이름").fill(name);
+  if (subcat) {
+    await d.getByLabel("Sub Category").click();
+    await app.getByTitle(subcat, { exact: true }).click();
+  }
+  await d.getByRole("button", { name: "추가" }).click();
+  await expect(d).toBeHidden();
+}
+
+async function addInput(
+  app: FrameLocator,
+  section: string,
+  key: string,
+  type: string,
+  label: string,
+) {
+  await app.getByRole("button", { name: `${section}에 Input 추가` }).click();
+  const d = app.getByRole("dialog", { name: "Input 추가" });
+  await d.getByLabel("Input Key").fill(key);
+  if (type !== "Text") {
+    await d.getByLabel("타입").click();
+    await app.getByTitle(type, { exact: true }).click();
+  }
+  await d.getByLabel("라벨").fill(label);
+  await d.getByRole("button", { name: "추가" }).click();
+  await expect(d).toBeHidden();
+}
+
+async function pick(app: FrameLocator, label: string, option: string) {
+  await app.getByLabel(label, { exact: true }).click();
+  await app.getByTitle(option, { exact: true }).last().click();
+}
+
+async function save(app: FrameLocator) {
+  // Match the visible text: after a save, Ant Design can leave its (invisible) loading icon in
+  // the button, which makes the accessible name "loading 저장".
+  await app
+    .getByRole("button")
+    .filter({ hasText: /^저장$/ })
+    .click();
+}
+
+test("ADMIN defines a PR System with all four input types and the Draft survives a reload", async ({
+  page,
+  request,
+}) => {
+  const block = await ensureBlockType(request);
+  const code = unique("PRSYS");
+  await page.goto("/dev-shell/?user=adm01&path=/admin/systems");
+  const app = page.frameLocator("#app");
+  await app.getByRole("button", { name: "System 추가" }).click();
+  const d = app.getByRole("dialog");
+  await d.getByLabel("System Code").fill(code);
+  await d.getByLabel("이름").fill("PR System");
+  await d.getByLabel("Project · Revision (PR)").check();
+  await d.getByRole("button", { name: "저장" }).click();
+
+  await addSection(app, "common", "공통");
+  await addInput(app, "common", "jira_key", "Text", "Jira Project Key");
+  await app.getByLabel("정규식").fill("^[A-Z]+-[A-Z]$");
+  await addInput(app, "common", "power_domain", "Dropdown", "Power Domain");
+  await pick(app, "옵션 출처", "정적 목록");
+  await app.getByRole("button", { name: "옵션 추가" }).click();
+  await app.getByLabel("옵션 값").fill("PD_MAIN");
+  await app.getByLabel("옵션 이름").fill("Main");
+  await pick(app, "기본값 방식", "고정 값");
+  await app.getByLabel("기본값", { exact: true }).fill("PD_MAIN");
+
+  await addSection(app, "blk", "Block별 설정", "E2E Block");
+  await addInput(app, "blk", "owner_mods", "Button", "담당 모듈");
+  await pick(app, "옵션 출처", "쿼리");
+  await app.getByLabel("다중 선택").click();
+  await app.getByLabel("SQL").fill("SELECT 'm1' VALUE, 'm1' LABEL FROM DUAL");
+  await addInput(app, "blk", "perm_ok", "Checkbox", "권한 확인");
+
+  await save(app);
+  await expect(app.getByText("저장됨")).toBeVisible();
+
+  await page.reload();
+  const again = page.frameLocator("#app");
+  for (const label of [
+    "Jira Project Key",
+    "Power Domain",
+    "담당 모듈",
+    "권한 확인",
+  ]) {
+    await expect(
+      again.locator("[data-node]").getByText(label, { exact: true }),
+    ).toBeVisible();
+  }
+  const systems = await admin.get<{ id: number; systemCode: string }[]>(
+    request,
+    "/admin/systems",
+  );
+  const id = systems.find((s) => s.systemCode === code)!.id;
+  const draft = await admin.get<{
+    sections: { sectionKey: string; subcatType: string | null }[];
+  }>(request, `/admin/systems/${id}/draft`);
+  expect(draft.sections.map((s) => [s.sectionKey, s.subcatType])).toEqual([
+    ["common", null],
+    ["blk", block],
+  ]);
+});
+
+test("publishing makes v1 with a change summary; a label fixed on v1 also reaches the Draft", async ({
+  page,
+  request,
+}) => {
+  const s = await createSystem(request, unique("PUB"), "PR");
+  await admin.put(request, `/admin/systems/${s.id}/draft`, {
+    sections: [commonSection(textInput("jira_key", "Jira Key"))],
+  });
+  const app = await openSystem(page, s.id);
+  await app.getByRole("button", { name: "버전 발행" }).click();
+  const done = app.getByRole("dialog", { name: "v1를 발행했습니다" });
+  await expect(done).toBeVisible();
+  await expect(done.getByText("Input 추가 · common › jira_key")).toBeVisible();
+  await done.getByRole("button", { name: "확인" }).click();
+  await expect(
+    app.getByRole("tab", { name: "버전 · 일괄 적용", selected: true }),
+  ).toBeVisible();
+  await expect(app.getByRole("cell", { name: "v1" })).toBeVisible();
+
+  await app.getByRole("tab", { name: "입력 정의" }).click();
+  await app.getByRole("button", { name: "편집 시작" }).click();
+  await expect(app.getByText("저장됨")).toBeVisible();
+  await app.getByText("발행 버전 v1").click();
+  await app
+    .locator("[data-node]")
+    .getByText("Jira Key", { exact: true })
+    .click();
+  await app.getByLabel("라벨").fill("Jira Project Key");
+  await app.getByRole("button", { name: "표시 정보 저장" }).click();
+  await expect(
+    app.getByRole("button", { name: "표시 정보 저장" }),
+  ).toBeHidden();
+
+  await app.getByText("Draft", { exact: true }).click();
+  await expect(
+    app.locator("[data-node]").getByText("Jira Project Key", { exact: true }),
+  ).toBeVisible();
+});
+
+test("discarding a Draft frees the Input Key it added", async ({
+  page,
+  request,
+}) => {
+  const s = await createSystem(request, unique("DISC"), "PR");
+  await admin.put(request, `/admin/systems/${s.id}/draft`, {
+    sections: [commonSection(textInput("a"))],
+  });
+  await admin.post(request, `/admin/systems/${s.id}/draft/publish`, {});
+  await admin.post(request, `/admin/systems/${s.id}/draft`);
+  const app = await openSystem(page, s.id);
+
+  await addInput(app, "common", "new_x", "Text", "새 칸");
+  await save(app);
+  await expect(app.getByText("저장됨")).toBeVisible();
+  await app.getByRole("button", { name: "Draft 폐기" }).click();
+  await app.getByRole("button", { name: "폐기", exact: true }).click();
+  await expect(app.getByRole("button", { name: "편집 시작" })).toBeVisible();
+
+  await app.getByRole("button", { name: "편집 시작" }).click();
+  await addInput(app, "common", "new_x", "Checkbox", "새 칸 (Checkbox)");
+  await save(app);
+  await expect(app.getByText("저장됨")).toBeVisible();
+});
+
+test("a P System cannot take a Block Section or a :revision query", async ({
+  page,
+  request,
+}) => {
+  await ensureBlockType(request);
+  const s = await createSystem(request, unique("PSYS"), "P");
+  const app = await openSystem(page, s.id);
+
+  await addSection(app, "blk", "Block", "E2E Block");
+  await save(app);
+  await expect(
+    app.getByText("blk: P System에서 쓸 수 없는 Sub Category (E2E_BLOCK)"),
+  ).toBeVisible();
+
+  await app.getByRole("button", { name: "blk 삭제" }).click();
+  await addSection(app, "common", "공통");
+  await addInput(app, "common", "dd", "Dropdown", "DD");
+  await pick(app, "옵션 출처", "쿼리");
+  await app.getByLabel("SQL").fill("SELECT :revision VALUE, 1 LABEL FROM DUAL");
+  await save(app);
+  await expect(
+    app.getByText("common › dd: 허용되지 않는 바인드 변수: :revision"),
+  ).toBeVisible();
+});
+
+test("leaving with unsaved changes asks first", async ({ page, request }) => {
+  const s = await createSystem(request, unique("LEAVE"), "PR");
+  const app = await openSystem(page, s.id);
+  await addSection(app, "common", "공통");
+  await app.getByRole("tab", { name: "기본 정보" }).click();
+  const ask = app.getByRole("dialog", {
+    name: "저장하지 않은 변경이 있습니다",
+  });
+  await expect(ask).toBeVisible();
+  await ask.getByRole("button", { name: "계속 편집" }).click();
+  await expect(
+    app.getByRole("tab", { name: "입력 정의", selected: true }),
+  ).toBeVisible();
+  await expect(app.getByText("저장 안 됨")).toBeVisible();
+});

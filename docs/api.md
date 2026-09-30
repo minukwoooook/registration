@@ -46,6 +46,7 @@
 | 메서드 · 경로 | 용도 |
 |---|---|
 | `GET /me` | 사용자 ID, 이름, 팀, ADMIN 여부(`isAdmin`) |
+| `GET /users?q=` | 사용자 검색(ID·이름, 최대 20명). System 담당자 선택 등에 쓴다. |
 | `GET /lookups` | Product Type, 코드, Sub Category 타입 등 기준 데이터 |
 
 ### 화면 단위 조회
@@ -108,10 +109,11 @@
 | `GET /admin/systems` · `POST /admin/systems` | 목록, 생성 |
 | `GET /admin/systems/{id}` · `PATCH /admin/systems/{id}` · `DELETE /admin/systems/{id}` | 기본 정보(Scope 변경은 등록 건이 있으면 409, 삭제는 등록 건이 있거나 다른 System이 참조하면 409) |
 | `PUT /admin/systems/{id}/owners` · `PUT /admin/systems/{id}/health-query` | 담당자, 상태 체크 쿼리(바로 적용) |
-| `POST /admin/systems/{id}/draft` · `GET` · `PUT` · `DELETE` | Draft 생성(최신 발행 버전 복사), 조회, **전체 저장**(충돌 검사 없음, 마지막 저장 우선), 폐기(Draft에서 새로 만든 논리 Input·Section도 삭제) |
+| `POST /admin/systems/{id}/draft` · `GET` · `PUT` · `DELETE` | Draft 생성(최신 발행 버전 복사, 이미 있으면 409), 조회(최신 발행 버전 대비 `changes` 포함), **전체 저장**(충돌 검사 없음, 마지막 저장 우선), 폐기(Draft에서 새로 만든 논리 Input·Section도 삭제). System을 만들면 빈 Draft가 함께 생긴다. |
 | `POST /admin/systems/{id}/draft/publish` | 발행. 변경 요약을 반환한다. |
 | `PATCH /admin/versions/{vid}/display` | 라벨, 설명, 순서만 바로 수정. `vid`는 최신 발행 버전이어야 하며(아니면 409), Draft가 있으면 같이 반영한다. |
 | `GET /admin/systems/{id}/versions` | 버전 목록 |
+| `GET /admin/versions/{vid}` | 버전 정의 조회(Draft 저장 형식과 같은 모양). Draft가 없을 때 입력 정의 탭이 발행 버전을 읽기 전용으로 보여준다. |
 | `POST /admin/versions/{vid}/apply-preview` · `POST /admin/versions/{vid}/apply` | 일괄 적용 미리보기, 적용 |
 | `PUT /admin/systems/{id}/predecessors` · `GET /admin/systems/{id}/dependents` · `GET /admin/graph` | 선행 지정, 참조하는 후행, 전체 그래프 |
 | `PUT /admin/systems/{id}/default-ptypes` | 기본 적용 Product Type |
@@ -247,6 +249,11 @@ Draft 전체를 보낸다. 서버가 저장된 Draft를 통째로 바꾼다.
                                            { "key": "default_source", "values": ["QUERY"] } ],
                                 "options": [], "reuse": null } ] } ] }
 ```
+Draft 저장과 발행은 다음 순서로 검사하고, 앞 단계에서 위반이 있으면 그 단계의 위반만 모두 돌려준다. `fields`는 `{ sectionKey, inputKey, reason, detail }` 목록이다.
+1. **400 `VALIDATION_FAILED`**: 형식 오류. Key 형식, 중복 Key, 타입에 없는 속성, 속성 값 형식(Y/N, 코드, 쿼리 ID와 용도), 필수 속성 누락, 옵션 출처와 옵션·쿼리의 짝.
+2. **409 `RULE_VIOLATION`**: 구조 규칙. `SECTION_COUNT`(Sub Category 없는 System은 Section 1개, 공통 Section은 0~1개), `SUBCAT_NOT_ALLOWED`(P System의 Revision 필요 Sub Category), `TYPE_CHANGED`, `SECTION_CHANGED`, `SUBCAT_CHANGED`(논리 Key에 고정된 값 변경), `DEFAULT_NOT_ALLOWED`(Action Checkbox·Link Input의 기본값), `EMPTY_DEFINITION`(Section이 하나도 없는 Draft의 발행).
+3. **422 `QUERY_REJECTED`**: 쿼리 문맥. P System의 `:revision`, 없는 Input이나 다중 값 Input을 가리키는 `:in_*`, 허용되지 않는 Section을 가리키는 `:in_*`, 공통 Section Input의 `:item_name`. `fields`에 그 쿼리를 쓰는 `inputKey`가 붙는다.
+
 `POST …/draft/publish` 응답: `{ "versionId": 13, "versionNo": 4, "changes": [ { "kind": "INPUT_ADDED", "inputKey": "power_domain" }, { "kind": "REQUIRED_CHANGED", "inputKey": "spec_path" } ] }`
 
 ### `POST /admin/versions/{vid}/apply-preview`
