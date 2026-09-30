@@ -13,6 +13,9 @@ from fastapi import FastAPI, Request
 
 from app.config import Settings
 
+# CLOB columns (e.g. ADMIN_QUERY.SQL_TEXT) come back as str.
+oracledb.defaults.fetch_lobs = False
+
 
 def create_pool(settings: Settings) -> oracledb.ConnectionPool:
     return oracledb.create_pool(

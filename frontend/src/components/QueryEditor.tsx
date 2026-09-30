@@ -1,0 +1,83 @@
+import { useMutation } from "@tanstack/react-query";
+import { Alert, Button, Input, Space, Table, Typography } from "antd";
+import { apiFetch } from "../api/client";
+import { describeRejection } from "../api/queryRejection";
+import type { QueryPurpose, QueryTestResult } from "../api/types";
+
+// Result columns per purpose (docs/spec.md → 결과 규약).
+const COLUMNS: Record<QueryPurpose, string> = {
+  OPTION: "VALUE, LABEL",
+  SUBCAT_LIST: "VALUE, LABEL(선택)",
+  DEFAULT: "VALUE",
+  ACTION: "STATUS('OK'/'FAIL'), MESSAGE",
+  HEALTH: "STATUS('OK'/'WARN'/'FAIL'), MESSAGE",
+};
+const BINDS = ":project_code, :revision, :item_name, :user_id, :in_<key>";
+
+type Props = {
+  purpose: QueryPurpose;
+  value: string;
+  onChange: (sql: string) => void;
+  /** Lines to show under the editor, e.g. why saving was rejected. */
+  errors?: string[] | null;
+};
+
+// SQL input + [테스트 실행] for every ADMIN Query (options, lists, defaults, Actions, Health
+// Check). The server validates and runs it; this only shows the outcome.
+export function QueryEditor({ purpose, value, onChange, errors }: Props) {
+  const test = useMutation({
+    mutationFn: () =>
+      apiFetch<QueryTestResult>("/admin/queries/test", {
+        method: "POST",
+        body: { purpose, sqlText: value },
+      }),
+    meta: { silent: true },
+  });
+  const rejected = test.isError ? (describeRejection(test.error) ?? [test.error.message]) : null;
+  const shown = rejected ?? errors;
+
+  return (
+    <Space orientation="vertical" style={{ width: "100%" }}>
+      <Input.TextArea
+        aria-label="SQL"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        autoSize={{ minRows: 4, maxRows: 16 }}
+        style={{ fontFamily: "monospace" }}
+      />
+      <Typography.Text type="secondary">
+        반환 컬럼: {COLUMNS[purpose]} · 바인드 변수: {BINDS}
+      </Typography.Text>
+      <Button onClick={() => test.mutate()} loading={test.isPending} disabled={!value.trim()}>
+        테스트 실행
+      </Button>
+      {shown && shown.length > 0 && (
+        <Alert
+          type="error"
+          showIcon
+          message="쿼리를 쓸 수 없습니다"
+          description={
+            <ul style={{ margin: 0, paddingLeft: 20 }}>
+              {shown.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          }
+        />
+      )}
+      {test.isSuccess && <TestResult result={test.data} />}
+    </Space>
+  );
+}
+
+function TestResult({ result }: { result: QueryTestResult }) {
+  const columns = result.columns.map((c, i) => ({ title: c, dataIndex: i, key: c }));
+  const rows = result.rows.map((r, i) => ({ key: i, ...r }));
+  return (
+    <Space orientation="vertical" style={{ width: "100%" }}>
+      <Typography.Text>{result.rows.length}행</Typography.Text>
+      {result.truncated && <Alert type="warning" message="결과가 많아 1000행까지만 보여줍니다" />}
+      <Table size="small" columns={columns} dataSource={rows} pagination={{ pageSize: 10 }} />
+    </Space>
+  );
+}

@@ -124,7 +124,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 **Backend**
 - `/admin/*` 권한 검사(403 `FORBIDDEN`), `GET /lookups`.
 - **query executor**: SELECT/WITH 한 문장만 허용, 바인드 변수 화이트리스트, 타임아웃 5초(`call_timeout`), 최대 1000행(`truncated`), 용도별 결과 컬럼 검사, 위반은 422 `QUERY_REJECTED`. System 문맥이 필요한 검사(P System의 `:revision`, `:in_*` 대상)는 검사 함수의 자리만 두고 P2에서 채운다.
-- `/admin/queries` CRUD + `POST /admin/queries/test`, 참조 중 삭제 409(참조는 P2부터 생김).
+- `/admin/queries` CRUD + `POST /admin/queries/test`, 참조 중 삭제 409(P1에서는 Sub Category 타입의 목록 쿼리 참조, Input 참조는 P2부터). 테스트 실행의 샘플 Project 선택은 P3에서 연결한다.
 - `/admin/subcat-types`, `/admin/project-attr-defs`, `/admin/codes`(`SYSTEM_YN='Y'`는 409).
 
 **Frontend**
@@ -400,7 +400,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 | D2 | 마이그레이션 적용기 | **확정(2026-09-29)** Python 스크립트(python-oracledb, `/` 구분 PL/SQL 지원). 회사에서도 같은 스크립트 사용 | 컨테이너 안 sqlplus로 파일 실행 | P0 |
 | D3 | 마이그레이션 불변 시점 | **확정(2026-09-29)** 회사 첫 적용 전까지는 V001~ 파일을 고쳐도 됨(로컬은 `db-reset`). 첫 적용 이후에는 추가만 | 처음부터 추가만 | P0 |
 | D4 | dev-shell → 앱 사용자 ID 전달 | **확정(2026-09-29)** iframe src 쿼리 파라미터(`?userId=`)로 받아 메모리에 보관. 포털 방식이 정해지면 이 한 곳만 바꿈 | `postMessage` | P0 |
-| D5 | API 타입 공유 | FastAPI OpenAPI에서 `openapi-typescript`로 TS 타입 생성 | 손으로 작성 | P1 |
+| D5 | API 타입 공유 | **확정(2026-09-29)** FastAPI OpenAPI에서 `openapi-typescript`로 TS 타입 생성 | 손으로 작성 | P1 |
 | D6 | 전체 Health Check 진행률 저장 | DB 작업 테이블(`JOB_RUN`) 추가 — uvicorn worker가 여러 개여도 `GET /jobs/{id}`가 동작. **ERD에 없는 테이블이라 문서 추가 필요** | 메모리 저장 + worker 1개 고정 | P8 |
 | D7 | 테스트용 날짜 고정 | 로컬 전용 환경 변수로 켜는 `POST /internal/dev/clock`(운영 설정에서는 라우트 자체를 등록하지 않음) | 환경 변수 + 재시작 | P4 |
 | D8 | 메일 발송 테이블 stub | **확정(2026-09-29, P0에서 stub 생성)** 메일 adapter 한 곳에서 INSERT하고, stub은 제목·본문·수신자·생성 시각만 둔 임시 테이블 | 실제 테이블 구조 확인 후 맞춤 | P7 |

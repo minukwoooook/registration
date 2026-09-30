@@ -49,6 +49,7 @@ def test_reset_loads_dev_seed(admin_conn, db_root):
 def test_apply_without_dev_skips_stubs(admin_conn, db_root):
     migrate.drop_all(admin_conn)
     applied = migrate.apply(admin_conn, db_root, dev=False)
-    assert applied == ["V001"]
+    assert applied[0] == "V001"
+    assert all(a.startswith("V") for a in applied)
     assert ("VIEW", "V_HR_USER") not in _objects(admin_conn)
     migrate.reset(admin_conn, db_root, dev=True)

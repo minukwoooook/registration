@@ -1,0 +1,153 @@
+"""Request/response models for the ADMIN reference-data APIs and /lookups."""
+
+from datetime import datetime
+from typing import Any
+
+from pydantic import Field
+
+from app.engine.query_executor import QueryPurpose
+from app.models.base import CamelModel
+
+# --- ADMIN Query -----------------------------------------------------------------------------
+
+
+class QueryIn(CamelModel):
+    purpose: QueryPurpose
+    sql_text: str = Field(min_length=1)
+
+
+class QueryPatch(CamelModel):
+    sql_text: str = Field(min_length=1)
+
+
+class QueryRef(CamelModel):
+    kind: str
+    id: int
+    name: str
+
+
+class AdminQueryOut(CamelModel):
+    id: int
+    purpose: QueryPurpose
+    sql_text: str
+    updated_by: str | None
+    updated_at: datetime
+    references: list[QueryRef] = []
+
+
+class QueryTestIn(CamelModel):
+    purpose: QueryPurpose
+    sql_text: str = Field(min_length=1)
+    # Selectable from P3 (Project) / P5 (Registration); until then those binds are NULL.
+    sample_project_id: int | None = None
+    sample_revision_id: int | None = None
+
+
+class QueryTestOut(CamelModel):
+    columns: list[str]
+    rows: list[list[Any]]
+    truncated: bool
+
+
+# --- Sub Category type -----------------------------------------------------------------------
+
+
+class SubcatTypeIn(CamelModel):
+    type_code: str = Field(min_length=1, max_length=30)
+    type_name: str = Field(min_length=1, max_length=100)
+    list_query_id: int | None = None  # None = User Defined
+    need_revision: bool = False
+    use: bool = True
+
+
+class SubcatTypePatch(CamelModel):
+    type_name: str | None = Field(default=None, min_length=1, max_length=100)
+    list_query_id: int | None = None  # only applied when sent (null clears it)
+    need_revision: bool | None = None
+    use: bool | None = None
+
+
+class SubcatTypeOut(CamelModel):
+    id: int
+    type_code: str
+    type_name: str
+    list_query_id: int | None
+    need_revision: bool
+    use: bool
+    user_defined: bool
+
+
+# --- Project extension attributes ------------------------------------------------------------
+
+
+class ProjectAttrDefIn(CamelModel):
+    attr_key: str = Field(min_length=1, max_length=30)
+    label: str = Field(min_length=1, max_length=100)
+    sort_order: int = 0
+    use: bool = True
+
+
+class ProjectAttrDefPatch(CamelModel):
+    label: str | None = Field(default=None, min_length=1, max_length=100)
+    sort_order: int | None = None
+    use: bool | None = None
+
+
+class ProjectAttrDefOut(CamelModel):
+    attr_key: str
+    label: str
+    sort_order: int
+    use: bool
+
+
+# --- Codes -----------------------------------------------------------------------------------
+
+
+class CodeIn(CamelModel):
+    code: str = Field(min_length=1, max_length=50)
+    name: str = Field(min_length=1, max_length=200)
+    sort_order: int = 0
+    use: bool = True
+
+
+class CodeGroupPut(CamelModel):
+    codes: list[CodeIn]
+
+
+class CodeOut(CamelModel):
+    code: str
+    name: str
+    sort_order: int
+    use: bool
+
+
+class CodeGroupOut(CamelModel):
+    group: str
+    system_yn: bool
+    codes: list[CodeOut]
+
+
+# --- /lookups --------------------------------------------------------------------------------
+
+
+class LookupCode(CamelModel):
+    code: str
+    name: str
+
+
+class InputTypeAttrDefOut(CamelModel):
+    input_type: str
+    attr_key: str
+    label: str
+    value_kind: str
+    required: bool
+    multi: bool
+    sort_order: int
+
+
+class LookupsOut(CamelModel):
+    product_types: list[LookupCode]
+    codes: dict[str, list[LookupCode]]
+    subcat_types: list[SubcatTypeOut]
+    input_type_attr_defs: list[InputTypeAttrDefOut]
+    project_attr_defs: list[ProjectAttrDefOut]

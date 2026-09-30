@@ -56,7 +56,7 @@ erDiagram
 | `PRODUCT_TYPE` | PRODUCT_TYPE_CODE, NAME (기존 테이블) |
 | 메일 발송 테이블 | 미확인. 로컬 stub은 `DEV_MAIL_OUTBOX`(MAIL_ID, RECIPIENT, SUBJECT, BODY, CREATED_AT)이고, 메일 adapter 한 곳에서만 INSERT한다(D8). |
 
-Block과 Label 목록은 `SUBCAT_TYPE.LIST_QUERY_ID`의 ADMIN Query로 조회한다.
+Block과 Label 목록은 `SUBCAT_TYPE.LIST_QUERY_ID`의 ADMIN Query로 조회한다. 실제 원본 테이블은 미확인이며, 로컬 stub은 [Project, Revision]별 목록인 `DEV_BLOCK`(PROJECT_CODE, REVISION, BLOCK_NAME, BLOCK_DESC)과 `DEV_LABEL`(PROJECT_CODE, REVISION, LABEL_NAME, LABEL_DESC)이다.
 
 ## 3. Project
 

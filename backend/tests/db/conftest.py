@@ -20,8 +20,10 @@ TEST_DB = {
     "password": os.environ.get("TEST_DB_PASSWORD", "reg_test"),
 }
 
-# Tables the applier owns; they must survive the per-test cleanup.
-_KEEP = {"SCHEMA_VERSION", "DEV_SCRIPT_LOG"}
+# Per-test cleanup keeps what the applier and the migrations own:
+# applier record tables and migration-seeded reference data stay; only rows tests add go.
+_KEEP = {"SCHEMA_VERSION", "DEV_SCRIPT_LOG", "INPUT_TYPE_ATTR_DEF"}
+_DELETE_WHERE = {"CODE": "SYSTEM_YN = 'N'"}
 
 
 @pytest.fixture(scope="session")
@@ -38,6 +40,20 @@ def admin_conn():
     conn.close()
 
 
+@pytest.fixture
+def api(admin_conn):
+    """The whole app against the test schema, with one PM (pm01) and one ADMIN (adm01)."""
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+    from tests.db.helpers import add_user, make_settings
+
+    add_user(admin_conn, "pm01", "SOC_DEV")
+    add_user(admin_conn, "adm01", "DESIGN_SYS", admin_team=True)
+    with TestClient(create_app(make_settings())) as client:
+        yield client
+
+
 @pytest.fixture(autouse=True)
 def clean_tables(request):
     if "admin_conn" not in request.fixturenames:
@@ -46,8 +62,18 @@ def clean_tables(request):
     conn = request.getfixturevalue("admin_conn")
     with conn.cursor() as cur:
         cur.execute("SELECT TABLE_NAME FROM USER_TABLES")
-        tables = [r[0] for r in cur.fetchall() if r[0] not in _KEEP]
-        for t in tables:
-            cur.execute(f'DELETE FROM "{t}"')
+        pending = [r[0] for r in cur.fetchall() if r[0] not in _KEEP]
+        # Children must go before parents; retry tables blocked by a foreign key.
+        while pending:
+            blocked = []
+            for t in pending:
+                where = f" WHERE {_DELETE_WHERE[t]}" if t in _DELETE_WHERE else ""
+                try:
+                    cur.execute(f'DELETE FROM "{t}"{where}')
+                except oracledb.IntegrityError:
+                    blocked.append(t)
+            if len(blocked) == len(pending):
+                raise RuntimeError(f"cannot clean tables: {blocked}")
+            pending = blocked
     conn.commit()
     yield

@@ -30,9 +30,11 @@
 | 403 | ADMIN이 아닌 사용자가 `/admin/*` 호출 | `FORBIDDEN` |
 | 404 | 대상 없음 | `NOT_FOUND` |
 | 409 | 규칙 위반(등록 건이 있는 System의 Scope 변경·삭제, 순환 관계, PR→P 선행, 규칙을 어기게 되는 Scope 변경, Input 연결이 남은 선행 제거, 허용되지 않는 Input 연결(Checkbox, Item→공통, 타입 불일치), 읽기 전용 코드 수정) | `RULE_VIOLATION` |
-| 422 | ADMIN Query 규약 위반(SELECT 외 문장, 허용되지 않은 바인드 변수, P System의 `:revision`, 다중 값 Input이나 다른 Item Section을 가리키는 `:in_*`, Health Check의 `:user_id`, 결과 컬럼 누락, 타임아웃) | `QUERY_REJECTED` |
+| 422 | ADMIN Query 규약 위반(SELECT 외 문장, 허용되지 않은 바인드 변수, P System의 `:revision`, 다중 값 Input이나 다른 Item Section을 가리키는 `:in_*`, Health Check의 `:user_id`, 결과 컬럼 누락, 타임아웃, 실행 중 SQL 오류) | `QUERY_REJECTED` |
 
 `fields`의 형식은 두 가지다. Input 값 검증은 위 예처럼 `{ inputKey, item, reason }`이다. 요청 본문 자체의 형식 오류(필드 누락, 타입 불일치)는 `{ field, reason }`이며, `field`는 camelCase 경로(예: `changes.0.values`)다.
+
+`QUERY_REJECTED`의 `fields`는 `{ reason, detail }` 목록이다. `reason`은 `NOT_SELECT`(SELECT/WITH가 아님), `MULTIPLE_STATEMENTS`, `FORBIDDEN_KEYWORD`(DML·DDL·PL/SQL 키워드), `BIND_NOT_ALLOWED`(화이트리스트 밖이거나 용도·문맥상 금지된 바인드), `MISSING_COLUMN`(용도별 결과 컬럼 누락), `TIMEOUT`, `SQL_ERROR`(실행 중 Oracle 오류이면 `detail`에 ORA 메시지, 닫히지 않은 따옴표·주석이면 실행 전에 거부) 중 하나다. `detail`은 해당 키워드·바인드·컬럼 이름이다.
 
 필수 누락은 오류가 아니다. 저장이 성공하고, 응답에 다시 계산한 `status`와 `missingCount`가 담긴다.
 
@@ -117,7 +119,7 @@
 | `POST /admin/product-types/{code}/apply-existing/preview` · `POST /admin/product-types/{code}/apply-existing` | 기존 진행 중 Project에 적용 |
 | `GET/POST/PATCH/DELETE /admin/systems/{id}/alarm-rules[/{ruleId}]` | 알람 규칙 |
 | `GET/POST/PATCH/DELETE /admin/queries[/{qid}]` | ADMIN Query 관리. 버전과 무관하게 공유되며, 수정은 참조하는 모든 버전에 즉시 반영된다. 조회 응답에 참조하는 System·버전 목록을 담는다. 참조 중이면 삭제는 409 |
-| `POST /admin/queries/test` | 쿼리 테스트(샘플 등록 건으로 바인딩, 규약 검증) |
+| `POST /admin/queries/test` | 쿼리 테스트(규약 검증 후 실행). 요청 `{ purpose, sqlText, sampleProjectId?, sampleRevisionId? }`. 샘플 Project·Revision의 값으로 `:project_code`·`:revision`을, 요청자로 `:user_id`를 바인딩하고, 나머지는 NULL이다. 샘플 Project 선택은 Project가 생기는 P3부터, 샘플 Registration(`:item_name`, `:in_*`)은 P5부터 쓴다. 응답 `{ columns, rows, truncated }` |
 | `GET /admin/systems/{id}/pivot-sql?version=&section=&activeOnly=` | PIVOT SQL |
 | `GET/POST/PATCH/DELETE /admin/subcat-types` · `/admin/project-attr-defs` | 기준 정보 |
 | `GET /admin/codes` · `PUT /admin/codes/{group}` | 코드(`SYSTEM_YN='Y'` 그룹은 409) |

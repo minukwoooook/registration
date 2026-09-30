@@ -3,6 +3,9 @@
 from app.config import Settings
 from tests.db.conftest import TEST_DB
 
+PM = {"X-User-Id": "pm01"}
+ADMIN = {"X-User-Id": "adm01"}
+
 
 def make_settings() -> Settings:
     return Settings(

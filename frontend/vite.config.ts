@@ -24,5 +24,7 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
     include: ["src/**/*.test.{ts,tsx}"],
+    // Ant Design modals are slow to type into under jsdom.
+    testTimeout: 15000,
   },
 });

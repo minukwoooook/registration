@@ -1,0 +1,100 @@
+"""/admin/subcat-types."""
+
+from tests.db.helpers import ADMIN, PM
+
+BASE = "/api/v1/admin/subcat-types"
+
+
+def _query(api, purpose="SUBCAT_LIST") -> int:
+    r = api.post(
+        "/api/v1/admin/queries",
+        json={"purpose": purpose, "sqlText": "SELECT 'CPU' VALUE, 'x' LABEL FROM DUAL"},
+        headers=ADMIN,
+    )
+    return r.json()["id"]
+
+
+def _block(api, **overrides):
+    body = {"typeCode": "BLOCK", "typeName": "Block", "listQueryId": _query(api),
+            "needRevision": True} | overrides
+    return api.post(BASE, json=body, headers=ADMIN)
+
+
+def test_pm_is_forbidden(api):
+    assert api.get(BASE, headers=PM).status_code == 403
+
+
+def test_admin_creates_a_listed_type(api):
+    r = _block(api)
+    assert r.status_code == 201
+    t = r.json()
+    assert t["typeCode"] == "BLOCK"
+    assert t["needRevision"] is True
+    assert t["use"] is True
+    assert t["userDefined"] is False
+    assert api.get(BASE, headers=ADMIN).json() == [t]
+
+
+def test_user_defined_type_has_no_list_query(api):
+    r = api.post(
+        BASE,
+        json={"typeCode": "USER_DEFINED", "typeName": "User Defined", "listQueryId": None},
+        headers=ADMIN,
+    )
+    assert r.status_code == 201
+    assert r.json()["userDefined"] is True
+    assert r.json()["needRevision"] is False
+
+
+def test_duplicate_type_code_is_409(api):
+    _block(api)
+    r = _block(api)
+    assert r.status_code == 409
+    assert r.json()["code"] == "RULE_VIOLATION"
+
+
+def test_list_query_must_exist(api):
+    r = _block(api, listQueryId=999999)
+    assert r.status_code == 400
+    assert r.json()["fields"] == [{"field": "listQueryId", "reason": "NOT_FOUND"}]
+
+
+def test_list_query_must_be_a_subcat_list_query(api):
+    r = _block(api, listQueryId=_query(api, "OPTION"))
+    assert r.status_code == 400
+    assert r.json()["fields"] == [{"field": "listQueryId", "reason": "WRONG_PURPOSE"}]
+
+
+def test_patch_updates_name_flags_and_query(api):
+    t = _block(api).json()
+    q2 = _query(api)
+    r = api.patch(
+        f"{BASE}/{t['id']}",
+        json={"typeName": "블록", "use": False, "needRevision": False, "listQueryId": q2},
+        headers=ADMIN,
+    )
+    assert r.status_code == 200
+    got = r.json()
+    assert (got["typeName"], got["use"], got["needRevision"], got["listQueryId"]) == (
+        "블록", False, False, q2,
+    )
+    assert got["typeCode"] == "BLOCK"
+
+
+def test_patch_can_clear_the_list_query(api):
+    t = _block(api).json()
+    r = api.patch(f"{BASE}/{t['id']}", json={"listQueryId": None}, headers=ADMIN)
+    assert r.json()["userDefined"] is True
+
+
+def test_patch_without_list_query_keeps_it(api):
+    t = _block(api).json()
+    r = api.patch(f"{BASE}/{t['id']}", json={"typeName": "B"}, headers=ADMIN)
+    assert r.json()["listQueryId"] == t["listQueryId"]
+
+
+def test_delete(api):
+    t = _block(api).json()
+    assert api.delete(f"{BASE}/{t['id']}", headers=ADMIN).status_code == 204
+    assert api.get(BASE, headers=ADMIN).json() == []
+    assert api.delete(f"{BASE}/{t['id']}", headers=ADMIN).status_code == 404

@@ -1,0 +1,75 @@
+"""/admin/queries: ADMIN Query CRUD and test run (ADR-0005)."""
+
+import oracledb
+from fastapi import APIRouter, Depends, Response
+
+from app.api.errors import ApiError
+from app.auth.adapter import CurrentUser, current_user
+from app.db import get_conn
+from app.engine import query_executor
+from app.models.admin import AdminQueryOut, QueryIn, QueryPatch, QueryTestIn, QueryTestOut
+from app.repositories import admin_queries as repo
+
+router = APIRouter(prefix="/queries")
+
+
+def _get_or_404(conn: oracledb.Connection, query_id: int) -> AdminQueryOut:
+    q = repo.get(conn, query_id)
+    if q is None:
+        raise ApiError(404, "NOT_FOUND", "쿼리가 없습니다")
+    q.references = repo.references(conn, query_id)
+    return q
+
+
+@router.get("", response_model=list[AdminQueryOut])
+def list_queries(conn: oracledb.Connection = Depends(get_conn)):
+    return repo.list_all(conn)
+
+
+@router.post("", response_model=AdminQueryOut, status_code=201)
+def create_query(
+    body: QueryIn,
+    conn: oracledb.Connection = Depends(get_conn),
+    user: CurrentUser = Depends(current_user),
+):
+    query_executor.validate(body.sql_text, body.purpose)
+    new_id = repo.insert(conn, body.purpose, body.sql_text, user.user_id)
+    return _get_or_404(conn, new_id)
+
+
+@router.post("/test", response_model=QueryTestOut)
+def test_query(
+    body: QueryTestIn,
+    conn: oracledb.Connection = Depends(get_conn),
+    user: CurrentUser = Depends(current_user),
+):
+    # Sample Project/Revision binds arrive in P3; until then only :user_id has a value.
+    result = query_executor.execute(conn, body.sql_text, body.purpose, {"user_id": user.user_id})
+    return QueryTestOut(columns=result.columns, rows=result.rows, truncated=result.truncated)
+
+
+@router.get("/{query_id}", response_model=AdminQueryOut)
+def get_query(query_id: int, conn: oracledb.Connection = Depends(get_conn)):
+    return _get_or_404(conn, query_id)
+
+
+@router.patch("/{query_id}", response_model=AdminQueryOut)
+def update_query(
+    query_id: int,
+    body: QueryPatch,
+    conn: oracledb.Connection = Depends(get_conn),
+    user: CurrentUser = Depends(current_user),
+):
+    q = _get_or_404(conn, query_id)
+    query_executor.validate(body.sql_text, q.purpose)
+    repo.update_sql(conn, query_id, body.sql_text, user.user_id)
+    return _get_or_404(conn, query_id)
+
+
+@router.delete("/{query_id}", status_code=204)
+def delete_query(query_id: int, conn: oracledb.Connection = Depends(get_conn)):
+    q = _get_or_404(conn, query_id)
+    if q.references:
+        raise ApiError(409, "RULE_VIOLATION", "사용 중인 쿼리는 삭제할 수 없습니다")
+    repo.delete(conn, query_id)
+    return Response(status_code=204)

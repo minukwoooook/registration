@@ -1,8 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
 import { Layout, Menu, Result, Spin, Typography, type MenuProps } from "antd";
 import { Outlet, useLocation, useNavigate } from "react-router";
-import { apiFetch } from "../api/client";
-import type { Me } from "../api/types";
+import { useMe } from "../api/me";
 import { useRouteNotifier } from "./useRouteNotifier";
 
 const PM_MENU: MenuProps["items"] = [
@@ -27,12 +25,7 @@ export function AppLayout() {
   useRouteNotifier();
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const me = useQuery({
-    queryKey: ["me"],
-    queryFn: () => apiFetch<Me>("/me"),
-    staleTime: Infinity,
-    meta: { silent: true }, // the notice screen below handles the error
-  });
+  const me = useMe();
 
   if (me.isPending) return <Spin fullscreen />;
   if (me.isError) {

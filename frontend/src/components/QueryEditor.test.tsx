@@ -1,0 +1,82 @@
+import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
+import { useState } from "react";
+import { describe, expect, it } from "vitest";
+import { server } from "../mocks/server";
+import { API, renderAt } from "../test/render";
+import { QueryEditor } from "./QueryEditor";
+
+function Harness({ initial = "" }: { initial?: string }) {
+  const [sql, setSql] = useState(initial);
+  return <QueryEditor purpose="SUBCAT_LIST" value={sql} onChange={setSql} />;
+}
+
+describe("QueryEditor", () => {
+  it("shows the result columns the purpose requires", () => {
+    renderAt(<Harness />);
+    expect(screen.getByText(/반환 컬럼: VALUE, LABEL\(선택\)/)).toBeInTheDocument();
+  });
+
+  it("sends what was typed to the test run and shows the rows", async () => {
+    let sent: unknown;
+    server.use(
+      http.post(`${API}/admin/queries/test`, async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json({
+          columns: ["VALUE", "LABEL"],
+          rows: [
+            ["CPU", "CPU cluster"],
+            ["NPU", null],
+          ],
+          truncated: false,
+        });
+      }),
+    );
+    renderAt(<Harness />);
+    await userEvent.type(screen.getByLabelText("SQL"), "SELECT 1 VALUE FROM DUAL");
+    await userEvent.click(screen.getByRole("button", { name: "테스트 실행" }));
+    expect(await screen.findByText("CPU cluster")).toBeInTheDocument();
+    expect(screen.getByText("NPU")).toBeInTheDocument();
+    expect(screen.getByText("2행")).toBeInTheDocument();
+    expect(sent).toEqual({ purpose: "SUBCAT_LIST", sqlText: "SELECT 1 VALUE FROM DUAL" });
+  });
+
+  it("says when the result was cut at 1000 rows", async () => {
+    server.use(
+      http.post(`${API}/admin/queries/test`, () =>
+        HttpResponse.json({ columns: ["VALUE"], rows: [["a"]], truncated: true }),
+      ),
+    );
+    renderAt(<Harness initial="SELECT 1 VALUE FROM DUAL" />);
+    await userEvent.click(screen.getByRole("button", { name: "테스트 실행" }));
+    expect(await screen.findByText(/1000행까지만/)).toBeInTheDocument();
+  });
+
+  it("shows why the query was rejected", async () => {
+    server.use(
+      http.post(`${API}/admin/queries/test`, () =>
+        HttpResponse.json(
+          {
+            code: "QUERY_REJECTED",
+            message: "쿼리 규약을 위반했습니다",
+            fields: [
+              { reason: "NOT_SELECT", detail: null },
+              { reason: "BIND_NOT_ALLOWED", detail: "foo" },
+            ],
+          },
+          { status: 422 },
+        ),
+      ),
+    );
+    renderAt(<Harness initial="DELETE FROM T WHERE A = :foo" />);
+    await userEvent.click(screen.getByRole("button", { name: "테스트 실행" }));
+    expect(await screen.findByText("SELECT 또는 WITH 문만 쓸 수 있습니다")).toBeInTheDocument();
+    expect(screen.getByText("허용되지 않는 바인드 변수: :foo")).toBeInTheDocument();
+  });
+
+  it("cannot test an empty query", () => {
+    renderAt(<Harness />);
+    expect(screen.getByRole("button", { name: "테스트 실행" })).toBeDisabled();
+  });
+});

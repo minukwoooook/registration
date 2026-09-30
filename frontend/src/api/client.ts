@@ -7,6 +7,7 @@ export type ErrorField = {
   inputKey?: string;
   item?: string | null;
   reason: string;
+  detail?: string | null;
 };
 
 export class ApiError extends Error {

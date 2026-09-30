@@ -1,0 +1,84 @@
+"""/admin/subcat-types."""
+
+import oracledb
+from fastapi import APIRouter, Depends, Response
+
+from app.api.errors import ApiError
+from app.auth.adapter import CurrentUser, current_user
+from app.db import get_conn
+from app.engine.query_executor import QueryPurpose
+from app.models.admin import SubcatTypeIn, SubcatTypeOut, SubcatTypePatch
+from app.repositories import admin_queries
+from app.repositories import subcat_types as repo
+
+router = APIRouter(prefix="/subcat-types")
+
+
+def _get_or_404(conn: oracledb.Connection, type_id: int) -> SubcatTypeOut:
+    t = repo.get(conn, type_id)
+    if t is None:
+        raise ApiError(404, "NOT_FOUND", "Sub Category 타입이 없습니다")
+    return t
+
+
+def _check_list_query(conn: oracledb.Connection, query_id: int | None) -> None:
+    if query_id is None:
+        return
+    q = admin_queries.get(conn, query_id)
+    reason = "NOT_FOUND" if q is None else None
+    if q is not None and q.purpose != QueryPurpose.SUBCAT_LIST:
+        reason = "WRONG_PURPOSE"
+    if reason:
+        raise ApiError(400, "VALIDATION_FAILED", "목록 쿼리를 확인하세요",
+                       [{"field": "listQueryId", "reason": reason}])
+
+
+@router.get("", response_model=list[SubcatTypeOut])
+def list_types(conn: oracledb.Connection = Depends(get_conn)):
+    return repo.list_all(conn)
+
+
+@router.post("", response_model=SubcatTypeOut, status_code=201)
+def create_type(
+    body: SubcatTypeIn,
+    conn: oracledb.Connection = Depends(get_conn),
+    user: CurrentUser = Depends(current_user),
+):
+    _check_list_query(conn, body.list_query_id)
+    try:
+        new_id = repo.insert(
+            conn, type_code=body.type_code, type_name=body.type_name,
+            list_query_id=body.list_query_id, need_revision=body.need_revision, use=body.use,
+            user_id=user.user_id,
+        )
+    except oracledb.IntegrityError:
+        raise ApiError(409, "RULE_VIOLATION", "이미 있는 타입 코드입니다") from None
+    return _get_or_404(conn, new_id)
+
+
+@router.patch("/{type_id}", response_model=SubcatTypeOut)
+def update_type(
+    type_id: int,
+    body: SubcatTypePatch,
+    conn: oracledb.Connection = Depends(get_conn),
+    user: CurrentUser = Depends(current_user),
+):
+    t = _get_or_404(conn, type_id)
+    changes = body.model_dump(exclude_unset=True)
+    if "list_query_id" in changes:
+        _check_list_query(conn, body.list_query_id)
+    for field in ("type_name", "need_revision", "use"):
+        if changes.get(field) is not None:
+            setattr(t, field, changes[field])
+    if "list_query_id" in changes:
+        t.list_query_id = body.list_query_id
+    repo.update(conn, t, user.user_id)
+    return _get_or_404(conn, type_id)
+
+
+@router.delete("/{type_id}", status_code=204)
+def delete_type(type_id: int, conn: oracledb.Connection = Depends(get_conn)):
+    # Sections referencing the type arrive in P2; the delete rule is completed there.
+    if not repo.delete(conn, type_id):
+        raise ApiError(404, "NOT_FOUND", "Sub Category 타입이 없습니다")
+    return Response(status_code=204)

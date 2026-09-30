@@ -1,0 +1,64 @@
+"""ADMIN_QUERY. SQL_TEXT is only ever run through app.engine.query_executor."""
+
+import oracledb
+
+from app.models.admin import AdminQueryOut, QueryRef
+
+_COLS = "QUERY_ID, PURPOSE, SQL_TEXT, UPDATED_BY, UPDATED_AT"
+
+
+def _out(row) -> AdminQueryOut:
+    return AdminQueryOut(
+        id=row[0], purpose=row[1], sql_text=row[2], updated_by=row[3], updated_at=row[4]
+    )
+
+
+def list_all(conn: oracledb.Connection) -> list[AdminQueryOut]:
+    with conn.cursor() as cur:
+        cur.execute(f"SELECT {_COLS} FROM ADMIN_QUERY ORDER BY QUERY_ID")
+        return [_out(r) for r in cur.fetchall()]
+
+
+def get(conn: oracledb.Connection, query_id: int) -> AdminQueryOut | None:
+    with conn.cursor() as cur:
+        cur.execute(f"SELECT {_COLS} FROM ADMIN_QUERY WHERE QUERY_ID = :id", id=query_id)
+        row = cur.fetchone()
+    return _out(row) if row else None
+
+
+def references(conn: oracledb.Connection, query_id: int) -> list[QueryRef]:
+    """Who uses the query. P1: Sub Category types; Input attributes are added in P2."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT SUBCAT_TYPE_ID, TYPE_NAME FROM SUBCAT_TYPE WHERE LIST_QUERY_ID = :id"
+            " ORDER BY SUBCAT_TYPE_ID",
+            id=query_id,
+        )
+        return [QueryRef(kind="SUBCAT_TYPE", id=r[0], name=r[1]) for r in cur.fetchall()]
+
+
+def insert(conn: oracledb.Connection, purpose: str, sql_text: str, user_id: str) -> int:
+    with conn.cursor() as cur:
+        new_id = cur.var(int)
+        cur.setinputsizes(sql_text=oracledb.DB_TYPE_CLOB)
+        cur.execute(
+            "INSERT INTO ADMIN_QUERY (PURPOSE, SQL_TEXT, CREATED_BY, UPDATED_BY)"
+            " VALUES (:purpose, :sql_text, :u, :u) RETURNING QUERY_ID INTO :new_id",
+            purpose=purpose, sql_text=sql_text, u=user_id, new_id=new_id,
+        )
+        return new_id.getvalue()[0]
+
+
+def update_sql(conn: oracledb.Connection, query_id: int, sql_text: str, user_id: str) -> None:
+    with conn.cursor() as cur:
+        cur.setinputsizes(sql_text=oracledb.DB_TYPE_CLOB)
+        cur.execute(
+            "UPDATE ADMIN_QUERY SET SQL_TEXT = :sql_text, UPDATED_BY = :u,"
+            " UPDATED_AT = SYSTIMESTAMP WHERE QUERY_ID = :id",
+            sql_text=sql_text, u=user_id, id=query_id,
+        )
+
+
+def delete(conn: oracledb.Connection, query_id: int) -> None:
+    with conn.cursor() as cur:
+        cur.execute("DELETE FROM ADMIN_QUERY WHERE QUERY_ID = :id", id=query_id)
