@@ -195,7 +195,7 @@
 - 30자 Key의 `:in_<key>`(33자) 바인드가 실행되는 것을 DB 테스트로 확인했다(XE 21c. 19c도 12.2 이후라 128바이트 식별자를 허용한다).
 - Frontend Vitest는 `maxWorkers: 4`로 돌린다. Oracle·compose 스택과 메모리를 나눠 쓰는 환경에서 worker가 많으면 시간 초과가 난다.
 
-**후속 (2026-10-01, 태그 뒤 커밋)**: Sub Category 타입 이름도 코드처럼 겹칠 수 없게 했다(대소문자 무시). 사용자 결정.
+**후속 (2026-10-01, 별도 커밋. `p4b-done` 태그는 후속까지 포함한 커밋으로 옮겼다)**: Sub Category 타입 이름도 코드처럼 겹칠 수 없게 했다(대소문자 무시). 사용자 결정.
 - 문서: spec.md 기준 정보, erd.md `SUBCAT_TYPE`, api.md `/admin/subcat-types`, implementation-plan.md P4b. 이 후속이 `V007`을 쓰므로 P5~P9 계획의 마이그레이션 번호를 `V008`~`V012`로 바꿨다.
 - `V007`: `UK_SUBCAT_TYPE_NAME`(`UPPER(TYPE_NAME)` 유일 인덱스). API는 먼저 검사해 409 "이미 있는 타입 이름입니다"를 돌려준다.
 - P1 E2E가 seed와 같은 이름 "Block"으로 타입을 만들던 것을 고유한 이름으로 바꿨다.
