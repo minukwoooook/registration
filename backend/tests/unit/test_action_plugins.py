@@ -1,0 +1,62 @@
+"""Checkbox plugin Actions: registry, {{in.<key>}} templates, the local fake plugin (ADR-0014)."""
+
+import pytest
+
+from app.actions import registry
+from app.actions.dev_fake import DEV_PREFIX
+from app.actions.registry import ActionContext, Param, Plugin
+from app.actions.templates import render, template_keys
+
+CTX = ActionContext(project_code="PRJ1", revision="EVT1", item_name=None, user_id="pm01")
+
+
+@pytest.fixture(autouse=True)
+def _empty_registry():
+    registry.clear()
+    yield
+    registry.clear()
+
+
+def test_template_keys_in_first_use_order_without_duplicates():
+    assert template_keys("{{in.jira_key}}/{{ in.path }}-{{in.jira_key}}") == ["jira_key", "path"]
+
+
+def test_text_without_templates_has_no_keys():
+    assert template_keys("fixed text {not a template}") == []
+
+
+def test_render_replaces_each_template_with_its_value():
+    assert render("{{in.a}}-{{ in.b }}", {"a": "X", "b": "Y"}) == "X-Y"
+
+
+def test_render_uses_empty_text_for_a_missing_value():
+    assert render("[{{in.a}}]", {}) == "[]"
+
+
+def test_registered_plugins_are_found_by_key():
+    p = Plugin("echo", "Echo", (Param("v", "V"),), lambda params, ctx: ("OK", params["v"]))
+    registry.register(p)
+    assert registry.get("echo") is p
+    assert registry.get("nope") is None
+    assert registry.all_plugins() == [p]
+
+
+def test_a_param_is_required_unless_said_otherwise():
+    assert Param("v", "V").required
+    assert not Param("v", "V", required=False).required
+
+
+def test_dev_prefix_is_ok_when_the_value_starts_with_the_prefix():
+    assert DEV_PREFIX.run({"value": "OK-1"}, CTX) == ("OK", "확인했습니다")
+    assert DEV_PREFIX.run({"value": "AB-1", "prefix": "AB"}, CTX)[0] == "OK"
+
+
+def test_dev_prefix_fails_otherwise():
+    status, message = DEV_PREFIX.run({"value": "NO-1"}, CTX)
+    assert status == "FAIL"
+    assert "OK" in message
+
+
+def test_dev_prefix_raises_for_error_so_execution_errors_can_be_tested():
+    with pytest.raises(RuntimeError):
+        DEV_PREFIX.run({"value": "ERROR"}, CTX)

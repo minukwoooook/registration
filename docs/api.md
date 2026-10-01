@@ -86,18 +86,20 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 | `POST /registrations` | 생성(`changes`로 초기 값 포함 가능). 기본값을 채우고 상태를 계산한다. |
 | `PATCH /registrations/{id}/values` | **변경된 칸만** 저장. 검증, Link 동기화, 상태 재계산 |
 | `PATCH /registrations/{id}` | 지원 기간(상태 재계산) |
-| `POST /registrations/{id}/deactivate` · `POST /registrations/{id}/reactivate` | 비활성, 해제. Link로 연결된 후행 Registration도 다시 계산한다. |
-| `DELETE /registrations/{id}` | 삭제. PM은 사용자 입력이 없는 건만, ADMIN은 언제나. Link로 연결된 후행을 다시 계산한다. |
-| `GET /registrations/{id}/copy-sources` · `POST /registrations/{id}/copy-preview` | 값 불러오기 대상, 미리보기(적용은 values PATCH, 출처 `COPY`) |
+| `POST /registrations/{id}/deactivate` · `POST /registrations/{id}/reactivate` | 비활성, 해제. 응답 `{ status, missingCount }`. 이미 비활성인 건의 비활성화, 비활성이 아닌 건의 해제는 409. Link로 연결된 후행 Registration도 다시 계산한다(P6). |
+| `DELETE /registrations/{id}` | 삭제(204). PM은 사용자 입력이 없는 건만, ADMIN은 언제나(아니면 409). `?dryRun=true`는 `{ deletable, successors: [ { registrationId, systemName, projectDisplayName, revisionName } ] }`(후행 목록은 P6부터). Link로 연결된 후행을 다시 계산한다. |
+| `GET /registrations/{id}/copy-sources` · `POST /registrations/{id}/copy-preview` | 값 불러오기 대상(같은 System의 다른 Registration), 미리보기(아래 예시). 적용은 values PATCH, 출처 `COPY` |
 
 ### 실행 (ADMIN Query · Action)
 등록 건이 아직 없어도 호출할 수 있도록, 등록 건 ID 대신 **(System, 버전, Project, Revision)**을 받는다. 화면의 현재 값을 `formValues`로 보낸다. `formValues.common`은 공통 Section 값, `formValues.item`은 호출한 Input이 속한 Item의 값이다.
 
 | 메서드 · 경로 | 용도 |
 |---|---|
-| `POST /runtime/options` | Dropdown/Button 목록 |
-| `POST /runtime/action` | Checkbox 검증 |
-| `POST /runtime/subcat-candidates` | Block/Label 후보 목록 |
+| `POST /runtime/options` | Dropdown/Button 목록. 응답 `{ options: [ { value, label } ], truncated }` |
+| `POST /runtime/action` | Checkbox 검증. 항상 200 `{ status: "OK" \| "FAIL" \| "ERROR", message }`. 쿼리 규약 위반·타임아웃·SQL 오류·플러그인 예외는 `ERROR`이며, 화면은 FAIL과 같이 체크를 막는다. |
+| `POST /runtime/subcat-candidates` | Block/Label 후보 목록. 요청에 `inputKey` 대신 `sectionKey`. 응답 `{ candidates: [ { value, label } ], truncated }`(`LABEL`이 없으면 `VALUE`) |
+
+`versionId`는 그 System의 발행(또는 종료) 버전이어야 한다(Draft는 404). Project·Revision이 System의 Scope와 맞지 않으면 400이다. 쿼리가 참조하는 `:in_*` 칸이 `formValues`에서 비어 있으면 400(`reason: INPUT_EMPTY`, `inputKey`에 비어 있는 칸)이다. options와 subcat-candidates의 쿼리 오류는 422 `QUERY_REJECTED`다.
 
 ### 시스템 현황
 | 메서드 · 경로 | 용도 |
@@ -112,6 +114,7 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 | `GET /admin/systems` · `POST /admin/systems` | 목록, 생성 |
 | `GET /admin/systems/{id}` · `PATCH /admin/systems/{id}` · `DELETE /admin/systems/{id}` | 기본 정보(Scope 변경은 등록 건이 있으면 409, 삭제는 등록 건이 있거나 다른 System이 참조하면 409) |
 | `PUT /admin/systems/{id}/owners` · `PUT /admin/systems/{id}/health-query` | 담당자, 상태 체크 쿼리(바로 적용) |
+| `GET /admin/action-plugins` | 등록된 Checkbox 플러그인 `[ { key, label, params: [ { name, label, required } ] } ]`. S8 속성 패널이 플러그인 인자 칸을 그린다. 로컬 전용 가짜 플러그인은 로컬 설정에서만 나온다. |
 | `POST /admin/systems/{id}/draft` · `GET` · `PUT` · `DELETE` | Draft 생성(최신 발행 버전 복사, 이미 있으면 409), 조회(최신 발행 버전 대비 `changes` 포함), **전체 저장**(충돌 검사 없음, 마지막 저장 우선), 폐기(Draft에서 새로 만든 논리 Input·Section도 삭제). System을 만들면 공통 Section(`common`)만 있는 Draft가 함께 생긴다. |
 | `POST /admin/systems/{id}/draft/publish` | 발행. 변경 요약을 반환한다. |
 | `PATCH /admin/versions/{vid}/display` | 라벨, 설명, 순서만 바로 수정. `vid`는 최신 발행 버전이어야 하며(아니면 409), Draft가 있으면 같이 반영한다. |
@@ -124,7 +127,7 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 | `POST /admin/product-types/{code}/apply-existing/preview` · `POST /admin/product-types/{code}/apply-existing` | 기존 진행 중 Project에 적용 |
 | `GET/POST/PATCH/DELETE /admin/systems/{id}/alarm-rules[/{ruleId}]` | 알람 규칙 |
 | `GET/POST/PATCH/DELETE /admin/queries[/{qid}]` | ADMIN Query 관리. 버전과 무관하게 공유되며, 수정은 참조하는 모든 버전에 즉시 반영된다. 조회 응답에 참조하는 System·버전 목록을 담는다. 참조 중이면 삭제는 409 |
-| `POST /admin/queries/test` | 쿼리 테스트(규약 검증 후 실행). 요청 `{ purpose, sqlText, sampleProjectId?, sampleRevisionId? }`. 샘플 Project·Revision의 값으로 `:project_code`·`:revision`을, 요청자로 `:user_id`를 바인딩하고, 나머지는 NULL이다. 샘플 Project 선택은 Project가 생기는 P3부터, 샘플 Registration(`:item_name`, `:in_*`)은 P5부터 쓴다. 응답 `{ columns, rows, truncated }` |
+| `POST /admin/queries/test` | 쿼리 테스트(규약 검증 후 실행). 요청 `{ purpose, sqlText, sampleProjectId?, sampleRevisionId? }`. 샘플 Project·Revision의 값으로 `:project_code`·`:revision`을, 요청자로 `:user_id`를 바인딩한다. 선택 항목 `binds: { "item_name": …, "in_<key>": … }`로 `:item_name`·`:in_*` 값을 줄 수 있고(S8 미리보기의 입력값, P5), 나머지는 NULL이다. `binds`에는 이 두 종류만 받는다(그 밖은 400). 응답 `{ columns, rows, truncated }` |
 | `GET /admin/systems/{id}/pivot-sql?version=&section=&activeOnly=` | PIVOT SQL |
 | `GET/POST/PATCH/DELETE /admin/subcat-types` · `/admin/project-attr-defs` | 기준 정보. Sub Category 타입을 추가할 때 `listQueryId`가 없으면 400. `USER_DEFINED`는 이름만 수정할 수 있고(목록 쿼리 지정·삭제는 409), Section이 쓰는 타입의 삭제도 409. 이미 있는 타입 코드나 이름(대소문자 무시)으로 추가하거나 이름을 바꾸면 409 |
 | `GET /admin/codes` · `PUT /admin/codes/{group}` | 코드(`SYSTEM_YN='Y'` 그룹은 409) |
@@ -171,7 +174,8 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 
 ### `GET /registrations/{id}/form`
 ```json
-{ "registration": { "id": 31, "systemId": 3, "versionId": 12, "versionNo": 2, "projectId": 1, "revisionId": 5,
+{ "versionId": 12,
+  "registration": { "id": 31, "systemId": 3, "versionId": 12, "versionNo": 2, "projectId": 1, "revisionId": 5,
                     "status": "INCOMPLETE", "missingCount": 3, "origin": "MANUAL",
                     "supportStart": null, "supportEnd": null, "supportEndDefault": "2026-07-22" },
   "predecessors": [ { "systemId": 1, "name": "JIRA", "status": "IN_PROGRESS" } ],
@@ -199,7 +203,7 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 `missing`은 누락 사유 목록이다. `cause`는 `DIRECT`(직접 입력 필요) 또는 `PREDECESSOR`(Link Input 누락)이고, `detail`은 `EMPTY`, `MIN_ITEMS`, `PRED_EMPTY`, `PRED_DEACTIVATED` 중 하나다(`EMPTY`는 생략).
 Section과 Input은 System 정의(Draft 저장 형식)와 같은 모양이다. `attrs`는 `{ key, values }` 목록, `options`는 정적 옵션이다. ADMIN Query의 SQL은 응답에 넣지 않는다. `dependsOn`은 그 Input의 쿼리가 참조하는 `:in_*` 대상 Input Key 목록으로, 비어 있으면 버튼을 비활성화하는 데 쓴다.
 
-`GET /systems/{id}/new-form?projectId=&revisionId=`는 Registration이 아직 없는 S4 입력 단계용으로, 같은 모양에 `registration: null`이고 `values`에 기본값 미리보기(출처 `DEFAULT`)를 담는다. 최신 발행 버전 기준이다.
+`GET /systems/{id}/new-form?projectId=&revisionId=`는 Registration이 아직 없는 S4 입력 단계용으로, 같은 모양에 `registration: null`이고(맨 위의 `versionId`로 `/runtime/*`를 부른다) `values`에 기본값 미리보기(출처 `DEFAULT`)를 담는다. 최신 발행 버전 기준이다.
 
 ### `PATCH /registrations/{id}/values`
 ```json
@@ -216,11 +220,11 @@ Section과 Input은 System 정의(Draft 저장 형식)와 같은 모양이다. `
   "linkedUpdated": 3,
   "warnings": [ { "inputKey": "power_domain", "item": null, "reason": "DEFAULT_NOT_IN_OPTIONS" } ] }
 ```
-형식 오류는 칸마다 `{ inputKey, item, reason }`로 돌려주고 아무것도 저장하지 않는다. `reason`: `UNKNOWN_INPUT`, `UNKNOWN_ITEM`, `REGEX_MISMATCH`, `TOO_LONG`(4000바이트 초과), `NOT_IN_OPTIONS`(정적 옵션; 쿼리 옵션은 P5부터), `MULTI_NOT_ALLOWED`, `DUPLICATE_VALUE`, `BAD_CHECKBOX_VALUE`(Checkbox는 `["Y"]` 또는 `[]`). Item 추가·삭제 오류는 `{ sectionKey, item, reason }`(`UNKNOWN_SECTION`, `UNKNOWN_ITEM`)이다. `values: []`는 칸을 비운다.
+형식 오류는 칸마다 `{ inputKey, item, reason }`로 돌려주고 아무것도 저장하지 않는다. `reason`: `UNKNOWN_INPUT`, `UNKNOWN_ITEM`, `REGEX_MISMATCH`, `TOO_LONG`(4000바이트 초과), `NOT_IN_OPTIONS`(정적 옵션, 또는 쿼리 옵션 칸을 옵션 쿼리로 다시 확인한 결과. 대상은 바뀐 칸과 참조 Input이 바뀐 칸), `OPTIONS_UNAVAILABLE`(그 확인용 옵션 쿼리가 실패), `MULTI_NOT_ALLOWED`, `DUPLICATE_VALUE`, `BAD_CHECKBOX_VALUE`(Checkbox는 `["Y"]` 또는 `[]`). Item 추가·삭제 오류는 `{ sectionKey, item, reason }`(`UNKNOWN_SECTION`, `UNKNOWN_ITEM`, `NOT_IN_LIST`(새로 추가하거나 다시 살리는 Block·Label Item이 목록 쿼리 결과에 없음), `LIST_UNAVAILABLE`(목록 쿼리 실패))이다. `values: []`는 칸을 비운다.
 
 요청의 `source`는 `USER`(생략 시 기본) 또는 `COPY`(값 불러오기 적용)만 받는다. Link Input을 바꾸려 하면 400(`reason: READ_ONLY`)이다. 저장 뒤 참조 값이 채워진 빈 기본값 칸은 서버가 채운다.
 
-`invalidated`는 저장 시 서버가 Action을 다시 실행한 결과 해제된 Checkbox다. `reason`은 `ACTION_FAIL` 또는 `ACTION_ERROR`(타임아웃, 외부 오류)다. `linkedUpdated`는 Link 동기화로 갱신된 후행 등록 건 수다. `warnings`는 옵션에 없어 버린 기본값이다(`DEFAULT_NOT_IN_OPTIONS`). `POST /registrations` 응답에도 같은 `status`·`missingCount`·`warnings`가 담긴다. 입력 화면은 경고를 알림으로 보여준다.
+`invalidated`는 저장 시 서버가 Action을 다시 실행한 결과 해제된 Checkbox다(그 칸은 빈 값으로 저장된다). `reason`은 `ACTION_FAIL` 또는 `ACTION_ERROR`(타임아웃, 외부 오류)다. `linkedUpdated`는 Link 동기화로 갱신된 후행 등록 건 수다. `warnings`는 옵션에 없어 버린 기본값이다(`DEFAULT_NOT_IN_OPTIONS`). `POST /registrations` 응답에도 같은 `status`·`missingCount`·`warnings`가 담긴다. 입력 화면은 경고를 알림으로 보여준다.
 
 ### `POST /runtime/options`
 ```json
@@ -229,6 +233,33 @@ Section과 Input은 System 정의(Draft 저장 형식)와 같은 모양이다. `
   "formValues": { "common": { "jira_key": "DVFS-A" }, "item": { "spec_path": "/spec/a/cpu.yaml" } } }
 ```
 응답: `{ "options": [ { "value": "mod_core", "label": "mod_core" } ], "truncated": false }`
+
+`POST /runtime/action`은 같은 요청(`inputKey`는 Checkbox)에 `{ "status": "FAIL", "message": "Jira Admin 권한 없음" }`을 돌려준다. `POST /runtime/subcat-candidates`는 `inputKey`·`item` 대신 `"sectionKey": "block"`을 받는다(`formValues.common`만 쓴다).
+
+### `POST /registrations/{id}/copy-preview`
+요청 `{ "sourceId": 40 }`. 응답은 values PATCH에 그대로 넣을 수 있는 모양이다(`source: "COPY"`).
+```json
+{ "changes": [ { "inputKey": "jira_key", "item": null, "values": ["DVFS-A"], "current": ["DVFS-B"] },
+               { "inputKey": "spec_path", "item": "CPU", "values": ["/spec/a/cpu.yaml"], "current": [] } ],
+  "itemsAdded": [ { "sectionKey": "block", "name": "CPU" } ],
+  "unmatchedItems": [ { "sectionKey": "block", "name": "GPU" } ],
+  "skipped": [ { "inputKey": "result_path", "reason": "LINK" }, { "inputKey": "old_key", "reason": "NOT_IN_VERSION" } ] }
+```
+`current`는 대상의 지금 값이다. 비어 있지 않고 `values`와 다르면 덮어쓰는 칸이므로 확인 대화상자에 표시한다. 원본과 값이 같은 칸은 담지 않는다.
+`GET /registrations/{id}/copy-sources`는 `[ { "registrationId": 40, "projectDisplayName": "A칩", "projectCode": "PRJ1", "revisionName": "EVT1", "status": "IN_PROGRESS", "versionNo": 2, "updatedAt": "2026-09-30T10:00:00+09:00" } ]`(자기 자신 제외)이다.
+
+### `GET /registrations/{id}/history?cursor=&limit=50`
+최신순. 값 이력과 이벤트 이력을 한 목록으로 합친다. `limit` 기본 50, 최대 200.
+```json
+{ "entries": [
+    { "kind": "VALUE", "at": "2026-09-30T10:00:00+09:00", "by": "u100", "byName": "김PM",
+      "inputKey": "jira_key", "label": "Jira Project Key", "item": null, "valueSeq": 1,
+      "oldValue": "DVFS-A", "newValue": "DVFS-A2", "source": "USER" },
+    { "kind": "EVENT", "at": "2026-09-30T09:00:00+09:00", "by": "u100", "byName": "김PM",
+      "eventType": "STATUS", "fromValue": "INCOMPLETE", "toValue": "IN_PROGRESS", "reason": "INPUT_CHANGE" } ],
+  "nextCursor": "MjAyNi0wOS0zMFQwOTowMDowMHxFVkVOVHwxMg" }
+```
+`label`은 그 Registration이 따르는 버전의 라벨이고, 버전에 없는 Input이면 Input Key를 쓴다. `nextCursor`가 `null`이면 마지막 페이지다. 비활성화·해제는 `eventType: "DEACTIVATE"`(`toValue` `Y`/`N`)다.
 
 ### `GET /health/heatmap?view=project`
 ```json
@@ -264,9 +295,9 @@ Draft 전체를 보낸다. 서버가 저장된 Draft를 통째로 바꾼다.
                                 "options": [], "reuse": null } ] } ] }
 ```
 Draft 저장과 발행은 다음 순서로 검사하고, 앞 단계에서 위반이 있으면 그 단계의 위반만 모두 돌려준다. `fields`는 `{ sectionKey, inputKey, reason, detail }` 목록이다.
-1. **400 `VALIDATION_FAILED`**: 형식 오류. Key 형식, 중복 Key, 타입에 없는 속성, 속성 값 형식(Y/N, 코드, 쿼리 ID와 용도), 필수 속성 누락, 옵션 출처와 옵션·쿼리의 짝.
+1. **400 `VALIDATION_FAILED`**: 형식 오류. Key 형식, 중복 Key, 타입에 없는 속성, 속성 값 형식(Y/N, 코드, 쿼리 ID와 용도), 필수 속성 누락, 옵션 출처와 옵션·쿼리의 짝. 플러그인 Action은 없는 플러그인(`action_key`의 `BAD_VALUE`), 그 플러그인이 선언하지 않은 `action_param.<name>`(`UNKNOWN_ATTR`), 빠진 필수 인자(`MISSING_ATTR`)를 여기서 막는다.
 2. **409 `RULE_VIOLATION`**: 구조 규칙. `SECTION_COUNT`(공통 Section이 정확히 1개가 아님, 같은 목록형 Sub Category의 Section이 2개 이상), `SUBCAT_NOT_ALLOWED`(P System의 Revision 필요 Sub Category), `TYPE_CHANGED`, `SECTION_CHANGED`, `SUBCAT_CHANGED`(논리 Key에 고정된 값 변경), `DEFAULT_NOT_ALLOWED`(Action Checkbox·Link Input의 기본값), `EMPTY_DEFINITION`(Input이 하나도 없는 Draft의 발행).
-3. **422 `QUERY_REJECTED`**: 쿼리 문맥. P System의 `:revision`, 없는 Input이나 다중 값 Input을 가리키는 `:in_*`, 허용되지 않는 Section을 가리키는 `:in_*`, 공통 Section Input의 `:item_name`. `fields`에 그 쿼리를 쓰는 `inputKey`가 붙는다.
+3. **422 `QUERY_REJECTED`**: 쿼리 문맥. P System의 `:revision`, 없는 Input이나 다중 값 Input을 가리키는 `:in_*`, 허용되지 않는 Section을 가리키는 `:in_*`, 공통 Section Input의 `:item_name`. 플러그인 인자의 `{{in.<key>}}`도 `:in_*`와 같이 검사한다(`detail`은 `in_<key>`). `fields`에 그 쿼리를 쓰는 `inputKey`가 붙는다.
 
 `POST …/draft/publish` 응답: `{ "versionId": 13, "versionNo": 4, "changes": [ { "kind": "INPUT_ADDED", "inputKey": "power_domain" }, { "kind": "REQUIRED_CHANGED", "inputKey": "spec_path" } ] }`
 

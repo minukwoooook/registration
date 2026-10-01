@@ -1,6 +1,19 @@
 from fastapi import FastAPI
 
-from app.api import admin, dev, erp, lookups, me, projects, registrations, revisions, users
+from app.actions import registry as action_registry
+from app.actions.dev_fake import DEV_PREFIX
+from app.api import (
+    admin,
+    dev,
+    erp,
+    lookups,
+    me,
+    projects,
+    registrations,
+    revisions,
+    runtime,
+    users,
+)
 from app.api.errors import install_error_handlers
 from app.config import Settings
 from app.db import lifespan
@@ -14,6 +27,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     install_error_handlers(app)
     if settings.dev_clock_enabled:  # local only (D7)
         app.include_router(dev.router)
+    action_registry.clear()
+    if settings.dev_plugins_enabled:  # local only
+        action_registry.register(DEV_PREFIX)
     for router in (
         me.router,
         lookups.router,
@@ -22,6 +38,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         projects.router,
         revisions.router,
         registrations.router,
+        runtime.router,
         admin.router,
     ):
         app.include_router(router, prefix="/api/v1")

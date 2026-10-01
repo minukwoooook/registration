@@ -8,14 +8,18 @@ Pure logic: everything it needs from the DB comes in a DraftContext.
 """
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
+from app.actions.templates import template_keys
 from app.api.errors import ApiError
 from app.engine import query_executor
 from app.engine.query_executor import QueryPurpose, QueryRejected
 from app.models.systems import Definition, InputDef, InputType, Scope
 
 KEY_FORMAT = re.compile(r"^[a-z][a-z0-9_]{0,29}$")
+
+# Plugin Checkbox params: action_param.<name>, for the names the chosen plugin declares.
+PARAM_PREFIX = "action_param."
 
 # Attribute key -> purpose its ADMIN Query must have.
 QUERY_ATTRS = {
@@ -32,6 +36,9 @@ class AttrSpec:
     multi: bool
 
 
+_PARAM_SPEC = AttrSpec("TEXT", False, False)
+
+
 @dataclass(frozen=True)
 class DraftContext:
     scope: Scope
@@ -42,6 +49,7 @@ class DraftContext:
     fixed_sections: dict[str, str | None]  # published SECTION_KEY -> subcat type code
     fixed_inputs: dict[str, tuple[str, str]]  # published INPUT_KEY -> (type, SECTION_KEY)
     listed_subcats: frozenset[str] = frozenset()  # types with a list query: one Section each
+    plugins: dict[str, dict[str, bool]] = field(default_factory=dict)  # key -> param -> required
 
 
 Field = dict[str, str | None]
@@ -70,9 +78,12 @@ def _query_id(value: str | None) -> int | None:
 def _check_attr_values(sk: str, inp: InputDef, ctx: DraftContext) -> list[Field]:
     out: list[Field] = []
     specs = ctx.attr_specs.get(inp.type, {})
+    params = _plugin_params(inp, ctx)
     seen: set[str] = set()
     for a in inp.attrs:
         spec = specs.get(a.key)
+        if a.key.startswith(PARAM_PREFIX) and params is not None:
+            spec = _PARAM_SPEC if a.key[len(PARAM_PREFIX) :] in params else None
         if spec is None:
             out.append(_f(sk, inp.input_key, "UNKNOWN_ATTR", a.key))
             continue
@@ -96,8 +107,18 @@ def _check_attr_values(sk: str, inp: InputDef, ctx: DraftContext) -> list[Field]
     return out
 
 
+def _plugin_params(inp: InputDef, ctx: DraftContext) -> dict[str, bool] | None:
+    """The params of the plugin a plugin Checkbox uses (None: not one, or an unknown plugin)."""
+    attrs = _attrs(inp)
+    if inp.type != InputType.CHECKBOX or _first(attrs, "action_type") != "PLUGIN":
+        return None
+    return ctx.plugins.get(_first(attrs, "action_key") or "")
+
+
 def _bad_value(key: str, value: str, spec: AttrSpec, ctx: DraftContext) -> str | None:
     kind = spec.value_kind
+    if key == "action_key" and value not in ctx.plugins:
+        return "BAD_VALUE"
     if kind == "YN" and value not in ("Y", "N"):
         return "BAD_VALUE"
     if kind == "NUMBER" and not re.fullmatch(r"-?\d+", value):
@@ -155,6 +176,16 @@ def _check_pairing(sk: str, inp: InputDef) -> list[Field]:
     return out
 
 
+def _check_params(sk: str, inp: InputDef, ctx: DraftContext) -> list[Field]:
+    params = _plugin_params(inp, ctx) or {}
+    attrs = _attrs(inp)
+    return [
+        _f(sk, inp.input_key, "MISSING_ATTR", PARAM_PREFIX + name)
+        for name, required in params.items()
+        if required and not attrs.get(PARAM_PREFIX + name)
+    ]
+
+
 def format_violations(defn: Definition, ctx: DraftContext) -> list[Field]:
     out: list[Field] = []
     section_keys: set[str] = set()
@@ -175,7 +206,7 @@ def format_violations(defn: Definition, ctx: DraftContext) -> list[Field]:
                 out.append(_f(sk, inp.input_key, "DUPLICATE_KEY"))
             input_keys.add(inp.input_key)
             attr_errors = _check_attr_values(sk, inp, ctx)
-            out += attr_errors or _check_pairing(sk, inp)
+            out += attr_errors or (_check_pairing(sk, inp) + _check_params(sk, inp, ctx))
     return out
 
 
@@ -232,6 +263,11 @@ def query_violations(defn: Definition, ctx: DraftContext) -> list[Field]:
         sk, is_common = s.section_key, s.subcat_type is None
         for inp in s.inputs:
             for attr, values in _attrs(inp).items():
+                if attr.startswith(PARAM_PREFIX):
+                    for key in template_keys(values[0] if values else ""):
+                        if _bind_not_allowed(f"in_{key}", sk, is_common, where, multi, ctx):
+                            out.append(_f(sk, inp.input_key, "BIND_NOT_ALLOWED", f"in_{key}"))
+                    continue
                 if attr not in QUERY_ATTRS:
                     continue
                 purpose, sql = ctx.queries[int(values[0])]

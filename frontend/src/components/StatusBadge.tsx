@@ -1,26 +1,27 @@
 import type { CSSProperties } from "react";
 import type { RegStatus } from "../api/types";
 import { C } from "../app/theme";
+import { STATUS_TEXT } from "./statusText";
 
 // Registration Status badge (screens.md → 공통 표시 규칙). Shape and text, not colour alone.
 const LOOK: Record<RegStatus, { text: string; mark: string; style: CSSProperties }> = {
   IN_PROGRESS: {
-    text: "지원 중",
+    text: STATUS_TEXT.IN_PROGRESS,
     mark: "●",
     style: { background: C.primary, borderColor: C.primary, color: "#fff" },
   },
   INCOMPLETE: {
-    text: "입력 필요",
+    text: STATUS_TEXT.INCOMPLETE,
     mark: "◐",
     style: { background: C.incBg, borderColor: C.incLine, color: C.incText },
   },
   DONE: {
-    text: "완료",
+    text: STATUS_TEXT.DONE,
     mark: "■",
     style: { background: C.doneBg, borderColor: C.doneBg, color: C.doneText },
   },
   DEACTIVATED: {
-    text: "비활성",
+    text: STATUS_TEXT.DEACTIVATED,
     mark: "○",
     style: {
       background: "#fff",

@@ -1,0 +1,114 @@
+"""/runtime/*: an Input's option query, Checkbox Action and Block/Label candidates (S4, S5).
+
+They take (System, published version, Project, Revision) and the screen's current values, so
+they work before the Registration exists and before the PM saves.
+"""
+
+import oracledb
+from fastapi import APIRouter, Depends
+
+from app.api.errors import ApiError
+from app.auth.adapter import CurrentUser, current_user
+from app.db import get_conn
+from app.models.registrations import (
+    ActionOut,
+    CandidatesOut,
+    FormValues,
+    OptionOut,
+    OptionsOut,
+    RuntimeIn,
+)
+from app.models.systems import InputDef
+from app.repositories import projects, revisions, systems, versioning
+from app.services import runtime
+from app.services.registrations import Ctx, context
+
+router = APIRouter(prefix="/runtime")
+
+
+def _bad(field: str, reason: str) -> ApiError:
+    return ApiError(
+        400, "VALIDATION_FAILED", "실행 대상을 확인하세요", [{"field": field, "reason": reason}]
+    )
+
+
+def _ctx(conn: oracledb.Connection, body: RuntimeIn) -> Ctx:
+    system = systems.get(conn, body.system_id)
+    version = versioning.get_version(conn, body.version_id)
+    if system is None or version is None or version.system_id != system.id:
+        raise ApiError(404, "NOT_FOUND", "System 버전이 없습니다")
+    if version.state == "DRAFT":
+        raise ApiError(404, "NOT_FOUND", "발행된 버전이 아닙니다")
+    project = projects.get(conn, body.project_id)
+    if project is None:
+        raise ApiError(404, "NOT_FOUND", "Project가 없습니다")
+    revision = None
+    if system.scope == "P" and body.revision_id is not None:
+        raise _bad("revisionId", "REVISION_NOT_ALLOWED")
+    if system.scope == "PR":
+        revision = revisions.get(conn, body.revision_id) if body.revision_id else None
+        if revision is None or revision.project_id != project.id:
+            raise _bad("revisionId", "REVISION_NOT_IN_PROJECT")
+    return context(conn, system, version.version_id, project, revision)
+
+
+def _input(ctx: Ctx, key: str | None) -> InputDef:
+    if key not in ctx.inputs:
+        raise ApiError(404, "NOT_FOUND", "Input이 없습니다")
+    return ctx.inputs[key][0]
+
+
+def _lookup(values: FormValues) -> runtime.Lookup:
+    def lookup(key: str, item: str | None) -> list[str]:
+        value = (values.item if item is not None else values.common).get(key)
+        return [value] if value else []
+
+    return lookup
+
+
+@router.post("/options", response_model=OptionsOut)
+def options(
+    body: RuntimeIn,
+    conn: oracledb.Connection = Depends(get_conn),
+    user: CurrentUser = Depends(current_user),
+):
+    ctx = _ctx(conn, body)
+    inp = _input(ctx, body.input_key)
+    pairs, truncated = runtime.options(
+        conn, ctx, inp, body.item, _lookup(body.form_values), user.user_id
+    )
+    return OptionsOut(
+        options=[OptionOut(value=v, label=lab) for v, lab in pairs], truncated=truncated
+    )
+
+
+@router.post("/action", response_model=ActionOut)
+def action(
+    body: RuntimeIn,
+    conn: oracledb.Connection = Depends(get_conn),
+    user: CurrentUser = Depends(current_user),
+):
+    ctx = _ctx(conn, body)
+    inp = _input(ctx, body.input_key)
+    status, message = runtime.action(
+        conn, ctx, inp, body.item, _lookup(body.form_values), user.user_id
+    )
+    return ActionOut(status=status, message=message)
+
+
+@router.post("/subcat-candidates", response_model=CandidatesOut)
+def subcat_candidates(
+    body: RuntimeIn,
+    conn: oracledb.Connection = Depends(get_conn),
+    user: CurrentUser = Depends(current_user),
+):
+    ctx = _ctx(conn, body)
+    section = ctx.section(body.section_key or "")
+    if section is None or section.subcat_type is None:
+        raise ApiError(404, "NOT_FOUND", "Sub Category Section이 없습니다")
+    pairs, truncated = runtime.candidates(
+        conn, ctx, section, _lookup(body.form_values), user.user_id
+    )
+    return CandidatesOut(
+        candidates=[OptionOut(value=v, label=lab) for v, lab in pairs], truncated=truncated
+    )

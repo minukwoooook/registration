@@ -27,6 +27,20 @@ def search(conn: oracledb.Connection, q: str) -> list[UserOut]:
         ]
 
 
+def names(conn: oracledb.Connection, user_ids: list[str]) -> dict[str, str]:
+    """User ID -> name for the IDs found in V_HR_USER."""
+    if not user_ids:
+        return {}
+    with conn.cursor() as cur:
+        binds = {f"u{i}": u for i, u in enumerate(user_ids)}
+        cur.execute(
+            "SELECT USER_ID, USER_NAME FROM V_HR_USER"
+            f" WHERE USER_ID IN ({', '.join(':' + k for k in binds)})",
+            binds,
+        )
+        return dict(cur.fetchall())
+
+
 def missing(conn: oracledb.Connection, user_ids: list[str]) -> list[str]:
     """The given IDs that are not in V_HR_USER, in the given order."""
     if not user_ids:

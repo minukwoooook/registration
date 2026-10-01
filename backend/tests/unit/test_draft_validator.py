@@ -469,3 +469,60 @@ def test_rule_violations_collects_structure_and_query_problems_for_a_scope_chang
     p = replace(CTX, scope=Scope.P)
     got = rule_violations(d(common(dropdown(query=Q_REVISION)), block()), p)
     assert {f["reason"] for f in got} == {"SUBCAT_NOT_ALLOWED", "BIND_NOT_ALLOWED"}
+
+
+# --- plugin Actions (spec.md → 플러그인 Action) ------------------------------------------------
+
+PLUGIN_CTX = replace(CTX, plugins={"jira_perm": {"project_key": True, "role": False}})
+
+
+def plugin_cb(key="ok", *params, plugin="jira_perm"):
+    attrs = [
+        {"key": "action_type", "values": ["PLUGIN"]},
+        {"key": "action_key", "values": [plugin]},
+        *[{"key": f"action_param.{n}", "values": [v]} for n, v in params],
+    ]
+    return {"inputKey": key, "type": "CHECKBOX", "label": key, "attrs": attrs}
+
+
+def test_a_plugin_checkbox_with_its_declared_params_passes():
+    check_draft(d(common(plugin_cb("ok", ("project_key", "{{in.jira_key}}")), text())), PLUGIN_CTX)
+    check_draft(d(common(plugin_cb("ok", ("project_key", "P"), ("role", "admin")))), PLUGIN_CTX)
+
+
+def test_an_unknown_plugin_is_rejected():
+    assert fails(d(common(plugin_cb("ok", plugin="nope"))), PLUGIN_CTX)[1] == [
+        ("common", "ok", "BAD_VALUE", "action_key")
+    ]
+
+
+def test_a_param_the_plugin_does_not_declare_is_rejected():
+    cb = plugin_cb("ok", ("project_key", "P"), ("projet_key", "typo"))
+    assert fails(d(common(cb)), PLUGIN_CTX)[1] == [
+        ("common", "ok", "UNKNOWN_ATTR", "action_param.projet_key")
+    ]
+
+
+def test_a_missing_required_param_is_rejected():
+    assert fails(d(common(plugin_cb("ok"))), PLUGIN_CTX)[1] == [
+        ("common", "ok", "MISSING_ATTR", "action_param.project_key")
+    ]
+
+
+def test_params_only_belong_to_plugin_checkboxes():
+    t = text(attrs=[{"key": "action_param.project_key", "values": ["P"]}])
+    assert fails(d(common(t)), PLUGIN_CTX)[1] == [
+        ("common", "jira_key", "UNKNOWN_ATTR", "action_param.project_key")
+    ]
+
+
+def test_templates_follow_the_in_bind_rules():
+    cb = plugin_cb("ok", ("project_key", "{{in.nope}}-{{in.spec_path}}"))
+    defn = d(common(cb), block(text("spec_path")))
+    assert fails(defn, PLUGIN_CTX) == (
+        422,
+        [
+            ("common", "ok", "BIND_NOT_ALLOWED", "in_nope"),
+            ("common", "ok", "BIND_NOT_ALLOWED", "in_spec_path"),
+        ],
+    )

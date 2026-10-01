@@ -2,6 +2,7 @@
 
 import oracledb
 
+from app.actions import registry as action_registry
 from app.api.errors import ApiError
 from app.engine import draft_validator
 from app.engine.draft_validator import AttrSpec, DraftContext
@@ -52,6 +53,9 @@ def build_context(
         fixed_sections=fixed_sections,
         fixed_inputs=fixed_inputs,
         listed_subcats=frozenset(t.type_code for t in types if not t.user_defined),
+        plugins={
+            p.key: {x.name: x.required for x in p.params} for p in action_registry.all_plugins()
+        },
     )
 
 

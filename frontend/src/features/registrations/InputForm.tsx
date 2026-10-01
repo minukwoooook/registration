@@ -1,16 +1,19 @@
-import { Alert, Button, Card, Input, Space, Typography } from "antd";
+import { Alert, Button, Card, Checkbox, Input, Modal, Space, Spin, Typography } from "antd";
 import { useEffect, useMemo, useState } from "react";
 import type { ErrorField } from "../../api/client";
 import type {
+  CopyPreview,
   Form,
   FormInput,
   FormSection,
   ItemRef,
+  RuntimeOption,
   SubcatType,
   ValuesPatch,
 } from "../../api/types";
 import { C } from "../../app/theme";
 import { InputRenderer } from "../../components/InputRenderer";
+import { formValuesFor, type Runtime } from "./runtime";
 
 type Props = {
   form: Form;
@@ -23,12 +26,21 @@ type Props = {
   saveLabel?: string;
   /** Allow saving with no changes (S4 creates a Registration from its defaults alone). */
   saveUnchanged?: boolean;
+  /** Runs option queries, Actions and Block/Label lists. Omitted: nothing runs. */
+  runtime?: Runtime;
+  /** 값 불러오기: start from these copied values (saved with the COPY source). */
+  copy?: CopyPreview;
+  /** S8 PM 화면 미리보기: values can be tried but there is nothing to save. */
+  preview?: boolean;
 };
+
+type Edit = { inputKey: string; item: string | null; values: string[]; source?: "COPY" };
 
 const REASON: Record<string, string> = {
   REGEX_MISMATCH: "형식이 맞지 않습니다",
   TOO_LONG: "4000바이트를 넘습니다",
   NOT_IN_OPTIONS: "목록에 없는 값입니다",
+  OPTIONS_UNAVAILABLE: "목록을 확인할 수 없습니다",
   MULTI_NOT_ALLOWED: "값을 하나만 고를 수 있습니다",
   DUPLICATE_VALUE: "같은 값이 두 번 있습니다",
   BAD_CHECKBOX_VALUE: "체크 값이 올바르지 않습니다",
@@ -49,15 +61,28 @@ export function InputForm({
   errors,
   saveLabel = "저장",
   saveUnchanged = false,
+  runtime,
+  copy,
+  preview = false,
 }: Props) {
   const saved = useMemo(
     () => new Map(form.values.map((v) => [keyOf(v.inputKey, v.item ?? null), v])),
     [form.values],
   );
-  const [edits, setEdits] = useState<
-    Map<string, { inputKey: string; item: string | null; values: string[] }>
-  >(new Map());
-  const [added, setAdded] = useState<ItemRef[]>([]);
+  const [edits, setEdits] = useState<Map<string, Edit>>(
+    () =>
+      new Map(
+        (copy?.changes ?? []).map((c) => [
+          keyOf(c.inputKey, c.item ?? null),
+          { inputKey: c.inputKey, item: c.item ?? null, values: c.values, source: "COPY" },
+        ]),
+      ),
+  );
+  const [added, setAdded] = useState<ItemRef[]>(() =>
+    (copy?.itemsAdded ?? []).filter(
+      (a) => !form.items.some((i) => i.sectionKey === a.sectionKey && i.name === a.name),
+    ),
+  );
   const [removed, setRemoved] = useState<ItemRef[]>([]);
   const dirty = edits.size > 0 || added.length > 0 || removed.length > 0;
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
@@ -90,6 +115,22 @@ export function InputForm({
       setRemoved((r) => r.filter((x) => !(x.sectionKey === s.sectionKey && x.name === name)));
     else setAdded((a) => [...a, { sectionKey: s.sectionKey, name }]);
   };
+
+  // What the queries see: the values on screen, saved or not.
+  const commonKeys = new Set(
+    form.sections
+      .filter((s) => s.subcatType == null)
+      .flatMap((s) => s.inputs.map((i) => i.inputKey)),
+  );
+  const labelOf = new Map(form.sections.flatMap((s) => s.inputs.map((i) => [i.inputKey, i.label])));
+  const formValues = (item: string | null) => formValuesFor(form.sections, valueOf, item);
+  const blockedBy = (inp: FormInput, item: string | null) =>
+    (inp.dependsOn ?? [])
+      .filter((k) => valueOf(k, commonKeys.has(k) ? null : item).length === 0)
+      .map((k) => labelOf.get(k) ?? k);
+  const queryOptions = (inp: FormInput) =>
+    inp.attrs.some((a) => a.key === "option_source" && a.values[0] === "QUERY");
+  const hasAction = (inp: FormInput) => inp.attrs.some((a) => a.key === "action_type");
   const removeItem = (s: FormSection, name: string) => {
     const isNew = added.some((a) => a.sectionKey === s.sectionKey && a.name === name);
     if (isNew)
@@ -107,9 +148,20 @@ export function InputForm({
         <InputRenderer
           input={inp}
           values={values}
-          source={edits.has(k) ? "USER" : saved.get(k)?.source}
+          source={edits.has(k) ? (edits.get(k)!.source ?? "USER") : saved.get(k)?.source}
           missing={inp.required && values.length === 0}
           onChange={(v) => setValue(inp.inputKey, item, v)}
+          blockedBy={runtime ? blockedBy(inp, item) : []}
+          loadOptions={
+            runtime && queryOptions(inp)
+              ? () => runtime.options(inp.inputKey, item, formValues(item)).then((r) => r.options)
+              : undefined
+          }
+          runAction={
+            runtime && hasAction(inp)
+              ? () => runtime.action(inp.inputKey, item, formValues(item))
+              : undefined
+          }
         />
         {reason && <Typography.Text type="danger">{REASON[reason] ?? reason}</Typography.Text>}
       </div>
@@ -122,6 +174,7 @@ export function InputForm({
         inputKey: e.inputKey,
         item: e.item,
         values: e.values,
+        ...(e.source ? { source: e.source } : {}),
       })),
       itemsAdded: added,
       itemsRemoved: removed,
@@ -145,16 +198,35 @@ export function InputForm({
             }
             summaryOf={(item) => s.inputs.flatMap((i) => valueOf(i.inputKey, item)).join(" · ")}
             field={field}
+            notInList={
+              new Set(
+                form.items
+                  .filter((i) => i.sectionKey === s.sectionKey && i.inSourceList === false)
+                  .map((i) => i.name),
+              )
+            }
+            loadCandidates={
+              runtime
+                ? () => runtime.candidates(s.sectionKey, formValues(null)).then((r) => r.candidates)
+                : undefined
+            }
             onAdd={(name) => addItem(s, name)}
             onRemove={(name) => removeItem(s, name)}
           />
         ),
       )}
-      <div style={{ display: "flex", justifyContent: "flex-end" }}>
-        <Button type="primary" disabled={!dirty && !saveUnchanged} loading={saving} onClick={save}>
-          {saveLabel}
-        </Button>
-      </div>
+      {!preview && (
+        <div style={{ display: "flex", justifyContent: "flex-end" }}>
+          <Button
+            type="primary"
+            disabled={!dirty && !saveUnchanged}
+            loading={saving}
+            onClick={save}
+          >
+            {saveLabel}
+          </Button>
+        </div>
+      )}
     </Space>
   );
 }
@@ -186,6 +258,8 @@ function ItemSection({
   missingIn,
   summaryOf,
   field,
+  notInList,
+  loadCandidates,
   onAdd,
   onRemove,
 }: {
@@ -195,10 +269,14 @@ function ItemSection({
   missingIn: (item: string) => number;
   summaryOf: (item: string) => string;
   field: (inp: FormInput, item: string | null) => React.ReactNode;
+  /** Block/Label Items no longer in the list query result (kept, with a warning). */
+  notInList: Set<string>;
+  loadCandidates?: () => Promise<RuntimeOption[]>;
   onAdd: (name: string) => void;
   onRemove: (name: string) => void;
 }) {
   const [name, setName] = useState("");
+  const typeName = subcat?.typeName ?? section.subcatType ?? "";
   const [open, setOpen] = useState<Set<string>>(new Set());
   const toggle = (item: string) =>
     setOpen((s) => {
@@ -216,9 +294,17 @@ function ItemSection({
             {section.name}
           </Typography.Title>
           <Typography.Text type="secondary">
-            {`${subcat?.typeName ?? section.subcatType} · 최소 ${section.minItems}개 · Item ${items.length}개`}
+            {`${typeName} · 최소 ${section.minItems}개 · Item ${items.length}개`}
           </Typography.Text>
           <span style={{ flexGrow: 1 }} />
+          {subcat && !subcat.userDefined && (
+            <CandidatePicker
+              typeName={typeName}
+              chosen={items}
+              load={loadCandidates}
+              onAdd={(names) => names.forEach(onAdd)}
+            />
+          )}
           {subcat?.userDefined && (
             <Space.Compact>
               <Input
@@ -278,6 +364,7 @@ function ItemSection({
                 >
                   <span aria-hidden>{expanded ? "▼" : "▶"}</span>
                   <b>{item}</b>
+                  {notInList.has(item) && <span style={WARN_PILL}>목록에 없음</span>}
                   <span style={pill(missing)}>
                     {missing ? `입력 필요 ${missing}` : "입력 완료"}
                   </span>
@@ -312,12 +399,88 @@ function ItemSection({
             </div>
           );
         })}
-        {!subcat?.userDefined && (
-          <Typography.Text type="secondary">
-            목록에서 고르는 기능은 다음 단계(P5)에서 제공합니다
-          </Typography.Text>
-        )}
       </Space>
     </Card>
+  );
+}
+
+const WARN_PILL: React.CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  height: 22,
+  padding: "0 8px",
+  borderRadius: 11,
+  fontSize: 12,
+  fontWeight: 700,
+  whiteSpace: "nowrap",
+  background: "#fff",
+  color: C.incText,
+  border: `1.5px solid ${C.warn}`,
+};
+
+/** [+ Block 선택]: pick Items from the list query result of this Project/Revision. */
+function CandidatePicker({
+  typeName,
+  chosen,
+  load,
+  onAdd,
+}: {
+  typeName: string;
+  chosen: string[];
+  load?: () => Promise<RuntimeOption[]>;
+  onAdd: (names: string[]) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [candidates, setCandidates] = useState<RuntimeOption[]>();
+  const [error, setError] = useState<string>();
+  const [picked, setPicked] = useState<string[]>([]);
+  const start = async () => {
+    setOpen(true);
+    setPicked([]);
+    setCandidates(undefined);
+    setError(undefined);
+    try {
+      setCandidates(await load!());
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "목록을 가져오지 못했습니다");
+    }
+  };
+  return (
+    <>
+      <Button size="small" disabled={!load} onClick={start}>
+        {`+ ${typeName} 선택`}
+      </Button>
+      <Modal
+        open={open}
+        title={`${typeName} 선택`}
+        okText="추가"
+        cancelText="취소"
+        okButtonProps={{ disabled: picked.length === 0 }}
+        onCancel={() => setOpen(false)}
+        onOk={() => {
+          onAdd(picked);
+          setOpen(false);
+        }}
+      >
+        {error ? (
+          <Typography.Text type="danger">{error}</Typography.Text>
+        ) : !candidates ? (
+          <Spin />
+        ) : candidates.length === 0 ? (
+          <Typography.Text type="secondary">목록이 비어 있습니다</Typography.Text>
+        ) : (
+          <Checkbox.Group
+            style={{ display: "flex", flexDirection: "column", gap: 6 }}
+            value={[...chosen, ...picked]}
+            onChange={(v) => setPicked((v as string[]).filter((n) => !chosen.includes(n)))}
+            options={candidates.map((c) => ({
+              value: c.value,
+              label: c.label,
+              disabled: chosen.includes(c.value),
+            }))}
+          />
+        )}
+      </Modal>
+    </>
   );
 }

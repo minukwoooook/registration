@@ -12,3 +12,5 @@ class Settings(BaseSettings):
     internal_api_token: str
     # Local only: registers POST /internal/dev/clock (D7). Never set in production.
     dev_clock_enabled: bool = False
+    # Local only: registers the fake Checkbox plugin (app.actions.dev_fake). Never in production.
+    dev_plugins_enabled: bool = False

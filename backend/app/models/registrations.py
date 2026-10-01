@@ -1,7 +1,8 @@
 """Models for Registrations: create, form, value save, support period, S4 candidates."""
 
-from datetime import date
+from datetime import date, datetime
 from enum import StrEnum
+from typing import Literal
 
 from pydantic import Field
 
@@ -44,10 +45,19 @@ class Warning(CamelModel):
     reason: str
 
 
+class Invalidated(CamelModel):
+    """A check cleared because its Action, rerun on save, failed (ACTION_FAIL / ACTION_ERROR)."""
+
+    input_key: str
+    item: str | None
+    reason: str
+    message: str
+
+
 class SaveOut(CamelModel):
     status: str
     missing_count: int
-    invalidated: list[dict] = []  # Checkbox Actions re-run on save (P5)
+    invalidated: list[Invalidated] = []
     linked_updated: int = 0  # successors updated by Link sync (P6)
     warnings: list[Warning] = []
 
@@ -109,7 +119,7 @@ class RegistrationHeader(CamelModel):
 class FormItem(CamelModel):
     section_key: str
     name: str
-    in_source_list: bool = True  # checked against Block/Label lists from P5
+    in_source_list: bool = True  # False: a Block/Label no longer in its list query result
 
 
 class FormValue(CamelModel):
@@ -129,11 +139,143 @@ class MissingOut(CamelModel):
 
 class FormOut(CamelModel):
     registration: RegistrationHeader | None  # None: S4 input step (new-form)
+    version_id: int  # the version the form follows (for /runtime/* calls)
     predecessors: list[dict] = []  # P6
     sections: list[FormSection]
     items: list[FormItem]
     values: list[FormValue]
     missing: list[MissingOut]
+
+
+# --- history, delete -------------------------------------------------------------------------
+
+
+class ValueEntry(CamelModel):
+    """A REG_VALUE_HIST row."""
+
+    kind: Literal["VALUE"] = "VALUE"
+    at: datetime
+    by: str
+    by_name: str
+    input_key: str
+    label: str  # of the version the Registration follows; the key if it lacks the Input
+    item: str | None
+    value_seq: int
+    old_value: str | None
+    new_value: str | None
+    source: str | None
+
+
+class EventEntry(CamelModel):
+    """A REG_EVENT_HIST row."""
+
+    kind: Literal["EVENT"] = "EVENT"
+    at: datetime
+    by: str
+    by_name: str
+    event_type: str
+    from_value: str | None
+    to_value: str | None
+    reason: str | None
+
+
+class HistoryOut(CamelModel):
+    entries: list[ValueEntry | EventEntry]
+    next_cursor: str | None
+
+
+class StatusOut(CamelModel):
+    status: str
+    missing_count: int
+
+
+class SuccessorRef(CamelModel):
+    registration_id: int
+    system_name: str
+    project_display_name: str
+    revision_name: str | None
+
+
+class RegDeleteOut(CamelModel):
+    deletable: bool
+    successors: list[SuccessorRef]  # Link successors, from P6
+
+
+# --- 값 불러오기 ------------------------------------------------------------------------------
+
+
+class CopySource(CamelModel):
+    registration_id: int
+    project_display_name: str
+    project_code: str
+    revision_name: str | None
+    status: str
+    version_no: int
+    updated_at: datetime
+
+
+class CopyPreviewIn(CamelModel):
+    source_id: int
+
+
+class CopyChange(CamelModel):
+    input_key: str
+    item: str | None
+    values: list[str]
+    current: list[str]  # the target's value now; non-empty and different = overwritten
+
+
+class CopySkipped(CamelModel):
+    input_key: str
+    reason: str  # NOT_IN_VERSION (LINK from P6)
+
+
+class CopyPreviewOut(CamelModel):
+    changes: list[CopyChange]
+    items_added: list[ItemRef]
+    unmatched_items: list[ItemRef]
+    skipped: list[CopySkipped]
+
+
+# --- runtime (ADMIN Query · Action) ----------------------------------------------------------
+
+
+class FormValues(CamelModel):
+    """The screen's current values: common Section, and the Item the Input belongs to."""
+
+    common: dict[str, str | None] = {}
+    item: dict[str, str | None] = {}
+
+
+class RuntimeIn(CamelModel):
+    system_id: int
+    version_id: int
+    project_id: int
+    revision_id: int | None = None
+    input_key: str | None = None  # options, action
+    section_key: str | None = None  # subcat-candidates
+    item: str | None = None
+    form_values: FormValues = FormValues()
+
+
+class OptionOut(CamelModel):
+    value: str
+    label: str
+
+
+class OptionsOut(CamelModel):
+    options: list[OptionOut]
+    truncated: bool
+
+
+class CandidatesOut(CamelModel):
+    candidates: list[OptionOut]
+    truncated: bool
+
+
+class ActionOut(CamelModel):
+    status: str  # OK / FAIL / ERROR
+    message: str
 
 
 # --- delete dry run, S4 candidates, hub ------------------------------------------------------

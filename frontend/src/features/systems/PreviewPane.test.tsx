@@ -1,0 +1,99 @@
+import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
+import { describe, expect, it } from "vitest";
+import type { Hub, SubcatType } from "../../api/types";
+import { server } from "../../mocks/server";
+import { CARD } from "../../test/projectFixtures";
+import { API, renderAt } from "../../test/render";
+import { fromDefinition } from "./definitionModel";
+import { PreviewPane } from "./PreviewPane";
+
+const STATE = fromDefinition({
+  sections: [
+    {
+      sectionKey: "common",
+      name: "공통",
+      subcatType: null,
+      minItems: 0,
+      inputs: [
+        {
+          inputKey: "jira_key",
+          type: "TEXT",
+          label: "Jira",
+          required: false,
+          attrs: [],
+          options: [],
+        },
+        {
+          inputKey: "pd",
+          type: "DROPDOWN",
+          label: "Power Domain",
+          required: false,
+          attrs: [
+            { key: "option_source", values: ["QUERY"] },
+            { key: "option_query_id", values: ["88"] },
+          ],
+          options: [],
+        },
+      ],
+    },
+  ],
+});
+
+const SQL = { 88: "SELECT :in_jira_key VALUE, 'x' LABEL FROM DUAL" };
+const SUBCATS: SubcatType[] = [];
+const HUB: Hub = {
+  project: { ...CARD, id: 1 },
+  revisions: [{ id: 5, name: "EVT1", mto: null, milestones: [] }],
+  commonSystems: [],
+  revisionMatrix: [],
+  recommendedOnly: [],
+};
+
+describe("PreviewPane", () => {
+  it("runs no query until a sample Project is chosen", () => {
+    renderAt(<PreviewPane state={STATE} querySqlById={SQL} subcatTypes={SUBCATS} />);
+    expect(
+      screen.getByText("샘플 Project를 고르면 쿼리 옵션과 Block 목록을 실행해 봅니다"),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/미리보기에서는 실행하지 않음/)).toBeInTheDocument();
+  });
+
+  it("runs a query option with the sample Project and the values typed in the preview", async () => {
+    let body: unknown;
+    server.use(
+      http.get(`${API}/projects`, () =>
+        HttpResponse.json([{ id: 1, code: "PRJ1", displayName: "A칩" }]),
+      ),
+      http.get(`${API}/projects/1/hub`, () => HttpResponse.json(HUB)),
+      http.post(`${API}/admin/queries/test`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({
+          columns: ["VALUE", "LABEL"],
+          rows: [["DV-A", "From DV-A"]],
+          truncated: false,
+        });
+      }),
+    );
+    renderAt(<PreviewPane state={STATE} querySqlById={SQL} subcatTypes={SUBCATS} />);
+    await userEvent.type(screen.getByLabelText("샘플 Project"), "A");
+    await userEvent.click(await screen.findByTitle("PRJ1 · A칩"));
+    await userEvent.click(screen.getByLabelText("샘플 Revision"));
+    await userEvent.click(await screen.findByTitle("EVT1"));
+
+    await userEvent.type(await screen.findByLabelText(/Jira/), "DV-A");
+    await userEvent.click(screen.getByLabelText(/Power Domain/));
+    expect(await screen.findByTitle("From DV-A")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(body).toEqual({
+        purpose: "OPTION",
+        sqlText: SQL[88],
+        sampleProjectId: 1,
+        sampleRevisionId: 5,
+        binds: { in_jira_key: "DV-A" },
+      }),
+    );
+    expect(screen.queryByRole("button", { name: "저장" })).not.toBeInTheDocument();
+  });
+});

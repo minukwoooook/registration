@@ -35,6 +35,10 @@ export const QUERY_ATTR_PURPOSE: Record<string, QueryPurpose> = {
   action_query_id: "ACTION",
 };
 
+/** Plugin Checkbox params: `action_param.<name>`, declared by the plugin, not by
+ * INPUT_TYPE_ATTR_DEF (spec.md → 플러그인 Action). */
+export const PARAM_PREFIX = "action_param.";
+
 // Attributes that only apply when another attribute has a given value.
 const SHOWN_WHEN: Record<string, [string, string]> = {
   option_query_id: ["option_source", "QUERY"],
@@ -126,13 +130,15 @@ export function toDefinition(state: EditorState, defs: InputTypeAttrDef[]): Defi
       minItems: s.minItems,
       inputs: s.inputs.map((i) => {
         const shown = new Set(visibleAttrs(i, defs).map((d) => d.attrKey));
+        const plugin = getAttr(i, "action_type")[0] === "PLUGIN";
+        const kept = (key: string) => shown.has(key) || (plugin && key.startsWith(PARAM_PREFIX));
         return {
           inputKey: i.inputKey,
           type: i.type,
           label: i.label,
           description: i.description,
           required: i.required,
-          attrs: i.attrs.filter((a) => shown.has(a.key) && a.values.length > 0),
+          attrs: i.attrs.filter((a) => kept(a.key) && a.values.length > 0),
           options: hasStaticOptions(i) ? i.options : [],
         };
       }),

@@ -69,8 +69,11 @@ describe("ProjectHubPage (S3 상세 모드)", () => {
       "href",
       "/projects/1/systems/new?revision=12&system=3",
     );
-    for (const add of screen.getAllByRole("link", { name: "+ System 추가" }))
-      expect(add).toHaveAttribute("href", "/projects/1/systems/new");
+    // One way in, whatever the System's Scope (spec.md → Project 허브).
+    expect(screen.getByRole("link", { name: "+ System 추가" })).toHaveAttribute(
+      "href",
+      "/projects/1/systems/new",
+    );
     const steps = screen.getAllByRole("listitem").map((s) => s.getAttribute("data-done"));
     expect(steps).toEqual(["true", "true", "true"]);
     expect(screen.getByText("Revision (2)")).toBeInTheDocument();

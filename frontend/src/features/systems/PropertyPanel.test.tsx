@@ -32,8 +32,15 @@ const DEFS = [
   d("DROPDOWN", "option_source", "옵션 출처", "CODE", 1),
   d("DROPDOWN", "option_query_id", "옵션 쿼리", "QUERY_REF", 2),
   d("BUTTON", "multi_yn", "다중 선택", "YN", 3),
+  d("CHECKBOX", "action_type", "Action 방식", "CODE", 1),
+  d("CHECKBOX", "action_query_id", "Action 쿼리", "QUERY_REF", 2),
+  d("CHECKBOX", "action_key", "플러그인", "TEXT", 3),
 ];
 const CODES = {
+  ACTION_TYPE: [
+    { code: "SQL", name: "SQL" },
+    { code: "PLUGIN", name: "플러그인" },
+  ],
   OPTION_SOURCE: [
     { code: "STATIC", name: "정적 목록" },
     { code: "QUERY", name: "쿼리" },
@@ -240,5 +247,42 @@ describe("PropertyPanel", () => {
     expect(screen.getByText("SECTION_KEY = 'repo'")).toBeInTheDocument();
     rerender(panel({ ...base, sectionKey: "block", subcatType: "BLOCK" }));
     expect(screen.getByLabelText("Section Key")).toBeDisabled();
+  });
+
+  it("picks a registered plugin and fills the params it declares", async () => {
+    server.use(
+      http.get(`${API}/admin/action-plugins`, () =>
+        HttpResponse.json([
+          {
+            key: "dev_prefix",
+            label: "(로컬) 접두어 확인",
+            params: [
+              { name: "value", label: "확인할 값", required: true },
+              { name: "prefix", label: "접두어", required: false },
+            ],
+          },
+        ]),
+      ),
+    );
+    const s = addInput(saved, saved[0].uid, { inputKey: "ok", type: "CHECKBOX", label: "OK" });
+    const start = { ...s[0].inputs[1], attrs: [{ key: "action_type", values: ["PLUGIN"] }] };
+    const onChange = vi.fn();
+    render(<InputHarness start={start} onChange={onChange} />);
+    await userEvent.click(screen.getByLabelText("플러그인"));
+    await userEvent.click(await screen.findByTitle("(로컬) 접두어 확인"));
+    expect(screen.getByLabelText("확인할 값 *")).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("확인할 값 *"), "{{{{in.jira_key}}");
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        attrs: [
+          { key: "action_type", values: ["PLUGIN"] },
+          { key: "action_key", values: ["dev_prefix"] },
+          { key: "action_param.value", values: ["{{in.jira_key}}"] },
+        ],
+      }),
+    );
+    expect(
+      screen.getByText("{{in.<key>}}로 다른 Input의 값을 넣을 수 있습니다"),
+    ).toBeInTheDocument();
   });
 });

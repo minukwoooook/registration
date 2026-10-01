@@ -64,15 +64,13 @@ export function ProjectHubPage() {
         onChanged={reload}
         onDeleted={() => navigate("/overview")}
       />
-      <Card
-        size="small"
-        title="Project 공통 System"
-        extra={
-          <Link to={addPath} style={linkButton()}>
-            + System 추가
-          </Link>
-        }
-      >
+      <div style={{ display: "flex", justifyContent: "flex-end" }}>
+        {/* One way in: S4 lists every System, Project 공통 and Revision별 alike. */}
+        <Link to={addPath} style={linkButton(true)}>
+          + System 추가
+        </Link>
+      </div>
+      <Card size="small" title="Project 공통 System">
         {commonSystems.length ? (
           <Space wrap size={8}>
             {commonSystems.map((s) => (
@@ -96,18 +94,13 @@ export function ProjectHubPage() {
           </Space>
         }
         extra={
-          <Space>
-            <Input
-              aria-label="System 찾기"
-              placeholder="System 찾기"
-              style={{ width: 180 }}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-            <Link to={addPath} style={linkButton(true)}>
-              + System 추가
-            </Link>
-          </Space>
+          <Input
+            aria-label="System 찾기"
+            placeholder="System 찾기"
+            style={{ width: 180 }}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
         }
       >
         <RevisionHeaders

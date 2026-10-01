@@ -62,11 +62,12 @@ flowchart LR
 - 상단: [← 등록 현황](목록 상태 복원), 단계 표시.
 - Project 정보 카드: 메타데이터, "전사 값과 다름" 배지와 [비교·재동기화], 관련 팀과 팀별 과제명의 [관리] 링크, [Project 삭제].
 - Revision 열 머리 메뉴: [이름 변경] [MTO 수정] [삭제].
-- Project 공통 System 칩 영역, Revision별 System 매트릭스(등록된 System + 추천만, 열 = Revision).
+- [+ System 추가] 하나(두 카드 위). Project 공통 System 칩 영역, Revision별 System 매트릭스(등록된 System + 추천만, 열 = Revision, 빈 칸 `+ 추가`는 System·Revision을 미리 고른 S4).
 
 ### S4 System 추가
 - 추천 카드(추천 사유 표시), 전체 System 표(이름 검색, 이미 등록된 System은 흐리게, 비활성 등록은 "비활성" 표시와 [해제]), [추천 | 전체 | 내가 담당] 전환, Scope 필터.
-- 오른쪽 등록 계획 패널: 선행 확인 체크박스, 진행 순서, [다음].
+- 오른쪽 등록 계획 패널: 선택한 System과 등록 단위 안내(Project 공통 / Revision별), Revision별이면 Revision 선택과 [+ 새 Revision 추가](대화상자, 전사 Revision 후보 또는 직접 입력, MTO 선택), 선행 확인 체크박스, 진행 순서, [다음].
+- 표의 Scope 열과 필터는 "Project 공통"/"Revision별"로 쓴다.
 - [다음]을 누르면 같은 S4 주소에서 입력 단계로 넘어간다. 진행 순서(`plan`, System ID 목록)와 현재 단계(`step`)는 URL 쿼리에 두어 새로고침해도 이어서 진행한다. 이미 저장한 단계는 Registration이 있는지로 판단한다.
 - 입력 단계는 S5와 같은 입력 폼 컴포넌트를 쓴다. 저장하기 전이므로 Registration은 아직 없다. 마지막 단계를 저장하면 그 Registration의 S5로 이동한다.
 
@@ -74,6 +75,9 @@ flowchart LR
 - 헤더: System, Project/Revision, 상태, 버전, 선행 상태 배지, [다른 등록에서 불러오기], [다른 등록과 비교], [변경 이력], 더보기 메뉴([비활성화/해제] [삭제]).
 - 지원 기간 입력, 공통 Section 폼, Sub Category Section은 Item별 카드(아코디언).
 - 하단: [저장].
+- 쿼리 옵션 Dropdown·Button은 열 때 화면의 현재 값으로 목록을 가져온다. 참조하는 칸이 비어 있으면 비활성이고 "○○을 먼저 입력하세요"를 보여준다. Checkbox Action은 체크하는 순간 실행하고, FAIL이면 체크하지 않고 메시지를 보여준다. 저장 뒤 서버 재실행으로 해제된 칸은 안내한다.
+- Block·Label Section은 [Item 고르기]로 후보 목록에서 여러 개를 고른다. 원본 목록에 없는 Item은 "원본 목록에 없음" 경고를 붙인다.
+- [다른 등록에서 불러오기]: 대상 선택 → 미리보기(가져올 칸, 덮어쓰는 칸, 미매칭 Item 수) → 덮어쓰는 칸이 있으면 확인 → 폼에 채움(저장은 [저장]). [변경 이력]은 폼 대신 이력 목록(최신순, [더 보기])을 보여주는 탭이다. 더보기 메뉴의 [삭제]는 삭제할 수 없으면 비활성이고 이유를 툴팁으로 보여준다.
 - S4의 입력 단계도 같은 폼을 쓴다. 이때는 하위 단계 줄 `[TraceX(선행) ✓] → [Perf]`을 표시하고, 하단 버튼은 [이 System 제외] [나중에 입력] [저장하고 다음]이다.
 
 ### S12 System 기준 화면
@@ -116,7 +120,7 @@ flowchart LR
     - Input Key: "SQL과 조회에서 이 Input을 가리키는 이름입니다. 발행 후에는 바꿀 수 없습니다." 아래에 예시 세 줄: 쿼리(옵션·기본값·Action) `:in_<key>`, Action 템플릿 `{{in.<key>}}`, 담당자 View `V_REG_VALUE`에서 `INPUT_KEY = '<key>'`.
     - Section Key: "담당자 View(`V_REG_VALUE`)에서 `SECTION_KEY = '<key>'`로 이 그룹의 값만 골라낼 때 씁니다. 발행 후에는 바꿀 수 없습니다."
   - 속성 패널: 발행된 Input·Section의 Key는 읽기 전용으로 보여주고 같은 안내를 붙인다. Draft에서 새로 만든 것은 Key를 고칠 수 있다.
-  - **PM 화면 미리보기**: Input이 없는 Section은 보이지 않는다(PM 화면과 같음). 정적 옵션의 Dropdown·Button은 목록을 펼쳐 골라 볼 수 있고, 고른 값은 미리보기에서만 쓰며 저장하지 않는다(Button 다중 선택도 같음). 쿼리 옵션은 미리보기에서 실행하지 않고 그렇게 안내한다(샘플 Project로 실행하는 것은 P5).
+  - **PM 화면 미리보기**: Input이 없는 Section은 보이지 않는다(PM 화면과 같음). 정적 옵션의 Dropdown·Button은 목록을 펼쳐 골라 볼 수 있고, 고른 값은 미리보기에서만 쓰며 저장하지 않는다(Button 다중 선택도 같음). 미리보기 위에서 샘플 Project(PR System이면 Revision도)를 고르면 쿼리 옵션 Dropdown·Button과 Block·Label 후보 목록을 실제로 실행한다(쿼리 테스트 API, 미리보기의 입력값을 `:in_*`·`:item_name`으로 바인딩). 샘플 Project를 고르지 않으면 실행하지 않고 그렇게 안내한다.
 
 ### S9 의존 그래프
 - 선행 → 후행 그래프, System 검색과 Scope 필터, 노드를 누르면 선행·후행 경로 강조, 오른쪽 패널(선행, 후행, 연결된 Input, [System 편집 열기]).

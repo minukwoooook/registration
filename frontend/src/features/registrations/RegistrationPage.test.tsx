@@ -11,6 +11,7 @@ import { API, newQueryClient } from "../../test/render";
 import { RegistrationPage } from "./RegistrationPage";
 
 const FORM: Form = {
+  versionId: 12,
   registration: {
     id: 1,
     system: { id: 3, code: "BUSCFG", name: "Bus Config", scope: "PR" },
@@ -58,7 +59,10 @@ function show(form: Form = FORM) {
     http.get(`${API}/registrations/1/form`, () => HttpResponse.json(form)),
   );
   const router = createMemoryRouter(
-    [{ path: "/registrations/:regId", element: <RegistrationPage /> }],
+    [
+      { path: "/registrations/:regId", element: <RegistrationPage /> },
+      { path: "/projects/:pid", element: <p>허브</p> },
+    ],
     {
       initialEntries: ["/registrations/1"],
     },
@@ -68,7 +72,193 @@ function show(form: Form = FORM) {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+  return router;
 }
+
+const SAVED = { status: "IN_PROGRESS", missingCount: 0, linkedUpdated: 0, warnings: [] };
+
+const PERM_FORM: Form = {
+  ...FORM,
+  sections: [
+    {
+      ...FORM.sections[0],
+      inputs: [
+        ...FORM.sections[0].inputs,
+        {
+          inputKey: "perm_ok",
+          type: "CHECKBOX",
+          label: "권한 확인",
+          required: false,
+          attrs: [
+            { key: "action_type", values: ["SQL"] },
+            { key: "action_query_id", values: ["9"] },
+          ],
+          options: [],
+          dependsOn: ["jira_key"],
+        },
+      ],
+    },
+  ],
+  values: [{ inputKey: "jira_key", item: null, values: ["DV-A"], source: "USER" }],
+};
+
+describe("RegistrationPage (S5) · P5", () => {
+  it("runs a Checkbox Action against this Registration's System, version and Revision", async () => {
+    let body: unknown;
+    show(PERM_FORM);
+    server.use(
+      http.post(`${API}/runtime/action`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ status: "OK", message: "" });
+      }),
+    );
+    await userEvent.click(await screen.findByRole("checkbox", { name: /권한 확인/ }));
+    await waitFor(() =>
+      expect(body).toEqual({
+        systemId: 3,
+        versionId: 10,
+        projectId: 7,
+        revisionId: 5,
+        inputKey: "perm_ok",
+        item: null,
+        formValues: { common: { jira_key: "DV-A" }, item: {} },
+      }),
+    );
+  });
+
+  it("tells which checks the server cleared on save", async () => {
+    show(PERM_FORM);
+    server.use(
+      http.post(`${API}/runtime/action`, () => HttpResponse.json({ status: "OK", message: "" })),
+      http.patch(`${API}/registrations/1/values`, () =>
+        HttpResponse.json({
+          ...SAVED,
+          invalidated: [
+            { inputKey: "perm_ok", item: null, reason: "ACTION_FAIL", message: "권한 없음" },
+          ],
+        }),
+      ),
+    );
+    await userEvent.click(await screen.findByRole("checkbox", { name: /권한 확인/ }));
+    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(
+      await screen.findByText(
+        "저장했지만 확인에 실패해 체크를 해제했습니다: 권한 확인 (권한 없음)",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("deactivates after confirming, and offers to reactivate a deactivated one", async () => {
+    let called = "";
+    show();
+    server.use(
+      http.post(`${API}/registrations/1/deactivate`, () => {
+        called = "deactivate";
+        return HttpResponse.json({ status: "DEACTIVATED", missingCount: 1 });
+      }),
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "더보기" }));
+    await userEvent.click(await screen.findByText("비활성화"));
+    await userEvent.click(await screen.findByRole("button", { name: "비활성화" }));
+    await waitFor(() => expect(called).toBe("deactivate"));
+  });
+
+  it("offers 비활성 해제 when deactivated", async () => {
+    show({ ...FORM, registration: { ...FORM.registration!, status: "DEACTIVATED" } });
+    await userEvent.click(await screen.findByRole("button", { name: "더보기" }));
+    expect(await screen.findByText("비활성 해제")).toBeInTheDocument();
+  });
+
+  it("deletes after confirming and goes back to the hub", async () => {
+    let deleted = false;
+    const router = show();
+    server.use(
+      http.delete(`${API}/registrations/1`, ({ request }) => {
+        if (new URL(request.url).searchParams.get("dryRun"))
+          return HttpResponse.json({ deletable: true, successors: [] });
+        deleted = true;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "더보기" }));
+    await userEvent.click(await screen.findByText("삭제"));
+    await userEvent.click(await screen.findByRole("button", { name: "삭제" }));
+    expect(await screen.findByText("허브")).toBeInTheDocument();
+    expect(deleted).toBe(true);
+    expect(router.state.location.pathname).toBe("/projects/7");
+  });
+
+  it("says why a PM cannot delete", async () => {
+    show();
+    server.use(
+      http.delete(`${API}/registrations/1`, () =>
+        HttpResponse.json({ deletable: false, successors: [] }),
+      ),
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "더보기" }));
+    await userEvent.click(await screen.findByText("삭제"));
+    expect(
+      await screen.findByText("직접 입력하거나 불러온 값이 있는 등록은 ADMIN만 지울 수 있습니다."),
+    ).toBeInTheDocument();
+  });
+
+  it("switches to the history and back", async () => {
+    show();
+    server.use(
+      http.get(`${API}/registrations/1/history`, () =>
+        HttpResponse.json({ entries: [], nextCursor: null }),
+      ),
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "변경 이력" }));
+    expect(await screen.findByText("이력이 없습니다")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "입력으로 돌아가기" }));
+    expect(await screen.findByLabelText(/Jira/)).toBeInTheDocument();
+  });
+
+  it("fills the form from another registration and saves it as COPY", async () => {
+    let body: unknown;
+    show();
+    server.use(
+      http.get(`${API}/registrations/1/copy-sources`, () =>
+        HttpResponse.json([
+          {
+            registrationId: 40,
+            projectDisplayName: "A칩",
+            projectCode: "PRJ1",
+            revisionName: "EVT1",
+            status: "IN_PROGRESS",
+            versionNo: 2,
+            updatedAt: "2026-09-30T10:00:00",
+          },
+        ]),
+      ),
+      http.post(`${API}/registrations/1/copy-preview`, () =>
+        HttpResponse.json({
+          changes: [{ inputKey: "jira_key", item: null, values: ["DV-C"], current: [] }],
+          itemsAdded: [],
+          unmatchedItems: [],
+          skipped: [],
+        }),
+      ),
+      http.patch(`${API}/registrations/1/values`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ ...SAVED, invalidated: [] });
+      }),
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "다른 등록에서 불러오기" }));
+    await userEvent.click(await screen.findByRole("button", { name: "A칩 / EVT1 미리보기" }));
+    await userEvent.click(await screen.findByRole("button", { name: "적용" }));
+    expect(await screen.findByLabelText(/Jira/)).toHaveValue("DV-C");
+    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    await waitFor(() =>
+      expect(body).toEqual({
+        changes: [{ inputKey: "jira_key", item: null, values: ["DV-C"], source: "COPY" }],
+        itemsAdded: [],
+        itemsRemoved: [],
+      }),
+    );
+  });
+});
 
 describe("RegistrationPage (S5)", () => {
   it("shows the System, where it is registered, its status and version", async () => {

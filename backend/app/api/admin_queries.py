@@ -64,7 +64,7 @@ def test_query(
     conn: oracledb.Connection = Depends(get_conn),
     user: CurrentUser = Depends(current_user),
 ):
-    binds = {"user_id": user.user_id}
+    binds = {**body.binds, "user_id": user.user_id}
     if body.sample_project_id is not None:
         p = projects.get(conn, body.sample_project_id)
         if p is None:
@@ -80,7 +80,6 @@ def test_query(
                 [{"field": "sampleRevisionId", "reason": "NOT_IN_PROJECT"}],
             )
         binds["revision"] = r.name
-    # :item_name and :in_* come from a sample Registration (P5).
     result = query_executor.execute(conn, body.sql_text, body.purpose, binds)
     return QueryTestOut(columns=result.columns, rows=result.rows, truncated=result.truncated)
 

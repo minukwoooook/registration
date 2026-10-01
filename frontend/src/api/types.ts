@@ -56,3 +56,16 @@ export type SystemCandidate = S["SystemCandidate"];
 export type HubCell = S["HubCell"];
 export type HubMatrixRow = S["HubMatrixRow"];
 export type DeleteDryRun = S["DeleteDryRun"];
+export type Invalidated = S["Invalidated"];
+export type StatusResult = S["StatusOut"];
+export type RegDeleteDryRun = S["RegDeleteOut"];
+export type HistoryPage = S["HistoryOut"];
+export type HistoryEntry = HistoryPage["entries"][number];
+export type CopySource = S["CopySource"];
+export type CopyPreview = S["CopyPreviewOut"];
+
+// Runtime (ADMIN Query · Action): the screen's current values, before saving.
+export type FormValues = { common: Record<string, string>; item: Record<string, string> };
+export type RuntimeOption = S["OptionOut"];
+export type ActionResult = S["ActionOut"];
+export type ActionPlugin = S["ActionPluginOut"];

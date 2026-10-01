@@ -1,16 +1,18 @@
-"""Registrations: create, save values/Items, defaults, recompute, form, delete rules.
+"""Registrations: create, save values/Items, defaults, recompute, form, deactivate, history,
+delete rules.
 
 Everything runs in the request's transaction (app.db.get_conn): a value save, its defaults and
 the recomputed status are committed together or not at all.
 """
 
+import base64
 from dataclasses import dataclass, field
+from datetime import datetime
 
 from app import clock
 from app.api.errors import ApiError
 from app.auth.adapter import CurrentUser
 from app.engine import query_executor
-from app.engine.draft_validator import QUERY_ATTRS
 from app.engine.query_executor import QueryPurpose, QueryRejected
 from app.engine.status_engine import (
     InputFacts,
@@ -24,28 +26,43 @@ from app.models.registrations import (
     CreateOut,
     DeletableRegistration,
     DeleteDryRun,
+    EventEntry,
     FormInput,
     FormItem,
     FormOut,
     FormSection,
     FormValue,
+    HistoryOut,
+    Invalidated,
     MissingOut,
     ProjectRef,
     RefName,
+    RegDeleteOut,
     RegistrationHeader,
     RegistrationIn,
     SaveOut,
+    StatusOut,
     SupportPeriodPatch,
     SystemRef,
+    ValueEntry,
     ValuesPatch,
     Warning,
 )
 from app.models.systems import Definition, InputDef, SectionDef, SystemOut
-from app.repositories import admin_queries, projects, revisions, systems, versioning
+from app.repositories import (
+    admin_queries,
+    projects,
+    revisions,
+    subcat_types,
+    systems,
+    users,
+    versioning,
+)
 from app.repositories import registrations as repo
 from app.repositories.projects import ProjectRow
 from app.repositories.registrations import RegRow
 from app.repositories.revisions import RevisionRow
+from app.services import runtime
 
 Cell = tuple[str, str | None]  # (input key, item name)
 
@@ -67,6 +84,7 @@ class Ctx:
     section_ids: dict[str, int]
     input_ids: dict[str, int]
     queries: dict[int, tuple[QueryPurpose, str]]
+    list_queries: dict[str, int]  # listed Sub Category type code -> its list query
     inputs: dict[str, tuple[InputDef, SectionDef]] = field(init=False)
 
     def __post_init__(self):
@@ -76,7 +94,7 @@ class Ctx:
         return next((s for s in self.defn.sections if s.section_key == key), None)
 
 
-def _context(
+def context(
     conn, system: SystemOut, version_id: int, project: ProjectRow, revision: RevisionRow | None
 ) -> Ctx:
     v = versioning.get_version(conn, version_id)
@@ -91,11 +109,16 @@ def _context(
         section_ids=section_ids,
         input_ids=input_ids,
         queries={q.id: (q.purpose, q.sql_text) for q in admin_queries.list_all(conn)},
+        list_queries={
+            t.type_code: t.list_query_id
+            for t in subcat_types.list_all(conn)
+            if t.list_query_id is not None
+        },
     )
 
 
-def _reg_context(conn, reg: RegRow) -> Ctx:
-    return _context(
+def reg_context(conn, reg: RegRow) -> Ctx:
+    return context(
         conn,
         systems.get(conn, reg.system_id),
         reg.version_id,
@@ -119,7 +142,7 @@ class State:
         return self.cells.get(cell, ([], ""))[0]
 
 
-def _state(conn, reg_id: int, ctx: Ctx) -> State:
+def load_state(conn, reg_id: int, ctx: Ctx) -> State:
     section_by_id = {v: k for k, v in ctx.section_ids.items()}
     input_by_id = {v: k for k, v in ctx.input_ids.items()}
     item_rows, item_names, items = {}, {}, {}
@@ -154,38 +177,12 @@ def _static_options(inp: InputDef) -> set[str] | None:
     return None
 
 
-def depends_on(inp: InputDef, queries: dict[int, tuple[QueryPurpose, str]]) -> list[str]:
-    """Input Keys the Input's queries bind as :in_<key>."""
-    out: list[str] = []
-    for attr, purpose in QUERY_ATTRS.items():
-        qid = _attr(inp, attr)
-        if not qid or int(qid[0]) not in queries:
-            continue
-        try:
-            binds = query_executor.validate(queries[int(qid[0])][1], purpose)
-        except QueryRejected:
-            continue
-        out += [b[3:] for b in binds if b.startswith("in_") and b[3:] not in out]
-    return out
+def _query_options(inp: InputDef) -> bool:
+    return _attr(inp, "option_source")[:1] == ["QUERY"]
 
 
-def _binds(ctx: Ctx, state: State, inp: InputDef, item: str | None, user_id: str) -> dict | None:
-    """Bind values for the Input's queries, or None when a referenced Input is still empty."""
-    binds = {
-        "project_code": ctx.project.code,
-        "revision": ctx.revision.name if ctx.revision else None,
-        "item_name": item,
-        "user_id": user_id,
-    }
-    _, own_section = ctx.inputs[inp.input_key]
-    for key in depends_on(inp, ctx.queries):
-        target = ctx.inputs.get(key)
-        same_section = target and target[1].section_key == own_section.section_key
-        value = state.value((key, item if same_section else None))
-        if not value:
-            return None
-        binds[f"in_{key}"] = value[0]
-    return binds
+def _lookup(state: State) -> runtime.Lookup:
+    return lambda key, item: state.value((key, item))
 
 
 def _default(
@@ -194,22 +191,32 @@ def _default(
     """(values, dropped-for-options) for an empty cell, or None to try again later."""
     source = _attr(inp, "default_source")[:1]
     if source == ["STATIC"]:
-        return static_default(_attr(inp, "default_value"), _static_options(inp))
-    if source != ["QUERY"]:
+        found = _attr(inp, "default_value")
+    elif source == ["QUERY"]:
+        binds, empty = runtime.binds(ctx, inp, item, _lookup(state), user_id, runtime.DEFAULT_ATTRS)
+        if empty:
+            return None
+        purpose, sql = ctx.queries[int(_attr(inp, "default_query_id")[0])]
+        try:
+            result = query_executor.execute(conn, sql, QueryPurpose.DEFAULT, binds)
+        except QueryRejected:
+            return [], False  # a failing default query leaves the cell empty
+        col = result.columns.index("VALUE")
+        found = [str(r[col]) for r in result.rows if r[col] is not None]
+        multi = inp.type == "BUTTON" and _attr(inp, "multi_yn")[:1] == ["Y"]
+        found = list(dict.fromkeys(found)) if multi else found[:1]
+    else:
         return [], False
-    binds = _binds(ctx, state, inp, item, user_id)
-    if binds is None:
-        return None
-    purpose, sql = ctx.queries[int(_attr(inp, "default_query_id")[0])]
+    if not _query_options(inp):
+        return static_default(found, _static_options(inp))
+    # Query options: keep only the defaults the option query lists (spec → 값의 출처와 기본값).
     try:
-        result = query_executor.execute(conn, sql, QueryPurpose.DEFAULT, binds)
+        pairs, _ = runtime.options(conn, ctx, inp, item, _lookup(state), user_id)
+    except runtime.InputsEmpty:
+        return None
     except QueryRejected:
-        return [], False  # a failing default query leaves the cell empty
-    col = result.columns.index("VALUE")
-    found = [str(r[col]) for r in result.rows if r[col] is not None]
-    multi = inp.type == "BUTTON" and _attr(inp, "multi_yn")[:1] == ["Y"]
-    found = list(dict.fromkeys(found)) if multi else found[:1]
-    return static_default(found, _static_options(inp))
+        return [], False
+    return static_default(found, {v for v, _ in pairs})
 
 
 def _fill_defaults(
@@ -271,11 +278,21 @@ def _evaluate(conn, reg_status: str | None, support_end, ctx: Ctx, state: State)
     return compute_status(facts, clock.today())
 
 
-def recompute(conn, reg_id: int, reason: str, user_id: str, *, created: bool = False) -> RegRow:
-    """Recompute and store status and missing count; record a status change (ADR-0009)."""
+def recompute(
+    conn,
+    reg_id: int,
+    reason: str,
+    user_id: str,
+    *,
+    created: bool = False,
+    deactivated: bool | None = None,
+) -> RegRow:
+    """Recompute and store status and missing count; record a status change (ADR-0009).
+    `deactivated` sets the manual flag (default: keep it, i.e. the stored DEACTIVATED)."""
     reg = repo.get(conn, reg_id)
-    ctx = _reg_context(conn, reg)
-    result = _evaluate(conn, reg.status, reg.support_end, ctx, _state(conn, reg_id, ctx))
+    ctx = reg_context(conn, reg)
+    flag = reg.status if deactivated is None else ("DEACTIVATED" if deactivated else None)
+    result = _evaluate(conn, flag, reg.support_end, ctx, load_state(conn, reg_id, ctx))
     changed = created or result.status != reg.status
     repo.update_status(conn, reg_id, result.status, result.missing_count, changed, user_id)
     if changed:
@@ -343,7 +360,7 @@ def create(conn, body: RegistrationIn, user: CurrentUser, origin: str = "MANUAL"
     system, project, revision = _target(conn, body.system_id, body.project_id, body.revision_id)
     if repo.find(conn, system.id, project.id, body.revision_id) is not None:
         raise ApiError(409, "RULE_VIOLATION", "이미 등록된 System입니다")
-    ctx = _context(conn, system, system.latest_version_id, project, revision)
+    ctx = context(conn, system, system.latest_version_id, project, revision)
     reg_id = repo.insert(
         conn,
         system_id=system.id,
@@ -360,22 +377,33 @@ def create(conn, body: RegistrationIn, user: CurrentUser, origin: str = "MANUAL"
         c for s in ctx.defn.sections if s.subcat_type is None for c in _section_cells(ctx, s, None)
     ]
     _fill_defaults(conn, reg_id, ctx, state, commons, user.user_id, warnings)
-    _apply(conn, reg_id, ctx, state, body, user.user_id, warnings)
+    invalidated: list[Invalidated] = []
+    _apply(conn, reg_id, ctx, state, body, user.user_id, warnings, invalidated)
     reg = recompute(conn, reg_id, "CREATE", user.user_id, created=True)
     return CreateOut(
-        id=reg_id, status=reg.status, missing_count=reg.missing_count, warnings=warnings
+        id=reg_id,
+        status=reg.status,
+        missing_count=reg.missing_count,
+        warnings=warnings,
+        invalidated=invalidated,
     )
 
 
 def save_values(conn, reg_id: int, body: ValuesPatch, user: CurrentUser) -> SaveOut:
     reg = reg_or_404(conn, reg_id)
-    ctx = _reg_context(conn, reg)
+    ctx = reg_context(conn, reg)
     warnings: list[Warning] = []
+    invalidated: list[Invalidated] = []
     items_changed = _apply(
-        conn, reg_id, ctx, _state(conn, reg_id, ctx), body, user.user_id, warnings
+        conn, reg_id, ctx, load_state(conn, reg_id, ctx), body, user.user_id, warnings, invalidated
     )
     reg = recompute(conn, reg_id, "ITEM_CHANGE" if items_changed else "INPUT_CHANGE", user.user_id)
-    return SaveOut(status=reg.status, missing_count=reg.missing_count, warnings=warnings)
+    return SaveOut(
+        status=reg.status,
+        missing_count=reg.missing_count,
+        warnings=warnings,
+        invalidated=invalidated,
+    )
 
 
 def _apply(
@@ -386,11 +414,13 @@ def _apply(
     body: ValuesPatch,
     user_id: str,
     warnings: list[Warning],
+    invalidated: list[Invalidated],
 ) -> bool:
-    """Validate everything first (a format error saves nothing), then write. Returns whether
-    Items changed."""
+    """Validate everything first (a format or option error saves nothing), rerun Checkbox
+    Actions (a failing check is cleared, the rest is saved), then write. Returns whether Items
+    changed."""
     errors: list[dict] = []
-    active = {k: set(v) for k, v in state.items.items()}
+    active = {k: list(v) for k, v in state.items.items()}  # Items after this save, in order
     for ref, adding in [(r, False) for r in body.items_removed] + [
         (r, True) for r in body.items_added
     ]:
@@ -400,11 +430,12 @@ def _apply(
                 {"sectionKey": ref.section_key, "item": ref.name, "reason": "UNKNOWN_SECTION"}
             )
             continue
-        names = active.setdefault(ref.section_key, set())
+        names = active.setdefault(ref.section_key, [])
         if adding:
-            names.add(ref.name)
+            if ref.name not in names:
+                names.append(ref.name)
         elif ref.name in names:
-            names.discard(ref.name)
+            names.remove(ref.name)
         else:
             errors.append(
                 {"sectionKey": ref.section_key, "item": ref.name, "reason": "UNKNOWN_ITEM"}
@@ -417,7 +448,7 @@ def _apply(
             continue
         inp, s = ctx.inputs[c.input_key]
         if (c.item is None) != (s.subcat_type is None) or (
-            c.item is not None and c.item not in active.get(s.section_key, set())
+            c.item is not None and c.item not in active.get(s.section_key, [])
         ):
             errors.append({**where, "reason": "UNKNOWN_ITEM"})
             continue
@@ -435,6 +466,25 @@ def _apply(
         changes.append((c, values))
     if errors:
         raise ApiError(400, "VALIDATION_FAILED", "입력값을 확인하세요", errors)
+
+    # Cells this save really changes, then the checks that need queries, before any write.
+    pending: dict[Cell, tuple[list[str], str]] = {
+        (c.input_key, c.item): (values, c.source)
+        for c, values in changes
+        if state.value((c.input_key, c.item)) != values
+    }
+    changed = set(pending)
+
+    def after(key: str, item: str | None) -> list[str]:
+        return pending[(key, item)][0] if (key, item) in pending else state.value((key, item))
+
+    errors = _check_new_items(conn, ctx, state, body, user_id)
+    errors += _check_query_options(conn, ctx, active, changed, after, user_id)
+    if errors:
+        raise ApiError(400, "VALIDATION_FAILED", "입력값을 확인하세요", errors)
+    verified = _rerun_actions(
+        conn, ctx, state, active, pending, changed, after, user_id, invalidated
+    )
 
     for ref in body.items_removed:
         row = state.item_rows[(ref.section_key, ref.name)]
@@ -467,30 +517,134 @@ def _apply(
         )
 
     changed_keys: set[str] = set()
-    for c, values in changes:
-        cell = (c.input_key, c.item)
+    for cell, (values, source) in pending.items():
         old = state.value(cell)
-        if old == values:
+        if old == values:  # a new check that failed: nothing to write
             continue
-        section_key = ctx.inputs[c.input_key][1].section_key
-        item_id = state.item_rows[(section_key, c.item)].id if c.item else None
+        key, item = cell
+        item_id = state.item_rows[(ctx.inputs[key][1].section_key, item)].id if item else None
         repo.replace_cell(
-            conn, reg_id, ctx.input_ids[c.input_key], item_id, values, c.source, user_id, old=old
+            conn, reg_id, ctx.input_ids[key], item_id, values, source, user_id, old=old
         )
-        state.cells[cell] = (values, c.source)
-        changed_keys.add(c.input_key)
+        state.cells[cell] = (values, source)
+        changed_keys.add(key)
+    for key, item in verified:
+        item_id = state.item_rows[(ctx.inputs[key][1].section_key, item)].id if item else None
+        repo.set_verified(conn, reg_id, ctx.input_ids[key], item_id)
 
-    # Query defaults that were waiting for an Input saved just now (spec → 값의 출처와 기본값).
+    # Defaults that were waiting for an Input saved just now (spec → 값의 출처와 기본값): a query
+    # default, or any default checked against an option query.
     waiting = []
     for key, (inp, s) in ctx.inputs.items():
-        if (
-            _attr(inp, "default_source")[:1] == ["QUERY"]
-            and set(depends_on(inp, ctx.queries)) & changed_keys
-        ):
+        refs = runtime.depends_on(inp, ctx.queries, runtime.DEFAULT_ATTRS + runtime.OPTION_ATTRS)
+        if _attr(inp, "default_source")[:1] in (["QUERY"], ["STATIC"]) and set(refs) & changed_keys:
             items = [None] if s.subcat_type is None else state.items.get(s.section_key, [])
             waiting += [(key, item) for item in items]
     _fill_defaults(conn, reg_id, ctx, state, waiting, user_id, warnings)
     return bool(body.items_added or body.items_removed)
+
+
+def _refs(ctx: Ctx, inp: InputDef, section: SectionDef, item: str | None, attrs) -> set[Cell]:
+    """Cells the Input's queries (only `attrs`) read through :in_* / {{in.*}}."""
+    out: set[Cell] = set()
+    for key in runtime.depends_on(inp, ctx.queries, attrs):
+        target = ctx.inputs.get(key)
+        out.add((key, item if target and target[1].section_key == section.section_key else None))
+    return out
+
+
+def _cells_of(ctx: Ctx, active: dict[str, list[str]], wanted):
+    """(Input, Section, cell) of every active cell whose Input passes `wanted`."""
+    for key, (inp, s) in ctx.inputs.items():
+        if wanted(inp):
+            for item in [None] if s.subcat_type is None else active.get(s.section_key, []):
+                yield inp, s, (key, item)
+
+
+def _check_new_items(conn, ctx: Ctx, state: State, body: ValuesPatch, user_id: str) -> list[dict]:
+    """New or restored Block/Label Items must be in the list query result (spec → Sub Category
+    Section). Items already chosen are not checked again."""
+    errors: list[dict] = []
+    lists: dict[str, set[str] | None] = {}
+    for ref in body.items_added:
+        s = ctx.section(ref.section_key)
+        if s.subcat_type not in ctx.list_queries or ref.name in state.items.get(s.section_key, []):
+            continue
+        if s.section_key not in lists:
+            try:
+                pairs, _ = runtime.candidates(conn, ctx, s, _lookup(state), user_id)
+                lists[s.section_key] = {v for v, _ in pairs}
+            except QueryRejected:
+                lists[s.section_key] = None
+        names = lists[s.section_key]
+        if names is None or ref.name not in names:
+            reason = "LIST_UNAVAILABLE" if names is None else "NOT_IN_LIST"
+            errors.append({"sectionKey": s.section_key, "item": ref.name, "reason": reason})
+    return errors
+
+
+def _check_query_options(
+    conn, ctx: Ctx, active: dict[str, list[str]], changed: set[Cell], after, user_id: str
+) -> list[dict]:
+    """Query option cells changed now, or whose referenced Inputs changed now, must be in the
+    option query result for the values after this save (spec → 저장과 동시 편집)."""
+    errors: list[dict] = []
+    for inp, s, cell in _cells_of(ctx, active, _query_options):
+        values = after(*cell)
+        refs = _refs(ctx, inp, s, cell[1], runtime.OPTION_ATTRS)
+        if not values or (cell not in changed and not refs & changed):
+            continue
+        where = {"inputKey": cell[0], "item": cell[1]}
+        try:
+            pairs, _ = runtime.options(conn, ctx, inp, cell[1], after, user_id)
+        except runtime.InputsEmpty:
+            pairs = []
+        except QueryRejected:
+            errors.append({**where, "reason": "OPTIONS_UNAVAILABLE"})
+            continue
+        if not set(values) <= {v for v, _ in pairs}:
+            errors.append({**where, "reason": "NOT_IN_OPTIONS"})
+    return errors
+
+
+def _has_action(inp: InputDef) -> bool:
+    return inp.type == "CHECKBOX" and bool(_attr(inp, "action_type"))
+
+
+def _rerun_actions(
+    conn,
+    ctx: Ctx,
+    state: State,
+    active: dict[str, list[str]],
+    pending: dict[Cell, tuple[list[str], str]],
+    changed: set[Cell],
+    after,
+    user_id: str,
+    invalidated: list[Invalidated],
+) -> list[Cell]:
+    """Rerun the Action of checks made now (a copied check counts as new) and of kept checks
+    whose referenced Inputs changed now. A FAIL or an error clears the check in `pending`.
+    Returns the cells that passed (spec → ADMIN Query 바인드 변수)."""
+    verified: list[Cell] = []
+    for inp, s, cell in _cells_of(ctx, active, _has_action):
+        if after(*cell) != ["Y"]:
+            continue
+        new_check = cell in pending and (state.value(cell) != ["Y"] or pending[cell][1] == "COPY")
+        if not new_check and not _refs(ctx, inp, s, cell[1], runtime.ACTION_ATTRS) & changed:
+            continue
+        try:
+            status, message = runtime.action(conn, ctx, inp, cell[1], after, user_id)
+        except runtime.InputsEmpty:
+            status, message = "ERROR", "참조하는 입력이 비어 있습니다"
+        if status == "OK":
+            verified.append(cell)
+            continue
+        pending[cell] = ([], pending[cell][1] if cell in pending else "USER")
+        reason = "ACTION_FAIL" if status == "FAIL" else "ACTION_ERROR"
+        invalidated.append(
+            Invalidated(input_key=cell[0], item=cell[1], reason=reason, message=message)
+        )
+    return verified
 
 
 def set_support_period(conn, reg_id: int, body: SupportPeriodPatch, user: CurrentUser) -> SaveOut:
@@ -539,7 +693,8 @@ def _form_sections(ctx: Ctx) -> list[FormSection]:
         FormSection(
             **s.model_dump(exclude={"inputs"}),
             inputs=[
-                FormInput(**i.model_dump(), depends_on=depends_on(i, ctx.queries)) for i in s.inputs
+                FormInput(**i.model_dump(), depends_on=runtime.depends_on(i, ctx.queries))
+                for i in s.inputs
             ],
         )
         for s in ctx.defn.sections
@@ -547,9 +702,28 @@ def _form_sections(ctx: Ctx) -> list[FormSection]:
     ]
 
 
-def _form_body(ctx: Ctx, state: State, result: StatusResult) -> dict:
+def _source_lists(conn, ctx: Ctx, state: State, user_id: str) -> dict[str, set[str] | None]:
+    """Section key -> Block/Label names its list query returns now (None: the query failed, so
+    nothing is flagged). Only listed Sections that have Items."""
+    out: dict[str, set[str] | None] = {}
+    for s in ctx.defn.sections:
+        if s.subcat_type in ctx.list_queries and state.items.get(s.section_key):
+            try:
+                pairs, _ = runtime.candidates(conn, ctx, s, _lookup(state), user_id)
+                out[s.section_key] = {v for v, _ in pairs}
+            except QueryRejected:
+                out[s.section_key] = None
+    return out
+
+
+def _form_body(conn, ctx: Ctx, state: State, result: StatusResult, user_id: str) -> dict:
+    lists = _source_lists(conn, ctx, state, user_id)
     items = [
-        FormItem(section_key=sk, name=n)
+        FormItem(
+            section_key=sk,
+            name=n,
+            in_source_list=lists.get(sk) is None or n in lists[sk],
+        )
         for s in ctx.defn.sections
         for sk in [s.section_key]
         for n in state.items.get(sk, [])
@@ -571,18 +745,24 @@ def _form_body(ctx: Ctx, state: State, result: StatusResult) -> dict:
         )
         for m in result.missing
     ]
-    return {"sections": _form_sections(ctx), "items": items, "values": values, "missing": missing}
+    return {
+        "version_id": ctx.version_id,
+        "sections": _form_sections(ctx),
+        "items": items,
+        "values": values,
+        "missing": missing,
+    }
 
 
-def _display_name(conn, project: ProjectRow, viewer_team: str | None) -> str:
+def display_name(conn, project: ProjectRow, viewer_team: str | None) -> str:
     aliases = {a.team_code: a.alias for a in projects.aliases(conn, project.id)}
     return aliases.get(viewer_team or "", project.name)
 
 
 def form(conn, reg_id: int, user: CurrentUser) -> FormOut:
     reg = reg_or_404(conn, reg_id)
-    ctx = _reg_context(conn, reg)
-    state = _state(conn, reg_id, ctx)
+    ctx = reg_context(conn, reg)
+    state = load_state(conn, reg_id, ctx)
     result = _evaluate(conn, reg.status, reg.support_end, ctx, state)
     header = RegistrationHeader(
         id=reg.id,
@@ -595,7 +775,7 @@ def form(conn, reg_id: int, user: CurrentUser) -> FormOut:
         project=ProjectRef(
             id=ctx.project.id,
             code=ctx.project.code,
-            display_name=_display_name(conn, ctx.project, user.team_code),
+            display_name=display_name(conn, ctx.project, user.team_code),
         ),
         revision=RefName(id=ctx.revision.id, name=ctx.revision.name) if ctx.revision else None,
         version_id=ctx.version_id,
@@ -607,7 +787,7 @@ def form(conn, reg_id: int, user: CurrentUser) -> FormOut:
         support_end=reg.support_end,
         support_end_default=result.default_end,
     )
-    return FormOut(registration=header, **_form_body(ctx, state, result))
+    return FormOut(registration=header, **_form_body(conn, ctx, state, result, user.user_id))
 
 
 def new_form(
@@ -615,14 +795,14 @@ def new_form(
 ) -> FormOut:
     """The S4 input step: latest published version with a preview of the defaults."""
     system, project, revision = _target(conn, system_id, project_id, revision_id)
-    ctx = _context(conn, system, system.latest_version_id, project, revision)
+    ctx = context(conn, system, system.latest_version_id, project, revision)
     state = State({}, {}, {})
     commons = [
         c for s in ctx.defn.sections if s.subcat_type is None for c in _section_cells(ctx, s, None)
     ]
     _fill_defaults(conn, None, ctx, state, commons, user.user_id, [])
     result = _evaluate(conn, None, None, ctx, state)
-    return FormOut(registration=None, **_form_body(ctx, state, result))
+    return FormOut(registration=None, **_form_body(conn, ctx, state, result, user.user_id))
 
 
 # --- delete rules ----------------------------------------------------------------------------
@@ -658,3 +838,96 @@ def delete_with(conn, plan: DeleteDryRun) -> None:
         )
     for r in plan.registrations:
         repo.delete(conn, r.id)
+
+
+def delete_one(conn, reg_id: int, user: CurrentUser, *, dry_run_only: bool) -> RegDeleteOut | None:
+    """DELETE /registrations/{id}. Successors that Link to it are listed from P6."""
+    reg_or_404(conn, reg_id)
+    plan = RegDeleteOut(deletable=can_delete(conn, reg_id, user), successors=[])
+    if dry_run_only:
+        return plan
+    if not plan.deletable:
+        raise ApiError(
+            409, "RULE_VIOLATION", "직접 입력한 값이 있는 Registration은 ADMIN만 지울 수 있습니다"
+        )
+    repo.delete(conn, reg_id)
+    return None
+
+
+# --- deactivate / reactivate -----------------------------------------------------------------
+
+
+def set_deactivated(conn, reg_id: int, deactivated: bool, user: CurrentUser) -> StatusOut:
+    """Manual DEACTIVATED and its release (spec → 비활성화 / 해제, REASON MANUAL)."""
+    reg = reg_or_404(conn, reg_id)
+    if (reg.status == "DEACTIVATED") == deactivated:
+        raise ApiError(
+            409,
+            "RULE_VIOLATION",
+            "이미 비활성입니다" if deactivated else "비활성 상태가 아닙니다",
+        )
+    flag = "Y" if deactivated else "N"
+    repo.add_event(conn, reg_id, "DEACTIVATE", None, flag, "MANUAL", user.user_id)
+    reg = recompute(conn, reg_id, "MANUAL", user.user_id, deactivated=deactivated)
+    return StatusOut(status=reg.status, missing_count=reg.missing_count)
+
+
+# --- history ---------------------------------------------------------------------------------
+
+
+def _encode_cursor(row: repo.HistRow) -> str:
+    raw = f"{row.at.isoformat()}|{row.kind}|{row.hist_id}"
+    return base64.urlsafe_b64encode(raw.encode()).decode().rstrip("=")
+
+
+def _decode_cursor(cursor: str) -> repo.Cursor:
+    try:
+        raw = base64.urlsafe_b64decode(cursor + "=" * (-len(cursor) % 4)).decode()
+        at, kind, hist_id = raw.split("|")
+        return datetime.fromisoformat(at), kind, int(hist_id)
+    except ValueError:  # also bad base64 and bad UTF-8
+        raise ApiError(
+            400, "VALIDATION_FAILED", "잘못된 cursor입니다", [{"field": "cursor", "reason": "BAD"}]
+        ) from None
+
+
+def history(conn, reg_id: int, cursor: str | None, limit: int) -> HistoryOut:
+    """Value and event history merged, newest first (ADR-0013), with an opaque cursor."""
+    reg = reg_or_404(conn, reg_id)
+    ctx = reg_context(conn, reg)
+    after = _decode_cursor(cursor) if cursor else None
+    rows = repo.history(conn, reg_id, after, limit + 1)
+    page, more = rows[:limit], len(rows) > limit
+    keys = {v: k for k, v in ctx.input_ids.items()}
+    items = {it.id: it.name for it in repo.items(conn, reg_id)}
+    names = users.names(conn, sorted({r.by for r in page}))
+    entries = []
+    for r in page:
+        common = {"at": r.at, "by": r.by, "by_name": names.get(r.by, r.by)}
+        if r.kind == "VALUE":
+            key = keys.get(r.input_id, str(r.input_id))
+            label = ctx.inputs[key][0].label if key in ctx.inputs else key
+            entries.append(
+                ValueEntry(
+                    **common,
+                    input_key=key,
+                    label=label,
+                    item=items.get(r.item_id),
+                    value_seq=r.value_seq,
+                    old_value=r.old_value,
+                    new_value=r.new_value,
+                    source=r.source,
+                )
+            )
+        else:
+            entries.append(
+                EventEntry(
+                    **common,
+                    event_type=r.event_type,
+                    from_value=r.from_value,
+                    to_value=r.to_value,
+                    reason=r.reason,
+                )
+            )
+    next_cursor = _encode_cursor(page[-1]) if more else None
+    return HistoryOut(entries=entries, next_cursor=next_cursor)

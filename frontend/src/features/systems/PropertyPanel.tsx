@@ -1,7 +1,10 @@
+import { useQuery } from "@tanstack/react-query";
 import { Button, Empty, Form, Input, InputNumber, Select, Space, Switch, Typography } from "antd";
-import type { InputType, InputTypeAttrDef, SubcatType } from "../../api/types";
+import { apiFetch } from "../../api/client";
+import type { ActionPlugin, InputType, InputTypeAttrDef, SubcatType } from "../../api/types";
 import { QueryEditor } from "../../components/QueryEditor";
 import {
+  PARAM_PREFIX,
   QUERY_ATTR_PURPOSE,
   getAttr,
   hasStaticOptions,
@@ -148,7 +151,11 @@ function InputPanel(props: Props & { input: EInput }) {
       </Space>
       {visibleAttrs(input, props.attrDefs).map((d) => (
         <Form.Item key={d.attrKey} label={d.label} htmlFor={`attr-${d.attrKey}`}>
-          <AttrField def={d} {...props} disabled={!edit} />
+          {d.attrKey === "action_key" ? (
+            <PluginFields input={input} onInputChange={change} disabled={!edit} />
+          ) : (
+            <AttrField def={d} {...props} disabled={!edit} />
+          )}
         </Form.Item>
       ))}
       {hasStaticOptions(input) && <OptionsEditor {...props} disabled={!edit} />}
@@ -228,6 +235,75 @@ function AttrField({
         />
       );
   }
+}
+
+/** A plugin Action: the registered plugin, then a field per param it declares
+ * (`action_param.<name>`, spec.md → 플러그인 Action). */
+function PluginFields({
+  input,
+  onInputChange: change,
+  disabled,
+}: {
+  input: EInput;
+  onInputChange: (next: EInput) => void;
+  disabled: boolean;
+}) {
+  const plugins = useQuery({
+    queryKey: ["action-plugins"],
+    queryFn: () => apiFetch<ActionPlugin[]>("/admin/action-plugins"),
+  });
+  const key = getAttr(input, "action_key")[0];
+  const plugin = plugins.data?.find((p) => p.key === key);
+  const choose = (next?: string) => {
+    // Params belong to the plugin: switching plugins drops the old ones.
+    const kept = { ...input, attrs: input.attrs.filter((a) => !a.key.startsWith(PARAM_PREFIX)) };
+    change(setAttr(kept, "action_key", next ? [next] : []));
+  };
+  return (
+    <Space orientation="vertical" style={{ width: "100%" }}>
+      <Select
+        id="attr-action_key"
+        allowClear
+        disabled={disabled}
+        loading={plugins.isLoading}
+        value={key}
+        placeholder="등록된 플러그인"
+        onChange={choose}
+        options={(plugins.data ?? []).map((p) => ({
+          value: p.key,
+          label: p.label,
+          title: p.label,
+        }))}
+      />
+      {plugin && plugin.params.length > 0 && (
+        <>
+          {plugin.params.map((p) => {
+            const attrKey = PARAM_PREFIX + p.name;
+            return (
+              <Form.Item
+                key={p.name}
+                label={`${p.label}${p.required ? " *" : ""}`}
+                htmlFor={`param-${p.name}`}
+                style={{ marginBottom: 8 }}
+              >
+                <Input
+                  id={`param-${p.name}`}
+                  disabled={disabled}
+                  value={getAttr(input, attrKey)[0] ?? ""}
+                  onChange={(e) =>
+                    change(setAttr(input, attrKey, e.target.value ? [e.target.value] : []))
+                  }
+                />
+              </Form.Item>
+            );
+          })}
+          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            {"{{in.<key>}}로 다른 Input의 값을 넣을 수 있습니다"}
+          </Typography.Text>
+        </>
+      )}
+    </Space>
+  );
 }
 
 function OptionsEditor({

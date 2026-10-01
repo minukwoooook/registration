@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Button,
   Card,
@@ -21,7 +21,12 @@ import { C } from "../../app/theme";
 import { useLeaveGuard } from "../../app/useLeaveGuard";
 import { StatusBadge } from "../../components/StatusBadge";
 import { StepIndicator } from "../../components/StepIndicator";
+import { RevisionAddDialog } from "../projects/RevisionAddDialog";
 import { InputForm } from "./InputForm";
+import { apiRuntime } from "./runtime";
+
+// Scope in the PM's words (spec.md → System 선택): P is registered once, PR per Revision.
+const SCOPE_LABEL: Record<string, string> = { P: "Project 공통", PR: "Revision별" };
 
 const where = (hub: Hub, revision: number | null, withCode = true) => {
   const rev = hub.revisions.find((r) => r.id === revision)?.name;
@@ -94,6 +99,7 @@ function Picker({
   const [mine, setMine] = useState(false);
   const [picked, setPicked] = useState<number | null>(null);
   const [planRev, setPlanRev] = useState<number | null>(revision);
+  const [addingRev, setAddingRev] = useState(false);
   const shown = candidates.filter(
     (c) =>
       c.name.toLowerCase().includes(q.trim().toLowerCase()) &&
@@ -102,6 +108,12 @@ function Picker({
   );
   const pick = candidates.find((c) => c.systemId === picked);
   const needsRev = pick?.scope === "PR" && planRev == null;
+  const qc = useQueryClient();
+  const reactivate = useMutation({
+    mutationFn: (regId: number) =>
+      apiFetch(`/registrations/${regId}/reactivate`, { method: "POST" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["system-candidates"] }),
+  });
 
   return (
     <>
@@ -131,14 +143,14 @@ function Picker({
               ]}
             />
             <Select
-              aria-label="Scope"
-              style={{ width: 130 }}
+              aria-label="등록 단위"
+              style={{ width: 150 }}
               value={scope}
               onChange={setScope}
               options={[
-                { value: "ALL", label: "전체 Scope", title: "전체 Scope" },
-                { value: "P", label: "Scope P", title: "P" },
-                { value: "PR", label: "Scope PR", title: "PR" },
+                { value: "ALL", label: "등록 단위 전체", title: "등록 단위 전체" },
+                { value: "P", label: SCOPE_LABEL.P, title: SCOPE_LABEL.P },
+                { value: "PR", label: SCOPE_LABEL.PR, title: SCOPE_LABEL.PR },
               ]}
             />
           </Space>
@@ -180,7 +192,7 @@ function Picker({
               },
               { title: "담당", key: "owners", render: (_, c) => c.ownerNames.join(", ") || "─" },
               {
-                title: "Scope",
+                title: "등록 단위",
                 key: "scope",
                 render: (_, c) => (
                   <span
@@ -192,7 +204,7 @@ function Picker({
                       fontWeight: 600,
                     }}
                   >
-                    {c.scope}
+                    {SCOPE_LABEL[c.scope]}
                   </span>
                 ),
               },
@@ -202,9 +214,20 @@ function Picker({
                 key: "status",
                 render: (_, c) =>
                   c.registrationId ? (
-                    <Link to={`/registrations/${c.registrationId}`}>
-                      <StatusBadge status={c.status!} />
-                    </Link>
+                    <Space size={6}>
+                      <Link to={`/registrations/${c.registrationId}`}>
+                        <StatusBadge status={c.status!} />
+                      </Link>
+                      {c.status === "DEACTIVATED" && (
+                        <Button
+                          size="small"
+                          aria-label={`${c.name} 해제`}
+                          onClick={() => reactivate.mutate(c.registrationId!)}
+                        >
+                          해제
+                        </Button>
+                      )}
+                    </Space>
                   ) : (
                     <Typography.Text type="secondary">─</Typography.Text>
                   ),
@@ -233,27 +256,61 @@ function Picker({
                 <Typography.Text type="secondary">표에서 System을 고르세요</Typography.Text>
               )}
             </div>
+            {pick && (
+              <Typography.Text type="secondary">
+                {pick.scope === "PR"
+                  ? "Revision마다 따로 등록합니다"
+                  : "Project 전체에 한 번 등록합니다"}
+              </Typography.Text>
+            )}
             {pick?.scope === "PR" && (
               <div>
                 <div className="reg-label">Revision</div>
-                <Select
-                  aria-label="Revision"
-                  placeholder="Revision 선택"
-                  style={{ width: "100%", marginTop: 4 }}
-                  value={planRev ?? undefined}
-                  onChange={(v: number) => setPlanRev(v)}
-                  options={hub.revisions.map((r) => ({
-                    value: r.id,
-                    label: r.name,
-                    title: r.name,
-                  }))}
-                />
-                {needsRev && (
+                {hub.revisions.length === 0 ? (
+                  <Typography.Text type="secondary" style={{ display: "block", marginTop: 4 }}>
+                    이 Project에는 아직 Revision이 없습니다
+                  </Typography.Text>
+                ) : (
+                  <Select
+                    aria-label="Revision"
+                    placeholder="Revision 선택"
+                    style={{ width: "100%", marginTop: 4 }}
+                    value={planRev ?? undefined}
+                    onChange={(v: number) => setPlanRev(v)}
+                    options={hub.revisions.map((r) => ({
+                      value: r.id,
+                      label: r.name,
+                      title: r.name,
+                    }))}
+                  />
+                )}
+                {needsRev && hub.revisions.length > 0 && (
                   <Typography.Text style={{ color: C.incText, fontSize: 12 }}>
-                    PR System은 Revision을 고르세요
+                    Revision을 고르세요
                   </Typography.Text>
                 )}
+                <Button
+                  type="link"
+                  size="small"
+                  style={{ padding: 0, display: "block" }}
+                  onClick={() => setAddingRev(true)}
+                >
+                  + 새 Revision 추가
+                </Button>
               </div>
+            )}
+            {addingRev && (
+              <RevisionAddDialog
+                projectId={hub.project.id}
+                projectCode={hub.project.code}
+                fromErp={hub.project.source === "ERP"}
+                onCancel={() => setAddingRev(false)}
+                onDone={(created) => {
+                  setAddingRev(false);
+                  setPlanRev(created.id);
+                  qc.invalidateQueries({ queryKey: ["hub", hub.project.id] });
+                }}
+              />
             )}
             <Button
               type="primary"
@@ -310,6 +367,8 @@ function InputStep({
     onSuccess: (r) => {
       if (r.warnings.length)
         message.warning(`옵션에 없는 기본값 ${r.warnings.length}건을 채우지 않았습니다`);
+      if (r.invalidated.length)
+        message.warning(`확인에 실패한 체크 ${r.invalidated.length}건을 해제하고 등록했습니다`);
       setCreated(r.id);
     },
     onError: (e) => {
@@ -336,6 +395,12 @@ function InputStep({
         onDirtyChange={setDirty}
         saveLabel="저장하고 등록"
         saveUnchanged
+        runtime={apiRuntime({
+          systemId: system.systemId,
+          versionId: form.data.versionId,
+          projectId,
+          revisionId,
+        })}
         onSave={(patch) => create.mutate(patch)}
       />
     </Space>

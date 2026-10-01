@@ -1,14 +1,17 @@
 """Request/response models for the ADMIN reference-data APIs and /lookups."""
 
+import re
 from datetime import datetime
 from typing import Any
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from app.engine.query_executor import QueryPurpose
 from app.models.base import CamelModel
 
 # --- ADMIN Query -----------------------------------------------------------------------------
+
+_PREVIEW_BIND = re.compile(r"^(item_name|in_[a-z][a-z0-9_]*)$")
 
 
 class QueryIn(CamelModel):
@@ -38,15 +41,39 @@ class AdminQueryOut(CamelModel):
 class QueryTestIn(CamelModel):
     purpose: QueryPurpose
     sql_text: str = Field(min_length=1)
-    # Selectable from P3 (Project) / P5 (Registration); until then those binds are NULL.
     sample_project_id: int | None = None
     sample_revision_id: int | None = None
+    # :item_name and :in_<key> values, e.g. what the S8 preview has entered (P5).
+    binds: dict[str, str | None] = {}
+
+    @field_validator("binds")
+    @classmethod
+    def _only_item_and_inputs(cls, v: dict[str, str | None]) -> dict[str, str | None]:
+        bad = [k for k in v if not _PREVIEW_BIND.match(k)]
+        if bad:
+            raise ValueError(f"item_name 또는 in_<key>만 줄 수 있습니다: {', '.join(bad)}")
+        return v
 
 
 class QueryTestOut(CamelModel):
     columns: list[str]
     rows: list[list[Any]]
     truncated: bool
+
+
+# --- Checkbox plugins ------------------------------------------------------------------------
+
+
+class PluginParamOut(CamelModel):
+    name: str
+    label: str
+    required: bool
+
+
+class ActionPluginOut(CamelModel):
+    key: str
+    label: str
+    params: list[PluginParamOut]
 
 
 # --- Sub Category type -----------------------------------------------------------------------

@@ -1,7 +1,7 @@
 """REGISTRATION, REG_ITEM, REG_VALUE and their history tables."""
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 
 import oracledb
 
@@ -253,6 +253,18 @@ def replace_cell(
         )
 
 
+def set_verified(conn: oracledb.Connection, reg_id: int, input_id: int, item_id: int | None):
+    """A Checkbox whose Action passed on save (VERIFIED_AT)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE REG_VALUE SET VERIFIED_AT = SYSTIMESTAMP WHERE REG_ID = :r AND INPUT_ID = :i"
+            " AND DECODE(ITEM_ID, :it, 1, 0) = 1",
+            r=reg_id,
+            i=input_id,
+            it=item_id,
+        )
+
+
 def has_user_values(conn: oracledb.Connection, reg_id: int) -> bool:
     with conn.cursor() as cur:
         cur.execute(
@@ -287,6 +299,58 @@ def add_event(
         )
 
 
+# --- history ---------------------------------------------------------------------------------
+
+
+@dataclass
+class HistRow:
+    kind: str  # VALUE / EVENT
+    hist_id: int
+    at: datetime
+    by: str
+    input_id: int | None
+    item_id: int | None
+    value_seq: int | None
+    old_value: str | None
+    new_value: str | None
+    source: str | None
+    event_type: str | None
+    from_value: str | None
+    to_value: str | None
+    reason: str | None
+
+
+Cursor = tuple[datetime, str, int]  # (at, kind, hist id) of the last row of a page
+
+
+def history(conn: oracledb.Connection, reg_id: int, after: Cursor | None, n: int) -> list[HistRow]:
+    """Value and event history rows, newest first: (time, kind, id) descending."""
+    at, kind, hist_id = after or (None, None, None)
+    with conn.cursor() as cur:
+        cur.setinputsizes(at=oracledb.DB_TYPE_TIMESTAMP)  # a datetime binds as DATE otherwise
+        cur.execute(
+            "SELECT * FROM ("
+            " SELECT 'VALUE' KIND, HIST_ID, CHANGED_AT, CHANGED_BY, INPUT_ID, ITEM_ID, VALUE_SEQ,"
+            "  OLD_VALUE, NEW_VALUE, VALUE_SOURCE, CAST(NULL AS VARCHAR2(20)) EVENT_TYPE,"
+            "  CAST(NULL AS VARCHAR2(4000)) FROM_VALUE, CAST(NULL AS VARCHAR2(4000)) TO_VALUE,"
+            "  CAST(NULL AS VARCHAR2(30)) REASON"
+            " FROM REG_VALUE_HIST WHERE REG_ID = :r"
+            " UNION ALL"
+            " SELECT 'EVENT', HIST_ID, CHANGED_AT, CHANGED_BY, NULL, NULL, NULL, NULL, NULL, NULL,"
+            "  EVENT_TYPE, FROM_VALUE, TO_VALUE, REASON"
+            " FROM REG_EVENT_HIST WHERE REG_ID = :r)"
+            " WHERE :at IS NULL OR CHANGED_AT < :at OR (CHANGED_AT = :at"
+            "  AND (KIND < :kind OR (KIND = :kind AND HIST_ID < :id)))"
+            " ORDER BY CHANGED_AT DESC, KIND DESC, HIST_ID DESC FETCH FIRST :n ROWS ONLY",
+            r=reg_id,
+            at=at,
+            kind=kind,
+            id=hist_id,
+            n=n,
+        )
+        return [HistRow(*row) for row in cur.fetchall()]
+
+
 # --- whole Registration ----------------------------------------------------------------------
 
 
@@ -309,6 +373,30 @@ def summaries(conn: oracledb.Connection, where: str, **binds) -> list[tuple]:
             binds,
         )
         return cur.fetchall()
+
+
+@dataclass
+class SourceRow:
+    reg_id: int
+    project_id: int
+    revision_name: str | None
+    status: str
+    version_no: int
+    updated_at: datetime
+
+
+def others_of_system(conn: oracledb.Connection, system_id: int, except_id: int) -> list[SourceRow]:
+    """The System's other Registrations, most recently updated first (값 불러오기 sources)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT g.REG_ID, g.PROJECT_ID, r.REVISION_NAME, g.STATUS, v.VERSION_NO, g.UPDATED_AT"
+            " FROM REGISTRATION g JOIN SYS_VERSION v ON v.SYS_VERSION_ID = g.SYS_VERSION_ID"
+            " LEFT JOIN PROJECT_REVISION r ON r.REVISION_ID = g.REVISION_ID"
+            " WHERE g.SYSTEM_ID = :s AND g.REG_ID <> :r ORDER BY g.UPDATED_AT DESC, g.REG_ID",
+            s=system_id,
+            r=except_id,
+        )
+        return [SourceRow(*row) for row in cur.fetchall()]
 
 
 def logical_ids(conn: oracledb.Connection, system_id: int) -> tuple[dict, dict]:

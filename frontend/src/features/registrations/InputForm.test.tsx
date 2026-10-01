@@ -1,8 +1,9 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import type { Form, SubcatType } from "../../api/types";
+import type { Form, FormInput, SubcatType } from "../../api/types";
 import { InputForm } from "./InputForm";
+import type { Runtime } from "./runtime";
 
 const SUBCATS: SubcatType[] = [
   {
@@ -37,6 +38,7 @@ const text = (inputKey: string, label: string, required = false) => ({
 
 const FORM: Form = {
   registration: null,
+  versionId: 12,
   predecessors: [],
   sections: [
     {
@@ -152,28 +154,204 @@ describe("InputForm", () => {
     });
   });
 
+  it("has no save button as a preview", () => {
+    show(FORM, { preview: true });
+    expect(screen.queryByRole("button", { name: "저장" })).not.toBeInTheDocument();
+  });
+
   it("shows the reason a cell was refused", () => {
     show(FORM, { errors: [{ inputKey: "jira_key", item: null, reason: "REGEX_MISMATCH" }] });
     expect(screen.getByText("형식이 맞지 않습니다")).toBeInTheDocument();
   });
+});
 
-  it("offers no free-text Items for listed sub categories (P5 picks them from the list)", () => {
-    const form: Form = {
-      ...FORM,
-      sections: [
-        {
-          sectionKey: "blk",
-          name: "Block별",
-          subcatType: "BLOCK",
-          minItems: 1,
-          inputs: [text("spec", "Spec")],
-        },
+// --- P5: queries and Actions run against the screen's current values ------------------------
+
+const queryInput = (inputKey: string, type: "DROPDOWN" | "BUTTON", multi = false) => ({
+  ...text(inputKey, inputKey === "mods" ? "담당 모듈" : "Power Domain"),
+  type,
+  attrs: [
+    { key: "option_source", values: ["QUERY"] },
+    { key: "option_query_id", values: ["8"] },
+    ...(multi ? [{ key: "multi_yn", values: ["Y"] }] : []),
+  ],
+  dependsOn: ["jira_key"],
+});
+
+const checkbox = {
+  ...text("perm_ok", "권한 확인"),
+  type: "CHECKBOX" as const,
+  attrs: [
+    { key: "action_type", values: ["SQL"] },
+    { key: "action_query_id", values: ["9"] },
+  ],
+  dependsOn: ["jira_key"],
+};
+
+const withCommon = (...inputs: FormInput[]): Form => ({
+  ...FORM,
+  sections: [{ ...FORM.sections[0], inputs: [text("jira_key", "Jira", true), ...inputs] }],
+  items: [],
+  values: [],
+  missing: [],
+});
+
+function fakeRuntime(over: Partial<Runtime> = {}): Runtime {
+  return {
+    options: vi.fn(async () => ({
+      options: [
+        { value: "mod_core", label: "Core" },
+        { value: "mod_l2", label: "L2" },
       ],
-      items: [],
-      values: [],
-    };
-    show(form);
+      truncated: false,
+    })),
+    action: vi.fn(async () => ({ status: "OK", message: "확인했습니다" })),
+    candidates: vi.fn(async () => ({
+      candidates: [
+        { value: "CPU", label: "CPU cluster" },
+        { value: "NPU", label: "NPU" },
+      ],
+      truncated: false,
+    })),
+    ...over,
+  };
+}
+
+describe("InputForm runtime (P5)", () => {
+  it("keeps a query option closed until the Input it reads is filled", async () => {
+    const runtime = fakeRuntime();
+    show(withCommon(queryInput("pd", "DROPDOWN")), { runtime });
+    expect(screen.getByText("Jira을(를) 먼저 입력하세요")).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText(/Jira/), "DV-A");
+    expect(screen.queryByText("Jira을(를) 먼저 입력하세요")).not.toBeInTheDocument();
+  });
+
+  it("lists a query Dropdown with the unsaved value and saves the pick", async () => {
+    const runtime = fakeRuntime();
+    const { onSave } = show(withCommon(queryInput("pd", "DROPDOWN")), { runtime });
+    await userEvent.type(screen.getByLabelText(/Jira/), "DV-A");
+    await userEvent.click(screen.getByLabelText(/Power Domain/));
+    await userEvent.click(await screen.findByTitle("L2"));
+    expect(runtime.options).toHaveBeenCalledWith("pd", null, {
+      common: { jira_key: "DV-A" },
+      item: {},
+    });
+    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(onSave).toHaveBeenCalledWith({
+      changes: [
+        { inputKey: "jira_key", item: null, values: ["DV-A"] },
+        { inputKey: "pd", item: null, values: ["mod_l2"] },
+      ],
+      itemsAdded: [],
+      itemsRemoved: [],
+    });
+  });
+
+  it("picks several values from a query Button", async () => {
+    const runtime = fakeRuntime();
+    const { onSave } = show(withCommon(queryInput("mods", "BUTTON", true)), { runtime });
+    await userEvent.type(screen.getByLabelText(/Jira/), "DV-A");
+    expect(screen.getByText("선택 없음")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "담당 모듈 조회" }));
+    const dialog = await screen.findByRole("dialog", { name: "담당 모듈" });
+    await userEvent.click(within(dialog).getByLabelText("Core"));
+    await userEvent.click(within(dialog).getByLabelText("L2"));
+    await userEvent.click(within(dialog).getByRole("button", { name: "선택" }));
+    expect(screen.getByText("Core")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(onSave.mock.calls[0][0].changes).toContainEqual({
+      inputKey: "mods",
+      item: null,
+      values: ["mod_core", "mod_l2"],
+    });
+  });
+
+  it("does not check a Checkbox whose Action fails, and says why", async () => {
+    const runtime = fakeRuntime({
+      action: vi.fn(async () => ({ status: "FAIL", message: "Jira Admin 권한 없음" })),
+    });
+    const { onDirtyChange } = show(withCommon(checkbox), { runtime });
+    await userEvent.type(screen.getByLabelText(/Jira/), "DV-A");
+    onDirtyChange.mockClear();
+    await userEvent.click(screen.getByRole("checkbox", { name: /권한 확인/ }));
+    expect(await screen.findByText("Jira Admin 권한 없음")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: /권한 확인/ })).not.toBeChecked();
+    expect(runtime.action).toHaveBeenCalledWith("perm_ok", null, {
+      common: { jira_key: "DV-A" },
+      item: {},
+    });
+  });
+
+  it("checks a Checkbox whose Action passes", async () => {
+    const runtime = fakeRuntime();
+    const { onSave } = show(withCommon(checkbox), { runtime });
+    expect(screen.getByRole("checkbox", { name: /권한 확인/ })).toBeDisabled();
+    await userEvent.type(screen.getByLabelText(/Jira/), "DV-A");
+    await userEvent.click(screen.getByRole("checkbox", { name: /권한 확인/ }));
+    expect(await screen.findByRole("checkbox", { name: /권한 확인/ })).toBeChecked();
+    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(onSave.mock.calls[0][0].changes).toContainEqual({
+      inputKey: "perm_ok",
+      item: null,
+      values: ["Y"],
+    });
+  });
+
+  const blockForm: Form = {
+    ...FORM,
+    sections: [
+      FORM.sections[0],
+      {
+        sectionKey: "blk",
+        name: "Block별",
+        subcatType: "BLOCK",
+        minItems: 1,
+        inputs: [text("spec", "Spec")],
+      },
+    ],
+    items: [{ sectionKey: "blk", name: "GPU", inSourceList: false }],
+    values: [],
+  };
+
+  it("picks Block Items from the list and flags one that left it", async () => {
+    const runtime = fakeRuntime();
+    const { onSave } = show(blockForm, { runtime });
+    const gpu = screen.getByText("GPU").closest("[data-item]") as HTMLElement;
+    expect(within(gpu).getByText("목록에 없음")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Item 추가" })).not.toBeInTheDocument();
-    expect(screen.getByText(/목록에서 고르는 기능은 다음 단계/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "+ Block 선택" }));
+    const dialog = await screen.findByRole("dialog", { name: "Block 선택" });
+    await userEvent.click(within(dialog).getByLabelText("CPU cluster"));
+    await userEvent.click(within(dialog).getByRole("button", { name: "추가" }));
+    expect(runtime.candidates).toHaveBeenCalledWith("blk", {
+      common: {},
+      item: {},
+    });
+    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(onSave).toHaveBeenCalledWith({
+      changes: [],
+      itemsAdded: [{ sectionKey: "blk", name: "CPU" }],
+      itemsRemoved: [],
+    });
+  });
+
+  it("starts from copied values, saved with the COPY source", async () => {
+    const { onSave } = show(FORM, {
+      copy: {
+        changes: [{ inputKey: "jira_key", item: null, values: ["DV-C"], current: [] }],
+        itemsAdded: [{ sectionKey: "items", name: "NPU" }],
+        unmatchedItems: [],
+        skipped: [],
+      },
+    });
+    expect(screen.getByLabelText(/Jira/)).toHaveValue("DV-C");
+    expect(screen.getByText("NPU")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(onSave).toHaveBeenCalledWith({
+      changes: [{ inputKey: "jira_key", item: null, values: ["DV-C"], source: "COPY" }],
+      itemsAdded: [{ sectionKey: "items", name: "NPU" }],
+      itemsRemoved: [],
+    });
   });
 });

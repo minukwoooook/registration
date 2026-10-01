@@ -152,6 +152,31 @@ def test_test_run_binds_a_sample_project_and_revision(api):
     assert r.json()["rows"] == [["PRJ7", "EVT1"]]
 
 
+def test_test_run_binds_preview_values_for_item_name_and_inputs(api):
+    r = api.post(
+        f"{BASE}/test",
+        headers=ADMIN,
+        json={
+            "purpose": "OPTION",
+            "sqlText": "SELECT :item_name VALUE, :in_jira_key LABEL FROM DUAL",
+            "binds": {"item_name": "CPU", "in_jira_key": "DV-A"},
+        },
+    )
+    assert r.status_code == 200, r.json()
+    assert r.json()["rows"] == [["CPU", "DV-A"]]
+
+
+@pytest.mark.parametrize("name", ["user_id", "project_code", "revision", "in_", "x"])
+def test_test_run_binds_take_only_item_name_and_inputs(api, name):
+    r = api.post(
+        f"{BASE}/test",
+        headers=ADMIN,
+        json={"purpose": "OPTION", "sqlText": "SELECT 1 VALUE, 1 LABEL FROM DUAL",
+              "binds": {name: "v"}},
+    )  # fmt: skip
+    assert r.status_code == 400
+
+
 def test_sample_revision_must_belong_to_the_sample_project(api):
     from tests.db.helpers import create_project
 

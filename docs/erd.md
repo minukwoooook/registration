@@ -107,7 +107,7 @@ Block과 Label 목록은 `SUBCAT_TYPE.LIST_QUERY_ID`의 ADMIN Query로 조회한
 | `action_type` | Checkbox | SQL / PLUGIN |
 | `action_query_id` | Checkbox (SQL) | ADMIN_QUERY ID |
 | `action_key` | Checkbox (PLUGIN) | 플러그인 이름 (예: `jira_permission`) |
-| `action_param.<name>` | Checkbox (PLUGIN) | 템플릿 (예: `{{in.jira_key}}`) |
+| `action_param.<name>` | Checkbox (PLUGIN) | 템플릿 (예: `{{in.jira_key}}`). `<name>`은 고른 플러그인이 코드에 선언한 인자만 쓸 수 있어서 `INPUT_TYPE_ATTR_DEF`에는 행이 없다. |
 | `default_source` | Action이 없는 타입, Link가 아닌 Input | NONE / STATIC / QUERY |
 | `default_value` | 〃 | 값. ATTR_SEQ 1..N이면 다중 기본값 |
 | `default_query_id` | 〃 | ADMIN_QUERY ID |
@@ -118,9 +118,9 @@ Block과 Label 목록은 `SUBCAT_TYPE.LIST_QUERY_ID`의 ADMIN Query로 조회한
 |---|---|---|
 | `REGISTRATION` | REG_ID, SYSTEM_ID, SYS_VERSION_ID, PROJECT_ID, REVISION_ID(P System이면 NULL), ORIGIN(MANUAL/DEFAULT_SYS/PREDECESSOR), SUPPORT_START, SUPPORT_END, STATUS, STATUS_AT, MISSING_CNT | UK(SYSTEM_ID, PROJECT_ID, REVISION_ID). 일부 컬럼이 NULL이어도 Oracle은 중복을 막는다. CREATED_BY가 "System을 추가한 사람"이다. |
 | `REG_ITEM` | ITEM_ID, REG_ID, SECTION_ID, ITEM_NAME, SORT_ORDER, USE_YN | UK(REG_ID, SECTION_ID, ITEM_NAME). Block·Label이면 ITEM_NAME은 목록 쿼리의 VALUE다. 소프트 삭제이며, 같은 이름을 다시 추가하면 기존 행과 그 값을 되살린다. |
-| `REG_VALUE` | VALUE_ID, REG_ID, INPUT_ID, ITEM_ID, VALUE_SEQ, VALUE_TEXT VARCHAR2(4000 BYTE)(한글 약 1333자, 저장 시 바이트 기준 검사), VALUE_SOURCE(USER/LINK/PREFILL/COPY/DEFAULT), SRC_VALUE_ID, VERIFIED_AT | UK(REG_ID, INPUT_ID, ITEM_ID, VALUE_SEQ). 다중 선택은 값마다 1행. Link 값도 실제로 저장한다. [ADR-0010](adr/0010-materialize-link-values.md) |
+| `REG_VALUE` | VALUE_ID, REG_ID, INPUT_ID, ITEM_ID, VALUE_SEQ, VALUE_TEXT VARCHAR2(4000 BYTE)(한글 약 1333자, 저장 시 바이트 기준 검사), VALUE_SOURCE(USER/LINK/PREFILL/COPY/DEFAULT), SRC_VALUE_ID, VERIFIED_AT(Checkbox Action을 저장 때 서버가 실행해 OK인 시각) | UK(REG_ID, INPUT_ID, ITEM_ID, VALUE_SEQ). 다중 선택은 값마다 1행. Link 값도 실제로 저장한다. [ADR-0010](adr/0010-materialize-link-values.md) |
 | `REG_VALUE_HIST` | HIST_ID, REG_ID, INPUT_ID, ITEM_ID, VALUE_SEQ, OLD_VALUE, NEW_VALUE, VALUE_SOURCE, CHANGED_BY, CHANGED_AT | |
-| `REG_EVENT_HIST` | HIST_ID, REG_ID, EVENT_TYPE(CREATE/STATUS/VERSION/DEACTIVATE/SUPPORT_PERIOD/ITEM), FROM_VALUE, TO_VALUE, REASON, CHANGED_BY(배치이면 `SYSTEM`), CHANGED_AT | REASON: CREATE, INPUT_CHANGE, ITEM_CHANGE, VERSION_APPLY, LINK_CHANGE, PRED_DEACTIVATE, PRED_REACTIVATE, PRED_DELETE, MTO_CHANGE, REVISION_ADD, REVISION_DELETE, SUPPORT_PERIOD, MANUAL, DATE. 트리거별 의미는 spec 참조. CREATE 이벤트는 생성 때 항상 남기며 TO_VALUE에 ORIGIN을 담는다. ITEM 이벤트는 Item 추가(TO_VALUE)·삭제(FROM_VALUE)에 Item 이름을 담는다. |
+| `REG_EVENT_HIST` | HIST_ID, REG_ID, EVENT_TYPE(CREATE/STATUS/VERSION/DEACTIVATE/SUPPORT_PERIOD/ITEM), FROM_VALUE, TO_VALUE, REASON, CHANGED_BY(배치이면 `SYSTEM`), CHANGED_AT | REASON: CREATE, INPUT_CHANGE, ITEM_CHANGE, VERSION_APPLY, LINK_CHANGE, PRED_DEACTIVATE, PRED_REACTIVATE, PRED_DELETE, MTO_CHANGE, REVISION_ADD, REVISION_DELETE, SUPPORT_PERIOD, MANUAL, DATE. 트리거별 의미는 spec 참조. CREATE 이벤트는 생성 때 항상 남기며 TO_VALUE에 ORIGIN을 담는다. ITEM 이벤트는 Item 추가(TO_VALUE)·삭제(FROM_VALUE)에 Item 이름을 담는다. DEACTIVATE 이벤트는 비활성화면 TO_VALUE `Y`, 해제면 `N`이다. |
 
 ## 7. 운영
 

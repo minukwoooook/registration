@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { InputDef } from "../api/types";
@@ -162,7 +162,7 @@ describe("InputRenderer (preview)", () => {
     );
   });
 
-  it("says query options arrive later and keeps the field read-only", () => {
+  it("shows the saved value of a query Dropdown and loads its list when opened", async () => {
     const input: InputDef = {
       ...base,
       inputKey: "dd",
@@ -170,8 +170,32 @@ describe("InputRenderer (preview)", () => {
       label: "DD",
       attrs: [{ key: "option_source", values: ["QUERY"] }],
     };
-    render(<InputRenderer input={input} values={["saved"]} onChange={() => {}} />);
-    expect(screen.getByText(/쿼리 목록은 다음 단계/)).toBeInTheDocument();
+    const loadOptions = vi.fn(async () => [{ value: "saved", label: "Saved one" }]);
+    render(
+      <InputRenderer
+        input={input}
+        values={["saved"]}
+        onChange={() => {}}
+        loadOptions={loadOptions}
+      />,
+    );
+    const field = screen.getByLabelText(/DD/).closest(".ant-select")!;
+    expect(field).toHaveTextContent("saved");
+    await userEvent.click(screen.getByLabelText(/DD/));
+    expect(loadOptions).toHaveBeenCalledOnce();
+    await waitFor(() => expect(field).toHaveTextContent("Saved one")); // the label, once loaded
+  });
+
+  it("says a query Input waits for the Inputs it reads", () => {
+    const input: InputDef = {
+      ...base,
+      inputKey: "dd",
+      type: "DROPDOWN",
+      label: "DD",
+      attrs: [{ key: "option_source", values: ["QUERY"] }],
+    };
+    render(<InputRenderer input={input} values={[]} onChange={() => {}} blockedBy={["Jira"]} />);
+    expect(screen.getByText("Jira을(를) 먼저 입력하세요")).toBeInTheDocument();
   });
 
   it("renders a Checkbox and notes its Action", () => {

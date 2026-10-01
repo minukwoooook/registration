@@ -1,6 +1,6 @@
-import { Button, Checkbox, Input, Select, Space, Tag, Typography } from "antd";
+import { Button, Checkbox, Input, Modal, Radio, Select, Space, Spin, Tag, Typography } from "antd";
 import { useId, useState } from "react";
-import type { InputDef } from "../api/types";
+import type { ActionResult, InputDef, RuntimeOption } from "../api/types";
 import { C } from "../app/theme";
 import { SourceBadge } from "./SourceBadge";
 
@@ -15,12 +15,18 @@ type Props = {
   /** VALUE_SOURCE of the saved cell (DEFAULT shows the 기본값 badge). */
   source?: string | null;
   missing?: boolean;
+  /** Labels of the referenced Inputs that are still empty: the query or Action waits. */
+  blockedBy?: string[];
+  /** Runs the option query with the screen's current values (query Dropdown/Button). */
+  loadOptions?: () => Promise<RuntimeOption[]>;
+  /** Runs the Checkbox Action with the screen's current values. */
+  runAction?: () => Promise<ActionResult>;
 };
 
-// One Input as the PM sees it. In the S8 preview it shows static options and defaults and runs
-// no query; static option lists can be opened and tried there, without saving anything
-// (screens.md → PM 화면 미리보기). In the input form it edits the cell. Query options
-// (Dropdown/Button) arrive in P5.
+// One Input as the PM sees it. In the S8 preview it shows static options and defaults; static
+// option lists can be opened and tried there, without saving anything (screens.md → PM 화면
+// 미리보기). In the input form it edits the cell. Query options and Checkbox Actions run through
+// loadOptions / runAction with the values on screen, saved or not (spec.md → 바인드 변수).
 export function InputRenderer(props: Props) {
   const [tried, setTried] = useState<string[]>();
   const { input } = props;
@@ -41,7 +47,16 @@ export function InputRenderer(props: Props) {
   );
 }
 
-function Field({ input, values, onChange, source, missing }: Props) {
+function Field({
+  input,
+  values,
+  onChange,
+  source,
+  missing,
+  blockedBy = [],
+  loadOptions,
+  runAction,
+}: Props) {
   const id = useId();
   const editing = onChange !== undefined;
   const staticDefaults =
@@ -52,6 +67,7 @@ function Field({ input, values, onChange, source, missing }: Props) {
   const multi = attr(input, "multi_yn")[0] === "Y";
   const options = input.options.map((o) => ({ value: o.value, label: o.label, title: o.label }));
   const set = (v: string[]) => onChange?.(v);
+  const blocked = editing && blockedBy.length > 0;
 
   const status = missing ? ("warning" as const) : undefined;
   const label = (
@@ -80,29 +96,35 @@ function Field({ input, values, onChange, source, missing }: Props) {
     );
   } else if (input.type === "CHECKBOX") {
     control = (
-      <Space>
-        <Checkbox
-          checked={shown[0] === "Y"}
-          onChange={(e) => editing && set(e.target.checked ? ["Y"] : [])}
-        >
-          {input.label}
-          {input.required && " *"}
-        </Checkbox>
-        {attr(input, "action_type").length > 0 && (
-          <Typography.Text type="secondary">체크하면 확인을 실행합니다</Typography.Text>
-        )}
-      </Space>
+      <ActionCheckbox
+        input={input}
+        checked={shown[0] === "Y"}
+        disabled={blocked}
+        onChange={editing ? set : undefined}
+        runAction={runAction}
+      />
+    );
+  } else if (fromQuery && editing && input.type === "DROPDOWN") {
+    control = (
+      <QueryDropdown
+        id={id}
+        values={shown}
+        disabled={blocked}
+        status={status}
+        onChange={set}
+        loadOptions={loadOptions}
+      />
     );
   } else if (fromQuery && editing) {
     control = (
-      <Space wrap>
-        {shown.map((v) => (
-          <Tag key={v}>{v}</Tag>
-        ))}
-        <Typography.Text type="secondary">
-          쿼리 목록은 다음 단계(P5)에서 고를 수 있습니다
-        </Typography.Text>
-      </Space>
+      <QueryButton
+        input={input}
+        multi={multi}
+        values={shown}
+        disabled={blocked}
+        onChange={set}
+        loadOptions={loadOptions}
+      />
     );
   } else if (input.type === "DROPDOWN" || editing) {
     const many = input.type === "BUTTON" && multi;
@@ -148,11 +170,208 @@ function Field({ input, values, onChange, source, missing }: Props) {
     <Space orientation="vertical" size={4} style={{ width: "100%" }}>
       {label}
       {control}
+      {blocked && (
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          {`${blockedBy.join(", ")}을(를) 먼저 입력하세요`}
+        </Typography.Text>
+      )}
       {input.description && (
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
           {input.description}
         </Typography.Text>
       )}
+    </Space>
+  );
+}
+
+/** Loads the option query when asked; a failure shows as a message, not as an empty list. */
+function useOptions(loadOptions?: () => Promise<RuntimeOption[]>) {
+  const [options, setOptions] = useState<RuntimeOption[]>();
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string>();
+  const load = async () => {
+    if (!loadOptions) return undefined;
+    setLoading(true);
+    setError(undefined);
+    try {
+      const got = await loadOptions();
+      setOptions(got);
+      return got;
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "목록을 가져오지 못했습니다");
+      return undefined;
+    } finally {
+      setLoading(false);
+    }
+  };
+  const labelOf = (v: string) => options?.find((o) => o.value === v)?.label ?? v;
+  return { options, loading, error, load, labelOf };
+}
+
+function QueryDropdown({
+  id,
+  values,
+  disabled,
+  status,
+  onChange,
+  loadOptions,
+}: {
+  id: string;
+  values: string[];
+  disabled: boolean;
+  status?: "warning";
+  onChange: (values: string[]) => void;
+  loadOptions?: () => Promise<RuntimeOption[]>;
+}) {
+  const q = useOptions(loadOptions);
+  // Until the list is loaded, the saved value is shown as it is.
+  const options = (q.options ?? values.map((v) => ({ value: v, label: v }))).map((o) => ({
+    ...o,
+    title: o.label,
+  }));
+  return (
+    <>
+      <Select
+        id={id}
+        style={{ width: "100%" }}
+        allowClear
+        disabled={disabled}
+        status={status}
+        value={values[0]}
+        placeholder="목록에서 선택"
+        loading={q.loading}
+        notFoundContent={q.loading ? <Spin size="small" /> : "목록이 비어 있습니다"}
+        options={options}
+        onOpenChange={(open) => open && q.load()}
+        onChange={(v?: string) => onChange(v ? [v] : [])}
+      />
+      {q.error && <Typography.Text type="danger">{q.error}</Typography.Text>}
+    </>
+  );
+}
+
+function QueryButton({
+  input,
+  multi,
+  values,
+  disabled,
+  onChange,
+  loadOptions,
+}: {
+  input: InputDef;
+  multi: boolean;
+  values: string[];
+  disabled: boolean;
+  onChange: (values: string[]) => void;
+  loadOptions?: () => Promise<RuntimeOption[]>;
+}) {
+  const q = useOptions(loadOptions);
+  const [picking, setPicking] = useState<string[]>();
+  const open = async () => {
+    if (await q.load()) setPicking(values);
+  };
+  return (
+    <Space wrap>
+      <Button
+        size="small"
+        aria-label={`${input.label} 조회`}
+        disabled={disabled}
+        loading={q.loading}
+        onClick={open}
+      >
+        조회
+      </Button>
+      {values.length === 0 ? (
+        <Typography.Text type="secondary">선택 없음</Typography.Text>
+      ) : (
+        values.map((v) => <Tag key={v}>{q.labelOf(v)}</Tag>)
+      )}
+      {q.error && <Typography.Text type="danger">{q.error}</Typography.Text>}
+      <Modal
+        open={picking !== undefined}
+        title={input.label}
+        okText="선택"
+        cancelText="취소"
+        onCancel={() => setPicking(undefined)}
+        onOk={() => {
+          onChange(picking ?? []);
+          setPicking(undefined);
+        }}
+      >
+        {(q.options ?? []).length === 0 ? (
+          <Typography.Text type="secondary">목록이 비어 있습니다</Typography.Text>
+        ) : multi ? (
+          <Checkbox.Group
+            style={{ display: "flex", flexDirection: "column", gap: 6 }}
+            value={picking}
+            onChange={(v) => setPicking(v as string[])}
+            options={(q.options ?? []).map((o) => ({ value: o.value, label: o.label }))}
+          />
+        ) : (
+          <Radio.Group
+            style={{ display: "flex", flexDirection: "column", gap: 6 }}
+            value={picking?.[0]}
+            onChange={(e) => setPicking([e.target.value])}
+            options={(q.options ?? []).map((o) => ({ value: o.value, label: o.label }))}
+          />
+        )}
+      </Modal>
+    </Space>
+  );
+}
+
+/** A Checkbox whose Action runs when it is checked; FAIL or an error keeps it unchecked. */
+function ActionCheckbox({
+  input,
+  checked,
+  disabled,
+  onChange,
+  runAction,
+}: {
+  input: InputDef;
+  checked: boolean;
+  disabled: boolean;
+  onChange?: (values: string[]) => void;
+  runAction?: () => Promise<ActionResult>;
+}) {
+  const [running, setRunning] = useState(false);
+  const [message, setMessage] = useState<string>();
+  const hasAction = attr(input, "action_type").length > 0;
+  const toggle = async (on: boolean) => {
+    if (!onChange) return;
+    setMessage(undefined);
+    if (!on || !runAction) {
+      onChange(on ? ["Y"] : []);
+      return;
+    }
+    setRunning(true);
+    try {
+      const r = await runAction();
+      if (r.status === "OK") onChange(["Y"]);
+      else setMessage(r.message || "확인에 실패했습니다");
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : "확인에 실패했습니다");
+    } finally {
+      setRunning(false);
+    }
+  };
+  return (
+    <Space orientation="vertical" size={2}>
+      <Space>
+        <Checkbox
+          checked={checked}
+          disabled={disabled || running}
+          onChange={(e) => toggle(e.target.checked)}
+        >
+          {input.label}
+          {input.required && " *"}
+        </Checkbox>
+        {running && <Spin size="small" />}
+        {hasAction && (
+          <Typography.Text type="secondary">체크하면 확인을 실행합니다</Typography.Text>
+        )}
+      </Space>
+      {message && <Typography.Text type="danger">{message}</Typography.Text>}
     </Space>
   );
 }

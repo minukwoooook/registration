@@ -1,18 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  Card,
-  Col,
-  Form,
-  Input,
-  Modal,
-  Row,
-  Segmented,
-  Select,
-  Space,
-  Spin,
-  Tag,
-  Typography,
-} from "antd";
+import { Card, Col, Form, Input, Modal, Row, Segmented, Select, Space, Spin, Tag } from "antd";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { ApiError, apiFetch, type ErrorField } from "../../api/client";
@@ -29,11 +16,11 @@ import type {
   VersionDefinition,
 } from "../../api/types";
 import { useLeaveGuard } from "../../app/useLeaveGuard";
-import { InputRenderer } from "../../components/InputRenderer";
 import { DefinitionTree } from "./DefinitionTree";
 import { DraftBar } from "./DraftBar";
 import { KeyHelp } from "./KeyHelp";
 import { keyFromName } from "./keyGen";
+import { PreviewPane } from "./PreviewPane";
 import { PropertyPanel } from "./PropertyPanel";
 import {
   QUERY_ATTR_PURPOSE,
@@ -373,7 +360,11 @@ function Editor(p: EditorProps) {
         </Col>
         <Col span={10}>
           <Card size="small" title="PM 화면 미리보기">
-            <Preview state={state} />
+            <PreviewPane
+              state={state}
+              querySqlById={p.querySqlById}
+              subcatTypes={p.lookups.subcatTypes}
+            />
           </Card>
         </Col>
         <Col span={8}>
@@ -434,32 +425,6 @@ function Editor(p: EditorProps) {
           }}
         />
       )}
-    </Space>
-  );
-}
-
-function Preview({ state }: { state: EditorState }) {
-  // Like the PM screen, a Section without Inputs is not shown.
-  const shown = state.filter((s) => s.inputs.length > 0);
-  if (shown.length === 0) {
-    return <Typography.Text type="secondary">Input을 추가하세요</Typography.Text>;
-  }
-  return (
-    <Space orientation="vertical" style={{ width: "100%" }}>
-      {shown.map((s) => (
-        <Card
-          key={s.uid}
-          size="small"
-          type="inner"
-          title={s.subcatType ? `${s.name} · Item 예시` : s.name}
-        >
-          <Space orientation="vertical" style={{ width: "100%" }}>
-            {s.inputs.map((i) => (
-              <InputRenderer key={i.uid} input={i} />
-            ))}
-          </Space>
-        </Card>
-      ))}
     </Space>
   );
 }

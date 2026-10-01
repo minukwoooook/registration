@@ -195,4 +195,29 @@ describe("definitionModel", () => {
     }));
     expect(toDefinition(s, DEFS).sections[0].inputs[2].options).toEqual([]);
   });
+
+  it("keeps a plugin Checkbox's params (they are not attribute definitions)", () => {
+    const base = fromDefinition(DEFN);
+    let s = addInput(base, base[0].uid, {
+      inputKey: "ok",
+      type: "CHECKBOX",
+      label: "OK",
+    });
+    const uid = s[0].inputs[s[0].inputs.length - 1].uid;
+    s = updateInput(s, uid, (i) =>
+      setAttr(
+        setAttr(setAttr(i, "action_type", ["PLUGIN"]), "action_key", ["dev_prefix"]),
+        "action_param.value",
+        ["{{in.jira_key}}"],
+      ),
+    );
+    const last = (st: typeof s) => toDefinition(st, DEFS).sections[0].inputs.at(-1)!;
+    expect(last(s).attrs).toEqual([
+      { key: "action_type", values: ["PLUGIN"] },
+      { key: "action_key", values: ["dev_prefix"] },
+      { key: "action_param.value", values: ["{{in.jira_key}}"] },
+    ]);
+    s = updateInput(s, uid, (i) => setAttr(i, "action_type", ["SQL"]));
+    expect(last(s).attrs).toEqual([{ key: "action_type", values: ["SQL"] }]);
+  });
 });

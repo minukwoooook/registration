@@ -1,11 +1,27 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Input, Result, Space, Spin, Tag, Typography, message } from "antd";
-import { useState } from "react";
-import { Link, useParams } from "react-router";
+import {
+  Alert,
+  Button,
+  Dropdown,
+  Input,
+  Modal,
+  Result,
+  Space,
+  Spin,
+  Tag,
+  Tooltip,
+  Typography,
+  message,
+} from "antd";
+import { useMemo, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router";
 import { ApiError, apiFetch, type ErrorField } from "../../api/client";
 import { useLookups } from "../../api/lookups";
 import type {
+  CopyPreview,
   Form as FormData,
+  Invalidated,
+  RegDeleteDryRun,
   RegistrationHeader,
   SaveResult,
   ValuesPatch,
@@ -14,12 +30,17 @@ import { C } from "../../app/theme";
 import { useLeaveGuard } from "../../app/useLeaveGuard";
 import { StatusBadge } from "../../components/StatusBadge";
 import { StepIndicator } from "../../components/StepIndicator";
+import { CopyDialog } from "./CopyDialog";
 import { InputForm } from "./InputForm";
+import { RegistrationHistory } from "./RegistrationHistory";
+import { apiRuntime } from "./runtime";
 
-// S5 등록 입력 (/registrations/:regId). Values, Items, support period.
+// S5 등록 입력 (/registrations/:regId). Values, Items, support period, 값 불러오기, 변경 이력,
+// 비활성화/해제, 삭제.
 export function RegistrationPage() {
   const regId = Number(useParams().regId);
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const lookups = useLookups();
   const key = ["registration", regId];
   const form = useQuery({
@@ -28,8 +49,34 @@ export function RegistrationPage() {
     meta: { silent: true },
   });
   const [errors, setErrors] = useState<ErrorField[]>([]);
+  const [cleared, setCleared] = useState<Invalidated[]>([]);
   const [dirty, setDirty] = useState(false);
+  const [view, setView] = useState<"form" | "history">("form");
+  const [copying, setCopying] = useState(false);
+  const [copy, setCopy] = useState<{ preview: CopyPreview; n: number }>();
   useLeaveGuard(dirty);
+  const refresh = () => qc.invalidateQueries({ queryKey: key });
+
+  const reg = form.data?.registration;
+  const runtime = useMemo(
+    () =>
+      reg && form.data
+        ? apiRuntime({
+            systemId: reg.system.id,
+            versionId: reg.versionId,
+            projectId: reg.project.id,
+            revisionId: reg.revision?.id ?? null,
+          })
+        : undefined,
+    [reg, form.data],
+  );
+  const labels = useMemo(
+    () =>
+      new Map(
+        (form.data?.sections ?? []).flatMap((s) => s.inputs.map((i) => [i.inputKey, i.label])),
+      ),
+    [form.data],
+  );
 
   const save = useMutation({
     meta: { silent: true },
@@ -37,10 +84,12 @@ export function RegistrationPage() {
       apiFetch<SaveResult>(`/registrations/${regId}/values`, { method: "PATCH", body: patch }),
     onSuccess: (r) => {
       setErrors([]);
+      setCleared(r.invalidated);
+      setCopy(undefined);
       if (r.warnings.length) {
         message.warning(`옵션에 없는 기본값 ${r.warnings.length}건을 채우지 않았습니다`);
       }
-      qc.invalidateQueries({ queryKey: key });
+      refresh();
     },
     onError: (e) => {
       if (e instanceof ApiError && e.fields.length) setErrors(e.fields);
@@ -48,9 +97,42 @@ export function RegistrationPage() {
     },
   });
 
+  const setActive = useMutation({
+    mutationFn: (on: boolean) =>
+      apiFetch(`/registrations/${regId}/${on ? "reactivate" : "deactivate"}`, { method: "POST" }),
+    onSuccess: refresh,
+  });
+
+  const askDelete = async () => {
+    const plan = await apiFetch<RegDeleteDryRun>(`/registrations/${regId}?dryRun=true`, {
+      method: "DELETE",
+    });
+    if (!plan.deletable) {
+      Modal.warning({
+        title: "삭제할 수 없습니다",
+        content: "직접 입력하거나 불러온 값이 있는 등록은 ADMIN만 지울 수 있습니다.",
+        okText: "확인",
+      });
+      return;
+    }
+    Modal.confirm({
+      title: "이 등록을 삭제할까요?",
+      content: "값, Item, 변경 이력이 함께 지워지고 되돌릴 수 없습니다.",
+      okText: "삭제",
+      okButtonProps: { danger: true },
+      cancelText: "취소",
+      onOk: async () => {
+        await apiFetch(`/registrations/${regId}`, { method: "DELETE" });
+        setDirty(false);
+        qc.removeQueries({ queryKey: key });
+        navigate(`/projects/${form.data!.registration!.project.id}`);
+      },
+    });
+  };
+
   if (form.isError) return <Result status="404" title={form.error.message} />;
-  if (!form.data || !lookups.data) return <Spin />;
-  const reg = form.data.registration!;
+  if (!form.data || !lookups.data || !reg) return <Spin />;
+  const deactivated = reg.status === "DEACTIVATED";
 
   return (
     <Space orientation="vertical" size={12} style={{ width: "100%" }}>
@@ -68,21 +150,89 @@ export function RegistrationPage() {
         </Link>
         <StatusBadge status={reg.status} missingCount={reg.missingCount} />
         <Tag variant="filled">v{reg.versionNo}</Tag>
+        <span style={{ flexGrow: 1 }} />
+        <Tooltip title={dirty ? "저장하지 않은 변경을 먼저 저장하세요" : undefined}>
+          <Button disabled={dirty || view !== "form"} onClick={() => setCopying(true)}>
+            다른 등록에서 불러오기
+          </Button>
+        </Tooltip>
+        <Tooltip title="System 기준 화면과 함께 제공합니다">
+          <Button disabled>다른 등록과 비교</Button>
+        </Tooltip>
+        {view === "form" ? (
+          <Button disabled={dirty} onClick={() => setView("history")}>
+            변경 이력
+          </Button>
+        ) : (
+          <Button onClick={() => setView("form")}>입력으로 돌아가기</Button>
+        )}
+        <Dropdown
+          trigger={["click"]}
+          menu={{
+            items: [
+              {
+                key: "active",
+                label: deactivated ? "비활성 해제" : "비활성화",
+                onClick: () =>
+                  deactivated
+                    ? setActive.mutate(true)
+                    : Modal.confirm({
+                        title: "비활성화할까요?",
+                        content:
+                          "비활성인 등록은 지원 대상에서 빠집니다. 언제든 해제할 수 있습니다.",
+                        okText: "비활성화",
+                        cancelText: "취소",
+                        onOk: () => setActive.mutateAsync(false),
+                      }),
+              },
+              { key: "delete", danger: true, label: "삭제", onClick: () => void askDelete() },
+            ],
+          }}
+        >
+          <Button aria-label="더보기">⋯</Button>
+        </Dropdown>
       </div>
-      <SupportPeriod
-        key={`${reg.supportStart}-${reg.supportEnd}`}
-        reg={reg}
-        onSaved={() => qc.invalidateQueries({ queryKey: key })}
-      />
-      <InputForm
-        key={form.dataUpdatedAt}
-        form={form.data}
-        subcatTypes={lookups.data.subcatTypes}
-        saving={save.isPending}
-        errors={errors}
-        onDirtyChange={setDirty}
-        onSave={(patch) => save.mutate(patch)}
-      />
+      <SupportPeriod key={`${reg.supportStart}-${reg.supportEnd}`} reg={reg} onSaved={refresh} />
+      {cleared.length > 0 && (
+        <Alert
+          type="warning"
+          showIcon
+          closable
+          onClose={() => setCleared([])}
+          message={`저장했지만 확인에 실패해 체크를 해제했습니다: ${cleared
+            .map(
+              (c) =>
+                `${labels.get(c.inputKey) ?? c.inputKey}${c.item ? ` · ${c.item}` : ""} (${c.message})`,
+            )
+            .join(", ")}`}
+        />
+      )}
+      {view === "history" ? (
+        <RegistrationHistory regId={regId} />
+      ) : (
+        <InputForm
+          key={`${form.dataUpdatedAt}-${copy?.n ?? 0}`}
+          form={form.data}
+          subcatTypes={lookups.data.subcatTypes}
+          saving={save.isPending}
+          errors={errors}
+          runtime={runtime}
+          copy={copy?.preview}
+          onDirtyChange={setDirty}
+          onSave={(patch) => save.mutate(patch)}
+        />
+      )}
+      {copying && (
+        <CopyDialog
+          regId={regId}
+          labels={labels}
+          onCancel={() => setCopying(false)}
+          onApply={(preview) => {
+            setCopying(false);
+            setCopy((c) => ({ preview, n: (c?.n ?? 0) + 1 }));
+          }}
+        />
+      )}
     </Space>
   );
 }
