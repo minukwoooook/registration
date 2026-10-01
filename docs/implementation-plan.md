@@ -19,7 +19,8 @@ flowchart LR
     P2 --> P4[P4 Registration 기본]
     P3 --> P4
     P4 --> P4a[P4a 화면 시안 정렬]
-    P4a --> P5[P5 Registration 확장]
+    P4a --> P4b[P4b 입력 정의 구조 정리]
+    P4b --> P5[P5 Registration 확장]
     P5 --> P6[P6 선후행 · Link]
     P6 --> P7[P7 기본 System · 추천 · 알람]
     P7 --> P8[P8 Health Check]
@@ -154,7 +155,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 **Backend**
 - `/admin/systems` 목록·생성·조회·수정·삭제, owners. (등록 건·참조 검사는 해당 테이블이 생기는 P4·P6에서 추가)
 - **versioning**: Draft 생성(최신 발행 버전 복사), 조회, 전체 저장, 폐기(Draft에서 새로 만든 논리 Section·Input 삭제), 발행(변경 요약), `PATCH /admin/versions/{vid}/display`, 버전 목록.
-- Draft 검증: Sub Category 없는 System은 Section 1개, P System에 Block·Label 금지, 타입·Section·Sub Category 변경 금지, 쿼리 문맥 검사(P System의 `:revision`, `:in_*`는 단일 값 Input만, 다른 Item Section 참조 금지), Action Checkbox·Link Input의 기본값 금지.
+- Draft 검증: Sub Category 없는 System은 Section 1개(P4b에서 "공통 Section 항상 1개, 목록형 Sub Category Section은 타입별 1개"로 바꿈), P System에 Block·Label 금지, 타입·Section·Sub Category 변경 금지, 쿼리 문맥 검사(P System의 `:revision`, `:in_*`는 단일 값 Input만, 다른 Item Section 참조 금지), Action Checkbox·Link Input의 기본값 금지.
 
 **Frontend**
 - **입력 렌더러 컴포넌트**(Text, Dropdown, Button, Checkbox): 이 단계에서는 미리보기용 표시만 한다. P4에서 같은 컴포넌트로 입력 폼을 만든다.
@@ -254,6 +255,38 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 - S11: 제목과 전환 버튼, 탭 모양.
 
 **통합 테스트**: 컴포넌트 테스트는 바뀐 문구·동작에 맞춰 먼저 고친다. P0~P4 E2E가 모두 다시 통과한다(S4 선택 방식이 바뀌므로 P4 시나리오는 새 흐름으로 고친다). Playwright로 각 화면을 캡처해 시안과 비교한다.
+
+---
+
+## P4b. 입력 정의 구조 정리
+
+**목표**: ADMIN이 Section을 의식하지 않고 Input을 추가할 수 있게 한다. 공통 Section 자동 생성, 목록형 Sub Category Section 타입별 1개, User Defined 고정 제공, Key 자동 생성([ADR-0020](adr/0020-implicit-common-section-and-list-subcat.md), spec.md "Section을 정의한다"·"Key 자동 생성").
+
+**DB** (`V006`)
+- `SUBCAT_TYPE`에 `USER_DEFINED`(LIST_QUERY_ID NULL, NEED_REVISION_YN 'N') 행을 넣는다. 이미 같은 코드가 있으면 넣지 않는다.
+- 공통 Section이 없는 기존 System에 공통 Section(`common`)을 만들고, Draft와 모든 버전에 빈 공통 Section을 더한다. Input이 없는 Section은 화면과 상태 계산에 영향이 없다. 이미 공통 Section이 있는 System은 Key가 `common`이 아니어도 그대로 둔다(공통 여부는 SUBCAT_TYPE_ID가 NULL인지로 판단한다).
+- `db/dev` seed: Block·Label 타입과 stub 목록 쿼리를 넣는다(지금까지는 E2E가 API로 만들었다).
+
+**Backend**
+- System 생성 시 Draft에 공통 Section을 함께 만든다.
+- Draft 검증: 공통 Section 정확히 1개(삭제 불가), 같은 목록형 타입의 Section 2개 이상 금지(409 `SECTION_COUNT`). `EMPTY_DEFINITION`은 Input이 하나도 없을 때로 바꾼다.
+- Draft에서 새로 만든 Input·Section은 발행 전까지 Key를 바꿀 수 있다. 발행된 Key는 바꿀 수 없다.
+- `/admin/subcat-types`: 새 타입은 `listQueryId` 필수(400), `USER_DEFINED`는 이름만 수정(목록 쿼리 지정·삭제 409).
+- 폼 조회와 상태 엔진은 Input이 없는 Section을 뺀다.
+- 바인드 이름 길이 확인: Input Key 30자일 때 `:in_<key>`(33자)가 19c 규칙과 로컬 XE에서 실행되는지 DB 테스트로 확인한다. 안 되면 문서를 먼저 고쳐 Key 한도를 27자로 줄인다.
+
+**Frontend**
+- Key 자동 생성 함수(순수 함수, Vitest로 규칙 전부 확인): 소문자화, 영문·숫자 외 → `_`, 앞 글자 보정, 30자 자르기, 중복 시 `_2`. 사용자가 Key를 고치면 더 따라가지 않는다.
+- S8 입력 정의 트리: Sub Category Section이 없으면 Section 줄 없이 [+ Input 추가]만, [+ Item별 입력 그룹 추가] 대화상자(반복 기준 먼저, User Defined만 이름·Key), Key 칸 안내 문구(screens.md "입력 정의 트리").
+- S11: User Defined 행은 이름만 고칠 수 있게 표시하고, 새 타입은 목록 쿼리를 필수로 받는다.
+
+**통합 테스트**
+- ADMIN이 System을 만들고 Section을 따로 만들지 않고 Input 두 개를 추가해 발행한다. PM 입력 화면에 공통 Input 두 개가 보인다.
+- 라벨 "Jira Project Key"를 입력하면 Key가 `jira_project_key`로 채워지고, Key를 고친 뒤 라벨을 바꿔도 Key는 그대로다. 발행 후에는 Key를 고칠 수 없다.
+- [+ Item별 입력 그룹 추가]에서 Block을 고르면 이름 칸 없이 Section이 생기고, 같은 System에서 Block은 다시 고를 수 없다. User Defined는 이름을 넣어 두 개 만들 수 있다.
+- P System에서는 Block·Label을 고를 수 없다.
+- 기준 정보에서 목록 쿼리 없이 새 타입을 추가하면 막힌다. User Defined는 삭제할 수 없다.
+- P0~P4a E2E가 모두 다시 통과한다(Section을 먼저 만들던 P2·P4 시나리오는 새 흐름으로 고친다).
 
 ---
 

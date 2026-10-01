@@ -97,12 +97,25 @@ flowchart LR
   | 탭 | 구성 |
   |---|---|
   | 기본 정보 | 이름, Code(읽기 전용), 설명, Scope(등록이 있으면 잠김), 사용/사용 중지, 담당자, 삭제(등록이 있으면 비활성) |
-  | 입력 정의 | **3단 편집기**: 왼쪽 Section/Input 트리, 가운데 PM 화면 미리보기(샘플 Project 선택), 오른쪽 Input 속성 패널(타입별 속성, 쿼리와 [테스트 실행], 기본값, 선행 연결) |
+  | 입력 정의 | **3단 편집기**: 왼쪽 Section/Input 트리, 가운데 PM 화면 미리보기(샘플 Project 선택), 오른쪽 Input 속성 패널(타입별 속성, 쿼리와 [테스트 실행], 기본값, 선행 연결). 트리와 추가 대화상자는 아래 "입력 정의 트리" 참조 |
   | 선후행 · 연결 | 선행 System 목록, Input 연결 표(LINK/PREFILL, 타입 호환), 이 System을 참조하는 후행 목록, [의존 그래프에서 보기] |
   | 기본 적용 · 알람 | 기본 적용 Product Type, 선행 누락 경고, [기존 진행 중 Project에 적용…], Alarm Rule 표(Milestone, D-N 칩, 다음 발송 예정) |
   | 상태 체크 | 사용 여부, 쿼리 편집기, 결과 규약, 샘플 등록으로 [테스트 실행], 최근 결과 요약 |
   | 버전 · 일괄 적용 | 버전 목록(Draft/발행/종료), 변경 요약, 일괄 적용 미리보기(현재 → 적용 후, 변화 사유, 대상 선택). 발행 직후 이 탭으로 이동 |
   | PIVOT SQL | 기준 버전·Section 선택, "지원 중만" 옵션, 생성된 SQL과 [복사] |
+
+- **입력 정의 트리** ([ADR-0020](adr/0020-implicit-common-section-and-list-subcat.md))
+  - Sub Category Section이 없으면 Section 줄을 보이지 않는다. 트리에는 공통 Section의 Input 목록과 [+ Input 추가]만 있다.
+  - 트리 아래에 [+ Item별 입력 그룹 추가]가 있다. 이것으로 Sub Category Section을 처음 추가하면, 그때부터 트리에 공통 Section(`Common`)과 각 Sub Category Section이 줄로 보이고, 줄마다 [+ Input 추가]가 있다.
+  - **Item별 입력 그룹 추가** 대화상자:
+    - 반복 기준(Sub Category 타입) combobox를 먼저 고른다. 이 System에 이미 있는 목록형 타입과, P System에서 Revision이 필요한 타입은 비활성으로 보여주고 이유를 함께 표시한다.
+    - User Defined를 고르면 이름 칸과 Section Key 칸이 나타난다. 목록형을 고르면 이름은 타입 이름으로, Key는 타입 코드로 정해지고 칸은 나타나지 않는다.
+    - combobox 아래에 "원하는 반복 기준이 없으면 기준 정보에서 추가하세요"와 S11 링크를 둔다. 저장하지 않은 변경이 있으면 이동 전에 경고한다.
+  - **Input 추가** 대화상자: 라벨, 타입, Input Key 순서로 둔다. 라벨을 입력하면 Key가 자동으로 채워지고, 사용자가 고칠 수 있다(spec.md "Key 자동 생성").
+  - **Key 칸 안내**: 입력한 Key를 넣어 용도를 보여준다.
+    - Input Key: "SQL과 조회에서 이 Input을 가리키는 이름입니다. 발행 후에는 바꿀 수 없습니다." 아래에 예시 세 줄: 쿼리(옵션·기본값·Action) `:in_<key>`, Action 템플릿 `{{in.<key>}}`, 담당자 View `V_REG_VALUE`에서 `INPUT_KEY = '<key>'`.
+    - Section Key: "담당자 View(`V_REG_VALUE`)에서 `SECTION_KEY = '<key>'`로 이 그룹의 값만 골라낼 때 씁니다. 발행 후에는 바꿀 수 없습니다."
+  - 속성 패널: 발행된 Input·Section의 Key는 읽기 전용으로 보여주고 같은 안내를 붙인다. Draft에서 새로 만든 것은 Key를 고칠 수 있다.
 
 ### S9 의존 그래프
 - 선행 → 후행 그래프, System 검색과 Scope 필터, 노드를 누르면 선행·후행 경로 강조, 오른쪽 패널(선행, 후행, 연결된 Input, [System 편집 열기]).
@@ -111,7 +124,7 @@ flowchart LR
 - Product Type 탭별 기본 System 표(Scope, 선행 충족 여부, 기본값 없는 필수 Input 수), System 추가·제외, [기존 진행 중 Project에 적용: 미리보기 후 적용…].
 
 ### S11 기준 정보
-- 탭: Sub Category 타입(목록 쿼리, Revision 필요, 사용 중 System, 테스트) · Project 확장 속성 · 팀별 과제명·관련 팀 일괄 관리 · 코드(`SYSTEM_YN='Y'`는 읽기 전용).
+- 탭: Sub Category 타입(목록 쿼리, Revision 필요, 사용 중 System, 테스트. 새 타입은 목록 쿼리가 필수이고, User Defined 행은 이름만 고칠 수 있다) · Project 확장 속성 · 팀별 과제명·관련 팀 일괄 관리 · 코드(`SYSTEM_YN='Y'`는 읽기 전용).
 
 ## 공통 표시 규칙
 

@@ -17,16 +17,23 @@
   - System은 Registration이 없을 때만 삭제할 수 있다. 다른 System이 이 System을 선행으로 지정했거나 Input 연결의 원본으로 쓰고 있으면 참조 목록과 함께 막는다. 이 System에만 속한 것(자신의 선행 지정, 기본 구성, Alarm Rule, 버전)은 함께 지운다.
   - **사용 중지**(`USE_YN='N'`)는 신규 등록만 막는다. 기존 Registration은 그대로 유지하고, 사용 중지된 System은 추천과 알람 대상에서 빠진다.
   - 기본 정보, Owner, Health Check 쿼리는 버전 관리 대상이 아니므로 바로 저장된다.
-- Section을 정의한다.
-  - Sub Category가 없는 System은 Section이 **1개**뿐이다.
-  - Sub Category가 있는 System은 공통 Section 0~1개와 Sub Category Section 1개 이상으로 구성한다. 한 System이 Block Section과 Label Section을 함께 가질 수 있다.
-  - Sub Category 단계는 한 단계뿐이다.
-  - Section의 Sub Category 타입(공통 포함)은 바꿀 수 없다. 바꾸려면 새 Section Key로 만든다.
-  - Revision이 필요한 Sub Category(Block, Label)는 P System에서 쓸 수 없다. User Defined는 P와 PR 모두에서 쓸 수 있다.
-  - Section마다 `MIN_ITEMS`(기본값 1)를 둔다.
+- Section을 정의한다. [ADR-0020](adr/0020-implicit-common-section-and-list-subcat.md)
+  - System을 만들면 **공통 Section 1개**(Key `common`, 이름 `Common`)가 자동으로 생긴다. 공통 Section은 모든 System에 항상 1개 있고, 삭제할 수 없다. Input이 없어도 된다.
+  - Input을 Item마다 받으려면 Sub Category Section을 추가한다. Sub Category 단계는 한 단계뿐이다.
+    - **목록형 Sub Category**(Block, Label처럼 목록 쿼리가 있는 타입)의 Section은 System마다 타입별로 **1개**만 둘 수 있다. 이름은 Sub Category 타입 이름으로 정해지고, 나중에 바꿀 수 있다. Section Key는 타입 코드를 소문자로 바꾼 값이다(`block`).
+    - **User Defined** Section은 여러 개 둘 수 있다. 추가할 때 이름을 입력한다.
+    - 한 System이 Block Section과 Label Section을 함께 가질 수 있다.
+  - Section의 Sub Category 타입(공통 포함)은 바꿀 수 없다. 바꾸려면 새 Section으로 만든다.
+  - Revision이 필요한 Sub Category(Block, Label)는 P System에서 쓸 수 없다(추가 화면에서도 고를 수 없다). User Defined는 P와 PR 모두에서 쓸 수 있다.
+  - 공통 Section의 `MIN_ITEMS`는 0이다. Sub Category Section마다 `MIN_ITEMS`(기본값 1)를 둔다.
+  - Input이 없는 Section은 PM 입력 화면에 보이지 않고, 상태 계산에서도 빠진다.
 - Input을 정의한다.
   - 공통 속성: Input Key, 라벨, 설명, 필수 여부, 순서
-  - Input Key와 Section Key는 영문 소문자로 시작하는 소문자·숫자·밑줄 30자 이내다(`:in_<key>` 바인드에 그대로 쓰이므로). System 안에서 Input Key는 Section이 달라도 겹칠 수 없다.
+  - Input Key는 영문 소문자로 시작하는 소문자·숫자·밑줄 30자 이내다(`:in_<key>` 바인드와 `{{in.<key>}}` 템플릿에 그대로 쓰이므로). System 안에서 Input Key는 Section이 달라도 겹칠 수 없다. Section Key도 같은 형식을 따른다. Section Key는 바인드에 쓰이지 않지만 담당자 View의 `SECTION_KEY`로 조회할 때 쓰인다.
+- **Key 자동 생성**: Input의 라벨과 User Defined Section의 이름을 입력하면 Key가 자동으로 채워진다. 사용자는 Key를 고칠 수 있다.
+  - 만드는 규칙: 소문자로 바꾸고, 영문·숫자가 아닌 글자가 이어지면 `_` 하나로 바꾸고, 앞뒤 `_`는 지운다. 영문자로 시작하지 않으면 앞에 `in_`(Input) 또는 `sec_`(Section)를 붙이고, 30자에서 자른다. System 안에서 겹치면 `_2`, `_3`…을 붙인다. 결과가 비면(라벨에 영문·숫자가 없을 때) 사용자가 직접 입력한다.
+  - 사용자가 Key를 직접 고치면, 그 뒤로는 라벨·이름을 바꿔도 Key가 따라 바뀌지 않는다.
+  - Draft에서 새로 만든 Input·Section의 Key는 발행 전까지 고칠 수 있다. 한 번 발행된 Key는 바꿀 수 없다.
   - 타입별 속성(아래 표)
   - 선행 Input 연결(Link 또는 Prefill). **Checkbox는 선행 연결을 받을 수 없다**(Draft 저장·발행 시 검사).
 - Input 타입
@@ -57,6 +64,7 @@
 - **Alarm Rule**: System, Product Type, Milestone, 사전 알림 일수 목록(예: 30, 14, 7)으로 구성한다.
 - **PIVOT SQL 복사**: 해당 System의 가로형 조회 SQL을 만들어 준다. [ADR-0015](adr/0015-long-format-owner-views.md)
 - **기준 정보**: Sub Category 타입, Project 확장 속성, 팀별 과제명·관련 팀 일괄 관리, 코드를 다룬다.
+  - Sub Category 타입: **User Defined**(`USER_DEFINED`, 목록 쿼리 없음)는 마이그레이션으로 제공하며, 이름만 바꿀 수 있고 삭제할 수 없다. 기준 정보 화면에서 새로 추가하는 타입은 모두 목록형이므로 목록 쿼리가 반드시 있어야 한다. Section이 쓰고 있는 타입은 삭제할 수 없다.
   - 프로그램 로직이 의존하는 코드 그룹(`CODE.SYSTEM_YN='Y'`: 상태값, Input 타입 등)은 화면에서 **읽기 전용**이다. 이 코드는 마이그레이션 SQL로만 바꾼다.
   - 팀별 과제명과 관련 팀은 허브(Project 단위)와 기준 정보(여러 Project 일괄) 양쪽에서 편집할 수 있다.
 

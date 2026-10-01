@@ -15,6 +15,7 @@
 | P3 Project | 완료 | 2026-09-30 | `p3-done` |
 | P4 Registration 기본 | 완료 | 2026-09-30 | `p4-done` |
 | P4a 화면 시안 정렬 | 완료 | 2026-09-30 | `p4a-done` |
+| P4b 입력 정의 구조 정리 | 대기 | | |
 | P5 Registration 확장 | 대기 | | |
 | P6 선후행 · Link | 대기 | | |
 | P7 기본 System · 추천 · 알람 | 대기 | | |

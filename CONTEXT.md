@@ -55,10 +55,10 @@ _Avoid_: ADMIN(ADMIN은 부서원 전체를 가리키고, System Owner는 특정
 System이 등록되는 단위. P([Project]) 또는 PR([Project, Revision]) 중 하나이며 System마다 고정이다.
 
 **Section**:
-System 안에서 Input을 묶는 단위. 공통 Section이거나, Sub Category 하나에 연결된 Section이다. 이 구분은 바뀌지 않는다.
+System 안에서 Input을 묶는 단위. 공통 Section이거나, Sub Category 하나에 연결된 Section이다. 이 구분은 바뀌지 않는다. 모든 System은 공통 Section을 1개 가진다.
 
 **Sub Category**:
-Section 안의 값을 반복 입력하는 기준(Block, Label, User Defined). 단계는 한 단계뿐이다.
+Section 안의 값을 반복 입력하는 기준(Block, Label, User Defined). 단계는 한 단계뿐이다. Block·Label처럼 Item 후보를 목록 쿼리로 가져오는 타입을 **목록형**이라 하고, 목록 쿼리 없이 PM이 Item 이름을 붙이는 타입은 User Defined 하나뿐이다.
 
 **Item**:
 Sub Category Section에서 PM이 고르거나(Block/Label) 직접 이름 붙인(User Defined) 개별 항목. Input 값은 Item마다 입력한다.
