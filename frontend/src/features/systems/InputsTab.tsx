@@ -81,6 +81,7 @@ function useLinkSources(systemId: number): LinkSource[] | undefined {
   return list.map((p, n) => ({
     systemCode: p.systemCode,
     systemName: p.systemName,
+    published: versionOf(p.systemId) != null,
     inputs: (versions[n]?.data?.sections ?? []).flatMap((s) =>
       s.inputs.map((i) => ({
         inputKey: i.inputKey,

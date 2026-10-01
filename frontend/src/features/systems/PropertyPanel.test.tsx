@@ -1,6 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
+import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import type { InputTypeAttrDef } from "../../api/types";
 import { API } from "../../test/render";
@@ -292,6 +293,7 @@ describe("PropertyPanel · 선행 연결", () => {
     {
       systemCode: "JIRA",
       systemName: "Jira",
+      published: true,
       inputs: [
         { inputKey: "out_path", label: "출력 경로", type: "TEXT", multi: false, subcatType: null },
         { inputKey: "mods", label: "모듈", type: "BUTTON", multi: true, subcatType: null },
@@ -300,14 +302,19 @@ describe("PropertyPanel · 선행 연결", () => {
     },
   ];
 
-  function show(start: EInput, onChange = vi.fn(), mode: "edit" | "display" = "edit") {
+  function show(
+    start: EInput,
+    onChange = vi.fn(),
+    mode: "edit" | "display" = "edit",
+    sources = SOURCES,
+  ) {
     function Harness() {
       const [input, setInput] = useState(start);
       return (
         <PropertyPanel
           input={input}
           inputSubcat={null}
-          linkSources={SOURCES}
+          linkSources={sources}
           attrDefs={DEFS}
           codes={CODES}
           subcatTypes={[]}
@@ -321,9 +328,29 @@ describe("PropertyPanel · 선행 연결", () => {
         />
       );
     }
-    render(<Harness />);
+    render(
+      <MemoryRouter initialEntries={["/admin/systems/1?tab=inputs"]}>
+        <Harness />
+      </MemoryRouter>,
+    );
     return onChange;
   }
+
+  it("points to the 선후행 · 연결 tab when there is no predecessor yet", () => {
+    show(saved[0].inputs[0], vi.fn(), "edit", []);
+    expect(screen.getByText("선행 System이 없습니다")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "선후행 · 연결 탭으로 →" })).toHaveAttribute(
+      "href",
+      "/admin/systems/1?tab=deps",
+    );
+  });
+
+  it("names the predecessors that have no published version to link to", () => {
+    const draftOnly = { systemCode: "RTL", systemName: "RTLCIC", published: false, inputs: [] };
+    show(saved[0].inputs[0], vi.fn(), "edit", [...SOURCES, draftOnly]);
+    expect(screen.getByText("발행된 버전이 없어 연결할 수 없는 선행: RTLCIC")).toBeInTheDocument();
+    expect(screen.queryByText("선행 System이 없습니다")).not.toBeInTheDocument();
+  });
 
   it("links a compatible predecessor Input, then switches it to Prefill", async () => {
     const onChange = show(saved[0].inputs[0]);

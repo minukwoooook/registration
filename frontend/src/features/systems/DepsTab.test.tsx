@@ -111,6 +111,10 @@ describe("DepsTab (S8 선후행 · 연결)", () => {
     expect(within(row).getByText("LINK")).toBeInTheDocument();
     expect(within(row).getByText("JIRA.out_path")).toBeInTheDocument();
     expect(within(links).queryByText("memo")).not.toBeInTheDocument();
+    expect(within(links).getByRole("link", { name: "입력 정의에서 연결하기 →" })).toHaveAttribute(
+      "href",
+      "/admin/systems/1?tab=inputs",
+    );
     const refs = screen.getByRole("region", { name: "이 System을 참조하는 후행" });
     expect(
       await within(refs).findByText("spec_path → Perf.dvfs_spec (LINK, v2)"),

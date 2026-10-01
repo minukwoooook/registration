@@ -11,6 +11,7 @@ import {
   Switch,
   Typography,
 } from "antd";
+import { Link } from "react-router";
 import { apiFetch } from "../../api/client";
 import type { ActionPlugin, InputType, InputTypeAttrDef, SubcatType } from "../../api/types";
 import { C } from "../../app/theme";
@@ -35,6 +36,8 @@ type CodeList = Record<string, { code: string; name: string }[]>;
 export type LinkSource = {
   systemCode: string;
   systemName: string;
+  /** False: the predecessor has no published version yet, so nothing to link to. */
+  published: boolean;
   inputs: (LinkEnd & { inputKey: string; label: string })[];
 };
 
@@ -228,6 +231,7 @@ function LinkField({
         return { value: `${s.systemCode}.${i.inputKey}`, label, title: label, system: s };
       }),
   );
+  const unpublished = sources.filter((s) => !s.published).map((s) => s.systemName);
   const current = input.reuse ? `${input.reuse.systemCode}.${input.reuse.inputKey}` : "";
   const pick = (value: string) => {
     const o = options.find((x) => x.value === value);
@@ -262,6 +266,16 @@ function LinkField({
             ...options.map(({ value, label, title }) => ({ value, label, title })),
           ]}
         />
+        {sources.length === 0 && (
+          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            <span>선행 System이 없습니다</span> · <Link to="?tab=deps">선후행 · 연결 탭으로 →</Link>
+          </Typography.Text>
+        )}
+        {unpublished.length > 0 && (
+          <Typography.Text type="warning" style={{ fontSize: 12 }}>
+            {`발행된 버전이 없어 연결할 수 없는 선행: ${unpublished.join(", ")}`}
+          </Typography.Text>
+        )}
         {input.reuse && (
           <Segmented
             disabled={disabled}

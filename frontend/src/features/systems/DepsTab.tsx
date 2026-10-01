@@ -186,6 +186,7 @@ export function DepsTab({ system }: { system: SystemInfo }) {
               LINK = 읽기 전용, 선행 값을 항상 따라감 · PREFILL = 비어 있을 때 복사 후 수정 가능 ·
               연결은 입력 정의 탭의 속성 패널에서 바꾸고 새 버전으로 발행합니다
             </Typography.Text>
+            <Link to={`/admin/systems/${system.id}?tab=inputs`}>입력 정의에서 연결하기 →</Link>
           </Space>
         </Card>
       </Space>
