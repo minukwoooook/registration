@@ -34,6 +34,18 @@ def get(conn: oracledb.Connection, type_id: int) -> SubcatTypeOut | None:
     return _out(row) if row else None
 
 
+def name_taken(conn: oracledb.Connection, name: str, *, except_id: int | None = None) -> bool:
+    """Type names are unique ignoring case (UK_SUBCAT_TYPE_NAME on UPPER(TYPE_NAME))."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT COUNT(*) FROM SUBCAT_TYPE WHERE UPPER(TYPE_NAME) = UPPER(:n)"
+            " AND SUBCAT_TYPE_ID <> NVL(:id, -1)",
+            n=name,
+            id=except_id,
+        )
+        return cur.fetchone()[0] > 0
+
+
 def insert(
     conn: oracledb.Connection,
     *,

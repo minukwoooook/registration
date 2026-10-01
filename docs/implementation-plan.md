@@ -266,12 +266,13 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 - `SUBCAT_TYPE`에 `USER_DEFINED`(LIST_QUERY_ID NULL, NEED_REVISION_YN 'N') 행을 넣는다. 이미 같은 코드가 있으면 넣지 않는다.
 - 공통 Section이 없는 기존 System에 공통 Section(`common`)을 만들고, Draft와 모든 버전에 빈 공통 Section을 더한다. Input이 없는 Section은 화면과 상태 계산에 영향이 없다. 이미 공통 Section이 있는 System은 Key가 `common`이 아니어도 그대로 둔다(공통 여부는 SUBCAT_TYPE_ID가 NULL인지로 판단한다).
 - `db/dev` seed: Block·Label 타입과 stub 목록 쿼리를 넣는다(지금까지는 E2E가 API로 만들었다).
+- 후속(`V007`): `SUBCAT_TYPE`에 `UPPER(TYPE_NAME)` 유일 인덱스를 둔다. 이름이 겹치는 행이 이미 있으면 마이그레이션이 실패하므로, 먼저 이름을 정리한다.
 
 **Backend**
 - System 생성 시 Draft에 공통 Section을 함께 만든다.
 - Draft 검증: 공통 Section 정확히 1개(삭제 불가), 같은 목록형 타입의 Section 2개 이상 금지(409 `SECTION_COUNT`). `EMPTY_DEFINITION`은 Input이 하나도 없을 때로 바꾼다.
 - Draft에서 새로 만든 Input·Section은 발행 전까지 Key를 바꿀 수 있다. 발행된 Key는 바꿀 수 없다.
-- `/admin/subcat-types`: 새 타입은 `listQueryId` 필수(400), `USER_DEFINED`는 이름만 수정(목록 쿼리 지정·삭제 409).
+- `/admin/subcat-types`: 새 타입은 `listQueryId` 필수(400), `USER_DEFINED`는 이름만 수정(목록 쿼리 지정·삭제 409). 후속: 이미 있는 이름(대소문자 무시)으로 추가하거나 이름을 바꾸면 409.
 - 폼 조회와 상태 엔진은 Input이 없는 Section을 뺀다.
 - 바인드 이름 길이 확인: Input Key 30자일 때 `:in_<key>`(33자)가 19c 규칙과 로컬 XE에서 실행되는지 DB 테스트로 확인한다. 안 되면 문서를 먼저 고쳐 Key 한도를 27자로 줄인다.
 
@@ -287,6 +288,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 - [+ Item별 입력 그룹 추가]에서 Block을 고르면 이름 칸 없이 Section이 생기고, 같은 System에서 Block은 다시 고를 수 없다. User Defined는 이름을 넣어 두 개 만들 수 있다.
 - P System에서는 Block·Label을 고를 수 없다.
 - 기준 정보에서 목록 쿼리 없이 새 타입을 추가하면 막힌다. User Defined는 삭제할 수 없다.
+- 후속: 기준 정보에서 이미 있는 이름("block"처럼 대소문자만 달라도)으로 타입을 추가하면 막히고, 이유가 보인다.
 - 정적 옵션 3개를 넣은 Dropdown을 미리보기에서 펼치면 3개가 보이고 하나를 고를 수 있다. Draft는 "저장 안 됨"이 되지 않는다.
 - P0~P4a E2E가 모두 다시 통과한다(Section을 먼저 만들던 P2·P4 시나리오는 새 흐름으로 고친다).
 
@@ -296,7 +298,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 
 **목표**: 쿼리 기반 입력과 Checkbox 검증, 입력 화면의 부가 기능을 완성한다.
 
-**DB** (`V006`, 필요 시): 인덱스 보강 정도. 새 테이블 없음.
+**DB** (`V008`, 필요 시): 인덱스 보강 정도. 새 테이블 없음.
 
 **Backend**
 - `/runtime/options`, `/runtime/subcat-candidates`, `/runtime/action`: (System, 버전, Project, Revision) + `formValues`로 바인딩, 모두 query executor 경유.
@@ -327,7 +329,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 
 **목표**: System 간 의존과 값 재사용을 완성한다. 규칙이 가장 많은 단계이므로 단위 테스트 비중을 높인다.
 
-**DB** (`V007`)
+**DB** (`V009`)
 - `SYS_DEP`. (`SYS_INPUT_VER.SRC_INPUT_ID`, `REUSE_MODE`, `REG_VALUE.SRC_VALUE_ID`는 이미 있음)
 
 **Backend**
@@ -361,7 +363,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 
 **목표**: 자동 등록과 추천, Milestone 알람, 그리고 이것들을 모아 보여주는 S1을 완성한다.
 
-**DB** (`V008`)
+**DB** (`V010`)
 - `PTYPE_DEFAULT_SYS`, `ALARM_RULE`, `ALARM_RULE_DAY`, `NOTI_LOG`.
 
 **Backend**
@@ -390,7 +392,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 
 **목표**: 지원 중인 Registration의 실제 상태를 주기적으로 확인하고 히트맵으로 보여준다.
 
-**DB** (`V009`)
+**DB** (`V011`)
 - `HEALTH_LATEST`, `HEALTH_HIST`. 전체 체크 진행률 저장 방식에 따라 작업 테이블 추가(D6).
 
 **Backend**
@@ -415,7 +417,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 
 **목표**: 버전 전환, 여러 Registration 비교, System 담당자에게 주는 SQL 인터페이스를 완성한다.
 
-**DB** (`V010`)
+**DB** (`V012`)
 - `V_REG_SUMMARY`, `V_REG_VALUE`(`SUPPORT_END_EFF`, `IN_VERSION_YN`, 삭제 Item 제외, `UPDATED_AT` 규칙).
 - 담당자 계정 권한 부여 SQL 템플릿(로컬에서는 테스트용 계정 하나로 확인).
 

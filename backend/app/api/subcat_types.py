@@ -42,6 +42,12 @@ def _check_list_query(conn: oracledb.Connection, query_id: int | None) -> None:
         )
 
 
+def _check_name_free(conn: oracledb.Connection, name: str, *, except_id: int | None = None) -> None:
+    """S8 shows types by name only, so names are unique like codes (spec.md → 기준 정보)."""
+    if repo.name_taken(conn, name, except_id=except_id):
+        raise ApiError(409, "RULE_VIOLATION", "이미 있는 타입 이름입니다")
+
+
 @router.get("", response_model=list[SubcatTypeOut])
 def list_types(conn: oracledb.Connection = Depends(get_conn)):
     return repo.list_all(conn)
@@ -54,6 +60,7 @@ def create_type(
     user: CurrentUser = Depends(current_user),
 ):
     _check_list_query(conn, body.list_query_id)
+    _check_name_free(conn, body.type_name)
     try:
         new_id = repo.insert(
             conn,
@@ -82,6 +89,8 @@ def update_type(
         raise ApiError(409, "RULE_VIOLATION", "User Defined는 이름만 바꿀 수 있습니다")
     if "list_query_id" in changes:
         _check_list_query(conn, body.list_query_id)
+    if changes.get("type_name") is not None:
+        _check_name_free(conn, body.type_name, except_id=type_id)
     for field in ("type_name", "need_revision", "use"):
         if changes.get(field) is not None:
             setattr(t, field, changes[field])

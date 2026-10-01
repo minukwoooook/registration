@@ -63,6 +63,36 @@ def test_duplicate_type_code_is_409(api):
     assert r.json()["code"] == "RULE_VIOLATION"
 
 
+def test_duplicate_type_name_is_409_ignoring_case(api):
+    _block(api)
+    r = _block(api, typeCode="BLOCK2", typeName="block")
+    assert r.status_code == 409
+    assert r.json()["message"] == "이미 있는 타입 이름입니다"
+
+
+def test_the_database_also_refuses_a_name_in_another_case(admin_conn):
+    import oracledb
+    import pytest
+
+    with admin_conn.cursor() as cur, pytest.raises(oracledb.IntegrityError):
+        cur.execute("INSERT INTO SUBCAT_TYPE (TYPE_CODE, TYPE_NAME) VALUES ('UD2', 'user defined')")
+    admin_conn.rollback()
+
+
+def test_renaming_to_a_taken_name_is_409(api):
+    _block(api)
+    label = _block(api, typeCode="LABEL", typeName="Label").json()
+    r = api.patch(f"{BASE}/{label['id']}", json={"typeName": "BLOCK"}, headers=ADMIN)
+    assert r.status_code == 409
+    assert r.json()["message"] == "이미 있는 타입 이름입니다"
+    ud = _user_defined(api)
+    r = api.patch(f"{BASE}/{ud['id']}", json={"typeName": "Block"}, headers=ADMIN)
+    assert r.status_code == 409
+    # Keeping one's own name (even in another case) is not a clash.
+    r = api.patch(f"{BASE}/{label['id']}", json={"typeName": "LABEL"}, headers=ADMIN)
+    assert r.status_code == 200
+
+
 def test_list_query_must_exist(api):
     r = _block(api, listQueryId=999999)
     assert r.status_code == 400

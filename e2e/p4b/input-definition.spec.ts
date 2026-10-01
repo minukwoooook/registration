@@ -202,6 +202,21 @@ test("new Sub Category types need a list query; User Defined is built in", async
   await expect(app.getByRole("dialog").getByText(/직접 입력/)).toBeHidden();
 });
 
+test("a type name already used, even in another case, is refused with the reason", async ({
+  page,
+}) => {
+  await page.goto("/dev-shell/?user=adm01&path=/admin/settings?tab=subcat");
+  const app = page.frameLocator("#app");
+  await app.getByRole("button", { name: "타입 추가" }).click();
+  const d = app.getByRole("dialog");
+  await d.getByLabel("타입 코드").fill(unique("DUP"));
+  await d.getByLabel("이름").fill("block"); // the seed has "Block"
+  await d.getByLabel("SQL").fill("SELECT BLOCK_NAME VALUE FROM DEV_BLOCK");
+  await d.getByRole("button", { name: "저장" }).click();
+  await expect(app.getByText("이미 있는 타입 이름입니다")).toBeVisible();
+  await expect(d).toBeVisible();
+});
+
 test("the preview opens a static Dropdown and lets you try a pick without changing the Draft", async ({
   page,
   request,

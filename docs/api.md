@@ -126,7 +126,7 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 | `GET/POST/PATCH/DELETE /admin/queries[/{qid}]` | ADMIN Query 관리. 버전과 무관하게 공유되며, 수정은 참조하는 모든 버전에 즉시 반영된다. 조회 응답에 참조하는 System·버전 목록을 담는다. 참조 중이면 삭제는 409 |
 | `POST /admin/queries/test` | 쿼리 테스트(규약 검증 후 실행). 요청 `{ purpose, sqlText, sampleProjectId?, sampleRevisionId? }`. 샘플 Project·Revision의 값으로 `:project_code`·`:revision`을, 요청자로 `:user_id`를 바인딩하고, 나머지는 NULL이다. 샘플 Project 선택은 Project가 생기는 P3부터, 샘플 Registration(`:item_name`, `:in_*`)은 P5부터 쓴다. 응답 `{ columns, rows, truncated }` |
 | `GET /admin/systems/{id}/pivot-sql?version=&section=&activeOnly=` | PIVOT SQL |
-| `GET/POST/PATCH/DELETE /admin/subcat-types` · `/admin/project-attr-defs` | 기준 정보. Sub Category 타입을 추가할 때 `listQueryId`가 없으면 400. `USER_DEFINED`는 이름만 수정할 수 있고(목록 쿼리 지정·삭제는 409), Section이 쓰는 타입의 삭제도 409 |
+| `GET/POST/PATCH/DELETE /admin/subcat-types` · `/admin/project-attr-defs` | 기준 정보. Sub Category 타입을 추가할 때 `listQueryId`가 없으면 400. `USER_DEFINED`는 이름만 수정할 수 있고(목록 쿼리 지정·삭제는 409), Section이 쓰는 타입의 삭제도 409. 이미 있는 타입 코드나 이름(대소문자 무시)으로 추가하거나 이름을 바꾸면 409 |
 | `GET /admin/codes` · `PUT /admin/codes/{group}` | 코드(`SYSTEM_YN='Y'` 그룹은 409) |
 | `GET /admin/aliases` · `PUT /admin/aliases` | 팀별 과제명 일괄 관리 |
 

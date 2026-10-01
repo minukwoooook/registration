@@ -79,7 +79,7 @@ Block과 Label 목록은 `SUBCAT_TYPE.LIST_QUERY_ID`의 ADMIN Query로 조회한
 | `SYS_OWNER` | SYSTEM_ID, USER_ID | |
 | `SYS_DEP` | SYSTEM_ID(후행), PRE_SYSTEM_ID(선행) | 순환 관계와 PR→P 관계는 앱에서 막는다. |
 | `PTYPE_DEFAULT_SYS` | PRODUCT_TYPE_CODE, SYSTEM_ID | |
-| `SUBCAT_TYPE` | SUBCAT_TYPE_ID, TYPE_CODE, TYPE_NAME, LIST_QUERY_ID(User Defined이면 NULL), NEED_REVISION_YN, USE_YN | `USER_DEFINED` 행은 마이그레이션이 넣고, LIST_QUERY_ID가 NULL인 유일한 행이다. 그 밖의 타입(목록형)은 LIST_QUERY_ID가 반드시 있다. |
+| `SUBCAT_TYPE` | SUBCAT_TYPE_ID, TYPE_CODE, TYPE_NAME, LIST_QUERY_ID(User Defined이면 NULL), NEED_REVISION_YN, USE_YN | `USER_DEFINED` 행은 마이그레이션이 넣고, LIST_QUERY_ID가 NULL인 유일한 행이다. 그 밖의 타입(목록형)은 LIST_QUERY_ID가 반드시 있다. TYPE_CODE는 UK, TYPE_NAME은 `UPPER(TYPE_NAME)` 유일 인덱스로 대소문자 구분 없이 겹칠 수 없다. |
 | `INPUT_TYPE_ATTR_DEF` | INPUT_TYPE, ATTR_KEY, LABEL, VALUE_KIND(TEXT/NUMBER/YN/CODE/QUERY_REF/INPUT_REF), REQUIRED_YN, MULTI_YN, SORT_ORDER | 타입별로 받을 속성의 메타데이터. ADMIN 설정 폼을 이 정의로 동적으로 그린다. |
 
 ## 5. System 정의 (버전 관리 대상)
