@@ -102,10 +102,48 @@ def test_invalid_draft_is_rejected_and_the_saved_draft_is_kept(api):
     assert _draft(api, s["id"]).json()["sections"][0]["inputs"][0]["inputKey"] == "a"
 
 
+def test_a_new_system_starts_with_a_common_section(api):
+    s = create_system(api)
+    assert _draft(api, s["id"]).json()["sections"] == [
+        {"sectionKey": "common", "name": "Common", "subcatType": None, "minItems": 0, "inputs": []}
+    ]
+
+
+def test_the_common_section_cannot_be_dropped(api):
+    s = create_system(api)
+    r = put_draft(api, s["id"], section("ud", text_input("a"), subcat="USER_DEFINED"))
+    assert r.status_code == 409
+    assert r.json()["fields"][0]["reason"] == "SECTION_COUNT"
+
+
+def test_one_section_per_listed_sub_category(api):
+    create_subcat(api, "BLOCK", need_revision=True)
+    s = create_system(api)
+    r = put_draft(
+        api,
+        s["id"],
+        section("common"),
+        section("b1", subcat="BLOCK"),
+        section("b2", subcat="BLOCK"),
+    )
+    assert r.status_code == 409
+    assert r.json()["fields"] == [
+        {"sectionKey": "b2", "inputKey": None, "reason": "SECTION_COUNT", "detail": "BLOCK"}
+    ]
+    r = put_draft(
+        api,
+        s["id"],
+        section("common"),
+        section("u1", subcat="USER_DEFINED"),
+        section("u2", subcat="USER_DEFINED"),
+    )
+    assert r.status_code == 200
+
+
 def test_p_system_cannot_have_a_block_section(api):
     create_subcat(api, "BLOCK", need_revision=True)
     s = create_system(api, scope="P")
-    r = put_draft(api, s["id"], section("blk", subcat="BLOCK"))
+    r = put_draft(api, s["id"], section("common"), section("blk", subcat="BLOCK"))
     assert r.status_code == 409
     assert r.json()["fields"][0]["reason"] == "SUBCAT_NOT_ALLOWED"
 

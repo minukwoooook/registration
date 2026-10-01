@@ -22,10 +22,10 @@ def create_query(api, purpose: str, sql: str) -> int:
     return r.json()["id"]
 
 
-def create_subcat(api, code: str, *, need_revision: bool, listed: bool = True) -> None:
+def create_subcat(api, code: str, *, need_revision: bool) -> None:
+    """A listed type (User Defined comes from the migration)."""
     body = {"typeCode": code, "typeName": code, "needRevision": need_revision}
-    if listed:
-        body["listQueryId"] = create_query(api, "SUBCAT_LIST", "SELECT 'CPU' VALUE FROM DUAL")
+    body["listQueryId"] = create_query(api, "SUBCAT_LIST", "SELECT 'CPU' VALUE FROM DUAL")
     r = api.post("/api/v1/admin/subcat-types", json=body, headers=ADMIN)
     assert r.status_code == 201, r.json()
 

@@ -543,6 +543,7 @@ def _form_sections(ctx: Ctx) -> list[FormSection]:
             ],
         )
         for s in ctx.defn.sections
+        if s.inputs  # an empty Section is not shown (spec.md → Section)
     ]
 
 

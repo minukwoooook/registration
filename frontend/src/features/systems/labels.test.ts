@@ -29,8 +29,9 @@ describe("violationLabel", () => {
       }),
     ).toBe("common › dd: 허용되지 않는 바인드 변수: :revision");
     expect(violationLabel({ reason: "SECTION_COUNT" })).toBe(
-      "Section 구성: Sub Category가 없으면 1개, 공통 Section은 0~1개",
+      "Section 구성: 공통 Section은 1개, 목록형 Sub Category는 System마다 1개",
     );
+    expect(violationLabel({ reason: "EMPTY_DEFINITION" })).toBe("Input이 하나도 없음");
   });
 
   it("falls back to the raw reason", () => {

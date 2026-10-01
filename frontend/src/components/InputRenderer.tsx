@@ -1,5 +1,5 @@
 import { Button, Checkbox, Input, Select, Space, Tag, Typography } from "antd";
-import { useId } from "react";
+import { useId, useState } from "react";
 import type { InputDef } from "../api/types";
 import { C } from "../app/theme";
 import { SourceBadge } from "./SourceBadge";
@@ -18,8 +18,30 @@ type Props = {
 };
 
 // One Input as the PM sees it. In the S8 preview it shows static options and defaults and runs
-// no query; in the input form it edits the cell. Query options (Dropdown/Button) arrive in P5.
-export function InputRenderer({ input, values, onChange, source, missing }: Props) {
+// no query; static option lists can be opened and tried there, without saving anything
+// (screens.md → PM 화면 미리보기). In the input form it edits the cell. Query options
+// (Dropdown/Button) arrive in P5.
+export function InputRenderer(props: Props) {
+  const [tried, setTried] = useState<string[]>();
+  const { input } = props;
+  const tryable =
+    props.onChange === undefined &&
+    (input.type === "DROPDOWN" || input.type === "BUTTON") &&
+    attr(input, "option_source")[0] === "STATIC";
+  if (!tryable) return <Field {...props} />;
+  const staticDefaults =
+    attr(input, "default_source")[0] === "STATIC" ? attr(input, "default_value") : [];
+  return (
+    <Field
+      {...props}
+      values={tried ?? staticDefaults}
+      source={tried === undefined && staticDefaults.length > 0 ? "DEFAULT" : null}
+      onChange={setTried}
+    />
+  );
+}
+
+function Field({ input, values, onChange, source, missing }: Props) {
   const id = useId();
   const editing = onChange !== undefined;
   const staticDefaults =

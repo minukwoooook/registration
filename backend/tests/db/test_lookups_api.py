@@ -1,6 +1,6 @@
 """GET /lookups: reference data for any signed-in user."""
 
-from tests.db.helpers import ADMIN, PM
+from tests.db.helpers import ADMIN, PM, create_query
 
 
 def test_needs_a_user(api):
@@ -14,14 +14,10 @@ def test_returns_reference_data_to_a_pm(api, admin_conn):
             "INSERT INTO CODE (CODE_GROUP, CODE, CODE_NAME, USE_YN) VALUES ('MY', 'OFF', 'x', 'N')"
         )
     admin_conn.commit()
+    old_list = create_query(api, "SUBCAT_LIST", "SELECT 'x' VALUE FROM DUAL")
     api.post(
         "/api/v1/admin/subcat-types",
-        json={"typeCode": "UD", "typeName": "User Defined"},
-        headers=ADMIN,
-    )
-    api.post(
-        "/api/v1/admin/subcat-types",
-        json={"typeCode": "OLD", "typeName": "Old", "use": False},
+        json={"typeCode": "OLD", "typeName": "Old", "listQueryId": old_list, "use": False},
         headers=ADMIN,
     )
     api.post(
@@ -47,7 +43,7 @@ def test_returns_reference_data_to_a_pm(api, admin_conn):
     ]
     assert body["codes"]["REG_STATUS"][1] == {"code": "IN_PROGRESS", "name": "지원 중"}
     assert "MY" not in body["codes"]  # its only code is not in use
-    assert [t["typeCode"] for t in body["subcatTypes"]] == ["UD"]
+    assert [t["typeCode"] for t in body["subcatTypes"]] == ["USER_DEFINED"]
     assert body["subcatTypes"][0]["userDefined"] is True
     assert [d["attrKey"] for d in body["projectAttrDefs"]] == ["k1"]
     regex = next(

@@ -13,6 +13,8 @@ from app.repositories import subcat_types as repo
 
 router = APIRouter(prefix="/subcat-types")
 
+USER_DEFINED = "USER_DEFINED"  # provided by V006; the only type without a list query
+
 
 def _get_or_404(conn: oracledb.Connection, type_id: int) -> SubcatTypeOut:
     t = repo.get(conn, type_id)
@@ -22,11 +24,14 @@ def _get_or_404(conn: oracledb.Connection, type_id: int) -> SubcatTypeOut:
 
 
 def _check_list_query(conn: oracledb.Connection, query_id: int | None) -> None:
+    """Every type but User Defined is listed, so it needs a SUBCAT_LIST query (ADR-0020)."""
+    q = admin_queries.get(conn, query_id) if query_id is not None else None
+    reason = None
     if query_id is None:
-        return
-    q = admin_queries.get(conn, query_id)
-    reason = "NOT_FOUND" if q is None else None
-    if q is not None and q.purpose != QueryPurpose.SUBCAT_LIST:
+        reason = "REQUIRED"
+    elif q is None:
+        reason = "NOT_FOUND"
+    elif q.purpose != QueryPurpose.SUBCAT_LIST:
         reason = "WRONG_PURPOSE"
     if reason:
         raise ApiError(
@@ -73,6 +78,8 @@ def update_type(
 ):
     t = _get_or_404(conn, type_id)
     changes = body.model_dump(exclude_unset=True)
+    if t.type_code == USER_DEFINED and changes.keys() - {"type_name"}:
+        raise ApiError(409, "RULE_VIOLATION", "User Defined는 이름만 바꿀 수 있습니다")
     if "list_query_id" in changes:
         _check_list_query(conn, body.list_query_id)
     for field in ("type_name", "need_revision", "use"):
@@ -86,6 +93,9 @@ def update_type(
 
 @router.delete("/{type_id}", status_code=204)
 def delete_type(type_id: int, conn: oracledb.Connection = Depends(get_conn)):
+    t = repo.get(conn, type_id)
+    if t is not None and t.type_code == USER_DEFINED:
+        raise ApiError(409, "RULE_VIOLATION", "User Defined는 삭제할 수 없습니다")
     if versioning.subcat_in_use(conn, type_id):
         raise ApiError(409, "RULE_VIOLATION", "System Section에서 쓰는 타입은 삭제할 수 없습니다")
     if not repo.delete(conn, type_id):

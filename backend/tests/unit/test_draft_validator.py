@@ -67,6 +67,7 @@ CTX = DraftContext(
     queries=QUERIES,
     fixed_sections={},
     fixed_inputs={},
+    listed_subcats=frozenset({"BLOCK", "LABEL"}),
 )
 
 
@@ -127,9 +128,12 @@ def test_a_well_formed_draft_passes():
     check_draft(d(common(text(), dropdown()), block(text("spec_path"))), CTX)
 
 
-def test_an_empty_draft_can_be_saved_but_not_published():
-    check_draft(d(), CTX)
-    assert reasons(d(), publishing=True) == (409, {"EMPTY_DEFINITION"})
+def test_a_draft_without_inputs_can_be_saved_but_not_published():
+    check_draft(d(common(), block(subcat="UD")), CTX)
+    assert reasons(d(common(), block(subcat="UD")), publishing=True) == (
+        409,
+        {"EMPTY_DEFINITION"},
+    )
 
 
 def test_static_options_and_defaults_pass():
@@ -331,19 +335,23 @@ def test_action_type_needs_its_target(attrs, missing):
 # --- 409: structure --------------------------------------------------------------------------
 
 
-def test_without_sub_category_there_is_exactly_one_section():
-    assert reasons(d(common(key="a"), common(key="b"))) == (409, {"SECTION_COUNT"})
-
-
-def test_with_sub_category_at_most_one_common_section():
+def test_there_is_always_exactly_one_common_section():
+    assert reasons(d()) == (409, {"SECTION_COUNT"})
+    assert reasons(d(block())) == (409, {"SECTION_COUNT"})
     assert reasons(d(common(key="a"), common(key="b"), block())) == (409, {"SECTION_COUNT"})
-    check_draft(d(block(key="b1"), block(key="b2", subcat="LABEL")), CTX)
+    check_draft(d(common(), block(key="b1"), block(key="b2", subcat="LABEL")), CTX)
+
+
+def test_one_section_per_listed_sub_category():
+    defn = d(common(), block(key="b1"), block(key="b2"))
+    assert fails(defn) == (409, [("b2", None, "SECTION_COUNT", "BLOCK")])
+    check_draft(d(common(), block(key="u1", subcat="UD"), block(key="u2", subcat="UD")), CTX)
 
 
 def test_p_system_cannot_use_revision_sub_categories():
     p = replace(CTX, scope=Scope.P)
-    assert fails(d(block()), p)[1] == [("block", None, "SUBCAT_NOT_ALLOWED", "BLOCK")]
-    check_draft(d(block(subcat="UD")), p)
+    assert fails(d(common(), block()), p)[1] == [("block", None, "SUBCAT_NOT_ALLOWED", "BLOCK")]
+    check_draft(d(common(), block(subcat="UD")), p)
 
 
 def test_published_input_type_and_section_are_fixed():
@@ -357,7 +365,7 @@ def test_published_input_type_and_section_are_fixed():
 
 def test_published_section_sub_category_is_fixed():
     ctx = replace(CTX, fixed_sections={"block": "BLOCK"})
-    assert reasons(d(block(subcat="LABEL")), ctx) == (409, {"SUBCAT_CHANGED"})
+    assert reasons(d(common(), block(subcat="LABEL")), ctx) == (409, {"SUBCAT_CHANGED"})
 
 
 def test_action_checkbox_cannot_have_a_default():
@@ -414,12 +422,16 @@ def test_in_bind_cannot_name_a_multi_value_button():
 
 
 def test_item_input_may_use_same_section_or_common_inputs():
-    check_draft(d(block(text(), dropdown(query=Q_IN_JIRA))), CTX)
+    check_draft(d(common(), block(text(), dropdown(query=Q_IN_JIRA))), CTX)
     check_draft(d(common(text()), block(dropdown(query=Q_IN_JIRA))), CTX)
 
 
 def test_item_input_cannot_use_another_item_section():
-    defn = d(block(text(), key="b1"), block(dropdown(query=Q_IN_JIRA), key="b2", subcat="LABEL"))
+    defn = d(
+        common(),
+        block(text(), key="b1"),
+        block(dropdown(query=Q_IN_JIRA), key="b2", subcat="LABEL"),
+    )
     assert fails(defn) == (422, [("b2", "dd", "BIND_NOT_ALLOWED", "in_jira_key")])
 
 
@@ -432,7 +444,7 @@ def test_item_name_only_in_sub_category_sections():
     assert fails(d(common(dropdown(query=Q_ITEM_NAME))))[1] == [
         ("common", "dd", "BIND_NOT_ALLOWED", "item_name")
     ]
-    check_draft(d(block(dropdown(query=Q_ITEM_NAME))), CTX)
+    check_draft(d(common(), block(dropdown(query=Q_ITEM_NAME))), CTX)
 
 
 def test_default_and_action_queries_are_checked_too():

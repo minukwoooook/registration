@@ -41,6 +41,7 @@ class DraftContext:
     queries: dict[int, tuple[QueryPurpose, str]]  # QUERY_ID -> (purpose, SQL)
     fixed_sections: dict[str, str | None]  # published SECTION_KEY -> subcat type code
     fixed_inputs: dict[str, tuple[str, str]]  # published INPUT_KEY -> (type, SECTION_KEY)
+    listed_subcats: frozenset[str] = frozenset()  # types with a list query: one Section each
 
 
 Field = dict[str, str | None]
@@ -183,12 +184,15 @@ def format_violations(defn: Definition, ctx: DraftContext) -> list[Field]:
 
 def structure_violations(defn: Definition, ctx: DraftContext) -> list[Field]:
     out: list[Field] = []
-    commons = [s for s in defn.sections if s.subcat_type is None]
-    has_subcat = len(commons) < len(defn.sections)
-    if (not has_subcat and len(defn.sections) > 1) or len(commons) > 1:
+    if sum(s.subcat_type is None for s in defn.sections) != 1:
         out.append(_f(None, None, "SECTION_COUNT"))
+    listed_seen: set[str] = set()
     for s in defn.sections:
         sk = s.section_key
+        if s.subcat_type in ctx.listed_subcats:
+            if s.subcat_type in listed_seen:
+                out.append(_f(sk, None, "SECTION_COUNT", s.subcat_type))
+            listed_seen.add(s.subcat_type)
         if (
             ctx.scope == Scope.P
             and s.subcat_type is not None
@@ -271,7 +275,7 @@ def check_draft(defn: Definition, ctx: DraftContext, *, publishing: bool = False
     if fields := format_violations(defn, ctx):
         raise ApiError(400, "VALIDATION_FAILED", "입력 정의를 확인하세요", fields)
     fields = structure_violations(defn, ctx)
-    if publishing and not defn.sections:
+    if publishing and not any(s.inputs for s in defn.sections):
         fields.append(_f(None, None, "EMPTY_DEFINITION"))
     if fields:
         raise ApiError(409, "RULE_VIOLATION", "입력 정의 규칙을 어겼습니다", fields)

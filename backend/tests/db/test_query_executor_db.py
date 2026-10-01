@@ -34,6 +34,13 @@ def test_binds_values_by_name_and_returns_rows(admin_conn, blocks):
     assert r.truncated is False
 
 
+def test_in_bind_for_the_longest_input_key_runs(admin_conn):
+    # Input Keys may be 30 characters (spec.md), so `:in_<key>` can be 33 (P4b check).
+    key = "k" * 30
+    r = execute(admin_conn, f"SELECT :in_{key} AS VALUE FROM DUAL", SUBCAT, {f"in_{key}": "CPU"})
+    assert r.rows == [["CPU"]]
+
+
 def test_missing_bind_values_are_null(admin_conn, blocks):
     r = execute(
         admin_conn,

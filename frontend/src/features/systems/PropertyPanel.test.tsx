@@ -102,6 +102,11 @@ describe("PropertyPanel", () => {
     expect(screen.getByLabelText("Input Key")).toBeEnabled();
   });
 
+  it("tells what the input key is used for", () => {
+    render(<InputHarness start={saved[0].inputs[0]} />);
+    expect(screen.getByText(":in_a")).toBeInTheDocument();
+  });
+
   it("edits label, required and a text attribute", async () => {
     const onChange = vi.fn();
     render(<InputHarness start={saved[0].inputs[0]} onChange={onChange} />);
@@ -191,5 +196,49 @@ describe("PropertyPanel", () => {
     );
     expect(screen.getByLabelText("Section Key")).toBeDisabled();
     expect(screen.getByLabelText("최소 Item 수")).toBeEnabled();
+  });
+
+  it("only a new User Defined section can change its key; the Sub Category never", () => {
+    const types = [
+      {
+        id: 1,
+        typeCode: "BLOCK",
+        typeName: "Block",
+        listQueryId: 5,
+        needRevision: true,
+        use: true,
+        userDefined: false,
+      },
+      {
+        id: 2,
+        typeCode: "USER_DEFINED",
+        typeName: "User Defined",
+        listQueryId: null,
+        needRevision: false,
+        use: true,
+        userDefined: true,
+      },
+    ];
+    const panel = (section: ESection) => (
+      <QueryClientProvider client={new QueryClient()}>
+        <PropertyPanel
+          section={section}
+          attrDefs={DEFS}
+          codes={CODES}
+          subcatTypes={types}
+          querySqlById={{}}
+          mode="edit"
+          onSectionChange={() => {}}
+          onInputChange={() => {}}
+        />
+      </QueryClientProvider>
+    );
+    const base = { ...saved[0], isNew: true, minItems: 1 };
+    const { rerender } = render(panel({ ...base, sectionKey: "repo", subcatType: "USER_DEFINED" }));
+    expect(screen.getByLabelText("Section Key")).toBeEnabled();
+    expect(screen.getByLabelText("Sub Category")).toBeDisabled();
+    expect(screen.getByText("SECTION_KEY = 'repo'")).toBeInTheDocument();
+    rerender(panel({ ...base, sectionKey: "block", subcatType: "BLOCK" }));
+    expect(screen.getByLabelText("Section Key")).toBeDisabled();
   });
 });

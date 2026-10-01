@@ -182,20 +182,10 @@ test("MIN_ITEMS=1 with no Item is 입력 필요 1; a removed Item added back get
   page,
   request,
 }) => {
-  const types = await admin.get<{ typeCode: string }[]>(
-    request,
-    "/admin/subcat-types",
-  );
-  if (!types.some((t) => t.typeCode === "E2E_UD"))
-    await admin.post(request, "/admin/subcat-types", {
-      typeCode: "E2E_UD",
-      typeName: "E2E User Defined",
-      needRevision: false,
-    });
-  const sys = await publishSystem(request, "P", {
+  const sys = await publishSystem(request, "P", commonSection(), {
     sectionKey: "mods",
     name: "모듈별",
-    subcatType: "E2E_UD",
+    subcatType: "USER_DEFINED",
     minItems: 1,
     inputs: [required("spec", "Spec")],
   });

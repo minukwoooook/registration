@@ -100,7 +100,8 @@ function SubcatTypeForm({
   const qc = useQueryClient();
   const [typeCode, setTypeCode] = useState(type?.typeCode ?? "");
   const [typeName, setTypeName] = useState(type?.typeName ?? "");
-  const [userDefined, setUserDefined] = useState(type?.userDefined ?? false);
+  // User Defined is built in (V006) and can only be renamed; every other type has a list query.
+  const userDefined = type?.userDefined ?? false;
   const [needRevision, setNeedRevision] = useState(type?.needRevision ?? false);
   const [use, setUse] = useState(type?.use ?? true);
   const [sql, setSql] = useState(initialSql);
@@ -109,21 +110,23 @@ function SubcatTypeForm({
   const save = useMutation({
     meta: { silent: true },
     mutationFn: async () => {
-      let listQueryId: number | null = null;
-      if (!userDefined) {
-        if (type?.listQueryId != null) {
-          await apiFetch(`/admin/queries/${type.listQueryId}`, {
-            method: "PATCH",
-            body: { sqlText: sql },
-          });
-          listQueryId = type.listQueryId;
-        } else {
-          const q = await apiFetch<AdminQuery>("/admin/queries", {
-            method: "POST",
-            body: { purpose: "SUBCAT_LIST", sqlText: sql },
-          });
-          listQueryId = q.id;
-        }
+      if (type && userDefined) {
+        await apiFetch(`/admin/subcat-types/${type.id}`, { method: "PATCH", body: { typeName } });
+        return;
+      }
+      let listQueryId: number;
+      if (type?.listQueryId != null) {
+        await apiFetch(`/admin/queries/${type.listQueryId}`, {
+          method: "PATCH",
+          body: { sqlText: sql },
+        });
+        listQueryId = type.listQueryId;
+      } else {
+        const q = await apiFetch<AdminQuery>("/admin/queries", {
+          method: "POST",
+          body: { purpose: "SUBCAT_LIST", sqlText: sql },
+        });
+        listQueryId = q.id;
       }
       const fields = { typeName, listQueryId, needRevision, use };
       if (type) {
@@ -168,18 +171,17 @@ function SubcatTypeForm({
         <Form.Item label="이름" htmlFor="subcat-name">
           <Input id="subcat-name" value={typeName} onChange={(e) => setTypeName(e.target.value)} />
         </Form.Item>
-        <Space size="large">
-          <Checkbox checked={needRevision} onChange={(e) => setNeedRevision(e.target.checked)}>
-            Revision 필요
-          </Checkbox>
-          <Checkbox checked={userDefined} onChange={(e) => setUserDefined(e.target.checked)}>
-            직접 입력 (목록 쿼리 없음)
-          </Checkbox>
-          <Space>
-            <Switch checked={use} onChange={setUse} aria-label="사용" />
-            사용
+        {!userDefined && (
+          <Space size="large">
+            <Checkbox checked={needRevision} onChange={(e) => setNeedRevision(e.target.checked)}>
+              Revision 필요
+            </Checkbox>
+            <Space>
+              <Switch checked={use} onChange={setUse} aria-label="사용" />
+              사용
+            </Space>
           </Space>
-        </Space>
+        )}
         {!userDefined && (
           <Form.Item label="목록 쿼리" style={{ marginTop: 16 }}>
             <QueryEditor

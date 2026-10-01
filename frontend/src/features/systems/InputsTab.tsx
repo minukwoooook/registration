@@ -10,9 +10,11 @@ import {
   Select,
   Space,
   Spin,
+  Tag,
   Typography,
 } from "antd";
 import { useEffect, useState } from "react";
+import { Link } from "react-router";
 import { ApiError, apiFetch, type ErrorField } from "../../api/client";
 import { useLookups } from "../../api/lookups";
 import type {
@@ -22,6 +24,7 @@ import type {
   InputType,
   Lookups,
   PublishResult,
+  SubcatType,
   SystemInfo,
   VersionDefinition,
 } from "../../api/types";
@@ -29,6 +32,8 @@ import { useLeaveGuard } from "../../app/useLeaveGuard";
 import { InputRenderer } from "../../components/InputRenderer";
 import { DefinitionTree } from "./DefinitionTree";
 import { DraftBar } from "./DraftBar";
+import { KeyHelp } from "./KeyHelp";
+import { keyFromName } from "./keyGen";
 import { PropertyPanel } from "./PropertyPanel";
 import {
   QUERY_ATTR_PURPOSE,
@@ -39,9 +44,14 @@ import {
   getAttr,
   moveInput,
   moveSection,
+  rekeyInput,
+  rekeySection,
+  relabelInput,
   removeInput,
   removeSection,
+  renameSection,
   setAttr,
+  takenKeys,
   toDefinition,
   updateInput,
   updateSection,
@@ -376,17 +386,31 @@ function Editor(p: EditorProps) {
               subcatTypes={p.lookups.subcatTypes}
               querySqlById={p.querySqlById}
               mode={isDraft ? "edit" : "display"}
-              onSectionChange={(patch) =>
-                selectedSection && edit(updateSection(state, selectedSection.uid, patch))
-              }
-              onInputChange={(next) => edit(updateInput(state, next.uid, () => next))}
+              onSectionChange={(patch) => {
+                if (!selectedSection) return;
+                const uid = selectedSection.uid;
+                if (patch.name !== undefined) edit(renameSection(state, uid, patch.name));
+                else if (patch.sectionKey !== undefined)
+                  edit(rekeySection(state, uid, patch.sectionKey));
+                else edit(updateSection(state, uid, patch));
+              }}
+              onInputChange={(next) => {
+                // A new label may suggest a new key; an edited key stops following it.
+                let s = updateInput(state, next.uid, () => next);
+                if (next.label !== selectedInput?.label) s = relabelInput(s, next.uid, next.label);
+                if (next.inputKey !== selectedInput?.inputKey)
+                  s = rekeyInput(s, next.uid, next.inputKey);
+                edit(s);
+              }}
             />
           </Card>
         </Col>
       </Row>
       {addingSection && (
-        <AddSectionDialog
+        <AddGroupDialog
           lookups={p.lookups}
+          scope={p.system.scope}
+          state={state}
           onCancel={() => setAddingSection(false)}
           onAdd={(s) => {
             const next = addSection(state, s);
@@ -399,6 +423,7 @@ function Editor(p: EditorProps) {
       {addingInputTo && (
         <AddInputDialog
           lookups={p.lookups}
+          taken={takenKeys(state).inputs}
           onCancel={() => setAddingInputTo(null)}
           onAdd={(i) => {
             const next = addInput(state, addingInputTo, i);
@@ -414,12 +439,14 @@ function Editor(p: EditorProps) {
 }
 
 function Preview({ state }: { state: EditorState }) {
-  if (state.length === 0) {
-    return <Typography.Text type="secondary">Section을 추가하세요</Typography.Text>;
+  // Like the PM screen, a Section without Inputs is not shown.
+  const shown = state.filter((s) => s.inputs.length > 0);
+  if (shown.length === 0) {
+    return <Typography.Text type="secondary">Input을 추가하세요</Typography.Text>;
   }
   return (
     <Space orientation="vertical" style={{ width: "100%" }}>
-      {state.map((s) => (
+      {shown.map((s) => (
         <Card
           key={s.uid}
           size="small"
@@ -437,56 +464,139 @@ function Preview({ state }: { state: EditorState }) {
   );
 }
 
-function AddSectionDialog({
+/** A key field that follows its name until the user edits it (spec.md → Key 자동 생성). */
+function useSuggestedKey(suggest: (name: string) => string) {
+  const [name, setName] = useState("");
+  const [key, setKey] = useState("");
+  const [edited, setEdited] = useState(false);
+  return {
+    name,
+    key,
+    edited,
+    setName: (v: string) => {
+      setName(v);
+      if (!edited) setKey(suggest(v));
+    },
+    setKey: (v: string) => {
+      setKey(v);
+      setEdited(true);
+    },
+  };
+}
+
+// [+ Item별 입력 그룹 추가]: the Sub Category first; only User Defined takes a name
+// (screens.md → 입력 정의 트리, ADR-0020).
+function AddGroupDialog({
   lookups,
+  scope,
+  state,
   onAdd,
   onCancel,
 }: {
   lookups: Lookups;
-  onAdd: (s: { sectionKey: string; name: string; subcatType: string | null }) => void;
+  scope: SystemInfo["scope"];
+  state: EditorState;
+  onAdd: (s: {
+    sectionKey: string;
+    name: string;
+    subcatType: string;
+    keyFollowsName: boolean;
+  }) => void;
   onCancel: () => void;
 }) {
-  const [sectionKey, setKey] = useState("");
-  const [name, setName] = useState("");
-  const [subcat, setSubcat] = useState("");
+  const taken = takenKeys(state).sections;
+  const named = useSuggestedKey((n) => keyFromName(n, "sec_", taken));
+  const [typeCode, setTypeCode] = useState<string>();
+  const type = lookups.subcatTypes.find((t) => t.typeCode === typeCode);
+  const used = new Set(state.map((s) => s.subcatType));
+  const whyNot = (t: SubcatType) =>
+    scope === "P" && t.needRevision
+      ? "P System에서 쓸 수 없음"
+      : !t.userDefined && used.has(t.typeCode)
+        ? "이미 있음"
+        : null;
+  const ready = type && (!type.userDefined || (named.name.trim() && named.key.trim()));
   return (
     <Modal
       open
-      title="Section 추가"
+      title="Item별 입력 그룹 추가"
       okText="추가"
       cancelText="취소"
-      okButtonProps={{ disabled: !sectionKey.trim() || !name.trim() }}
+      okButtonProps={{ disabled: !ready }}
       onOk={() =>
-        onAdd({ sectionKey: sectionKey.trim(), name: name.trim(), subcatType: subcat || null })
+        type &&
+        onAdd(
+          type.userDefined
+            ? {
+                sectionKey: named.key.trim(),
+                name: named.name.trim(),
+                subcatType: type.typeCode,
+                keyFollowsName: !named.edited,
+              }
+            : {
+                sectionKey: keyFromName(type.typeCode, "sec_", taken),
+                name: type.typeName,
+                subcatType: type.typeCode,
+                keyFollowsName: false,
+              },
+        )
       }
       onCancel={onCancel}
     >
       <Form layout="vertical">
         <Form.Item
-          label="Section Key"
-          htmlFor="new-sec-key"
-          extra="소문자·숫자·밑줄. 발행 후에는 바꿀 수 없습니다"
+          label="반복 기준"
+          htmlFor="new-grp-subcat"
+          extra={
+            <>
+              원하는 반복 기준이 없으면 <Link to="/admin/settings?tab=subcat">기준 정보</Link>
+              에서 추가하세요.
+            </>
+          }
         >
-          <Input id="new-sec-key" value={sectionKey} onChange={(e) => setKey(e.target.value)} />
-        </Form.Item>
-        <Form.Item label="이름" htmlFor="new-sec-name">
-          <Input id="new-sec-name" value={name} onChange={(e) => setName(e.target.value)} />
-        </Form.Item>
-        <Form.Item label="Sub Category" htmlFor="new-sec-subcat">
           <Select
-            id="new-sec-subcat"
-            value={subcat}
-            onChange={setSubcat}
-            options={[
-              { value: "", label: "공통 Section (Sub Category 없음)", title: "공통 Section" },
-              ...lookups.subcatTypes.map((t) => ({
+            id="new-grp-subcat"
+            value={typeCode}
+            onChange={setTypeCode}
+            placeholder="Item을 무엇으로 나눌지 고르세요"
+            options={lookups.subcatTypes.map((t) => {
+              const reason = whyNot(t);
+              return {
                 value: t.typeCode,
-                label: t.typeName,
                 title: t.typeName,
-              })),
-            ]}
+                disabled: reason != null,
+                label: (
+                  <Space size={4}>
+                    {t.typeName}
+                    {reason && <Tag>{reason}</Tag>}
+                  </Space>
+                ),
+              };
+            })}
           />
         </Form.Item>
+        {type?.userDefined && (
+          <>
+            <Form.Item label="이름" htmlFor="new-grp-name">
+              <Input
+                id="new-grp-name"
+                value={named.name}
+                onChange={(e) => named.setName(e.target.value)}
+              />
+            </Form.Item>
+            <Form.Item
+              label="Section Key"
+              htmlFor="new-grp-key"
+              extra={<KeyHelp kind="section" value={named.key} />}
+            >
+              <Input
+                id="new-grp-key"
+                value={named.key}
+                onChange={(e) => named.setKey(e.target.value)}
+              />
+            </Form.Item>
+          </>
+        )}
       </Form>
     </Modal>
   );
@@ -494,33 +604,41 @@ function AddSectionDialog({
 
 function AddInputDialog({
   lookups,
+  taken,
   onAdd,
   onCancel,
 }: {
   lookups: Lookups;
-  onAdd: (i: { inputKey: string; type: InputType; label: string }) => void;
+  taken: Set<string>;
+  onAdd: (i: { inputKey: string; type: InputType; label: string; keyFollowsName: boolean }) => void;
   onCancel: () => void;
 }) {
-  const [inputKey, setKey] = useState("");
+  const labelled = useSuggestedKey((l) => keyFromName(l, "in_", taken));
   const [type, setType] = useState<InputType>("TEXT");
-  const [label, setLabel] = useState("");
   return (
     <Modal
       open
       title="Input 추가"
       okText="추가"
       cancelText="취소"
-      okButtonProps={{ disabled: !inputKey.trim() || !label.trim() }}
-      onOk={() => onAdd({ inputKey: inputKey.trim(), type, label: label.trim() })}
+      okButtonProps={{ disabled: !labelled.key.trim() || !labelled.name.trim() }}
+      onOk={() =>
+        onAdd({
+          inputKey: labelled.key.trim(),
+          type,
+          label: labelled.name.trim(),
+          keyFollowsName: !labelled.edited,
+        })
+      }
       onCancel={onCancel}
     >
       <Form layout="vertical">
-        <Form.Item
-          label="Input Key"
-          htmlFor="new-in-key"
-          extra="소문자·숫자·밑줄. 발행 후에는 타입·Section과 함께 고정됩니다"
-        >
-          <Input id="new-in-key" value={inputKey} onChange={(e) => setKey(e.target.value)} />
+        <Form.Item label="라벨" htmlFor="new-in-label">
+          <Input
+            id="new-in-label"
+            value={labelled.name}
+            onChange={(e) => labelled.setName(e.target.value)}
+          />
         </Form.Item>
         <Form.Item label="타입" htmlFor="new-in-type">
           <Select
@@ -534,8 +652,16 @@ function AddInputDialog({
             }))}
           />
         </Form.Item>
-        <Form.Item label="라벨" htmlFor="new-in-label">
-          <Input id="new-in-label" value={label} onChange={(e) => setLabel(e.target.value)} />
+        <Form.Item
+          label="Input Key"
+          htmlFor="new-in-key"
+          extra={<KeyHelp kind="input" value={labelled.key} />}
+        >
+          <Input
+            id="new-in-key"
+            value={labelled.key}
+            onChange={(e) => labelled.setKey(e.target.value)}
+          />
         </Form.Item>
       </Form>
     </Modal>

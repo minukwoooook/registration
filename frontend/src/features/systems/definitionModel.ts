@@ -8,17 +8,22 @@ import type {
   QueryPurpose,
   SectionDef,
 } from "../../api/types";
+import { keyFromName } from "./keyGen";
 
 export type EInput = InputDef & {
   uid: string;
   /** Added in this editor session: its key and type can still change. */
   isNew: boolean;
+  /** The key is still the one suggested from the label (added now, key not edited). */
+  keyFollowsName: boolean;
   /** Edited SQL of QUERY_REF attributes (attr key → SQL), saved as ADMIN Queries first. */
   querySql: Record<string, string>;
 };
 export type ESection = Omit<SectionDef, "inputs"> & {
   uid: string;
   isNew: boolean;
+  /** A User Defined Section added now whose key is still suggested from its name. */
+  keyFollowsName: boolean;
   inputs: EInput[];
 };
 export type EditorState = ESection[];
@@ -61,14 +66,25 @@ export function fromDefinition(defn: Definition, fixed?: FixedKeys): EditorState
     ...s,
     uid: uid(),
     isNew: isNewSection(s.sectionKey),
+    keyFollowsName: false,
     inputs: s.inputs.map((i) => ({
       ...i,
       uid: uid(),
       isNew: isNewInput(i.inputKey),
+      keyFollowsName: false,
       querySql: {},
     })),
   }));
 }
+
+export function takenKeys(state: EditorState): { sections: Set<string>; inputs: Set<string> } {
+  return {
+    sections: new Set(state.map((s) => s.sectionKey)),
+    inputs: new Set(state.flatMap((s) => s.inputs.map((i) => i.inputKey))),
+  };
+}
+
+const without = (keys: Set<string>, own: string) => new Set([...keys].filter((k) => k !== own));
 
 export function getAttr(input: InputDef, key: string): string[] {
   return input.attrs.find((a) => a.key === key)?.values ?? [];
@@ -126,16 +142,22 @@ export function toDefinition(state: EditorState, defs: InputTypeAttrDef[]): Defi
 
 export function addSection(
   state: EditorState,
-  s: { sectionKey: string; name: string; subcatType: string | null },
+  {
+    keyFollowsName = false,
+    ...s
+  }: { sectionKey: string; name: string; subcatType: string | null; keyFollowsName?: boolean },
 ): EditorState {
   const minItems = s.subcatType ? 1 : 0;
-  return [...state, { ...s, minItems, uid: uid(), isNew: true, inputs: [] }];
+  return [...state, { ...s, minItems, uid: uid(), isNew: true, keyFollowsName, inputs: [] }];
 }
 
 export function addInput(
   state: EditorState,
   sectionUid: string,
-  i: { inputKey: string; type: InputType; label: string },
+  {
+    keyFollowsName = true,
+    ...i
+  }: { inputKey: string; type: InputType; label: string; keyFollowsName?: boolean },
 ): EditorState {
   const input: EInput = {
     ...i,
@@ -144,6 +166,7 @@ export function addInput(
     options: [],
     uid: uid(),
     isNew: true,
+    keyFollowsName,
     querySql: {},
   };
   return state.map((s) => (s.uid === sectionUid ? { ...s, inputs: [...s.inputs, input] } : s));
@@ -191,4 +214,37 @@ export function updateInput(
     ...s,
     inputs: s.inputs.map((i) => (i.uid === inputUid ? change(i) : i)),
   }));
+}
+
+// Key suggestion (spec.md → Key 자동 생성): while the key still follows, a new label or name
+// suggests a new key; editing the key stops that.
+
+export function relabelInput(state: EditorState, inputUid: string, label: string): EditorState {
+  const taken = takenKeys(state).inputs;
+  return updateInput(state, inputUid, (i) =>
+    i.keyFollowsName
+      ? { ...i, label, inputKey: keyFromName(label, "in_", without(taken, i.inputKey)) }
+      : { ...i, label },
+  );
+}
+
+export function rekeyInput(state: EditorState, inputUid: string, inputKey: string): EditorState {
+  return updateInput(state, inputUid, (i) => ({ ...i, inputKey, keyFollowsName: false }));
+}
+
+export function renameSection(state: EditorState, sectionUid: string, name: string): EditorState {
+  const taken = takenKeys(state).sections;
+  return state.map((s) => {
+    if (s.uid !== sectionUid) return s;
+    if (!s.keyFollowsName) return { ...s, name };
+    return { ...s, name, sectionKey: keyFromName(name, "sec_", without(taken, s.sectionKey)) };
+  });
+}
+
+export function rekeySection(
+  state: EditorState,
+  sectionUid: string,
+  sectionKey: string,
+): EditorState {
+  return updateSection(state, sectionUid, { sectionKey, keyFollowsName: false });
 }

@@ -12,10 +12,15 @@ from app.models.systems import (
     DisplayPatch,
     PublishOut,
     Scope,
+    SectionDef,
     VersionDefinitionOut,
 )
 from app.repositories import admin_queries, codes, lookups, subcat_types, systems
 from app.repositories import versioning as repo
+
+COMMON_ONLY = Definition(
+    sections=[SectionDef(section_key="common", name="Common", subcat_type=None, min_items=0)]
+)
 
 
 def _not_found(what: str) -> ApiError:
@@ -37,14 +42,16 @@ def build_context(
         qid, purpose, sql = query_override
         queries[qid] = (purpose, sql)
     fixed_sections, fixed_inputs = repo.fixed_logical(conn, system_id)
+    types = subcat_types.list_all(conn)
     return DraftContext(
         scope=scope,
-        subcat_need_revision={t.type_code: t.need_revision for t in subcat_types.list_all(conn)},
+        subcat_need_revision={t.type_code: t.need_revision for t in types},
         attr_specs=specs,
         codes={g: {c for c, _ in rows} for g, rows in codes.in_use_by_group(conn).items()},
         queries=queries,
         fixed_sections=fixed_sections,
         fixed_inputs=fixed_inputs,
+        listed_subcats=frozenset(t.type_code for t in types if not t.user_defined),
     )
 
 
@@ -85,10 +92,10 @@ def create_draft(conn: oracledb.Connection, system_id: int, user_id: str) -> int
         raise ApiError(409, "RULE_VIOLATION", "이미 Draft가 있습니다")
     vid = repo.create_version(conn, system_id, user_id)
     latest = repo.latest_published(conn, system_id)
-    if latest:
-        subcat_ids = {t.type_code: t.id for t in subcat_types.list_all(conn)}
-        defn = repo.load_definition(conn, latest.version_id)
-        repo.replace_definition(conn, system_id, vid, defn, subcat_ids, user_id)
+    # A System's first Draft has just the common Section (ADR-0020).
+    defn = repo.load_definition(conn, latest.version_id) if latest else COMMON_ONLY
+    subcat_ids = {t.type_code: t.id for t in subcat_types.list_all(conn)}
+    repo.replace_definition(conn, system_id, vid, defn, subcat_ids, user_id)
     return vid
 
 

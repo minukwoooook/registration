@@ -23,7 +23,7 @@ TEST_DB = {
 # Per-test cleanup keeps what the applier and the migrations own:
 # applier record tables and migration-seeded reference data stay; only rows tests add go.
 _KEEP = {"SCHEMA_VERSION", "DEV_SCRIPT_LOG", "INPUT_TYPE_ATTR_DEF"}
-_DELETE_WHERE = {"CODE": "SYSTEM_YN = 'N'"}
+_DELETE_WHERE = {"CODE": "SYSTEM_YN = 'N'", "SUBCAT_TYPE": "TYPE_CODE <> 'USER_DEFINED'"}
 
 
 @pytest.fixture(scope="session")

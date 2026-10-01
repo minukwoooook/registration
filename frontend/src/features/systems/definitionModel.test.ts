@@ -7,9 +7,14 @@ import {
   getAttr,
   moveInput,
   moveSection,
+  rekeyInput,
+  rekeySection,
+  relabelInput,
   removeInput,
   removeSection,
+  renameSection,
   setAttr,
+  takenKeys,
   toDefinition,
   updateInput,
   visibleAttrs,
@@ -80,6 +85,52 @@ describe("definitionModel", () => {
   it("a new common section needs no items", () => {
     const s = addSection([], { sectionKey: "c", name: "공통", subcatType: null });
     expect(s[0].minItems).toBe(0);
+  });
+
+  it("collects the keys already used", () => {
+    expect(takenKeys(fromDefinition(DEFN))).toEqual({
+      sections: new Set(["common", "blk"]),
+      inputs: new Set(["a", "b"]),
+    });
+  });
+
+  it("the key of an input added now follows its label until the key is edited", () => {
+    let s = fromDefinition(DEFN);
+    s = addInput(s, s[0].uid, { inputKey: "jira_key", type: "TEXT", label: "Jira Key" });
+    const uid = s[0].inputs[2].uid;
+    s = relabelInput(s, uid, "Jira Project Key");
+    expect(s[0].inputs[2]).toMatchObject({
+      label: "Jira Project Key",
+      inputKey: "jira_project_key",
+    });
+    s = relabelInput(s, uid, "A"); // "a" is taken
+    expect(s[0].inputs[2].inputKey).toBe("a_2");
+    s = rekeyInput(s, uid, "jira");
+    s = relabelInput(s, uid, "Jira Project");
+    expect(s[0].inputs[2]).toMatchObject({ label: "Jira Project", inputKey: "jira" });
+  });
+
+  it("loaded inputs keep their key when relabelled", () => {
+    let s = fromDefinition(DEFN, { sections: new Set(), inputs: new Set() }); // all unpublished
+    s = relabelInput(s, s[0].inputs[0].uid, "Renamed");
+    expect(s[0].inputs[0]).toMatchObject({ label: "Renamed", inputKey: "a" });
+  });
+
+  it("the key of a User Defined section added now follows its name", () => {
+    let s = fromDefinition(DEFN);
+    s = addSection(s, {
+      sectionKey: "repo",
+      name: "Repo",
+      subcatType: "USER_DEFINED",
+      keyFollowsName: true,
+    });
+    s = renameSection(s, s[2].uid, "Repository List");
+    expect(s[2]).toMatchObject({ name: "Repository List", sectionKey: "repository_list" });
+    s = rekeySection(s, s[2].uid, "repos");
+    s = renameSection(s, s[2].uid, "Repositories");
+    expect(s[2].sectionKey).toBe("repos");
+    s = renameSection(s, s[1].uid, "Blocks"); // listed: the key stays the type code
+    expect(s[1]).toMatchObject({ name: "Blocks", sectionKey: "blk" });
   });
 
   it("removes and reorders", () => {

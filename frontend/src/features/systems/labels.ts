@@ -36,13 +36,13 @@ const VIOLATION: Record<string, string> = {
   MISSING_OPTIONS: "정적 옵션이 없음",
   OPTIONS_NOT_ALLOWED: "정적 옵션을 쓸 수 없음",
   DUPLICATE_OPTION: "옵션 값 중복",
-  SECTION_COUNT: "Section 구성: Sub Category가 없으면 1개, 공통 Section은 0~1개",
+  SECTION_COUNT: "Section 구성: 공통 Section은 1개, 목록형 Sub Category는 System마다 1개",
   SUBCAT_NOT_ALLOWED: "P System에서 쓸 수 없는 Sub Category",
   TYPE_CHANGED: "발행된 Input의 타입은 바꿀 수 없음",
   SECTION_CHANGED: "발행된 Input의 Section은 바꿀 수 없음",
   SUBCAT_CHANGED: "발행된 Section의 Sub Category는 바꿀 수 없음",
   DEFAULT_NOT_ALLOWED: "Action이 있는 Checkbox는 기본값을 둘 수 없음",
-  EMPTY_DEFINITION: "Section이 하나도 없음",
+  EMPTY_DEFINITION: "Input이 하나도 없음",
 };
 
 export function violationLabel(f: ErrorField & { sectionKey?: string | null }): string {

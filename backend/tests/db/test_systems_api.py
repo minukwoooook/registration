@@ -19,7 +19,7 @@ def test_pm_is_forbidden(api):
     assert api.post(BASE, json={}, headers=PM).status_code == 403
 
 
-def test_create_makes_an_unpublished_system_with_an_empty_draft(api):
+def test_create_makes_an_unpublished_system_with_a_draft(api):
     s = create_system(api, "BUSCFG", "PR")
     assert s["systemCode"] == "BUSCFG"
     assert s["scope"] == "PR"
@@ -29,7 +29,7 @@ def test_create_makes_an_unpublished_system_with_an_empty_draft(api):
     assert s["draftVersionId"] is not None
     assert s["updatedBy"] == "adm01"
     draft = api.get(f"{BASE}/{s['id']}/draft", headers=ADMIN).json()
-    assert draft["sections"] == []
+    assert [x["sectionKey"] for x in draft["sections"]] == ["common"]
     assert draft["state"] == "DRAFT"
 
 
@@ -65,7 +65,7 @@ def test_patch_basic_info(api):
 def test_scope_change_is_blocked_when_the_draft_breaks_the_new_scope(api):
     create_subcat(api, "BLOCK", need_revision=True)
     s = create_system(api, scope="PR")
-    r = put_draft(api, s["id"], section("blk", text_input("a"), subcat="BLOCK"))
+    r = put_draft(api, s["id"], section("common"), section("blk", text_input("a"), subcat="BLOCK"))
     assert r.status_code == 200
     r = api.patch(f"{BASE}/{s['id']}", json={"scope": "P"}, headers=ADMIN)
     assert r.status_code == 409

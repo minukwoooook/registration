@@ -279,6 +279,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 - Key 자동 생성 함수(순수 함수, Vitest로 규칙 전부 확인): 소문자화, 영문·숫자 외 → `_`, 앞 글자 보정, 30자 자르기, 중복 시 `_2`. 사용자가 Key를 고치면 더 따라가지 않는다.
 - S8 입력 정의 트리: Sub Category Section이 없으면 Section 줄 없이 [+ Input 추가]만, [+ Item별 입력 그룹 추가] 대화상자(반복 기준 먼저, User Defined만 이름·Key), Key 칸 안내 문구(screens.md "입력 정의 트리").
 - S11: User Defined 행은 이름만 고칠 수 있게 표시하고, 새 타입은 목록 쿼리를 필수로 받는다.
+- S8 미리보기: 정적 옵션 Dropdown·Button은 목록을 펼쳐 골라 볼 수 있다(저장하지 않음). 쿼리 옵션은 그대로 실행하지 않는다(screens.md "PM 화면 미리보기").
 
 **통합 테스트**
 - ADMIN이 System을 만들고 Section을 따로 만들지 않고 Input 두 개를 추가해 발행한다. PM 입력 화면에 공통 Input 두 개가 보인다.
@@ -286,6 +287,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 - [+ Item별 입력 그룹 추가]에서 Block을 고르면 이름 칸 없이 Section이 생기고, 같은 System에서 Block은 다시 고를 수 없다. User Defined는 이름을 넣어 두 개 만들 수 있다.
 - P System에서는 Block·Label을 고를 수 없다.
 - 기준 정보에서 목록 쿼리 없이 새 타입을 추가하면 막힌다. User Defined는 삭제할 수 없다.
+- 정적 옵션 3개를 넣은 Dropdown을 미리보기에서 펼치면 3개가 보이고 하나를 고를 수 있다. Draft는 "저장 안 됨"이 되지 않는다.
 - P0~P4a E2E가 모두 다시 통과한다(Section을 먼저 만들던 P2·P4 시나리오는 새 흐름으로 고친다).
 
 ---

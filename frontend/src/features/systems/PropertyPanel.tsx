@@ -10,6 +10,7 @@ import {
   type EInput,
   type ESection,
 } from "./definitionModel";
+import { KeyHelp } from "./KeyHelp";
 
 type CodeList = Record<string, { code: string; name: string }[]>;
 
@@ -42,13 +43,19 @@ function SectionPanel({
   onSectionChange,
 }: Props & { section: ESection }) {
   const edit = mode === "edit";
+  // Common and listed Sections get their key from the type; only User Defined names its own.
+  const userDefined = subcatTypes.some((t) => t.typeCode === section.subcatType && t.userDefined);
   return (
     <Form layout="vertical">
-      <Form.Item label="Section Key" htmlFor="sec-key">
+      <Form.Item
+        label="Section Key"
+        htmlFor="sec-key"
+        extra={<KeyHelp kind="section" value={section.sectionKey} />}
+      >
         <Input
           id="sec-key"
           value={section.sectionKey}
-          disabled={!edit || !section.isNew}
+          disabled={!edit || !section.isNew || !userDefined}
           onChange={(e) => onSectionChange({ sectionKey: e.target.value })}
         />
       </Form.Item>
@@ -61,11 +68,11 @@ function SectionPanel({
         />
       </Form.Item>
       <Form.Item label="Sub Category" htmlFor="sec-subcat">
+        {/* Chosen when the Item group is added, then fixed (ADR-0020). */}
         <Select
           id="sec-subcat"
           value={section.subcatType ?? ""}
-          disabled={!edit || !section.isNew}
-          onChange={(v) => onSectionChange({ subcatType: v || null, minItems: v ? 1 : 0 })}
+          disabled
           options={[
             { value: "", label: "공통 Section (Sub Category 없음)" },
             ...subcatTypes.map((t) => ({ value: t.typeCode, label: t.typeName })),
@@ -92,7 +99,11 @@ function InputPanel(props: Props & { input: EInput }) {
   const edit = mode === "edit";
   return (
     <Form layout="vertical">
-      <Form.Item label="Input Key" htmlFor="in-key">
+      <Form.Item
+        label="Input Key"
+        htmlFor="in-key"
+        extra={<KeyHelp kind="input" value={input.inputKey} />}
+      >
         <Input
           id="in-key"
           value={input.inputKey}

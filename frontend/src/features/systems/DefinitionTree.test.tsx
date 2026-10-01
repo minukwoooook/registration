@@ -58,9 +58,26 @@ describe("DefinitionTree", () => {
     expect(p.onSelect).toHaveBeenCalledWith(state[0].inputs[0].uid);
   });
 
+  it("without Item groups shows only the common inputs, with no Section row", async () => {
+    const commonOnly = [state[0]];
+    const p = setup({ state: commonOnly });
+    expect(screen.queryByText("공통")).not.toBeInTheDocument();
+    expect(screen.getByText("Jira Key")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Input 추가" }));
+    expect(p.onAddInput).toHaveBeenCalledWith(commonOnly[0].uid);
+    await userEvent.click(screen.getByRole("button", { name: "Item별 입력 그룹 추가" }));
+    expect(p.onAddSection).toHaveBeenCalled();
+  });
+
+  it("the common Section cannot be removed", () => {
+    setup();
+    expect(screen.queryByRole("button", { name: "common 삭제" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "blk 삭제" })).toBeInTheDocument();
+  });
+
   it("adds, moves and removes", async () => {
     const p = setup();
-    await userEvent.click(screen.getByRole("button", { name: "Section 추가" }));
+    await userEvent.click(screen.getByRole("button", { name: "Item별 입력 그룹 추가" }));
     expect(p.onAddSection).toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "blk에 Input 추가" }));
     expect(p.onAddInput).toHaveBeenCalledWith(state[1].uid);
@@ -72,7 +89,7 @@ describe("DefinitionTree", () => {
 
   it("has no edit buttons when read-only", () => {
     setup({ readOnly: true });
-    expect(screen.queryByRole("button", { name: "Section 추가" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Item별 입력 그룹 추가" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "jira_key 삭제" })).not.toBeInTheDocument();
   });
 

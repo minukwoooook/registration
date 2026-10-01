@@ -81,30 +81,34 @@ describe("SubcatTypesTab", () => {
     });
   });
 
-  it("adds a User Defined type without a query", async () => {
-    withTypes([]);
-    let body: unknown;
-    let queryPosted = false;
-    server.use(
-      http.post(`${API}/admin/queries`, () => {
-        queryPosted = true;
-        return HttpResponse.json({ id: 1 }, { status: 201 });
-      }),
-      http.post(`${API}/admin/subcat-types`, async ({ request }) => {
-        body = await request.json();
-        return HttpResponse.json(UD, { status: 201 });
-      }),
-    );
+  it("a new type always has a list query (User Defined is built in)", async () => {
+    withTypes([UD]);
     renderAt(<SubcatTypesTab />);
     await userEvent.click(await screen.findByRole("button", { name: "타입 추가" }));
     const dialog = await screen.findByRole("dialog");
-    await userEvent.type(within(dialog).getByLabelText("타입 코드"), "USER_DEFINED");
-    await userEvent.type(within(dialog).getByLabelText("이름"), "User Defined");
-    await userEvent.click(within(dialog).getByLabelText("직접 입력 (목록 쿼리 없음)"));
+    expect(within(dialog).queryByText(/직접 입력/)).not.toBeInTheDocument();
+    expect(within(dialog).getByLabelText("SQL")).toBeInTheDocument();
+  });
+
+  it("User Defined can only be renamed", async () => {
+    withTypes([UD]);
+    let body: unknown;
+    server.use(
+      http.patch(`${API}/admin/subcat-types/2`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json(UD);
+      }),
+    );
+    renderAt(<SubcatTypesTab />);
+    await userEvent.click(await screen.findByRole("button", { name: "USER_DEFINED 수정" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).queryByLabelText("Revision 필요")).not.toBeInTheDocument();
+    expect(within(dialog).queryByLabelText("사용")).not.toBeInTheDocument();
     expect(within(dialog).queryByLabelText("SQL")).not.toBeInTheDocument();
+    await userEvent.clear(within(dialog).getByLabelText("이름"));
+    await userEvent.type(within(dialog).getByLabelText("이름"), "Custom");
     await userEvent.click(within(dialog).getByRole("button", { name: "저장" }));
-    await waitFor(() => expect(body).toMatchObject({ listQueryId: null }));
-    expect(queryPosted).toBe(false);
+    await waitFor(() => expect(body).toEqual({ typeName: "Custom" }));
   });
 
   it("shows why the list query was rejected and does not save the type", async () => {

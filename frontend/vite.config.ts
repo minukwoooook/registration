@@ -26,5 +26,7 @@ export default defineConfig({
     include: ["src/**/*.test.{ts,tsx}"],
     // Ant Design modals are slow to type into under jsdom.
     testTimeout: 15000,
+    // Oracle and the compose stack share this machine's memory; more workers time out tests.
+    maxWorkers: 4,
   },
 });

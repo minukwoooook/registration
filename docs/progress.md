@@ -15,7 +15,7 @@
 | P3 Project | 완료 | 2026-09-30 | `p3-done` |
 | P4 Registration 기본 | 완료 | 2026-09-30 | `p4-done` |
 | P4a 화면 시안 정렬 | 완료 | 2026-09-30 | `p4a-done` |
-| P4b 입력 정의 구조 정리 | 대기 | | |
+| P4b 입력 정의 구조 정리 | 완료 | 2026-10-01 | `p4b-done` |
 | P5 Registration 확장 | 대기 | | |
 | P6 선후행 · Link | 대기 | | |
 | P7 기본 System · 추천 · 알람 | 대기 | | |
@@ -173,5 +173,30 @@
 **남은 일**
 - 시안의 뒤 단계 요소: S3 추천 행·기본 System 칩(P7), S4 추천 카드·선행 확인(P6·P7), S5 선행 배지·[다른 등록에서 불러오기]·[변경 이력](P5·P6), S7 등록 수·기본 적용·상태 체크 열(P7·P8·P9).
 - S8 입력 정의 미리보기는 시안의 2열 격자가 아니라 한 열이다. 기능은 같아서 그대로 두었다.
+
+**다음 단계 전에 정할 것**: 없음.
+
+## P4b. 입력 정의 구조 정리
+
+**결과**: 빈 DB에서 `make db-reset`(두 번), `make lint`, Backend 단위 186 · DB 통합 193, `make e2e`(P0 5 + P1 4 + P2 5 + P3 4 + P4 6 + P4b 5)가 통과했다. Frontend 182는 `--maxWorkers=4`로 모두 통과했다(기본 worker 수에서는 부하로 시간 초과가 났다). 그 뒤 `maxWorkers: 4`를 설정에 넣었고, 사용자 판단으로 설정을 넣은 뒤의 `make test-frontend` 재확인은 하지 않았다.
+
+**문서와 달라진 점**
+- 공통 Section은 모든 System에 항상 1개, 목록형 Sub Category의 Section은 타입별 1개, User Defined만 목록 쿼리 없는 타입으로 고정했다(ADR-0020, ADR-0007 수정, spec.md·erd.md·api.md·CONTEXT.md).
+- Key 자동 생성 규칙과 Key 칸 안내 문구를 더했다(spec.md "Key 자동 생성", screens.md "입력 정의 트리").
+- S8 미리보기에서 정적 옵션 Dropdown·Button을 펼쳐 골라 볼 수 있게 했다(screens.md "PM 화면 미리보기"). 사용자가 확인 중에 요청했다.
+- 구현 계획에 P4b 단계를 더했다(implementation-plan.md).
+
+**구현 메모**
+- `V006`: `USER_DEFINED` 타입을 넣고, 공통 Section이 없는 기존 System의 모든 버전에 빈 공통 Section을 더한다. 공통 여부는 SUBCAT_TYPE_ID가 NULL인지로 판단한다.
+- `db/dev/seed/004_subcat_types.sql`: 로컬 Block·Label 타입과 stub 목록 쿼리.
+- Input이 없는 Section은 폼 응답(`_form_sections`)과 상태 엔진에서 빠진다.
+- Draft의 Key 변경은 기존 전체 저장 구조로 처리된다(새 Key는 새 논리 행, 남은 행은 정리). 발행된 Key는 화면에서만 잠근다.
+- Key 제안은 `frontend/src/features/systems/keyGen.ts`, 따라가기 여부는 `EInput`·`ESection`의 `keyFollowsName`이다. 불러온 항목은 따라가지 않는다.
+- 30자 Key의 `:in_<key>`(33자) 바인드가 실행되는 것을 DB 테스트로 확인했다(XE 21c. 19c도 12.2 이후라 128바이트 식별자를 허용한다).
+- Frontend Vitest는 `maxWorkers: 4`로 돌린다. Oracle·compose 스택과 메모리를 나눠 쓰는 환경에서 worker가 많으면 시간 초과가 난다.
+
+**남은 일**
+- 서로 다른 Sub Category 타입이 같은 표시 이름을 가질 수 있다(화면에서 고를 때 헷갈림). 막을지는 따로 정한다.
+- 미리보기의 쿼리 옵션 실행(샘플 Project)은 P5.
 
 **다음 단계 전에 정할 것**: 없음.

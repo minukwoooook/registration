@@ -11,7 +11,6 @@ from tests.db.helpers import (
     add_revision,
     create_project,
     create_query,
-    create_subcat,
     events,
     publish_system,
     register,
@@ -484,10 +483,19 @@ def test_copy_is_the_only_other_source_accepted(api, project, pr_system):
 
 @pytest.fixture
 def ud_system(api):
-    create_subcat(api, "UD", need_revision=False, listed=False)
+    """Only a User Defined Section has Inputs; the common Section is empty."""
     return publish_system(
-        api, "UDSYS", "PR", section("items", text_input("spec", required=True), subcat="UD")
+        api,
+        "UDSYS",
+        "PR",
+        section("common"),
+        section("items", text_input("spec", required=True), subcat="USER_DEFINED"),
     )
+
+
+def test_form_leaves_out_sections_without_inputs(api, project, ud_system):
+    r = register(api, ud_system["id"], project["id"], project["rev"])
+    assert [s["sectionKey"] for s in _form(api, r["id"])["sections"]] == ["items"]
 
 
 def test_min_items_counts_as_missing_until_an_item_is_added(api, admin_conn, project, ud_system):
@@ -546,9 +554,12 @@ def test_values_need_an_active_item_and_items_a_sub_category_section(
 
 
 def test_new_item_cells_get_their_defaults(api, project):
-    create_subcat(api, "UD", need_revision=False, listed=False)
     s = publish_system(
-        api, "UDDEF", "PR", section("items", dropdown("mode", ["a", "b"], default="b"), subcat="UD")
+        api,
+        "UDDEF",
+        "PR",
+        section("common"),
+        section("items", dropdown("mode", ["a", "b"], default="b"), subcat="USER_DEFINED"),
     )
     r = register(api, s["id"], project["id"], project["rev"])
     _values(api, r["id"], [], itemsAdded=[{"sectionKey": "items", "name": "X1"}])

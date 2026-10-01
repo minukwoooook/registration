@@ -70,6 +70,8 @@ def _missing(facts: RegFacts) -> tuple[list[Missing], int]:
     out: list[Missing] = []
     count = 0
     for s in facts.sections:
+        if not s.inputs:  # not shown to the PM (spec.md → Section)
+            continue
         required = [i for i in s.inputs if i.required]
         if not s.subcat:
             for i in required:

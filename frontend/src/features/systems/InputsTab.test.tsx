@@ -33,6 +33,15 @@ const LOOKUPS: Lookups = {
       use: true,
       userDefined: false,
     },
+    {
+      id: 2,
+      typeCode: "USER_DEFINED",
+      typeName: "User Defined",
+      listQueryId: null,
+      needRevision: false,
+      use: true,
+      userDefined: true,
+    },
   ],
   inputTypeAttrDefs: [
     {
@@ -152,12 +161,30 @@ function renderTab(sys: SystemInfo, onPublished = vi.fn(), onChanged = vi.fn()) 
   return { onPublished, onChanged };
 }
 
-async function addTextInput(sectionKey: string, key: string, label: string) {
-  await userEvent.click(screen.getByRole("button", { name: `${sectionKey}에 Input 추가` }));
-  const dialog = await screen.findByRole("dialog", { name: "Input 추가" });
-  await userEvent.type(within(dialog).getByLabelText("Input Key"), key);
-  await userEvent.type(within(dialog).getByLabelText("라벨"), label);
-  await userEvent.click(within(dialog).getByRole("button", { name: "추가" }));
+const COMMON_ONLY: Definition = { sections: [{ ...V1.sections[0], name: "Common", inputs: [] }] };
+
+/** Records the body of the next Draft save. */
+function captureDraftSave() {
+  const box: { saved?: Definition } = {};
+  server.use(
+    http.put(`${API}/admin/systems/1/draft`, async ({ request }) => {
+      box.saved = (await request.json()) as Definition;
+      return HttpResponse.json(
+        version(box.saved, { versionId: 11, versionNo: null, state: "DRAFT" }),
+      );
+    }),
+  );
+  return box;
+}
+
+/** Item group dialog: pick the Sub Category; User Defined also takes a name. */
+async function addGroup(typeName: string, name?: string) {
+  await userEvent.click(screen.getByRole("button", { name: "Item별 입력 그룹 추가" }));
+  const dialog = await screen.findByRole("dialog", { name: "Item별 입력 그룹 추가" });
+  await userEvent.click(within(dialog).getByLabelText("반복 기준"));
+  await userEvent.click(await screen.findByTitle(typeName));
+  if (name) await userEvent.type(within(dialog).getByLabelText("이름"), name);
+  return dialog;
 }
 
 describe("InputsTab (S8 입력 정의)", () => {
@@ -174,14 +201,14 @@ describe("InputsTab (S8 입력 정의)", () => {
     );
     const { onChanged } = renderTab(system());
     expect(await screen.findByText(/v1 · 읽기 전용/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Section 추가" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Item별 입력 그룹 추가" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "편집 시작" }));
     await waitFor(() => expect(posted).toBe(true));
     expect(onChanged).toHaveBeenCalled();
   });
 
-  it("adds a section and an input, and saves the whole Draft", async () => {
-    base({ draft: { sections: [] } });
+  it("adds an input to the common Section, its key suggested from the label", async () => {
+    base({ draft: COMMON_ONLY });
     let body: unknown;
     server.use(
       http.put(`${API}/admin/systems/1/draft`, async ({ request }) => {
@@ -197,12 +224,13 @@ describe("InputsTab (S8 입력 정의)", () => {
       }),
     );
     renderTab(system({ latestVersionId: null, latestVersionNo: null, draftVersionId: 11 }));
-    await userEvent.click(await screen.findByRole("button", { name: "Section 추가" }));
-    const dialog = await screen.findByRole("dialog", { name: "Section 추가" });
-    await userEvent.type(within(dialog).getByLabelText("Section Key"), "common");
-    await userEvent.type(within(dialog).getByLabelText("이름"), "공통");
+    await userEvent.click(await screen.findByRole("button", { name: "Input 추가" }));
+    const dialog = await screen.findByRole("dialog", { name: "Input 추가" });
+    await userEvent.type(within(dialog).getByLabelText("라벨"), "Spec Path");
+    expect(within(dialog).getByLabelText("Input Key")).toHaveValue("spec_path");
+    expect(within(dialog).getByText(":in_spec_path")).toBeInTheDocument();
+    expect(within(dialog).getByText("INPUT_KEY = 'spec_path'")).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole("button", { name: "추가" }));
-    await addTextInput("common", "spec_path", "Spec 경로");
 
     expect(screen.getByText("저장 안 됨")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "저장" }));
@@ -211,14 +239,14 @@ describe("InputsTab (S8 입력 정의)", () => {
         sections: [
           {
             sectionKey: "common",
-            name: "공통",
+            name: "Common",
             subcatType: null,
             minItems: 0,
             inputs: [
               {
                 inputKey: "spec_path",
                 type: "TEXT",
-                label: "Spec 경로",
+                label: "Spec Path",
                 required: false,
                 attrs: [],
                 options: [],
@@ -230,6 +258,87 @@ describe("InputsTab (S8 입력 정의)", () => {
     );
     expect(await screen.findByText("저장됨")).toBeInTheDocument();
     expect(screen.getByText("변경 1건")).toBeInTheDocument();
+  });
+
+  it("adds a listed Item group without a name; from then on the tree shows Sections", async () => {
+    base({ draft: COMMON_ONLY });
+    const body = captureDraftSave();
+    renderTab(system({ draftVersionId: 11 }));
+    await screen.findByRole("button", { name: "Item별 입력 그룹 추가" });
+    const dialog = await addGroup("Block");
+    expect(within(dialog).queryByLabelText("이름")).not.toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: "추가" }));
+    expect(await screen.findByRole("button", { name: "block에 Input 추가" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "common에 Input 추가" })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    await waitFor(() =>
+      expect(body.saved!.sections.map((s) => [s.sectionKey, s.name, s.subcatType])).toEqual([
+        ["common", "Common", null],
+        ["block", "Block", "BLOCK"],
+      ]),
+    );
+  });
+
+  it("a listed type is offered once; User Defined takes a name and suggests its key", async () => {
+    const withBlock: Definition = {
+      sections: [
+        ...COMMON_ONLY.sections,
+        { sectionKey: "block", name: "Block", subcatType: "BLOCK", minItems: 1, inputs: [] },
+      ],
+    };
+    base({ draft: withBlock });
+    const body = captureDraftSave();
+    renderTab(system({ draftVersionId: 11 }));
+    await screen.findByRole("button", { name: "Item별 입력 그룹 추가" });
+    const dialog = await addGroup("User Defined", "Repository List");
+    expect(within(dialog).getByLabelText("Section Key")).toHaveValue("repository_list");
+    expect(within(dialog).getByText("SECTION_KEY = 'repository_list'")).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByLabelText("반복 기준"));
+    const block = (await screen.findAllByTitle("Block")).at(-1)!.closest(".ant-select-item")!;
+    expect(block).toHaveClass("ant-select-item-option-disabled");
+    expect(within(block as HTMLElement).getByText("이미 있음")).toBeInTheDocument();
+    await userEvent.click((await screen.findAllByTitle("User Defined")).at(-1)!);
+    await userEvent.click(within(dialog).getByRole("button", { name: "추가" }));
+
+    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    await waitFor(() =>
+      expect(body.saved!.sections.map((s) => [s.sectionKey, s.subcatType, s.minItems])).toEqual([
+        ["common", null, 0],
+        ["block", "BLOCK", 1],
+        ["repository_list", "USER_DEFINED", 1],
+      ]),
+    );
+  });
+
+  it("in the property panel, the key of a just-added input follows its label", async () => {
+    base({ draft: COMMON_ONLY });
+    renderTab(system({ draftVersionId: 11 }));
+    await userEvent.click(await screen.findByRole("button", { name: "Input 추가" }));
+    const dialog = await screen.findByRole("dialog", { name: "Input 추가" });
+    await userEvent.type(within(dialog).getByLabelText("라벨"), "Spec");
+    await userEvent.click(within(dialog).getByRole("button", { name: "추가" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await userEvent.type(screen.getByLabelText("라벨"), " Path");
+    expect(screen.getByLabelText("Input Key")).toHaveValue("spec_path");
+    await userEvent.type(screen.getByLabelText("Input Key"), "s");
+    await userEvent.type(screen.getByLabelText("라벨"), " X");
+    expect(screen.getByLabelText("Input Key")).toHaveValue("spec_paths");
+  });
+
+  it("a P System cannot pick a Sub Category that needs a Revision", async () => {
+    base({ draft: COMMON_ONLY });
+    renderTab(system({ scope: "P", draftVersionId: 11 }));
+    await userEvent.click(await screen.findByRole("button", { name: "Item별 입력 그룹 추가" }));
+    const dialog = await screen.findByRole("dialog", { name: "Item별 입력 그룹 추가" });
+    await userEvent.click(within(dialog).getByLabelText("반복 기준"));
+    const block = (await screen.findByTitle("Block")).closest(".ant-select-item")!;
+    expect(block).toHaveClass("ant-select-item-option-disabled");
+    expect(within(block as HTMLElement).getByText("P System에서 쓸 수 없음")).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", { name: "기준 정보" })).toHaveAttribute(
+      "href",
+      "/admin/settings?tab=subcat",
+    );
   });
 
   it("shows why saving was refused and marks the item", async () => {
@@ -275,12 +384,15 @@ describe("InputsTab (S8 입력 정의)", () => {
       }),
     );
     renderTab(system({ draftVersionId: 11 }));
-    await userEvent.click(await screen.findByRole("button", { name: "common에 Input 추가" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Input 추가" }));
     const dialog = await screen.findByRole("dialog", { name: "Input 추가" });
+    await userEvent.type(within(dialog).getByLabelText("라벨"), "Mode");
+    await userEvent.clear(within(dialog).getByLabelText("Input Key"));
     await userEvent.type(within(dialog).getByLabelText("Input Key"), "dd");
+    await userEvent.type(within(dialog).getByLabelText("라벨"), " Name"); // the edited key stays
+    expect(within(dialog).getByLabelText("Input Key")).toHaveValue("dd");
     await userEvent.click(within(dialog).getByLabelText("타입"));
     await userEvent.click(await screen.findByTitle("Dropdown"));
-    await userEvent.type(within(dialog).getByLabelText("라벨"), "DD");
     await userEvent.click(within(dialog).getByRole("button", { name: "추가" }));
 
     await userEvent.click(screen.getByLabelText("옵션 출처"));

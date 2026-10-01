@@ -108,6 +108,12 @@ def test_no_items_counts_the_whole_minimum():
     assert r.missing_count == 2
 
 
+def test_a_section_without_inputs_is_left_out():
+    empty_block = replace(BLOCK, inputs=[])
+    r = compute_status(facts(sections=[empty_block], items={}), TODAY)
+    assert (r.status, r.missing_count, r.missing) == ("IN_PROGRESS", 0, [])
+
+
 def test_enough_items_all_filled_is_complete():
     r = compute_status(
         facts(

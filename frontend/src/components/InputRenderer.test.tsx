@@ -47,6 +47,52 @@ describe("InputRenderer (preview)", () => {
     expect(screen.getByText("Main")).toBeInTheDocument();
   });
 
+  it("opens a static Dropdown in the preview and lets you try a pick", async () => {
+    const input: InputDef = {
+      ...base,
+      inputKey: "pd",
+      type: "DROPDOWN",
+      label: "Power Domain",
+      attrs: [{ key: "option_source", values: ["STATIC"] }],
+      options: [
+        { value: "a", label: "Alpha" },
+        { value: "b", label: "Beta" },
+        { value: "c", label: "Gamma" },
+      ],
+    };
+    render(<InputRenderer input={input} />);
+    await userEvent.click(screen.getByLabelText(/Power Domain/));
+    for (const label of ["Alpha", "Beta", "Gamma"])
+      expect(await screen.findByTitle(label)).toBeInTheDocument();
+    await userEvent.click(screen.getByTitle("Beta"));
+    const field = screen.getByLabelText(/Power Domain/).closest(".ant-select")!;
+    expect(field).toHaveTextContent("Beta");
+  });
+
+  it("lets you try several picks on a static multi Button in the preview", async () => {
+    const input: InputDef = {
+      ...base,
+      inputKey: "mods",
+      type: "BUTTON",
+      label: "담당 모듈",
+      attrs: [
+        { key: "option_source", values: ["STATIC"] },
+        { key: "multi_yn", values: ["Y"] },
+      ],
+      options: [
+        { value: "m1", label: "Mod 1" },
+        { value: "m2", label: "Mod 2" },
+      ],
+    };
+    render(<InputRenderer input={input} />);
+    await userEvent.click(screen.getByLabelText(/담당 모듈/));
+    await userEvent.click(await screen.findByTitle("Mod 1"));
+    await userEvent.click(await screen.findByTitle("Mod 2"));
+    const field = screen.getByLabelText(/담당 모듈/).closest(".ant-select")!;
+    expect(field).toHaveTextContent("Mod 1");
+    expect(field).toHaveTextContent("Mod 2");
+  });
+
   it("says query options are not run in the preview", () => {
     const input: InputDef = {
       ...base,

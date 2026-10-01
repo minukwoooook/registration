@@ -7,7 +7,7 @@ from app.api.errors import ApiError
 from app.auth.adapter import CurrentUser, current_user
 from app.db import get_conn
 from app.models.systems import OwnersPut, SystemIn, SystemOut, SystemPatch
-from app.repositories import registrations, users, versioning
+from app.repositories import registrations, users
 from app.repositories import systems as repo
 from app.services import versioning as versioning_service
 
@@ -36,7 +36,7 @@ def create_system(
         system_id = repo.insert(conn, body, user.user_id)
     except oracledb.IntegrityError:
         raise ApiError(409, "RULE_VIOLATION", "이미 있는 System Code입니다") from None
-    versioning.create_version(conn, system_id, user.user_id)  # starts with an empty Draft
+    versioning_service.create_draft(conn, system_id, user.user_id)  # with the common Section
     return system_or_404(conn, system_id)
 
 

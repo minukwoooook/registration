@@ -52,3 +52,42 @@ def test_apply_without_dev_skips_stubs(admin_conn, db_root):
     assert all(a.startswith("V") for a in applied)
     assert ("VIEW", "V_HR_USER") not in _objects(admin_conn)
     migrate.reset(admin_conn, db_root, dev=True)
+
+
+def test_v006_gives_systems_without_one_an_empty_common_section(admin_conn, db_root):
+    with admin_conn.cursor() as cur:
+        sid = cur.var(int)
+        cur.execute(
+            "INSERT INTO SYS_SYSTEM (SYSTEM_CODE, SYSTEM_NAME, SCOPE) VALUES ('OLD', 'Old', 'PR')"
+            " RETURNING SYSTEM_ID INTO :sid",
+            sid=sid,
+        )
+        sid = sid.getvalue()[0]
+        cur.execute(
+            "INSERT INTO SYS_VERSION (SYSTEM_ID, VERSION_NO, STATE) VALUES (:s, 1, 'PUBLISHED')",
+            s=sid,
+        )
+        cur.execute("INSERT INTO SYS_VERSION (SYSTEM_ID, STATE) VALUES (:s, 'DRAFT')", s=sid)
+        cur.execute(
+            "INSERT INTO SYS_SECTION (SYSTEM_ID, SECTION_KEY, SUBCAT_TYPE_ID) SELECT :s, 'items',"
+            " SUBCAT_TYPE_ID FROM SUBCAT_TYPE WHERE TYPE_CODE = 'USER_DEFINED'",
+            s=sid,
+        )
+        sql = (db_root / "migrations" / "V006__input_definition.sql").read_text()
+        for _ in range(2):  # running it again changes nothing
+            for stmt in migrate.split_statements(sql):
+                cur.execute(stmt)
+        cur.execute(
+            "SELECT v.STATE, s.SECTION_KEY, sv.SECTION_NAME, sv.MIN_ITEMS FROM SYS_SECTION_VER sv"
+            " JOIN SYS_SECTION s ON s.SECTION_ID = sv.SECTION_ID"
+            " JOIN SYS_VERSION v ON v.SYS_VERSION_ID = sv.SYS_VERSION_ID"
+            " WHERE s.SYSTEM_ID = :s ORDER BY v.STATE",
+            s=sid,
+        )
+        assert cur.fetchall() == [
+            ("DRAFT", "common", "Common", 0),
+            ("PUBLISHED", "common", "Common", 0),
+        ]
+        cur.execute("SELECT COUNT(*) FROM SUBCAT_TYPE WHERE TYPE_CODE = 'USER_DEFINED'")
+        assert cur.fetchone()[0] == 1
+    admin_conn.commit()
