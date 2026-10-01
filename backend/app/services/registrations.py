@@ -13,6 +13,7 @@ from app import clock
 from app.api.errors import ApiError
 from app.auth.adapter import CurrentUser
 from app.engine import query_executor
+from app.engine.link_rules import Resolved, next_value
 from app.engine.query_executor import QueryPurpose, QueryRejected
 from app.engine.status_engine import (
     InputFacts,
@@ -30,10 +31,12 @@ from app.models.registrations import (
     FormInput,
     FormItem,
     FormOut,
+    FormPredecessor,
     FormSection,
     FormValue,
     HistoryOut,
     Invalidated,
+    LinkIssue,
     MissingOut,
     ProjectRef,
     RefName,
@@ -42,13 +45,14 @@ from app.models.registrations import (
     RegistrationIn,
     SaveOut,
     StatusOut,
+    SuccessorRef,
     SupportPeriodPatch,
     SystemRef,
     ValueEntry,
     ValuesPatch,
     Warning,
 )
-from app.models.systems import Definition, InputDef, SectionDef, SystemOut
+from app.models.systems import Definition, InputDef, ReuseMode, SectionDef, SystemOut
 from app.repositories import (
     admin_queries,
     projects,
@@ -62,7 +66,7 @@ from app.repositories import registrations as repo
 from app.repositories.projects import ProjectRow
 from app.repositories.registrations import RegRow
 from app.repositories.revisions import RevisionRow
-from app.services import runtime
+from app.services import link_sync, runtime
 
 Cell = tuple[str, str | None]  # (input key, item name)
 
@@ -256,6 +260,22 @@ def _section_cells(ctx: Ctx, section: SectionDef, item: str | None) -> list[Cell
 # --- status ----------------------------------------------------------------------------------
 
 
+def _is_link(inp: InputDef) -> bool:
+    return inp.reuse is not None and inp.reuse.mode == ReuseMode.LINK
+
+
+def links(conn, ctx: Ctx, state: State) -> dict[Cell, tuple[ReuseMode, Resolved]]:
+    """(mode, predecessor value) of each active Link/Prefill cell."""
+    rev = ctx.revision.id if ctx.revision else None
+    return link_sync.resolve_cells(conn, ctx.system.id, ctx.project.id, rev, ctx.defn, state.items)
+
+
+def _link_issues(links: dict[Cell, tuple[ReuseMode, Resolved]]) -> dict[Cell, str]:
+    return {
+        cell: r.issue for cell, (mode, r) in links.items() if mode == ReuseMode.LINK and r.issue
+    }
+
+
 def _evaluate(conn, reg_status: str | None, support_end, ctx: Ctx, state: State) -> StatusResult:
     facts = RegFacts(
         scope=ctx.system.scope,
@@ -268,14 +288,61 @@ def _evaluate(conn, reg_status: str | None, support_end, ctx: Ctx, state: State)
                 s.section_key,
                 s.subcat_type is not None,
                 s.min_items,
-                [InputFacts(i.input_key, i.required) for i in s.inputs],
+                [InputFacts(i.input_key, i.required, _is_link(i)) for i in s.inputs],
             )
             for s in ctx.defn.sections
         ],
         items=state.items,
         filled={c for c, (vals, _) in state.cells.items() if vals and _active(ctx, state, c)},
+        link_issues=_link_issues(links(conn, ctx, state)),
     )
     return compute_status(facts, clock.today())
+
+
+# --- Link / Prefill (spec.md → 선행 Input 연결, ADR-0010) --------------------------------------
+
+
+def _sync_own(conn, reg_id: int | None, ctx: Ctx, state: State, user_id: str, cells=None) -> bool:
+    """Write the predecessor values into the Registration's Link/Prefill cells (only `cells` if
+    given; reg_id None: preview, nothing written). Returns whether any value changed."""
+    changed = False
+    for cell, (mode, resolved) in links(conn, ctx, state).items():
+        if cells is not None and cell not in cells:
+            continue
+        old = state.value(cell)
+        new = next_value(mode, old, resolved)
+        if new is None:
+            continue
+        if reg_id is not None:
+            key, item = cell
+            item_id = state.item_rows[(ctx.inputs[key][1].section_key, item)].id if item else None
+            repo.replace_cell(
+                conn, reg_id, ctx.input_ids[key], item_id, new, mode.value, user_id, old=old
+            )
+        state.cells[cell] = (new, mode.value)
+        changed = True
+    return changed
+
+
+def _cascade(conn, pred: RegRow, user_id: str, reason: str, updated: set[int]) -> None:
+    """Bring every successor that reads `pred` up to date and recompute it (`reason`); follow
+    the chain from each one whose values changed. `updated` collects those Registrations. The
+    predecessor graph has no cycles, so this ends; a successor reached twice syncs again."""
+    for reg_id in link_sync.successor_regs(conn, pred):
+        reg = repo.get(conn, reg_id)
+        ctx = reg_context(conn, reg)
+        changed = _sync_own(conn, reg_id, ctx, load_state(conn, reg_id, ctx), user_id)
+        recompute(conn, reg_id, reason, user_id)
+        if changed:
+            updated.add(reg_id)
+            _cascade(conn, reg, user_id, "LINK_CHANGE", updated)
+
+
+def sync_successors(conn, pred: RegRow, user_id: str, reason: str = "LINK_CHANGE") -> int:
+    """Link sync after a write to `pred`; returns how many successors got new values."""
+    updated: set[int] = set()
+    _cascade(conn, pred, user_id, reason, updated)
+    return len(updated)
 
 
 def recompute(
@@ -376,6 +443,8 @@ def create(conn, body: RegistrationIn, user: CurrentUser, origin: str = "MANUAL"
     commons = [
         c for s in ctx.defn.sections if s.subcat_type is None for c in _section_cells(ctx, s, None)
     ]
+    # A new cell takes LINK, then PREFILL, then DEFAULT (spec → 값의 출처와 기본값).
+    _sync_own(conn, reg_id, ctx, state, user.user_id, commons)
     _fill_defaults(conn, reg_id, ctx, state, commons, user.user_id, warnings)
     invalidated: list[Invalidated] = []
     _apply(conn, reg_id, ctx, state, body, user.user_id, warnings, invalidated)
@@ -386,6 +455,7 @@ def create(conn, body: RegistrationIn, user: CurrentUser, origin: str = "MANUAL"
         missing_count=reg.missing_count,
         warnings=warnings,
         invalidated=invalidated,
+        linked_updated=sync_successors(conn, reg, user.user_id),
     )
 
 
@@ -403,6 +473,7 @@ def save_values(conn, reg_id: int, body: ValuesPatch, user: CurrentUser) -> Save
         missing_count=reg.missing_count,
         warnings=warnings,
         invalidated=invalidated,
+        linked_updated=sync_successors(conn, reg, user.user_id),
     )
 
 
@@ -447,6 +518,9 @@ def _apply(
             errors.append({**where, "reason": "UNKNOWN_INPUT"})
             continue
         inp, s = ctx.inputs[c.input_key]
+        if _is_link(inp):
+            errors.append({**where, "reason": "READ_ONLY"})
+            continue
         if (c.item is None) != (s.subcat_type is None) or (
             c.item is not None and c.item not in active.get(s.section_key, [])
         ):
@@ -506,15 +580,9 @@ def _apply(
             )
         state.items.setdefault(ref.section_key, []).append(ref.name)
         repo.add_event(conn, reg_id, "ITEM", None, ref.name, "ITEM_CHANGE", user_id)
-        _fill_defaults(
-            conn,
-            reg_id,
-            ctx,
-            state,
-            _section_cells(ctx, ctx.section(ref.section_key), ref.name),
-            user_id,
-            warnings,
-        )
+        cells = _section_cells(ctx, ctx.section(ref.section_key), ref.name)
+        _sync_own(conn, reg_id, ctx, state, user_id, cells)
+        _fill_defaults(conn, reg_id, ctx, state, cells, user_id, warnings)
 
     changed_keys: set[str] = set()
     for cell, (values, source) in pending.items():
@@ -745,12 +813,28 @@ def _form_body(conn, ctx: Ctx, state: State, result: StatusResult, user_id: str)
         )
         for m in result.missing
     ]
+    rev = ctx.revision.id if ctx.revision else None
+    predecessors = [
+        FormPredecessor(
+            system_id=p.system_id,
+            name=p.system_name,
+            registration_id=p.reg.id if p.reg else None,
+            status=p.reg.status if p.reg else None,
+        )
+        for p in link_sync.predecessors_of(conn, ctx.system.id, ctx.project.id, rev)
+    ]
+    issues = [
+        LinkIssue(input_key=k, item=i, detail=d)
+        for (k, i), d in _link_issues(links(conn, ctx, state)).items()
+    ]
     return {
         "version_id": ctx.version_id,
+        "predecessors": predecessors,
         "sections": _form_sections(ctx),
         "items": items,
         "values": values,
         "missing": missing,
+        "link_issues": issues,
     }
 
 
@@ -800,6 +884,7 @@ def new_form(
     commons = [
         c for s in ctx.defn.sections if s.subcat_type is None for c in _section_cells(ctx, s, None)
     ]
+    _sync_own(conn, None, ctx, state, user.user_id, commons)
     _fill_defaults(conn, None, ctx, state, commons, user.user_id, [])
     result = _evaluate(conn, None, None, ctx, state)
     return FormOut(registration=None, **_form_body(conn, ctx, state, result, user.user_id))
@@ -841,9 +926,23 @@ def delete_with(conn, plan: DeleteDryRun) -> None:
 
 
 def delete_one(conn, reg_id: int, user: CurrentUser, *, dry_run_only: bool) -> RegDeleteOut | None:
-    """DELETE /registrations/{id}. Successors that Link to it are listed from P6."""
-    reg_or_404(conn, reg_id)
-    plan = RegDeleteOut(deletable=can_delete(conn, reg_id, user), successors=[])
+    """DELETE /registrations/{id}. The successors that Link to it are listed, and recomputed
+    after the delete (their link is broken, the copied values stay)."""
+    reg = reg_or_404(conn, reg_id)
+    successors = []
+    for succ_id in link_sync.successor_regs(conn, reg, links_only=True):
+        succ = repo.get(conn, succ_id)
+        project = projects.get(conn, succ.project_id)
+        rev = revisions.get(conn, succ.revision_id) if succ.revision_id else None
+        successors.append(
+            SuccessorRef(
+                registration_id=succ.id,
+                system_name=systems.get(conn, succ.system_id).system_name,
+                project_display_name=display_name(conn, project, user.team_code),
+                revision_name=rev.name if rev else None,
+            )
+        )
+    plan = RegDeleteOut(deletable=can_delete(conn, reg_id, user), successors=successors)
     if dry_run_only:
         return plan
     if not plan.deletable:
@@ -851,6 +950,7 @@ def delete_one(conn, reg_id: int, user: CurrentUser, *, dry_run_only: bool) -> R
             409, "RULE_VIOLATION", "직접 입력한 값이 있는 Registration은 ADMIN만 지울 수 있습니다"
         )
     repo.delete(conn, reg_id)
+    sync_successors(conn, reg, user.user_id, "PRED_DELETE")
     return None
 
 
@@ -869,6 +969,8 @@ def set_deactivated(conn, reg_id: int, deactivated: bool, user: CurrentUser) -> 
     flag = "Y" if deactivated else "N"
     repo.add_event(conn, reg_id, "DEACTIVATE", None, flag, "MANUAL", user.user_id)
     reg = recompute(conn, reg_id, "MANUAL", user.user_id, deactivated=deactivated)
+    reason = "PRED_DEACTIVATE" if deactivated else "PRED_REACTIVATE"
+    sync_successors(conn, reg, user.user_id, reason)
     return StatusOut(status=reg.status, missing_count=reg.missing_count)
 
 

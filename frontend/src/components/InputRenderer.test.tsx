@@ -211,3 +211,51 @@ describe("InputRenderer (preview)", () => {
     expect(screen.getByText(/체크하면 확인/)).toBeInTheDocument();
   });
 });
+
+describe("InputRenderer (Link / Prefill)", () => {
+  const linked: InputDef = {
+    ...base,
+    inputKey: "result_path",
+    type: "TEXT",
+    label: "결과 경로",
+    required: true,
+    reuse: { mode: "LINK", systemCode: "DVFS", systemName: "DVFS", inputKey: "out_path" },
+  };
+
+  it("shows a Link value read-only with where it comes from", async () => {
+    const onChange = vi.fn();
+    render(<InputRenderer input={linked} values={["/a/out"]} source="LINK" onChange={onChange} />);
+    const box = screen.getByLabelText(/결과 경로/);
+    expect(box).toHaveValue("/a/out");
+    expect(box).toHaveAttribute("readonly");
+    await userEvent.type(box, "x");
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByText("DVFS에서 연결 · 읽기 전용")).toBeInTheDocument();
+  });
+
+  it("says why a Link has no value: the predecessor, not the PM", () => {
+    const { rerender } = render(
+      <InputRenderer input={linked} values={[]} onChange={() => {}} linkIssue="PRED_EMPTY" />,
+    );
+    expect(screen.getByText("선행 값 없음 · 선행 System에서 입력하세요")).toBeInTheDocument();
+    expect(screen.queryByPlaceholderText("필수 입력")).not.toBeInTheDocument();
+    rerender(
+      <InputRenderer
+        input={linked}
+        values={["/a/out"]}
+        onChange={() => {}}
+        linkIssue="PRED_DEACTIVATED"
+      />,
+    );
+    expect(screen.getByText("선행이 비활성 · 연결이 끊겼습니다")).toBeInTheDocument();
+  });
+
+  it("leaves a Prefill value editable", async () => {
+    const prefill = { ...linked, reuse: { ...linked.reuse!, mode: "PREFILL" as const } };
+    const onChange = vi.fn();
+    render(<InputRenderer input={prefill} values={["/a"]} source="PREFILL" onChange={onChange} />);
+    expect(screen.queryByText(/에서 연결/)).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText(/결과 경로/), "b");
+    expect(onChange).toHaveBeenCalledWith(["/ab"]);
+  });
+});

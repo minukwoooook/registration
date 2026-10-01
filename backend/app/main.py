@@ -9,6 +9,7 @@ from app.api import (
     lookups,
     me,
     projects,
+    registration_plans,
     registrations,
     revisions,
     runtime,
@@ -38,6 +39,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         projects.router,
         revisions.router,
         registrations.router,
+        registration_plans.router,
         runtime.router,
         admin.router,
     ):

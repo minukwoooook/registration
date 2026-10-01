@@ -1,5 +1,6 @@
 import { Empty } from "antd";
 import { createBrowserRouter, Navigate } from "react-router";
+import { GraphPage } from "../features/graph/GraphPage";
 import { ProjectHubPage } from "../features/projects/ProjectHubPage";
 import { ProjectNewPage } from "../features/projects/ProjectNewPage";
 import { RegistrationPage } from "../features/registrations/RegistrationPage";
@@ -30,7 +31,7 @@ export const router = createBrowserRouter([
         children: [
           { path: "systems", element: <SystemListPage /> },
           { path: "systems/:sid", element: <SystemEditPage /> },
-          { path: "graph", element: soon("의존 그래프") },
+          { path: "graph", element: <GraphPage /> },
           { path: "defaults", element: soon("기본 구성") },
           { path: "settings", element: <SettingsPage /> },
           { path: "*", element: <Empty description="없는 화면입니다" /> },

@@ -14,6 +14,7 @@ from app.models.systems import (
     DisplayPatch,
     InputDef,
     OptionDef,
+    ReuseDef,
     SectionDef,
     VersionSummary,
 )
@@ -156,19 +157,29 @@ def load_definition(conn: oracledb.Connection, version_id: int) -> Definition:
         }
         cur.execute(
             "SELECT i.INPUT_ID, i.SECTION_ID, i.INPUT_KEY, i.INPUT_TYPE, iv.LABEL,"
-            " iv.DESCRIPTION, iv.REQUIRED_YN"
+            " iv.DESCRIPTION, iv.REQUIRED_YN, iv.REUSE_MODE, ss.SYSTEM_CODE, src.INPUT_KEY,"
+            " ss.SYSTEM_NAME"
             " FROM SYS_INPUT_VER iv JOIN SYS_INPUT i ON i.INPUT_ID = iv.INPUT_ID"
+            " LEFT JOIN SYS_INPUT src ON src.INPUT_ID = iv.SRC_INPUT_ID"
+            " LEFT JOIN SYS_SYSTEM ss ON ss.SYSTEM_ID = src.SYSTEM_ID"
             " WHERE iv.SYS_VERSION_ID = :v ORDER BY iv.SORT_ORDER, i.INPUT_KEY",
             v=version_id,
         )
         inputs: dict[int, InputDef] = {}
-        for input_id, section_id, key, type_, label, descr, required in cur.fetchall():
+        for r in cur.fetchall():
+            input_id, section_id, key, type_, label, descr, required, mode = r[:8]
+            reuse = (
+                ReuseDef(mode=mode, system_code=r[8], input_key=r[9], system_name=r[10])
+                if mode
+                else None
+            )
             inp = InputDef(
                 input_key=key,
                 type=type_,
                 label=label,
                 description=descr,
                 required=is_y(required),
+                reuse=reuse,
             )
             inputs[input_id] = inp
             sections[section_id].inputs.append(inp)
@@ -279,16 +290,22 @@ def replace_definition(
                     )
                     input_ids[inp.input_key] = new_id.getvalue()[0]
                 iid = input_ids[inp.input_key]
+                reuse = inp.reuse
                 cur.execute(
                     "INSERT INTO SYS_INPUT_VER (SYS_VERSION_ID, INPUT_ID, LABEL, DESCRIPTION,"
-                    " REQUIRED_YN, SORT_ORDER, CREATED_BY, UPDATED_BY)"
-                    " VALUES (:v, :i, :l, :d, :r, :o, :u, :u)",
+                    " REQUIRED_YN, SORT_ORDER, SRC_INPUT_ID, REUSE_MODE, CREATED_BY, UPDATED_BY)"
+                    " VALUES (:v, :i, :l, :d, :r, :o, (SELECT x.INPUT_ID FROM SYS_INPUT x"
+                    "  JOIN SYS_SYSTEM y ON y.SYSTEM_ID = x.SYSTEM_ID"
+                    "  WHERE y.SYSTEM_CODE = :sc AND x.INPUT_KEY = :sk), :m, :u, :u)",
                     v=version_id,
                     i=iid,
                     l=inp.label,
                     d=inp.description,
                     r=yn(inp.required),
                     o=i_pos,
+                    sc=reuse.system_code if reuse else None,
+                    sk=reuse.input_key if reuse else None,
+                    m=reuse.mode.value if reuse else None,
                     u=user_id,
                 )
                 cur.executemany(

@@ -16,6 +16,7 @@ from app.models.registrations import (
     CopySource,
     ItemRef,
 )
+from app.models.systems import ReuseMode
 from app.repositories import projects
 from app.repositories import registrations as repo
 from app.services import runtime
@@ -23,6 +24,7 @@ from app.services.registrations import (
     Ctx,
     State,
     display_name,
+    links,
     load_state,
     reg_context,
     reg_or_404,
@@ -97,6 +99,7 @@ def preview(conn, reg_id: int, source_id: int, user: CurrentUser) -> CopyPreview
 
     changes: list[CopyChange] = []
     skipped: list[CopySkipped] = []
+    pred_values = links(conn, t_ctx, t_state)
     for key, (_, s) in s_ctx.inputs.items():
         items = [None] if s.subcat_type is None else matched.get(s.section_key, [])
         cells = [(key, i) for i in items if s_state.value((key, i))]
@@ -105,7 +108,15 @@ def preview(conn, reg_id: int, source_id: int, user: CurrentUser) -> CopyPreview
         if key not in t_ctx.inputs:
             skipped.append(CopySkipped(input_key=key, reason="NOT_IN_VERSION"))
             continue
+        reuse = t_ctx.inputs[key][0].reuse
+        if reuse is not None and reuse.mode == ReuseMode.LINK:
+            skipped.append(CopySkipped(input_key=key, reason="LINK"))
+            continue
         for cell in cells:
+            if reuse is not None and cell in pred_values and pred_values[cell][1].values:
+                # Prefill: the current predecessor value wins (spec → 값 불러오기).
+                skipped.append(CopySkipped(input_key=key, item=cell[1], reason="PREFILL"))
+                continue
             values, current = s_state.value(cell), t_state.value(cell)
             if values != current:
                 changes.append(

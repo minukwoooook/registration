@@ -21,6 +21,13 @@ type Props = {
   loadOptions?: () => Promise<RuntimeOption[]>;
   /** Runs the Checkbox Action with the screen's current values. */
   runAction?: () => Promise<ActionResult>;
+  /** A Link Input whose predecessor gives no value: PRED_EMPTY / PRED_DEACTIVATED. */
+  linkIssue?: string | null;
+};
+
+const LINK_ISSUE: Record<string, string> = {
+  PRED_EMPTY: "선행 값 없음 · 선행 System에서 입력하세요",
+  PRED_DEACTIVATED: "선행이 비활성 · 연결이 끊겼습니다",
 };
 
 // One Input as the PM sees it. In the S8 preview it shows static options and defaults; static
@@ -56,9 +63,12 @@ function Field({
   blockedBy = [],
   loadOptions,
   runAction,
+  linkIssue,
 }: Props) {
   const id = useId();
   const editing = onChange !== undefined;
+  // A Link follows its predecessor: shown, never edited (spec.md → Link / Prefill).
+  const link = input.reuse?.mode === "LINK" ? input.reuse : null;
   const staticDefaults =
     attr(input, "default_source")[0] === "STATIC" ? attr(input, "default_value") : [];
   const shown = values ?? staticDefaults;
@@ -79,11 +89,21 @@ function Field({
         </label>
       )}
       {isDefault && <SourceBadge kind="default" />}
+      {link && <SourceBadge kind="link" from={link.systemName ?? link.systemCode} />}
     </Space>
   );
 
   let control;
-  if (input.type === "TEXT") {
+  if (link && editing) {
+    control = (
+      <Input
+        id={id}
+        readOnly
+        value={shown.join(", ")}
+        style={{ background: C.roBg, borderStyle: "dashed", color: C.muted }}
+      />
+    );
+  } else if (input.type === "TEXT") {
     control = (
       <Input
         id={id}
@@ -170,6 +190,11 @@ function Field({
     <Space orientation="vertical" size={4} style={{ width: "100%" }}>
       {label}
       {control}
+      {link && editing && linkIssue && (
+        <Typography.Text style={{ color: C.incText, fontSize: 12 }}>
+          {LINK_ISSUE[linkIssue] ?? linkIssue}
+        </Typography.Text>
+      )}
       {blocked && (
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
           {`${blockedBy.join(", ")}을(를) 먼저 입력하세요`}

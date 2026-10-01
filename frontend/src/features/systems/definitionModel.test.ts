@@ -3,6 +3,7 @@ import type { Definition, InputTypeAttrDef } from "../../api/types";
 import {
   addInput,
   addSection,
+  canLink,
   fromDefinition,
   getAttr,
   moveInput,
@@ -219,5 +220,49 @@ describe("definitionModel", () => {
     ]);
     s = updateInput(s, uid, (i) => setAttr(i, "action_type", ["SQL"]));
     expect(last(s).attrs).toEqual([{ key: "action_type", values: ["SQL"] }]);
+  });
+
+  it("sends the predecessor link without the read-back System name", () => {
+    let s = fromDefinition(DEFN);
+    const uid = s[0].inputs[0].uid;
+    const reuse = { mode: "LINK" as const, systemCode: "JIRA", systemName: "Jira", inputKey: "o" };
+    s = updateInput(s, uid, (i) => ({ ...i, reuse }));
+    expect(toDefinition(s, DEFS).sections[0].inputs[0].reuse).toEqual({
+      mode: "LINK",
+      systemCode: "JIRA",
+      inputKey: "o",
+    });
+  });
+
+  it("a Link Input has no default; a Prefill may", () => {
+    const text = setAttr(fromDefinition(DEFN)[0].inputs[0], "default_source", ["STATIC"]);
+    const keys = (i: typeof text) => visibleAttrs(i, DEFS).map((d) => d.attrKey);
+    const link = { mode: "LINK" as const, systemCode: "JIRA", inputKey: "o" };
+    expect(keys({ ...text, reuse: link })).toEqual(["regex"]);
+    expect(keys({ ...text, reuse: { ...link, mode: "PREFILL" } })).toContain("default_value");
+  });
+});
+
+describe("canLink (spec.md → 선행 Input 연결)", () => {
+  const src = (type: string, subcatType: string | null = null, multi = false) => ({
+    type,
+    multi,
+    subcatType,
+  });
+  it.each([
+    [src("TEXT"), "TEXT", false, null, true],
+    [src("DROPDOWN"), "TEXT", false, null, true], // Text takes a Dropdown …
+    [src("BUTTON"), "TEXT", false, null, true], // … and a single Button
+    [src("BUTTON", null, true), "TEXT", false, null, false],
+    [src("BUTTON", null, true), "BUTTON", true, null, true],
+    [src("BUTTON"), "BUTTON", true, null, false], // Button: the same multi
+    [src("TEXT"), "DROPDOWN", false, null, false],
+    [src("CHECKBOX"), "CHECKBOX", false, null, false],
+    [src("TEXT"), "TEXT", false, "BLOCK", true], // 공통 → Item
+    [src("TEXT", "BLOCK"), "TEXT", false, "BLOCK", true], // Item → Item, same type
+    [src("TEXT", "BLOCK"), "TEXT", false, "LABEL", false],
+    [src("TEXT", "BLOCK"), "TEXT", false, null, false], // Item → 공통
+  ])("%o → %s (multi %s) in %s: %s", (source, type, multi, subcat, ok) => {
+    expect(canLink(source, { type, multi }, subcat)).toBe(ok);
   });
 });

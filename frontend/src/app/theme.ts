@@ -32,6 +32,7 @@ export const C = {
   // value sources
   defaultBg: "#f0ecf8",
   defaultText: "#553a8f",
+  roBg: "#f1f3f5", // a read-only (Link) field, canvas `.in.ro`
 } as const;
 
 /** A router link drawn as the mockups' small button (`.btn.s`), so no button nests in a link. */

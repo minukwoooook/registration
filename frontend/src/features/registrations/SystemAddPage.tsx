@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Button,
   Card,
+  Checkbox,
   Input,
   Radio,
   Segmented,
@@ -16,9 +17,17 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { ApiError, apiFetch, type ErrorField } from "../../api/client";
 import { useLookups } from "../../api/lookups";
-import type { CreateResult, Form, Hub, SystemCandidate, ValuesPatch } from "../../api/types";
+import type {
+  CreateResult,
+  Form,
+  Hub,
+  RegistrationPlan,
+  SystemCandidate,
+  ValuesPatch,
+} from "../../api/types";
 import { C } from "../../app/theme";
 import { useLeaveGuard } from "../../app/useLeaveGuard";
+import { PredecessorBadges } from "../../components/PredecessorBadges";
 import { StatusBadge } from "../../components/StatusBadge";
 import { StepIndicator } from "../../components/StepIndicator";
 import { RevisionAddDialog } from "../projects/RevisionAddDialog";
@@ -34,14 +43,20 @@ const where = (hub: Hub, revision: number | null, withCode = true) => {
   return `${hub.project.displayName}${code}${rev ? ` / ${rev}` : ""}`;
 };
 
-// S4 System 추가 (/projects/:pid/systems/new?revision=&system=), canvas "S4 System 추가":
-// the System table and the 등록 계획 panel, then [다음] opens the input step (no Registration
-// yet), whose save creates it and opens S5. Recommendation cards and 선행 확인 arrive in P6/P7.
+// S4 System 추가 (/projects/:pid/systems/new?revision=&system=&plan=&step=), canvas "S4 System
+// 추가": the System table and the 등록 계획 panel, then [다음] opens the input step (no
+// Registration yet), whose save creates it and opens S5. With missing predecessors the plan
+// (System IDs, predecessors first) and the current step live in the URL, so a reload resumes
+// (spec.md → 선행 System 순차 등록). Recommendation cards arrive in P7.
 export function SystemAddPage() {
   const pid = Number(useParams().pid);
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const revision = params.get("revision") ? Number(params.get("revision")) : null;
-  const systemId = params.get("system") ? Number(params.get("system")) : null;
+  const target = params.get("system") ? Number(params.get("system")) : null;
+  const plan = params.get("plan")?.split(",").filter(Boolean).map(Number) ?? null;
+  const step = Math.min(Number(params.get("step") ?? 0), (plan?.length ?? 1) - 1);
+  const systemId = plan ? plan[step] : target;
   const hub = useQuery({
     queryKey: ["hub", pid],
     queryFn: () => apiFetch<Hub>(`/projects/${pid}/hub`),
@@ -56,30 +71,119 @@ export function SystemAddPage() {
   if (!hub.data || !candidates.data) return <Spin />;
   const chosen = candidates.data.find((c) => c.systemId === systemId);
   const inputStep = chosen && (chosen.scope === "P" || revision);
+  const nameOf = (id: number) => candidates.data.find((c) => c.systemId === id)?.name ?? `#${id}`;
+  const goPlan = (ids: number[], at: number) =>
+    setParams({
+      system: String(target),
+      ...(revision ? { revision: String(revision) } : {}),
+      plan: ids.join(","),
+      step: String(at),
+    });
+  const last = !plan || step === plan.length - 1;
 
   return (
     <Space orientation="vertical" size={14} style={{ width: "100%" }}>
       <Link to={`/projects/${pid}`}>← {hub.data.project.displayName}</Link>
       <StepIndicator project revision={hub.data.revisions.length > 0} system={false} />
+      {plan && inputStep && (
+        <PlanSteps
+          steps={plan.map((id) => ({
+            name: nameOf(id),
+            registered: candidates.data.some((c) => c.systemId === id && c.registrationId),
+          }))}
+          current={step}
+        />
+      )}
       {inputStep ? (
         <InputStep
+          key={chosen.systemId}
           projectId={pid}
           system={chosen}
           revisionId={chosen.scope === "PR" ? revision : null}
           where={where(hub.data, chosen.scope === "PR" ? revision : null)}
+          predecessorStep={!last}
           onBack={() => setParams(revision ? { revision: String(revision) } : {})}
+          onExclude={() =>
+            goPlan(
+              plan!.filter((id) => id !== chosen.systemId),
+              step,
+            )
+          }
+          onDone={(regId) => (last ? navigate(`/registrations/${regId}`) : goPlan(plan!, step + 1))}
         />
       ) : (
         <Picker
           hub={hub.data}
           candidates={candidates.data}
           revision={revision}
-          onNext={(s, rev) =>
-            setParams({ system: String(s), ...(rev ? { revision: String(rev) } : {}) })
+          onNext={(s, rev, order) =>
+            setParams({
+              system: String(s),
+              ...(rev ? { revision: String(rev) } : {}),
+              ...(order.length > 1 ? { plan: order.join(","), step: "0" } : {}),
+            })
           }
         />
       )}
     </Space>
+  );
+}
+
+const dot = (state: "done" | "current" | "next"): React.CSSProperties => ({
+  width: 20,
+  height: 20,
+  borderRadius: 10,
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  fontSize: 12,
+  fontWeight: 700,
+  boxSizing: "border-box",
+  ...(state === "done"
+    ? { background: C.primary, color: "#fff" }
+    : state === "current"
+      ? { background: "#fff", color: C.primary, border: `2px solid ${C.primary}` }
+      : { background: "#fff", color: C.faint, border: `1px solid ${C.offLine}` }),
+});
+
+/** The 하위 단계 줄 of a plan: `[✓ Z (선행)] → [2 A (선행)] → [3 B]` (canvas S5). */
+function PlanSteps({
+  steps,
+  current,
+}: {
+  steps: { name: string; registered: boolean }[];
+  current: number;
+}) {
+  return (
+    <div
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: 10,
+        padding: "10px 14px",
+        background: "#fff",
+        border: `1px solid ${C.line}`,
+        borderRadius: 8,
+      }}
+    >
+      <Typography.Text type="secondary" id="plan-steps">
+        함께 등록
+      </Typography.Text>
+      <ol
+        aria-labelledby="plan-steps"
+        style={{ display: "flex", gap: 10, margin: 0, padding: 0, listStyle: "none" }}
+      >
+        {steps.map((s, i) => (
+          <li key={i} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+            <span style={dot(s.registered ? "done" : i === current ? "current" : "next")}>
+              {s.registered ? "✓" : i + 1}
+            </span>
+            {i === current ? <b>{s.name}</b> : s.name}
+            {i < steps.length - 1 && " (선행)"}
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 
@@ -92,7 +196,8 @@ function Picker({
   hub: Hub;
   candidates: SystemCandidate[];
   revision: number | null;
-  onNext: (systemId: number, revision: number | null) => void;
+  /** `order`: the System IDs to register, predecessors first, the picked one last. */
+  onNext: (systemId: number, revision: number | null, order: number[]) => void;
 }) {
   const [q, setQ] = useState("");
   const [scope, setScope] = useState("ALL");
@@ -108,6 +213,26 @@ function Picker({
   );
   const pick = candidates.find((c) => c.systemId === picked);
   const needsRev = pick?.scope === "PR" && planRev == null;
+  const planFor = pick
+    ? { systemId: pick.systemId, revision: pick.scope === "PR" ? planRev : null }
+    : null;
+  const plan = useQuery({
+    queryKey: ["registration-plan", hub.project.id, planFor],
+    enabled: planFor != null && !needsRev,
+    queryFn: () =>
+      apiFetch<RegistrationPlan>("/registration-plans", {
+        method: "POST",
+        body: {
+          systemId: planFor!.systemId,
+          projectId: hub.project.id,
+          revisionId: planFor!.revision,
+        },
+      }),
+  });
+  // Predecessors the PM chose not to register now (선행 확인, checked by default).
+  const [left, setLeft] = useState<Set<number>>(new Set());
+  const predecessors = plan.data?.steps.slice(0, -1) ?? [];
+  const order = (plan.data?.steps ?? []).filter((s) => !left.has(s.systemId));
   const qc = useQueryClient();
   const reactivate = useMutation({
     mutationFn: (regId: number) =>
@@ -178,7 +303,10 @@ function Picker({
                     <Radio
                       aria-label={`${c.name} 선택`}
                       checked={picked === c.systemId}
-                      onChange={() => setPicked(c.systemId)}
+                      onChange={() => {
+                        setPicked(c.systemId);
+                        setLeft(new Set());
+                      }}
                     />
                   ),
               },
@@ -312,11 +440,34 @@ function Picker({
                 }}
               />
             )}
+            {plan.data && (
+              <PlanCheck
+                predecessors={predecessors}
+                unavailable={plan.data.unavailable}
+                order={order}
+                left={left}
+                onToggle={(id) =>
+                  setLeft((s) => {
+                    const next = new Set(s);
+                    if (next.has(id)) next.delete(id);
+                    else next.add(id);
+                    return next;
+                  })
+                }
+              />
+            )}
             <Button
               type="primary"
               block
-              disabled={!pick || needsRev}
-              onClick={() => pick && onNext(pick.systemId, pick.scope === "PR" ? planRev : null)}
+              disabled={!pick || needsRev || !plan.data}
+              onClick={() =>
+                pick &&
+                onNext(
+                  pick.systemId,
+                  pick.scope === "PR" ? planRev : null,
+                  order.map((s) => s.systemId),
+                )
+              }
             >
               다음
             </Button>
@@ -327,29 +478,106 @@ function Picker({
   );
 }
 
+const UNAVAILABLE: Record<string, string> = {
+  NOT_PUBLISHED: "발행된 버전이 없어 함께 등록할 수 없습니다",
+  NOT_IN_USE: "사용 중지되어 함께 등록할 수 없습니다",
+};
+
+/** 선행 확인 and 진행 순서 of the 등록 계획 panel. */
+function PlanCheck({
+  predecessors,
+  unavailable,
+  order,
+  left,
+  onToggle,
+}: {
+  predecessors: RegistrationPlan["steps"];
+  unavailable: RegistrationPlan["unavailable"];
+  order: RegistrationPlan["steps"];
+  left: Set<number>;
+  onToggle: (systemId: number) => void;
+}) {
+  return (
+    <>
+      <div>
+        <div className="reg-label">선행 확인</div>
+        {predecessors.length === 0 && unavailable.length === 0 && (
+          <Typography.Text type="secondary">등록할 선행 System이 없습니다</Typography.Text>
+        )}
+        {predecessors.map((p) => (
+          <Checkbox
+            key={p.systemId}
+            style={{ display: "flex", marginTop: 6 }}
+            checked={!left.has(p.systemId)}
+            onChange={() => onToggle(p.systemId)}
+          >
+            <b>{p.systemName}</b> 미등록 · 함께 등록
+          </Checkbox>
+        ))}
+        {unavailable.map((u) => (
+          <Typography.Text
+            key={u.systemId}
+            type="secondary"
+            style={{ display: "block", marginTop: 6, fontSize: 12 }}
+          >
+            {`${u.systemName}: ${UNAVAILABLE[u.reason] ?? u.reason}`}
+          </Typography.Text>
+        ))}
+      </div>
+      {order.length > 1 && (
+        <div>
+          <div className="reg-label" id="plan-order">
+            진행 순서
+          </div>
+          <ol
+            aria-labelledby="plan-order"
+            style={{ margin: "6px 0 0", padding: 0, listStyle: "none", display: "grid", gap: 6 }}
+          >
+            {order.map((s, i) => (
+              <li key={s.systemId} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <span style={dot(i === 0 ? "current" : "next")}>{i + 1}</span>
+                {s.systemName}
+                {i < order.length - 1 && " (선행)"}
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+    </>
+  );
+}
+
 function InputStep({
   projectId,
   system,
   revisionId,
   where,
+  predecessorStep,
   onBack,
+  onExclude,
+  onDone,
 }: {
   projectId: number;
   system: SystemCandidate;
   revisionId: number | null;
   where: string;
+  /** A predecessor step of a plan: [이 System 제외] [나중에 입력] [저장하고 다음]. */
+  predecessorStep: boolean;
   onBack: () => void;
+  onExclude: () => void;
+  /** After the Registration is created: the next step, or its S5. */
+  onDone: (regId: number) => void;
 }) {
-  const navigate = useNavigate();
   const lookups = useLookups();
+  const qc = useQueryClient();
   const [errors, setErrors] = useState<ErrorField[]>([]);
   const [dirty, setDirty] = useState(false);
   const [created, setCreated] = useState<number | null>(null);
   useLeaveGuard(dirty && created == null);
-  // Navigate once the guard is released (a navigate in the same tick would still be blocked).
+  // Move on once the guard is released (a navigate in the same tick would still be blocked).
   useEffect(() => {
-    if (created != null) navigate(`/registrations/${created}`);
-  }, [created, navigate]);
+    if (created != null) onDone(created);
+  }, [created]); // eslint-disable-line react-hooks/exhaustive-deps -- once per creation
   const form = useQuery({
     queryKey: ["new-form", system.systemId, projectId, revisionId],
     queryFn: () =>
@@ -359,16 +587,24 @@ function InputStep({
   });
   const create = useMutation({
     meta: { silent: true },
-    mutationFn: (patch: ValuesPatch) =>
+    // patch undefined: [나중에 입력], created with its defaults (and Link/Prefill) only.
+    mutationFn: (patch?: ValuesPatch) =>
       apiFetch<CreateResult>("/registrations", {
         method: "POST",
-        body: { systemId: system.systemId, projectId, revisionId, ...patch },
+        body: {
+          systemId: system.systemId,
+          projectId,
+          revisionId,
+          ...(predecessorStep ? { origin: "PREDECESSOR" } : {}),
+          ...patch,
+        },
       }),
     onSuccess: (r) => {
       if (r.warnings.length)
         message.warning(`옵션에 없는 기본값 ${r.warnings.length}건을 채우지 않았습니다`);
       if (r.invalidated.length)
         message.warning(`확인에 실패한 체크 ${r.invalidated.length}건을 해제하고 등록했습니다`);
+      qc.invalidateQueries({ queryKey: ["system-candidates"] });
       setCreated(r.id);
     },
     onError: (e) => {
@@ -384,6 +620,7 @@ function InputStep({
           {system.name}
         </Typography.Title>
         <Typography.Text type="secondary">{where}</Typography.Text>
+        <PredecessorBadges predecessors={form.data.predecessors ?? []} />
         <span style={{ flexGrow: 1 }} />
         <Button onClick={onBack}>← System 선택</Button>
       </div>
@@ -393,8 +630,18 @@ function InputStep({
         saving={create.isPending}
         errors={errors}
         onDirtyChange={setDirty}
-        saveLabel="저장하고 등록"
+        saveLabel={predecessorStep ? "저장하고 다음" : "저장하고 등록"}
         saveUnchanged
+        extraActions={
+          predecessorStep && (
+            <>
+              <Button onClick={onExclude}>이 System 제외</Button>
+              <Button loading={create.isPending} onClick={() => create.mutate(undefined)}>
+                나중에 입력
+              </Button>
+            </>
+          )
+        }
         runtime={apiRuntime({
           systemId: system.systemId,
           versionId: form.data.versionId,

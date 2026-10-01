@@ -332,7 +332,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 
 **목표**: System 간 의존과 값 재사용을 완성한다. 규칙이 가장 많은 단계이므로 단위 테스트 비중을 높인다.
 
-**DB** (`V009`)
+**DB** (`V008`. P5는 마이그레이션이 없어 번호를 당겼다. 뒤 단계 번호도 하나씩 당긴다)
 - `SYS_DEP`. (`SYS_INPUT_VER.SRC_INPUT_ID`, `REUSE_MODE`, `REG_VALUE.SRC_VALUE_ID`는 이미 있음)
 
 **Backend**
@@ -366,7 +366,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 
 **목표**: 자동 등록과 추천, Milestone 알람, 그리고 이것들을 모아 보여주는 S1을 완성한다.
 
-**DB** (`V010`)
+**DB** (`V009`)
 - `PTYPE_DEFAULT_SYS`, `ALARM_RULE`, `ALARM_RULE_DAY`, `NOTI_LOG`.
 
 **Backend**
@@ -395,7 +395,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 
 **목표**: 지원 중인 Registration의 실제 상태를 주기적으로 확인하고 히트맵으로 보여준다.
 
-**DB** (`V011`)
+**DB** (`V010`)
 - `HEALTH_LATEST`, `HEALTH_HIST`. 전체 체크 진행률 저장 방식에 따라 작업 테이블 추가(D6).
 
 **Backend**
@@ -420,7 +420,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 
 **목표**: 버전 전환, 여러 Registration 비교, System 담당자에게 주는 SQL 인터페이스를 완성한다.
 
-**DB** (`V012`)
+**DB** (`V011`)
 - `V_REG_SUMMARY`, `V_REG_VALUE`(`SUPPORT_END_EFF`, `IN_VERSION_YN`, 삭제 Item 제외, `UPDATED_AT` 규칙).
 - 담당자 계정 권한 부여 SQL 템플릿(로컬에서는 테스트용 계정 하나로 확인).
 

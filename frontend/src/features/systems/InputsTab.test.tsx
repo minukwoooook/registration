@@ -132,6 +132,33 @@ function base({ draft }: { draft: Definition | null }) {
       ]),
     ),
     http.get(`${API}/admin/versions/10`, () => HttpResponse.json(version(V1, {}))),
+    http.get(`${API}/admin/systems/1/dependents`, () =>
+      HttpResponse.json({ successors: [], references: [] }),
+    ),
+    // One predecessor, JIRA (id 2), whose latest version 20 has `out_path`.
+    http.get(`${API}/admin/systems/1/predecessors`, () =>
+      HttpResponse.json({
+        predecessors: [{ systemId: 2, systemCode: "JIRA", systemName: "Jira", scope: "P" }],
+      }),
+    ),
+    http.get(`${API}/admin/systems`, () =>
+      HttpResponse.json([system(), system({ id: 2, systemCode: "JIRA", latestVersionId: 20 })]),
+    ),
+    http.get(`${API}/admin/versions/20`, () =>
+      HttpResponse.json(
+        version(
+          {
+            sections: [
+              {
+                ...V1.sections[0],
+                inputs: [{ ...V1.sections[0].inputs[0], inputKey: "out_path", label: "출력" }],
+              },
+            ],
+          },
+          { versionId: 20, systemId: 2 },
+        ),
+      ),
+    ),
     http.get(`${API}/admin/systems/1/draft`, () =>
       draft
         ? HttpResponse.json(version(draft, { versionId: 11, versionNo: null, state: "DRAFT" }))
@@ -494,5 +521,61 @@ describe("InputsTab (S8 입력 정의)", () => {
     await userEvent.type(screen.getByLabelText("라벨"), "!");
     const published = screen.getByText("발행 버전 v1").closest("label")!;
     expect(published).toHaveClass("ant-segmented-item-disabled");
+  });
+
+  it("warns before removing an Input a successor links to", async () => {
+    base({ draft: V1 });
+    server.use(
+      http.get(`${API}/admin/systems/1/dependents`, () =>
+        HttpResponse.json({
+          successors: [{ systemId: 5, systemCode: "PERF", systemName: "Perf", scope: "PR" }],
+          references: [
+            {
+              systemId: 5,
+              systemCode: "PERF",
+              systemName: "Perf",
+              version: "v2",
+              inputKey: "jira",
+              sourceInputKey: "jira_key",
+              mode: "LINK",
+            },
+          ],
+        }),
+      ),
+    );
+    renderTab(system({ draftVersionId: 11 }));
+    await userEvent.click(await screen.findByText("Jira Key", { selector: "span" }));
+    expect(await screen.findByText("후행이 참조합니다: Perf.jira (LINK)")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "jira_key 삭제" }));
+    expect(
+      await screen.findByText(
+        "Perf.jira이(가) 이 Input을 연결 원본으로 씁니다. 지우면 그 연결이 끊깁니다.",
+      ),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "취소" }));
+    expect(screen.getByText("Jira Key", { selector: "span" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "jira_key 삭제" }));
+    // The first dialog may still be closing (animation): use the newest one.
+    await userEvent.click((await screen.findAllByRole("button", { name: "지우기" })).at(-1)!);
+    await waitFor(() =>
+      expect(screen.queryByText("Jira Key", { selector: "span" })).not.toBeInTheDocument(),
+    );
+  });
+
+  it("links an Input to a predecessor's Input and saves it in the Draft", async () => {
+    base({ draft: V1 });
+    const box = captureDraftSave();
+    renderTab(system({ draftVersionId: 11 }));
+    await userEvent.click(await screen.findByText("Jira Key", { selector: "span" }));
+    await userEvent.click(await screen.findByLabelText("연결 원본"));
+    await userEvent.click(await screen.findByTitle("Jira · 출력 (out_path)"));
+    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    await waitFor(() =>
+      expect(box.saved?.sections[0].inputs[0].reuse).toEqual({
+        mode: "LINK",
+        systemCode: "JIRA",
+        inputKey: "out_path",
+      }),
+    );
   });
 });

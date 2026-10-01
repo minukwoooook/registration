@@ -56,7 +56,7 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 | `GET /overview?view=project\|system&team=mine\|all&status=ongoing\|all&system=&q=` | S1 등록 현황 |
 | `GET /projects/{id}/hub` | S3 허브 |
 | `GET /projects/{id}/system-candidates?revisionId=` | S4 System 선택: 발행된 System(사용 중이거나 이미 등록됨)마다 Code, 이름, 설명, Scope, 담당자 이름, 이 Project(PR은 그 Revision)의 등록 ID·상태, 내가 담당 여부 |
-| `POST /registration-plans` | S4 등록 계획(누락된 선행 System을 순서대로) |
+| `POST /registration-plans` | S4 등록 계획(누락된 선행 System을 순서대로, 아래 예시) |
 | `GET /registrations/{id}/form` | S5 입력 |
 | `GET /systems/{id}/new-form?projectId=&revisionId=` | S4 입력 단계(Registration 생성 전 폼과 기본값 미리보기) |
 | `GET /registrations/{id}/history?cursor=` | S5 변경 이력(값 이력 + 이벤트 이력) |
@@ -83,7 +83,7 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 ### Registration
 | 메서드 · 경로 | 용도 |
 |---|---|
-| `POST /registrations` | 생성(`changes`로 초기 값 포함 가능). 기본값을 채우고 상태를 계산한다. |
+| `POST /registrations` | 생성(`changes`로 초기 값 포함 가능). Link·Prefill과 기본값을 채우고 상태를 계산하며, 이미 있는 후행에 Link를 동기화한다. 선택 항목 `origin`은 `MANUAL`(기본) 또는 `PREDECESSOR`(등록 계획의 선행 단계)다. |
 | `PATCH /registrations/{id}/values` | **변경된 칸만** 저장. 검증, Link 동기화, 상태 재계산 |
 | `PATCH /registrations/{id}` | 지원 기간(상태 재계산) |
 | `POST /registrations/{id}/deactivate` · `POST /registrations/{id}/reactivate` | 비활성, 해제. 응답 `{ status, missingCount }`. 이미 비활성인 건의 비활성화, 비활성이 아닌 건의 해제는 409. Link로 연결된 후행 Registration도 다시 계산한다(P6). |
@@ -121,7 +121,9 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 | `GET /admin/systems/{id}/versions` | 버전 목록 |
 | `GET /admin/versions/{vid}` | 버전 정의 조회(Draft 저장 형식과 같은 모양). Draft가 없을 때 입력 정의 탭이 발행 버전을 읽기 전용으로 보여준다. |
 | `POST /admin/versions/{vid}/apply-preview` · `POST /admin/versions/{vid}/apply` | 일괄 적용 미리보기, 적용 |
-| `PUT /admin/systems/{id}/predecessors` · `GET /admin/systems/{id}/dependents` · `GET /admin/graph` | 선행 지정, 참조하는 후행, 전체 그래프 |
+| `GET /admin/systems/{id}/predecessors` · `PUT` | 선행 목록 조회, 지정(`{ systemIds }`, 목록 전체를 바꾼다). 409 사유: `SELF`, `CYCLE`(순환), `SCOPE_MISMATCH`(PR 선행 → P 후행), `LINK_IN_USE`(최신 발행 버전이나 Draft에 그 선행을 가리키는 연결이 남음, `detail`은 Input Key) |
+| `GET /admin/systems/{id}/dependents` | 이 System의 Input을 연결 원본으로 쓰는 후행(최신 발행 버전과 Draft 기준, 아래 예시) |
+| `GET /admin/graph` | 전체 의존 그래프(아래 예시) |
 | `PUT /admin/systems/{id}/default-ptypes` | 기본 적용 Product Type |
 | `GET /admin/product-types/{code}/defaults` · `PUT` | Product Type별 기본 구성 |
 | `POST /admin/product-types/{code}/apply-existing/preview` · `POST /admin/product-types/{code}/apply-existing` | 기존 진행 중 Project에 적용 |
@@ -178,14 +180,14 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
   "registration": { "id": 31, "systemId": 3, "versionId": 12, "versionNo": 2, "projectId": 1, "revisionId": 5,
                     "status": "INCOMPLETE", "missingCount": 3, "origin": "MANUAL",
                     "supportStart": null, "supportEnd": null, "supportEndDefault": "2026-07-22" },
-  "predecessors": [ { "systemId": 1, "name": "JIRA", "status": "IN_PROGRESS" } ],
+  "predecessors": [ { "systemId": 1, "name": "JIRA", "registrationId": 20, "status": "IN_PROGRESS" } ],
   "sections": [
     { "sectionKey": "common", "name": "공통", "subcatType": null, "minItems": 0,
       "inputs": [
         { "inputKey": "jira_key", "label": "Jira Project Key", "type": "TEXT", "required": true,
           "attrs": [ { "key": "regex", "values": ["^[A-Z]+-[A-Z]$"] } ], "options": [], "dependsOn": [] },
         { "inputKey": "result_path", "label": "결과 경로", "type": "TEXT", "attrs": [], "options": [],
-          "dependsOn": [], "reuse": { "mode": "LINK", "from": "JIRA.out_path" } } ] },
+          "dependsOn": [], "reuse": { "mode": "LINK", "systemCode": "JIRA", "systemName": "JIRA", "inputKey": "out_path" } } ] },
     { "sectionKey": "block", "name": "Block별 설정", "subcatType": "BLOCK", "minItems": 1,
       "inputs": [ { "inputKey": "owner_mods", "label": "담당 모듈", "type": "BUTTON",
                     "attrs": [ { "key": "option_source", "values": ["QUERY"] },
@@ -198,8 +200,11 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
               { "inputKey": "result_path", "item": null, "values": ["/proj/a/dvfs/out"], "source": "LINK" } ],
   "missing": [ { "inputKey": "spec_path", "item": "CPU", "cause": "DIRECT" },
                { "inputKey": "pd_list", "item": null, "cause": "PREDECESSOR", "detail": "PRED_DEACTIVATED" },
-               { "sectionKey": "block", "cause": "DIRECT", "detail": "MIN_ITEMS" } ] }
+               { "sectionKey": "block", "cause": "DIRECT", "detail": "MIN_ITEMS" } ],
+  "linkIssues": [ { "inputKey": "pd_list", "item": null, "detail": "PRED_DEACTIVATED" },
+                  { "inputKey": "note_path", "item": null, "detail": "PRED_EMPTY" } ] }
 ```
+`predecessors`는 이 System의 선행마다 이 Registration이 쓰는 선행 Registration(`registrationId`, 없으면 `null`)과 상태(`status`, 없으면 `null`)다. `reuse`는 Link·Prefill 원본(`mode`, 원본 System의 `systemCode`·`systemName`, 원본 `inputKey`)이고, 연결이 없으면 `null`이다. `linkIssues`는 필수 여부와 상관없이 **모든 Link Input**의 선행 원인(`PRED_EMPTY`, `PRED_DEACTIVATED`)이다. 누락 수에는 필수 Link Input만 들어가고 `missing`에도 그것만 담긴다(spec.md → Registration Status).
 `missing`은 누락 사유 목록이다. `cause`는 `DIRECT`(직접 입력 필요) 또는 `PREDECESSOR`(Link Input 누락)이고, `detail`은 `EMPTY`, `MIN_ITEMS`, `PRED_EMPTY`, `PRED_DEACTIVATED` 중 하나다(`EMPTY`는 생략).
 Section과 Input은 System 정의(Draft 저장 형식)와 같은 모양이다. `attrs`는 `{ key, values }` 목록, `options`는 정적 옵션이다. ADMIN Query의 SQL은 응답에 넣지 않는다. `dependsOn`은 그 Input의 쿼리가 참조하는 `:in_*` 대상 Input Key 목록으로, 비어 있으면 버튼을 비활성화하는 데 쓴다.
 
@@ -243,8 +248,9 @@ Section과 Input은 System 정의(Draft 저장 형식)와 같은 모양이다. `
                { "inputKey": "spec_path", "item": "CPU", "values": ["/spec/a/cpu.yaml"], "current": [] } ],
   "itemsAdded": [ { "sectionKey": "block", "name": "CPU" } ],
   "unmatchedItems": [ { "sectionKey": "block", "name": "GPU" } ],
-  "skipped": [ { "inputKey": "result_path", "reason": "LINK" }, { "inputKey": "old_key", "reason": "NOT_IN_VERSION" } ] }
+  "skipped": [ { "inputKey": "result_path", "item": null, "reason": "LINK" }, { "inputKey": "old_key", "item": null, "reason": "NOT_IN_VERSION" } ] }
 ```
+`skipped`의 `reason`은 `LINK`(Link Input), `PREFILL`(Prefill Input인데 지금 선행 값이 있는 칸, 칸마다 하나), `NOT_IN_VERSION`(대상 버전에 없는 Input)이다. `item`은 `PREFILL`일 때 그 칸의 Item이고, 나머지는 `null`이다.
 `current`는 대상의 지금 값이다. 비어 있지 않고 `values`와 다르면 덮어쓰는 칸이므로 확인 대화상자에 표시한다. 원본과 값이 같은 칸은 담지 않는다.
 `GET /registrations/{id}/copy-sources`는 `[ { "registrationId": 40, "projectDisplayName": "A칩", "projectCode": "PRJ1", "revisionName": "EVT1", "status": "IN_PROGRESS", "versionNo": 2, "updatedAt": "2026-09-30T10:00:00+09:00" } ]`(자기 자신 제외)이다.
 
@@ -292,14 +298,50 @@ Draft 전체를 보낸다. 서버가 저장된 Draft를 통째로 바꾼다.
                                 "attrs": [ { "key": "option_source", "values": ["QUERY"] },
                                            { "key": "option_query_id", "values": ["88"] },
                                            { "key": "default_source", "values": ["QUERY"] } ],
-                                "options": [], "reuse": null } ] } ] }
+                                "options": [], "reuse": null },
+                              { "inputKey": "result_path", "type": "TEXT", "label": "결과 경로",
+                                "attrs": [], "options": [],
+                                "reuse": { "mode": "LINK", "systemCode": "JIRA", "inputKey": "out_path" } } ] } ] }
 ```
+`reuse`는 선행 Input 연결이다(`mode`: `LINK`/`PREFILL`, 원본 System의 `systemCode`, 원본 `inputKey`). 저장된 Draft를 조회하면 `systemName`도 담긴다(저장 요청에서는 무시).
 Draft 저장과 발행은 다음 순서로 검사하고, 앞 단계에서 위반이 있으면 그 단계의 위반만 모두 돌려준다. `fields`는 `{ sectionKey, inputKey, reason, detail }` 목록이다.
 1. **400 `VALIDATION_FAILED`**: 형식 오류. Key 형식, 중복 Key, 타입에 없는 속성, 속성 값 형식(Y/N, 코드, 쿼리 ID와 용도), 필수 속성 누락, 옵션 출처와 옵션·쿼리의 짝. 플러그인 Action은 없는 플러그인(`action_key`의 `BAD_VALUE`), 그 플러그인이 선언하지 않은 `action_param.<name>`(`UNKNOWN_ATTR`), 빠진 필수 인자(`MISSING_ATTR`)를 여기서 막는다.
-2. **409 `RULE_VIOLATION`**: 구조 규칙. `SECTION_COUNT`(공통 Section이 정확히 1개가 아님, 같은 목록형 Sub Category의 Section이 2개 이상), `SUBCAT_NOT_ALLOWED`(P System의 Revision 필요 Sub Category), `TYPE_CHANGED`, `SECTION_CHANGED`, `SUBCAT_CHANGED`(논리 Key에 고정된 값 변경), `DEFAULT_NOT_ALLOWED`(Action Checkbox·Link Input의 기본값), `EMPTY_DEFINITION`(Input이 하나도 없는 Draft의 발행).
+2. **409 `RULE_VIOLATION`**: 구조 규칙. `SECTION_COUNT`(공통 Section이 정확히 1개가 아님, 같은 목록형 Sub Category의 Section이 2개 이상), `SUBCAT_NOT_ALLOWED`(P System의 Revision 필요 Sub Category), `TYPE_CHANGED`, `SECTION_CHANGED`, `SUBCAT_CHANGED`(논리 Key에 고정된 값 변경), `DEFAULT_NOT_ALLOWED`(Action Checkbox·Link Input의 기본값), `EMPTY_DEFINITION`(Input이 하나도 없는 Draft의 발행). 선행 연결: `PRED_NOT_LISTED`(선행 목록에 없는 System), `SOURCE_NOT_FOUND`(원본 System의 최신 발행 버전에 없는 Input), `LINK_CHECKBOX`(Checkbox가 받거나 Checkbox에서 받음), `LINK_ITEM_TO_COMMON`(Item Section → 공통 Section), `LINK_SUBCAT_MISMATCH`(Item → Item인데 Sub Category 타입이 다름), `LINK_TYPE_MISMATCH`(타입이나 Button 다중 여부가 맞지 않음). `detail`은 `<systemCode>.<inputKey>`다.
 3. **422 `QUERY_REJECTED`**: 쿼리 문맥. P System의 `:revision`, 없는 Input이나 다중 값 Input을 가리키는 `:in_*`, 허용되지 않는 Section을 가리키는 `:in_*`, 공통 Section Input의 `:item_name`. 플러그인 인자의 `{{in.<key>}}`도 `:in_*`와 같이 검사한다(`detail`은 `in_<key>`). `fields`에 그 쿼리를 쓰는 `inputKey`가 붙는다.
 
 `POST …/draft/publish` 응답: `{ "versionId": 13, "versionNo": 4, "changes": [ { "kind": "INPUT_ADDED", "inputKey": "power_domain" }, { "kind": "REQUIRED_CHANGED", "inputKey": "spec_path" } ] }`
 
 ### `POST /admin/versions/{vid}/apply-preview`
 요청 `{ "fromVersionIds": [12] }` → 응답은 등록 건마다 `currentStatus`, `afterStatus`, `defaultsFilled`, `reasons`, `selectedByDefault`(INCOMPLETE·IN_PROGRESS면 true)를 담는다. `apply`는 `{ "registrationIds": [...] }`를 받는다.
+
+### 선후행 · 등록 계획
+
+`GET /admin/systems/{id}/predecessors`, `PUT …/predecessors`의 응답:
+```json
+{ "predecessors": [ { "systemId": 1, "systemCode": "JIRA", "systemName": "JIRA", "scope": "P" } ] }
+```
+
+`GET /admin/systems/{id}/dependents`:
+```json
+{ "successors": [ { "systemId": 3, "systemCode": "DVFS", "systemName": "DVFS", "scope": "PR" } ],
+  "references": [ { "systemId": 3, "systemCode": "DVFS", "systemName": "DVFS", "version": "v2",
+                    "inputKey": "result_path", "sourceInputKey": "out_path", "mode": "LINK" } ] }
+```
+`successors`는 이 System을 선행으로 지정한 System이다. `references`는 후행의 최신 발행 버전(`version`은 `v<번호>`)과 Draft(`version`은 `Draft`)에서 이 System의 Input을 원본으로 쓰는 연결이다. S8 입력 정의 탭은 이것으로 참조되는 Input을 고치거나 지울 때 경고한다.
+
+`GET /admin/graph`:
+```json
+{ "nodes": [ { "systemId": 1, "systemCode": "JIRA", "systemName": "JIRA", "scope": "P", "published": true, "use": true } ],
+  "edges": [ { "from": 1, "to": 3,
+               "links": [ { "inputKey": "result_path", "sourceInputKey": "out_path", "mode": "LINK" } ] } ] }
+```
+`from`은 선행, `to`는 후행이다. `links`는 후행의 최신 발행 버전(없으면 Draft) 기준이다.
+
+`POST /registration-plans` 요청 `{ "projectId": 1, "revisionId": 5, "systemId": 7 }`:
+```json
+{ "steps": [ { "systemId": 1, "systemName": "Z", "scope": "P", "revisionId": null },
+             { "systemId": 2, "systemName": "A", "scope": "PR", "revisionId": 5 },
+             { "systemId": 7, "systemName": "B", "scope": "PR", "revisionId": 5 } ],
+  "unavailable": [ { "systemId": 9, "systemName": "Y", "reason": "NOT_PUBLISHED" } ] }
+```
+`steps`는 아직 등록되지 않은 선행 전부(선행의 선행까지, 중간 선행이 등록되어 있어도)를 선후행 순서로 담고, 요청한 System이 마지막이다. 선행이 P System이면 `revisionId`는 `null`이다. DEACTIVATED인 Registration은 등록된 것으로 본다. 등록할 수 없는 선행(`NOT_PUBLISHED`, `NOT_IN_USE`)은 `unavailable`에 담는다.

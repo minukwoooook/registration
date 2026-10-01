@@ -37,6 +37,8 @@ class RegistrationIn(ValuesPatch):
     system_id: int
     project_id: int
     revision_id: int | None = None
+    # PREDECESSOR: a predecessor step of a registration plan (DEFAULT_SYS is only for the server)
+    origin: Literal["MANUAL", "PREDECESSOR"] = "MANUAL"
 
 
 class Warning(CamelModel):
@@ -76,7 +78,6 @@ class SupportPeriodPatch(CamelModel):
 
 class FormInput(InputDef):
     depends_on: list[str] = []  # Input Keys the Input's queries bind as :in_<key>
-    reuse: dict | None = None  # Link/Prefill from P6
 
 
 class FormSection(SectionDef):
@@ -137,14 +138,30 @@ class MissingOut(CamelModel):
     detail: str | None
 
 
+class FormPredecessor(CamelModel):
+    system_id: int
+    name: str
+    registration_id: int | None  # the predecessor Registration this one reads, if any
+    status: str | None
+
+
+class LinkIssue(CamelModel):
+    """A Link Input whose predecessor gives no value (also optional ones, not counted)."""
+
+    input_key: str
+    item: str | None
+    detail: str  # PRED_EMPTY / PRED_DEACTIVATED
+
+
 class FormOut(CamelModel):
     registration: RegistrationHeader | None  # None: S4 input step (new-form)
     version_id: int  # the version the form follows (for /runtime/* calls)
-    predecessors: list[dict] = []  # P6
+    predecessors: list[FormPredecessor] = []
     sections: list[FormSection]
     items: list[FormItem]
     values: list[FormValue]
     missing: list[MissingOut]
+    link_issues: list[LinkIssue] = []
 
 
 # --- history, delete -------------------------------------------------------------------------
@@ -227,7 +244,8 @@ class CopyChange(CamelModel):
 
 class CopySkipped(CamelModel):
     input_key: str
-    reason: str  # NOT_IN_VERSION (LINK from P6)
+    item: str | None = None  # PREFILL: the cell that has a predecessor value
+    reason: str  # LINK / PREFILL / NOT_IN_VERSION
 
 
 class CopyPreviewOut(CamelModel):

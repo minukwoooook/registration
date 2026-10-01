@@ -177,7 +177,7 @@ def test_inputs_the_target_version_lacks_are_skipped(api, setup):
     newer = register(api, s["id"], c["id"], add_revision(api, c["id"], "EVT1")["id"])["id"]
 
     p = _preview(api, newer, setup["src"]).json()
-    assert p["skipped"] == [{"inputKey": "jira_key", "reason": "NOT_IN_VERSION"}]
+    assert p["skipped"] == [{"inputKey": "jira_key", "item": None, "reason": "NOT_IN_VERSION"}]
 
 
 def test_the_source_must_be_another_registration_of_the_same_system(api, setup):

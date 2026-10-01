@@ -172,3 +172,57 @@ def test_p_system_without_revisions_never_ends():
 def test_deactivated_wins_over_everything():
     r = compute_status(facts(deactivated=True, revision_mto=D(2026, 1, 1)), TODAY)
     assert (r.status, r.missing_count) == ("DEACTIVATED", 2)
+
+
+# --- Link Inputs (spec.md → Registration Status: 필수 Link Input) ----------------------------
+
+LINKED = SectionFacts(
+    key="common",
+    subcat=False,
+    min_items=0,
+    inputs=[
+        InputFacts("path", required=True, link=True),
+        InputFacts("note", required=False, link=True),
+    ],
+)
+
+
+def test_a_required_link_with_a_predecessor_issue_is_a_predecessor_cause():
+    r = compute_status(
+        facts(
+            sections=[LINKED],
+            filled={("path", None)},  # a copied value is kept, but the predecessor is off
+            link_issues={("path", None): "PRED_DEACTIVATED", ("note", None): "PRED_EMPTY"},
+        ),
+        TODAY,
+    )
+    assert (r.status, r.missing_count) == ("INCOMPLETE", 1)  # the optional Link is not counted
+    assert [(m.input_key, m.cause, m.detail) for m in r.missing] == [
+        ("path", "PREDECESSOR", "PRED_DEACTIVATED")
+    ]
+
+
+def test_an_empty_required_link_without_an_issue_is_predecessor_empty():
+    r = compute_status(facts(sections=[LINKED]), TODAY)
+    assert [(m.input_key, m.cause, m.detail) for m in r.missing] == [
+        ("path", "PREDECESSOR", "PRED_EMPTY")
+    ]
+
+
+def test_a_filled_link_without_issues_is_complete():
+    r = compute_status(facts(sections=[LINKED], filled={("path", None)}), TODAY)
+    assert (r.status, r.missing_count) == ("IN_PROGRESS", 0)
+
+
+def test_link_issues_count_per_item():
+    blk = SectionFacts("blk", True, 1, [InputFacts("spec", required=True, link=True)])
+    r = compute_status(
+        facts(
+            sections=[blk],
+            items={"blk": ["CPU", "NPU"]},
+            filled={("spec", "CPU"), ("spec", "NPU")},
+            link_issues={("spec", "NPU"): "PRED_EMPTY"},
+        ),
+        TODAY,
+    )
+    assert [(m.input_key, m.item, m.detail) for m in r.missing] == [("spec", "NPU", "PRED_EMPTY")]

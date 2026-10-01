@@ -7,6 +7,7 @@ from app.api import (
     admin_queries,
     aliases,
     codes,
+    predecessors,
     project_attr_defs,
     subcat_types,
     systems,
@@ -23,6 +24,7 @@ for sub in (
     codes,
     systems,
     versioning,
+    predecessors,
     aliases,
 ):
     router.include_router(sub.router)

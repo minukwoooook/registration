@@ -3,7 +3,8 @@
 Pure: the caller gathers the facts (RegFacts) and stores the result. Order of precedence:
 DEACTIVATED > DONE > INCOMPLETE > IN_PROGRESS (spec.md → Registration Status).
 Defaults count as filled (ADR-0012), so "filled" means "has a value", whatever its source.
-Link Inputs (predecessor causes) are added in P6.
+A required Link Input is missing when its predecessor has an issue (link_issues), even if a
+copied value is kept; its cause is PREDECESSOR. Optional Link Inputs are never counted.
 """
 
 from dataclasses import dataclass, field
@@ -14,6 +15,7 @@ from datetime import date
 class InputFacts:
     key: str
     required: bool
+    link: bool = False
 
 
 @dataclass(frozen=True)
@@ -34,6 +36,8 @@ class RegFacts:
     sections: list[SectionFacts]  # of the version the Registration follows
     items: dict[str, list[str]]  # section key -> active Item names
     filled: set[tuple[str, str | None]] = field(default_factory=set)  # (input key, item name)
+    # Link cells whose predecessor gives no value: PRED_EMPTY / PRED_DEACTIVATED
+    link_issues: dict[tuple[str, str | None], str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -66,6 +70,14 @@ def default_support_end(
     return max(project_mtos)
 
 
+def _cell_missing(facts: RegFacts, s: SectionFacts, i: InputFacts, item: str | None):
+    cell = (i.key, item)
+    if i.link:
+        issue = facts.link_issues.get(cell) or (None if cell in facts.filled else "PRED_EMPTY")
+        return Missing(s.key, i.key, item, "PREDECESSOR", issue) if issue else None
+    return None if cell in facts.filled else Missing(s.key, i.key, item)
+
+
 def _missing(facts: RegFacts) -> tuple[list[Missing], int]:
     out: list[Missing] = []
     count = 0
@@ -73,21 +85,18 @@ def _missing(facts: RegFacts) -> tuple[list[Missing], int]:
         if not s.inputs:  # not shown to the PM (spec.md → Section)
             continue
         required = [i for i in s.inputs if i.required]
-        if not s.subcat:
-            for i in required:
-                if (i.key, None) not in facts.filled:
-                    out.append(Missing(s.key, i.key, None))
-                    count += 1
-            continue
-        items = facts.items.get(s.key, [])
-        short = s.min_items - len(items)
-        if short > 0:
-            out.append(Missing(s.key, None, None, detail="MIN_ITEMS"))
-            count += short
+        items: list[str | None] = [None]
+        if s.subcat:
+            items = facts.items.get(s.key, [])
+            short = s.min_items - len(items)
+            if short > 0:
+                out.append(Missing(s.key, None, None, detail="MIN_ITEMS"))
+                count += short
         for item in items:
             for i in required:
-                if (i.key, item) not in facts.filled:
-                    out.append(Missing(s.key, i.key, item))
+                m = _cell_missing(facts, s, i, item)
+                if m:
+                    out.append(m)
                     count += 1
     return out, count
 

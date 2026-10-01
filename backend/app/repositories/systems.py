@@ -69,6 +69,11 @@ def get(conn: oracledb.Connection, system_id: int) -> SystemOut | None:
     return found[0] if found else None
 
 
+def get_by_code(conn: oracledb.Connection, code: str) -> SystemOut | None:
+    found = _rows(conn, "WHERE s.SYSTEM_CODE = :c", c=code)
+    return found[0] if found else None
+
+
 def insert(conn: oracledb.Connection, s: SystemIn, user_id: str) -> int:
     with conn.cursor() as cur:
         new_id = cur.var(int)

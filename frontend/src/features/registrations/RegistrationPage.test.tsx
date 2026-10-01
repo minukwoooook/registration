@@ -27,6 +27,7 @@ const FORM: Form = {
     supportEndDefault: "2026-12-31",
   },
   predecessors: [],
+  linkIssues: [],
   sections: [
     {
       sectionKey: "common",
@@ -186,6 +187,43 @@ describe("RegistrationPage (S5) · P5", () => {
     expect(await screen.findByText("허브")).toBeInTheDocument();
     expect(deleted).toBe(true);
     expect(router.state.location.pathname).toBe("/projects/7");
+  });
+
+  it("lists the successors that lose their Link before deleting", async () => {
+    show();
+    server.use(
+      http.delete(`${API}/registrations/1`, () =>
+        HttpResponse.json({
+          deletable: true,
+          successors: [
+            {
+              registrationId: 31,
+              systemName: "Perf",
+              projectDisplayName: "칠번",
+              revisionName: "EVT1",
+            },
+          ],
+        }),
+      ),
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "더보기" }));
+    await userEvent.click(await screen.findByText("삭제"));
+    expect(
+      await screen.findByText(
+        "이 등록의 값을 Link로 받는 후행 1건은 연결이 끊깁니다: Perf (칠번 / EVT1)",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("shows the predecessors with their status in the header", async () => {
+    show({
+      ...FORM,
+      predecessors: [{ systemId: 9, name: "TraceX", registrationId: 20, status: "IN_PROGRESS" }],
+    });
+    expect(await screen.findByRole("link", { name: /TraceX/ })).toHaveAttribute(
+      "href",
+      "/registrations/20",
+    );
   });
 
   it("says why a PM cannot delete", async () => {

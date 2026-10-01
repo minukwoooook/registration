@@ -460,6 +460,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/registration-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Plan */
+        post: operations["create_plan_api_v1_registration_plans_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runtime/options": {
         parameters: {
             query?: never;
@@ -830,6 +847,58 @@ export interface paths {
         patch: operations["patch_display_api_v1_admin_versions__version_id__display_patch"];
         trace?: never;
     };
+    "/api/v1/admin/systems/{system_id}/predecessors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Predecessors */
+        get: operations["get_predecessors_api_v1_admin_systems__system_id__predecessors_get"];
+        /** Put Predecessors */
+        put: operations["put_predecessors_api_v1_admin_systems__system_id__predecessors_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/systems/{system_id}/dependents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Dependents */
+        get: operations["get_dependents_api_v1_admin_systems__system_id__dependents_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/graph": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Graph */
+        get: operations["get_graph_api_v1_admin_graph_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/aliases": {
         parameters: {
             query?: never;
@@ -1006,6 +1075,8 @@ export interface components {
         CopySkipped: {
             /** Inputkey */
             inputKey: string;
+            /** Item */
+            item?: string | null;
             /** Reason */
             reason: string;
         };
@@ -1091,6 +1162,13 @@ export interface components {
             deletable: boolean;
             /** Registrations */
             registrations: components["schemas"]["DeletableRegistration"][];
+        };
+        /** DependentsOut */
+        DependentsOut: {
+            /** Successors */
+            successors: components["schemas"]["SystemBriefOut"][];
+            /** References */
+            references: components["schemas"]["LinkReference"][];
         };
         /** DisplayInput */
         DisplayInput: {
@@ -1204,15 +1282,12 @@ export interface components {
              * @default []
              */
             options: components["schemas"]["OptionDef"][];
+            reuse?: components["schemas"]["ReuseDef"] | null;
             /**
              * Dependson
              * @default []
              */
             dependsOn: string[];
-            /** Reuse */
-            reuse?: {
-                [key: string]: unknown;
-            } | null;
         };
         /** FormItem */
         FormItem: {
@@ -1235,9 +1310,7 @@ export interface components {
              * Predecessors
              * @default []
              */
-            predecessors: {
-                [key: string]: unknown;
-            }[];
+            predecessors: components["schemas"]["FormPredecessor"][];
             /** Sections */
             sections: components["schemas"]["FormSection"][];
             /** Items */
@@ -1246,6 +1319,22 @@ export interface components {
             values: components["schemas"]["FormValue"][];
             /** Missing */
             missing: components["schemas"]["MissingOut"][];
+            /**
+             * Linkissues
+             * @default []
+             */
+            linkIssues: components["schemas"]["LinkIssue"][];
+        };
+        /** FormPredecessor */
+        FormPredecessor: {
+            /** Systemid */
+            systemId: number;
+            /** Name */
+            name: string;
+            /** Registrationid */
+            registrationId: number | null;
+            /** Status */
+            status: string | null;
         };
         /** FormSection */
         FormSection: {
@@ -1296,6 +1385,46 @@ export interface components {
             item: {
                 [key: string]: string | null;
             };
+        };
+        /** GraphEdge */
+        GraphEdge: {
+            /** From */
+            from: number;
+            /** To */
+            to: number;
+            /** Links */
+            links: components["schemas"]["GraphLink"][];
+        };
+        /** GraphLink */
+        GraphLink: {
+            /** Inputkey */
+            inputKey: string;
+            /** Sourceinputkey */
+            sourceInputKey: string;
+            /** Mode */
+            mode: string;
+        };
+        /** GraphNode */
+        GraphNode: {
+            /** Systemid */
+            systemId: number;
+            /** Systemcode */
+            systemCode: string;
+            /** Systemname */
+            systemName: string;
+            /** Scope */
+            scope: string;
+            /** Published */
+            published: boolean;
+            /** Use */
+            use: boolean;
+        };
+        /** GraphOut */
+        GraphOut: {
+            /** Nodes */
+            nodes: components["schemas"]["GraphNode"][];
+            /** Edges */
+            edges: components["schemas"]["GraphEdge"][];
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1389,6 +1518,7 @@ export interface components {
              * @default []
              */
             options: components["schemas"]["OptionDef"][];
+            reuse?: components["schemas"]["ReuseDef"] | null;
         };
         /**
          * InputType
@@ -1432,6 +1562,35 @@ export interface components {
             sectionKey: string;
             /** Name */
             name: string;
+        };
+        /**
+         * LinkIssue
+         * @description A Link Input whose predecessor gives no value (also optional ones, not counted).
+         */
+        LinkIssue: {
+            /** Inputkey */
+            inputKey: string;
+            /** Item */
+            item: string | null;
+            /** Detail */
+            detail: string;
+        };
+        /** LinkReference */
+        LinkReference: {
+            /** Systemid */
+            systemId: number;
+            /** Systemcode */
+            systemCode: string;
+            /** Systemname */
+            systemName: string;
+            /** Version */
+            version: string;
+            /** Inputkey */
+            inputKey: string;
+            /** Sourceinputkey */
+            sourceInputKey: string;
+            /** Mode */
+            mode: string;
         };
         /** LookupCode */
         LookupCode: {
@@ -1510,6 +1669,42 @@ export interface components {
             /** Userids */
             userIds: string[];
         };
+        /** PlanIn */
+        PlanIn: {
+            /** Systemid */
+            systemId: number;
+            /** Projectid */
+            projectId: number;
+            /** Revisionid */
+            revisionId?: number | null;
+        };
+        /** PlanOut */
+        PlanOut: {
+            /** Steps */
+            steps: components["schemas"]["PlanStep"][];
+            /** Unavailable */
+            unavailable: components["schemas"]["PlanUnavailable"][];
+        };
+        /** PlanStep */
+        PlanStep: {
+            /** Systemid */
+            systemId: number;
+            /** Systemname */
+            systemName: string;
+            /** Scope */
+            scope: string;
+            /** Revisionid */
+            revisionId: number | null;
+        };
+        /** PlanUnavailable */
+        PlanUnavailable: {
+            /** Systemid */
+            systemId: number;
+            /** Systemname */
+            systemName: string;
+            /** Reason */
+            reason: string;
+        };
         /** PluginParamOut */
         PluginParamOut: {
             /** Name */
@@ -1518,6 +1713,16 @@ export interface components {
             label: string;
             /** Required */
             required: boolean;
+        };
+        /** PredecessorsOut */
+        PredecessorsOut: {
+            /** Predecessors */
+            predecessors: components["schemas"]["SystemBriefOut"][];
+        };
+        /** PredecessorsPut */
+        PredecessorsPut: {
+            /** Systemids */
+            systemIds: number[];
         };
         /** ProjectAttrDefIn */
         ProjectAttrDefIn: {
@@ -1820,12 +2025,36 @@ export interface components {
             projectId: number;
             /** Revisionid */
             revisionId?: number | null;
+            /**
+             * Origin
+             * @default MANUAL
+             * @enum {string}
+             */
+            origin: "MANUAL" | "PREDECESSOR";
         };
         /** ResyncIn */
         ResyncIn: {
             /** Fields */
             fields: string[];
         };
+        /**
+         * ReuseDef
+         * @description Link/Prefill from an Input of a predecessor System (SYS_INPUT_VER.SRC_INPUT_ID).
+         */
+        ReuseDef: {
+            mode: components["schemas"]["ReuseMode"];
+            /** Systemcode */
+            systemCode: string;
+            /** Inputkey */
+            inputKey: string;
+            /** Systemname */
+            systemName?: string | null;
+        };
+        /**
+         * ReuseMode
+         * @enum {string}
+         */
+        ReuseMode: "LINK" | "PREFILL";
         /** RevisionCandidate */
         RevisionCandidate: {
             /** Name */
@@ -2011,6 +2240,17 @@ export interface components {
             supportStart?: string | null;
             /** Supportend */
             supportEnd?: string | null;
+        };
+        /** SystemBriefOut */
+        SystemBriefOut: {
+            /** Systemid */
+            systemId: number;
+            /** Systemcode */
+            systemCode: string;
+            /** Systemname */
+            systemName: string;
+            /** Scope */
+            scope: string;
         };
         /** SystemCandidate */
         SystemCandidate: {
@@ -3289,6 +3529,39 @@ export interface operations {
             };
         };
     };
+    create_plan_api_v1_registration_plans_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     options_api_v1_runtime_options_post: {
         parameters: {
             query?: never;
@@ -4428,6 +4701,140 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VersionDefinitionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_predecessors_api_v1_admin_systems__system_id__predecessors_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path: {
+                system_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PredecessorsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_predecessors_api_v1_admin_systems__system_id__predecessors_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path: {
+                system_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PredecessorsPut"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PredecessorsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_dependents_api_v1_admin_systems__system_id__dependents_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path: {
+                system_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DependentsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_graph_api_v1_admin_graph_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraphOut"];
                 };
             };
             /** @description Validation Error */

@@ -84,6 +84,7 @@ function toForm(state: EditorState): Form {
     registration: null,
     versionId: 0,
     predecessors: [],
+    linkIssues: [],
     sections: state.map((s) => ({
       sectionKey: s.sectionKey,
       name: s.name,

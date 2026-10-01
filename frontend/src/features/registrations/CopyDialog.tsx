@@ -17,6 +17,13 @@ type Props = {
 const where = (s: CopySource) =>
   s.revisionName ? `${s.projectDisplayName} / ${s.revisionName}` : s.projectDisplayName;
 
+// Cells the preview leaves out, by reason (api.md → copy-preview `skipped`).
+const SKIPPED: Record<string, string> = {
+  LINK: "선행에서 연결되어 불러오지 않는 칸",
+  PREFILL: "선행 값이 있어 불러오지 않는 칸",
+  NOT_IN_VERSION: "이 버전에 없는 Input",
+};
+
 // S5 [다른 등록에서 불러오기]: pick a source → preview → confirm overwrites → fill the form
 // (spec.md → 값 불러오기).
 export function CopyDialog({ regId, labels, onCancel, onApply }: Props) {
@@ -121,11 +128,20 @@ export function CopyDialog({ regId, labels, onCancel, onApply }: Props) {
                   {`목록에 없어 가져오지 않는 Item ${p.unmatchedItems.length}개: ${p.unmatchedItems.map((i) => i.name).join(", ")}`}
                 </Typography.Text>
               )}
-              {p.skipped.length > 0 && (
-                <Typography.Text type="secondary">
-                  {`이 버전에 없는 Input ${p.skipped.length}개: ${p.skipped.map((s) => s.inputKey).join(", ")}`}
-                </Typography.Text>
-              )}
+              {Object.entries(SKIPPED).map(([reason, text]) => {
+                const cells = p.skipped.filter((s) => s.reason === reason);
+                return (
+                  cells.length > 0 && (
+                    <Typography.Text key={reason} type="secondary">
+                      {`${text} ${cells.length}개: ${cells
+                        .map((s) =>
+                          reason === "NOT_IN_VERSION" ? s.inputKey : cell(s.inputKey, s.item),
+                        )
+                        .join(", ")}`}
+                    </Typography.Text>
+                  )
+                );
+              })}
             </Space>
           )}
         </Space>

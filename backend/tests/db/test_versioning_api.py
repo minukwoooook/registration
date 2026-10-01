@@ -76,7 +76,14 @@ def _normalized(sections):
     out = []
     for s in sections:
         inputs = [
-            {"description": None, "required": False, "attrs": [], "options": [], **i}
+            {
+                "description": None,
+                "required": False,
+                "attrs": [],
+                "options": [],
+                "reuse": None,
+                **i,
+            }
             for i in s["inputs"]
         ]
         out.append({**s, "inputs": inputs})

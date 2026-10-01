@@ -74,6 +74,27 @@ describe("CopyDialog", () => {
     expect(onApply).toHaveBeenCalledWith(PREVIEW);
   });
 
+  it("says which Link and Prefill cells keep the predecessor value", async () => {
+    show({
+      ...PREVIEW,
+      skipped: [
+        { inputKey: "jira_key", item: null, reason: "LINK" },
+        { inputKey: "spec", item: "CPU", reason: "PREFILL" },
+      ],
+    });
+    const dialog = await screen.findByRole("dialog", { name: "다른 등록에서 불러오기" });
+    await userEvent.click(
+      await within(dialog).findByRole("button", { name: "A칩 / EVT1 미리보기" }),
+    );
+    expect(
+      await within(dialog).findByText("선행에서 연결되어 불러오지 않는 칸 1개: Jira Project Key"),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText("선행 값이 있어 불러오지 않는 칸 1개: Spec · CPU"),
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByText(/이 버전에 없는 Input/)).not.toBeInTheDocument();
+  });
+
   it("applies without asking when nothing is overwritten", async () => {
     const preview = { ...PREVIEW, changes: [PREVIEW.changes[1]] };
     const { onApply } = show(preview);

@@ -105,13 +105,35 @@ export function setAttr<T extends InputDef>(input: T, key: string, values: strin
 }
 
 export function visibleAttrs(input: InputDef, defs: InputTypeAttrDef[]): InputTypeAttrDef[] {
+  // A Link Input takes its value from the predecessor, so it has no default (spec.md → 기본값).
+  const link = input.reuse?.mode === "LINK";
   return defs
     .filter((d) => d.inputType === input.type)
+    .filter((d) => !(link && d.attrKey.startsWith("default_")))
     .filter((d) => {
       const rule = SHOWN_WHEN[d.attrKey];
       return !rule || getAttr(input, rule[0])[0] === rule[1];
     })
     .sort((a, b) => a.sortOrder - b.sortOrder);
+}
+
+/** A link end: an Input's type, whether a Button takes many values, its Sub Category. */
+export type LinkEnd = { type: string; multi: boolean; subcatType: string | null };
+
+/** Whether `target` (in a Section of `targetSubcat`, null = common) may take `source`'s value
+ * (spec.md → 선행 Input 연결: Section 조합, 타입 호환). The server checks the same on save. */
+export function canLink(
+  source: LinkEnd,
+  target: { type: string; multi: boolean },
+  targetSubcat: string | null,
+): boolean {
+  if (source.type === "CHECKBOX" || target.type === "CHECKBOX") return false;
+  if (source.subcatType !== null && source.subcatType !== targetSubcat) return false;
+  if (source.type === target.type) return source.multi === target.multi;
+  return (
+    target.type === "TEXT" &&
+    (source.type === "DROPDOWN" || (source.type === "BUTTON" && !source.multi))
+  );
 }
 
 export function hasStaticOptions(input: InputDef): boolean {
@@ -140,6 +162,15 @@ export function toDefinition(state: EditorState, defs: InputTypeAttrDef[]): Defi
           required: i.required,
           attrs: i.attrs.filter((a) => kept(a.key) && a.values.length > 0),
           options: hasStaticOptions(i) ? i.options : [],
+          ...(i.reuse
+            ? {
+                reuse: {
+                  mode: i.reuse.mode,
+                  systemCode: i.reuse.systemCode,
+                  inputKey: i.reuse.inputKey,
+                },
+              }
+            : {}),
         };
       }),
     })),

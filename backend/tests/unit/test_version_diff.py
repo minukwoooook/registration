@@ -69,6 +69,19 @@ def test_required_attrs_and_options_changes():
     ]
 
 
+def test_reuse_changes_but_not_the_read_back_system_name():
+    link = {"mode": "LINK", "systemCode": "JIRA", "inputKey": "out"}
+    old = d(sec("common", inp("a", reuse=link), inp("b", reuse=link)))
+    new = d(
+        sec(
+            "common",
+            inp("a", reuse={**link, "mode": "PREFILL"}),
+            inp("b", reuse={**link, "systemName": "Jira"}),
+        )
+    )
+    assert kinds(old, new) == [("REUSE_CHANGED", "common", "a")]
+
+
 def test_attr_order_does_not_count_as_a_change():
     a = [{"key": "default_source", "values": ["STATIC"]}, {"key": "default_value", "values": ["1"]}]
     old = d(sec("common", inp("a", attrs=a)))

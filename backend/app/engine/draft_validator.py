@@ -13,8 +13,9 @@ from dataclasses import dataclass, field
 from app.actions.templates import template_keys
 from app.api.errors import ApiError
 from app.engine import query_executor
+from app.engine.link_rules import Port, compatible
 from app.engine.query_executor import QueryPurpose, QueryRejected
-from app.models.systems import Definition, InputDef, InputType, Scope
+from app.models.systems import Definition, InputDef, InputType, ReuseMode, Scope
 
 KEY_FORMAT = re.compile(r"^[a-z][a-z0-9_]{0,29}$")
 
@@ -40,6 +41,15 @@ _PARAM_SPEC = AttrSpec("TEXT", False, False)
 
 
 @dataclass(frozen=True)
+class SourceInput:
+    """An Input in the latest published version of a predecessor (a link source)."""
+
+    type: str
+    multi: bool
+    subcat_type: str | None  # None = common Section
+
+
+@dataclass(frozen=True)
 class DraftContext:
     scope: Scope
     subcat_need_revision: dict[str, bool]  # SUBCAT_TYPE.TYPE_CODE -> NEED_REVISION_YN
@@ -50,6 +60,8 @@ class DraftContext:
     fixed_inputs: dict[str, tuple[str, str]]  # published INPUT_KEY -> (type, SECTION_KEY)
     listed_subcats: frozenset[str] = frozenset()  # types with a list query: one Section each
     plugins: dict[str, dict[str, bool]] = field(default_factory=dict)  # key -> param -> required
+    predecessor_codes: frozenset[str] = frozenset()  # SYSTEM_CODE of the listed predecessors
+    sources: dict[tuple[str, str], SourceInput] = field(default_factory=dict)  # (code, key)
 
 
 Field = dict[str, str | None]
@@ -240,9 +252,39 @@ def structure_violations(defn: Definition, ctx: DraftContext) -> list[Field]:
                 out.append(_f(sk, inp.input_key, "SECTION_CHANGED"))
             attrs = _attrs(inp)
             has_default = _first(attrs, "default_source") in ("STATIC", "QUERY")
-            if inp.type == InputType.CHECKBOX and attrs.get("action_type") and has_default:
+            is_link = inp.reuse is not None and inp.reuse.mode == ReuseMode.LINK
+            if has_default and (
+                is_link or (inp.type == InputType.CHECKBOX and attrs.get("action_type"))
+            ):
                 out.append(_f(sk, inp.input_key, "DEFAULT_NOT_ALLOWED"))
+            reason = _link_violation(inp, s.subcat_type, ctx)
+            if reason:
+                detail = f"{inp.reuse.system_code}.{inp.reuse.input_key}"
+                out.append(_f(sk, inp.input_key, reason, detail))
     return out
+
+
+def _link_violation(inp: InputDef, subcat_type: str | None, ctx: DraftContext) -> str | None:
+    """Why the Input's link may not be made (spec.md → 선행 Input 연결), or None."""
+    r = inp.reuse
+    if r is None:
+        return None
+    if r.system_code not in ctx.predecessor_codes:
+        return "PRED_NOT_LISTED"
+    src = ctx.sources.get((r.system_code, r.input_key))
+    if src is None:
+        return "SOURCE_NOT_FOUND"
+    if InputType.CHECKBOX in (inp.type, src.type):
+        return "LINK_CHECKBOX"
+    if src.subcat_type is not None:
+        if subcat_type is None:
+            return "LINK_ITEM_TO_COMMON"
+        if src.subcat_type != subcat_type:
+            return "LINK_SUBCAT_MISMATCH"
+    multi = inp.type == InputType.BUTTON and _first(_attrs(inp), "multi_yn") == "Y"
+    if not compatible(Port(src.type, src.multi), Port(inp.type, multi)):
+        return "LINK_TYPE_MISMATCH"
+    return None
 
 
 # --- 422 -------------------------------------------------------------------------------------

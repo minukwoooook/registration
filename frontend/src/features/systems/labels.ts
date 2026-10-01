@@ -13,6 +13,7 @@ const CHANGE: Record<string, string> = {
   REQUIRED_CHANGED: "필수 여부 변경",
   ATTRS_CHANGED: "속성 변경",
   OPTIONS_CHANGED: "옵션 변경",
+  REUSE_CHANGED: "선행 연결 변경",
 };
 
 export function changeLabel(c: Change): string {
@@ -41,8 +42,14 @@ const VIOLATION: Record<string, string> = {
   TYPE_CHANGED: "발행된 Input의 타입은 바꿀 수 없음",
   SECTION_CHANGED: "발행된 Input의 Section은 바꿀 수 없음",
   SUBCAT_CHANGED: "발행된 Section의 Sub Category는 바꿀 수 없음",
-  DEFAULT_NOT_ALLOWED: "Action이 있는 Checkbox는 기본값을 둘 수 없음",
+  DEFAULT_NOT_ALLOWED: "Action이 있는 Checkbox와 Link Input은 기본값을 둘 수 없음",
   EMPTY_DEFINITION: "Input이 하나도 없음",
+  PRED_NOT_LISTED: "선행 목록에 없는 System을 가리킴",
+  SOURCE_NOT_FOUND: "선행의 최신 발행 버전에 없는 Input",
+  LINK_CHECKBOX: "Checkbox는 연결할 수 없음",
+  LINK_ITEM_TO_COMMON: "Item Section의 값은 공통 Section에 연결할 수 없음",
+  LINK_SUBCAT_MISMATCH: "Sub Category 타입이 다른 Section끼리는 연결할 수 없음",
+  LINK_TYPE_MISMATCH: "선행 Input과 타입이 맞지 않음",
 };
 
 export function violationLabel(f: ErrorField & { sectionKey?: string | null }): string {

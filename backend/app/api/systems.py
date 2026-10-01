@@ -9,6 +9,7 @@ from app.db import get_conn
 from app.models.systems import OwnersPut, SystemIn, SystemOut, SystemPatch
 from app.repositories import registrations, users
 from app.repositories import systems as repo
+from app.services import predecessors as predecessors_service
 from app.services import versioning as versioning_service
 
 router = APIRouter(prefix="/systems")
@@ -55,11 +56,11 @@ def update_system(
     s = system_or_404(conn, system_id)
     changes = body.model_dump(exclude_unset=True)
     if body.scope is not None and body.scope != s.scope:
-        # PR→P predecessors are checked from P6.
         if registrations.system_has_registrations(conn, system_id):
             raise ApiError(
                 409, "RULE_VIOLATION", "등록 건이 있는 System은 Scope를 바꿀 수 없습니다"
             )
+        predecessors_service.check_scope(conn, system_id, body.scope)
         versioning_service.check_scope_change(conn, system_id, body.scope)
     for field in ("system_name", "scope", "use"):
         if changes.get(field) is not None:
@@ -88,9 +89,9 @@ def put_owners(
 
 @router.delete("/{system_id}", status_code=204)
 def delete_system(system_id: int, conn: oracledb.Connection = Depends(get_conn)):
-    # Predecessor/Link references also block deletion from P6.
     system_or_404(conn, system_id)
     if registrations.system_has_registrations(conn, system_id):
         raise ApiError(409, "RULE_VIOLATION", "등록 건이 있는 System은 삭제할 수 없습니다")
+    predecessors_service.check_delete(conn, system_id)  # also drops its own predecessor list
     repo.delete(conn, system_id)
     return Response(status_code=204)

@@ -5,7 +5,13 @@ from dataclasses import replace
 import pytest
 
 from app.api.errors import ApiError
-from app.engine.draft_validator import AttrSpec, DraftContext, check_draft, rule_violations
+from app.engine.draft_validator import (
+    AttrSpec,
+    DraftContext,
+    SourceInput,
+    check_draft,
+    rule_violations,
+)
 from app.engine.query_executor import QueryPurpose
 from app.models.systems import Definition, Scope
 
@@ -526,3 +532,66 @@ def test_templates_follow_the_in_bind_rules():
             ("common", "ok", "BIND_NOT_ALLOWED", "in_spec_path"),
         ],
     )
+
+
+# --- 409: predecessor links (spec.md → 선행 Input 연결) ---------------------------------------
+
+LINK_CTX = replace(
+    CTX,
+    predecessor_codes=frozenset({"JIRA"}),
+    sources={
+        ("JIRA", "out_path"): SourceInput("TEXT", False, None),
+        ("JIRA", "pick"): SourceInput("DROPDOWN", False, None),
+        ("JIRA", "mods"): SourceInput("BUTTON", True, None),
+        ("JIRA", "ok"): SourceInput("CHECKBOX", False, None),
+        ("JIRA", "blk_path"): SourceInput("TEXT", False, "BLOCK"),
+    },
+)
+
+
+def linked(key="path", source="out_path", mode="LINK", system="JIRA", **kw):
+    reuse = {"mode": mode, "systemCode": system, "inputKey": source}
+    return {**text(key, **kw), "reuse": reuse}
+
+
+def test_links_to_listed_predecessors_pass():
+    check_draft(
+        d(
+            common(linked(), linked("p2", "pick", mode="PREFILL")),
+            block(linked("b1", "blk_path"), linked("b2", "out_path")),  # Item → Item, 공통 → Item
+        ),
+        LINK_CTX,
+    )
+
+
+@pytest.mark.parametrize(
+    ("inp", "where", "reason"),
+    [
+        (linked(system="TRACE"), "common", "PRED_NOT_LISTED"),
+        (linked(source="nope"), "common", "SOURCE_NOT_FOUND"),
+        (linked(source="ok"), "common", "LINK_CHECKBOX"),
+        (linked(source="mods"), "common", "LINK_TYPE_MISMATCH"),  # Text ← multi Button
+        (linked(source="blk_path"), "common", "LINK_ITEM_TO_COMMON"),
+        (linked(source="blk_path"), "label", "LINK_SUBCAT_MISMATCH"),
+    ],
+)
+def test_link_rules_are_structure_violations(inp, where, reason):
+    defn = d(common(inp)) if where == "common" else d(common(), block(inp, subcat="LABEL"))
+    detail = f"{inp['reuse']['systemCode']}.{inp['reuse']['inputKey']}"
+    status, fields = fails(defn, LINK_CTX)
+    assert (status, [f[2:] for f in fields]) == (409, [(reason, detail)])
+
+
+def test_a_checkbox_cannot_take_a_link():
+    cb = {"inputKey": "ok", "type": "CHECKBOX", "label": "ok"}
+    cb["reuse"] = {"mode": "PREFILL", "systemCode": "JIRA", "inputKey": "ok"}
+    assert reasons(d(common(cb)), LINK_CTX) == (409, {"LINK_CHECKBOX"})
+
+
+def test_a_link_input_has_no_default_but_a_prefill_may():
+    default = [
+        {"key": "default_source", "values": ["STATIC"]},
+        {"key": "default_value", "values": ["x"]},
+    ]
+    assert reasons(d(common(linked(attrs=default))), LINK_CTX) == (409, {"DEFAULT_NOT_ALLOWED"})
+    check_draft(d(common(linked(mode="PREFILL", attrs=default))), LINK_CTX)

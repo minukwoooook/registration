@@ -27,6 +27,10 @@ export type VersionDefinition = S["VersionDefinitionOut"];
 export type VersionSummary = S["VersionSummary"];
 export type Change = S["Change"];
 export type PublishResult = S["PublishOut"];
+export type PredecessorList = S["PredecessorsOut"];
+export type SystemBrief = S["SystemBriefOut"];
+export type Dependents = S["DependentsOut"];
+export type Graph = S["GraphOut"];
 
 export type ErpProject = S["ErpProjectOut"];
 export type RevisionCandidate = S["RevisionCandidate"];
@@ -45,6 +49,8 @@ export type FormSection = S["FormSection"];
 export type FormInput = S["FormInput"];
 export type FormValue = S["FormValue"];
 export type Missing = S["MissingOut"];
+export type FormPredecessor = S["FormPredecessor"];
+export type LinkIssue = S["LinkIssue"];
 export type RegistrationHeader = S["RegistrationHeader"];
 // Request bodies: fields with a server default (source = USER) may be left out.
 export type ValueChange = Omit<S["ValueChange"], "source"> & { source?: S["SaveSource"] };
@@ -61,6 +67,7 @@ export type StatusResult = S["StatusOut"];
 export type RegDeleteDryRun = S["RegDeleteOut"];
 export type HistoryPage = S["HistoryOut"];
 export type HistoryEntry = HistoryPage["entries"][number];
+export type RegistrationPlan = S["PlanOut"];
 export type CopySource = S["CopySource"];
 export type CopyPreview = S["CopyPreviewOut"];
 

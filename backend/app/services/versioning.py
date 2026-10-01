@@ -5,7 +5,7 @@ import oracledb
 from app.actions import registry as action_registry
 from app.api.errors import ApiError
 from app.engine import draft_validator
-from app.engine.draft_validator import AttrSpec, DraftContext
+from app.engine.draft_validator import AttrSpec, DraftContext, SourceInput
 from app.engine.query_executor import QueryPurpose
 from app.engine.version_diff import diff
 from app.models.systems import (
@@ -16,7 +16,14 @@ from app.models.systems import (
     SectionDef,
     VersionDefinitionOut,
 )
-from app.repositories import admin_queries, codes, lookups, subcat_types, systems
+from app.repositories import (
+    admin_queries,
+    codes,
+    lookups,
+    predecessors,
+    subcat_types,
+    systems,
+)
 from app.repositories import versioning as repo
 
 COMMON_ONLY = Definition(
@@ -44,6 +51,13 @@ def build_context(
         queries[qid] = (purpose, sql)
     fixed_sections, fixed_inputs = repo.fixed_logical(conn, system_id)
     types = subcat_types.list_all(conn)
+    preds = predecessors.predecessors(conn, system_id)
+    sources: dict[tuple[str, str], SourceInput] = {}
+    for p in preds:
+        for s in getattr(_latest_definition(conn, p.id), "sections", []):
+            for i in s.inputs:
+                multi = any(a.key == "multi_yn" and a.values[:1] == ["Y"] for a in i.attrs)
+                sources[(p.code, i.input_key)] = SourceInput(i.type, multi, s.subcat_type)
     return DraftContext(
         scope=scope,
         subcat_need_revision={t.type_code: t.need_revision for t in types},
@@ -56,6 +70,8 @@ def build_context(
         plugins={
             p.key: {x.name: x.required for x in p.params} for p in action_registry.all_plugins()
         },
+        predecessor_codes=frozenset(p.code for p in preds),
+        sources=sources,
     )
 
 

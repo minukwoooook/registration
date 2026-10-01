@@ -28,6 +28,7 @@ import type {
 } from "../../api/types";
 import { C } from "../../app/theme";
 import { useLeaveGuard } from "../../app/useLeaveGuard";
+import { PredecessorBadges } from "../../components/PredecessorBadges";
 import { StatusBadge } from "../../components/StatusBadge";
 import { StepIndicator } from "../../components/StepIndicator";
 import { CopyDialog } from "./CopyDialog";
@@ -115,9 +116,22 @@ export function RegistrationPage() {
       });
       return;
     }
+    const successors = plan.successors.map(
+      (s) =>
+        `${s.systemName} (${s.projectDisplayName}${s.revisionName ? ` / ${s.revisionName}` : ""})`,
+    );
     Modal.confirm({
       title: "이 등록을 삭제할까요?",
-      content: "값, Item, 변경 이력이 함께 지워지고 되돌릴 수 없습니다.",
+      content: (
+        <Space orientation="vertical" size={6}>
+          <span>값, Item, 변경 이력이 함께 지워지고 되돌릴 수 없습니다.</span>
+          {successors.length > 0 && (
+            <Typography.Text style={{ color: C.incText }}>
+              {`이 등록의 값을 Link로 받는 후행 ${successors.length}건은 연결이 끊깁니다: ${successors.join(", ")}`}
+            </Typography.Text>
+          )}
+        </Space>
+      ),
       okText: "삭제",
       okButtonProps: { danger: true },
       cancelText: "취소",
@@ -150,6 +164,7 @@ export function RegistrationPage() {
         </Link>
         <StatusBadge status={reg.status} missingCount={reg.missingCount} />
         <Tag variant="filled">v{reg.versionNo}</Tag>
+        <PredecessorBadges predecessors={form.data.predecessors ?? []} />
         <span style={{ flexGrow: 1 }} />
         <Tooltip title={dirty ? "저장하지 않은 변경을 먼저 저장하세요" : undefined}>
           <Button disabled={dirty || view !== "form"} onClick={() => setCopying(true)}>

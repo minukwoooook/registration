@@ -33,6 +33,20 @@ class OptionDef(CamelModel):
     label: str = Field(min_length=1, max_length=4000)
 
 
+class ReuseMode(StrEnum):
+    LINK = "LINK"
+    PREFILL = "PREFILL"
+
+
+class ReuseDef(CamelModel):
+    """Link/Prefill from an Input of a predecessor System (SYS_INPUT_VER.SRC_INPUT_ID)."""
+
+    mode: ReuseMode
+    system_code: str
+    input_key: str
+    system_name: str | None = None  # filled when read back; ignored on save
+
+
 class InputDef(CamelModel):
     input_key: str
     type: InputType
@@ -41,7 +55,7 @@ class InputDef(CamelModel):
     required: bool = False
     attrs: list[AttrDef] = []
     options: list[OptionDef] = []
-    # Link/Prefill from a predecessor arrives in P6.
+    reuse: ReuseDef | None = None
 
 
 class SectionDef(CamelModel):

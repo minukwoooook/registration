@@ -40,6 +40,7 @@ const FORM: Form = {
   registration: null,
   versionId: 12,
   predecessors: [],
+  linkIssues: [],
   sections: [
     {
       sectionKey: "common",
@@ -353,5 +354,28 @@ describe("InputForm runtime (P5)", () => {
       itemsAdded: [{ sectionKey: "items", name: "NPU" }],
       itemsRemoved: [],
     });
+  });
+
+  it("shows Link cells read-only with their predecessor cause, also per Item", async () => {
+    const reuse = { mode: "LINK" as const, systemCode: "Z", systemName: "Zeta", inputKey: "o" };
+    const form: Form = {
+      ...FORM,
+      sections: [
+        { ...FORM.sections[0], inputs: [{ ...text("path", "경로", true), reuse }] },
+        { ...FORM.sections[1], inputs: [{ ...text("spec", "Spec", true), reuse }] },
+      ],
+      values: [{ inputKey: "spec", item: "CPU", values: ["/cpu"], source: "LINK" }],
+      linkIssues: [
+        { inputKey: "path", item: null, detail: "PRED_EMPTY" },
+        { inputKey: "spec", item: "CPU", detail: "PRED_DEACTIVATED" },
+      ],
+    };
+    show(form);
+    expect(screen.getByLabelText(/경로/)).toHaveAttribute("readonly");
+    expect(screen.getByText("선행 값 없음 · 선행 System에서 입력하세요")).toBeInTheDocument();
+    // The CPU card counts its Link as missing although a copied value is kept.
+    expect(screen.getByText("입력 필요 1")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /CPU/, expanded: false }));
+    expect(screen.getByText("선행이 비활성 · 연결이 끊겼습니다")).toBeInTheDocument();
   });
 });

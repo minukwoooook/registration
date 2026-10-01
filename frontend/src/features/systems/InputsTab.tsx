@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card, Col, Form, Input, Modal, Row, Segmented, Select, Space, Spin, Tag } from "antd";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
@@ -8,8 +8,10 @@ import type {
   AdminQuery,
   Change,
   Definition,
+  Dependents,
   InputType,
   Lookups,
+  PredecessorList,
   PublishResult,
   SubcatType,
   SystemInfo,
@@ -21,7 +23,7 @@ import { DraftBar } from "./DraftBar";
 import { KeyHelp } from "./KeyHelp";
 import { keyFromName } from "./keyGen";
 import { PreviewPane } from "./PreviewPane";
-import { PropertyPanel } from "./PropertyPanel";
+import { PropertyPanel, type LinkSource } from "./PropertyPanel";
 import {
   QUERY_ATTR_PURPOSE,
   addInput,
@@ -56,12 +58,59 @@ type Props = {
 
 const draftKey = (id: number) => ["admin", "draft", id];
 
+/** The Inputs of each predecessor's latest published version: what an Input may link to. */
+function useLinkSources(systemId: number): LinkSource[] | undefined {
+  const preds = useQuery({
+    queryKey: ["admin", "predecessors", systemId],
+    queryFn: () => apiFetch<PredecessorList>(`/admin/systems/${systemId}/predecessors`),
+  });
+  const systems = useQuery({
+    queryKey: ["admin", "systems"],
+    queryFn: () => apiFetch<SystemInfo[]>("/admin/systems"),
+  });
+  const list = preds.data?.predecessors ?? [];
+  const versionOf = (id: number) => systems.data?.find((s) => s.id === id)?.latestVersionId;
+  const versions = useQueries({
+    queries: list.map((p) => ({
+      queryKey: ["admin", "version", versionOf(p.systemId)],
+      queryFn: () => apiFetch<VersionDefinition>(`/admin/versions/${versionOf(p.systemId)}`),
+      enabled: versionOf(p.systemId) != null,
+    })),
+  });
+  if (!preds.data || !systems.data) return undefined;
+  return list.map((p, n) => ({
+    systemCode: p.systemCode,
+    systemName: p.systemName,
+    inputs: (versions[n]?.data?.sections ?? []).flatMap((s) =>
+      s.inputs.map((i) => ({
+        inputKey: i.inputKey,
+        label: i.label,
+        type: i.type,
+        multi: getAttr(i, "multi_yn")[0] === "Y",
+        subcatType: s.subcatType ?? null,
+      })),
+    ),
+  }));
+}
+
 // S8 → 입력 정의: Draft editor, or the latest published version read-only (labels editable).
 export function InputsTab({ system, onPublished, onChanged }: Props) {
   const qc = useQueryClient();
   const [view, setView] = useState<"draft" | "published">("draft");
   const [editorDirty, setEditorDirty] = useState(false);
   const lookups = useLookups();
+  const linkSources = useLinkSources(system.id);
+  const dependents = useQuery({
+    queryKey: ["admin", "dependents", system.id],
+    queryFn: () => apiFetch<Dependents>(`/admin/systems/${system.id}/dependents`),
+  });
+  // Input Key → the successor Inputs that link to it (spec.md → 참조되는 Input 경고).
+  const referencedBy: Record<string, string[]> = {};
+  for (const r of dependents.data?.references ?? []) {
+    const label = `${r.systemName}.${r.inputKey} (${r.mode})`;
+    const list = (referencedBy[r.sourceInputKey] ??= []);
+    if (!list.includes(label)) list.push(label);
+  }
   const queries = useQuery({
     queryKey: ["admin", "queries"],
     queryFn: () => apiFetch<AdminQuery[]>("/admin/queries"),
@@ -141,6 +190,8 @@ export function InputsTab({ system, onPublished, onChanged }: Props) {
         published={published.data ?? null}
         lookups={lookups.data}
         querySqlById={querySqlById}
+        linkSources={linkSources}
+        referencedBy={referencedBy}
         onStartEdit={() => startEdit.mutate()}
         startingEdit={startEdit.isPending}
         onPublished={onPublished}
@@ -161,6 +212,8 @@ type EditorProps = {
   published: VersionDefinition | null;
   lookups: Lookups;
   querySqlById: Record<number, string>;
+  linkSources?: LinkSource[];
+  referencedBy: Record<string, string[]>;
   onStartEdit: () => void;
   startingEdit: boolean;
   onPublished: () => void;
@@ -352,8 +405,25 @@ function Editor(p: EditorProps) {
               onAddInput={setAddingInputTo}
               onMove={(uid, dir) => edit(moveInput(moveSection(state, uid, dir), uid, dir))}
               onRemove={(uid) => {
-                edit(removeInput(removeSection(state, uid), uid));
-                if (selected === uid) setSelected(null);
+                const remove = () => {
+                  edit(removeInput(removeSection(state, uid), uid));
+                  if (selected === uid) setSelected(null);
+                };
+                const gone = state
+                  .flatMap((s) =>
+                    s.uid === uid ? s.inputs : s.inputs.filter((i) => i.uid === uid),
+                  )
+                  .flatMap((i) => p.referencedBy[i.inputKey] ?? [])
+                  .map((label) => label.replace(/ \(\w+\)$/, ""));
+                if (gone.length === 0) return remove();
+                Modal.confirm({
+                  title: "후행이 연결한 Input입니다",
+                  content: `${gone.join(", ")}이(가) 이 Input을 연결 원본으로 씁니다. 지우면 그 연결이 끊깁니다.`,
+                  okText: "지우기",
+                  okButtonProps: { danger: true },
+                  cancelText: "취소",
+                  onOk: remove,
+                });
               }}
             />
           </Card>
@@ -372,6 +442,11 @@ function Editor(p: EditorProps) {
             <PropertyPanel
               section={selectedSection}
               input={selectedInput}
+              inputSubcat={
+                state.find((s) => s.inputs.some((i) => i.uid === selected))?.subcatType ?? null
+              }
+              linkSources={p.linkSources}
+              referencedBy={selectedInput ? p.referencedBy[selectedInput.inputKey] : undefined}
               attrDefs={defs}
               codes={p.lookups.codes}
               subcatTypes={p.lookups.subcatTypes}

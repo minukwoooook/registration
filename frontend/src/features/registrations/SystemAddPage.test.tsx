@@ -50,6 +50,7 @@ const NEW_FORM: Form = {
   registration: null,
   versionId: 12,
   predecessors: [],
+  linkIssues: [],
   sections: [
     {
       sectionKey: "common",
@@ -74,11 +75,21 @@ const NEW_FORM: Form = {
   missing: [],
 };
 
+// A plan with no predecessors: just the picked System (POST /registration-plans).
+const targetOnly = http.post(`${API}/registration-plans`, async ({ request }) => {
+  const b = (await request.json()) as { systemId: number; revisionId: number | null };
+  return HttpResponse.json({
+    steps: [{ systemId: b.systemId, systemName: "-", scope: "PR", revisionId: b.revisionId }],
+    unavailable: [],
+  });
+});
+
 function show(path: string) {
   server.use(
     http.get(`${API}/lookups`, () => HttpResponse.json(LOOKUPS)),
     http.get(`${API}/projects/1/hub`, () => HttpResponse.json(HUB)),
     http.get(`${API}/projects/1/system-candidates`, () => HttpResponse.json(CANDIDATES)),
+    targetOnly,
   );
   const router = createMemoryRouter(
     [
@@ -183,6 +194,7 @@ describe("SystemAddPage (S4)", () => {
       http.get(`${API}/projects/1/system-candidates`, () =>
         HttpResponse.json([...CANDIDATES, lib]),
       ),
+      targetOnly,
     );
     const router = createMemoryRouter(
       [{ path: "/projects/:pid/systems/new", element: <SystemAddPage /> }],
@@ -222,6 +234,7 @@ describe("SystemAddPage (S4)", () => {
         added = true;
         return HttpResponse.json(created, { status: 201 });
       }),
+      targetOnly,
     );
     const router = createMemoryRouter(
       [{ path: "/projects/:pid/systems/new", element: <SystemAddPage /> }],
@@ -325,5 +338,124 @@ describe("SystemAddPage (S4)", () => {
     const plan = screen.getByRole("region", { name: "등록 계획" });
     expect(within(plan).getByText(/A칩 \/ EVT1/)).toBeInTheDocument();
     expect(within(plan).getByRole("button", { name: "다음" })).toBeEnabled();
+  });
+});
+
+// Z (P) → A (PR) → Bus Config (PR), none registered (spec.md → 선행 System 순차 등록).
+describe("SystemAddPage (S4) · registration plan", () => {
+  const Z = { ...CANDIDATES[1], systemId: 11, code: "Z", name: "Zeta", registrationId: null };
+  const A = { ...CANDIDATES[0], systemId: 10, code: "A", name: "Alpha", mine: false };
+  const PLAN = {
+    steps: [
+      { systemId: 11, systemName: "Zeta", scope: "P", revisionId: null },
+      { systemId: 10, systemName: "Alpha", scope: "PR", revisionId: 5 },
+      { systemId: 3, systemName: "Bus Config", scope: "PR", revisionId: 5 },
+    ],
+    unavailable: [{ systemId: 12, systemName: "Yotta", reason: "NOT_PUBLISHED" }],
+  };
+  const CREATED = { status: "INCOMPLETE", missingCount: 1, invalidated: [], linkedUpdated: 0 };
+
+  function showPlan(path: string, posted: unknown[] = []) {
+    server.use(
+      http.get(`${API}/lookups`, () => HttpResponse.json(LOOKUPS)),
+      http.get(`${API}/projects/1/hub`, () => HttpResponse.json(HUB)),
+      http.get(`${API}/projects/1/system-candidates`, () =>
+        HttpResponse.json([CANDIDATES[0], Z, A]),
+      ),
+      http.post(`${API}/registration-plans`, () => HttpResponse.json(PLAN)),
+      http.get(`${API}/systems/:sid/new-form`, () => HttpResponse.json(NEW_FORM)),
+      http.post(`${API}/registrations`, async ({ request }) => {
+        posted.push(await request.json());
+        return HttpResponse.json(
+          { ...CREATED, id: 90 + posted.length, warnings: [] },
+          {
+            status: 201,
+          },
+        );
+      }),
+    );
+    const router = createMemoryRouter(
+      [
+        { path: "/projects/:pid/systems/new", element: <SystemAddPage /> },
+        { path: "/registrations/:regId", element: <p>입력 화면</p> },
+      ],
+      { initialEntries: [path] },
+    );
+    render(
+      <QueryClientProvider client={newQueryClient()}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    );
+    return router;
+  }
+
+  it("asks to register the missing predecessors too and lists the order", async () => {
+    const router = showPlan("/projects/1/systems/new?revision=5");
+    await userEvent.click(await screen.findByRole("radio", { name: "Bus Config 선택" }));
+    const plan = screen.getByRole("region", { name: "등록 계획" });
+    expect(await within(plan).findByRole("checkbox", { name: /Zeta/ })).toBeChecked();
+    expect(within(plan).getByRole("checkbox", { name: /Alpha/ })).toBeChecked();
+    expect(
+      within(plan).getByText("Yotta: 발행된 버전이 없어 함께 등록할 수 없습니다"),
+    ).toBeInTheDocument();
+    const order = within(plan).getByRole("list", { name: "진행 순서" });
+    expect(
+      within(order)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual(["1Zeta (선행)", "2Alpha (선행)", "3Bus Config"]);
+    await userEvent.click(within(plan).getByRole("checkbox", { name: /Zeta/ }));
+    expect(within(order).getAllByRole("listitem")).toHaveLength(2);
+    await userEvent.click(within(plan).getByRole("button", { name: "다음" }));
+    expect(router.state.location.search).toBe("?system=3&revision=5&plan=10%2C3&step=0");
+  });
+
+  it("walks the steps: save and next, later, then the last one opens S5", async () => {
+    const posted: unknown[] = [];
+    const router = showPlan(
+      "/projects/1/systems/new?system=3&revision=5&plan=11,10,3&step=0",
+      posted,
+    );
+    const steps = await screen.findByRole("list", { name: "함께 등록" });
+    expect(
+      within(steps)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual(["1Zeta (선행)", "2Alpha (선행)", "3Bus Config"]);
+    expect(screen.getByRole("heading", { name: "Zeta" })).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText(/A 값/), "z");
+    await userEvent.click(screen.getByRole("button", { name: "저장하고 다음" }));
+    await waitFor(() => expect(router.state.location.search).toContain("step=1"));
+    expect(posted[0]).toEqual({
+      systemId: 11,
+      projectId: 1,
+      revisionId: null,
+      origin: "PREDECESSOR",
+      changes: [{ inputKey: "a", item: null, values: ["z"] }],
+      itemsAdded: [],
+      itemsRemoved: [],
+    });
+
+    expect(await screen.findByRole("heading", { name: "Alpha" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "나중에 입력" }));
+    await waitFor(() => expect(router.state.location.search).toContain("step=2"));
+    expect(posted[1]).toEqual({ systemId: 10, projectId: 1, revisionId: 5, origin: "PREDECESSOR" });
+
+    expect(await screen.findByRole("heading", { name: "Bus Config" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "이 System 제외" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "저장하고 등록" }));
+    expect(await screen.findByText("입력 화면")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/registrations/93");
+  });
+
+  it("drops an excluded System from the plan without registering it", async () => {
+    const posted: unknown[] = [];
+    const router = showPlan(
+      "/projects/1/systems/new?system=3&revision=5&plan=11,10,3&step=0",
+      posted,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "이 System 제외" }));
+    expect(router.state.location.search).toBe("?system=3&revision=5&plan=10%2C3&step=0");
+    expect(posted).toEqual([]);
   });
 });

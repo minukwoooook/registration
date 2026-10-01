@@ -32,6 +32,8 @@ type Props = {
   copy?: CopyPreview;
   /** S8 PM 화면 미리보기: values can be tried but there is nothing to save. */
   preview?: boolean;
+  /** Buttons left of the save button (S4 plan steps: [이 System 제외] [나중에 입력]). */
+  extraActions?: React.ReactNode;
 };
 
 type Edit = { inputKey: string; item: string | null; values: string[]; source?: "COPY" };
@@ -64,6 +66,7 @@ export function InputForm({
   runtime,
   copy,
   preview = false,
+  extraActions,
 }: Props) {
   const saved = useMemo(
     () => new Map(form.values.map((v) => [keyOf(v.inputKey, v.item ?? null), v])),
@@ -90,6 +93,14 @@ export function InputForm({
   const errorOf = new Map(
     (errors ?? []).map((e) => [keyOf(e.inputKey ?? "", e.item ?? null), e.reason]),
   );
+  const linkIssueOf = new Map(
+    (form.linkIssues ?? []).map((l) => [keyOf(l.inputKey, l.item ?? null), l.detail]),
+  );
+  // Required and empty, or a required Link whose predecessor gives no value (kept copy or not).
+  const isMissing = (inp: FormInput, item: string | null) =>
+    inp.required &&
+    (valueOf(inp.inputKey, item).length === 0 ||
+      (inp.reuse?.mode === "LINK" && linkIssueOf.has(keyOf(inp.inputKey, item))));
   const valueOf = (inputKey: string, item: string | null) =>
     edits.get(keyOf(inputKey, item))?.values ?? saved.get(keyOf(inputKey, item))?.values ?? [];
   const setValue = (inputKey: string, item: string | null, values: string[]) =>
@@ -150,6 +161,7 @@ export function InputForm({
           values={values}
           source={edits.has(k) ? (edits.get(k)!.source ?? "USER") : saved.get(k)?.source}
           missing={inp.required && values.length === 0}
+          linkIssue={linkIssueOf.get(k)}
           onChange={(v) => setValue(inp.inputKey, item, v)}
           blockedBy={runtime ? blockedBy(inp, item) : []}
           loadOptions={
@@ -193,9 +205,7 @@ export function InputForm({
             section={s}
             items={itemsOf(s)}
             subcat={subcatTypes.find((t) => t.typeCode === s.subcatType)}
-            missingIn={(item) =>
-              s.inputs.filter((i) => i.required && valueOf(i.inputKey, item).length === 0).length
-            }
+            missingIn={(item) => s.inputs.filter((i) => isMissing(i, item)).length}
             summaryOf={(item) => s.inputs.flatMap((i) => valueOf(i.inputKey, item)).join(" · ")}
             field={field}
             notInList={
@@ -216,7 +226,8 @@ export function InputForm({
         ),
       )}
       {!preview && (
-        <div style={{ display: "flex", justifyContent: "flex-end" }}>
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+          {extraActions}
           <Button
             type="primary"
             disabled={!dirty && !saveUnchanged}

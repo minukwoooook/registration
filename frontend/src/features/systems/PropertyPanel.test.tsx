@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -7,7 +7,7 @@ import { API } from "../../test/render";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { http, HttpResponse } from "msw";
 import { server } from "../../mocks/server";
-import { PropertyPanel } from "./PropertyPanel";
+import { PropertyPanel, type LinkSource } from "./PropertyPanel";
 import { addInput, fromDefinition, type EInput, type ESection } from "./definitionModel";
 
 const d = (
@@ -284,5 +284,72 @@ describe("PropertyPanel", () => {
     expect(
       screen.getByText("{{in.<key>}}로 다른 Input의 값을 넣을 수 있습니다"),
     ).toBeInTheDocument();
+  });
+});
+
+describe("PropertyPanel · 선행 연결", () => {
+  const SOURCES: LinkSource[] = [
+    {
+      systemCode: "JIRA",
+      systemName: "Jira",
+      inputs: [
+        { inputKey: "out_path", label: "출력 경로", type: "TEXT", multi: false, subcatType: null },
+        { inputKey: "mods", label: "모듈", type: "BUTTON", multi: true, subcatType: null },
+        { inputKey: "blk", label: "Block 경로", type: "TEXT", multi: false, subcatType: "BLOCK" },
+      ],
+    },
+  ];
+
+  function show(start: EInput, onChange = vi.fn(), mode: "edit" | "display" = "edit") {
+    function Harness() {
+      const [input, setInput] = useState(start);
+      return (
+        <PropertyPanel
+          input={input}
+          inputSubcat={null}
+          linkSources={SOURCES}
+          attrDefs={DEFS}
+          codes={CODES}
+          subcatTypes={[]}
+          querySqlById={{}}
+          mode={mode}
+          onSectionChange={() => {}}
+          onInputChange={(i) => {
+            setInput(i);
+            onChange(i);
+          }}
+        />
+      );
+    }
+    render(<Harness />);
+    return onChange;
+  }
+
+  it("links a compatible predecessor Input, then switches it to Prefill", async () => {
+    const onChange = show(saved[0].inputs[0]);
+    await userEvent.click(screen.getByLabelText("연결 원본"));
+    expect(await screen.findByTitle("Jira · 출력 경로 (out_path)")).toBeInTheDocument();
+    expect(screen.queryByTitle(/모듈/)).not.toBeInTheDocument(); // multi Button → Text
+    expect(screen.queryByTitle(/Block 경로/)).not.toBeInTheDocument(); // Item → 공통
+    await userEvent.click(screen.getByTitle("Jira · 출력 경로 (out_path)"));
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        reuse: { mode: "LINK", systemCode: "JIRA", systemName: "Jira", inputKey: "out_path" },
+      }),
+    );
+    await userEvent.click(screen.getByText("Prefill"));
+    expect(onChange.mock.calls.at(-1)![0].reuse.mode).toBe("PREFILL");
+    await userEvent.click(screen.getByLabelText("연결 원본"));
+    await userEvent.click(await screen.findByTitle("연결 안 함"));
+    expect(onChange.mock.calls.at(-1)![0].reuse).toBeUndefined();
+  });
+
+  it("a Checkbox cannot be linked, and a published version is read-only", () => {
+    const s = addInput(saved, saved[0].uid, { inputKey: "ok", type: "CHECKBOX", label: "OK" });
+    show(s[0].inputs[1]);
+    expect(screen.queryByLabelText("연결 원본")).not.toBeInTheDocument();
+    cleanup();
+    show(saved[0].inputs[0], vi.fn(), "display");
+    expect(screen.getByLabelText("연결 원본")).toBeDisabled();
   });
 });

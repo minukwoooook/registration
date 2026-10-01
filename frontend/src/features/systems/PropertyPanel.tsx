@@ -1,25 +1,52 @@
 import { useQuery } from "@tanstack/react-query";
-import { Button, Empty, Form, Input, InputNumber, Select, Space, Switch, Typography } from "antd";
+import {
+  Button,
+  Empty,
+  Form,
+  Input,
+  InputNumber,
+  Segmented,
+  Select,
+  Space,
+  Switch,
+  Typography,
+} from "antd";
 import { apiFetch } from "../../api/client";
 import type { ActionPlugin, InputType, InputTypeAttrDef, SubcatType } from "../../api/types";
+import { C } from "../../app/theme";
 import { QueryEditor } from "../../components/QueryEditor";
 import {
   PARAM_PREFIX,
   QUERY_ATTR_PURPOSE,
+  canLink,
   getAttr,
   hasStaticOptions,
   setAttr,
   visibleAttrs,
   type EInput,
   type ESection,
+  type LinkEnd,
 } from "./definitionModel";
 import { KeyHelp } from "./KeyHelp";
 
 type CodeList = Record<string, { code: string; name: string }[]>;
 
+/** A predecessor System and the Inputs of its latest published version (link sources). */
+export type LinkSource = {
+  systemCode: string;
+  systemName: string;
+  inputs: (LinkEnd & { inputKey: string; label: string })[];
+};
+
 type Props = {
   section?: ESection;
   input?: EInput;
+  /** Sub Category of the selected Input's Section (null: common). */
+  inputSubcat?: string | null;
+  /** Given: the 선행 연결 field is shown (spec.md → 선행 Input 연결). */
+  linkSources?: LinkSource[];
+  /** Successor Inputs that link to the selected Input ("Perf.dvfs_spec (LINK)"). */
+  referencedBy?: string[];
   attrDefs: InputTypeAttrDef[];
   codes: CodeList;
   subcatTypes: SubcatType[];
@@ -102,6 +129,11 @@ function InputPanel(props: Props & { input: EInput }) {
   const edit = mode === "edit";
   return (
     <Form layout="vertical">
+      {props.referencedBy && props.referencedBy.length > 0 && (
+        <Typography.Paragraph style={{ color: C.incText, fontSize: 12 }}>
+          {`후행이 참조합니다: ${props.referencedBy.join(", ")}`}
+        </Typography.Paragraph>
+      )}
       <Form.Item
         label="Input Key"
         htmlFor="in-key"
@@ -159,7 +191,92 @@ function InputPanel(props: Props & { input: EInput }) {
         </Form.Item>
       ))}
       {hasStaticOptions(input) && <OptionsEditor {...props} disabled={!edit} />}
+      {props.linkSources && input.type !== "CHECKBOX" && (
+        <LinkField
+          input={input}
+          subcat={props.inputSubcat ?? null}
+          sources={props.linkSources}
+          disabled={!edit}
+          onInputChange={change}
+        />
+      )}
     </Form>
+  );
+}
+
+/** 선행 연결: a compatible Input of a predecessor, then Link or Prefill. A change needs a new
+ * version, so only the Draft edits it. */
+function LinkField({
+  input,
+  subcat,
+  sources,
+  disabled,
+  onInputChange: change,
+}: {
+  input: EInput;
+  subcat: string | null;
+  sources: LinkSource[];
+  disabled: boolean;
+  onInputChange: (next: EInput) => void;
+}) {
+  const multi = input.type === "BUTTON" && getAttr(input, "multi_yn")[0] === "Y";
+  const options = sources.flatMap((s) =>
+    s.inputs
+      .filter((i) => canLink(i, { type: input.type, multi }, subcat))
+      .map((i) => {
+        const label = `${s.systemName} · ${i.label} (${i.inputKey})`;
+        return { value: `${s.systemCode}.${i.inputKey}`, label, title: label, system: s };
+      }),
+  );
+  const current = input.reuse ? `${input.reuse.systemCode}.${input.reuse.inputKey}` : "";
+  const pick = (value: string) => {
+    const o = options.find((x) => x.value === value);
+    change({
+      ...input,
+      reuse: o
+        ? {
+            mode: input.reuse?.mode ?? "LINK",
+            systemCode: o.system.systemCode,
+            systemName: o.system.systemName,
+            inputKey: value.slice(o.system.systemCode.length + 1),
+          }
+        : undefined,
+    });
+  };
+  return (
+    <Form.Item
+      label="선행 연결"
+      htmlFor="link-source"
+      extra="Link = 읽기 전용, 선행 값을 항상 따라감 · Prefill = 비어 있을 때 복사 후 수정 가능"
+    >
+      <Space orientation="vertical" style={{ width: "100%" }}>
+        <Select
+          id="link-source"
+          aria-label="연결 원본"
+          disabled={disabled}
+          value={current}
+          onChange={pick}
+          notFoundContent="연결할 수 있는 선행 Input이 없습니다"
+          options={[
+            { value: "", label: "연결 안 함", title: "연결 안 함" },
+            ...options.map(({ value, label, title }) => ({ value, label, title })),
+          ]}
+        />
+        {input.reuse && (
+          <Segmented
+            disabled={disabled}
+            value={input.reuse.mode}
+            onChange={(mode: "LINK" | "PREFILL") =>
+              change({ ...input, reuse: { ...input.reuse!, mode } })
+            }
+            options={[
+              { value: "LINK", label: "Link" },
+              { value: "PREFILL", label: "Prefill" },
+            ]}
+          />
+        )}
+      </Space>
+    </Form.Item>
   );
 }
 

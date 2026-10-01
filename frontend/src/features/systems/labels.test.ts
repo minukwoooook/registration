@@ -34,6 +34,23 @@ describe("violationLabel", () => {
     expect(violationLabel({ reason: "EMPTY_DEFINITION" })).toBe("Input이 하나도 없음");
   });
 
+  it("explains predecessor link violations and the link change", () => {
+    expect(
+      violationLabel({
+        sectionKey: "common",
+        inputKey: "path",
+        reason: "LINK_TYPE_MISMATCH",
+        detail: "JIRA.mods",
+      }),
+    ).toBe("common › path: 선행 Input과 타입이 맞지 않음 (JIRA.mods)");
+    expect(violationLabel({ reason: "PRED_NOT_LISTED", detail: "JIRA.out" })).toBe(
+      "선행 목록에 없는 System을 가리킴 (JIRA.out)",
+    );
+    expect(changeLabel({ kind: "REUSE_CHANGED", sectionKey: "common", inputKey: "path" })).toBe(
+      "선행 연결 변경 · common › path",
+    );
+  });
+
   it("falls back to the raw reason", () => {
     expect(violationLabel({ inputKey: "a", reason: "NEW_RULE", detail: "x" })).toBe(
       "a: NEW_RULE (x)",
