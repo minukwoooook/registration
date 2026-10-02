@@ -7,6 +7,7 @@ from typing import Literal
 from pydantic import Field
 
 from app.models.base import CamelModel
+from app.models.recommendations import ReasonOut
 from app.models.systems import InputDef, SectionDef
 
 
@@ -311,6 +312,14 @@ class DeleteDryRun(CamelModel):
     registrations: list[DeletableRegistration]
 
 
+class CandidatePredecessor(CamelModel):
+    system_id: int
+    name: str
+    registration_id: int | None  # in this Project (PR: this Revision)
+    status: str | None
+    missing_count: int | None
+
+
 class SystemCandidate(CamelModel):
     system_id: int
     code: str
@@ -321,12 +330,19 @@ class SystemCandidate(CamelModel):
     registration_id: int | None
     status: str | None
     mine: bool  # the viewer is a System Owner
+    recommend: list[ReasonOut] = []
+    days_left: int | None = None
+    predecessors: list[CandidatePredecessor] = []
 
 
 class HubCell(CamelModel):
-    registration_id: int
-    status: str
-    missing_count: int
+    """A Registration, or (registration_id None) a recommended cell."""
+
+    registration_id: int | None
+    status: str | None = None
+    missing_count: int | None = None
+    recommend: list[ReasonOut] | None = None
+    days_left: int | None = None  # a due alarm of a recommended or INCOMPLETE cell
 
 
 class HubCommonSystem(HubCell):
@@ -337,4 +353,6 @@ class HubCommonSystem(HubCell):
 class HubMatrixRow(CamelModel):
     system_id: int
     name: str
+    predecessors: list[str] = []
+    default_system: bool = False
     cells: dict[str, HubCell]  # revision id -> cell

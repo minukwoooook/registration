@@ -3,7 +3,8 @@ import { Button, Form, Input, Modal, Radio, Space, Table, Tag, Typography } from
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { apiFetch } from "../../api/client";
-import type { Scope, SystemInfo } from "../../api/types";
+import { useLookups } from "../../api/lookups";
+import type { Scope, SystemDefaultPtypes, SystemInfo } from "../../api/types";
 import { AdminToolbar } from "../../app/AdminLayout";
 import { C } from "../../app/theme";
 
@@ -18,13 +19,20 @@ const pill = (style: React.CSSProperties) => ({
   ...style,
 });
 
-// S7 System 목록 (/admin/systems), canvas "S7 System 목록". Registration counts, default
-// Product Types and Health Check columns arrive with their stages (P7, P8, P9).
+// S7 System 목록 (/admin/systems), canvas "S7 System 목록". Registration counts and Health
+// Check columns arrive with their stages (P8, P9).
 export function SystemListPage() {
   const systems = useQuery({
     queryKey: ["admin", "systems"],
     queryFn: () => apiFetch<SystemInfo[]>("/admin/systems"),
   });
+  const defaults = useQuery({
+    queryKey: ["admin", "default-ptypes"],
+    queryFn: () => apiFetch<SystemDefaultPtypes[]>("/admin/default-ptypes"),
+  });
+  const lookups = useLookups();
+  const ptypeName = (code: string) =>
+    lookups.data?.productTypes.find((p) => p.code === code)?.name ?? code;
   const [adding, setAdding] = useState(false);
   const [q, setQ] = useState("");
   const shown = (systems.data ?? []).filter((s) =>
@@ -68,6 +76,13 @@ export function SystemListPage() {
             render: (_, s) => <Tag variant="filled">{s.scope}</Tag>,
           },
           { title: "담당", render: (_, s) => s.owners.map((o) => o.name).join(", ") || "─" },
+          {
+            title: "기본 적용",
+            render: (_, s) =>
+              (defaults.data?.find((d) => d.systemId === s.id)?.productTypes ?? [])
+                .map(ptypeName)
+                .join(", ") || "─",
+          },
           {
             title: "버전",
             render: (_, s) => (

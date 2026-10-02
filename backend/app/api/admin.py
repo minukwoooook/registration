@@ -5,8 +5,10 @@ from fastapi import APIRouter, Depends
 from app.api import (
     action_plugins,
     admin_queries,
+    alarms,
     aliases,
     codes,
+    defaults,
     predecessors,
     project_attr_defs,
     subcat_types,
@@ -25,6 +27,8 @@ for sub in (
     systems,
     versioning,
     predecessors,
+    defaults,
+    alarms,
     aliases,
 ):
     router.include_router(sub.router)

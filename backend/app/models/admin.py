@@ -172,7 +172,14 @@ class InputTypeAttrDefOut(CamelModel):
     sort_order: int
 
 
+class LookupSystem(CamelModel):
+    system_id: int
+    name: str
+    scope: str
+
+
 class LookupsOut(CamelModel):
+    systems: list[LookupSystem] = []  # published (S1 System filter)
     product_types: list[LookupCode]
     codes: dict[str, list[LookupCode]]
     subcat_types: list[SubcatTypeOut]

@@ -2,9 +2,10 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { Route, Routes, useLocation } from "react-router";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { SystemInfo } from "../../api/types";
 import { server } from "../../mocks/server";
+import { LOOKUPS } from "../../test/projectFixtures";
 import { API, renderAt } from "../../test/render";
 import { SystemListPage } from "./SystemListPage";
 
@@ -37,6 +38,13 @@ const tree = (
 );
 
 describe("SystemListPage (S7)", () => {
+  beforeEach(() => {
+    server.use(
+      http.get(`${API}/lookups`, () => HttpResponse.json(LOOKUPS)),
+      http.get(`${API}/admin/default-ptypes`, () => HttpResponse.json([])),
+    );
+  });
+
   it("lists systems with scope, owners and version state", async () => {
     server.use(
       http.get(`${API}/admin/systems`, () =>
@@ -70,6 +78,19 @@ describe("SystemListPage (S7)", () => {
     await userEvent.type(screen.getByLabelText("System 이름 검색"), "jir");
     expect(screen.queryByText("Bus Config")).not.toBeInTheDocument();
     expect(screen.getByText("Jira")).toBeInTheDocument();
+  });
+
+  it("shows the Product Types each System is a Default System of", async () => {
+    server.use(
+      http.get(`${API}/admin/systems`, () => HttpResponse.json([sys({})])),
+      http.get(`${API}/lookups`, () => HttpResponse.json(LOOKUPS)),
+      http.get(`${API}/admin/default-ptypes`, () =>
+        HttpResponse.json([{ systemId: 1, productTypes: ["SENSOR", "SOC"] }]),
+      ),
+    );
+    renderAt(tree, "/admin/systems");
+    const bus = (await screen.findByText("Bus Config")).closest("tr")!;
+    expect(await within(bus).findByText("Sensor, SoC")).toBeInTheDocument();
   });
 
   it("opens a system from its name", async () => {

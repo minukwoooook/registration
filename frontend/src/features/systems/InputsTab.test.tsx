@@ -10,6 +10,7 @@ import { API, newQueryClient } from "../../test/render";
 import { InputsTab } from "./InputsTab";
 
 const LOOKUPS: Lookups = {
+  systems: [],
   productTypes: [],
   codes: {
     INPUT_TYPE: [

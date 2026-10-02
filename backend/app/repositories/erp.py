@@ -45,6 +45,33 @@ def get(conn: oracledb.Connection, code: str) -> ErpProjectOut | None:
     return _out(row) if row else None
 
 
+def milestone_codes(conn: oracledb.Connection, product_type: str) -> list[str]:
+    """Milestone codes the ERP Projects of a Product Type use (each type has its own scheme)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT DISTINCT m.MS_CODE FROM V_ERP_MILESTONE m"
+            " JOIN V_ERP_PROJECT e ON e.PROJECT_CODE = m.PROJECT_CODE"
+            " WHERE e.PRODUCT_TYPE = :t ORDER BY 1",
+            t=product_type,
+        )
+        return [r[0] for r in cur.fetchall()]
+
+
+def milestones_of_projects(
+    conn: oracledb.Connection, project_id: int | None = None
+) -> list[tuple[int, str, str, date]]:
+    """(our Project id, ERP revision name as stored, milestone code, date) with a date, of one
+    of our Projects or all of them."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT p.PROJECT_ID, m.REVISION, m.MS_CODE, m.MS_DATE FROM V_ERP_MILESTONE m"
+            " JOIN PROJECT p ON p.PROJECT_CODE = m.PROJECT_CODE WHERE m.MS_DATE IS NOT NULL"
+            " AND (:p IS NULL OR p.PROJECT_ID = :p)",
+            p=project_id,
+        )
+        return [(r[0], r[1], r[2], r[3].date()) for r in cur.fetchall()]
+
+
 def milestones(conn: oracledb.Connection, code: str) -> list[tuple[str, str, date | None]]:
     """(ERP revision name as stored, milestone code, date), by date."""
     with conn.cursor() as cur:

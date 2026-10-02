@@ -60,6 +60,15 @@ def test_returns_reference_data_to_a_pm(api, admin_conn):
     }
 
 
+def test_systems_are_the_published_ones(api):
+    from tests.db.helpers import create_system, publish_system, section, text_input
+
+    s = publish_system(api, "JIRA", "P", section("common", text_input("x")))
+    create_system(api, "DRAFTONLY", "PR")
+    systems = api.get("/api/v1/lookups", headers=PM).json()["systems"]
+    assert systems == [{"systemId": s["id"], "name": "JIRA name", "scope": "P"}]
+
+
 def test_teams_come_from_hr_once_each(api):
     teams = api.get("/api/v1/lookups", headers=PM).json()["teams"]
     assert teams == [

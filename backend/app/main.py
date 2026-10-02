@@ -6,8 +6,10 @@ from app.api import (
     admin,
     dev,
     erp,
+    jobs,
     lookups,
     me,
+    overview,
     projects,
     registration_plans,
     registrations,
@@ -28,6 +30,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     install_error_handlers(app)
     if settings.dev_clock_enabled:  # local only (D7)
         app.include_router(dev.router)
+    app.include_router(jobs.router)
     action_registry.clear()
     if settings.dev_plugins_enabled:  # local only
         action_registry.register(DEV_PREFIX)
@@ -35,6 +38,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         me.router,
         lookups.router,
         users.router,
+        overview.router,
         erp.router,
         projects.router,
         revisions.router,

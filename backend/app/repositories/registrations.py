@@ -376,6 +376,28 @@ def summaries(conn: oracledb.Connection, where: str, **binds) -> list[tuple]:
 
 
 @dataclass
+class Brief:
+    id: int
+    system_id: int
+    project_id: int
+    revision_id: int | None
+    status: str
+    missing_count: int
+    created_by: str | None
+
+
+def briefs(conn: oracledb.Connection, project_id: int | None = None) -> list[Brief]:
+    """Registrations (of one Project, or all), briefly: recommendations, alarms, overview."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT REG_ID, SYSTEM_ID, PROJECT_ID, REVISION_ID, STATUS, MISSING_CNT, CREATED_BY"
+            " FROM REGISTRATION WHERE :p IS NULL OR PROJECT_ID = :p ORDER BY REG_ID",
+            p=project_id,
+        )
+        return [Brief(*r) for r in cur.fetchall()]
+
+
+@dataclass
 class SourceRow:
     reg_id: int
     project_id: int

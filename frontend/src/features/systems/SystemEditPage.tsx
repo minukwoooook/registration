@@ -5,6 +5,7 @@ import { apiFetch } from "../../api/client";
 import type { SystemInfo } from "../../api/types";
 import { C } from "../../app/theme";
 import { BasicTab } from "./BasicTab";
+import { DefaultsTab } from "./DefaultsTab";
 import { DepsTab } from "./DepsTab";
 import { InputsTab } from "./InputsTab";
 import { VersionsTab } from "./VersionsTab";
@@ -61,7 +62,7 @@ export function SystemEditPage() {
       ),
     },
     { key: "deps", label: "선후행 · 연결", children: <DepsTab system={s} /> },
-    { key: "defaults", label: "기본 적용 · 알람", children: later("P7") },
+    { key: "defaults", label: "기본 적용 · 알람", children: <DefaultsTab system={s} /> },
     { key: "health", label: "상태 체크", children: later("P8") },
     { key: "versions", label: "버전 · 일괄 적용", children: <VersionsTab systemId={sid} /> },
     { key: "pivot", label: "PIVOT SQL", children: later("P9") },

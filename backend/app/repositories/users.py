@@ -41,6 +41,20 @@ def names(conn: oracledb.Connection, user_ids: list[str]) -> dict[str, str]:
         return dict(cur.fetchall())
 
 
+def contacts(conn: oracledb.Connection, user_ids: list[str]) -> dict[str, tuple[str | None, str]]:
+    """User ID -> (email, team code) for the IDs found in V_HR_USER."""
+    if not user_ids:
+        return {}
+    with conn.cursor() as cur:
+        binds = {f"u{i}": u for i, u in enumerate(user_ids)}
+        cur.execute(
+            "SELECT USER_ID, EMAIL, TEAM_CODE FROM V_HR_USER"
+            f" WHERE USER_ID IN ({', '.join(':' + k for k in binds)})",
+            binds,
+        )
+        return {r[0]: (r[1], r[2]) for r in cur.fetchall()}
+
+
 def missing(conn: oracledb.Connection, user_ids: list[str]) -> list[str]:
     """The given IDs that are not in V_HR_USER, in the given order."""
     if not user_ids:

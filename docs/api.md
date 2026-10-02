@@ -48,14 +48,14 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 |---|---|
 | `GET /me` | 사용자 ID, 이름, 팀, ADMIN 여부(`isAdmin`) |
 | `GET /users?q=` | 사용자 검색(ID·이름, 최대 20명). System 담당자 선택 등에 쓴다. |
-| `GET /lookups` | Product Type, 코드, Sub Category 타입, 팀(`V_HR_USER`의 팀 목록) 등 기준 데이터 |
+| `GET /lookups` | Product Type, 코드, Sub Category 타입, 팀(`V_HR_USER`의 팀 목록), 발행된 System(`systems: [ { systemId, name, scope } ]`, S1 System 필터) 등 기준 데이터 |
 
 ### 화면 단위 조회
 | 메서드 · 경로 | 화면 |
 |---|---|
 | `GET /overview?view=project\|system&team=mine\|all&status=ongoing\|all&system=&q=` | S1 등록 현황 |
 | `GET /projects/{id}/hub` | S3 허브 |
-| `GET /projects/{id}/system-candidates?revisionId=` | S4 System 선택: 발행된 System(사용 중이거나 이미 등록됨)마다 Code, 이름, 설명, Scope, 담당자 이름, 이 Project(PR은 그 Revision)의 등록 ID·상태, 내가 담당 여부 |
+| `GET /projects/{id}/system-candidates?revisionId=` | S4 System 선택: 발행된 System(사용 중이거나 이미 등록됨)마다 Code, 이름, 설명, Scope, 담당자 이름, 이 Project(PR은 그 Revision)의 등록 ID·상태, 내가 담당 여부, 추천 사유(`recommend`, 허브와 같은 객체 목록)와 `daysLeft`, 선행(`predecessors: [ { systemId, name, registrationId, status, missingCount } ]`, 이 Project·Revision 기준). `revisionId`가 없으면 PR System의 추천은 모든 Revision의 사유를 합치고 `daysLeft`는 가장 작은 값이다. |
 | `POST /registration-plans` | S4 등록 계획(누락된 선행 System을 순서대로, 아래 예시) |
 | `GET /registrations/{id}/form` | S5 입력 |
 | `GET /systems/{id}/new-form?projectId=&revisionId=` | S4 입력 단계(Registration 생성 전 폼과 기본값 미리보기) |
@@ -124,10 +124,12 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 | `GET /admin/systems/{id}/predecessors` · `PUT` | 선행 목록 조회, 지정(`{ systemIds }`, 목록 전체를 바꾼다). 409 사유: `SELF`, `CYCLE`(순환), `SCOPE_MISMATCH`(PR 선행 → P 후행), `LINK_IN_USE`(최신 발행 버전이나 Draft에 그 선행을 가리키는 연결이 남음, `detail`은 Input Key) |
 | `GET /admin/systems/{id}/dependents` | 이 System의 Input을 연결 원본으로 쓰는 후행(최신 발행 버전과 Draft 기준, 아래 예시) |
 | `GET /admin/graph` | 전체 의존 그래프(아래 예시) |
-| `PUT /admin/systems/{id}/default-ptypes` | 기본 적용 Product Type |
-| `GET /admin/product-types/{code}/defaults` · `PUT` | Product Type별 기본 구성 |
-| `POST /admin/product-types/{code}/apply-existing/preview` · `POST /admin/product-types/{code}/apply-existing` | 기존 진행 중 Project에 적용 |
-| `GET/POST/PATCH/DELETE /admin/systems/{id}/alarm-rules[/{ruleId}]` | 알람 규칙 |
+| `GET /admin/systems/{id}/default-ptypes` · `PUT` | 기본 적용 Product Type(`{ productTypes }`). 응답에 Product Type마다 기본 구성에 없는 선행 System(`missingPredecessors`)을 담는다. |
+| `GET /admin/default-ptypes` | 모든 System의 기본 적용 Product Type(`[ { systemId, productTypes } ]`). S7 목록 열에 쓴다. |
+| `GET /admin/product-types/{code}/defaults` · `PUT` | Product Type별 기본 구성(`{ systemIds }`). 조회 응답은 System마다 Scope, 담당자, 선행(기본 구성에 있는지 포함), 기본값 없는 필수 Input 수(최신 발행 버전 기준) |
+| `POST /admin/product-types/{code}/apply-existing/preview` · `POST /admin/product-types/{code}/apply-existing` | 기존 진행 중 Project에 적용. 요청 `{ systemIds? }`(없으면 기본 구성 전체). 미리보기 응답 `{ items: [ { projectId, projectDisplayName, revisionId, revisionName, systemId, systemName } ] }`는 지금 만들어질 등록 건이고, 적용은 그 건을 모두 만든다(ORIGIN `DEFAULT_SYS`, 응답 `{ created }`). 미발행·사용 중지 System은 빠진다. |
+| `GET /admin/product-types/{code}/milestones` | 그 Product Type 전사 Project들의 Milestone 코드 목록(알람 규칙의 Milestone 선택) |
+| `GET/POST/PATCH/DELETE /admin/systems/{id}/alarm-rules[/{ruleId}]` | 알람 규칙 `{ productType, milestone, days: [30, 14, 7] }`. 같은 (System, Product Type, Milestone)이 있으면 409. 조회 응답에 규칙마다 다음 발송 예정(`nextSend: { date, daysBefore, label }` 또는 `null`)을 담는다. |
 | `GET/POST/PATCH/DELETE /admin/queries[/{qid}]` | ADMIN Query 관리. 버전과 무관하게 공유되며, 수정은 참조하는 모든 버전에 즉시 반영된다. 조회 응답에 참조하는 System·버전 목록을 담는다. 참조 중이면 삭제는 409 |
 | `POST /admin/queries/test` | 쿼리 테스트(규약 검증 후 실행). 요청 `{ purpose, sqlText, sampleProjectId?, sampleRevisionId? }`. 샘플 Project·Revision의 값으로 `:project_code`·`:revision`을, 요청자로 `:user_id`를 바인딩한다. 선택 항목 `binds: { "item_name": …, "in_<key>": … }`로 `:item_name`·`:in_*` 값을 줄 수 있고(S8 미리보기의 입력값, P5), 나머지는 NULL이다. `binds`에는 이 두 종류만 받는다(그 밖은 400). 응답 `{ columns, rows, truncated }` |
 | `GET /admin/systems/{id}/pivot-sql?version=&section=&activeOnly=` | PIVOT SQL |
@@ -137,6 +139,8 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 
 ### 내부
 `POST /internal/jobs/{recompute-status|milestone-alarm|health-check|purge-history}`
+
+`Authorization: Bearer <INTERNAL_API_TOKEN>`이 없거나 틀리면 401 `UNAUTHENTICATED`다. `milestone-alarm`(P7)의 응답은 `{ "sent": 3 }`(이번에 넣은 메일 수)이다. 나머지 작업은 해당 단계에서 추가한다.
 
 `POST /internal/dev/clock` `{ "date": "YYYY-MM-DD" | null }`: 테스트용으로 "오늘"을 고정하거나 푼다(D7). 로컬 설정(`DEV_CLOCK_ENABLED=true`)에서만 라우트를 등록하고, 운영에는 없다.
 
@@ -154,7 +158,20 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
       "counts": { "registered": 9, "inProgress": 6, "incomplete": 2, "dueSoon": 1, "recommended": 2 } } ],
   "systemColumn": null }
 ```
-`system=` 필터가 있으면 각 행에 `systemColumn: { "cells": [ { "revisionName": "EVT0", "status": "IN_PROGRESS", "registrationId": 30 } ] }`가 붙는다. `displayName`은 조회자 팀의 Alias, 없으면 공통명이다. `DUE_SOON`은 알람이 도래한 미등록 건, `INCOMPLETE`는 입력 필요 건이며 알람이 도래했으면 `daysLeft`가 붙는다.
+`system=` 필터가 있으면 행을 그 System이 등록되었거나 추천된 Project로 좁히고, 각 행에 `systemColumn: { "cells": [ { "revisionId": 4, "revisionName": "EVT0", "status": "IN_PROGRESS", "registrationId": 30 }, { "revisionId": 6, "revisionName": "EVT2", "status": null, "registrationId": null, "recommend": [ … ], "daysLeft": null } ] }`가 붙는다(P System이면 칸 하나, `revisionId`·`revisionName`은 `null`). `displayName`은 조회자 팀의 Alias, 없으면 공통명이다. `DUE_SOON`은 알람이 도래한 미등록 건(P System이면 `revisionId`는 `null`), `INCOMPLETE`는 입력 필요 건이며 알람이 도래했으면 `daysLeft`가 붙는다. 알림 줄(`alerts`)은 `team`과 상관없이 조회자 팀이 Related Team인 진행 중 Project만 대상이다. `counts.registered`는 Registration 수(모든 상태), `inProgress`·`incomplete`는 그 상태의 수, `recommended`·`dueSoon`은 spec.md "등록 현황 페이지"의 정의를 따른다.
+
+`view=system`이면 `rows` 대신 `systemRows`를 돌려준다. 행은 보이는 Project(같은 `team`·`status`·`q` 필터)에 등록되었거나 추천된 System이다.
+```json
+{ "alerts": [ … ],
+  "systemRows": [
+    { "systemId": 7, "name": "Perf", "scope": "PR", "ownerNames": ["이준서"],
+      "counts": { "inProgress": 3, "incomplete": 1, "done": 0, "deactivated": 0, "dueSoon": 1, "recommended": 1 },
+      "chips": [ { "projectId": 1, "displayName": "A칩", "revisionId": 4, "revisionName": "EVT0",
+                   "registrationId": 33, "status": "IN_PROGRESS" },
+                 { "projectId": 1, "displayName": "A칩", "revisionId": 5, "revisionName": "EVT1",
+                   "registrationId": null, "status": null, "daysLeft": 14,
+                   "recommend": [ { "kind": "ALARM_DUE", "milestone": "ML2", "daysLeft": 14 } ] } ] } ] }
+```
 
 ### `GET /projects/{id}/hub`
 ```json
@@ -165,14 +182,23 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
   "revisions": [ { "id": 5, "name": "EVT1", "mto": "2026-07-22",
                    "milestones": [ { "code": "ML2", "date": "2026-05-15" } ] } ],
   "commonSystems": [ { "systemId": 1, "name": "JIRA", "registrationId": 20, "status": "IN_PROGRESS" },
-                     { "systemId": 9, "name": "LibMgr", "registrationId": null, "recommend": ["DEFAULT_SYSTEM"] } ],
+                     { "systemId": 9, "name": "LibMgr", "registrationId": null, "recommend": [ { "kind": "DEFAULT_SYSTEM" } ] } ],
   "revisionMatrix": [
-    { "systemId": 3, "name": "DVFS", "predecessors": ["JIRA"],
+    { "systemId": 3, "name": "DVFS", "predecessors": ["JIRA"], "defaultSystem": false,
       "cells": { "4": { "registrationId": 30, "status": "IN_PROGRESS" },
                  "5": { "registrationId": 31, "status": "INCOMPLETE", "missingCount": 1 } } },
-    { "systemId": 7, "name": "Perf", "cells": { "5": { "registrationId": null, "recommend": ["ALARM_DUE"], "daysLeft": 14 } } } ],
-  "recommendedOnly": [ { "systemId": 11, "name": "PowerSim", "recommend": ["SUCCESSOR_OF_REGISTERED"] } ] }
+    { "systemId": 7, "name": "Perf", "predecessors": ["DVFS"], "defaultSystem": false,
+      "cells": { "4": { "registrationId": 33, "status": "IN_PROGRESS" },
+                 "5": { "registrationId": null, "daysLeft": 14,
+                        "recommend": [ { "kind": "ALARM_DUE", "milestone": "ML2", "daysLeft": 14 } ] } } } ],
+  "recommendedOnly": [
+    { "systemId": 11, "name": "PowerSim", "predecessors": ["DVFS"], "defaultSystem": false,
+      "cells": { "4": { "registrationId": null, "recommend": [ { "kind": "SUCCESSOR_OF_REGISTERED", "predecessors": ["DVFS"] } ] },
+                 "5": { "registrationId": null, "recommend": [ { "kind": "SUCCESSOR_OF_REGISTERED", "predecessors": ["DVFS"] } ] } } } ] }
 ```
+`project.closeSuggested`는 진행 중인 Project의 가장 늦은 MTO가 지났을 때 true다("종료 제안" 배지, Revision이 없거나 MTO가 빈 Revision이 있으면 false).
+추천 사유(`recommend`)는 객체 목록이다. `kind`는 `DEFAULT_SYSTEM`(Product Type의 기본 System), `ALARM_DUE`(`milestone` 코드와 `daysLeft`, 음수면 기한 지남), `SUCCESSOR_OF_REGISTERED`(`predecessors`는 근거가 된 등록된 선행 이름)다. 칸의 `daysLeft`는 알람이 도래한 미등록 칸과 INCOMPLETE 칸에 붙는다(여러 규칙이면 가장 작은 값).
+`revisionMatrix`의 행은 이 Project의 어느 Revision에 등록된 PR System이고, 다른 Revision의 추천 칸도 함께 담는다. 어느 Revision에도 등록되지 않은 추천 PR System은 `recommendedOnly`에 같은 모양으로 담는다. `predecessors`는 선행 System 이름, `defaultSystem`은 이 Project의 Product Type 기본 System인지다.
 
 ### `GET /registrations/{id}/form`
 ```json

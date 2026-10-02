@@ -124,7 +124,12 @@ def set_owners(conn: oracledb.Connection, system_id: int, user_ids: list[str], b
 def delete(conn: oracledb.Connection, system_id: int) -> None:
     """Delete the System with everything that belongs only to it."""
     per_version = "SYS_VERSION_ID IN (SELECT SYS_VERSION_ID FROM SYS_VERSION WHERE SYSTEM_ID = :id)"
+    per_rule = "RULE_ID IN (SELECT RULE_ID FROM ALARM_RULE WHERE SYSTEM_ID = :id)"
     statements = [
+        "DELETE FROM PTYPE_DEFAULT_SYS WHERE SYSTEM_ID = :id",
+        f"DELETE FROM NOTI_LOG WHERE {per_rule}",
+        f"DELETE FROM ALARM_RULE_DAY WHERE {per_rule}",
+        "DELETE FROM ALARM_RULE WHERE SYSTEM_ID = :id",
         f"DELETE FROM SYS_INPUT_OPTION WHERE {per_version}",
         f"DELETE FROM SYS_INPUT_ATTR WHERE {per_version}",
         f"DELETE FROM SYS_INPUT_VER WHERE {per_version}",

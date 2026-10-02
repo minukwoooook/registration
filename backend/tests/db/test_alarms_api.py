@@ -1,0 +1,267 @@
+"""Milestone Alarm Rules and the milestone-alarm job.
+
+spec.md → Milestone 알람; api.md → /admin/systems/{id}/alarm-rules, POST /internal/jobs/*.
+"""
+
+from datetime import date
+from urllib.parse import quote
+
+import pytest
+
+from app import clock
+from tests.db.helpers import (
+    ADMIN,
+    PM,
+    add_erp_project,
+    add_product_types,
+    add_revision,
+    add_user,
+    create_project,
+    publish_system,
+    register,
+    section,
+    text_input,
+)
+
+SYS = "/api/v1/admin/systems"
+JOB = "/internal/jobs/milestone-alarm"
+TOKEN = {"Authorization": "Bearer test-token"}
+
+
+@pytest.fixture(autouse=True)
+def _setup(admin_conn):
+    add_product_types(admin_conn, "SOC", "SENSOR")
+    yield
+    clock.set_fixed(None)
+
+
+def rule(api, system_id: int, product_type="SOC", milestone="ML2", days=(30, 14, 7)):
+    body = {"productType": product_type, "milestone": milestone, "days": list(days)}
+    r = api.post(f"{SYS}/{system_id}/alarm-rules", json=body, headers=ADMIN)
+    assert r.status_code == 201, r.json()
+    return r.json()
+
+
+def outbox(conn) -> list[tuple]:
+    """(recipient, subject, body) of every mail, oldest first."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT RECIPIENT, SUBJECT, BODY FROM DEV_MAIL_OUTBOX ORDER BY MAIL_ID")
+        return [(r[0], r[1], r[2].read() if hasattr(r[2], "read") else r[2]) for r in cur]
+
+
+def run_job(api, today: str) -> int:
+    clock.set_fixed(date.fromisoformat(today))
+    r = api.post(JOB, headers=TOKEN)
+    assert r.status_code == 200, r.json()
+    return r.json()["sent"]
+
+
+def required():
+    return section("common", text_input("k", required=True))
+
+
+@pytest.fixture
+def perf(api, admin_conn):
+    """Perf (PR) with rule SoC ML2 [30, 14, 7]; A칩 (SoC) EVT1 has ML2 on 2026-05-15."""
+    add_user(admin_conn, "own01", "DESIGN_SYS")
+    add_erp_project(admin_conn, "PRA", "A-Chip", milestones=[("Evt 1", "ML2", "2026-05-15")])
+    s = publish_system(api, "PERF", "PR", required())
+    api.put(f"{SYS}/{s['id']}/owners", json={"userIds": ["own01"]}, headers=ADMIN)
+    r = rule(api, s["id"])
+    p = create_project(api, "PRA", "A-Chip", source="ERP", productType="SOC")
+    rev = add_revision(api, p["id"], "EVT1")
+    return {"system": s, "rule": r, "project": p, "rev": rev}
+
+
+# --- rules -----------------------------------------------------------------------------------
+
+
+def test_rule_crud(api, perf):
+    sid = perf["system"]["id"]
+    rules = api.get(f"{SYS}/{sid}/alarm-rules", headers=ADMIN).json()
+    assert [(x["productType"], x["milestone"], x["days"]) for x in rules] == [
+        ("SOC", "ML2", [30, 14, 7])
+    ]
+    rid = rules[0]["id"]
+    r = api.patch(f"{SYS}/{sid}/alarm-rules/{rid}", json={"days": [7, 21, 7]}, headers=ADMIN)
+    assert r.status_code == 200, r.json()
+    assert r.json()["days"] == [21, 7]
+    assert api.delete(f"{SYS}/{sid}/alarm-rules/{rid}", headers=ADMIN).status_code == 204
+    assert api.get(f"{SYS}/{sid}/alarm-rules", headers=ADMIN).json() == []
+
+
+def test_same_rule_twice_is_409(api, perf):
+    body = {"productType": "SOC", "milestone": "ML2", "days": [3]}
+    r = api.post(f"{SYS}/{perf['system']['id']}/alarm-rules", json=body, headers=ADMIN)
+    assert r.status_code == 409
+
+
+@pytest.mark.parametrize(
+    ("body", "field"),
+    [
+        ({"productType": "NOPE", "milestone": "ML2", "days": [7]}, "productType"),
+        ({"productType": "SOC", "milestone": "ML2", "days": [0]}, "days.0"),
+        ({"productType": "SOC", "milestone": "ML2", "days": []}, "days"),
+    ],
+)
+def test_bad_rule_is_400(api, perf, body, field):
+    r = api.post(f"{SYS}/{perf['system']['id']}/alarm-rules", json=body, headers=ADMIN)
+    assert r.status_code == 400
+    assert r.json()["fields"][0]["field"] == field
+
+
+def test_rule_of_another_system_is_404(api, perf):
+    other = publish_system(api, "OTHER", "PR", required())
+    r = api.delete(f"{SYS}/{other['id']}/alarm-rules/{perf['rule']['id']}", headers=ADMIN)
+    assert r.status_code == 404
+
+
+def test_next_send(api, perf):
+    clock.set_fixed(date(2026, 4, 1))  # 44 days left: D-30 goes out on 04-15
+    rules = api.get(f"{SYS}/{perf['system']['id']}/alarm-rules", headers=ADMIN).json()
+    assert rules[0]["nextSend"] == {"date": "2026-04-15", "daysBefore": 30, "label": "A-Chip/EVT1"}
+
+
+def test_next_send_none_when_registered(api, perf):
+    register(
+        api,
+        perf["system"]["id"],
+        perf["project"]["id"],
+        perf["rev"]["id"],
+        changes=[{"inputKey": "k", "item": None, "values": ["v"]}],
+    )
+    clock.set_fixed(date(2026, 4, 1))
+    rules = api.get(f"{SYS}/{perf['system']['id']}/alarm-rules", headers=ADMIN).json()
+    assert rules[0]["nextSend"] is None
+
+
+# --- job -------------------------------------------------------------------------------------
+
+
+def test_job_sends_the_smallest_reached_step_once_per_recipient(api, admin_conn, perf):
+    assert run_job(api, "2026-05-05") == 2  # 10 days left: D-14
+    mails = outbox(admin_conn)
+    assert sorted(m[0] for m in mails) == ["own01@example.com", "pm01@example.com"]
+    _, subject, body = mails[0]
+    assert "A-Chip/EVT1" in subject and "PERF name" in subject and "D-14" in subject
+    path = (
+        f"/projects/{perf['project']['id']}/systems/new?revision={perf['rev']['id']}"
+        f"&system={perf['system']['id']}"
+    )
+    assert quote(path, safe="") in body
+    assert run_job(api, "2026-05-05") == 0  # NOTI_LOG keeps it to once
+    assert run_job(api, "2026-05-06") == 0  # still the D-14 step
+
+
+def test_job_sends_next_step_and_stops_after_milestone(api, perf):
+    run_job(api, "2026-05-05")
+    assert run_job(api, "2026-05-09") == 2  # D-7
+    assert run_job(api, "2026-05-16") == 0  # passed
+
+
+def test_missed_steps_send_only_the_latest(api, admin_conn, perf):
+    assert run_job(api, "2026-05-10") == 2
+    assert all("D-7" in m[1] for m in outbox(admin_conn))
+
+
+def test_incomplete_registration_is_alarmed_with_its_link(api, admin_conn, perf):
+    add_user(admin_conn, "pm02", "VERIFY")
+    reg = register(
+        api,
+        perf["system"]["id"],
+        perf["project"]["id"],
+        perf["rev"]["id"],
+        headers={"X-User-Id": "pm02"},
+    )
+    assert reg["status"] == "INCOMPLETE"
+    assert run_job(api, "2026-05-05") == 3  # + the Registration's creator
+    assert quote(f"/registrations/{reg['id']}", safe="") in outbox(admin_conn)[0][2]
+
+
+def test_in_progress_registration_stops_the_alarm(api, perf):
+    register(
+        api,
+        perf["system"]["id"],
+        perf["project"]["id"],
+        perf["rev"]["id"],
+        changes=[{"inputKey": "k", "item": None, "values": ["v"]}],
+    )
+    assert run_job(api, "2026-05-05") == 0
+
+
+def test_closed_project_and_unused_system_get_no_alarm(api, perf):
+    api.patch(f"/api/v1/projects/{perf['project']['id']}", json={"status": "CLOSED"}, headers=PM)
+    assert run_job(api, "2026-05-05") == 0
+    api.patch(f"/api/v1/projects/{perf['project']['id']}", json={"status": "ONGOING"}, headers=PM)
+    api.patch(f"{SYS}/{perf['system']['id']}", json={"use": False}, headers=ADMIN)
+    assert run_job(api, "2026-05-05") == 0
+
+
+def test_other_product_type_gets_no_alarm(api, admin_conn, perf):
+    add_erp_project(
+        admin_conn,
+        "PRS",
+        "Sensor",
+        product_type="SENSOR",
+        milestones=[("EVT1", "ML2", "2026-05-15")],
+    )
+    p = create_project(api, "PRS", "Sensor", source="ERP", productType="SENSOR")
+    add_revision(api, p["id"], "EVT1")
+    assert run_job(api, "2026-05-05") == 2  # only A-Chip
+
+
+def test_p_system_uses_the_earliest_revision_and_logs_no_revision(api, admin_conn, perf):
+    sid = perf["system"]["id"]
+    api.delete(f"{SYS}/{sid}/alarm-rules/{perf['rule']['id']}", headers=ADMIN)
+    add_erp_project(
+        admin_conn,
+        "PRB",
+        "B-Chip",
+        milestones=[("EVT0", "ML2", "2026-05-25"), ("EVT1", "ML2", "2026-05-14")],
+    )
+    jira = publish_system(api, "JIRA", "P", required())
+    rule(api, jira["id"], days=(14,))
+    p = create_project(api, "PRB", "B-Chip", source="ERP", productType="SOC")
+    assert run_job(api, "2026-05-05") == 1  # only A-Chip (EVT1); B-Chip has no Revision yet
+    add_revision(api, p["id"], "EVT0")
+    assert run_job(api, "2026-05-12") == 1  # B-Chip EVT0: 13 days left, mail to the creator
+    assert "B-Chip · JIRA name" in outbox(admin_conn)[1][1]
+    add_revision(api, p["id"], "EVT1")  # an earlier ML2 now, same step: not sent again
+    assert run_job(api, "2026-05-13") == 0
+    with admin_conn.cursor() as cur:
+        cur.execute("SELECT REVISION_ID FROM NOTI_LOG WHERE PROJECT_ID = :p", p=p["id"])
+        assert cur.fetchall() == [(None,)]
+
+
+def test_project_name_is_the_recipients_team_alias(api, admin_conn, perf):
+    r = api.put(
+        f"/api/v1/projects/{perf['project']['id']}/aliases",
+        json={"aliases": [{"teamCode": "SOC_DEV", "alias": "A칩"}]},
+        headers=PM,
+    )
+    assert r.status_code == 200
+    run_job(api, "2026-05-05")
+    mails = dict((m[0], m[1]) for m in outbox(admin_conn))
+    assert "A칩/EVT1" in mails["pm01@example.com"]
+    assert "A-Chip/EVT1" in mails["own01@example.com"]
+
+
+def test_mail_shows_predecessor_status(api, admin_conn, perf):
+    dvfs = publish_system(api, "DVFS", "PR", required())
+    api.put(
+        f"{SYS}/{perf['system']['id']}/predecessors",
+        json={"systemIds": [dvfs["id"]]},
+        headers=ADMIN,
+    )
+    register(api, dvfs["id"], perf["project"]["id"], perf["rev"]["id"])
+    run_job(api, "2026-05-05")
+    assert "DVFS name: 입력 필요" in outbox(admin_conn)[0][2]
+
+
+def test_deleting_the_project_drops_its_log(api, admin_conn, perf):
+    run_job(api, "2026-05-05")
+    r = api.delete(f"/api/v1/projects/{perf['project']['id']}", headers=PM)
+    assert r.status_code == 204
+    with admin_conn.cursor() as cur:
+        cur.execute("SELECT COUNT(*) FROM NOTI_LOG")
+        assert cur.fetchone()[0] == 0

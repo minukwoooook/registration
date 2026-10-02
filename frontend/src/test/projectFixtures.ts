@@ -2,6 +2,7 @@
 import type { Lookups, ProjectCard } from "../api/types";
 
 export const LOOKUPS: Lookups = {
+  systems: [],
   productTypes: [
     { code: "SOC", name: "SoC" },
     { code: "SENSOR", name: "Sensor" },
@@ -31,4 +32,5 @@ export const CARD: ProjectCard = {
   teams: ["SOC_DEV"],
   aliases: [{ teamCode: "VERIFY", alias: "A칩" }],
   attrs: [{ key: "owner_div", label: "담당 사업부", value: "System LSI" }],
+  closeSuggested: false,
 };

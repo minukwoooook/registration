@@ -28,6 +28,7 @@ import type {
 import { C } from "../../app/theme";
 import { useLeaveGuard } from "../../app/useLeaveGuard";
 import { PredecessorBadges } from "../../components/PredecessorBadges";
+import { reasonText } from "../../components/recommendText";
 import { StatusBadge } from "../../components/StatusBadge";
 import { StepIndicator } from "../../components/StepIndicator";
 import { RevisionAddDialog } from "../projects/RevisionAddDialog";
@@ -47,7 +48,7 @@ const where = (hub: Hub, revision: number | null, withCode = true) => {
 // 추가": the System table and the 등록 계획 panel, then [다음] opens the input step (no
 // Registration yet), whose save creates it and opens S5. With missing predecessors the plan
 // (System IDs, predecessors first) and the current step live in the URL, so a reload resumes
-// (spec.md → 선행 System 순차 등록). Recommendation cards arrive in P7.
+// (spec.md → 선행 System 순차 등록). [추천] shows the recommended Systems as cards above the table.
 export function SystemAddPage() {
   const pid = Number(useParams().pid);
   const navigate = useNavigate();
@@ -187,6 +188,97 @@ function PlanSteps({
   );
 }
 
+const tag = (style: React.CSSProperties): React.CSSProperties => ({
+  display: "inline-flex",
+  alignItems: "center",
+  height: 22,
+  padding: "0 8px",
+  borderRadius: 5,
+  fontSize: 12,
+  whiteSpace: "nowrap",
+  background: "#fff",
+  ...style,
+});
+
+/** A 추천 카드 (canvas F4): name, Scope, reasons, description · owners, predecessor states. */
+function RecommendCard({
+  candidate: c,
+  picked,
+  onPick,
+}: {
+  candidate: SystemCandidate;
+  picked: boolean;
+  onPick: () => void;
+}) {
+  const about = [c.description, c.ownerNames.join(", ")].filter(Boolean).join(" · ");
+  return (
+    <button
+      type="button"
+      aria-pressed={picked}
+      onClick={onPick}
+      style={{
+        all: "unset",
+        boxSizing: "border-box",
+        cursor: "pointer",
+        display: "flex",
+        flexDirection: "column",
+        gap: 6,
+        padding: "12px 14px",
+        borderRadius: 8,
+        background: picked ? "#f7faff" : "#fff",
+        border: picked ? `2px solid ${C.primary}` : `1px solid ${C.line}`,
+      }}
+    >
+      <span style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        <b style={{ fontSize: 15 }}>{c.name}</b>
+        <span style={tag({ background: C.chipBg, fontSize: 11, fontWeight: 600, height: 20 })}>
+          {SCOPE_LABEL[c.scope]}
+        </span>
+        <span style={{ flexGrow: 1 }} />
+        {c.recommend.map((r) => (
+          <span
+            key={r.kind}
+            style={tag(
+              r.kind === "ALARM_DUE"
+                ? {
+                    border: `1.5px solid ${(r.daysLeft ?? 0) < 0 ? C.required : C.warn}`,
+                    color: (r.daysLeft ?? 0) < 0 ? C.required : C.incText,
+                    fontWeight: 700,
+                  }
+                : { border: `1px dashed ${C.primaryDashed}`, color: C.primary },
+            )}
+          >
+            {reasonText(r)}
+          </span>
+        ))}
+      </span>
+      {about && <span style={{ color: C.muted }}>{about}</span>}
+      <span style={{ fontSize: 12, display: "flex", gap: 6, flexWrap: "wrap" }}>
+        {c.predecessors.length === 0 ? (
+          <span style={{ color: C.muted }}>선행 없음</span>
+        ) : (
+          <>
+            선행
+            {c.predecessors.map((p, i) => (
+              <span key={p.systemId} style={{ display: "inline-flex", gap: 4 }}>
+                {p.name}
+                {p.status ? (
+                  <StatusBadge status={p.status} missingCount={p.missingCount ?? 0} />
+                ) : (
+                  <span style={tag({ border: `1px dashed ${C.primaryDashed}`, color: C.primary })}>
+                    미등록
+                  </span>
+                )}
+                {i < c.predecessors.length - 1 && " · "}
+              </span>
+            ))}
+          </>
+        )}
+      </span>
+    </button>
+  );
+}
+
 function Picker({
   hub,
   candidates,
@@ -201,7 +293,9 @@ function Picker({
 }) {
   const [q, setQ] = useState("");
   const [scope, setScope] = useState("ALL");
-  const [mine, setMine] = useState(false);
+  const recommended = candidates.filter((c) => !c.registrationId && c.recommend.length > 0);
+  const [tab, setTab] = useState(recommended.length ? "REC" : "ALL");
+  const mine = tab === "MINE";
   const [picked, setPicked] = useState<number | null>(null);
   const [planRev, setPlanRev] = useState<number | null>(revision);
   const [addingRev, setAddingRev] = useState(false);
@@ -211,6 +305,7 @@ function Picker({
       (scope === "ALL" || c.scope === scope) &&
       (!mine || c.mine),
   );
+  const cards = recommended.filter((c) => shown.includes(c));
   const pick = candidates.find((c) => c.systemId === picked);
   const needsRev = pick?.scope === "PR" && planRev == null;
   const planFor = pick
@@ -231,6 +326,10 @@ function Picker({
   });
   // Predecessors the PM chose not to register now (선행 확인, checked by default).
   const [left, setLeft] = useState<Set<number>>(new Set());
+  const choose = (systemId: number) => {
+    setPicked(systemId);
+    setLeft(new Set());
+  };
   const predecessors = plan.data?.steps.slice(0, -1) ?? [];
   const order = (plan.data?.steps ?? []).filter((s) => !left.has(s.systemId));
   const qc = useQueryClient();
@@ -260,9 +359,10 @@ function Picker({
         <Space orientation="vertical" size={12} style={{ flexGrow: 1, minWidth: 0 }}>
           <Space>
             <Segmented
-              value={mine ? "MINE" : "ALL"}
-              onChange={(v) => setMine(v === "MINE")}
+              value={tab}
+              onChange={setTab}
               options={[
+                { value: "REC", label: `추천 ${recommended.length}` },
                 { value: "ALL", label: `전체 ${candidates.length}` },
                 { value: "MINE", label: `내가 담당 ${candidates.filter((c) => c.mine).length}` },
               ]}
@@ -279,6 +379,26 @@ function Picker({
               ]}
             />
           </Space>
+          {tab === "REC" && cards.length > 0 && (
+            <div
+              role="region"
+              aria-label="추천 System"
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                gap: 10,
+              }}
+            >
+              {cards.map((c) => (
+                <RecommendCard
+                  key={c.systemId}
+                  candidate={c}
+                  picked={picked === c.systemId}
+                  onPick={() => choose(c.systemId)}
+                />
+              ))}
+            </div>
+          )}
           <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
             <Typography.Title level={2} style={{ margin: 0, fontSize: 14 }}>
               전체 System
@@ -303,10 +423,7 @@ function Picker({
                     <Radio
                       aria-label={`${c.name} 선택`}
                       checked={picked === c.systemId}
-                      onChange={() => {
-                        setPicked(c.systemId);
-                        setLeft(new Set());
-                      }}
+                      onChange={() => choose(c.systemId)}
                     />
                   ),
               },
@@ -319,6 +436,14 @@ function Picker({
                 ),
               },
               { title: "담당", key: "owners", render: (_, c) => c.ownerNames.join(", ") || "─" },
+              {
+                title: "선행",
+                key: "predecessors",
+                render: (_, c) =>
+                  c.predecessors.map((p) => p.name).join(", ") || (
+                    <Typography.Text type="secondary">없음</Typography.Text>
+                  ),
+              },
               {
                 title: "등록 단위",
                 key: "scope",

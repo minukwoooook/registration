@@ -92,6 +92,7 @@ flowchart LR
 | DB 접속 (DSN, 계정) | 컨테이너 XE | 부서 19c DB 서비스 계정 (환경 변수) |
 | 외부 테이블 | `db/dev`의 stub 테이블과 `V_` View | 실제 전사·인사 테이블을 가리키도록 `V_` View만 다시 정의 |
 | 메일 | stub 테이블에 INSERT만 함 | 실제 메일 발송 테이블 |
+| 메일 링크 앞부분 (`MAIL_LINK_BASE`, 뒤에 URL 인코딩한 우리 경로를 붙임) | dev-shell `http://localhost:5173/dev-shell/?path=` | 포털 URL (미결) |
 | 사용자 ID | 개발용 셸 페이지에서 선택 | 포털 iframe (auth adapter) |
 | 배치 | 스크립트로 내부 API 호출 | Airflow DAG |
 

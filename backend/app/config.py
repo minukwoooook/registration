@@ -10,6 +10,8 @@ class Settings(BaseSettings):
     db_pool_min: int = 1
     db_pool_max: int = 10
     internal_api_token: str
+    # Mail deep links: this prefix + the URL-encoded app path (the portal URL in the company).
+    mail_link_base: str = ""
     # Local only: registers POST /internal/dev/clock (D7). Never set in production.
     dev_clock_enabled: bool = False
     # Local only: registers the fake Checkbox plugin (app.actions.dev_fake). Never in production.

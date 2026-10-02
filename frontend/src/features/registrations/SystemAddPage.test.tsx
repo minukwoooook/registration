@@ -32,6 +32,8 @@ const CANDIDATES: SystemCandidate[] = [
     registrationId: null,
     status: null,
     mine: true,
+    recommend: [],
+    predecessors: [],
   },
   {
     systemId: 4,
@@ -43,8 +45,35 @@ const CANDIDATES: SystemCandidate[] = [
     registrationId: 20,
     status: "IN_PROGRESS",
     mine: false,
+    recommend: [],
+    predecessors: [],
   },
 ];
+
+// Recommended by an alarm, with one predecessor registered (INCOMPLETE) and one not (P7).
+const PERF: SystemCandidate = {
+  systemId: 7,
+  code: "PERF",
+  name: "Perf",
+  description: "성능 측정 자동화",
+  scope: "PR",
+  ownerNames: ["이준서"],
+  registrationId: null,
+  status: null,
+  mine: false,
+  recommend: [{ kind: "ALARM_DUE", milestone: "ML2", daysLeft: 14, predecessors: [] }],
+  daysLeft: 14,
+  predecessors: [
+    {
+      systemId: 3,
+      name: "DVFS",
+      registrationId: 31,
+      status: "INCOMPLETE",
+      missingCount: 1,
+    },
+    { systemId: 9, name: "TraceX", registrationId: null, status: null, missingCount: null },
+  ],
+};
 
 const NEW_FORM: Form = {
   registration: null,
@@ -84,11 +113,11 @@ const targetOnly = http.post(`${API}/registration-plans`, async ({ request }) =>
   });
 });
 
-function show(path: string) {
+function show(path: string, candidates = CANDIDATES) {
   server.use(
     http.get(`${API}/lookups`, () => HttpResponse.json(LOOKUPS)),
     http.get(`${API}/projects/1/hub`, () => HttpResponse.json(HUB)),
-    http.get(`${API}/projects/1/system-candidates`, () => HttpResponse.json(CANDIDATES)),
+    http.get(`${API}/projects/1/system-candidates`, () => HttpResponse.json(candidates)),
     targetOnly,
   );
   const router = createMemoryRouter(
@@ -107,6 +136,34 @@ function show(path: string) {
 }
 
 describe("SystemAddPage (S4)", () => {
+  it("opens on 추천 cards with reasons and predecessor states; picking one fills the plan", async () => {
+    show("/projects/1/systems/new?revision=5", [...CANDIDATES, PERF]);
+    const cards = await screen.findByRole("region", { name: "추천 System" });
+    const card = within(cards).getByRole("button", { name: /Perf/ });
+    expect(card).toHaveTextContent("알람 ML2 D-14");
+    expect(card).toHaveTextContent("성능 측정 자동화 · 이준서");
+    expect(card).toHaveTextContent("선행DVFS입력 필요 1 · TraceX미등록"); // gaps are CSS
+    expect(screen.getByTitle("추천 1")).toBeInTheDocument();
+    // the table shows predecessors too
+    const row = screen.getByRole("radio", { name: "Perf 선택" }).closest("tr")!;
+    expect(within(row).getByText("DVFS, TraceX")).toBeInTheDocument();
+
+    await userEvent.click(card);
+    expect(card).toHaveAttribute("aria-pressed", "true");
+    const panel = screen.getByRole("region", { name: "등록 계획" });
+    expect(within(panel).getByText("Perf")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByTitle(/^전체/));
+    expect(screen.queryByRole("region", { name: "추천 System" })).not.toBeInTheDocument();
+  });
+
+  it("starts on 전체 when nothing is recommended", async () => {
+    show("/projects/1/systems/new");
+    await screen.findByText("Jira");
+    expect(screen.queryByRole("region", { name: "추천 System" })).not.toBeInTheDocument();
+    expect(screen.getByTitle("추천 0")).toBeInTheDocument();
+  });
+
   it("lists Systems with description and owners, and dims the ones already registered", async () => {
     show("/projects/1/systems/new");
     const jira = (await screen.findByText("Jira")).closest("tr")!;

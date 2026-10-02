@@ -1,0 +1,61 @@
+import type { CSSProperties } from "react";
+import { Link } from "react-router";
+import type { Reason } from "../api/types";
+import { C } from "../app/theme";
+import { dueText, reasonText } from "./recommendText";
+
+const BASE: CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 5,
+  height: 24,
+  padding: "0 8px",
+  borderRadius: 5,
+  fontSize: 12,
+  fontWeight: 500,
+  whiteSpace: "nowrap",
+  boxSizing: "border-box",
+  background: "#fff",
+};
+
+type Props = {
+  /** The System name (hub chips); without it the chip says "추가" (a matrix cell). */
+  name?: string;
+  reasons: Reason[];
+  daysLeft?: number | null;
+  to: string;
+};
+
+// A recommended, unregistered cell (screens.md → 공통 표시 규칙): a dashed chip with the reason,
+// or for a due alarm "곧 등록 필요 D-N" (bold orange) / "기한 지남 D+N" (bold red).
+export function RecommendChip({ name, reasons, daysLeft, to }: Props) {
+  const alarm = reasons.find((r) => r.kind === "ALARM_DUE");
+  const due = daysLeft == null ? "none" : daysLeft < 0 ? "overdue" : "soon";
+  const look: CSSProperties =
+    due === "none"
+      ? { border: `1px dashed ${C.primaryDashed}`, color: C.primary }
+      : {
+          border: `1.5px solid ${due === "overdue" ? C.required : C.warn}`,
+          color: due === "overdue" ? C.required : C.incText,
+          fontWeight: 700,
+        };
+  const text =
+    due !== "none" && alarm
+      ? `${name ?? "추가"} ${alarm.milestone} ${dueText(daysLeft!)}`
+      : `${name ?? "추가"}${reasons[0] ? ` ${reasonText(reasons[0])}` : ""}`;
+  const all = reasons.map(reasonText).join(", ");
+  return (
+    <Link
+      to={to}
+      data-due={due}
+      aria-label={`${name ? `${name} ` : ""}추천: ${all}`}
+      title={all}
+      style={{ ...BASE, ...look }}
+    >
+      <i aria-hidden style={{ fontStyle: "normal", fontSize: 11 }}>
+        {due === "none" ? "+" : "!"}
+      </i>
+      {text}
+    </Link>
+  );
+}

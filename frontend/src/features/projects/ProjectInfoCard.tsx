@@ -103,6 +103,23 @@ export function ProjectInfoCard({ card, lookups, onChanged, onDeleted }: Props) 
           {card.productType && <Tag variant="filled">{productType(card.productType)}</Tag>}
           {card.source === "LOCAL" && <Tag variant="filled">LOCAL</Tag>}
           <Pill closed={closed} />
+          {card.closeSuggested && (
+            <span
+              title="가장 늦은 MTO가 지났습니다"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                height: 22,
+                padding: "0 8px",
+                borderRadius: 11,
+                fontSize: 12,
+                border: `1px dashed ${C.offLine}`,
+                color: C.textSub,
+              }}
+            >
+              종료 제안
+            </span>
+          )}
           <span style={{ flexGrow: 1 }} />
           {card.erpDiff.length > 0 && (
             <>

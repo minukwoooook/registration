@@ -55,6 +55,8 @@ describe("ProjectHubPage (S3 상세 모드)", () => {
         {
           systemId: 3,
           name: "DVFS",
+          predecessors: [],
+          defaultSystem: false,
           cells: { "11": { registrationId: 30, status: "INCOMPLETE", missingCount: 2 } },
         },
       ],
@@ -81,6 +83,82 @@ describe("ProjectHubPage (S3 상세 모드)", () => {
 
     await userEvent.type(screen.getByLabelText("System 찾기"), "zz");
     expect(screen.queryByText("DVFS")).not.toBeInTheDocument();
+  });
+
+  it("shows recommended Systems as dashed chips and cells (P7)", async () => {
+    show({
+      ...HUB,
+      revisions: [
+        { id: 11, name: "EVT0", mto: null, milestones: [] },
+        { id: 12, name: "EVT1", mto: null, milestones: [] },
+      ],
+      commonSystems: [
+        {
+          systemId: 9,
+          name: "LibMgr",
+          registrationId: null,
+          recommend: [{ kind: "DEFAULT_SYSTEM", predecessors: [] }],
+        },
+      ],
+      revisionMatrix: [
+        {
+          systemId: 7,
+          name: "Perf",
+          predecessors: ["DVFS"],
+          defaultSystem: true,
+          cells: {
+            "11": { registrationId: 33, status: "IN_PROGRESS", missingCount: 0 },
+            "12": {
+              registrationId: null,
+              daysLeft: 14,
+              recommend: [{ kind: "ALARM_DUE", milestone: "ML2", daysLeft: 14, predecessors: [] }],
+            },
+          },
+        },
+      ],
+      recommendedOnly: [
+        {
+          systemId: 11,
+          name: "PowerSim",
+          predecessors: ["DVFS"],
+          defaultSystem: false,
+          cells: {
+            "11": {
+              registrationId: null,
+              recommend: [{ kind: "SUCCESSOR_OF_REGISTERED", predecessors: ["DVFS"] }],
+            },
+          },
+        },
+      ],
+    });
+    expect(await screen.findByRole("link", { name: "LibMgr 추천: 기본 System" })).toHaveAttribute(
+      "href",
+      "/projects/1/systems/new?system=9",
+    );
+    expect(screen.getByRole("link", { name: "추천: 알람 ML2 D-14" })).toHaveAttribute(
+      "href",
+      "/projects/1/systems/new?revision=12&system=7",
+    );
+    expect(screen.getAllByText("선행 DVFS")).toHaveLength(2);
+    expect(screen.getByText("기본")).toBeInTheDocument();
+    expect(screen.getByText("추천 · 아직 어느 Revision에도 없음")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "추천: DVFS의 후행" })).toHaveAttribute(
+      "href",
+      "/projects/1/systems/new?revision=11&system=11",
+    );
+    // the empty EVT1 cell of PowerSim still offers + 추가
+    expect(screen.getByRole("link", { name: "PowerSim EVT1 + 추가" })).toBeInTheDocument();
+    expect(screen.getByText("등록 1 · 추천 2")).toBeInTheDocument();
+  });
+
+  it("returns to the remembered overview list", async () => {
+    sessionStorage.setItem("reg:overview", "/overview?team=all&scroll=300");
+    show();
+    expect(await screen.findByRole("link", { name: "← 등록 현황" })).toHaveAttribute(
+      "href",
+      "/overview?team=all&scroll=300",
+    );
+    sessionStorage.clear();
   });
 
   it("marks the Revision step open when there is no Revision", async () => {

@@ -155,15 +155,15 @@ class ProjectCard(CamelModel):
     teams: list[str]
     aliases: list[AliasItem]
     attrs: list[ProjectAttrValue]
+    close_suggested: bool = False  # ONGOING and the latest MTO has passed
 
 
 class HubOut(CamelModel):
     project: ProjectCard
     revisions: list[RevisionOut]
-    # Registrations (P4) and Recommendations (P7) fill these.
-    common_systems: list[HubCommonSystem] = []
-    revision_matrix: list[HubMatrixRow] = []
-    recommended_only: list[dict] = []
+    common_systems: list[HubCommonSystem] = []  # P Registrations and recommendations
+    revision_matrix: list[HubMatrixRow] = []  # PR Systems registered in some Revision
+    recommended_only: list[HubMatrixRow] = []  # PR Systems only recommended
 
 
 # --- /admin/aliases --------------------------------------------------------------------------

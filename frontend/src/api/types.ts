@@ -71,6 +71,21 @@ export type RegistrationPlan = S["PlanOut"];
 export type CopySource = S["CopySource"];
 export type CopyPreview = S["CopyPreviewOut"];
 
+// Recommendations, overview (S1), Default Systems and Alarm Rules (P7)
+export type Reason = S["ReasonOut"];
+export type Overview = S["OverviewOut"];
+export type OverviewAlert = S["Alert"];
+export type OverviewRow = S["ProjectRowOut"];
+export type OverviewCell = S["Cell"];
+export type OverviewSystemRow = S["SystemRowOut"];
+export type OverviewChip = S["Chip"];
+export type DefaultPtypes = S["DefaultPtypesOut"];
+export type SystemDefaultPtypes = S["SystemDefaultPtypes"];
+export type DefaultRow = S["DefaultRow"];
+export type ApplyPreview = S["ApplyPreviewOut"];
+export type ApplyItem = S["ApplyItem"];
+export type AlarmRule = S["AlarmRuleOut"];
+
 // Runtime (ADMIN Query · Action): the screen's current values, before saving.
 export type FormValues = { common: Record<string, string>; item: Record<string, string> };
 export type RuntimeOption = S["OptionOut"];

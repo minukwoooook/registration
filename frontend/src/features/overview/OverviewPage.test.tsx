@@ -1,0 +1,140 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { afterEach, describe, expect, it } from "vitest";
+import type { Overview } from "../../api/types";
+import { overviewUrl } from "../../app/overviewReturn";
+import { server } from "../../mocks/server";
+import { LOOKUPS } from "../../test/projectFixtures";
+import { API, newQueryClient } from "../../test/render";
+import { OverviewPage } from "./OverviewPage";
+
+const DATA: Overview = {
+  alerts: [],
+  rows: [
+    {
+      projectId: 1,
+      code: "PRJ1",
+      displayName: "A칩",
+      productType: "SOC",
+      revisionCount: 2,
+      latestMto: "2026-07-22",
+      counts: { registered: 2, inProgress: 1, incomplete: 1, dueSoon: 0, recommended: 0 },
+    },
+  ],
+  systemRows: [
+    {
+      systemId: 3,
+      name: "DVFS",
+      scope: "PR",
+      ownerNames: [],
+      counts: { inProgress: 1, incomplete: 0, done: 0, deactivated: 0, dueSoon: 0, recommended: 0 },
+      chips: [],
+    },
+  ],
+};
+
+let seen: URLSearchParams[] = [];
+
+function show(path = "/overview") {
+  seen = [];
+  server.use(
+    http.get(`${API}/lookups`, () =>
+      HttpResponse.json({ ...LOOKUPS, systems: [{ systemId: 3, name: "DVFS", scope: "PR" }] }),
+    ),
+    http.get(`${API}/overview`, ({ request }) => {
+      seen.push(new URL(request.url).searchParams);
+      return HttpResponse.json(DATA);
+    }),
+  );
+  const router = createMemoryRouter(
+    [
+      {
+        path: "/overview",
+        element: (
+          <div data-scroll-root style={{ overflow: "auto", height: 300 }}>
+            <OverviewPage />
+          </div>
+        ),
+      },
+      { path: "/projects/:pid", element: <p>허브</p> },
+      { path: "/projects/new", element: <p>신규 Project</p> },
+    ],
+    { initialEntries: [path] },
+  );
+  render(
+    <QueryClientProvider client={newQueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  return router;
+}
+
+const last = () => seen[seen.length - 1];
+
+afterEach(() => sessionStorage.clear());
+
+describe("OverviewPage (S1 등록 현황)", () => {
+  it("defaults to my team's ongoing Projects in the Project view", async () => {
+    show();
+    expect(await screen.findByText("A칩")).toBeInTheDocument();
+    expect(last().get("view")).toBe("project");
+    expect(last().get("team")).toBe("mine");
+    expect(last().get("status")).toBe("ongoing");
+    expect(screen.getByText("내 팀 Project 알림")).toBeInTheDocument();
+  });
+
+  it("keeps the filters in the URL and refetches", async () => {
+    const router = show();
+    await screen.findByText("A칩");
+    await userEvent.click(screen.getByTitle("전체"));
+    await waitFor(() => expect(last().get("team")).toBe("all"));
+    expect(router.state.location.search).toContain("team=all");
+
+    await userEvent.type(screen.getByLabelText("Project · 별칭 검색"), "칩");
+    await waitFor(() => expect(last().get("q")).toBe("칩"));
+    expect(overviewUrl()).toContain("q=%EC%B9%A9");
+  });
+
+  it("adds the System column and the 값 비교 line with a System filter", async () => {
+    show("/overview?system=3");
+    await screen.findByText("A칩");
+    expect(last().get("system")).toBe("3");
+    expect(screen.getByText("DVFS가 등록·추천된 Project 1건")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "DVFS 값 비교 →" })).toBeDisabled();
+  });
+
+  it("switches to the System view", async () => {
+    const router = show();
+    await screen.findByText("A칩");
+    await userEvent.click(screen.getByTitle("System 기준"));
+    expect(await screen.findByText("DVFS")).toBeInTheDocument();
+    expect(router.state.location.search).toContain("view=system");
+    expect(last().get("view")).toBe("system");
+  });
+
+  it("opens the hub from a row and remembers the list address", async () => {
+    const router = show("/overview?team=all&sort=incomplete&order=desc");
+    await userEvent.click(await screen.findByText("A칩"));
+    expect(router.state.location.pathname).toBe("/projects/1");
+    expect(overviewUrl()).toBe("/overview?team=all&sort=incomplete&order=desc&scroll=0");
+  });
+
+  it("restores the scroll position from the URL", async () => {
+    show("/overview?scroll=120");
+    await screen.findByText("A칩");
+    const root = document.querySelector("[data-scroll-root]")!;
+    await waitFor(() => expect(root.scrollTop).toBe(120));
+  });
+
+  it("links [+ Project] to the new Project screen", async () => {
+    show();
+    await screen.findByText("A칩");
+    expect(screen.getByRole("link", { name: "+ Project" })).toHaveAttribute(
+      "href",
+      "/projects/new",
+    );
+  });
+});

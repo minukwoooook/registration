@@ -12,7 +12,7 @@ from app.models.projects import RevisionIn, RevisionOut, RevisionPatch
 from app.models.registrations import DeleteDryRun
 from app.repositories import revisions
 from app.repositories.revisions import RevisionRow
-from app.services import registrations
+from app.services import defaults, registrations
 
 router = APIRouter()
 
@@ -51,7 +51,6 @@ def add(
     conn: oracledb.Connection = Depends(get_conn),
     user: CurrentUser = Depends(current_user),
 ):
-    # P7 adds the PR Default Systems here.
     project_or_404(conn, project_id)
     name = _name(body.name)
     try:
@@ -60,6 +59,7 @@ def add(
         raise _taken() from None
     # A new Revision can move the default end of the Project's P Registrations.
     registrations.recompute_for_project(conn, project_id, "REVISION_ADD", user.user_id)
+    defaults.register_for_revision(conn, project_id, rid, user)
     return _out(_revision_or_404(conn, rid))
 
 

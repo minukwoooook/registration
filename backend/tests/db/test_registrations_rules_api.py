@@ -179,17 +179,23 @@ def test_hub_shows_common_system_chips_and_the_revision_matrix(api, systems):
             "registrationId": pp["id"],
             "status": "IN_PROGRESS",
             "missingCount": 0,
+            "recommend": None,
+            "daysLeft": None,
         }
     ]
     assert hub["revisionMatrix"] == [
         {
             "systemId": systems["pr"]["id"],
             "name": "PRS name",
+            "predecessors": [],
+            "defaultSystem": False,
             "cells": {
                 str(r0["id"]): {
                     "registrationId": pr["id"],
                     "status": "IN_PROGRESS",
                     "missingCount": 0,
+                    "recommend": None,
+                    "daysLeft": None,
                 }
             },
         }

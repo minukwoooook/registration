@@ -24,7 +24,7 @@ from app.models.projects import (
 from app.models.registrations import DeleteDryRun
 from app.repositories import erp, lookups, project_attr_defs, projects
 from app.repositories.projects import ProjectRow
-from app.services import hub, registrations
+from app.services import defaults, hub, registrations
 
 router = APIRouter(prefix="/projects")
 
@@ -107,6 +107,7 @@ def create(
         raise _code_in_use(existing)
     project_id = projects.insert(conn, body, user.user_id)
     projects.set_teams(conn, project_id, [user.team_code], user.user_id)  # creator's team
+    defaults.register_for_project(conn, project_id, user)
     return _out(project_or_404(conn, project_id))
 
 

@@ -1,0 +1,175 @@
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import type { OverviewRow, OverviewSystemRow } from "../../api/types";
+import { renderAt } from "../../test/render";
+import { ProjectTable, SystemTable } from "./OverviewTables";
+
+const ROW: OverviewRow = {
+  projectId: 1,
+  code: "PRJ1",
+  displayName: "A칩",
+  productType: "SOC",
+  revisionCount: 2,
+  latestMto: "2026-07-22",
+  counts: { registered: 9, inProgress: 6, incomplete: 2, dueSoon: 1, recommended: 2 },
+};
+const EMPTY: OverviewRow = {
+  ...ROW,
+  projectId: 4,
+  code: "PRJ4",
+  displayName: "D커스텀",
+  productType: null,
+  revisionCount: 0,
+  latestMto: null,
+  counts: { registered: 1, inProgress: 0, incomplete: 0, dueSoon: 0, recommended: 0 },
+};
+const ptype = (code: string) => (code === "SOC" ? "SoC" : code);
+
+describe("ProjectTable", () => {
+  it("summarises each Project in one row and opens the hub on click", async () => {
+    const onOpen = vi.fn();
+    renderAt(
+      <ProjectTable
+        rows={[ROW, EMPTY]}
+        productType={ptype}
+        sort={null}
+        onSort={vi.fn()}
+        onOpen={onOpen}
+      />,
+    );
+    const row = screen.getByText("A칩").closest("tr")!;
+    expect(within(row).getByText("PRJ1")).toBeInTheDocument();
+    expect(within(row).getByText("SoC")).toBeInTheDocument();
+    expect(within(row).getByText("2 · 26-07-22")).toBeInTheDocument();
+    expect(within(row).getByLabelText("지원 중 6")).toBeInTheDocument();
+    expect(within(row).getByLabelText("입력 필요 2")).toBeInTheDocument();
+    expect(within(row).getByLabelText("곧 등록 필요 1")).toBeInTheDocument();
+    expect(within(row).getByLabelText("추천 2")).toBeInTheDocument();
+    expect(
+      within(row).getByRole("img", { name: "진행: 지원 중 6, 입력 필요 2, 곧 등록 필요 1" }),
+    ).toBeInTheDocument();
+    const empty = screen.getByText("D커스텀").closest("tr")!;
+    expect(within(empty).getByText("0 · ─")).toBeInTheDocument();
+    await userEvent.click(row);
+    expect(onOpen).toHaveBeenCalledWith(1);
+  });
+
+  it("sorts by a count column", async () => {
+    const onSort = vi.fn();
+    renderAt(
+      <ProjectTable
+        rows={[ROW]}
+        productType={ptype}
+        sort={null}
+        onSort={onSort}
+        onOpen={vi.fn()}
+      />,
+    );
+    await userEvent.click(screen.getByText("입력 필요", { selector: "th *" }));
+    expect(onSort).toHaveBeenCalledWith({ key: "incomplete", order: "desc" });
+  });
+
+  it("adds the filtered System's column with Revision chips", () => {
+    renderAt(
+      <ProjectTable
+        rows={[
+          {
+            ...ROW,
+            systemColumn: {
+              cells: [
+                {
+                  revisionId: 4,
+                  revisionName: "EVT0",
+                  registrationId: 30,
+                  status: "IN_PROGRESS",
+                  missingCount: 0,
+                },
+                {
+                  revisionId: 6,
+                  revisionName: "EVT2",
+                  registrationId: null,
+                  status: null,
+                  recommend: [{ kind: "DEFAULT_SYSTEM", predecessors: [] }],
+                },
+              ],
+            },
+          },
+        ]}
+        system={{ systemId: 3, name: "DVFS" }}
+        productType={ptype}
+        sort={null}
+        onSort={vi.fn()}
+        onOpen={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("columnheader", { name: "DVFS 상태" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /EVT0/ })).toHaveAttribute("href", "/registrations/30");
+    expect(screen.getByRole("link", { name: "EVT2 추천: 기본 System" })).toHaveAttribute(
+      "href",
+      "/projects/1/systems/new?revision=6&system=3",
+    );
+  });
+});
+
+const SYS_ROW: OverviewSystemRow = {
+  systemId: 7,
+  name: "Perf",
+  scope: "PR",
+  ownerNames: ["이준서"],
+  counts: { inProgress: 1, incomplete: 1, done: 0, deactivated: 0, dueSoon: 1, recommended: 1 },
+  chips: [
+    {
+      projectId: 1,
+      displayName: "A칩",
+      revisionId: 4,
+      revisionName: "EVT0",
+      registrationId: 33,
+      status: "IN_PROGRESS",
+      missingCount: 0,
+    },
+    {
+      projectId: 2,
+      displayName: "B센서",
+      revisionId: 8,
+      revisionName: "EVT0",
+      registrationId: 40,
+      status: "INCOMPLETE",
+      missingCount: 3,
+    },
+    {
+      projectId: 1,
+      displayName: "A칩",
+      revisionId: 5,
+      revisionName: "EVT1",
+      registrationId: null,
+      status: null,
+      daysLeft: 14,
+      recommend: [{ kind: "ALARM_DUE", milestone: "ML2", daysLeft: 14, predecessors: [] }],
+    },
+  ],
+};
+
+describe("SystemTable", () => {
+  it("shows each System with a summary and its Project chips", () => {
+    renderAt(<SystemTable rows={[SYS_ROW]} />);
+    const row = screen.getByText("Perf").closest("tr")!;
+    expect(within(row).getByText("Revision별")).toBeInTheDocument();
+    expect(within(row).getByText("이준서")).toBeInTheDocument();
+    expect(within(row).getByText("지원 1 · 입력 1 · 임박 1 · 추천 1")).toBeInTheDocument();
+    expect(within(row).getByRole("link", { name: /A칩\/EVT0/ })).toHaveAttribute(
+      "href",
+      "/registrations/33",
+    );
+    expect(within(row).getByRole("link", { name: /B센서\/EVT0/ })).toHaveTextContent("입력 필요 3");
+    expect(within(row).getByRole("link", { name: "A칩/EVT1 추천: 알람 ML2 D-14" })).toHaveAttribute(
+      "href",
+      "/projects/1/systems/new?revision=5&system=7",
+    );
+  });
+
+  it("explains an empty list", () => {
+    renderAt(<SystemTable rows={[]} />);
+    expect(screen.getByText("표시할 System이 없습니다")).toBeInTheDocument();
+  });
+});

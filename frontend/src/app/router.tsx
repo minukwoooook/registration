@@ -1,6 +1,8 @@
 import { Empty } from "antd";
 import { createBrowserRouter, Navigate } from "react-router";
+import { DefaultsPage } from "../features/defaults/DefaultsPage";
 import { GraphPage } from "../features/graph/GraphPage";
+import { OverviewPage } from "../features/overview/OverviewPage";
 import { ProjectHubPage } from "../features/projects/ProjectHubPage";
 import { ProjectNewPage } from "../features/projects/ProjectNewPage";
 import { RegistrationPage } from "../features/registrations/RegistrationPage";
@@ -19,7 +21,7 @@ export const router = createBrowserRouter([
     element: <AppLayout />,
     children: [
       { index: true, element: <Navigate to="/overview" replace /> },
-      { path: "/overview", element: soon("등록 현황") },
+      { path: "/overview", element: <OverviewPage /> },
       { path: "/health", element: soon("시스템 현황") },
       { path: "/projects/new", element: <ProjectNewPage /> },
       { path: "/projects/:pid", element: <ProjectHubPage /> },
@@ -32,7 +34,7 @@ export const router = createBrowserRouter([
           { path: "systems", element: <SystemListPage /> },
           { path: "systems/:sid", element: <SystemEditPage /> },
           { path: "graph", element: <GraphPage /> },
-          { path: "defaults", element: soon("기본 구성") },
+          { path: "defaults", element: <DefaultsPage /> },
           { path: "settings", element: <SettingsPage /> },
           { path: "*", element: <Empty description="없는 화면입니다" /> },
         ],

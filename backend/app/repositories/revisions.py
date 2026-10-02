@@ -28,6 +28,16 @@ def list_for(conn: oracledb.Connection, project_id: int) -> list[RevisionRow]:
         return [_row(r) for r in cur.fetchall()]
 
 
+def list_all(conn: oracledb.Connection) -> list[RevisionRow]:
+    """Every Revision, in each Project's order."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT REVISION_ID, PROJECT_ID, REVISION_NAME, MTO_DATE FROM PROJECT_REVISION"
+            " ORDER BY PROJECT_ID, SORT_ORDER, REVISION_ID"
+        )
+        return [_row(r) for r in cur.fetchall()]
+
+
 def get(conn: oracledb.Connection, revision_id: int) -> RevisionRow | None:
     with conn.cursor() as cur:
         cur.execute(
@@ -90,4 +100,5 @@ def record_rename(conn: oracledb.Connection, revision_id: int, old: str, new: st
 def delete(conn: oracledb.Connection, revision_id: int) -> None:
     with conn.cursor() as cur:
         cur.execute("DELETE FROM REVISION_NAME_HIST WHERE REVISION_ID = :r", r=revision_id)
+        cur.execute("DELETE FROM NOTI_LOG WHERE REVISION_ID = :r", r=revision_id)
         cur.execute("DELETE FROM PROJECT_REVISION WHERE REVISION_ID = :r", r=revision_id)

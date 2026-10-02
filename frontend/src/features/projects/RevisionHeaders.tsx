@@ -15,6 +15,8 @@ type Props = {
   onChanged: () => void;
   /** System rows of the matrix; each cell is drawn by `renderCell`. */
   rows?: HubMatrixRow[];
+  /** Recommended Systems registered in no Revision, under their own heading (canvas F3). */
+  recommendedRows?: HubMatrixRow[];
   renderCell?: (row: HubMatrixRow, revision: Revision) => ReactNode;
 };
 type Editing = { kind: "rename" | "mto"; revision: Revision } | { kind: "add" } | null;
@@ -46,6 +48,7 @@ export function RevisionHeaders({
   revisions,
   onChanged,
   rows = [],
+  recommendedRows = [],
   renderCell,
 }: Props) {
   const [editing, setEditing] = useState<Editing>(null);
@@ -65,6 +68,36 @@ export function RevisionHeaders({
       cancelText: "취소",
       onOk: () => remove.mutateAsync(r.id),
     });
+  const systemRow = (row: HubMatrixRow, recommended = false) => (
+    <tr key={row.systemId}>
+      <td style={{ ...td, ...(recommended ? { background: "#fbfbfc" } : {}) }}>
+        <b>{row.name}</b>
+        {row.defaultSystem && (
+          <span
+            style={{
+              marginLeft: 6,
+              padding: "0 6px",
+              borderRadius: 4,
+              background: C.chipBg,
+              fontSize: 11,
+              fontWeight: 600,
+            }}
+          >
+            기본
+          </span>
+        )}
+        {row.predecessors.length > 0 && (
+          <span style={{ marginLeft: 6, color: C.muted }}>선행 {row.predecessors.join(", ")}</span>
+        )}
+      </td>
+      {revisions.map((r) => (
+        <td key={r.id} style={{ ...td, ...(recommended ? { background: "#fbfbfc" } : {}) }}>
+          {renderCell?.(row, r)}
+        </td>
+      ))}
+      <td style={td} />
+    </tr>
+  );
 
   return (
     <>
@@ -133,20 +166,19 @@ export function RevisionHeaders({
           </tr>
         </thead>
         <tbody>
-          {rows.map((row) => (
-            <tr key={row.systemId}>
-              <td style={td}>
-                <b>{row.name}</b>
+          {rows.map((row) => systemRow(row))}
+          {recommendedRows.length > 0 && (
+            <tr>
+              <td
+                colSpan={revisions.length + 2}
+                style={{ ...td, background: C.headBg, fontSize: 12, fontWeight: 600 }}
+              >
+                추천 · 아직 어느 Revision에도 없음
               </td>
-              {revisions.map((r) => (
-                <td key={r.id} style={td}>
-                  {renderCell?.(row, r)}
-                </td>
-              ))}
-              <td style={td} />
             </tr>
-          ))}
-          {rows.length === 0 && (
+          )}
+          {recommendedRows.map((row) => systemRow(row, true))}
+          {rows.length === 0 && recommendedRows.length === 0 && (
             <tr>
               <td colSpan={revisions.length + 2} style={{ ...td, color: C.muted }}>
                 Revision별로 등록된 System이 없습니다 · [+ System 추가]에서 추가하세요

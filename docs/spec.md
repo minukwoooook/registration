@@ -72,6 +72,7 @@
 ## 2. 등록 현황 페이지
 
 - **Project 기준 보기(기본)**: Project 1개를 1줄로 요약한다. 열은 Revision 수·최근 MTO, 등록 수, 지원 중, 입력 필요, 곧 등록 필요, 추천, 진행 막대이며 개수 열로 정렬할 수 있다. System이 수십 개여도 열로 펼치지 않는다.
+  - 추천 수는 추천 칸([System, Revision] 단위, P System은 Project 단위) 수이고 알람 추천도 포함한다. 곧 등록 필요는 그중 알람이 도래한(기한 지남 포함) 칸이다.
   - 행을 클릭하면 Project 허브로 이동한다. 펼침 영역은 두지 않는다. 필터, 정렬, 스크롤 상태는 URL에 보관하고, 허브의 [← 등록 현황]으로 돌아오면 복원한다.
   - System 필터를 적용하면 목록을 해당 System이 등록되었거나 추천되는 Project로 좁히고, **해당 System 상태 열**(PR System은 Revision별 칩)을 추가한다. [값 비교]를 누르면 System 기준 화면으로 간다.
 - **System 기준 보기(전환)**: 행은 System이고, 그 System이 지원하는 Project를 상태 칩으로 보여준다. System 이름을 누르면 System 기준 화면으로 간다.
@@ -178,7 +179,7 @@
 
 - Alarm Rule의 사전 알림 일수(D-N)가 되면 메일을 보낸다.
   - PR System은 해당 Revision의 Milestone을 기준으로 한다.
-  - P System은 **가장 이른 Revision의 Milestone**을 기준으로 한다.
+  - P System은 **가장 이른 Revision의 Milestone**을 기준으로 한다. 이 Project에 추가된 Revision들의 그 Milestone 중 날짜가 가장 이른 것이다. Revision이 없으면 알람도 없다.
   - 전사 Milestone이 조회되지 않으면 보내지 않는다.
   - 매일 배치에서 남은 일수 ≤ N인 단계 중 **가장 작은 N 하나**에 대해, 아직 보내지 않았으면 보낸다. 배치가 빠졌거나 규칙을 늦게 만들어도 놓친 단계 중 가장 최근 것 하나만 보낸다.
   - Milestone이 지나면 메일은 더 보내지 않는다. 미등록이면 추천에는 계속 남기고 "D+N"(기한 지남)으로 표시한다.

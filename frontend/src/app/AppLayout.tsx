@@ -66,7 +66,8 @@ export function AppLayout() {
           <span>{user.name}</span> · <span>{user.teamName}</span>
         </Typography.Text>
       </Layout.Header>
-      <Layout.Content style={{ overflow: "auto", padding: "20px 28px" }}>
+      {/* data-scroll-root: lists keep and restore their scroll position here (S1). */}
+      <Layout.Content data-scroll-root style={{ overflow: "auto", padding: "20px 28px" }}>
         <Outlet />
       </Layout.Content>
     </Layout>

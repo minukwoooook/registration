@@ -27,6 +27,16 @@ const capture = (method: "patch" | "post" | "put", path: string) => {
 };
 
 describe("ProjectInfoCard", () => {
+  it("suggests closing once the latest MTO has passed (switching stays manual)", () => {
+    show({ ...CARD, closeSuggested: true });
+    expect(screen.getByText("종료 제안")).toHaveAttribute("title", "가장 늦은 MTO가 지났습니다");
+  });
+
+  it("shows no close suggestion otherwise", () => {
+    show();
+    expect(screen.queryByText("종료 제안")).not.toBeInTheDocument();
+  });
+
   it("shows the project with its display name, common name and attributes", () => {
     show();
     expect(screen.getByText("A칩")).toBeInTheDocument();

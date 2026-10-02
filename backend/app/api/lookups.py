@@ -5,8 +5,8 @@ from fastapi import APIRouter, Depends
 
 from app.auth.adapter import CurrentUser, current_user
 from app.db import get_conn
-from app.models.admin import LookupCode, LookupsOut
-from app.repositories import codes, lookups, project_attr_defs, subcat_types
+from app.models.admin import LookupCode, LookupsOut, LookupSystem
+from app.repositories import codes, lookups, project_attr_defs, subcat_types, systems
 
 router = APIRouter()
 
@@ -17,6 +17,11 @@ def get_lookups(
     _: CurrentUser = Depends(current_user),
 ):
     return LookupsOut(
+        systems=[
+            LookupSystem(system_id=s.id, name=s.system_name, scope=s.scope)
+            for s in systems.list_all(conn)
+            if s.latest_version_id is not None
+        ],
         product_types=lookups.product_types(conn),
         codes={
             group: [LookupCode(code=c, name=n) for c, n in rows]

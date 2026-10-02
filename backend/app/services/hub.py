@@ -2,8 +2,10 @@
 
 import oracledb
 
+from app import clock
 from app.api.errors import ApiError
 from app.engine.project_rules import display_name, erp_diff, normalize_revision
+from app.engine.recommend import close_suggested, merge
 from app.models.projects import (
     ErpDiff,
     HubOut,
@@ -12,9 +14,16 @@ from app.models.projects import (
     RevisionCandidate,
     RevisionOut,
 )
-from app.models.registrations import HubCell, HubCommonSystem, HubMatrixRow
-from app.repositories import erp, projects, registrations, revisions
+from app.models.registrations import (
+    CandidatePredecessor,
+    HubCell,
+    HubCommonSystem,
+    HubMatrixRow,
+    SystemCandidate,
+)
+from app.repositories import erp, projects, revisions
 from app.repositories.projects import ProjectRow
+from app.services import recommendations
 
 
 def _compare_view(p: ProjectRow) -> dict:
@@ -72,29 +81,133 @@ def hub(conn: oracledb.Connection, project_id: int, viewer_team: str | None) -> 
         attrs=projects.attrs(conn, project_id),
     )
     ms = milestones_by_revision(conn, p.code)
+    rev_rows = revisions.list_for(conn, project_id)
     revs = [
         RevisionOut(id=r.id, name=r.name, mto=r.mto, milestones=ms.get(r.name, [None, []])[1])
-        for r in revisions.list_for(conn, project_id)
+        for r in rev_rows
     ]
-    common, matrix = _registration_cells(conn, project_id)
-    return HubOut(project=card, revisions=revs, common_systems=common, revision_matrix=matrix)
+    today = clock.today()
+    card.close_suggested = p.status == "ONGOING" and close_suggested(
+        [r.mto for r in rev_rows], today
+    )
+    common, matrix, only = _cells(conn, project_id, today)
+    return HubOut(
+        project=card,
+        revisions=revs,
+        common_systems=common,
+        revision_matrix=matrix,
+        recommended_only=only,
+    )
 
 
-def _registration_cells(conn: oracledb.Connection, project_id: int):
-    """P Registrations as chips; PR Registrations as a System x Revision matrix.
-    Recommended but unregistered Systems join them in P7."""
+def _cells(conn: oracledb.Connection, project_id: int, today):
+    """P Systems as chips; PR Systems as a System x Revision matrix (registered somewhere) or in
+    the recommended-only block. Only registered and recommended cells (spec.md → Project 허브)."""
+    world = recommendations.load_world(conn)
+    view = recommendations.load_projects(conn, project_id)[0]
+    recs = recommendations.for_project(world, view, today)
+    defaults = world.defaults.get(view.project.product_type or "", set())
+
+    def cell(system_id: int, revision_id: int | None) -> HubCell | None:
+        key = (system_id, revision_id)
+        b = view.regs.get(key)
+        if b is not None:
+            return HubCell(
+                registration_id=b.id,
+                status=b.status,
+                missing_count=b.missing_count,
+                days_left=recommendations.incomplete_days_left(world, view, key, today),
+            )
+        if key in recs:
+            reasons, left = recs[key]
+            return HubCell(
+                registration_id=None,
+                recommend=recommendations.reasons_out(reasons),
+                days_left=left,
+            )
+        return None
+
     common: list[HubCommonSystem] = []
-    rows: dict[int, HubMatrixRow] = {}
-    for reg_id, system_id, name, scope, revision_id, _, status, missing in registrations.summaries(
-        conn, "g.PROJECT_ID = :p", p=project_id
-    ):
-        cell = {"registration_id": reg_id, "status": status, "missing_count": missing}
-        if scope == "P":
-            common.append(HubCommonSystem(system_id=system_id, name=name, **cell))
+    matrix: list[HubMatrixRow] = []
+    only: list[HubMatrixRow] = []
+    for s in sorted(world.systems.values(), key=lambda x: x.system_code):
+        if s.scope == "P":
+            c = cell(s.id, None)
+            if c is not None:
+                common.append(HubCommonSystem(system_id=s.id, name=s.system_name, **dict(c)))
+            continue
+        cells = {str(r.id): c for r in view.revisions if (c := cell(s.id, r.id)) is not None}
+        if not cells:
+            continue
+        pred_systems = sorted(
+            (world.systems[x] for x in world.preds.get(s.id, [])), key=lambda x: x.system_code
+        )
+        row = HubMatrixRow(
+            system_id=s.id,
+            name=s.system_name,
+            predecessors=[x.system_name for x in pred_systems],
+            default_system=s.id in defaults,
+            cells=cells,
+        )
+        registered = any(c.registration_id is not None for c in cells.values())
+        (matrix if registered else only).append(row)
+    return common, matrix, only
+
+
+def system_candidates(
+    conn: oracledb.Connection, project_id: int, revision_id: int | None, viewer: str
+) -> list[SystemCandidate]:
+    """S4: published Systems (in use, or already registered here). Without a Revision, a PR
+    System's recommendations merge those of every Revision."""
+    world = recommendations.load_world(conn)
+    view = recommendations.load_projects(conn, project_id)[0]
+    today = clock.today()
+    recs = recommendations.for_project(world, view, today)
+
+    def rev_of(system_id: int) -> int | None:
+        return None if world.systems[system_id].scope == "P" else revision_id
+
+    out = []
+    for s in world.systems.values():
+        key = (s.id, rev_of(s.id))
+        b = view.regs.get(key)
+        if s.latest_version_no is None or (not s.use and b is None):
+            continue
+        if s.scope == "PR" and revision_id is None:
+            reasons, left = merge([v for (sid, _), v in recs.items() if sid == s.id])
         else:
-            row = rows.setdefault(system_id, HubMatrixRow(system_id=system_id, name=name, cells={}))
-            row.cells[str(revision_id)] = HubCell(**cell)
-    return common, list(rows.values())
+            reasons, left = recs.get(key, ([], None))
+        if b is not None:
+            left = recommendations.incomplete_days_left(world, view, key, today)
+        preds = []
+        for p in sorted(world.preds.get(s.id, []), key=lambda x: world.systems[x].system_code):
+            pb = view.regs.get((p, rev_of(p)))
+            preds.append(
+                CandidatePredecessor(
+                    system_id=p,
+                    name=world.systems[p].system_name,
+                    registration_id=pb.id if pb else None,
+                    status=pb.status if pb else None,
+                    missing_count=pb.missing_count if pb else None,
+                )
+            )
+        out.append(
+            SystemCandidate(
+                system_id=s.id,
+                code=s.system_code,
+                name=s.system_name,
+                description=s.description,
+                scope=s.scope,
+                owner_names=[o.name for o in s.owners],
+                registration_id=b.id if b else None,
+                status=b.status if b else None,
+                mine=any(o.user_id == viewer for o in s.owners),
+                recommend=recommendations.reasons_out(reasons),
+                days_left=left,
+                predecessors=preds,
+            )
+        )
+    return out
 
 
 def revision_candidates(conn: oracledb.Connection, code: str) -> list[RevisionCandidate]:

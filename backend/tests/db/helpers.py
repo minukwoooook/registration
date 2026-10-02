@@ -144,6 +144,15 @@ def events(conn, reg_id: int) -> list[tuple]:
         return cur.fetchall()
 
 
+def add_product_types(conn, *codes: str) -> None:
+    with conn.cursor() as cur:
+        cur.executemany(
+            "INSERT INTO PRODUCT_TYPE (PRODUCT_TYPE_CODE, NAME) VALUES (:1, :2)",
+            [(c, c.title()) for c in codes],
+        )
+    conn.commit()
+
+
 def add_user(conn, user_id: str, team_code: str, *, admin_team: bool = False) -> None:
     with conn.cursor() as cur:
         cur.execute(

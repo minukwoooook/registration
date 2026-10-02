@@ -56,13 +56,24 @@ describe("RevisionHeaders", () => {
         source="ERP"
         revisions={REVS}
         onChanged={vi.fn()}
-        rows={[{ systemId: 3, name: "DVFS", cells: {} }]}
+        rows={[
+          { systemId: 3, name: "DVFS", predecessors: ["JIRA"], defaultSystem: true, cells: {} },
+        ]}
+        recommendedRows={[
+          { systemId: 4, name: "PowerSim", predecessors: [], defaultSystem: false, cells: {} },
+        ]}
         renderCell={(row, rev) => `${row.name}@${rev.name}`}
       />,
     );
     const headers = screen.getAllByRole("columnheader").map((h) => h.textContent);
     expect(headers[0]).toBe("System");
     expect(screen.getByRole("cell", { name: "DVFS@PROTO" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "DVFS기본선행 JIRA" })).toBeInTheDocument();
+    // recommended-only rows come after their own heading
+    const cells = screen.getAllByRole("cell").map((c) => c.textContent);
+    expect(cells.indexOf("추천 · 아직 어느 Revision에도 없음")).toBeLessThan(
+      cells.indexOf("PowerSim@PROTO"),
+    );
   });
 
   it("adds a Revision from the ERP candidates first", async () => {

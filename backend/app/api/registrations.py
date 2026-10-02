@@ -21,9 +21,7 @@ from app.models.registrations import (
     SystemCandidate,
     ValuesPatch,
 )
-from app.repositories import registrations as repo
-from app.repositories import systems
-from app.services import copy_values
+from app.services import copy_values, hub
 from app.services import registrations as service
 
 router = APIRouter()
@@ -147,29 +145,6 @@ def system_candidates(
     conn: oracledb.Connection = Depends(get_conn),
     user: CurrentUser = Depends(current_user),
 ):
-    """S4 table: published Systems (in use, or already registered here), without
-    recommendations (P7)."""
+    """S4: published Systems (in use, or already registered here) with recommendations."""
     project_or_404(conn, project_id)
-    regs = {
-        (r[1], r[4]): (r[0], r[6]) for r in repo.summaries(conn, "g.PROJECT_ID = :p", p=project_id)
-    }
-    out = []
-    for s in systems.list_all(conn):
-        key = (s.id, None if s.scope == "P" else revisionId)
-        reg_id, status = regs.get(key, (None, None))
-        if s.latest_version_no is None or (not s.use and reg_id is None):
-            continue
-        out.append(
-            SystemCandidate(
-                system_id=s.id,
-                code=s.system_code,
-                name=s.system_name,
-                description=s.description,
-                scope=s.scope,
-                owner_names=[o.name for o in s.owners],
-                registration_id=reg_id,
-                status=status,
-                mine=any(o.user_id == user.user_id for o in s.owners),
-            )
-        )
-    return out
+    return hub.system_candidates(conn, project_id, revisionId, user.user_id)

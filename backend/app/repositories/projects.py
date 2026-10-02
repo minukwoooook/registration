@@ -21,11 +21,12 @@ class ProjectRow:
     boi_code: str | None
     source: str
     status: str
+    created_by: str | None = None
 
 
 _COLS = (
     "PROJECT_ID, PROJECT_CODE, PROJECT_NAME, PRODUCT_TYPE_CODE, PLM_CODE, PLM_NAME, BOI_CODE,"
-    " SOURCE, STATUS"
+    " SOURCE, STATUS, CREATED_BY"
 )
 
 
@@ -105,6 +106,7 @@ def delete(conn: oracledb.Connection, project_id: int) -> None:
     with conn.cursor() as cur:
         for sql in (
             f"DELETE FROM REVISION_NAME_HIST WHERE {per_revision}",
+            "DELETE FROM NOTI_LOG WHERE PROJECT_ID = :id",
             "DELETE FROM PROJECT_REVISION WHERE PROJECT_ID = :id",
             "DELETE FROM PROJECT_ATTR WHERE PROJECT_ID = :id",
             "DELETE FROM PROJECT_TEAM WHERE PROJECT_ID = :id",
@@ -183,6 +185,26 @@ def aliases(conn: oracledb.Connection, project_id: int) -> list[AliasItem]:
             p=project_id,
         )
         return [AliasItem(team_code=r[0], alias=r[1]) for r in cur.fetchall()]
+
+
+def all_teams(conn: oracledb.Connection) -> dict[int, set[str]]:
+    """Project id -> its Related Teams, for every Project."""
+    out: dict[int, set[str]] = {}
+    with conn.cursor() as cur:
+        cur.execute("SELECT PROJECT_ID, TEAM_CODE FROM PROJECT_TEAM")
+        for pid, team in cur.fetchall():
+            out.setdefault(pid, set()).add(team)
+    return out
+
+
+def all_aliases(conn: oracledb.Connection) -> dict[int, dict[str, str]]:
+    """Project id -> team code -> Team Alias, for every Project."""
+    out: dict[int, dict[str, str]] = {}
+    with conn.cursor() as cur:
+        cur.execute("SELECT PROJECT_ID, TEAM_CODE, ALIAS_NAME FROM PROJECT_ALIAS")
+        for pid, team, alias in cur.fetchall():
+            out.setdefault(pid, {})[team] = alias
+    return out
 
 
 def set_aliases(
