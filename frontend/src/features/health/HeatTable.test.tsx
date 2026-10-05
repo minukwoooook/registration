@@ -81,6 +81,9 @@ describe("HeatTable (S6 히트맵)", () => {
       "colspan",
       "2",
     );
+    // a column head opens the System's S12 page
+    const dvfs = screen.getByRole("columnheader", { name: /^DVFS/ });
+    expect(within(dvfs).getByRole("link", { name: "DVFS" })).toHaveAttribute("href", "/systems/3");
     const row = screen.getByRole("row", { name: /A칩/ });
     expect(within(row).getByText("SoC")).toBeInTheDocument();
     expect(within(row).getByRole("link", { name: "A칩" })).toHaveAttribute("href", "/projects/10");

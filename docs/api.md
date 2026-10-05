@@ -60,8 +60,8 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 | `GET /registrations/{id}/form` | S5 입력 |
 | `GET /systems/{id}/new-form?projectId=&revisionId=` | S4 입력 단계(Registration 생성 전 폼과 기본값 미리보기) |
 | `GET /registrations/{id}/history?cursor=` | S5 변경 이력(값 이력 + 이벤트 이력) |
-| `GET /systems/{id}/registrations?team=&status=&inputs=` | S12 등록 목록 |
-| `GET /systems/{id}/compare?regs=&base=` | S12 값 비교 |
+| `GET /systems/{id}/registrations?team=mine\|all&status=` | S12 등록 목록(아래 예시). 고를 수 있는 열과 모든 열의 값을 함께 돌려주고, 열 선택은 화면이 한다. |
+| `GET /systems/{id}/compare?regs=&base=` | S12 값 비교(아래 예시). `regs`는 이 System의 Registration ID 목록(1개 이상, 아니면 400), `base`가 없으면 첫 번째 |
 | `GET /health/heatmap?view=project\|revision&team=mine\|all&status=ongoing\|all&state=&projectIds=&systemIds=` | S6 히트맵. `state`(ERROR/WARNING/…)는 상태별 건수 카드 필터로, 그 상태인 칸만 남긴다(`summary`는 그대로). `projectOptions`는 팀·상태 필터만 적용한 Project 목록(Project 필터용) |
 | `GET /health/{regId}/history?cursor=&limit=` | S6 체크 이력 `{ entries: [{ status, message, checkedAt }], nextCursor }`, 최신순 |
 
@@ -111,16 +111,16 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 ### ADMIN
 | 메서드 · 경로 | 용도 |
 |---|---|
-| `GET /admin/systems` · `POST /admin/systems` | 목록, 생성 |
+| `GET /admin/systems` · `POST /admin/systems` | 목록, 생성. System 응답에 `registrations: { ongoing, total }`(진행 = INCOMPLETE·IN_PROGRESS, P9) |
 | `GET /admin/systems/{id}` · `PATCH /admin/systems/{id}` · `DELETE /admin/systems/{id}` | 기본 정보(Scope 변경은 등록 건이 있으면 409, 삭제는 등록 건이 있거나 다른 System이 참조하면 409) |
 | `PUT /admin/systems/{id}/owners` · `PUT /admin/systems/{id}/health-query` | 담당자, 상태 체크 쿼리(바로 적용). health-query 요청 `{ sqlText \| null, use }`(null이면 쿼리 삭제, 쿼리 없이 `use: true`는 400). `GET`도 있으며 응답은 `{ sqlText, use, recent: { ok, warn, fail, lastCheckedAt }, items(최근 결과, 나쁜 순 10건), samples(지원 중 Registration) }`. System 응답에 `healthCheck`(쿼리 있고 사용) |
 | `GET /admin/action-plugins` | 등록된 Checkbox 플러그인 `[ { key, label, params: [ { name, label, required } ] } ]`. S8 속성 패널이 플러그인 인자 칸을 그린다. 로컬 전용 가짜 플러그인은 로컬 설정에서만 나온다. |
 | `POST /admin/systems/{id}/draft` · `GET` · `PUT` · `DELETE` | Draft 생성(최신 발행 버전 복사, 이미 있으면 409), 조회(최신 발행 버전 대비 `changes` 포함), **전체 저장**(충돌 검사 없음, 마지막 저장 우선), 폐기(Draft에서 새로 만든 논리 Input·Section도 삭제). System을 만들면 공통 Section(`common`)만 있는 Draft가 함께 생긴다. |
 | `POST /admin/systems/{id}/draft/publish` | 발행. 변경 요약을 반환한다. |
 | `PATCH /admin/versions/{vid}/display` | 라벨, 설명, 순서만 바로 수정. `vid`는 최신 발행 버전이어야 하며(아니면 409), Draft가 있으면 같이 반영한다. |
-| `GET /admin/systems/{id}/versions` | 버전 목록 |
-| `GET /admin/versions/{vid}` | 버전 정의 조회(Draft 저장 형식과 같은 모양). Draft가 없을 때 입력 정의 탭이 발행 버전을 읽기 전용으로 보여준다. |
-| `POST /admin/versions/{vid}/apply-preview` · `POST /admin/versions/{vid}/apply` | 일괄 적용 미리보기, 적용 |
+| `GET /admin/systems/{id}/versions` | 버전 목록. 버전마다 따르는 Registration 수(`registrationCount`) |
+| `GET /admin/versions/{vid}` | 버전 정의 조회(Draft 저장 형식과 같은 모양). Draft가 없을 때 입력 정의 탭이 발행 버전을 읽기 전용으로 보여준다. `changes`는 Draft면 최신 발행 버전 대비, 발행·종료 버전이면 바로 앞 버전 대비다(버전 · 일괄 적용 탭의 변경 요약). |
+| `POST /admin/versions/{vid}/apply-preview` · `POST /admin/versions/{vid}/apply` | 일괄 적용 미리보기, 적용(아래 예시). `vid`가 최신 발행 버전이 아니면 409 |
 | `GET /admin/systems/{id}/predecessors` · `PUT` | 선행 목록 조회, 지정(`{ systemIds }`, 목록 전체를 바꾼다). 409 사유: `SELF`, `CYCLE`(순환), `SCOPE_MISMATCH`(PR 선행 → P 후행), `LINK_IN_USE`(최신 발행 버전이나 Draft에 그 선행을 가리키는 연결이 남음, `detail`은 Input Key) |
 | `GET /admin/systems/{id}/dependents` | 이 System의 Input을 연결 원본으로 쓰는 후행(최신 발행 버전과 Draft 기준, 아래 예시) |
 | `GET /admin/graph` | 전체 의존 그래프(아래 예시) |
@@ -132,7 +132,7 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 | `GET/POST/PATCH/DELETE /admin/systems/{id}/alarm-rules[/{ruleId}]` | 알람 규칙 `{ productType, milestone, days: [30, 14, 7] }`. 같은 (System, Product Type, Milestone)이 있으면 409. 조회 응답에 규칙마다 다음 발송 예정(`nextSend: { date, daysBefore, label }` 또는 `null`)을 담는다. |
 | `GET/POST/PATCH/DELETE /admin/queries[/{qid}]` | ADMIN Query 관리. 버전과 무관하게 공유되며, 수정은 참조하는 모든 버전에 즉시 반영된다. 조회 응답에 참조하는 System·버전 목록을 담는다. 참조 중이면 삭제는 409 |
 | `POST /admin/queries/test` | 쿼리 테스트(규약 검증 후 실행). 요청 `{ purpose, sqlText, sampleProjectId?, sampleRevisionId? }`. 샘플 Project·Revision의 값으로 `:project_code`·`:revision`을, 요청자로 `:user_id`를 바인딩한다. 선택 항목 `binds: { "item_name": …, "in_<key>": … }`로 `:item_name`·`:in_*` 값을 줄 수 있고(S8 미리보기의 입력값, P5), 나머지는 NULL이다. `binds`에는 이 두 종류만 받는다(그 밖은 400). `purpose=HEALTH`이면 `sampleRegId`(선택)를 받아 그 Registration의 Project·Revision·공통 Section 값으로 바인딩하고, 응답에 판정 `health: { status, message }`를 더한다(P8, 저장하지 않음). 응답 `{ columns, rows, truncated }` |
-| `GET /admin/systems/{id}/pivot-sql?version=&section=&activeOnly=` | PIVOT SQL |
+| `GET /admin/systems/{id}/pivot-sql?version=&section=&activeOnly=` | PIVOT SQL. `version`은 버전 번호(기본: 최신 발행), `section`은 Section Key(기본 `common`), 그 버전에 없는 Section이면 404. 응답 `{ versionNo, sectionKey, sections: [ { sectionKey, name } ], sql }`(`sections`는 그 버전의 Section 목록) |
 | `GET/POST/PATCH/DELETE /admin/subcat-types` · `/admin/project-attr-defs` | 기준 정보. Sub Category 타입을 추가할 때 `listQueryId`가 없으면 400. `USER_DEFINED`는 이름만 수정할 수 있고(목록 쿼리 지정·삭제는 409), Section이 쓰는 타입의 삭제도 409. 이미 있는 타입 코드나 이름(대소문자 무시)으로 추가하거나 이름을 바꾸면 409 |
 | `GET /admin/codes` · `PUT /admin/codes/{group}` | 코드(`SYSTEM_YN='Y'` 그룹은 409) |
 | `GET /admin/aliases` · `PUT /admin/aliases` | 팀별 과제명 일괄 관리 |
@@ -140,7 +140,7 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 ### 내부
 `POST /internal/jobs/{recompute-status|milestone-alarm|health-check|purge-history}`
 
-`Authorization: Bearer <INTERNAL_API_TOKEN>`이 없거나 틀리면 401 `UNAUTHENTICATED`다. `milestone-alarm`(P7)의 응답은 `{ "sent": 3 }`(이번에 넣은 메일 수), `health-check`(P8)는 `{ "checked": n }`, `purge-history`(P8)는 `{ "healthHist": n, "jobRuns": m }`이다. 나머지 작업은 해당 단계에서 추가한다.
+`Authorization: Bearer <INTERNAL_API_TOKEN>`이 없거나 틀리면 401 `UNAUTHENTICATED`다. `milestone-alarm`(P7)의 응답은 `{ "sent": 3 }`(이번에 넣은 메일 수), `health-check`(P8)는 `{ "checked": n }`, `purge-history`(P8)는 `{ "healthHist": n, "jobRuns": m }`, `recompute-status`(P9)는 `{ "changed": n }`(상태가 바뀐 건수, 이벤트 이력 `DATE`, 변경자 `SYSTEM`)이다.
 
 `POST /internal/dev/clock` `{ "date": "YYYY-MM-DD" | null }`: 테스트용으로 "오늘"을 고정하거나 푼다(D7). 로컬 설정(`DEV_CLOCK_ENABLED=true`)에서만 라우트를 등록하고, 운영에는 없다.
 
@@ -307,13 +307,19 @@ Section과 Input은 System 정의(Draft 저장 형식)와 같은 모양이다. `
 
 ### `GET /systems/{id}/compare?regs=31,40,52&base=31`
 ```json
-{ "columns": [ { "registrationId": 31, "label": "A칩/EVT1", "versionNo": 2, "status": "INCOMPLETE" } ],
+{ "system": { "systemId": 3, "systemCode": "DVFS", "systemName": "DVFS", "scope": "PR", "…": "등록 목록과 같음" },
+  "base": 31,
+  "columns": [ { "registrationId": 31, "label": "A칩/EVT1", "versionNo": 2, "status": "INCOMPLETE", "missingCount": 1 } ],
   "rows": [
-    { "sectionKey": "common", "item": null, "inputKey": "power_domain", "label": "Power Domain",
-      "cells": { "31": { "absent": "NOT_IN_VERSION" }, "40": { "values": ["PD_MAIN"], "diff": true } } },
-    { "sectionKey": "block", "item": "NPU", "inputKey": "spec_path", "label": "Spec 경로",
-      "cells": { "31": { "absent": "NO_ITEM" }, "52": { "values": ["/spec/c/npu.yaml"], "diff": true } } } ] }
+    { "sectionKey": "common", "sectionName": "Common", "item": null, "inputKey": "power_domain", "label": "Power Domain",
+      "required": true,
+      "cells": { "31": { "absent": "NOT_IN_VERSION", "versionNo": 2, "diff": false },
+                 "40": { "values": ["PD_MAIN"], "source": "DEFAULT", "diff": true } } },
+    { "sectionKey": "block", "sectionName": "Block", "item": "NPU", "inputKey": "spec_path", "label": "Spec 경로",
+      "required": true,
+      "cells": { "31": { "absent": "NO_ITEM", "diff": false }, "52": { "values": ["/spec/c/npu.yaml"], "source": "USER", "diff": true } } } ] }
 ```
+행은 최신 발행 버전의 순서를 따르고, 최신 버전에 없는 Input은 뒤에 붙는다. `label`·`required`는 그 Input이 있는 가장 최근 버전의 것이다. Item 행은 고른 Registration들의 Item 이름을 합친 것이다. `diff`는 기준 칸과 다르면 true(기준 칸은 항상 false)이고, 빈 칸은 `values: []`다.
 
 ### `PUT /admin/systems/{id}/draft`
 Draft 전체를 보낸다. 서버가 저장된 Draft를 통째로 바꾼다.
@@ -338,7 +344,32 @@ Draft 저장과 발행은 다음 순서로 검사하고, 앞 단계에서 위반
 `POST …/draft/publish` 응답: `{ "versionId": 13, "versionNo": 4, "changes": [ { "kind": "INPUT_ADDED", "inputKey": "power_domain" }, { "kind": "REQUIRED_CHANGED", "inputKey": "spec_path" } ] }`
 
 ### `POST /admin/versions/{vid}/apply-preview`
-요청 `{ "fromVersionIds": [12] }` → 응답은 등록 건마다 `currentStatus`, `afterStatus`, `defaultsFilled`, `reasons`, `selectedByDefault`(INCOMPLETE·IN_PROGRESS면 true)를 담는다. `apply`는 `{ "registrationIds": [...] }`를 받는다.
+요청 `{ "fromVersionIds": [12] }`(같은 System의 옛 발행 버전, 아니면 400) → 그 버전을 따르는 등록 건마다:
+```json
+{ "versionNo": 4,
+  "items": [ { "registrationId": 31, "projectDisplayName": "A칩", "revisionName": "EVT1", "fromVersionNo": 3,
+               "currentStatus": "INCOMPLETE", "currentMissing": 1, "afterStatus": "INCOMPLETE", "afterMissing": 2,
+               "defaultsFilled": 1, "selectedByDefault": true,
+               "reasons": [ { "kind": "DEFAULT_FILLED", "sectionKey": "common", "inputKey": "power_domain", "item": null, "values": ["PD_MAIN"] },
+                            { "kind": "MISSING_ADDED", "sectionKey": "block", "inputKey": "spec_path", "item": "GPU", "values": [] } ] } ] }
+```
+`reasons.kind`: `DEFAULT_FILLED`(기본값으로 채워질 칸, `values`는 그 값), `MISSING_ADDED`(새로 생기는 누락), `MISSING_RESOLVED`(해소되는 누락). 누락이 Item 수 부족이면 `inputKey`가 `null`이다. `selectedByDefault`는 현재 INCOMPLETE·IN_PROGRESS면 true다.
+
+`apply`는 `{ "registrationIds": [31, 40] }`를 받는다. 이 System의 Registration이 아니거나 이미 이 버전이면 400이다. 응답 `{ "applied": 2, "retired": [3] }`(`retired`는 이번에 RETIRED가 된 버전 번호). 각 건에 이벤트 이력 `VERSION`(`v3` → `v4`)과 상태 재계산(`VERSION_APPLY`)을 남긴다.
+
+### `GET /systems/{id}/registrations?team=mine&status=`
+```json
+{ "system": { "systemId": 3, "systemCode": "DVFS", "systemName": "DVFS", "scope": "PR", "description": "…",
+              "owners": ["김OO"], "latestVersionNo": 3 },
+  "counts": { "IN_PROGRESS": 9, "INCOMPLETE": 2, "DONE": 1, "DEACTIVATED": 0 },
+  "columns": [ { "key": "jira_key", "label": "Jira Project Key", "kind": "INPUT" },
+               { "key": "block", "label": "Block", "kind": "SECTION" } ],
+  "rows": [ { "registrationId": 31, "projectId": 1, "projectDisplayName": "A칩", "revisionName": "EVT1",
+              "status": "INCOMPLETE", "missingCount": 1, "versionNo": 2,
+              "supportStart": null, "supportEnd": "2026-07-22", "supportEndDefault": true,
+              "values": { "jira_key": ["DVFS-A"], "block": ["CPU", "GPU"] } } ] }
+```
+`columns`는 최신 발행 버전의 공통 Section Input(`INPUT`)과 Sub Category Section(`SECTION`, 값은 Item 이름 목록)이다. `counts`는 필터를 적용하기 전 전체 건수다. `supportEnd`는 실제 지원 종료일이고, `supportEndDefault`가 true면 기본 종료일(MTO)이다.
 
 ### 선후행 · 등록 계획
 

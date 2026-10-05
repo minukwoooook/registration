@@ -223,7 +223,7 @@ def delete(
     plan = registrations.dry_run(conn, "g.PROJECT_ID = :p", user, p=project_id)
     if dryRun:
         return plan
-    registrations.delete_with(conn, plan)
+    registrations.delete_with(conn, plan, user.user_id)
     projects.delete(conn, project_id)
     return Response(status_code=204)
 

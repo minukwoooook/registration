@@ -143,8 +143,10 @@ Block과 Label 목록은 `SUBCAT_TYPE.LIST_QUERY_ID`의 ADMIN Query로 조회한
 | `V_REG_VALUE` | 값 | SYSTEM_CODE, PROJECT_CODE, REVISION_NAME, VERSION_NO, SECTION_KEY, SECTION_NAME, SUBCAT_TYPE, ITEM_NAME, INPUT_KEY, LABEL(Registration이 따르는 버전 기준), VALUE_SEQ, VALUE_TEXT, VALUE_SOURCE, IN_VERSION_YN, UPDATED_AT |
 
 - `SUPPORT_END_EFF`는 `SUPPORT_END`가 있으면 그 값을 쓴다. 없으면 PR System은 해당 Revision의 MTO를, P System은 가장 늦은 Revision의 MTO를 쓴다. 해당 MTO가 비어 있거나, P System인데 Revision이 없거나 MTO가 빈 Revision이 있으면 NULL(무기한)이다.
-- `V_REG_SUMMARY.UPDATED_AT`은 그 Registration의 값, 상태, 지원 기간 중 하나라도 바뀐 마지막 시각이다.
+- `V_REG_SUMMARY.UPDATED_AT`은 그 Registration의 값, 상태, 지원 기간 중 하나라도 바뀐 마지막 시각이다. 값 이력(`REG_VALUE_HIST`)과 이벤트 이력(`REG_EVENT_HIST`: 생성, 상태, 지원 기간, 버전, Item, 비활성화)의 가장 늦은 시각으로 구한다.
 - `V_REG_VALUE`는 사용 중인 Item의 값만 보여준다. 삭제된 Item(`REG_ITEM.USE_YN='N'`)의 값은 제외한다.
+- `V_REG_VALUE.IN_VERSION_YN`은 그 Input(Item 값이면 그 Section도)이 Registration이 따르는 버전에 있으면 `Y`다. `N`인 행의 `LABEL`·`SECTION_NAME`은 그 Input·Section이 있는 가장 최근 버전의 것이다.
+- 담당자 계정 권한은 `db/grants/owner_views.sql` 템플릿으로 준다(두 View의 SELECT 권한과 담당자 계정의 동의어). 로컬에서는 `db/docker-init`이 만드는 `REG_OWNER` 계정으로 확인한다.
 - "선택한 Block이 원본 목록에 없음"은 동적 쿼리를 실행해야 판정할 수 있어서 View에는 없고, 우리 화면에서만 표시한다.
 
 조회 예시:

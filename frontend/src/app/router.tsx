@@ -9,6 +9,7 @@ import { ProjectNewPage } from "../features/projects/ProjectNewPage";
 import { RegistrationPage } from "../features/registrations/RegistrationPage";
 import { SystemAddPage } from "../features/registrations/SystemAddPage";
 import { SettingsPage } from "../features/settings/SettingsPage";
+import { SystemViewPage } from "../features/systemView/SystemViewPage";
 import { SystemEditPage } from "../features/systems/SystemEditPage";
 import { SystemListPage } from "../features/systems/SystemListPage";
 import { AdminLayout } from "./AdminLayout";
@@ -25,6 +26,7 @@ export const router = createBrowserRouter([
       { path: "/projects/:pid", element: <ProjectHubPage /> },
       { path: "/projects/:pid/systems/new", element: <SystemAddPage /> },
       { path: "/registrations/:regId", element: <RegistrationPage /> },
+      { path: "/systems/:sid", element: <SystemViewPage /> },
       {
         path: "/admin",
         element: <AdminLayout />,

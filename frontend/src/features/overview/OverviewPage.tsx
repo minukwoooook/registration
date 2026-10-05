@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Button, Input, Segmented, Select, Space, Spin, Tooltip, Typography } from "antd";
+import { Input, Segmented, Select, Space, Spin, Typography } from "antd";
 import { useEffect, useRef } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { apiFetch } from "../../api/client";
@@ -165,11 +165,9 @@ export function OverviewPage() {
                   {systemName}가 등록·추천된 Project {data.data.rows.length}건
                 </Typography.Text>
                 <span style={{ flexGrow: 1 }} />
-                <Tooltip title="System 기준 화면은 P9에서 제공합니다">
-                  <Button size="small" disabled>
-                    {systemName} 값 비교 →
-                  </Button>
-                </Tooltip>
+                <Link to={`/systems/${system}`} style={linkButton()}>
+                  {systemName} 값 비교 →
+                </Link>
               </div>
             )}
             {view === "project" ? (

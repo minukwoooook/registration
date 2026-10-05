@@ -3,10 +3,14 @@
 from tests.db.helpers import (
     ADMIN,
     PM,
+    add_revision,
     add_user,
+    create_project,
     create_subcat,
     create_system,
+    publish_system,
     put_draft,
+    register,
     section,
     text_input,
 )
@@ -123,6 +127,18 @@ def test_unknown_owner_is_rejected(api):
     r = api.put(f"{BASE}/{s['id']}/owners", json={"userIds": ["ghost"]}, headers=ADMIN)
     assert r.status_code == 400
     assert r.json()["fields"] == [{"field": "userIds", "reason": "UNKNOWN_USER", "detail": "ghost"}]
+
+
+def test_system_counts_ongoing_and_all_registrations(api):
+    """S7 등록 수(진행/전체): 진행 = INCOMPLETE + IN_PROGRESS."""
+    s = publish_system(api, "S", "PR", section("common", text_input("a", required=True)))
+    assert s["registrations"] == {"ongoing": 0, "total": 0}
+    p = create_project(api, "PRJ1", "One")
+    revs = [add_revision(api, p["id"], n, "2027-12-31") for n in ("EVT0", "EVT1", "EVT2")]
+    regs = [register(api, s["id"], p["id"], r["id"]) for r in revs]
+    api.post(f"/api/v1/registrations/{regs[0]['id']}/deactivate", headers=PM)
+    listed = next(x for x in api.get(BASE, headers=ADMIN).json() if x["id"] == s["id"])
+    assert listed["registrations"] == {"ongoing": 2, "total": 3}
 
 
 def test_delete_removes_the_system_and_its_definitions(api, admin_conn):

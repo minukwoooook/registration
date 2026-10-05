@@ -12,7 +12,7 @@ from app.api.errors import ApiError
 from app.db import get_conn
 from app.models.base import CamelModel
 from app.models.health import CheckJobOut, PurgeOut
-from app.services import alarms, health
+from app.services import alarms, health, registrations
 
 
 def require_token(request: Request, authorization: str | None = Header(default=None)) -> None:
@@ -26,6 +26,15 @@ router = APIRouter(prefix="/internal/jobs", dependencies=[Depends(require_token)
 
 class AlarmJobOut(CamelModel):
     sent: int
+
+
+class RecomputeJobOut(CamelModel):
+    changed: int
+
+
+@router.post("/recompute-status", response_model=RecomputeJobOut)
+def recompute_status(conn: oracledb.Connection = Depends(get_conn)):
+    return RecomputeJobOut(changed=registrations.recompute_daily(conn))
 
 
 @router.post("/milestone-alarm", response_model=AlarmJobOut)

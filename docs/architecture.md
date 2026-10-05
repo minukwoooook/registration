@@ -95,5 +95,6 @@ flowchart LR
 | 메일 링크 앞부분 (`MAIL_LINK_BASE`, 뒤에 URL 인코딩한 우리 경로를 붙임) | dev-shell `http://localhost:5173/dev-shell/?path=` | 포털 URL (미결) |
 | 사용자 ID | 개발용 셸 페이지에서 선택 | 포털 iframe (auth adapter) |
 | 배치 | 스크립트로 내부 API 호출 | Airflow DAG |
+| System 담당자 계정 | `REG_OWNER`(docker-init이 만들고 `db/dev`가 View 권한을 줌) | 담당자 계정마다 `db/grants/owner_views.sql` 템플릿으로 권한 부여 |
 
 - 이관할 때는 `db/dev`를 적용하지 않는다. 마이그레이션 적용 후 스모크 테스트로 확인한다.

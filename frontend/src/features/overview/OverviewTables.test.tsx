@@ -154,6 +154,10 @@ describe("SystemTable", () => {
   it("shows each System with a summary and its Project chips", () => {
     renderAt(<SystemTable rows={[SYS_ROW]} />);
     const row = screen.getByText("Perf").closest("tr")!;
+    expect(within(row).getByRole("link", { name: "Perf" })).toHaveAttribute(
+      "href",
+      `/systems/${SYS_ROW.systemId}`,
+    );
     expect(within(row).getByText("Revision별")).toBeInTheDocument();
     expect(within(row).getByText("이준서")).toBeInTheDocument();
     expect(within(row).getByText("지원 1 · 입력 1 · 임박 1 · 추천 1")).toBeInTheDocument();

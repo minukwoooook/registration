@@ -9,6 +9,7 @@ from app.api import (
     aliases,
     codes,
     defaults,
+    pivot_sql,
     predecessors,
     project_attr_defs,
     subcat_types,
@@ -30,5 +31,6 @@ for sub in (
     defaults,
     alarms,
     aliases,
+    pivot_sql,
 ):
     router.include_router(sub.router)

@@ -76,6 +76,17 @@ export function SystemListPage() {
           },
           { title: "담당", render: (_, s) => s.owners.map((o) => o.name).join(", ") || "─" },
           {
+            // 진행 = 입력 필요 + 지원 중 (screens.md → S7)
+            title: "등록 수",
+            render: (_, s) => (
+              <span
+                aria-label={`등록 수 진행 ${s.registrations.ongoing} / 전체 ${s.registrations.total}`}
+              >
+                {`${s.registrations.ongoing}/${s.registrations.total}`}
+              </span>
+            ),
+          },
+          {
             title: "기본 적용",
             render: (_, s) =>
               (defaults.data?.find((d) => d.systemId === s.id)?.productTypes ?? [])

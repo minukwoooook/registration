@@ -63,6 +63,7 @@ function show(form: Form = FORM) {
     [
       { path: "/registrations/:regId", element: <RegistrationPage /> },
       { path: "/projects/:pid", element: <p>허브</p> },
+      { path: "/systems/:sid", element: <p>System 기준</p> },
     ],
     {
       initialEntries: ["/registrations/1"],
@@ -77,6 +78,16 @@ function show(form: Form = FORM) {
 }
 
 const SAVED = { status: "IN_PROGRESS", missingCount: 0, linkedUpdated: 0, warnings: [] };
+
+describe("RegistrationPage → S12", () => {
+  it("compares with other Registrations, this one as the base", async () => {
+    const router = show();
+    await userEvent.click(await screen.findByRole("button", { name: "다른 등록과 비교" }));
+    expect(await screen.findByText("System 기준")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/systems/3");
+    expect(router.state.location.search).toBe("?tab=compare&regs=1");
+  });
+});
 
 const PERM_FORM: Form = {
   ...FORM,

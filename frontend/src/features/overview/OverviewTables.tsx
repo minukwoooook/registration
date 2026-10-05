@@ -267,7 +267,9 @@ export function SystemTable({ rows }: { rows: OverviewSystemRow[] }) {
           width: 200,
           render: (_, s) => (
             <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
-              <b>{s.name}</b>
+              <Link to={`/systems/${s.systemId}`}>
+                <b>{s.name}</b>
+              </Link>
               <span style={chipTag}>{SCOPE_LABEL[s.scope]}</span>
             </span>
           ),

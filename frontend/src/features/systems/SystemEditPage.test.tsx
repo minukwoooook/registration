@@ -20,6 +20,7 @@ const SYS = {
   latestVersionNo: null,
   draftVersionId: 3,
   healthCheck: false,
+  registrations: { ongoing: 2, total: 3 },
   updatedBy: "adm01",
   updatedAt: "2026-09-29T00:00:00",
 };
@@ -50,7 +51,7 @@ describe("SystemEditPage (S8)", () => {
     expect(await screen.findByText("Bus Config")).toBeInTheDocument();
     expect(screen.getByText("BUSCFG")).toBeInTheDocument();
     expect(screen.getByText("PR")).toBeInTheDocument();
-    expect(screen.getByText("담당 없음 · 미발행")).toBeInTheDocument();
+    expect(screen.getByText("담당 없음 · 등록 3 · 미발행")).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "기본 정보", selected: true })).toBeInTheDocument();
     for (const name of [
       "입력 정의",
@@ -71,6 +72,11 @@ describe("SystemEditPage (S8)", () => {
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole("tab", { name: "기본 정보" }));
     expect(router.state.location.search).toBe("?tab=basic");
+  });
+
+  it("shows the PIVOT SQL tab", async () => {
+    setup("/admin/systems/1?tab=pivot");
+    expect(await screen.findByText("발행된 버전이 없습니다")).toBeInTheDocument();
   });
 
   it("goes back to the list", async () => {

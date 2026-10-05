@@ -2,7 +2,7 @@
 
 import oracledb
 
-from app.models.systems import Owner, SystemIn, SystemOut
+from app.models.systems import Owner, RegCounts, SystemIn, SystemOut
 from app.repositories.rows import is_y, yn
 
 _SELECT = """
@@ -14,7 +14,10 @@ SELECT s.SYSTEM_ID, s.SYSTEM_CODE, s.SYSTEM_NAME, s.DESCRIPTION, s.SCOPE, s.USE_
           FROM SYS_VERSION v WHERE v.SYSTEM_ID = s.SYSTEM_ID AND v.STATE = 'PUBLISHED'),
        (SELECT MAX(v.SYS_VERSION_ID)
           FROM SYS_VERSION v WHERE v.SYSTEM_ID = s.SYSTEM_ID AND v.STATE = 'DRAFT'),
-       CASE WHEN s.HEALTH_QUERY_ID IS NOT NULL AND s.HEALTH_USE_YN = 'Y' THEN 'Y' ELSE 'N' END
+       CASE WHEN s.HEALTH_QUERY_ID IS NOT NULL AND s.HEALTH_USE_YN = 'Y' THEN 'Y' ELSE 'N' END,
+       (SELECT COUNT(*) FROM REGISTRATION r
+         WHERE r.SYSTEM_ID = s.SYSTEM_ID AND r.STATUS IN ('INCOMPLETE', 'IN_PROGRESS')),
+       (SELECT COUNT(*) FROM REGISTRATION r WHERE r.SYSTEM_ID = s.SYSTEM_ID)
   FROM SYS_SYSTEM s
 """
 
@@ -56,6 +59,7 @@ def _rows(conn: oracledb.Connection, where: str = "", **binds) -> list[SystemOut
             latest_version_no=r[9],
             draft_version_id=r[10],
             health_check=is_y(r[11]),
+            registrations=RegCounts(ongoing=r[12], total=r[13]),
             owners=owners[r[0]],
         )
         for r in rows

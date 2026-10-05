@@ -375,6 +375,17 @@ def recompute_all(conn, reg_ids: list[int], reason: str, user_id: str) -> None:
         recompute(conn, reg_id, reason, user_id)
 
 
+def recompute_daily(conn) -> int:
+    """The daily batch (recompute-status): every Registration, reason DATE, by SYSTEM, so DONE
+    follows the date. Returns how many changed status."""
+    changed = 0
+    for reg_id in repo.ids_where(conn, "1 = 1"):
+        before = repo.get(conn, reg_id).status
+        if recompute(conn, reg_id, "DATE", "SYSTEM").status != before:
+            changed += 1
+    return changed
+
+
 def recompute_for_project(
     conn, project_id: int, reason: str, user_id: str, *, revision_id: int | None = None
 ) -> None:
@@ -908,7 +919,13 @@ def dry_run(conn, where: str, user: CurrentUser, **binds) -> DeleteDryRun:
     return DeleteDryRun(deletable=all(r.deletable for r in regs), registrations=regs)
 
 
-def delete_with(conn, plan: DeleteDryRun) -> None:
+def _delete(conn, reg: RegRow, user_id: str) -> None:
+    """Delete one Registration; an old version nobody follows any more becomes RETIRED."""
+    repo.delete(conn, reg.id)
+    versioning.retire_unused(conn, reg.system_id, user_id)
+
+
+def delete_with(conn, plan: DeleteDryRun, user_id: str) -> None:
     """Delete the planned Registrations, or 409 if any may not be deleted by the requester."""
     if not plan.deletable:
         raise ApiError(
@@ -922,7 +939,7 @@ def delete_with(conn, plan: DeleteDryRun) -> None:
             ],
         )
     for r in plan.registrations:
-        repo.delete(conn, r.id)
+        _delete(conn, repo.get(conn, r.id), user_id)
 
 
 def delete_one(conn, reg_id: int, user: CurrentUser, *, dry_run_only: bool) -> RegDeleteOut | None:
@@ -949,7 +966,7 @@ def delete_one(conn, reg_id: int, user: CurrentUser, *, dry_run_only: bool) -> R
         raise ApiError(
             409, "RULE_VIOLATION", "직접 입력한 값이 있는 Registration은 ADMIN만 지울 수 있습니다"
         )
-    repo.delete(conn, reg_id)
+    _delete(conn, reg, user.user_id)
     sync_successors(conn, reg, user.user_id, "PRED_DELETE")
     return None
 

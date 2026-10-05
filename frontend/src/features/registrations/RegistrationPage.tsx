@@ -171,8 +171,13 @@ export function RegistrationPage() {
             다른 등록에서 불러오기
           </Button>
         </Tooltip>
-        <Tooltip title="System 기준 화면과 함께 제공합니다">
-          <Button disabled>다른 등록과 비교</Button>
+        <Tooltip title={dirty ? "저장하지 않은 변경을 먼저 저장하세요" : undefined}>
+          <Button
+            disabled={dirty}
+            onClick={() => navigate(`/systems/${reg.system.id}?tab=compare&regs=${reg.id}`)}
+          >
+            다른 등록과 비교
+          </Button>
         </Tooltip>
         {view === "form" ? (
           <Button disabled={dirty} onClick={() => setView("history")}>

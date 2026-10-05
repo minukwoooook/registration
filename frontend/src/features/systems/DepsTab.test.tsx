@@ -20,6 +20,7 @@ const sys = (id: number, code: string, scope: "P" | "PR", over: Partial<SystemIn
     latestVersionNo: 1,
     draftVersionId: null,
     healthCheck: false,
+    registrations: { ongoing: 0, total: 0 },
     updatedBy: null,
     updatedAt: "2026-10-01T00:00:00",
     ...over,

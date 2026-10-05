@@ -99,6 +99,20 @@ export type HeatState = "ERROR" | "WARNING" | "INCOMPLETE" | "OK" | "DONE" | "DE
 export type JobStarted = S["JobStarted"];
 export type Job = S["JobOut"];
 
+// Bulk apply, S12 System 기준 화면, PIVOT SQL (P9)
+export type VersionApplyPreview = S["VersionApplyPreviewOut"];
+export type VersionApplyItem = S["VersionApplyItem"];
+export type VersionApplyReason = S["VersionApplyReason"];
+export type VersionApplyResult = S["VersionApplyOut"];
+export type RegistrationList = S["RegistrationListOut"];
+export type ListRow = S["ListRow"];
+export type ListColumn = S["ListColumn"];
+export type ViewSystem = S["ViewSystem"];
+export type Compare = S["CompareOut"];
+export type CompareRow = S["CompareRowOut"];
+export type CompareCell = S["CompareCellOut"];
+export type PivotSql = S["PivotOut"];
+
 // Runtime (ADMIN Query · Action): the screen's current values, before saving.
 export type FormValues = { common: Record<string, string>; item: Record<string, string> };
 export type RuntimeOption = S["OptionOut"];

@@ -138,8 +138,10 @@ export function HeatTable({ data, view, productType, onOpen }: Props) {
           <tr>
             {cols.map((c) =>
               c ? (
-                <th key={c.systemId} style={th} title="System 기준 화면은 P9에서 제공합니다">
-                  {c.name}
+                <th key={c.systemId} style={th}>
+                  <Link to={`/systems/${c.systemId}`} style={{ color: "inherit" }}>
+                    {c.name}
+                  </Link>
                   <small style={{ display: "block", fontWeight: 400, color: "#6b737d" }}>
                     {c.scope}
                   </small>

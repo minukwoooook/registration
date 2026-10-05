@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Empty, Space, Spin, Tabs, Tag, Typography } from "antd";
+import { Space, Spin, Tabs, Tag, Typography } from "antd";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { apiFetch } from "../../api/client";
 import type { SystemInfo } from "../../api/types";
@@ -9,9 +9,8 @@ import { DefaultsTab } from "./DefaultsTab";
 import { DepsTab } from "./DepsTab";
 import { HealthTab } from "./HealthTab";
 import { InputsTab } from "./InputsTab";
+import { PivotTab } from "./PivotTab";
 import { VersionsTab } from "./VersionsTab";
-
-const later = (stage: string) => <Empty description={`${stage}에서 제공합니다`} />;
 
 // S8 System 편집 (/admin/systems/:sid?tab=). The tab lives in the URL.
 export function SystemEditPage() {
@@ -66,7 +65,7 @@ export function SystemEditPage() {
     { key: "defaults", label: "기본 적용 · 알람", children: <DefaultsTab system={s} /> },
     { key: "health", label: "상태 체크", children: <HealthTab systemId={sid} /> },
     { key: "versions", label: "버전 · 일괄 적용", children: <VersionsTab systemId={sid} /> },
-    { key: "pivot", label: "PIVOT SQL", children: later("P9") },
+    { key: "pivot", label: "PIVOT SQL", children: <PivotTab systemId={sid} /> },
   ];
   const tab = items.some((t) => t.key === params.get("tab")) ? params.get("tab")! : "basic";
 
@@ -84,9 +83,9 @@ export function SystemEditPage() {
         </span>
         <Tag variant="filled">{s.scope}</Tag>
         <Typography.Text type="secondary">
-          {`담당 ${s.owners.map((o) => o.name).join(", ") || "없음"} · ${
-            s.latestVersionNo != null ? `발행 v${s.latestVersionNo}` : "미발행"
-          }`}
+          {`담당 ${s.owners.map((o) => o.name).join(", ") || "없음"} · 등록 ${
+            s.registrations.total
+          } · ${s.latestVersionNo != null ? `발행 v${s.latestVersionNo}` : "미발행"}`}
         </Typography.Text>
       </div>
       <Tabs

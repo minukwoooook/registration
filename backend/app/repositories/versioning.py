@@ -105,9 +105,11 @@ def publish(
 def list_versions(conn: oracledb.Connection, system_id: int) -> list[VersionSummary]:
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT SYS_VERSION_ID, VERSION_NO, STATE, NOTE, PUBLISHED_BY, PUBLISHED_AT"
-            " FROM SYS_VERSION WHERE SYSTEM_ID = :s"
-            " ORDER BY CASE WHEN STATE = 'DRAFT' THEN 0 ELSE 1 END, VERSION_NO DESC",
+            "SELECT v.SYS_VERSION_ID, v.VERSION_NO, v.STATE, v.NOTE, v.PUBLISHED_BY,"
+            " v.PUBLISHED_AT, (SELECT COUNT(*) FROM REGISTRATION r"
+            "                   WHERE r.SYS_VERSION_ID = v.SYS_VERSION_ID)"
+            " FROM SYS_VERSION v WHERE v.SYSTEM_ID = :s"
+            " ORDER BY CASE WHEN v.STATE = 'DRAFT' THEN 0 ELSE 1 END, v.VERSION_NO DESC",
             s=system_id,
         )
         return [
@@ -118,6 +120,7 @@ def list_versions(conn: oracledb.Connection, system_id: int) -> list[VersionSumm
                 note=r[3],
                 published_by=r[4],
                 published_at=r[5],
+                registration_count=r[6],
             )
             for r in cur.fetchall()
         ]
@@ -127,6 +130,29 @@ def delete_version(conn: oracledb.Connection, version_id: int) -> None:
     with conn.cursor() as cur:
         _delete_definition(cur, version_id)
         cur.execute("DELETE FROM SYS_VERSION WHERE SYS_VERSION_ID = :v", v=version_id)
+
+
+def retire_unused(conn: oracledb.Connection, system_id: int, user_id: str) -> list[int]:
+    """RETIRE every published version but the latest that no Registration follows; returns
+    their version numbers (spec.md → 버전 관리)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT v.SYS_VERSION_ID, v.VERSION_NO FROM SYS_VERSION v"
+            " WHERE v.SYSTEM_ID = :s AND v.STATE = 'PUBLISHED'"
+            " AND v.VERSION_NO < (SELECT MAX(x.VERSION_NO) FROM SYS_VERSION x"
+            "                      WHERE x.SYSTEM_ID = :s AND x.STATE = 'PUBLISHED')"
+            " AND NOT EXISTS (SELECT 1 FROM REGISTRATION r"
+            "                  WHERE r.SYS_VERSION_ID = v.SYS_VERSION_ID)"
+            " ORDER BY v.VERSION_NO",
+            s=system_id,
+        )
+        rows = cur.fetchall()
+        cur.executemany(
+            "UPDATE SYS_VERSION SET STATE = 'RETIRED', UPDATED_BY = :u, UPDATED_AT = SYSTIMESTAMP"
+            " WHERE SYS_VERSION_ID = :v",
+            [{"u": user_id, "v": vid} for vid, _ in rows],
+        )
+    return [no for _, no in rows]
 
 
 def touch(conn: oracledb.Connection, version_id: int, user_id: str) -> None:

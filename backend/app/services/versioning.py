@@ -93,7 +93,16 @@ def view_version(conn: oracledb.Connection, version_id: int) -> VersionDefinitio
     if v is None:
         raise _not_found("버전")
     defn = repo.load_definition(conn, version_id)
-    changes = diff(_latest_definition(conn, v.system_id), defn) if v.state == "DRAFT" else []
+    if v.state == "DRAFT":  # against the latest published version
+        changes = diff(_latest_definition(conn, v.system_id), defn)
+    else:  # against the version before it (S8 변경 요약)
+        before = [
+            x
+            for x in repo.list_versions(conn, v.system_id)
+            if x.version_no is not None and x.version_no < v.version_no
+        ]
+        prev = repo.load_definition(conn, before[0].version_id) if before else None
+        changes = diff(prev, defn)
     return VersionDefinitionOut(
         version_id=v.version_id,
         system_id=v.system_id,
@@ -143,6 +152,7 @@ def publish(
     draft_validator.check_draft(defn, build_context(conn, system_id, scope), publishing=True)
     changes = diff(_latest_definition(conn, system_id), defn)
     version_no = repo.publish(conn, vid, system_id, note, user_id)
+    repo.retire_unused(conn, system_id, user_id)
     return PublishOut(version_id=vid, version_no=version_no, changes=changes)
 
 

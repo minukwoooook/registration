@@ -24,8 +24,3 @@ def test_job_with_the_token_runs(api):
 def test_job_needs_no_user(api):
     r = api.post(JOB, headers={"Authorization": "Bearer test-token", "X-User-Id": "nobody"})
     assert r.status_code == 200
-
-
-def test_job_of_a_later_stage_is_not_there_yet(api):
-    r = api.post("/internal/jobs/recompute-status", headers={"Authorization": "Bearer test-token"})
-    assert r.status_code == 404

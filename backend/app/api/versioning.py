@@ -11,10 +11,15 @@ from app.models.systems import (
     DisplayPatch,
     PublishIn,
     PublishOut,
+    VersionApplyIn,
+    VersionApplyOut,
+    VersionApplyPreviewIn,
+    VersionApplyPreviewOut,
     VersionDefinitionOut,
     VersionSummary,
 )
 from app.repositories import versioning as repo
+from app.services import version_apply
 from app.services import versioning as service
 
 router = APIRouter()
@@ -75,6 +80,26 @@ def list_versions(system_id: int, conn: oracledb.Connection = Depends(get_conn))
 @router.get("/versions/{version_id}", response_model=VersionDefinitionOut)
 def get_version(version_id: int, conn: oracledb.Connection = Depends(get_conn)):
     return service.view_version(conn, version_id)
+
+
+@router.post("/versions/{version_id}/apply-preview", response_model=VersionApplyPreviewOut)
+def apply_preview(
+    version_id: int,
+    body: VersionApplyPreviewIn,
+    conn: oracledb.Connection = Depends(get_conn),
+    user: CurrentUser = Depends(current_user),
+):
+    return version_apply.preview(conn, version_id, body, user)
+
+
+@router.post("/versions/{version_id}/apply", response_model=VersionApplyOut)
+def apply(
+    version_id: int,
+    body: VersionApplyIn,
+    conn: oracledb.Connection = Depends(get_conn),
+    user: CurrentUser = Depends(current_user),
+):
+    return version_apply.apply(conn, version_id, body, user)
 
 
 @router.patch("/versions/{version_id}/display", response_model=VersionDefinitionOut)

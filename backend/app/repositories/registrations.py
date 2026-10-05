@@ -135,6 +135,17 @@ def update_support(
         )
 
 
+def set_version(conn: oracledb.Connection, reg_id: int, version_id: int, user_id: str) -> None:
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE REGISTRATION SET SYS_VERSION_ID = :v, UPDATED_BY = :u,"
+            " UPDATED_AT = SYSTIMESTAMP WHERE REG_ID = :r",
+            v=version_id,
+            u=user_id,
+            r=reg_id,
+        )
+
+
 # --- Items -----------------------------------------------------------------------------------
 
 

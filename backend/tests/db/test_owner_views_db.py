@@ -1,0 +1,198 @@
+"""System owner views V_REG_SUMMARY and V_REG_VALUE (erd.md 8, ADR-0015)."""
+
+import pytest
+
+from tests.db.helpers import (
+    ADMIN,
+    PM,
+    add_revision,
+    create_project,
+    publish_system,
+    put_draft,
+    register,
+    section,
+    text_input,
+)
+
+REG = "/api/v1/registrations"
+
+
+def _rows(conn, sql: str, **binds) -> list[dict]:
+    with conn.cursor() as cur:
+        cur.execute(sql, binds)
+        names = [d[0] for d in cur.description]
+        return [dict(zip(names, r, strict=True)) for r in cur.fetchall()]
+
+
+def _summary(conn, system_code: str) -> list[dict]:
+    return _rows(
+        conn,
+        "SELECT * FROM V_REG_SUMMARY WHERE SYSTEM_CODE = :s ORDER BY PROJECT_CODE, REVISION_NAME",
+        s=system_code,
+    )
+
+
+def _values(conn, system_code: str) -> list[dict]:
+    return _rows(
+        conn,
+        "SELECT * FROM V_REG_VALUE WHERE SYSTEM_CODE = :s"
+        " ORDER BY PROJECT_CODE, INPUT_KEY, ITEM_NAME, VALUE_SEQ",
+        s=system_code,
+    )
+
+
+def _save(api, reg_id, changes, **extra):
+    r = api.patch(f"{REG}/{reg_id}/values", json={"changes": changes, **extra}, headers=PM)
+    assert r.status_code == 200, r.json()
+
+
+def _new_version(api, system_id, *sections) -> int:
+    r = api.post(f"/api/v1/admin/systems/{system_id}/draft", headers=ADMIN)
+    assert r.status_code == 201, r.json()
+    assert put_draft(api, system_id, *sections).status_code == 200
+    r = api.post(f"/api/v1/admin/systems/{system_id}/draft/publish", json={}, headers=ADMIN)
+    assert r.status_code == 200, r.json()
+    return r.json()["versionId"]
+
+
+def _point(conn, reg_id: int, version_id: int) -> None:
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE REGISTRATION SET SYS_VERSION_ID = :v WHERE REG_ID = :r", v=version_id, r=reg_id
+        )
+    conn.commit()
+
+
+@pytest.fixture
+def project(api):
+    p = create_project(api, "PRJ1", "One")
+    evt0 = add_revision(api, p["id"], "EVT0", "2027-06-30")
+    evt1 = add_revision(api, p["id"], "EVT1", "2027-12-31")
+    return {"id": p["id"], "evt0": evt0["id"], "evt1": evt1["id"]}
+
+
+def test_summary_effective_end_follows_mto_or_support_end(api, admin_conn, project):
+    pr = publish_system(api, "PRSYS", "PR", section("common", text_input("a")))
+    p_sys = publish_system(api, "PSYS", "P", section("common", text_input("a")))
+    r0 = register(api, pr["id"], project["id"], project["evt0"])
+    r1 = register(api, pr["id"], project["id"], project["evt1"])
+    register(api, p_sys["id"], project["id"])
+    api.patch(f"{REG}/{r1['id']}", json={"supportEnd": "2028-03-31"}, headers=PM)
+
+    pr_rows = _summary(admin_conn, "PRSYS")
+    assert [(r["REVISION_NAME"], str(r["SUPPORT_END_EFF"])[:10]) for r in pr_rows] == [
+        ("EVT0", "2027-06-30"),
+        ("EVT1", "2028-03-31"),
+    ]
+    assert pr_rows[0]["PROJECT_NAME"] == "One"
+    assert pr_rows[0]["VERSION_NO"] == 1
+    assert pr_rows[0]["STATUS"] == "IN_PROGRESS"
+    assert pr_rows[0]["ORIGIN"] == "MANUAL"
+    assert pr_rows[0]["CREATED_BY"] == "pm01"
+    assert str(pr_rows[0]["MTO_DATE"])[:10] == "2027-06-30"
+    assert pr_rows[0]["HEALTH_STATUS"] is None
+
+    (p_row,) = _summary(admin_conn, "PSYS")
+    assert p_row["REVISION_NAME"] is None
+    assert str(p_row["SUPPORT_END_EFF"])[:10] == "2027-12-31"  # the latest MTO
+    assert r0["status"] == "IN_PROGRESS"
+
+
+def test_summary_p_system_without_end_when_a_revision_has_no_mto(api, admin_conn, project):
+    p_sys = publish_system(api, "PSYS", "P", section("common", text_input("a")))
+    register(api, p_sys["id"], project["id"])
+    add_revision(api, project["id"], "EVT2", None)
+    (row,) = _summary(admin_conn, "PSYS")
+    assert row["SUPPORT_END_EFF"] is None
+
+
+def test_summary_shows_the_latest_health_result(api, admin_conn, project):
+    pr = publish_system(api, "PRSYS", "PR", section("common", text_input("a")))
+    r = register(api, pr["id"], project["id"], project["evt0"])
+    with admin_conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO HEALTH_LATEST (REG_ID, STATUS, MESSAGE, CHECKED_AT)"
+            " VALUES (:r, 'WARN', 'm', SYSTIMESTAMP)",
+            r=r["id"],
+        )
+    admin_conn.commit()
+    assert _summary(admin_conn, "PRSYS")[0]["HEALTH_STATUS"] == "WARN"
+
+
+def test_summary_updated_at_moves_with_a_value_change(api, admin_conn, project):
+    pr = publish_system(api, "PRSYS", "PR", section("common", text_input("a")))
+    r = register(api, pr["id"], project["id"], project["evt0"])
+    before = _summary(admin_conn, "PRSYS")[0]["UPDATED_AT"]
+    _save(api, r["id"], [{"inputKey": "a", "item": None, "values": ["x"]}])
+    after = _summary(admin_conn, "PRSYS")[0]["UPDATED_AT"]
+    assert after > before
+
+
+def test_value_rows_of_common_and_item_sections(api, admin_conn, project):
+    pr = publish_system(
+        api,
+        "PRSYS",
+        "PR",
+        section("common", text_input("a", label="A 라벨")),
+        section("ud", text_input("b"), subcat="USER_DEFINED", name="Parts"),
+    )
+    r = register(api, pr["id"], project["id"], project["evt0"])
+    _save(
+        api,
+        r["id"],
+        [
+            {"inputKey": "a", "item": None, "values": ["x"]},
+            {"inputKey": "b", "item": "P1", "values": ["y1"]},
+            {"inputKey": "b", "item": "P2", "values": ["y2"]},
+        ],
+        itemsAdded=[{"sectionKey": "ud", "name": "P1"}, {"sectionKey": "ud", "name": "P2"}],
+    )
+    _save(api, r["id"], [], itemsRemoved=[{"sectionKey": "ud", "name": "P2"}])
+
+    rows = _values(admin_conn, "PRSYS")
+    picked = [
+        (
+            v["SECTION_KEY"],
+            v["SECTION_NAME"],
+            v["SUBCAT_TYPE"],
+            v["ITEM_NAME"],
+            v["INPUT_KEY"],
+            v["LABEL"],
+            v["VALUE_SEQ"],
+            v["VALUE_TEXT"],
+            v["VALUE_SOURCE"],
+            v["IN_VERSION_YN"],
+        )
+        for v in rows
+    ]
+    assert picked == [
+        ("common", "common", None, None, "a", "A 라벨", 1, "x", "USER", "Y"),
+        ("ud", "Parts", "USER_DEFINED", "P1", "b", "b", 1, "y1", "USER", "Y"),
+    ]  # the removed Item P2 is left out
+    assert rows[0]["REVISION_NAME"] == "EVT0"
+    assert rows[0]["VERSION_NO"] == 1
+    assert rows[0]["UPDATED_AT"] is not None
+
+
+def test_value_of_an_input_dropped_from_the_version_is_kept_with_its_last_label(
+    api, admin_conn, project
+):
+    pr = publish_system(
+        api, "PRSYS", "PR", section("common", text_input("a"), text_input("old", label="옛 v1"))
+    )
+    r = register(api, pr["id"], project["id"], project["evt0"])
+    _save(api, r["id"], [{"inputKey": "old", "item": None, "values": ["keep"]}])
+    _new_version(
+        api, pr["id"], section("common", text_input("a"), text_input("old", label="옛 v2"))
+    )
+    v3 = _new_version(api, pr["id"], section("common", text_input("a")))
+    _point(admin_conn, r["id"], v3)
+
+    (row,) = _values(admin_conn, "PRSYS")
+    assert (row["INPUT_KEY"], row["VALUE_TEXT"], row["IN_VERSION_YN"], row["LABEL"]) == (
+        "old",
+        "keep",
+        "N",
+        "옛 v2",
+    )
+    assert row["VERSION_NO"] == 3

@@ -101,6 +101,7 @@ class VersionSummary(CamelModel):
     note: str | None
     published_by: str | None
     published_at: datetime | None
+    registration_count: int = 0  # Registrations that follow this version
 
 
 class DisplaySection(CamelModel):
@@ -143,6 +144,11 @@ class SystemPatch(CamelModel):
     use: bool | None = None
 
 
+class RegCounts(CamelModel):
+    ongoing: int  # INCOMPLETE + IN_PROGRESS
+    total: int
+
+
 class SystemOut(CamelModel):
     id: int
     system_code: str
@@ -155,6 +161,7 @@ class SystemOut(CamelModel):
     latest_version_no: int | None  # None = never published ("미발행")
     draft_version_id: int | None
     health_check: bool  # a Health Check query in use (HEALTH_USE_YN and a query)
+    registrations: RegCounts
     updated_by: str | None
     updated_at: datetime
 
@@ -168,3 +175,61 @@ class UserOut(CamelModel):
     name: str
     team_code: str
     team_name: str
+
+
+# --- bulk apply (POST /admin/versions/{vid}/apply-preview, /apply) ----------------------------
+
+
+class VersionApplyPreviewIn(CamelModel):
+    from_version_ids: list[int] = Field(min_length=1)
+
+
+class VersionApplyReason(CamelModel):
+    kind: str  # DEFAULT_FILLED / MISSING_ADDED / MISSING_RESOLVED
+    section_key: str
+    input_key: str | None  # None: too few Items
+    item: str | None
+    values: list[str] = []  # DEFAULT_FILLED: the default
+
+
+class VersionApplyItem(CamelModel):
+    registration_id: int
+    project_display_name: str
+    revision_name: str | None
+    from_version_no: int
+    current_status: str
+    current_missing: int
+    after_status: str
+    after_missing: int
+    defaults_filled: int
+    selected_by_default: bool
+    reasons: list[VersionApplyReason]
+
+
+class VersionApplyPreviewOut(CamelModel):
+    version_no: int
+    items: list[VersionApplyItem]
+
+
+class VersionApplyIn(CamelModel):
+    registration_ids: list[int] = Field(min_length=1)
+
+
+class VersionApplyOut(CamelModel):
+    applied: int
+    retired: list[int]  # version numbers that became RETIRED
+
+
+# --- PIVOT SQL (GET /admin/systems/{id}/pivot-sql) --------------------------------------------
+
+
+class PivotSection(CamelModel):
+    section_key: str
+    name: str
+
+
+class PivotOut(CamelModel):
+    version_no: int
+    section_key: str
+    sections: list[PivotSection]
+    sql: str

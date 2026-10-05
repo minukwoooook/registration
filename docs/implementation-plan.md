@@ -425,7 +425,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 - 담당자 계정 권한 부여 SQL 템플릿(로컬에서는 테스트용 계정 하나로 확인).
 
 **Backend**
-- `apply-preview`·`apply`: 버전 포인터 변경, 새 Input 기본값 채움, link sync, 재계산(`VERSION_APPLY`), Checkbox 유지. 따르는 Registration이 0건이 된 옛 버전은 RETIRED.
+- `apply-preview`·`apply`: 버전 포인터 변경, 새 Input 기본값 채움, link sync, 재계산(`VERSION_APPLY`), Checkbox 유지. 따르는 Registration이 0건이 된 옛 버전은 RETIRED(적용·Registration 삭제·발행 직후 검사).
 - `GET /systems/{id}/registrations`, `GET /systems/{id}/compare`(Input Key 맞춤, 최신 라벨, "해당 버전에 없음", Item 이름 매칭, `diff`).
 - `GET /admin/systems/{id}/pivot-sql`.
 - **`recompute-status` 작업**(모든 Registration, `DATE`).

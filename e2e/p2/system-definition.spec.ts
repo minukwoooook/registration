@@ -148,7 +148,8 @@ test("publishing makes v1 with a change summary; a label fixed on v1 also reache
   await expect(
     app.getByRole("tab", { name: "버전 · 일괄 적용", selected: true }),
   ).toBeVisible();
-  await expect(app.getByRole("cell", { name: "v1" })).toBeVisible();
+  // the version list (P9: a list with registration counts, canvas A8)
+  await expect(app.getByRole("button", { name: "v1", exact: true })).toBeVisible();
 
   await app.getByRole("tab", { name: "입력 정의" }).click();
   await app.getByRole("button", { name: "편집 시작" }).click();

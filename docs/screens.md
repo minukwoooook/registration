@@ -21,7 +21,7 @@
 | S3 | `/projects/new` · `/projects/:pid` | Project 허브 (신규 모드와 상세 모드) | S3 Project 허브 |
 | S4 | `/projects/:pid/systems/new?revision=&system=&plan=&step=` | System 추가 + 저장 전 입력 단계 (메일 딥링크 대상) | S4 System 추가 |
 | S5 | `/registrations/:regId` | 등록 입력 | S5 등록 입력 |
-| S12 | `/systems/:sid?tab=list\|compare&regs=` | System 기준 화면 | S12 등록 목록 · 값 비교 |
+| S12 | `/systems/:sid?tab=list\|compare&regs=&base=` | System 기준 화면 | S12 등록 목록 · 값 비교 |
 | S6 | `/health?view=project\|revision&...` | 시스템 현황 | S6 히트맵 Project 단위 · Revision 단위 |
 | S7 | `/admin/systems` | System 목록 | S7 System 목록 |
 | S8 | `/admin/systems/:sid?tab=basic\|inputs\|deps\|defaults\|health\|versions\|pivot` | System 편집 | S8 각 탭 |
@@ -81,7 +81,10 @@ flowchart LR
 - S4의 입력 단계도 같은 폼을 쓴다. 이때는 하위 단계 줄 `[TraceX(선행) ✓] → [Perf]`을 표시하고, 하단 버튼은 [이 System 제외] [나중에 입력] [저장하고 다음]이다.
 
 ### S12 System 기준 화면
-- 등록 목록 탭(Input 열 선택, 체크 후 [선택 비교])과 값 비교 탭(기준 열, 차이 강조, [차이만 보기]).
+- 상단: [← 등록 현황], System 이름 · Scope · 설명 · 담당 · 현재 버전, 상태별 건수.
+- 등록 목록 탭: 상태 필터, 내 팀/전체, "표시할 Input" 칩(브라우저에 기억), 체크 후 [선택 N건 비교]. 행을 누르면 S5.
+- 값 비교 탭: 비교 대상 칩(기준 표시, 누르면 기준 변경, ✕로 제외), [+ 비교 대상](이 System의 다른 등록 고르기), [차이만 보기], 다른 값·한쪽에만 있는 Item 수. 표는 Section 줄 → Item 줄 → Input 행이고 기준 열과 다른 칸을 강조한다.
+- 고른 등록과 기준은 URL(`regs=31,40&base=31`)에 둔다. S5 [다른 등록과 비교]는 `tab=compare&regs=<그 등록>`으로 연다.
 
 ## 시스템 현황
 
@@ -92,7 +95,7 @@ flowchart LR
 ## ADMIN 화면
 
 ### S7 System 목록
-- 열: System, Code, Scope, 담당, 버전 상태(Draft 여부 표시), 등록 수(진행/전체), 기본 적용 Product Type, 상태 체크 사용 여부, 수정자·수정일.
+- 열: System, Code, Scope, 담당, 버전 상태(Draft 여부 표시), 등록 수(진행/전체, 진행 = 입력 필요 + 지원 중), 기본 적용 Product Type, 상태 체크 사용 여부, 수정자·수정일.
 
 ### S8 System 편집
 - 상단: [← System 목록], System 이름·Code·Scope, **Draft 줄**(저장 상태 "저장 안 됨/저장됨", 변경 건수, [저장] [변경 요약] [Draft 폐기] [버전 발행]). [버전 발행]은 변경 요약 확인 후 발행한다. 저장하지 않고 떠나면 경고한다.

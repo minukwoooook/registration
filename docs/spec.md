@@ -53,7 +53,12 @@
   - 발행된 버전이 없는(Draft만 있는) System은 PM에게 보이지 않는다. System 추가 화면, 추천, 알람에서 빠지고 Default System 자동 등록에서도 건너뛴다. ADMIN 화면에는 "미발행"로 표시한다.
   - ADMIN Query는 버전에 속하지 않고 공유된다. 쿼리를 고치면 그 쿼리를 참조하는 모든 버전에 즉시 반영된다. 쿼리 편집 화면에는 참조하는 System과 버전을 보여주고, 참조 중인 쿼리는 삭제할 수 없다.
   - 옛 버전을 따르는 Registration이 0건이 되면 그 버전은 자동으로 **RETIRED**(종료)가 된다. 정의는 이력으로 남는다.
+    - 검사 시점은 일괄 적용, Registration 삭제, 새 버전 발행 직후다. 그때 최신 발행 버전이 아닌 발행 버전 중 따르는 Registration이 없는 것을 모두 RETIRED로 바꾼다. 최신 발행 버전은 0건이어도 RETIRED가 되지 않는다.
 - **일괄 적용**: 대상 Registration을 미리보기로 보여준다. 기본 선택은 INCOMPLETE와 IN_PROGRESS이고, 적용 후 INCOMPLETE가 되는 건수도 표시한다. 적용하면 대상의 버전을 새 버전으로 바꾸고, 새 Input에 기본값을 채우고, 상태를 다시 계산한다. 새 버전에서 빠진 Input의 값은 보존하되 View에서 `IN_VERSION_YN='N'`으로 표시한다.
+  - 적용할 수 있는 버전은 **최신 발행 버전**뿐이다. 옛 버전으로 되돌리는 적용은 막는다.
+  - DONE·DEACTIVATED 건도 미리보기에 보이고 고를 수 있다(기본 선택만 아님).
+  - 새 값 칸은 Registration 생성과 같은 순서(Link → Prefill → 기본값)로 채운다. 이미 값이 있는 칸은 그대로 두고, Link 값은 새 버전의 연결로 다시 맞춘다. 버전이 바뀐 건의 후행에도 Link 동기화를 한다(빠진 Input이 연결 원본이었으면 후행은 연결 끊김이 된다).
+  - 미리보기의 변화 사유는 기본값으로 채워질 칸, 새로 생기는 누락, 해소되는 누락이다.
 - **선후행 관계**: 후행 System 화면에서 선행 System을 지정한다.
   - 여러 선행과 다단계 연결을 허용한다.
   - 순환 관계와 PR→P 관계는 금지한다.
@@ -63,6 +68,10 @@
 - **Default System**: System 화면에서 "기본 적용 Product Type"을 체크한다. Product Type별 목록 탭도 따로 둔다. 선행 System이 기본 목록에 없으면 경고한다.
 - **Alarm Rule**: System, Product Type, Milestone, 사전 알림 일수 목록(예: 30, 14, 7)으로 구성한다.
 - **PIVOT SQL 복사**: 해당 System의 가로형 조회 SQL을 만들어 준다. [ADR-0015](adr/0015-long-format-owner-views.md)
+  - 기준 버전(기본: 최신 발행 버전)과 Section(기본: 공통)을 고르면, 그 버전·Section의 Input이 열이 된다. 행은 Registration마다 1행이고, Sub Category Section이면 `ITEM_NAME` 열이 붙고 Item마다 1행이다. 값이 하나도 없는 Registration도 빈 행으로 나온다.
+  - 다중 값은 `VALUE_SEQ` 순서로 `, `로 잇는다(4000바이트를 넘으면 잘림).
+  - "지원 중만"을 켜면 `STATUS = 'IN_PROGRESS'`인 Registration만 나온다.
+  - 열 이름은 Input Key를 큰따옴표로 감싼 소문자 식별자다(`"jira_key"`). 고정 열(`PROJECT_CODE` 등)이나 예약어와 겹치지 않게 하기 위해서다.
 - **기준 정보**: Sub Category 타입, Project 확장 속성, 팀별 과제명·관련 팀 일괄 관리, 코드를 다룬다.
   - Sub Category 타입: **User Defined**(`USER_DEFINED`, 목록 쿼리 없음)는 마이그레이션으로 제공하며, 이름만 바꿀 수 있고 삭제할 수 없다. 기준 정보 화면에서 새로 추가하는 타입은 모두 목록형이므로 목록 쿼리가 반드시 있어야 한다. Section이 쓰고 있는 타입은 삭제할 수 없다.
   - Sub Category 타입의 이름은 코드처럼 겹칠 수 없다(대소문자만 다른 이름도 같은 이름으로 본다). 입력 정의 화면은 이름만 보여주고, 목록형 Section의 이름도 타입 이름에서 오기 때문이다. 추가와 이름 변경 모두에 적용한다.
@@ -141,14 +150,18 @@
 
 한 System의 모든 Registration을 모아 보고, 여러 Project의 값을 비교하는 화면이다.
 
+- 상단에 System 이름, Scope, 설명, 담당자, 최신 발행 버전과 상태별 건수(지원 중, 입력 필요, 완료)를 보여준다.
 - **등록 목록 탭**: 행은 이 System의 Registration 전체다. 열은 상태, 버전, 지원 기간과 **사용자가 고른 Input 열**이다. 고른 열은 브라우저에 기억한다.
-  - Sub Category Input은 Item 목록으로 요약해서 보여준다.
+  - 고를 수 있는 열은 최신 발행 버전의 공통 Section Input과, Sub Category Section마다 한 열이다. Sub Category Section 열은 그 Registration의 Item 목록으로 요약한다.
+  - 필터: 상태(전체 또는 한 상태), 내 팀(기본, 등록 현황과 같이 Project 관련 팀 기준)/전체.
   - 체크박스로 등록 건을 고르고 [선택 비교]를 누르면 값 비교 탭으로 간다.
-- **값 비교 탭**: 열은 고른 Registration(2개 이상), 행은 Input이다.
+- **값 비교 탭**: 열은 고른 Registration, 행은 Input이다. 2개 이상이어야 비교가 되고, 1개뿐이면 "비교할 등록을 추가하세요"와 [+ 비교 대상]을 보여준다.
   - 첫 열이 **기준**이고, 기준과 다른 칸을 강조한다. 기준 열은 칩을 클릭해서 바꿀 수 있다. [차이만 보기] 토글이 있다.
   - 행은 **Input Key**로 맞춘다. 라벨은 최신 버전 것을 쓰고, 그 등록 건의 버전에 없는 Input은 "해당 버전에 없음"으로 표시한다.
   - Sub Category Section은 **같은 이름의 Item끼리** 비교하고, 한쪽에만 있는 Item은 "Item 없음"으로 표시한다.
-- 진입 경로: System 기준 보기의 System 이름, 등록 현황 System 필터의 [값 비교], 입력 폼의 [다른 등록과 비교], 시스템 현황 히트맵의 열 머리.
+  - 다중 값은 순서와 관계없이 같은 값들이면 같다고 본다. "해당 버전에 없음"·"Item 없음"은 값이 있는 칸과 다르다.
+  - 값 칸을 누르면 그 등록의 입력 화면으로 간다.
+- 진입 경로: System 기준 보기의 System 이름, 등록 현황 System 필터의 [값 비교], 입력 폼의 [다른 등록과 비교](값 비교 탭을 그 등록을 기준으로 연다), 시스템 현황 히트맵의 열 머리.
 
 ## 5. 시스템 현황 (Health Check) 페이지
 

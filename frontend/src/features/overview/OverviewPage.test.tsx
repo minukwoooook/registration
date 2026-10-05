@@ -103,7 +103,10 @@ describe("OverviewPage (S1 등록 현황)", () => {
     await screen.findByText("A칩");
     expect(last().get("system")).toBe("3");
     expect(screen.getByText("DVFS가 등록·추천된 Project 1건")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "DVFS 값 비교 →" })).toBeDisabled();
+    expect(screen.getByRole("link", { name: "DVFS 값 비교 →" })).toHaveAttribute(
+      "href",
+      "/systems/3",
+    );
   });
 
   it("switches to the System view", async () => {

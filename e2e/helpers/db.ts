@@ -36,3 +36,25 @@ export async function execute(
     await conn.close();
   }
 }
+
+/** Run a query as the local System owner account (REG_OWNER, db/docker-init): it sees only
+ * the owner views it was granted (db/dev/stub/003_owner_grants.sql). */
+export async function queryAsOwner(sql: string) {
+  const conn = await oracledb.getConnection({
+    user: "REG_OWNER",
+    password: "reg_owner",
+    connectString: process.env.E2E_DB_DSN ?? "localhost:1521/XEPDB1",
+  });
+  try {
+    await conn.execute(
+      `ALTER SESSION SET CURRENT_SCHEMA = ${process.env.DB_USER ?? "REG"}`,
+    );
+    const result = await conn.execute(sql);
+    return {
+      columns: (result.metaData ?? []).map((m) => m.name),
+      rows: result.rows ?? [],
+    };
+  } finally {
+    await conn.close();
+  }
+}

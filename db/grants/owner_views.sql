@@ -1,0 +1,10 @@
+-- Template: give a System owner's account read access to the owner views (erd.md 8, ADR-0015).
+-- Not applied by the migrator. Replace <OWNER> (the owner's account) and <APP> (our schema).
+
+-- 1. As <APP>:
+GRANT SELECT ON V_REG_SUMMARY TO <OWNER>;
+GRANT SELECT ON V_REG_VALUE TO <OWNER>;
+
+-- 2. As <OWNER> (needs CREATE SYNONYM), so the copied PIVOT SQL runs unqualified:
+-- CREATE SYNONYM V_REG_SUMMARY FOR <APP>.V_REG_SUMMARY;
+-- CREATE SYNONYM V_REG_VALUE FOR <APP>.V_REG_VALUE;

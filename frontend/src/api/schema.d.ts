@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/internal/jobs/recompute-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Recompute Status */
+        post: operations["recompute_status_internal_jobs_recompute_status_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/internal/jobs/milestone-alarm": {
         parameters: {
             query?: never;
@@ -595,6 +612,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/systems/{system_id}/registrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Registrations */
+        get: operations["registrations_api_v1_systems__system_id__registrations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/systems/{system_id}/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Compare */
+        get: operations["compare_api_v1_systems__system_id__compare_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health/heatmap": {
         parameters: {
             query?: never;
@@ -1003,6 +1054,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/versions/{version_id}/apply-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply Preview */
+        post: operations["apply_preview_api_v1_admin_versions__version_id__apply_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/versions/{version_id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply */
+        post: operations["apply_api_v1_admin_versions__version_id__apply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/versions/{version_id}/display": {
         parameters: {
             query?: never;
@@ -1223,6 +1308,23 @@ export interface paths {
         get: operations["list_all_api_v1_admin_aliases_get"];
         /** Put All */
         put: operations["put_all_api_v1_admin_aliases_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/systems/{system_id}/pivot-sql": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pivot Sql */
+        get: operations["pivot_sql_api_v1_admin_systems__system_id__pivot_sql_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1522,6 +1624,61 @@ export interface components {
         CodePatch: {
             /** Code */
             code: string;
+        };
+        /** CompareCellOut */
+        CompareCellOut: {
+            /** Values */
+            values: string[];
+            /** Source */
+            source: string | null;
+            /** Absent */
+            absent: string | null;
+            /** Versionno */
+            versionNo: number | null;
+            /** Diff */
+            diff: boolean;
+        };
+        /** CompareColumn */
+        CompareColumn: {
+            /** Registrationid */
+            registrationId: number;
+            /** Label */
+            label: string;
+            /** Versionno */
+            versionNo: number;
+            /** Status */
+            status: string;
+            /** Missingcount */
+            missingCount: number;
+        };
+        /** CompareOut */
+        CompareOut: {
+            system: components["schemas"]["ViewSystem"];
+            /** Base */
+            base: number;
+            /** Columns */
+            columns: components["schemas"]["CompareColumn"][];
+            /** Rows */
+            rows: components["schemas"]["CompareRowOut"][];
+        };
+        /** CompareRowOut */
+        CompareRowOut: {
+            /** Sectionkey */
+            sectionKey: string;
+            /** Sectionname */
+            sectionName: string;
+            /** Item */
+            item: string | null;
+            /** Inputkey */
+            inputKey: string;
+            /** Label */
+            label: string;
+            /** Required */
+            required: boolean;
+            /** Cells */
+            cells: {
+                [key: string]: components["schemas"]["CompareCellOut"];
+            };
         };
         /** CopyChange */
         CopyChange: {
@@ -2319,6 +2476,42 @@ export interface components {
             /** Mode */
             mode: string;
         };
+        /** ListColumn */
+        ListColumn: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Kind */
+            kind: string;
+        };
+        /** ListRow */
+        ListRow: {
+            /** Registrationid */
+            registrationId: number;
+            /** Projectid */
+            projectId: number;
+            /** Projectdisplayname */
+            projectDisplayName: string;
+            /** Revisionname */
+            revisionName: string | null;
+            /** Status */
+            status: string;
+            /** Missingcount */
+            missingCount: number;
+            /** Versionno */
+            versionNo: number;
+            /** Supportstart */
+            supportStart: string | null;
+            /** Supportend */
+            supportEnd: string | null;
+            /** Supportenddefault */
+            supportEndDefault: boolean;
+            /** Values */
+            values: {
+                [key: string]: string[];
+            };
+        };
         /** LookupCode */
         LookupCode: {
             /** Code */
@@ -2445,6 +2638,24 @@ export interface components {
         OwnersPut: {
             /** Userids */
             userIds: string[];
+        };
+        /** PivotOut */
+        PivotOut: {
+            /** Versionno */
+            versionNo: number;
+            /** Sectionkey */
+            sectionKey: string;
+            /** Sections */
+            sections: components["schemas"]["PivotSection"][];
+            /** Sql */
+            sql: string;
+        };
+        /** PivotSection */
+        PivotSection: {
+            /** Sectionkey */
+            sectionKey: string;
+            /** Name */
+            name: string;
         };
         /** PlanIn */
         PlanIn: {
@@ -2794,12 +3005,24 @@ export interface components {
              */
             predecessors: string[];
         };
+        /** RecomputeJobOut */
+        RecomputeJobOut: {
+            /** Changed */
+            changed: number;
+        };
         /** RefName */
         RefName: {
             /** Id */
             id: number;
             /** Name */
             name: string;
+        };
+        /** RegCounts */
+        RegCounts: {
+            /** Ongoing */
+            ongoing: number;
+            /** Total */
+            total: number;
         };
         /** RegDeleteOut */
         RegDeleteOut: {
@@ -2861,6 +3084,18 @@ export interface components {
              * @enum {string}
              */
             origin: "MANUAL" | "PREDECESSOR";
+        };
+        /** RegistrationListOut */
+        RegistrationListOut: {
+            system: components["schemas"]["ViewSystem"];
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            /** Columns */
+            columns: components["schemas"]["ListColumn"][];
+            /** Rows */
+            rows: components["schemas"]["ListRow"][];
         };
         /** ResyncIn */
         ResyncIn: {
@@ -3182,6 +3417,7 @@ export interface components {
             draftVersionId: number | null;
             /** Healthcheck */
             healthCheck: boolean;
+            registrations: components["schemas"]["RegCounts"];
             /** Updatedby */
             updatedBy: string | null;
             /**
@@ -3318,6 +3554,71 @@ export interface components {
              */
             itemsRemoved: components["schemas"]["ItemRef"][];
         };
+        /** VersionApplyIn */
+        VersionApplyIn: {
+            /** Registrationids */
+            registrationIds: number[];
+        };
+        /** VersionApplyItem */
+        VersionApplyItem: {
+            /** Registrationid */
+            registrationId: number;
+            /** Projectdisplayname */
+            projectDisplayName: string;
+            /** Revisionname */
+            revisionName: string | null;
+            /** Fromversionno */
+            fromVersionNo: number;
+            /** Currentstatus */
+            currentStatus: string;
+            /** Currentmissing */
+            currentMissing: number;
+            /** Afterstatus */
+            afterStatus: string;
+            /** Aftermissing */
+            afterMissing: number;
+            /** Defaultsfilled */
+            defaultsFilled: number;
+            /** Selectedbydefault */
+            selectedByDefault: boolean;
+            /** Reasons */
+            reasons: components["schemas"]["VersionApplyReason"][];
+        };
+        /** VersionApplyOut */
+        VersionApplyOut: {
+            /** Applied */
+            applied: number;
+            /** Retired */
+            retired: number[];
+        };
+        /** VersionApplyPreviewIn */
+        VersionApplyPreviewIn: {
+            /** Fromversionids */
+            fromVersionIds: number[];
+        };
+        /** VersionApplyPreviewOut */
+        VersionApplyPreviewOut: {
+            /** Versionno */
+            versionNo: number;
+            /** Items */
+            items: components["schemas"]["VersionApplyItem"][];
+        };
+        /** VersionApplyReason */
+        VersionApplyReason: {
+            /** Kind */
+            kind: string;
+            /** Sectionkey */
+            sectionKey: string;
+            /** Inputkey */
+            inputKey: string | null;
+            /** Item */
+            item: string | null;
+            /**
+             * Values
+             * @default []
+             */
+            values: string[];
+        };
         /** VersionDefinitionOut */
         VersionDefinitionOut: {
             /**
@@ -3353,6 +3654,28 @@ export interface components {
             publishedBy: string | null;
             /** Publishedat */
             publishedAt: string | null;
+            /**
+             * Registrationcount
+             * @default 0
+             */
+            registrationCount: number;
+        };
+        /** ViewSystem */
+        ViewSystem: {
+            /** Systemid */
+            systemId: number;
+            /** Systemcode */
+            systemCode: string;
+            /** Systemname */
+            systemName: string;
+            /** Scope */
+            scope: string;
+            /** Description */
+            description: string | null;
+            /** Owners */
+            owners: string[];
+            /** Latestversionno */
+            latestVersionNo: number | null;
         };
         /** Warning */
         Warning: {
@@ -3372,6 +3695,37 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    recompute_status_internal_jobs_recompute_status_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecomputeJobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     milestone_alarm_internal_jobs_milestone_alarm_post: {
         parameters: {
             query?: never;
@@ -4689,6 +5043,78 @@ export interface operations {
             };
         };
     };
+    registrations_api_v1_systems__system_id__registrations_get: {
+        parameters: {
+            query?: {
+                team?: string;
+                status?: string | null;
+            };
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path: {
+                system_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistrationListOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compare_api_v1_systems__system_id__compare_get: {
+        parameters: {
+            query?: {
+                regs?: string;
+                base?: number | null;
+            };
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path: {
+                system_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompareOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_heatmap_api_v1_health_heatmap_get: {
         parameters: {
             query?: {
@@ -5936,6 +6362,80 @@ export interface operations {
             };
         };
     };
+    apply_preview_api_v1_admin_versions__version_id__apply_preview_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path: {
+                version_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionApplyPreviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionApplyPreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    apply_api_v1_admin_versions__version_id__apply_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path: {
+                version_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionApplyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionApplyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     patch_display_api_v1_admin_versions__version_id__display_patch: {
         parameters: {
             query?: never;
@@ -6578,6 +7078,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectTeamsOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pivot_sql_api_v1_admin_systems__system_id__pivot_sql_get: {
+        parameters: {
+            query?: {
+                version?: number | null;
+                section?: string;
+                activeOnly?: boolean;
+            };
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path: {
+                system_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PivotOut"];
                 };
             };
             /** @description Validation Error */

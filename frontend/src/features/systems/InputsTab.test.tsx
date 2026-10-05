@@ -110,6 +110,7 @@ const system = (over: Partial<SystemInfo> = {}): SystemInfo => ({
   latestVersionNo: 1,
   draftVersionId: null,
   healthCheck: false,
+  registrations: { ongoing: 0, total: 0 },
   updatedBy: "adm01",
   updatedAt: "2026-09-29T00:00:00",
   ...over,

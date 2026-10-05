@@ -17,6 +17,7 @@ from app.api import (
     registrations,
     revisions,
     runtime,
+    system_view,
     users,
 )
 from app.api.errors import install_error_handlers
@@ -47,6 +48,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         registrations.router,
         registration_plans.router,
         runtime.router,
+        system_view.router,
         health.router,
         job_runner.router,
         admin.router,

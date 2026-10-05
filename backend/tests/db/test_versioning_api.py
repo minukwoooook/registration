@@ -4,10 +4,13 @@ import pytest
 
 from tests.db.helpers import (
     ADMIN,
+    create_project,
     create_query,
     create_subcat,
     create_system,
+    publish_system,
     put_draft,
+    register,
     section,
     text_input,
 )
@@ -224,6 +227,31 @@ def test_changes_are_against_the_latest_published_version(api):
     assert got == [("INPUT_ADDED", "c"), ("INPUT_REMOVED", "b"), ("REQUIRED_CHANGED", "a")]
 
 
+def test_a_published_version_shows_its_changes_against_the_one_before(api):
+    """S8 버전 · 일괄 적용: "v1 → v2 변경 요약" (P9)."""
+    s = create_system(api)
+    put_draft(api, s["id"], section("common", text_input("a"), text_input("b")))
+    v1 = _publish(api, s["id"]).json()["versionId"]
+    api.post(f"{SYS}/{s['id']}/draft", headers=ADMIN)
+    put_draft(api, s["id"], section("common", text_input("a"), text_input("c")))
+    v2 = _publish(api, s["id"]).json()["versionId"]
+    got = api.get(f"/api/v1/admin/versions/{v2}", headers=ADMIN).json()
+    assert [(c["kind"], c["inputKey"]) for c in got["changes"]] == [
+        ("INPUT_ADDED", "c"),
+        ("INPUT_REMOVED", "b"),
+    ]
+    first = api.get(f"/api/v1/admin/versions/{v1}", headers=ADMIN).json()
+    assert {c["kind"] for c in first["changes"]} == {"SECTION_ADDED", "INPUT_ADDED"}  # vs nothing
+
+
+def test_version_list_counts_the_registrations_that_follow_each_version(api):
+    s = publish_system(api, "S", "P", section("common", text_input("a")))
+    p = create_project(api, "PRJ1", "One")
+    register(api, s["id"], p["id"])
+    got = api.get(f"{SYS}/{s['id']}/versions", headers=ADMIN).json()
+    assert [(v["versionNo"], v["registrationCount"]) for v in got] == [(1, 1)]
+
+
 def test_published_input_type_cannot_change(api):
     s = create_system(api)
     put_draft(api, s["id"], section("common", text_input("a")))
@@ -335,7 +363,7 @@ def test_version_list_puts_the_draft_first(api):
     assert [(v["versionNo"], v["state"], v["note"]) for v in got] == [
         (None, "DRAFT", None),
         (2, "PUBLISHED", "v2"),
-        (1, "PUBLISHED", "v1"),
+        (1, "RETIRED", "v1"),  # nobody follows v1 (P9)
     ]
     assert got[1]["publishedBy"] == "adm01"
 
