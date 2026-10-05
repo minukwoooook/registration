@@ -10,6 +10,7 @@ from app.engine.draft_validator import (
     DraftContext,
     SourceInput,
     check_draft,
+    health_bind_violations,
     rule_violations,
 )
 from app.engine.query_executor import QueryPurpose
@@ -595,3 +596,25 @@ def test_a_link_input_has_no_default_but_a_prefill_may():
     ]
     assert reasons(d(common(linked(attrs=default))), LINK_CTX) == (409, {"DEFAULT_NOT_ALLOWED"})
     check_draft(d(common(linked(mode="PREFILL", attrs=default))), LINK_CTX)
+
+
+# --- Health Check query binds (Registration level: the common Section only) -----------------
+
+
+def test_health_query_may_bind_project_revision_and_common_inputs():
+    defn = d(common(text()), block(text("spec_path")))
+    assert health_bind_violations(["project_code", "revision", "in_jira_key"], defn, Scope.PR) == []
+
+
+def test_health_query_cannot_bind_item_name_item_inputs_or_unknown_keys():
+    defn = d(common(text()), block(text("spec_path")))
+    binds = ["item_name", "in_spec_path", "in_nope"]
+    assert health_bind_violations(binds, defn, Scope.PR) == binds
+
+
+def test_health_query_of_a_p_system_cannot_bind_revision():
+    assert health_bind_violations(["revision"], d(common()), Scope.P) == ["revision"]
+
+
+def test_health_query_without_a_definition_knows_no_input():
+    assert health_bind_violations(["project_code", "in_x"], None, Scope.PR) == ["in_x"]

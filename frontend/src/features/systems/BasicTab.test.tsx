@@ -18,6 +18,7 @@ const SYS: SystemInfo = {
   latestVersionId: null,
   latestVersionNo: null,
   draftVersionId: 3,
+  healthCheck: false,
   updatedBy: "adm01",
   updatedAt: "2026-09-29T00:00:00",
 };

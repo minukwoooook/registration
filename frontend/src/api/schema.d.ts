@@ -21,6 +21,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/internal/jobs/health-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Health Check */
+        post: operations["health_check_internal_jobs_health_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/jobs/purge-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Purge History */
+        post: operations["purge_history_internal_jobs_purge_history_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me": {
         parameters: {
             query?: never;
@@ -561,6 +595,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/health/heatmap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Heatmap */
+        get: operations["get_heatmap_api_v1_health_heatmap_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/health/run-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run All
+         * @description Every check in the background; a check already running is joined (D6).
+         */
+        post: operations["run_all_api_v1_health_run_all_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/health/{reg_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** History */
+        get: operations["history_api_v1_health__reg_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/health/{reg_id}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run One */
+        post: operations["run_one_api_v1_health__reg_id__run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Job */
+        get: operations["get_job_api_v1_jobs__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/action-plugins": {
         parameters: {
             query?: never;
@@ -785,6 +907,24 @@ export interface paths {
         get?: never;
         /** Put Owners */
         put: operations["put_owners_api_v1_admin_systems__system_id__owners_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/systems/{system_id}/health-query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Health Query */
+        get: operations["get_health_query_api_v1_admin_systems__system_id__health_query_get"];
+        /** Put Health Query */
+        put: operations["put_health_query_api_v1_admin_systems__system_id__health_query_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1292,6 +1432,28 @@ export interface components {
             sectionKey?: string | null;
             /** Inputkey */
             inputKey?: string | null;
+        };
+        /** CheckJobOut */
+        CheckJobOut: {
+            /** Checked */
+            checked: number;
+        };
+        /**
+         * CheckOut
+         * @description A stored check result (POST /health/{regId}/run).
+         */
+        CheckOut: {
+            /** Status */
+            status: string;
+            /** Message */
+            message: string;
+            /** Streak */
+            streak: number;
+            /**
+             * Checkedat
+             * Format: date-time
+             */
+            checkedAt: string;
         };
         /** Chip */
         Chip: {
@@ -1802,6 +1964,154 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** HealthHistoryOut */
+        HealthHistoryOut: {
+            /** Entries */
+            entries: components["schemas"]["HistoryEntry"][];
+            /** Nextcursor */
+            nextCursor: string | null;
+        };
+        /**
+         * HealthItem
+         * @description A Registration's latest result (S8 최근 결과).
+         */
+        HealthItem: {
+            /** Registrationid */
+            registrationId: number;
+            /** Label */
+            label: string;
+            /** Status */
+            status: string;
+            /** Message */
+            message: string | null;
+            /** Streak */
+            streak: number;
+            /**
+             * Checkedat
+             * Format: date-time
+             */
+            checkedAt: string;
+        };
+        /** HealthJudged */
+        HealthJudged: {
+            /** Status */
+            status: string;
+            /** Message */
+            message: string;
+        };
+        /** HealthQueryOut */
+        HealthQueryOut: {
+            /** Sqltext */
+            sqlText: string | null;
+            /** Use */
+            use: boolean;
+            recent: components["schemas"]["HealthRecent"];
+            /** Items */
+            items: components["schemas"]["HealthItem"][];
+            /** Samples */
+            samples: components["schemas"]["SampleReg"][];
+        };
+        /** HealthQueryPut */
+        HealthQueryPut: {
+            /** Sqltext */
+            sqlText?: string | null;
+            /** Use */
+            use: boolean;
+        };
+        /**
+         * HealthRecent
+         * @description Latest results of the System's Registrations.
+         */
+        HealthRecent: {
+            /** Ok */
+            ok: number;
+            /** Warn */
+            warn: number;
+            /** Fail */
+            fail: number;
+            /** Lastcheckedat */
+            lastCheckedAt: string | null;
+        };
+        /** HeatmapCell */
+        HeatmapCell: {
+            /** State */
+            state: string;
+            /** Detail */
+            detail: components["schemas"]["HeatmapDetail"][];
+        };
+        /** HeatmapColumn */
+        HeatmapColumn: {
+            /** Systemid */
+            systemId: number;
+            /** Name */
+            name: string;
+            /** Scope */
+            scope: string;
+        };
+        /**
+         * HeatmapDetail
+         * @description One Registration in a cell (a PR System cell has one per Revision).
+         */
+        HeatmapDetail: {
+            /** Registrationid */
+            registrationId: number;
+            /** Revisionname */
+            revisionName: string | null;
+            /** State */
+            state: string;
+            /** Message */
+            message: string | null;
+            /** Streak */
+            streak: number;
+            /** Checkedat */
+            checkedAt: string | null;
+            /** Nocheck */
+            noCheck: boolean;
+        };
+        /** HeatmapOut */
+        HeatmapOut: {
+            /** Summary */
+            summary: {
+                [key: string]: number;
+            };
+            /** Columns */
+            columns: components["schemas"]["HeatmapColumn"][];
+            /** Rows */
+            rows: components["schemas"]["HeatmapRow"][];
+            /** Checkedat */
+            checkedAt: string | null;
+            /** Projectoptions */
+            projectOptions: components["schemas"]["ProjectOption"][];
+        };
+        /** HeatmapRow */
+        HeatmapRow: {
+            /** Projectid */
+            projectId: number;
+            /** Displayname */
+            displayName: string;
+            /** Producttype */
+            productType: string | null;
+            /** Revisionid */
+            revisionId?: number | null;
+            /** Revisionname */
+            revisionName?: string | null;
+            /** Cells */
+            cells: {
+                [key: string]: components["schemas"]["HeatmapCell"];
+            };
+        };
+        /** HistoryEntry */
+        HistoryEntry: {
+            /** Status */
+            status: string;
+            /** Message */
+            message: string | null;
+            /**
+             * Checkedat
+             * Format: date-time
+             */
+            checkedAt: string;
+        };
         /** HistoryOut */
         HistoryOut: {
             /** Entries */
@@ -1952,6 +2262,33 @@ export interface components {
             sectionKey: string;
             /** Name */
             name: string;
+        };
+        /** JobOut */
+        JobOut: {
+            /** Jobid */
+            jobId: number;
+            /** Type */
+            type: string;
+            /** Status */
+            status: string;
+            /** Total */
+            total: number;
+            /** Done */
+            done: number;
+            /**
+             * Startedat
+             * Format: date-time
+             */
+            startedAt: string;
+            /** Finishedat */
+            finishedAt: string | null;
+            /** Error */
+            error: string | null;
+        };
+        /** JobStarted */
+        JobStarted: {
+            /** Jobid */
+            jobId: number;
         };
         /**
          * LinkIssue
@@ -2260,6 +2597,13 @@ export interface components {
             /** Boicode */
             boiCode?: string | null;
         };
+        /** ProjectOption */
+        ProjectOption: {
+            /** Projectid */
+            projectId: number;
+            /** Displayname */
+            displayName: string;
+        };
         /** ProjectOut */
         ProjectOut: {
             /** Id */
@@ -2375,6 +2719,13 @@ export interface components {
             /** Changes */
             changes: components["schemas"]["Change"][];
         };
+        /** PurgeOut */
+        PurgeOut: {
+            /** Healthhist */
+            healthHist: number;
+            /** Jobruns */
+            jobRuns: number;
+        };
         /** QueryIn */
         QueryIn: {
             purpose: components["schemas"]["QueryPurpose"];
@@ -2409,6 +2760,8 @@ export interface components {
             sampleProjectId?: number | null;
             /** Samplerevisionid */
             sampleRevisionId?: number | null;
+            /** Sampleregid */
+            sampleRegId?: number | null;
             /**
              * Binds
              * @default {}
@@ -2425,6 +2778,7 @@ export interface components {
             rows: unknown[][];
             /** Truncated */
             truncated: boolean;
+            health?: components["schemas"]["HealthJudged"] | null;
         };
         /** ReasonOut */
         ReasonOut: {
@@ -2593,6 +2947,13 @@ export interface components {
              *     }
              */
             formValues: components["schemas"]["FormValues"];
+        };
+        /** SampleReg */
+        SampleReg: {
+            /** Registrationid */
+            registrationId: number;
+            /** Label */
+            label: string;
         };
         /** SaveOut */
         SaveOut: {
@@ -2819,6 +3180,8 @@ export interface components {
             latestVersionNo: number | null;
             /** Draftversionid */
             draftVersionId: number | null;
+            /** Healthcheck */
+            healthCheck: boolean;
             /** Updatedby */
             updatedBy: string | null;
             /**
@@ -3027,6 +3390,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AlarmJobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    health_check_internal_jobs_health_check_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckJobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    purge_history_internal_jobs_purge_history_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurgeOut"];
                 };
             };
             /** @description Validation Error */
@@ -4264,6 +4689,173 @@ export interface operations {
             };
         };
     };
+    get_heatmap_api_v1_health_heatmap_get: {
+        parameters: {
+            query?: {
+                view?: "project" | "revision";
+                team?: "mine" | "all";
+                status?: "ongoing" | "all";
+                state?: ("ERROR" | "WARNING" | "INCOMPLETE" | "OK" | "DONE" | "DEACTIVATED") | null;
+                projectIds?: string;
+                systemIds?: string;
+            };
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeatmapOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_all_api_v1_health_run_all_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    history_api_v1_health__reg_id__history_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                reg_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthHistoryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_one_api_v1_health__reg_id__run_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path: {
+                reg_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_job_api_v1_jobs__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_plugins_api_v1_admin_action_plugins_get: {
         parameters: {
             query?: never;
@@ -5024,6 +5616,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SystemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_health_query_api_v1_admin_systems__system_id__health_query_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path: {
+                system_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthQueryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_health_query_api_v1_admin_systems__system_id__health_query_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path: {
+                system_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HealthQueryPut"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthQueryOut"];
                 };
             };
             /** @description Validation Error */

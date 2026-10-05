@@ -13,7 +13,8 @@ SELECT s.SYSTEM_ID, s.SYSTEM_CODE, s.SYSTEM_NAME, s.DESCRIPTION, s.SCOPE, s.USE_
        (SELECT MAX(v.VERSION_NO)
           FROM SYS_VERSION v WHERE v.SYSTEM_ID = s.SYSTEM_ID AND v.STATE = 'PUBLISHED'),
        (SELECT MAX(v.SYS_VERSION_ID)
-          FROM SYS_VERSION v WHERE v.SYSTEM_ID = s.SYSTEM_ID AND v.STATE = 'DRAFT')
+          FROM SYS_VERSION v WHERE v.SYSTEM_ID = s.SYSTEM_ID AND v.STATE = 'DRAFT'),
+       CASE WHEN s.HEALTH_QUERY_ID IS NOT NULL AND s.HEALTH_USE_YN = 'Y' THEN 'Y' ELSE 'N' END
   FROM SYS_SYSTEM s
 """
 
@@ -54,6 +55,7 @@ def _rows(conn: oracledb.Connection, where: str = "", **binds) -> list[SystemOut
             latest_version_id=r[8],
             latest_version_no=r[9],
             draft_version_id=r[10],
+            health_check=is_y(r[11]),
             owners=owners[r[0]],
         )
         for r in rows

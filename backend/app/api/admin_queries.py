@@ -7,8 +7,11 @@ from app.api.errors import ApiError
 from app.auth.adapter import CurrentUser, current_user
 from app.db import get_conn
 from app.engine import query_executor
+from app.engine.health import judge
+from app.engine.query_executor import QueryPurpose
 from app.models.admin import (
     AdminQueryOut,
+    HealthJudged,
     QueryIn,
     QueryPatch,
     QueryRef,
@@ -17,6 +20,7 @@ from app.models.admin import (
 )
 from app.repositories import admin_queries as repo
 from app.repositories import projects, revisions, versioning
+from app.services import health
 from app.services import versioning as versioning_service
 
 router = APIRouter(prefix="/queries")
@@ -80,8 +84,14 @@ def test_query(
                 [{"field": "sampleRevisionId", "reason": "NOT_IN_PROJECT"}],
             )
         binds["revision"] = r.name
+    if body.sample_reg_id is not None and body.purpose == QueryPurpose.HEALTH:
+        binds.update(health.sample_binds(conn, body.sample_reg_id, body.sql_text))
     result = query_executor.execute(conn, body.sql_text, body.purpose, binds)
-    return QueryTestOut(columns=result.columns, rows=result.rows, truncated=result.truncated)
+    out = QueryTestOut(columns=result.columns, rows=result.rows, truncated=result.truncated)
+    if body.purpose == QueryPurpose.HEALTH:
+        status, message = judge(result.columns, result.rows)
+        out.health = HealthJudged(status=status, message=message)
+    return out
 
 
 @router.get("/{query_id}", response_model=AdminQueryOut)

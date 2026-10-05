@@ -50,7 +50,7 @@ flowchart LR
 | **action plugins** | Checkbox Action. SQL Action은 query executor를 거치고, 외부 API(Jira 등)는 코드 플러그인으로 처리한다. [ADR-0014](adr/0014-checkbox-actions-sql-and-plugins.md) |
 | **versioning** | System Version의 Draft 생성, 발행, 일괄 적용(미리보기 포함). [ADR-0008](adr/0008-input-definition-versioning.md) |
 | **jobs** | `/internal/jobs/*`: 상태 일일 재계산, Milestone 알람, Health Check, 이력 정리 |
-| **job runner** | 화면에서 요청한 장시간 작업(전체 Health Check)을 백그라운드로 실행하고 `GET /jobs/{id}`로 진행률을 제공한다. |
+| **job runner** | 화면에서 요청한 장시간 작업(전체 Health Check)을 백그라운드로 실행하고 `GET /jobs/{id}`로 진행률을 제공한다. 진행률은 `JOB_RUN`에 저장한다(D6). |
 
 ## 배치 작업 (Airflow → Backend)
 
@@ -59,7 +59,7 @@ flowchart LR
 | `recompute-status` | 매일 00:10 (KST) | 모든 Registration의 상태를 다시 계산한다. 날짜가 지나 DONE이 된 건, MTO 변경, 전사 데이터 변경을 반영한다. |
 | `milestone-alarm` | 매일 08:00 (KST) | Alarm Rule과 전사 Milestone을 대조해 대상에게 메일을 INSERT한다. `NOTI_LOG`로 중복을 막는다. |
 | `health-check` | 매시간 | IN_PROGRESS이면서 Health Check 쿼리가 있는 System의 Registration을 체크한다. |
-| `purge-history` | 매일 | 90일이 지난 `HEALTH_HIST`를 삭제한다. |
+| `purge-history` | 매일 | 90일이 지난 `HEALTH_HIST`와 `JOB_RUN`을 삭제한다. |
 
 내부 API는 Airflow만 호출할 수 있도록 공유 토큰으로 보호한다.
 

@@ -1,0 +1,143 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Button, Card, Radio, Space, Spin, Typography } from "antd";
+import { useState } from "react";
+import { Link } from "react-router";
+import { apiFetch } from "../../api/client";
+import { describeRejection } from "../../api/queryRejection";
+import type { HealthQuery } from "../../api/types";
+import { HealthBadge, HeatSquare } from "../../components/HealthBadge";
+import { QueryEditor } from "../../components/QueryEditor";
+import { C } from "../../app/theme";
+
+const time = (at: string | null | undefined) => (at ? at.slice(0, 16).replace("T", " ") : "");
+
+// S8 → 상태 체크 (canvas A7). The query is not versioned: saved at once and used from the next
+// check (spec → 시스템 현황 (Health Check) 페이지).
+export function HealthTab({ systemId }: { systemId: number }) {
+  const key = ["admin", "health-query", systemId];
+  const qc = useQueryClient();
+  const data = useQuery({
+    queryKey: key,
+    queryFn: () => apiFetch<HealthQuery>(`/admin/systems/${systemId}/health-query`),
+  });
+  if (!data.data) return <Spin />;
+  return (
+    <Editor
+      key={data.data.sqlText ?? ""}
+      systemId={systemId}
+      data={data.data}
+      onSaved={(next) => {
+        qc.setQueryData(key, next);
+        qc.invalidateQueries({ queryKey: ["admin", "system", systemId] });
+        qc.invalidateQueries({ queryKey: ["admin", "systems"] });
+      }}
+    />
+  );
+}
+
+type EditorProps = { systemId: number; data: HealthQuery; onSaved: (next: HealthQuery) => void };
+
+function Editor({ systemId, data, onSaved }: EditorProps) {
+  const [sql, setSql] = useState(data.sqlText ?? "");
+  const [use, setUse] = useState(data.use);
+  const save = useMutation({
+    meta: { silent: true },
+    mutationFn: () =>
+      apiFetch<HealthQuery>(`/admin/systems/${systemId}/health-query`, {
+        method: "PUT",
+        body: { sqlText: sql.trim() ? sql : null, use },
+      }),
+    onSuccess: onSaved,
+  });
+  const errors = save.isError ? (describeRejection(save.error) ?? [save.error.message]) : null;
+
+  return (
+    <div style={{ display: "flex", gap: 14, alignItems: "flex-start" }}>
+      <Card style={{ flexGrow: 1 }} styles={{ body: { padding: "14px 16px" } }}>
+        <Space orientation="vertical" size={10} style={{ width: "100%" }}>
+          <Space>
+            <Typography.Text strong>상태 체크 쿼리</Typography.Text>
+            <Radio.Group
+              optionType="button"
+              buttonStyle="solid"
+              value={use}
+              onChange={(e) => setUse(e.target.value)}
+              options={[
+                { value: true, label: "사용" },
+                { value: false, label: "사용 안 함" },
+              ]}
+            />
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              사용 안 함이면 시스템 현황에서 "정상(체크 없음)"
+            </Typography.Text>
+          </Space>
+          <QueryEditor
+            purpose="HEALTH"
+            value={sql}
+            onChange={setSql}
+            errors={errors}
+            samples={data.samples}
+          />
+          <Space>
+            <Button type="primary" onClick={() => save.mutate()} loading={save.isPending}>
+              저장
+            </Button>
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              쿼리는 System 단위 설정(버전 관리 대상 아님) · 저장하면 다음 체크부터 적용
+            </Typography.Text>
+          </Space>
+        </Space>
+      </Card>
+      <Recent systemId={systemId} data={data} />
+    </div>
+  );
+}
+
+function Recent({ systemId, data }: { systemId: number; data: HealthQuery }) {
+  const { recent, items } = data;
+  return (
+    <Card style={{ width: 360, flexShrink: 0 }} styles={{ body: { padding: "14px 16px" } }}>
+      <Space orientation="vertical" size={8} style={{ width: "100%" }}>
+        <Typography.Text strong>최근 결과</Typography.Text>
+        <Space size={14}>
+          <span>
+            <HeatSquare state="ERROR" /> {recent.fail}
+          </span>
+          <span>
+            <HeatSquare state="WARNING" /> {recent.warn}
+          </span>
+          <span>
+            <HeatSquare state="OK" /> {recent.ok}
+          </span>
+          {recent.lastCheckedAt && (
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              마지막 {time(recent.lastCheckedAt)}
+            </Typography.Text>
+          )}
+        </Space>
+        {items.length === 0 && (
+          <Typography.Text type="secondary">아직 체크 결과가 없습니다</Typography.Text>
+        )}
+        {items.map((i) => (
+          <div
+            key={i.registrationId}
+            data-testid="recent-item"
+            style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12 }}
+          >
+            <HealthBadge status={i.status} />
+            <Link to={`/registrations/${i.registrationId}`} style={{ fontWeight: 600 }}>
+              {i.label}
+            </Link>
+            <span style={{ color: C.muted }}>
+              {[i.message, i.streak > 0 ? `${i.streak}회 연속` : null].filter(Boolean).join(" · ")}
+            </span>
+          </div>
+        ))}
+        <Link to={`/health?team=all&systemIds=${systemId}`}>시스템 현황에서 보기 →</Link>
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          FAIL 연속 2회 시 담당자에게 메일
+        </Typography.Text>
+      </Space>
+    </Card>
+  );
+}

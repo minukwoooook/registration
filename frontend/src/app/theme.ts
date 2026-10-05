@@ -33,6 +33,14 @@ export const C = {
   defaultBg: "#f0ecf8",
   defaultText: "#553a8f",
   roBg: "#f1f3f5", // a read-only (Link) field, canvas `.in.ro`
+  // Health Check heatmap squares (canvas S6 `.q`)
+  heatError: "#b3261e",
+  heatWarn: "#f2c200",
+  heatInc: "#4a5a7a",
+  heatOk: "#3a9a5b",
+  heatDone: "#8d949e",
+  heatOff: "#e3e6ea",
+  heatNone: "#c3c8ce",
 } as const;
 
 /** A router link drawn as the mockups' small button (`.btn.s`), so no button nests in a link. */

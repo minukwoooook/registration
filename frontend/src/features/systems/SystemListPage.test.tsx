@@ -20,6 +20,7 @@ const sys = (over: Partial<SystemInfo>): SystemInfo => ({
   latestVersionId: 10,
   latestVersionNo: 2,
   draftVersionId: null,
+  healthCheck: true,
   updatedBy: "adm01",
   updatedAt: "2026-09-29T10:00:00",
   ...over,
@@ -60,12 +61,14 @@ describe("SystemListPage (S7)", () => {
             draftVersionId: 7,
             use: false,
             owners: [],
+            healthCheck: false,
           }),
         ]),
       ),
     );
     renderAt(tree, "/admin/systems");
     const bus = (await screen.findByText("Bus Config")).closest("tr")!;
+    expect(within(bus).getByLabelText("상태 체크 사용")).toBeInTheDocument();
     expect(within(bus).getByText("BUSCFG")).toBeInTheDocument();
     expect(within(bus).getByText("PR")).toBeInTheDocument();
     expect(within(bus).getByText("박서연")).toBeInTheDocument();
@@ -74,6 +77,7 @@ describe("SystemListPage (S7)", () => {
     expect(within(jira).getByText("미발행")).toBeInTheDocument();
     expect(within(jira).getByText("Draft")).toBeInTheDocument();
     expect(within(jira).getByText("사용 중지")).toBeInTheDocument();
+    expect(within(jira).queryByLabelText("상태 체크 사용")).not.toBeInTheDocument();
 
     await userEvent.type(screen.getByLabelText("System 이름 검색"), "jir");
     expect(screen.queryByText("Bus Config")).not.toBeInTheDocument();

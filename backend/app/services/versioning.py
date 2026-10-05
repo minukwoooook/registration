@@ -25,6 +25,7 @@ from app.repositories import (
     systems,
 )
 from app.repositories import versioning as repo
+from app.services import health
 
 COMMON_ONLY = Definition(
     sections=[SectionDef(section_key="common", name="Common", subcat_type=None, min_items=0)]
@@ -186,6 +187,7 @@ def check_scope_change(conn: oracledb.Connection, system_id: int, new_scope: Sco
     ):
         if vid is not None:
             fields += draft_validator.rule_violations(repo.load_definition(conn, vid), ctx)
+    fields += health.scope_violations(conn, system_id, new_scope)
     if fields:
         message = "바꾼 Scope에서 규칙을 어기는 정의가 있습니다"
         raise ApiError(409, "RULE_VIOLATION", message, fields)

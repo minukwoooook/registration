@@ -6,9 +6,12 @@ from fastapi import APIRouter, Depends, Response
 from app.api.errors import ApiError
 from app.auth.adapter import CurrentUser, current_user
 from app.db import get_conn
+from app.models.health import HealthQueryOut, HealthQueryPut
 from app.models.systems import OwnersPut, SystemIn, SystemOut, SystemPatch
-from app.repositories import registrations, users
+from app.repositories import admin_queries, registrations, users
+from app.repositories import health as health_repo
 from app.repositories import systems as repo
+from app.services import health
 from app.services import predecessors as predecessors_service
 from app.services import versioning as versioning_service
 
@@ -87,11 +90,34 @@ def put_owners(
     return system_or_404(conn, system_id)
 
 
+@router.get("/{system_id}/health-query", response_model=HealthQueryOut)
+def get_health_query(
+    system_id: int,
+    conn: oracledb.Connection = Depends(get_conn),
+    user: CurrentUser = Depends(current_user),
+):
+    system_or_404(conn, system_id)
+    return health.get_query(conn, system_id, user.team_code)
+
+
+@router.put("/{system_id}/health-query", response_model=HealthQueryOut)
+def put_health_query(
+    system_id: int,
+    body: HealthQueryPut,
+    conn: oracledb.Connection = Depends(get_conn),
+    user: CurrentUser = Depends(current_user),
+):
+    return health.put_query(conn, system_or_404(conn, system_id), body, user)
+
+
 @router.delete("/{system_id}", status_code=204)
 def delete_system(system_id: int, conn: oracledb.Connection = Depends(get_conn)):
     system_or_404(conn, system_id)
     if registrations.system_has_registrations(conn, system_id):
         raise ApiError(409, "RULE_VIOLATION", "등록 건이 있는 System은 삭제할 수 없습니다")
     predecessors_service.check_delete(conn, system_id)  # also drops its own predecessor list
+    health_query_id = health_repo.check_query(conn, system_id).query_id
     repo.delete(conn, system_id)
+    if health_query_id is not None:
+        admin_queries.delete(conn, health_query_id)
     return Response(status_code=204)

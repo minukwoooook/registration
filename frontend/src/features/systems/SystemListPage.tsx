@@ -19,8 +19,7 @@ const pill = (style: React.CSSProperties) => ({
   ...style,
 });
 
-// S7 System 목록 (/admin/systems), canvas "S7 System 목록". Registration counts and Health
-// Check columns arrive with their stages (P8, P9).
+// S7 System 목록 (/admin/systems), canvas "S7 System 목록". Registration counts arrive in P9.
 export function SystemListPage() {
   const systems = useQuery({
     queryKey: ["admin", "systems"],
@@ -123,6 +122,17 @@ export function SystemListPage() {
                 >
                   사용 중지
                 </span>
+              ),
+          },
+          {
+            title: "상태 체크",
+            render: (_, s) =>
+              s.healthCheck ? (
+                <span aria-label="상태 체크 사용" style={{ color: C.heatOk, fontWeight: 600 }}>
+                  ✓ 사용
+                </span>
+              ) : (
+                "─"
               ),
           },
           {

@@ -293,21 +293,14 @@ def _link_violation(inp: InputDef, subcat_type: str | None, ctx: DraftContext) -
 def query_violations(defn: Definition, ctx: DraftContext) -> list[Field]:
     """Checks that need the System around a query: which binds make sense where."""
     out: list[Field] = []
-    where: dict[str, tuple[str, bool]] = {}  # input key -> (section key, is common section)
-    multi: set[str] = set()
-    for s in defn.sections:
-        for inp in s.inputs:
-            where[inp.input_key] = (s.section_key, s.subcat_type is None)
-            if inp.type == InputType.BUTTON and _first(_attrs(inp), "multi_yn") == "Y":
-                multi.add(inp.input_key)
-
+    where, multi = _input_places(defn)
     for s in defn.sections:
         sk, is_common = s.section_key, s.subcat_type is None
         for inp in s.inputs:
             for attr, values in _attrs(inp).items():
                 if attr.startswith(PARAM_PREFIX):
                     for key in template_keys(values[0] if values else ""):
-                        if _bind_not_allowed(f"in_{key}", sk, is_common, where, multi, ctx):
+                        if _bind_not_allowed(f"in_{key}", sk, is_common, where, multi, ctx.scope):
                             out.append(_f(sk, inp.input_key, "BIND_NOT_ALLOWED", f"in_{key}"))
                     continue
                 if attr not in QUERY_ATTRS:
@@ -319,9 +312,28 @@ def query_violations(defn: Definition, ctx: DraftContext) -> list[Field]:
                     out += [_f(sk, inp.input_key, f["reason"], f["detail"]) for f in e.fields]
                     continue
                 for b in binds:
-                    if _bind_not_allowed(b, sk, is_common, where, multi, ctx):
+                    if _bind_not_allowed(b, sk, is_common, where, multi, ctx.scope):
                         out.append(_f(sk, inp.input_key, "BIND_NOT_ALLOWED", b))
     return out
+
+
+def _input_places(defn: Definition) -> tuple[dict[str, tuple[str, bool]], set[str]]:
+    """Input key -> (section key, is common section), and the multi-value Input keys."""
+    where: dict[str, tuple[str, bool]] = {}
+    multi: set[str] = set()
+    for s in defn.sections:
+        for inp in s.inputs:
+            where[inp.input_key] = (s.section_key, s.subcat_type is None)
+            if inp.type == InputType.BUTTON and _first(_attrs(inp), "multi_yn") == "Y":
+                multi.add(inp.input_key)
+    return where, multi
+
+
+def health_bind_violations(binds: list[str], defn: Definition | None, scope: Scope) -> list[str]:
+    """Binds a Health Check query may not use. It runs per Registration, so it binds like a
+    common Section Input of `defn` (the latest definition; None knows no Input)."""
+    where, multi = _input_places(defn) if defn else ({}, set())
+    return [b for b in binds if _bind_not_allowed(b, "", True, where, multi, scope)]
 
 
 def _bind_not_allowed(
@@ -330,10 +342,10 @@ def _bind_not_allowed(
     is_common: bool,
     where: dict[str, tuple[str, bool]],
     multi: set[str],
-    ctx: DraftContext,
+    scope: Scope,
 ) -> bool:
     if bind == "revision":
-        return ctx.scope == Scope.P
+        return scope == Scope.P
     if bind == "item_name":
         return is_common
     if not bind.startswith("in_"):

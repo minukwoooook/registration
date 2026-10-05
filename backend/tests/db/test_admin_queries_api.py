@@ -124,7 +124,12 @@ def test_test_run_returns_rows_from_the_stub(api, admin_conn):
     admin_conn.commit()
     r = _test(api, "SELECT BLOCK_NAME VALUE, BLOCK_DESC LABEL FROM DEV_BLOCK")
     assert r.status_code == 200
-    assert r.json() == {"columns": ["VALUE", "LABEL"], "rows": [["CPU", None]], "truncated": False}
+    assert r.json() == {
+        "columns": ["VALUE", "LABEL"],
+        "rows": [["CPU", None]],
+        "truncated": False,
+        "health": None,  # only a HEALTH query is judged
+    }
 
 
 def test_test_run_binds_the_requester_as_user_id_and_leaves_the_rest_null(api):

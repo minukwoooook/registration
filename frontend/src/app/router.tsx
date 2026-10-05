@@ -2,6 +2,7 @@ import { Empty } from "antd";
 import { createBrowserRouter, Navigate } from "react-router";
 import { DefaultsPage } from "../features/defaults/DefaultsPage";
 import { GraphPage } from "../features/graph/GraphPage";
+import { HealthPage } from "../features/health/HealthPage";
 import { OverviewPage } from "../features/overview/OverviewPage";
 import { ProjectHubPage } from "../features/projects/ProjectHubPage";
 import { ProjectNewPage } from "../features/projects/ProjectNewPage";
@@ -13,16 +14,13 @@ import { SystemListPage } from "../features/systems/SystemListPage";
 import { AdminLayout } from "./AdminLayout";
 import { AppLayout } from "./AppLayout";
 
-// Screens are added stage by stage (docs/screens.md). Until then a route shows a placeholder.
-const soon = (title: string) => <Empty description={`${title} — 준비 중`} />;
-
 export const router = createBrowserRouter([
   {
     element: <AppLayout />,
     children: [
       { index: true, element: <Navigate to="/overview" replace /> },
       { path: "/overview", element: <OverviewPage /> },
-      { path: "/health", element: soon("시스템 현황") },
+      { path: "/health", element: <HealthPage /> },
       { path: "/projects/new", element: <ProjectNewPage /> },
       { path: "/projects/:pid", element: <ProjectHubPage /> },
       { path: "/projects/:pid/systems/new", element: <SystemAddPage /> },

@@ -355,9 +355,13 @@ def history(conn: oracledb.Connection, reg_id: int, after: Cursor | None, n: int
 
 
 def delete(conn: oracledb.Connection, reg_id: int) -> None:
-    """The Registration with its values, Items and history (ADR-0013)."""
+    """The Registration with its values, Items, history (ADR-0013) and Health Check results."""
+    tables = (
+        "REG_VALUE_HIST", "REG_EVENT_HIST", "REG_VALUE", "REG_ITEM", "HEALTH_HIST",
+        "HEALTH_LATEST", "REGISTRATION",
+    )  # fmt: skip
     with conn.cursor() as cur:
-        for table in ("REG_VALUE_HIST", "REG_EVENT_HIST", "REG_VALUE", "REG_ITEM", "REGISTRATION"):
+        for table in tables:
             cur.execute(f"DELETE FROM {table} WHERE REG_ID = :r", r=reg_id)
 
 

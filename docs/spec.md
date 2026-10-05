@@ -171,8 +171,15 @@
 - 칸 툴팁에는 Revision별 결과, 메시지, 연속 횟수, 마지막 체크 시각을 보여준다. 칸을 누르면 입력 화면이나 체크 이력으로, 행을 누르면 허브로, 열 머리를 누르면 System 기준 화면으로 간다. [지금 체크] 버튼이 있다.
 - Health Check 실행 대상은 **IN_PROGRESS이면서 Health Check 쿼리가 있고 사용(`HEALTH_USE_YN='Y'`)인 System**의 Registration이다. 사용을 끄면 쿼리가 없는 것과 같이 취급한다(히트맵 "체크 없음").
 - 쿼리 규약: `STATUS`('OK'/'WARN'/'FAIL')와 `MESSAGE`를 반환한다.
+  - 0행이면 OK(메시지 "문제 없음")다. 문제가 있을 때만 행을 돌려주는 쿼리를 쓸 수 있다.
+  - 여러 행이면 가장 나쁜 상태(FAIL > WARN > OK)를 쓰고, 그 상태인 행들의 `MESSAGE`를 " / "로 잇는다.
+  - `STATUS`가 OK/WARN/FAIL이 아니면 FAIL과 "체크 쿼리 실행 실패: 알 수 없는 STATUS …"다.
+- 바인드 변수는 `:project_code`, `:revision`(PR System만), 공통 Section의 단일 값 Input `:in_<key>`(저장된 값)만 쓸 수 있다. Health Check는 Registration 단위라 `:item_name`과 Item Section의 `:in_*`는 쓸 수 없다(저장할 때 막는다). 참조한 칸이 비어 있으면 NULL로 실행한다.
+- 한 건 즉시 체크(히트맵·체크 이력에서 누구나)도 배치와 결과 저장·연속 횟수·메일이 같다. 대상이 아니면 실행하지 않는다.
+- S8 [테스트 실행]은 샘플 Registration의 값으로 실행해 판정만 보여주고 결과를 저장하지 않는다.
 - 결과는 최신값(`HEALTH_LATEST`)과 이력(`HEALTH_HIST`, 90일)으로 저장한다.
 - FAIL이 **연속 2회** 나면 System Owner에게 메일을 보낸다. 연속 횟수가 정확히 2가 되는 순간에만 보내고, 3회째부터는 보내지 않는다. OK나 WARN이 한 번이라도 나오면 연속 횟수를 0으로 되돌린다.
+  - 메일: 제목 `[상태 체크 오류] <Project>/<Revision> · <System 이름>`, 본문에 메시지, 연속 횟수, 마지막 체크 시각, 입력 화면 바로가기.
 - 체크 쿼리 자체의 실행 오류(타임아웃, SQL 오류)는 FAIL로 기록하고, 메시지에 "체크 쿼리 실행 실패: …"를 담는다.
 
 ## 6. Milestone 알람

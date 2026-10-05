@@ -22,6 +22,7 @@ const sys = (id: number, name: string, scope: "P" | "PR") =>
     latestVersionId: id * 10,
     latestVersionNo: 1,
     draftVersionId: null,
+    healthCheck: false,
     updatedBy: null,
     updatedAt: "2026-10-01T00:00:00",
   }) as SystemInfo;

@@ -1,0 +1,159 @@
+"""S6 히트맵: GET /health/heatmap (spec.md → 시스템 현황 (Health Check) 페이지; api.md)."""
+
+import pytest
+
+from tests.db.helpers import (
+    PM,
+    add_revision,
+    add_user,
+    create_project,
+    publish_system,
+    register,
+    section,
+    text_input,
+)
+from tests.db.test_health_api import SPEC_SQL, put_health
+
+V1 = "/api/v1"
+PM2 = {"X-User-Id": "pm02"}
+
+
+def heatmap(api, query: str = "") -> dict:
+    r = api.get(f"{V1}/health/heatmap{query}", headers=PM)
+    assert r.status_code == 200, r.json()
+    return r.json()
+
+
+@pytest.fixture
+def world(api, admin_conn):
+    """A-Chip (pm01's team; EVT0, EVT1): PERF (PR, checked) FAIL on EVT0 and OK on EVT1,
+    JIRA (P, no check) IN_PROGRESS, BUS (P) INCOMPLETE. B-Sensor (pm02's team): JIRA
+    DEACTIVATED. OLD (PR) has no Registration."""
+    add_user(admin_conn, "pm02", "VERIFY")
+    spec = section("common", text_input("spec_path"))
+    perf = publish_system(api, "PERF", "PR", spec)
+    jira = publish_system(api, "JIRA", "P", section("common", text_input("x")))
+    bus = publish_system(api, "BUS", "P", section("common", text_input("x", required=True)))
+    publish_system(api, "OLD", "PR", section("common", text_input("x")))
+    put_health(api, perf["id"], SPEC_SQL)
+    a = create_project(api, "PRA", "A-Chip")
+    evt0 = add_revision(api, a["id"], "EVT0")
+    evt1 = add_revision(api, a["id"], "EVT1")
+    bad = [{"inputKey": "spec_path", "values": ["bad"]}]
+    good = [{"inputKey": "spec_path", "values": ["good"]}]
+    perf0 = register(api, perf["id"], a["id"], evt0["id"], changes=bad)
+    perf1 = register(api, perf["id"], a["id"], evt1["id"], changes=good)
+    jira_a = register(api, jira["id"], a["id"])
+    register(api, bus["id"], a["id"])
+    b = create_project(api, "PRB", "B-Sensor", headers=PM2)
+    jira_b = register(api, jira["id"], b["id"], headers=PM2)
+    api.post(f"{V1}/registrations/{jira_b['id']}/deactivate", headers=PM2)
+    assert api.post(f"{V1}/health/run-all", headers=PM).status_code == 202
+    return {
+        "perf": perf,
+        "jira": jira,
+        "bus": bus,
+        "a": a,
+        "b": b,
+        "perf0": perf0["id"],
+        "perf1": perf1["id"],
+        "jira_a": jira_a["id"],
+    }
+
+
+def names(body: dict) -> list[str]:
+    return [c["name"] for c in body["columns"]]
+
+
+def test_project_view_shows_my_ongoing_projects(api, world):
+    body = heatmap(api)
+    assert body["summary"] == {
+        "ERROR": 1,
+        "WARNING": 0,
+        "INCOMPLETE": 1,
+        "OK": 2,
+        "DONE": 0,
+        "DEACTIVATED": 0,
+    }
+    assert names(body) == ["BUS name", "JIRA name", "PERF name"]  # OLD is used by nobody
+    assert body["checkedAt"]
+    (row,) = body["rows"]
+    assert (row["projectId"], row["displayName"], row["revisionId"]) == (
+        world["a"]["id"],
+        "A-Chip",
+        None,
+    )
+    cells = row["cells"]
+    perf = cells[str(world["perf"]["id"])]
+    assert perf["state"] == "ERROR"  # the worst of its Revisions
+    assert [(d["revisionName"], d["state"], d["streak"]) for d in perf["detail"]] == [
+        ("EVT0", "ERROR", 1),
+        ("EVT1", "OK", 0),
+    ]
+    first = perf["detail"][0]
+    assert (first["registrationId"], first["message"], first["noCheck"]) == (
+        world["perf0"],
+        "PRA/EVT0:bad",
+        False,
+    )
+    assert first["checkedAt"]
+    jira = cells[str(world["jira"]["id"])]
+    assert jira["state"] == "OK"
+    assert [(d["revisionName"], d["noCheck"], d["checkedAt"]) for d in jira["detail"]] == [
+        (None, True, None)  # "체크 없음"
+    ]
+    assert cells[str(world["bus"]["id"])]["state"] == "INCOMPLETE"
+
+
+def test_all_teams_adds_other_projects(api, world):
+    body = heatmap(api, "?team=all")
+    assert [r["displayName"] for r in body["rows"]] == ["A-Chip", "B-Sensor"]
+    assert body["rows"][1]["cells"][str(world["jira"]["id"])]["state"] == "DEACTIVATED"
+    assert body["summary"]["DEACTIVATED"] == 1
+
+
+def test_revision_view_has_a_row_per_revision_and_p_systems_on_the_first(api, world):
+    body = heatmap(api, "?view=revision")
+    rows = [(r["revisionName"], sorted(r["cells"])) for r in body["rows"]]
+    ids = {k: str(world[k]["id"]) for k in ("perf", "jira", "bus")}
+    assert rows == [
+        ("EVT0", sorted([ids["perf"], ids["jira"], ids["bus"]])),
+        ("EVT1", [ids["perf"]]),
+    ]
+    assert body["rows"][0]["cells"][ids["perf"]]["state"] == "ERROR"
+    assert body["rows"][1]["cells"][ids["perf"]]["state"] == "OK"
+
+
+def test_a_state_filter_keeps_only_cells_in_that_state(api, world):
+    body = heatmap(api, "?state=ERROR")
+    assert names(body) == ["PERF name"]
+    (row,) = body["rows"]
+    assert list(row["cells"]) == [str(world["perf"]["id"])]
+    assert body["summary"]["OK"] == 2  # the cards still count everything shown
+
+
+def test_project_and_system_filters(api, world):
+    body = heatmap(api, f"?team=all&projectIds={world['b']['id']}")
+    assert [r["displayName"] for r in body["rows"]] == ["B-Sensor"]
+    # The Project filter offers every Project of the team/status filters.
+    assert body["projectOptions"] == [
+        {"projectId": world["a"]["id"], "displayName": "A-Chip"},
+        {"projectId": world["b"]["id"], "displayName": "B-Sensor"},
+    ]
+    body = heatmap(api, f"?systemIds={world['perf']['id']},{world['bus']['id']}")
+    assert names(body) == ["BUS name", "PERF name"]
+    assert body["summary"]["OK"] == 1
+
+
+def test_a_closed_project_shows_only_with_all(api, world):
+    r = api.patch(f"{V1}/projects/{world['a']['id']}", json={"status": "CLOSED"}, headers=PM)
+    assert r.status_code == 200, r.json()
+    assert heatmap(api)["rows"] == []
+    assert [r["displayName"] for r in heatmap(api, "?status=all")["rows"]] == ["A-Chip"]
+
+
+def test_turning_the_check_off_shows_no_check(api, world):
+    put_health(api, world["perf"]["id"], SPEC_SQL, use=False)
+    perf = heatmap(api)["rows"][0]["cells"][str(world["perf"]["id"])]
+    assert perf["state"] == "OK"
+    assert all(d["noCheck"] for d in perf["detail"])

@@ -86,6 +86,19 @@ export type ApplyPreview = S["ApplyPreviewOut"];
 export type ApplyItem = S["ApplyItem"];
 export type AlarmRule = S["AlarmRuleOut"];
 
+// Health Check (P8): S8 상태 체크 tab, S6 히트맵, the job runner
+export type HealthQuery = S["HealthQueryOut"];
+export type HealthItem = S["HealthItem"];
+export type CheckResult = S["CheckOut"];
+export type HealthHistory = S["HealthHistoryOut"];
+export type Heatmap = S["HeatmapOut"];
+export type HeatmapRow = S["HeatmapRow"];
+export type HeatmapCell = S["HeatmapCell"];
+export type HeatmapDetail = S["HeatmapDetail"];
+export type HeatState = "ERROR" | "WARNING" | "INCOMPLETE" | "OK" | "DONE" | "DEACTIVATED";
+export type JobStarted = S["JobStarted"];
+export type Job = S["JobOut"];
+
 // Runtime (ADMIN Query · Action): the screen's current values, before saving.
 export type FormValues = { common: Record<string, string>; item: Record<string, string> };
 export type RuntimeOption = S["OptionOut"];

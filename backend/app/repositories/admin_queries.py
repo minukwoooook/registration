@@ -27,14 +27,21 @@ def get(conn: oracledb.Connection, query_id: int) -> AdminQueryOut | None:
 
 
 def references(conn: oracledb.Connection, query_id: int) -> list[QueryRef]:
-    """Who uses the query. P1: Sub Category types; Input attributes are added in P2."""
+    """Who uses the query: Sub Category types and System Health Checks (Input attributes are
+    added by the caller)."""
     with conn.cursor() as cur:
         cur.execute(
             "SELECT SUBCAT_TYPE_ID, TYPE_NAME FROM SUBCAT_TYPE WHERE LIST_QUERY_ID = :id"
             " ORDER BY SUBCAT_TYPE_ID",
             id=query_id,
         )
-        return [QueryRef(kind="SUBCAT_TYPE", id=r[0], name=r[1]) for r in cur.fetchall()]
+        refs = [QueryRef(kind="SUBCAT_TYPE", id=r[0], name=r[1]) for r in cur.fetchall()]
+        cur.execute(
+            "SELECT SYSTEM_ID, SYSTEM_NAME FROM SYS_SYSTEM WHERE HEALTH_QUERY_ID = :id"
+            " ORDER BY SYSTEM_ID",
+            id=query_id,
+        )
+        return refs + [QueryRef(kind="SYSTEM_HEALTH", id=r[0], name=r[1]) for r in cur.fetchall()]
 
 
 def insert(conn: oracledb.Connection, purpose: str, sql_text: str, user_id: str) -> int:

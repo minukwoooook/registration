@@ -30,7 +30,7 @@
 | 403 | ADMIN이 아닌 사용자가 `/admin/*` 호출 | `FORBIDDEN` |
 | 404 | 대상 없음 | `NOT_FOUND` |
 | 409 | 규칙 위반(등록 건이 있는 System의 Scope 변경·삭제, 순환 관계, PR→P 선행, 규칙을 어기게 되는 Scope 변경, Input 연결이 남은 선행 제거, 허용되지 않는 Input 연결(Checkbox, Item→공통, 타입 불일치), 읽기 전용 코드 수정) | `RULE_VIOLATION` |
-| 422 | ADMIN Query 규약 위반(SELECT 외 문장, 허용되지 않은 바인드 변수, P System의 `:revision`, 다중 값 Input이나 다른 Item Section을 가리키는 `:in_*`, Health Check의 `:user_id`, 결과 컬럼 누락, 타임아웃, 실행 중 SQL 오류) | `QUERY_REJECTED` |
+| 422 | ADMIN Query 규약 위반(SELECT 외 문장, 허용되지 않은 바인드 변수, P System의 `:revision`, 다중 값 Input이나 다른 Item Section을 가리키는 `:in_*`, Health Check의 `:user_id`·`:item_name`·Item Section `:in_*`, 결과 컬럼 누락, 타임아웃, 실행 중 SQL 오류) | `QUERY_REJECTED` |
 
 `fields`의 형식은 두 가지다. Input 값 검증은 위 예처럼 `{ inputKey, item, reason }`이다. 요청 본문 자체의 형식 오류(필드 누락, 타입 불일치)는 `{ field, reason }`이며, `field`는 camelCase 경로(예: `changes.0.values`)다.
 
@@ -62,8 +62,8 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 | `GET /registrations/{id}/history?cursor=` | S5 변경 이력(값 이력 + 이벤트 이력) |
 | `GET /systems/{id}/registrations?team=&status=&inputs=` | S12 등록 목록 |
 | `GET /systems/{id}/compare?regs=&base=` | S12 값 비교 |
-| `GET /health/heatmap?view=project\|revision&team=&status=&projectIds=&systemIds=` | S6 히트맵 |
-| `GET /health/{regId}/history?cursor=` | S6 체크 이력 |
+| `GET /health/heatmap?view=project\|revision&team=mine\|all&status=ongoing\|all&state=&projectIds=&systemIds=` | S6 히트맵. `state`(ERROR/WARNING/…)는 상태별 건수 카드 필터로, 그 상태인 칸만 남긴다(`summary`는 그대로). `projectOptions`는 팀·상태 필터만 적용한 Project 목록(Project 필터용) |
+| `GET /health/{regId}/history?cursor=&limit=` | S6 체크 이력 `{ entries: [{ status, message, checkedAt }], nextCursor }`, 최신순 |
 
 ### Project · Revision
 | 메서드 · 경로 | 용도 |
@@ -104,16 +104,16 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 ### 시스템 현황
 | 메서드 · 경로 | 용도 |
 |---|---|
-| `POST /health/{regId}/run` | 한 건 즉시 체크(동기, 최대 5초) |
-| `POST /health/run-all` | 전체 체크(비동기). 202 + `jobId` |
-| `GET /jobs/{jobId}` | 진행률, 완료 여부 |
+| `POST /health/{regId}/run` | 한 건 즉시 체크(동기, 최대 5초). 결과 저장·연속 횟수·메일은 배치와 같다. 응답 `{ status, message, streak, checkedAt }`. 대상이 아니면(IN_PROGRESS 아님, 쿼리 없음, 사용 안 함) 409 `RULE_VIOLATION` |
+| `POST /health/run-all` | 전체 체크(비동기). 202 + `{ jobId }`. 이미 실행 중인 전체 체크가 있으면 새로 시작하지 않고 그 `jobId`를 반환한다. |
+| `GET /jobs/{jobId}` | `{ jobId, type, status(RUNNING/DONE/FAILED), total, done, startedAt, finishedAt, error }`. 개별 Registration의 쿼리 실패는 그 건의 FAIL일 뿐이고 작업은 DONE으로 끝난다. FAILED는 작업 자체가 중단된 경우다. 없으면 404 |
 
 ### ADMIN
 | 메서드 · 경로 | 용도 |
 |---|---|
 | `GET /admin/systems` · `POST /admin/systems` | 목록, 생성 |
 | `GET /admin/systems/{id}` · `PATCH /admin/systems/{id}` · `DELETE /admin/systems/{id}` | 기본 정보(Scope 변경은 등록 건이 있으면 409, 삭제는 등록 건이 있거나 다른 System이 참조하면 409) |
-| `PUT /admin/systems/{id}/owners` · `PUT /admin/systems/{id}/health-query` | 담당자, 상태 체크 쿼리(바로 적용) |
+| `PUT /admin/systems/{id}/owners` · `PUT /admin/systems/{id}/health-query` | 담당자, 상태 체크 쿼리(바로 적용). health-query 요청 `{ sqlText \| null, use }`(null이면 쿼리 삭제, 쿼리 없이 `use: true`는 400). `GET`도 있으며 응답은 `{ sqlText, use, recent: { ok, warn, fail, lastCheckedAt }, items(최근 결과, 나쁜 순 10건), samples(지원 중 Registration) }`. System 응답에 `healthCheck`(쿼리 있고 사용) |
 | `GET /admin/action-plugins` | 등록된 Checkbox 플러그인 `[ { key, label, params: [ { name, label, required } ] } ]`. S8 속성 패널이 플러그인 인자 칸을 그린다. 로컬 전용 가짜 플러그인은 로컬 설정에서만 나온다. |
 | `POST /admin/systems/{id}/draft` · `GET` · `PUT` · `DELETE` | Draft 생성(최신 발행 버전 복사, 이미 있으면 409), 조회(최신 발행 버전 대비 `changes` 포함), **전체 저장**(충돌 검사 없음, 마지막 저장 우선), 폐기(Draft에서 새로 만든 논리 Input·Section도 삭제). System을 만들면 공통 Section(`common`)만 있는 Draft가 함께 생긴다. |
 | `POST /admin/systems/{id}/draft/publish` | 발행. 변경 요약을 반환한다. |
@@ -131,7 +131,7 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 | `GET /admin/product-types/{code}/milestones` | 그 Product Type 전사 Project들의 Milestone 코드 목록(알람 규칙의 Milestone 선택) |
 | `GET/POST/PATCH/DELETE /admin/systems/{id}/alarm-rules[/{ruleId}]` | 알람 규칙 `{ productType, milestone, days: [30, 14, 7] }`. 같은 (System, Product Type, Milestone)이 있으면 409. 조회 응답에 규칙마다 다음 발송 예정(`nextSend: { date, daysBefore, label }` 또는 `null`)을 담는다. |
 | `GET/POST/PATCH/DELETE /admin/queries[/{qid}]` | ADMIN Query 관리. 버전과 무관하게 공유되며, 수정은 참조하는 모든 버전에 즉시 반영된다. 조회 응답에 참조하는 System·버전 목록을 담는다. 참조 중이면 삭제는 409 |
-| `POST /admin/queries/test` | 쿼리 테스트(규약 검증 후 실행). 요청 `{ purpose, sqlText, sampleProjectId?, sampleRevisionId? }`. 샘플 Project·Revision의 값으로 `:project_code`·`:revision`을, 요청자로 `:user_id`를 바인딩한다. 선택 항목 `binds: { "item_name": …, "in_<key>": … }`로 `:item_name`·`:in_*` 값을 줄 수 있고(S8 미리보기의 입력값, P5), 나머지는 NULL이다. `binds`에는 이 두 종류만 받는다(그 밖은 400). 응답 `{ columns, rows, truncated }` |
+| `POST /admin/queries/test` | 쿼리 테스트(규약 검증 후 실행). 요청 `{ purpose, sqlText, sampleProjectId?, sampleRevisionId? }`. 샘플 Project·Revision의 값으로 `:project_code`·`:revision`을, 요청자로 `:user_id`를 바인딩한다. 선택 항목 `binds: { "item_name": …, "in_<key>": … }`로 `:item_name`·`:in_*` 값을 줄 수 있고(S8 미리보기의 입력값, P5), 나머지는 NULL이다. `binds`에는 이 두 종류만 받는다(그 밖은 400). `purpose=HEALTH`이면 `sampleRegId`(선택)를 받아 그 Registration의 Project·Revision·공통 Section 값으로 바인딩하고, 응답에 판정 `health: { status, message }`를 더한다(P8, 저장하지 않음). 응답 `{ columns, rows, truncated }` |
 | `GET /admin/systems/{id}/pivot-sql?version=&section=&activeOnly=` | PIVOT SQL |
 | `GET/POST/PATCH/DELETE /admin/subcat-types` · `/admin/project-attr-defs` | 기준 정보. Sub Category 타입을 추가할 때 `listQueryId`가 없으면 400. `USER_DEFINED`는 이름만 수정할 수 있고(목록 쿼리 지정·삭제는 409), Section이 쓰는 타입의 삭제도 409. 이미 있는 타입 코드나 이름(대소문자 무시)으로 추가하거나 이름을 바꾸면 409 |
 | `GET /admin/codes` · `PUT /admin/codes/{group}` | 코드(`SYSTEM_YN='Y'` 그룹은 409) |
@@ -140,7 +140,7 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 ### 내부
 `POST /internal/jobs/{recompute-status|milestone-alarm|health-check|purge-history}`
 
-`Authorization: Bearer <INTERNAL_API_TOKEN>`이 없거나 틀리면 401 `UNAUTHENTICATED`다. `milestone-alarm`(P7)의 응답은 `{ "sent": 3 }`(이번에 넣은 메일 수)이다. 나머지 작업은 해당 단계에서 추가한다.
+`Authorization: Bearer <INTERNAL_API_TOKEN>`이 없거나 틀리면 401 `UNAUTHENTICATED`다. `milestone-alarm`(P7)의 응답은 `{ "sent": 3 }`(이번에 넣은 메일 수), `health-check`(P8)는 `{ "checked": n }`, `purge-history`(P8)는 `{ "healthHist": n, "jobRuns": m }`이다. 나머지 작업은 해당 단계에서 추가한다.
 
 `POST /internal/dev/clock` `{ "date": "YYYY-MM-DD" | null }`: 테스트용으로 "오늘"을 고정하거나 푼다(D7). 로컬 설정(`DEV_CLOCK_ENABLED=true`)에서만 라우트를 등록하고, 운영에는 없다.
 

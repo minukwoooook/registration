@@ -11,7 +11,8 @@ from fastapi import APIRouter, Depends, Header, Request
 from app.api.errors import ApiError
 from app.db import get_conn
 from app.models.base import CamelModel
-from app.services import alarms
+from app.models.health import CheckJobOut, PurgeOut
+from app.services import alarms, health
 
 
 def require_token(request: Request, authorization: str | None = Header(default=None)) -> None:
@@ -30,3 +31,13 @@ class AlarmJobOut(CamelModel):
 @router.post("/milestone-alarm", response_model=AlarmJobOut)
 def milestone_alarm(request: Request, conn: oracledb.Connection = Depends(get_conn)):
     return AlarmJobOut(sent=alarms.run(conn, request.app.state.settings.mail_link_base))
+
+
+@router.post("/health-check", response_model=CheckJobOut)
+def health_check(request: Request, conn: oracledb.Connection = Depends(get_conn)):
+    return CheckJobOut(checked=health.run_all(conn, request.app.state.settings.mail_link_base))
+
+
+@router.post("/purge-history", response_model=PurgeOut)
+def purge_history(conn: oracledb.Connection = Depends(get_conn)):
+    return health.purge(conn)

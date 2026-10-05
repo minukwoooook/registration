@@ -154,6 +154,7 @@ class SystemOut(CamelModel):
     latest_version_id: int | None
     latest_version_no: int | None  # None = never published ("미발행")
     draft_version_id: int | None
+    health_check: bool  # a Health Check query in use (HEALTH_USE_YN and a query)
     updated_by: str | None
     updated_at: datetime
 

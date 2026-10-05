@@ -41,7 +41,7 @@ erDiagram
 
 | 테이블 | 컬럼 | 비고 |
 |---|---|---|
-| `CODE` | CODE_GROUP, CODE, CODE_NAME, SORT_ORDER, USE_YN, SYSTEM_YN | PK(CODE_GROUP, CODE). 그룹: SCOPE, INPUT_TYPE, REG_STATUS, REG_ORIGIN, VALUE_SOURCE, REUSE_MODE, ACTION_TYPE, EVENT_TYPE, QUERY_PURPOSE, ADMIN_TEAM(우리 부서 팀 코드 목록) 등. `SYSTEM_YN='Y'`는 로직이 의존하는 코드로 화면에서 읽기 전용이고, 마이그레이션 SQL로만 바꾼다. |
+| `CODE` | CODE_GROUP, CODE, CODE_NAME, SORT_ORDER, USE_YN, SYSTEM_YN | PK(CODE_GROUP, CODE). 그룹: SCOPE, INPUT_TYPE, REG_STATUS, REG_ORIGIN, VALUE_SOURCE, REUSE_MODE, ACTION_TYPE, EVENT_TYPE, QUERY_PURPOSE, JOB_TYPE, JOB_STATUS, ADMIN_TEAM(우리 부서 팀 코드 목록) 등. `SYSTEM_YN='Y'`는 로직이 의존하는 코드로 화면에서 읽기 전용이고, 마이그레이션 SQL로만 바꾼다. |
 | `ADMIN_QUERY` | QUERY_ID, PURPOSE(OPTION/SUBCAT_LIST/HEALTH/ACTION/DEFAULT), SQL_TEXT(CLOB), RESULT_SPEC, LAST_TEST_AT, LAST_TEST_RESULT | ADMIN Query를 모두 모아 둔다. 실행 정책은 [ADR-0005](adr/0005-admin-query-execution-policy.md) |
 | `SCHEMA_VERSION` | VERSION, APPLIED_AT | 마이그레이션 이력. VERSION은 파일 이름의 `V00N` |
 | `DEV_SCRIPT_LOG` | SCRIPT, APPLIED_AT | 로컬 전용. 적용기가 `db/dev`의 stub·seed 적용 이력을 남긴다. 회사 환경에는 만들지 않는다. |
@@ -131,6 +131,7 @@ Block과 Label 목록은 `SUBCAT_TYPE.LIST_QUERY_ID`의 ADMIN Query로 조회한
 | `NOTI_LOG` | LOG_ID, RULE_ID, PROJECT_ID, REVISION_ID(P System이면 NULL), DAYS_BEFORE, USER_ID, SENT_AT | UK(RULE_ID, PROJECT_ID, REVISION_ID, DAYS_BEFORE, USER_ID) |
 | `HEALTH_LATEST` | REG_ID(PK), STATUS, MESSAGE, CHECKED_AT, FAIL_COUNT | FAIL_COUNT는 연속 FAIL 횟수. OK·WARN이면 0. 2가 되는 순간 메일을 보낸다. |
 | `HEALTH_HIST` | REG_ID, STATUS, MESSAGE, CHECKED_AT | 90일 보관 |
+| `JOB_RUN` | JOB_ID, JOB_TYPE(HEALTH_ALL), STATUS(RUNNING/DONE/FAILED), TOTAL_CNT, DONE_CNT, STARTED_AT, FINISHED_AT, ERROR_MSG | 화면에서 요청한 장시간 작업(전체 Health Check)의 진행률. uvicorn worker가 여러 개여도 `GET /jobs/{id}`가 같은 값을 읽는다(D6). 같은 종류의 RUNNING이 있으면 새로 만들지 않는다. 시작 후 30분이 지난 RUNNING은 끊긴 작업으로 보고 다음 실행 때 FAILED로 바꾼다. 90일 보관 |
 
 ## 8. System 담당자 제공 View
 

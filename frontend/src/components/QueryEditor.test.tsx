@@ -135,4 +135,44 @@ describe("QueryEditor", () => {
     renderAt(<Harness />);
     expect(screen.getByRole("button", { name: "테스트 실행" })).toBeDisabled();
   });
+
+  it("tests a Health Check on a sample Registration and shows the verdict", async () => {
+    let sent: unknown;
+    server.use(
+      http.post(`${API}/admin/queries/test`, async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json({
+          columns: ["STATUS", "MESSAGE"],
+          rows: [["FAIL", "spec 없음"]],
+          truncated: false,
+          health: { status: "FAIL", message: "spec 없음" },
+        });
+      }),
+    );
+    renderAt(
+      <QueryEditor
+        purpose="HEALTH"
+        value="SELECT 'FAIL' STATUS, 'spec 없음' MESSAGE FROM DUAL"
+        onChange={() => {}}
+        samples={[
+          { registrationId: 31, label: "A칩/EVT0" },
+          { registrationId: 32, label: "A칩/EVT1" },
+        ]}
+      />,
+    );
+    expect(screen.queryByLabelText("샘플 Project")).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/바인드 변수: :project_code, :revision, :in_<key>/),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByLabelText("샘플 등록"));
+    await userEvent.click(await screen.findByTitle("A칩/EVT1"));
+    await userEvent.click(screen.getByRole("button", { name: "테스트 실행" }));
+    expect(await screen.findByText("판정")).toBeInTheDocument();
+    expect(screen.getByTestId("verdict")).toHaveTextContent("FAIL");
+    expect(sent).toEqual({
+      purpose: "HEALTH",
+      sqlText: "SELECT 'FAIL' STATUS, 'spec 없음' MESSAGE FROM DUAL",
+      sampleRegId: 32,
+    });
+  });
 });
