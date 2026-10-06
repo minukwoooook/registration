@@ -119,6 +119,16 @@ describe("InputForm", () => {
     expect(onSave).toHaveBeenCalledWith({ changes: [], itemsAdded: [], itemsRemoved: [] });
   });
 
+  it("tells a System without Inputs is complete once registered, and still saves", async () => {
+    const empty = { ...FORM, sections: [], items: [], values: [], missing: [] };
+    const { onSave } = show(empty, { saveUnchanged: true, saveLabel: "저장하고 등록" });
+    expect(
+      screen.getByText("입력 항목이 없는 System입니다. 등록만으로 완료됩니다."),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "저장하고 등록" }));
+    expect(onSave).toHaveBeenCalledWith({ changes: [], itemsAdded: [], itemsRemoved: [] });
+  });
+
   it("is not dirty again once a value is typed back to what was saved", async () => {
     const { onDirtyChange } = show();
     const memo = screen.getByLabelText(/메모/);

@@ -43,7 +43,6 @@ const VIOLATION: Record<string, string> = {
   SECTION_CHANGED: "발행된 Input의 Section은 바꿀 수 없음",
   SUBCAT_CHANGED: "발행된 Section의 Sub Category는 바꿀 수 없음",
   DEFAULT_NOT_ALLOWED: "Action이 있는 Checkbox와 Link Input은 기본값을 둘 수 없음",
-  EMPTY_DEFINITION: "Input이 하나도 없음",
   PRED_NOT_LISTED: "선행 목록에 없는 System을 가리킴",
   SOURCE_NOT_FOUND: "선행의 최신 발행 버전에 없는 Input",
   LINK_CHECKBOX: "Checkbox는 연결할 수 없음",

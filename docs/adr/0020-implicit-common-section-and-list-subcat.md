@@ -21,4 +21,5 @@
 
 - [ADR-0007](0007-system-level-scope-and-sections.md)의 "공통 Section 0~1개"를 "항상 1개"로 바꾼다.
 - 발행 검사 `EMPTY_DEFINITION`은 "Section이 없음"이 아니라 "Input이 하나도 없음"을 본다.
+  - (2026-10-06 변경) 등록 자체가 의미인 System을 위해 `EMPTY_DEFINITION`을 없앴다. Input이 하나도 없는 Draft도 발행할 수 있다(spec.md → System 정의).
 - Section Key는 사용자가 거의 보지 않는다. User Defined Section만 이름에서 Key를 자동으로 만들고, 사용자가 고칠 수 있다.

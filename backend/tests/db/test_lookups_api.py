@@ -61,6 +61,12 @@ def test_returns_reference_data_to_a_pm(api, admin_conn):
     }
 
 
+def test_default_source_is_labelled_as_a_source(api):
+    defs = api.get("/api/v1/lookups", headers=PM).json()["inputTypeAttrDefs"]
+    labels = {d["label"] for d in defs if d["attrKey"] == "default_source"}
+    assert labels == {"기본값 출처"}
+
+
 def test_systems_are_the_published_ones(api):
     from tests.db.helpers import create_system, publish_system, section, text_input
 

@@ -149,7 +149,7 @@ def publish(
 ) -> PublishOut:
     vid = _draft_or_404(conn, system_id)
     defn = repo.load_definition(conn, vid)
-    draft_validator.check_draft(defn, build_context(conn, system_id, scope), publishing=True)
+    draft_validator.check_draft(defn, build_context(conn, system_id, scope))
     changes = diff(_latest_definition(conn, system_id), defn)
     version_no = repo.publish(conn, vid, system_id, note, user_id)
     repo.retire_unused(conn, system_id, user_id)

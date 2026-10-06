@@ -74,6 +74,7 @@ flowchart LR
 ### S5 등록 입력
 - 헤더: System, Project/Revision, 상태, 버전, 선행 상태 배지, [다른 등록에서 불러오기], [다른 등록과 비교], [변경 이력], 더보기 메뉴([비활성화/해제] [삭제]).
 - 지원 기간 입력, 공통 Section 폼, Sub Category Section은 Item별 카드(아코디언).
+  - Input이 없는 System이면 Section 자리에 "입력 항목이 없는 System입니다. 등록만으로 완료됩니다."를 보여준다. 지원 기간과 하단 버튼은 그대로다.
 - 하단: [저장].
 - 쿼리 옵션 Dropdown·Button은 열 때 화면의 현재 값으로 목록을 가져온다. 참조하는 칸이 비어 있으면 비활성이고 "○○을 먼저 입력하세요"를 보여준다. Checkbox Action은 체크하는 순간 실행하고, FAIL이면 체크하지 않고 메시지를 보여준다. 저장 뒤 서버 재실행으로 해제된 칸은 안내한다.
 - Block·Label Section은 [Item 고르기]로 후보 목록에서 여러 개를 고른다. 원본 목록에 없는 Item은 "원본 목록에 없음" 경고를 붙인다.
@@ -123,7 +124,9 @@ flowchart LR
     - Input Key: "SQL과 조회에서 이 Input을 가리키는 이름입니다. 발행 후에는 바꿀 수 없습니다." 아래에 예시 세 줄: 쿼리(옵션·기본값·Action) `:in_<key>`, Action 템플릿 `{{in.<key>}}`, 담당자 View `V_REG_VALUE`에서 `INPUT_KEY = '<key>'`.
     - Section Key: "담당자 View(`V_REG_VALUE`)에서 `SECTION_KEY = '<key>'`로 이 그룹의 값만 골라낼 때 씁니다. 발행 후에는 바꿀 수 없습니다."
   - 속성 패널: 발행된 Input·Section의 Key는 읽기 전용으로 보여주고 같은 안내를 붙인다. Draft에서 새로 만든 것은 Key를 고칠 수 있다.
-  - **PM 화면 미리보기**: Input이 없는 Section은 보이지 않는다(PM 화면과 같음). 정적 옵션의 Dropdown·Button은 목록을 펼쳐 골라 볼 수 있고, 고른 값은 미리보기에서만 쓰며 저장하지 않는다(Button 다중 선택도 같음). 미리보기 위에서 샘플 Project(PR System이면 Revision도)를 고르면 쿼리 옵션 Dropdown·Button과 Block·Label 후보 목록을 실제로 실행한다(쿼리 테스트 API, 미리보기의 입력값을 `:in_*`·`:item_name`으로 바인딩). 샘플 Project를 고르지 않으면 실행하지 않고 그렇게 안내한다.
+    - Dropdown·Button은 "옵션 출처" 바로 아래에 옵션 쿼리(QUERY) 또는 정적 옵션 목록(STATIC)을 둔다. 어느 쪽이든 기본값 속성보다 앞이다.
+    - 기본값 속성의 이름은 "기본값 출처"(없음 / 고정 값 / 쿼리)이고, 아래에 안내를 붙인다: "Registration이 만들어질 때 이 칸에 미리 채울 값입니다. 고정 값은 직접 적은 값, 쿼리는 ADMIN Query 결과의 `VALUE` 컬럼입니다. PM이 바꿀 수 있고, 기본값으로 채워진 칸도 입력 완료로 인정됩니다."
+  - **PM 화면 미리보기**: Input이 없는 Section은 보이지 않는다(PM 화면과 같음). Input이 하나도 없으면 PM 화면과 같은 안내를 보여준다. 정적 옵션의 Dropdown·Button은 목록을 펼쳐 골라 볼 수 있고, 고른 값은 미리보기에서만 쓰며 저장하지 않는다(Button 다중 선택도 같음). 미리보기 위에서 샘플 Project(PR System이면 Revision도)를 고르면 쿼리 옵션 Dropdown·Button과 Block·Label 후보 목록을 실제로 실행한다(쿼리 테스트 API, 미리보기의 입력값을 `:in_*`·`:item_name`으로 바인딩). 샘플 Project를 고르지 않으면 실행하지 않고 그렇게 안내한다.
 
 ### S9 의존 그래프
 - 선행 → 후행 그래프, System 검색과 Scope 필터, 노드를 누르면 선행·후행 경로 강조, 오른쪽 패널(선행, 후행, 연결된 Input, [System 편집 열기]).

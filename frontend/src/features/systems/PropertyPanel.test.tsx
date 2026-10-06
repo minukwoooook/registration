@@ -32,7 +32,11 @@ const DEFS = [
   d("TEXT", "regex", "정규식", "TEXT", 1),
   d("DROPDOWN", "option_source", "옵션 출처", "CODE", 1),
   d("DROPDOWN", "option_query_id", "옵션 쿼리", "QUERY_REF", 2),
+  d("DROPDOWN", "default_source", "기본값 출처", "CODE", 10),
+  d("BUTTON", "option_source", "옵션 출처", "CODE", 1),
+  d("BUTTON", "option_query_id", "옵션 쿼리", "QUERY_REF", 2),
   d("BUTTON", "multi_yn", "다중 선택", "YN", 3),
+  d("BUTTON", "default_source", "기본값 출처", "CODE", 10),
   d("CHECKBOX", "action_type", "Action 방식", "CODE", 1),
   d("CHECKBOX", "action_query_id", "Action 쿼리", "QUERY_REF", 2),
   d("CHECKBOX", "action_key", "플러그인", "TEXT", 3),
@@ -141,6 +145,41 @@ describe("PropertyPanel", () => {
     const last = onChange.mock.calls.at(-1)![0] as EInput;
     expect(last.attrs).toEqual([{ key: "option_source", values: ["STATIC"] }]);
     expect(last.options).toEqual([{ value: "A", label: "에이" }]);
+  });
+
+  it("puts static options, like the option query, right under the option source", () => {
+    const s = addInput(saved, saved[0].uid, { inputKey: "bt", type: "BUTTON", label: "BT" });
+    const at = (source: string) => {
+      cleanup();
+      render(
+        <InputHarness
+          start={{ ...s[0].inputs[1], attrs: [{ key: "option_source", values: [source] }] }}
+        />,
+      );
+      return [
+        screen.getByLabelText("옵션 출처"),
+        source === "STATIC"
+          ? screen.getByRole("button", { name: "옵션 추가" })
+          : screen.getByText("옵션 쿼리"),
+        screen.getByLabelText("다중 선택"),
+        screen.getByLabelText("기본값 출처"),
+      ];
+    };
+    for (const source of ["STATIC", "QUERY"]) {
+      const els = at(source);
+      for (let i = 1; i < els.length; i++)
+        expect(
+          els[i - 1].compareDocumentPosition(els[i]) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+    }
+  });
+
+  it("tells what to enter as the default", () => {
+    const s = addInput(saved, saved[0].uid, { inputKey: "dd", type: "DROPDOWN", label: "DD" });
+    render(<InputHarness start={s[0].inputs[1]} />);
+    expect(
+      screen.getByText(/Registration이 만들어질 때 이 칸에 미리 채울 값입니다/),
+    ).toBeInTheDocument();
   });
 
   it("edits the SQL of a query attribute in place", async () => {

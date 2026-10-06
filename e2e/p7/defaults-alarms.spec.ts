@@ -183,7 +183,8 @@ test("S8: a default added later reaches existing Projects only through [적용]"
     `/admin/systems/${lib.id}?tab=defaults`,
     "adm01",
   );
-  await app.getByRole("checkbox", { name: pt.name }).check();
+  // The box turns checked once the save answers, so wait for it instead of check().
+  await app.getByRole("checkbox", { name: pt.name }).click();
   await expect(app.getByRole("checkbox", { name: pt.name })).toBeChecked();
   await expect
     .poll(() =>

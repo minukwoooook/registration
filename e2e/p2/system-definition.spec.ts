@@ -81,7 +81,7 @@ test("ADMIN defines a PR System with all four input types and the Draft survives
   await app.getByRole("button", { name: "옵션 추가" }).click();
   await app.getByLabel("옵션 값").fill("PD_MAIN");
   await app.getByLabel("옵션 이름").fill("Main");
-  await pick(app, "기본값 방식", "고정 값");
+  await pick(app, "기본값 출처", "고정 값");
   await app.getByLabel("기본값", { exact: true }).fill("PD_MAIN");
 
   await addGroup(app, "E2E Block");

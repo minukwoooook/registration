@@ -380,3 +380,17 @@
 **남은 일**
 - 포털 팀에 ADR-0022의 "포털이 지킬 것"을 전달한다(특히 `userId` 덮어쓰기).
 - 이관 문서에 `VITE_PORTAL_ORIGIN`, `MAIL_LINK_BASE` 값을 넣는다(P10).
+
+## 화면 확인 피드백 (P10 전, 2026-10-06)
+
+사용자가 화면을 직접 써 보며 준 피드백 세 건을 반영했다.
+
+**결과**: `make db-reset`(두 번), `make lint`, `make test`(Backend 단위 337 · DB 통합 420 · Frontend 353), `make e2e`(P0~P9 54)가 통과했다.
+
+**구현 메모**
+- P7 E2E "a default added later…"가 전체 실행에서만 실패했다. 기본 구성 탭의 체크박스는 저장 응답 뒤에 체크되는데 Playwright `check()`는 클릭 직후 상태를 본다. `click()` 뒤 `toBeChecked()`로 기다리게 고쳤다.
+
+**문서와 달라진 점** (spec.md·api.md·screens.md·ADR-0020)
+- S8 속성 패널: Dropdown·Button의 정적 옵션 목록은 옵션 쿼리와 같은 자리("옵션 출처" 바로 아래, 기본값 속성 앞)에 둔다.
+- `default_source`의 이름을 "기본값 방식" → "기본값 출처"로 바꾸고(V012), 무엇을 넣는지 안내를 붙였다.
+- Input이 하나도 없는 System도 발행할 수 있다(`EMPTY_DEFINITION` 삭제). 등록 자체가 의미인 System으로, 생성하면 바로 IN_PROGRESS이고 담당자는 `V_REG_SUMMARY`로 등록 여부를 본다. DB 구조 변경은 없다. PM 화면과 S8 미리보기는 "입력 항목이 없는 System입니다. 등록만으로 완료됩니다."를 보여준다.

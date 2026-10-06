@@ -27,6 +27,7 @@
   - Revision이 필요한 Sub Category(Block, Label)는 P System에서 쓸 수 없다(추가 화면에서도 고를 수 없다). User Defined는 P와 PR 모두에서 쓸 수 있다.
   - 공통 Section의 `MIN_ITEMS`는 0이다. Sub Category Section마다 `MIN_ITEMS`(기본값 1)를 둔다.
   - Input이 없는 Section은 PM 입력 화면에 보이지 않고, 상태 계산에서도 빠진다.
+  - Input이 하나도 없는 System도 발행할 수 있다. 이런 System은 등록 자체가 의미다(담당자는 `V_REG_SUMMARY`로 등록 여부를 보고 지원한다). 누락 수가 늘 0이므로 생성하면 바로 IN_PROGRESS다.
 - Input을 정의한다.
   - 공통 속성: Input Key, 라벨, 설명, 필수 여부, 순서
   - Input Key는 영문 소문자로 시작하는 소문자·숫자·밑줄 30자 이내다(`:in_<key>` 바인드와 `{{in.<key>}}` 템플릿에 그대로 쓰이므로). System 안에서 Input Key는 Section이 달라도 겹칠 수 없다. Section Key도 같은 형식을 따른다. Section Key는 바인드에 쓰이지 않지만 담당자 View의 `SECTION_KEY`로 조회할 때 쓰인다.

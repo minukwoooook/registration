@@ -114,17 +114,17 @@ def d(*sections) -> Definition:
     return Definition.model_validate({"sections": list(sections)})
 
 
-def fails(defn: Definition, ctx=CTX, *, publishing=False) -> tuple[int, list[tuple]]:
+def fails(defn: Definition, ctx=CTX) -> tuple[int, list[tuple]]:
     with pytest.raises(ApiError) as e:
-        check_draft(defn, ctx, publishing=publishing)
+        check_draft(defn, ctx)
     return e.value.status, [
         (f.get("sectionKey"), f.get("inputKey"), f["reason"], f.get("detail"))
         for f in e.value.fields
     ]
 
 
-def reasons(defn: Definition, ctx=CTX, **kw) -> tuple[int, set[str]]:
-    status, fields = fails(defn, ctx, **kw)
+def reasons(defn: Definition, ctx=CTX) -> tuple[int, set[str]]:
+    status, fields = fails(defn, ctx)
     return status, {f[2] for f in fields}
 
 
@@ -135,12 +135,9 @@ def test_a_well_formed_draft_passes():
     check_draft(d(common(text(), dropdown()), block(text("spec_path"))), CTX)
 
 
-def test_a_draft_without_inputs_can_be_saved_but_not_published():
+def test_a_draft_without_inputs_passes():
+    # A System whose Registration itself is the point (spec.md → System 정의).
     check_draft(d(common(), block(subcat="UD")), CTX)
-    assert reasons(d(common(), block(subcat="UD")), publishing=True) == (
-        409,
-        {"EMPTY_DEFINITION"},
-    )
 
 
 def test_static_options_and_defaults_pass():

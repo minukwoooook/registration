@@ -11,7 +11,7 @@ import type {
 } from "../../api/types";
 import { InputRenderer } from "../../components/InputRenderer";
 import { SampleProjectPicker, type Sample } from "../../components/SampleProjectPicker";
-import { InputForm } from "../registrations/InputForm";
+import { InputForm, NO_INPUTS } from "../registrations/InputForm";
 import type { Runtime } from "../registrations/runtime";
 import { getAttr, type EInput, type EditorState } from "./definitionModel";
 
@@ -39,7 +39,7 @@ export function PreviewPane({ state, querySqlById, subcatTypes }: Props) {
         </Typography.Text>
       )}
       {shown.length === 0 ? (
-        <Typography.Text type="secondary">Input을 추가하세요</Typography.Text>
+        <Typography.Text type="secondary">{NO_INPUTS}</Typography.Text>
       ) : sample.projectId == null ? (
         <StaticPreview state={shown} />
       ) : (

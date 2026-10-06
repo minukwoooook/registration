@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Fragment } from "react";
 import {
   Button,
   Empty,
@@ -31,6 +32,12 @@ import {
 import { KeyHelp } from "./KeyHelp";
 
 type CodeList = Record<string, { code: string; name: string }[]>;
+
+/** Help under an attribute field, by attribute key (screens.md → S8 속성 패널). */
+const ATTR_HELP: Record<string, string> = {
+  default_source:
+    "Registration이 만들어질 때 이 칸에 미리 채울 값입니다. 고정 값은 직접 적은 값, 쿼리는 ADMIN Query 결과의 VALUE 컬럼입니다. PM이 바꿀 수 있고, 기본값으로 채워진 칸도 입력 완료로 인정됩니다.",
+};
 
 /** A predecessor System and the Inputs of its latest published version (link sources). */
 export type LinkSource = {
@@ -185,15 +192,20 @@ function InputPanel(props: Props & { input: EInput }) {
         필수
       </Space>
       {visibleAttrs(input, props.attrDefs).map((d) => (
-        <Form.Item key={d.attrKey} label={d.label} htmlFor={`attr-${d.attrKey}`}>
-          {d.attrKey === "action_key" ? (
-            <PluginFields input={input} onInputChange={change} disabled={!edit} />
-          ) : (
-            <AttrField def={d} {...props} disabled={!edit} />
+        <Fragment key={d.attrKey}>
+          <Form.Item label={d.label} htmlFor={`attr-${d.attrKey}`} extra={ATTR_HELP[d.attrKey]}>
+            {d.attrKey === "action_key" ? (
+              <PluginFields input={input} onInputChange={change} disabled={!edit} />
+            ) : (
+              <AttrField def={d} {...props} disabled={!edit} />
+            )}
+          </Form.Item>
+          {/* Static options sit where the option query would, ahead of the default. */}
+          {d.attrKey === "option_source" && hasStaticOptions(input) && (
+            <OptionsEditor {...props} disabled={!edit} />
           )}
-        </Form.Item>
+        </Fragment>
       ))}
-      {hasStaticOptions(input) && <OptionsEditor {...props} disabled={!edit} />}
       {props.linkSources && input.type !== "CHECKBOX" && (
         <LinkField
           input={input}

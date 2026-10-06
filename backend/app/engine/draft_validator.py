@@ -360,13 +360,11 @@ def _bind_not_allowed(
 # --- entry points ----------------------------------------------------------------------------
 
 
-def check_draft(defn: Definition, ctx: DraftContext, *, publishing: bool = False) -> None:
+def check_draft(defn: Definition, ctx: DraftContext) -> None:
     """Raise the first tier that has violations (400 → 409 → 422)."""
     if fields := format_violations(defn, ctx):
         raise ApiError(400, "VALIDATION_FAILED", "입력 정의를 확인하세요", fields)
     fields = structure_violations(defn, ctx)
-    if publishing and not any(s.inputs for s in defn.sections):
-        fields.append(_f(None, None, "EMPTY_DEFINITION"))
     if fields:
         raise ApiError(409, "RULE_VIOLATION", "입력 정의 규칙을 어겼습니다", fields)
     if fields := query_violations(defn, ctx):

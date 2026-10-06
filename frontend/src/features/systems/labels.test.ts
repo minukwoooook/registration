@@ -31,7 +31,6 @@ describe("violationLabel", () => {
     expect(violationLabel({ reason: "SECTION_COUNT" })).toBe(
       "Section 구성: 공통 Section은 1개, 목록형 Sub Category는 System마다 1개",
     );
-    expect(violationLabel({ reason: "EMPTY_DEFINITION" })).toBe("Input이 하나도 없음");
   });
 
   it("explains predecessor link violations and the link change", () => {

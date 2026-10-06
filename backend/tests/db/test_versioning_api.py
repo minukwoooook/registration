@@ -198,11 +198,11 @@ def test_publish_makes_v1_and_ends_the_draft(api, full_definition):
     assert v1["sections"] == _normalized(full_definition)
 
 
-def test_empty_draft_cannot_be_published(api):
+def test_draft_without_inputs_can_be_published(api):
     s = create_system(api)
     r = _publish(api, s["id"])
-    assert r.status_code == 409
-    assert r.json()["fields"][0]["reason"] == "EMPTY_DEFINITION"
+    assert r.status_code == 200, r.json()
+    assert r.json()["versionNo"] == 1
 
 
 def test_new_draft_copies_the_latest_published_version(api, full_definition):

@@ -50,6 +50,9 @@ const REASON: Record<string, string> = {
   UNKNOWN_INPUT: "없는 입력입니다",
 };
 
+/** A System without Inputs: the Registration itself is the point (spec.md → System 정의). */
+export const NO_INPUTS = "입력 항목이 없는 System입니다. 등록만으로 완료됩니다.";
+
 const keyOf = (inputKey: string, item: string | null) => `${inputKey}\u0000${item ?? ""}`;
 const same = (a: string[], b: string[]) => a.length === b.length && a.every((v, i) => v === b[i]);
 
@@ -194,6 +197,9 @@ export function InputForm({
 
   return (
     <Space orientation="vertical" size={12} style={{ width: "100%" }}>
+      {form.sections.length === 0 && (
+        <Typography.Text type="secondary">{NO_INPUTS}</Typography.Text>
+      )}
       {form.sections.map((s) =>
         s.subcatType == null ? (
           <Card key={s.sectionKey} size="small" styles={{ body: { padding: "16px 20px" } }}>

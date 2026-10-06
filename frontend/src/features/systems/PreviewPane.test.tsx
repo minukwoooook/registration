@@ -52,6 +52,16 @@ const HUB: Hub = {
 };
 
 describe("PreviewPane", () => {
+  it("tells, like the PM screen, that a System without Inputs is complete once registered", () => {
+    const empty = fromDefinition({
+      sections: [{ sectionKey: "common", name: "공통", subcatType: null, minItems: 0, inputs: [] }],
+    });
+    renderAt(<PreviewPane state={empty} querySqlById={SQL} subcatTypes={SUBCATS} />);
+    expect(
+      screen.getByText("입력 항목이 없는 System입니다. 등록만으로 완료됩니다."),
+    ).toBeInTheDocument();
+  });
+
   it("runs no query until a sample Project is chosen", () => {
     renderAt(<PreviewPane state={STATE} querySqlById={SQL} subcatTypes={SUBCATS} />);
     expect(
