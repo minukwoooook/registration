@@ -217,6 +217,13 @@ td.mono { white-space: nowrap; }
 .mx tr.gr td { background: var(--bg); font-weight: 600; font-size: 0.8rem; color: var(--muted); }
 .callout { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--ext); border-radius: 6px; padding: 12px 14px; font-size: 0.88rem; display: grid; gap: 6px; }
 .callout.info { border-left-color: var(--accent); }
+.who { font: 600 0.68rem/1 var(--font-body); border-radius: 3px; padding: 2px 5px; margin-left: 4px; white-space: nowrap; }
+.who.admin { color: var(--op-m); background: var(--op-m-bg); }
+.who.pm { color: var(--op-i); background: var(--op-i-bg); }
+.who.mig { color: var(--op-r); background: var(--op-r-bg); }
+.ex { display: grid; gap: 10px; }
+.ex h4 { margin: 8px 0 0; font: 600 0.85rem var(--font-mono); }
+td.null { color: var(--muted); font-style: italic; }
 .callout ul { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
 </style>
 </head>
@@ -232,6 +239,7 @@ td.mono { white-space: nowrap; }
     <a href="#flows">1. 화면 동작별 저장 흐름</a>
     <a href="#map">2. 테이블 지도 (사내 가정 / 신규)</a>
     <a href="#matrix">3. 동선 × 테이블 표</a>
+    <a href="#sections">4. 예시: Section · Item 저장 형태</a>
     <a href="#bundles">부록. 공통 쓰기 묶음</a>
   </nav>
   <div class="legend" aria-label="범례">
@@ -289,6 +297,90 @@ td.mono { white-space: nowrap; }
   <h2>동선 × 테이블 표</h2>
   <p class="prose">각 동선(1장의 탭)이 어느 테이블에 어떤 연산을 하는지 모은 표다. 공통 쓰기 묶음은 펼친 결과로 셌다. 테이블 이름을 누르면 지도에서 선택된다.</p>
   <div class="tbl-wrap"><table class="mx" id="mxTable"></table></div>
+</section>
+
+<section class="block" id="sections">
+  <div class="eyebrow">4</div>
+  <h2>예시: Section · Item 저장 형태</h2>
+  <p class="prose">ADMIN은 Section(입력 그룹)을 정의하고, PM이 붙이는 Item 이름은 System 정의 테이블이 아니라 <code>R_REG_ITEM</code>에 저장된다. 아래 숫자 ID는 설명용 예시다.
+    <span class="who admin">ADMIN 입력</span> <span class="who pm">PM 입력</span> <span class="who mig">마이그레이션</span></p>
+
+  <div class="ex">
+    <h3>Sub Category가 없는 System</h3>
+    <p class="prose">모든 System은 공통 Section을 정확히 1개 가진다(ADR-0020). [+ System]으로 저장할 때 Draft와 함께 만들어지고(<code>services/versioning.py</code> <code>COMMON_ONLY</code>), 발행 때 공통 Section이 1개가 아니면 <code>SECTION_COUNT</code>로 거부한다. Sub Category Section이 없으면 ADMIN 트리에 Section 줄이 보이지 않을 뿐, DB에는 있다. 예: System <code>BUSCFG</code>(SYSTEM_ID=10), v1(SYS_VERSION_ID=100).</p>
+    <h4>R_SYS_SECTION (논리 Section, 버전과 무관하게 1행)</h4>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>SECTION_ID</th><th>SYSTEM_ID</th><th>SECTION_KEY</th><th>SUBCAT_TYPE_ID</th></tr></thead>
+      <tbody><tr><td>501</td><td>10</td><td><code>common</code></td><td class="null">NULL</td></tr></tbody>
+    </table></div>
+    <h4>R_SYS_SECTION_VER (버전마다 1행)</h4>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>SYS_VERSION_ID</th><th>SECTION_ID</th><th>SECTION_NAME</th><th>MIN_ITEMS</th><th>SORT_ORDER</th></tr></thead>
+      <tbody><tr><td>100</td><td>501</td><td><code>Common</code></td><td>0</td><td>1</td></tr></tbody>
+    </table></div>
+    <div class="callout info"><ul>
+      <li><code>SUBCAT_TYPE_ID IS NULL</code>인 행이 공통 Section이다. MIN_ITEMS는 0이고 쓰이지 않는다.</li>
+      <li>모든 Input이 이 Section에 속한다(<code>R_SYS_INPUT.SECTION_ID = 501</code>).</li>
+      <li>Item이 없으므로 <code>R_REG_ITEM</code> 행이 없고, 값은 <code>R_REG_VALUE.ITEM_ID</code>가 NULL인 행으로 저장된다. 상태 계산도 공통 Section은 칸 하나로 센다(<code>engine/status_engine.py</code>).</li>
+    </ul></div>
+  </div>
+
+  <div class="ex">
+    <h3>User Defined Sub Category를 쓰는 System</h3>
+    <p class="prose">ADMIN이 S8 입력 정의에서 [+ Item별 입력 그룹 추가] → 반복 기준 "User Defined"를 고르고 이름 "Repository", Section Key <code>repo</code>를 입력한 뒤 Input <code>repo_url</code>(INPUT_ID=611)을 넣은 경우다.</p>
+    <h4>R_SUBCAT_TYPE (공용 행. System마다 새로 만들지 않음)</h4>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>SUBCAT_TYPE_ID</th><th>TYPE_CODE</th><th>TYPE_NAME</th><th>LIST_QUERY_ID</th></tr></thead>
+      <tbody><tr><td>1</td><td><code>USER_DEFINED</code> <span class="who mig">V006</span></td><td>User Defined</td><td class="null">NULL</td></tr></tbody>
+    </table></div>
+    <h4>R_SYS_SECTION</h4>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>SECTION_ID</th><th>SYSTEM_ID</th><th>SECTION_KEY</th><th>SUBCAT_TYPE_ID</th></tr></thead>
+      <tbody>
+        <tr><td>501</td><td>10</td><td><code>common</code></td><td class="null">NULL</td></tr>
+        <tr><td>502</td><td>10</td><td><code>repo</code> <span class="who admin">ADMIN</span></td><td>1 (USER_DEFINED)</td></tr>
+      </tbody>
+    </table></div>
+    <h4>R_SYS_SECTION_VER</h4>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>SYS_VERSION_ID</th><th>SECTION_ID</th><th>SECTION_NAME</th><th>MIN_ITEMS</th><th>SORT_ORDER</th></tr></thead>
+      <tbody>
+        <tr><td>100</td><td>501</td><td>Common</td><td>0</td><td>1</td></tr>
+        <tr><td>100</td><td>502</td><td><code>Repository</code> <span class="who admin">ADMIN</span></td><td>1 (기본값, 수정 가능)</td><td>2</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout info"><ul>
+      <li>Section Key는 ADMIN이 직접 정한다. Block·Label 같은 목록형 타입은 타입 코드로 자동으로 정해진다.</li>
+      <li>새 그룹의 MIN_ITEMS는 1로 시작한다(<code>definitionModel.ts</code>). PM의 Item이 이보다 적으면 <code>MIN_ITEMS</code> 누락으로 센다.</li>
+      <li>User Defined 그룹은 한 System에 여러 개 둘 수 있다(예: <code>repo</code>, <code>server</code>). 목록형 타입만 System당 1개다(<code>draft_validator.py</code>).</li>
+    </ul></div>
+
+    <p class="prose">PM이 Registration(REG_ID=900)에서 Item <code>frontend</code>, <code>backend</code>를 만들고 각각 URL을 저장하면:</p>
+    <h4>R_REG_ITEM</h4>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>ITEM_ID</th><th>REG_ID</th><th>SECTION_ID</th><th>ITEM_NAME</th><th>SORT_ORDER</th><th>USE_YN</th></tr></thead>
+      <tbody>
+        <tr><td>7001</td><td>900</td><td>502</td><td><code>frontend</code> <span class="who pm">PM</span></td><td>1</td><td>Y</td></tr>
+        <tr><td>7002</td><td>900</td><td>502</td><td><code>backend</code> <span class="who pm">PM</span></td><td>2</td><td>Y</td></tr>
+      </tbody>
+    </table></div>
+    <h4>R_REG_VALUE</h4>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>REG_ID</th><th>INPUT_ID</th><th>ITEM_ID</th><th>VALUE_SEQ</th><th>VALUE_TEXT</th><th>VALUE_SOURCE</th></tr></thead>
+      <tbody>
+        <tr><td>900</td><td>611 (<code>repo_url</code>)</td><td>7001</td><td>1</td><td><code>git@…/fe.git</code> <span class="who pm">PM</span></td><td>USER</td></tr>
+        <tr><td>900</td><td>611 (<code>repo_url</code>)</td><td>7002</td><td>1</td><td><code>git@…/be.git</code> <span class="who pm">PM</span></td><td>USER</td></tr>
+        <tr><td>900</td><td>601 (공통 Input)</td><td class="null">NULL</td><td>1</td><td>…</td><td>USER</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout info"><ul>
+      <li>Item 추가·삭제가 있으면 <code>R_REG_EVENT_HIST</code>에 <code>EVENT_TYPE=ITEM</code> 이벤트가 남는다. 추가면 TO_VALUE, 삭제면 FROM_VALUE에 Item 이름이 들어간다.</li>
+      <li>같은 Registration, 같은 Section 안에서 Item 이름은 겹칠 수 없다(UK: REG_ID, SECTION_ID, ITEM_NAME).</li>
+      <li>삭제는 소프트 삭제다. <code>USE_YN='N'</code>으로 바꾸고 값은 지우지 않는다. 같은 이름으로 다시 추가하면 그 행과 옛 값이 되살아난다.</li>
+      <li>Block·Label도 구조는 같다. 다만 ITEM_NAME이 PM의 자유 입력이 아니라 목록 쿼리가 돌려준 VALUE이고, 저장할 때 목록에 있는지 검사한다.</li>
+      <li>Section·Input·Item이 모두 논리 ID를 가리키므로 새 버전을 적용해도 Item과 값 행은 그대로다. 바뀌는 것은 <code>R_REGISTRATION.SYS_VERSION_ID</code>뿐이다.</li>
+    </ul></div>
+  </div>
 </section>
 
 <section class="block" id="bundles">
