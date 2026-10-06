@@ -7,13 +7,12 @@ import {
   textInput,
   unique,
 } from "../helpers/api";
+import { shell } from "../helpers/shell";
 
 // P2 통합 테스트: System 정의와 버전 (ADMIN).
 
 async function openSystem(page: Page, id: number, tab = "inputs") {
-  await page.goto(
-    `/dev-shell/?user=adm01&path=/admin/systems/${id}?tab=${tab}`,
-  );
+  await page.goto(shell("adm01", `/admin/systems/${id}?tab=${tab}`));
   return page.frameLocator("#app");
 }
 
@@ -66,7 +65,7 @@ test("ADMIN defines a PR System with all four input types and the Draft survives
 }) => {
   const block = await ensureBlockType(request);
   const code = unique("PRSYS");
-  await page.goto("/dev-shell/?user=adm01&path=/admin/systems");
+  await page.goto(shell("adm01", "/admin/systems"));
   const app = page.frameLocator("#app");
   await app.getByRole("button", { name: "+ System" }).click();
   const d = app.getByRole("dialog");

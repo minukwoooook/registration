@@ -1,6 +1,7 @@
 import { expect, test, type FrameLocator, type Page } from "@playwright/test";
 import { API } from "../helpers/api";
 import { execute, query } from "../helpers/db";
+import { shell } from "../helpers/shell";
 
 // P3 통합 테스트: Project · Revision · 허브.
 
@@ -8,7 +9,7 @@ const PM = { "X-User-Id": "pm01" }; // SoC개발팀
 const VERIFY_PM = { "X-User-Id": "pm02" }; // 검증팀
 
 async function newProject(page: Page) {
-  await page.goto("/dev-shell/?user=pm01&path=/projects/new");
+  await page.goto(shell("pm01", "/projects/new"));
   return page.frameLocator("#app");
 }
 
@@ -125,7 +126,7 @@ test("a team's alias is what that team sees, and search finds both names", async
   });
   const { id } = await created.json();
 
-  await page.goto(`/dev-shell/?user=pm01&path=/projects/${id}`);
+  await page.goto(shell("pm01", `/projects/${id}`));
   const app = page.frameLocator("#app");
   await app.getByRole("button", { name: "관리" }).first().click();
   const dialog = app.getByRole("dialog");
@@ -136,7 +137,7 @@ test("a team's alias is what that team sees, and search finds both names", async
   await expect(dialog).toBeHidden();
   await expect(app.getByText("Omega Chip", { exact: true })).toBeVisible(); // pm01: common name
 
-  await page.goto(`/dev-shell/?user=pm02&path=/projects/${id}`);
+  await page.goto(shell("pm02", `/projects/${id}`));
   const verify = page.frameLocator("#app");
   await expect(verify.getByText("오메가", { exact: true })).toBeVisible();
   await expect(verify.getByText("공통명 Omega Chip")).toBeVisible();

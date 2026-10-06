@@ -4,7 +4,6 @@ spec.md → Milestone 알람; api.md → /admin/systems/{id}/alarm-rules, POST /
 """
 
 from datetime import date
-from urllib.parse import quote
 
 import pytest
 
@@ -148,7 +147,7 @@ def test_job_sends_the_smallest_reached_step_once_per_recipient(api, admin_conn,
         f"/projects/{perf['project']['id']}/systems/new?revision={perf['rev']['id']}"
         f"&system={perf['system']['id']}"
     )
-    assert quote(path, safe="") in body
+    assert path in body
     assert run_job(api, "2026-05-05") == 0  # NOTI_LOG keeps it to once
     assert run_job(api, "2026-05-06") == 0  # still the D-14 step
 
@@ -175,7 +174,7 @@ def test_incomplete_registration_is_alarmed_with_its_link(api, admin_conn, perf)
     )
     assert reg["status"] == "INCOMPLETE"
     assert run_job(api, "2026-05-05") == 3  # + the Registration's creator
-    assert quote(f"/registrations/{reg['id']}", safe="") in outbox(admin_conn)[0][2]
+    assert f"/registrations/{reg['id']}" in outbox(admin_conn)[0][2]
 
 
 def test_in_progress_registration_stops_the_alarm(api, perf):

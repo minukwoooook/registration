@@ -15,6 +15,7 @@ import {
   unique,
 } from "../helpers/api";
 import { execute, query } from "../helpers/db";
+import { shell } from "../helpers/shell";
 
 // P5 통합 테스트: 런타임 쿼리 · Action · Block 후보 · 값 불러오기 · 이력 · 삭제.
 
@@ -78,7 +79,7 @@ async function open(
   path: string,
   user = "pm01",
 ): Promise<FrameLocator> {
-  await page.goto(`/dev-shell/?user=${user}&path=${path}`);
+  await page.goto(shell(user, path));
   return page.frameLocator("#app");
 }
 

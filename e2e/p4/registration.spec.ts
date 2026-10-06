@@ -14,6 +14,7 @@ import {
   unique,
 } from "../helpers/api";
 import { query } from "../helpers/db";
+import { shell } from "../helpers/shell";
 
 // P4 통합 테스트: Registration 생성 · 입력 폼 · 상태 엔진.
 
@@ -86,7 +87,7 @@ const register = (
   });
 
 async function open(page: Page, path: string): Promise<FrameLocator> {
-  await page.goto(`/dev-shell/?user=pm01&path=${path}`);
+  await page.goto(shell("pm01", path));
   return page.frameLocator("#app");
 }
 

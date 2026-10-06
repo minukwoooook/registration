@@ -5,12 +5,13 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { RouterProvider } from "react-router";
 import { queryClient } from "./app/queryClient";
-import { router } from "./app/router";
+import { createRouter } from "./app/router";
 import { initUserIdFromUrl } from "./app/session";
 import { theme } from "./app/theme";
 import "./styles/global.css";
 
-initUserIdFromUrl(window.location.search);
+initUserIdFromUrl();
+const router = createRouter();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

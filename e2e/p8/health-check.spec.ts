@@ -14,6 +14,7 @@ import {
   unique,
 } from "../helpers/api";
 import { query } from "../helpers/db";
+import { shell } from "../helpers/shell";
 
 // P8 통합 테스트: Health Check 쿼리(S8), health-check 작업과 FAIL 연속 2회 메일, 타임아웃,
 // S6 히트맵(칸 우선순위, 체크 없음), [지금 체크] 진행률.
@@ -89,7 +90,7 @@ async function open(
   path: string,
   user = "pm01",
 ): Promise<FrameLocator> {
-  await page.goto(`/dev-shell/?user=${user}&path=${encodeURIComponent(path)}`);
+  await page.goto(shell(user, path));
   return page.frameLocator("#app");
 }
 

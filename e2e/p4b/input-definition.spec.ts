@@ -13,6 +13,7 @@ import {
   ensureBlockType,
   unique,
 } from "../helpers/api";
+import { shell } from "../helpers/shell";
 
 // P4b 통합 테스트: 입력 정의 구조 정리 (ADR-0020).
 
@@ -20,9 +21,7 @@ const PM = { "X-User-Id": "pm01" };
 const ADMIN = { "X-User-Id": "adm01" };
 
 async function openSystem(page: Page, id: number) {
-  await page.goto(
-    `/dev-shell/?user=adm01&path=/admin/systems/${id}?tab=inputs`,
-  );
+  await page.goto(shell("adm01", `/admin/systems/${id}?tab=inputs`));
   return page.frameLocator("#app");
 }
 
@@ -90,7 +89,7 @@ test("Inputs are added without making a Section, and the PM form shows them", as
     projectId: prj.id,
     revisionId: null,
   });
-  await page.goto(`/dev-shell/?user=pm01&path=/registrations/${reg.id}`);
+  await page.goto(shell("pm01", `/registrations/${reg.id}`));
   const form = page.frameLocator("#app");
   await expect(form.getByLabel(/Jira Project Key/)).toBeVisible();
   await expect(form.getByLabel(/Result Path/)).toBeVisible();
@@ -189,7 +188,7 @@ test("new Sub Category types need a list query; User Defined is built in", async
   });
   expect(del.status()).toBe(409);
 
-  await page.goto("/dev-shell/?user=adm01&path=/admin/settings?tab=subcat");
+  await page.goto(shell("adm01", "/admin/settings?tab=subcat"));
   const app = page.frameLocator("#app");
   await app.getByRole("button", { name: "USER_DEFINED 수정" }).click();
   const d = app.getByRole("dialog");
@@ -205,7 +204,7 @@ test("new Sub Category types need a list query; User Defined is built in", async
 test("a type name already used, even in another case, is refused with the reason", async ({
   page,
 }) => {
-  await page.goto("/dev-shell/?user=adm01&path=/admin/settings?tab=subcat");
+  await page.goto(shell("adm01", "/admin/settings?tab=subcat"));
   const app = page.frameLocator("#app");
   await app.getByRole("button", { name: "타입 추가" }).click();
   const d = app.getByRole("dialog");

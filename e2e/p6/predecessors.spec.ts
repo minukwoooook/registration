@@ -13,6 +13,7 @@ import {
   unique,
 } from "../helpers/api";
 import { query } from "../helpers/db";
+import { shell } from "../helpers/shell";
 
 // P6 통합 테스트: Z (P) → A (PR) → B (PR) 체인, 순차 등록, Link 전파, 비활성, Prefill, 삭제 확인.
 
@@ -148,7 +149,7 @@ async function open(
   path: string,
   user = "pm01",
 ): Promise<FrameLocator> {
-  await page.goto(`/dev-shell/?user=${user}&path=${path}`);
+  await page.goto(shell(user, path));
   return page.frameLocator("#app");
 }
 

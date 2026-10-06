@@ -360,3 +360,23 @@
 
 **남은 일**
 - 회사 DB에서 `V_` View(`R_V_ERP_*`, `R_V_HR_USER`)를 실제 테이블 위에 다시 정의할 때 새 이름을 쓴다(P10 이관 문서).
+
+## 포털 연동 확정 (P10 전, 2026-10-06)
+
+포털 구조가 확인되어 미결 사항 중 사용자 ID 전달, iframe 높이와 주소 반영, 딥링크를 확정했다. [ADR-0022](adr/0022-portal-integration-contract.md)
+
+**결과**: `make db-reset`(두 번), `make lint`, `make test`(Backend 단위 337 · DB 통합 418 · Frontend 349), `make e2e`(P0~P9 54)가 통과했다.
+
+**문서와 달라진 점** (사용자 결정, ADR-0002·README·architecture·api·implementation-plan·CLAUDE.md에 반영)
+- 포털 `/common/v3/reg/<앱 경로>?<쿼리>` → iframe `<앱 경로>?<쿼리>&userId=`. 포털이 접두 경로를 떼고, 받은 `userId`는 지우고 SSO 결과로 덮어쓴다. 앱은 접두 경로를 모른다(별도 호스트).
+- 앱은 라우트가 바뀔 때마다 `reg:route`를 `VITE_PORTAL_ORIGIN`(없으면 같은 origin)으로 보내고, 포털은 `replaceState`만 한다. 부모 → iframe 메시지는 없다.
+- 메일 딥링크는 `MAIL_LINK_BASE` + 앱 경로(인코딩 안 함). 로컬 `http://localhost:5173/dev-shell/reg`.
+- 쿼리 스트링·헤더 위조 위험은 지금은 받아들인다.
+
+**구현 메모**
+- `initUserIdFromUrl()`이 `userId`를 읽고 주소에서 지운다. 브라우저 라우터는 만들 때 주소를 읽으므로 `createRouter()`로 바꿔 그 뒤에 만든다.
+- dev-shell은 `/dev-shell/reg/<앱 경로>`를 받는다(Vite 미들웨어가 dev-shell 페이지를 돌려줌). 사용자는 `sessionStorage`, 처음 한 번은 `?devUser=`(양쪽 주소에서 지움). E2E는 `e2e/helpers/shell.ts`의 `shell(user, path)`를 쓴다.
+
+**남은 일**
+- 포털 팀에 ADR-0022의 "포털이 지킬 것"을 전달한다(특히 `userId` 덮어쓰기).
+- 이관 문서에 `VITE_PORTAL_ORIGIN`, `MAIL_LINK_BASE` 값을 넣는다(P10).

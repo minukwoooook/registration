@@ -14,6 +14,7 @@ import {
   unique,
 } from "../helpers/api";
 import { execute, query } from "../helpers/db";
+import { shell } from "../helpers/shell";
 
 // P7 통합 테스트: Default System 자동 등록, 기존 Project에 적용, Milestone 알람 작업, S1 등록 현황.
 // Each test makes its own Product Type, so the defaults it sets touch no other test.
@@ -109,7 +110,7 @@ async function open(
   path: string,
   user = "pm01",
 ): Promise<FrameLocator> {
-  await page.goto(`/dev-shell/?user=${user}&path=${encodeURIComponent(path)}`);
+  await page.goto(shell(user, path));
   return page.frameLocator("#app");
 }
 

@@ -4,8 +4,6 @@ The infrastructure sends what is inserted. Locally the table is the DEV_MAIL_OUT
 company DB only this module changes.
 """
 
-from urllib.parse import quote
-
 import oracledb
 
 
@@ -20,5 +18,5 @@ def send(conn: oracledb.Connection, recipient: str, subject: str, body: str) -> 
 
 
 def link(base: str, path: str) -> str:
-    """A deep link: the portal URL (MAIL_LINK_BASE) followed by our path, URL-encoded."""
-    return base + quote(path, safe="")
+    """A deep link: the portal URL (MAIL_LINK_BASE) followed by our app path as is (ADR-0022)."""
+    return base + path

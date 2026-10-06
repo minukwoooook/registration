@@ -465,7 +465,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 | D1 | 패키지·빌드 도구 | **확정(2026-09-29)** Backend `uv` + ruff, Frontend `npm` | pip/venv, pnpm (회사 사내 미러 지원 여부에 따라) | P0 |
 | D2 | 마이그레이션 적용기 | **확정(2026-09-29)** Python 스크립트(python-oracledb, `/` 구분 PL/SQL 지원). 회사에서도 같은 스크립트 사용 | 컨테이너 안 sqlplus로 파일 실행 | P0 |
 | D3 | 마이그레이션 불변 시점 | **확정(2026-09-29)** 회사 첫 적용 전까지는 V001~ 파일을 고쳐도 됨(로컬은 `db-reset`). 첫 적용 이후에는 추가만 | 처음부터 추가만 | P0 |
-| D4 | dev-shell → 앱 사용자 ID 전달 | **확정(2026-09-29)** iframe src 쿼리 파라미터(`?userId=`)로 받아 메모리에 보관. 포털 방식이 정해지면 이 한 곳만 바꿈 | `postMessage` | P0 |
+| D4 | dev-shell → 앱 사용자 ID 전달 | **확정(2026-09-29)** iframe src 쿼리 파라미터(`?userId=`)로 받아 메모리에 보관. 포털도 같은 방식으로 확정(2026-10-06, [ADR-0022](adr/0022-portal-integration-contract.md)) | `postMessage` | P0 |
 | D5 | API 타입 공유 | **확정(2026-09-29)** FastAPI OpenAPI에서 `openapi-typescript`로 TS 타입 생성 | 손으로 작성 | P1 |
 | D6 | 전체 Health Check 진행률 저장 | **확정(2026-10-05)** DB 작업 테이블(`JOB_RUN`, erd.md 7) 추가 — uvicorn worker가 여러 개여도 `GET /jobs/{id}`가 동작. RUNNING이 있으면 그 `jobId`를 반환, 30분 지난 RUNNING은 FAILED 처리, 90일 보관 | 메모리 저장 + worker 1개 고정 | P8 |
 | D7 | 테스트용 날짜 고정 | **확정(2026-09-30)** 로컬 전용 환경 변수로 켜는 `POST /internal/dev/clock`(운영 설정에서는 라우트 자체를 등록하지 않음) | 환경 변수 + 재시작 | P4 |

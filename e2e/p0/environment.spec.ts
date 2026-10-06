@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { query } from "../helpers/db";
+import { shell } from "../helpers/shell";
 
 // P0 통합 테스트: DB · Backend · Frontend가 연결되고, dev-shell로 사용자를 고를 수 있다.
 
@@ -11,7 +12,7 @@ test("migrations are recorded in R_SCHEMA_VERSION", async () => {
 });
 
 test("a PM sees their name and team and no ADMIN menu", async ({ page }) => {
-  await page.goto("/dev-shell/?user=pm01");
+  await page.goto(shell("pm01"));
   const app = page.frameLocator("#app");
   await expect(app.getByText("김하늘")).toBeVisible();
   await expect(app.getByText("SoC개발팀")).toBeVisible();
@@ -20,7 +21,7 @@ test("a PM sees their name and team and no ADMIN menu", async ({ page }) => {
 });
 
 test("an ADMIN sees the ADMIN menu", async ({ page }) => {
-  await page.goto("/dev-shell/?user=pm01");
+  await page.goto(shell("pm01"));
   await page.getByTestId("user-select").selectOption("adm01");
   const app = page.frameLocator("#app");
   await expect(app.getByText("박서연")).toBeVisible();
@@ -28,11 +29,39 @@ test("an ADMIN sees the ADMIN menu", async ({ page }) => {
 });
 
 test("the app reports route changes to the portal", async ({ page }) => {
-  await page.goto("/dev-shell/?user=pm01");
+  await page.goto(shell("pm01"));
   const app = page.frameLocator("#app");
   await expect(page.getByTestId("route")).toContainText("/overview");
   await app.getByRole("menuitem", { name: "시스템 현황" }).click();
   await expect(page.getByTestId("route")).toHaveText("/health");
+});
+
+// Portal contract (ADR-0022), with the dev-shell standing in for the portal.
+test("a portal address opens that app path, and the address follows the app", async ({
+  page,
+}) => {
+  await page.goto(shell("pm01", "/health?x=1"));
+  const app = page.frameLocator("#app");
+  await expect(app.getByText("김하늘")).toBeVisible();
+  const frame = (await page.locator("#app").elementHandle())!.contentFrame();
+  // The app keeps the user in memory only: neither address shows it.
+  await expect.poll(async () => (await frame)!.url()).toMatch(/\/health\?x=1$/);
+  await expect(page).toHaveURL(/\/dev-shell\/reg\/health\?x=1$/);
+
+  await app.getByRole("menuitem", { name: "등록 현황" }).click();
+  await expect(page).toHaveURL(/\/dev-shell\/reg\/overview$/);
+  await page.reload(); // the address alone brings back the screen and the user
+  await expect(page.frameLocator("#app").getByText("김하늘")).toBeVisible();
+  await expect(page.getByTestId("route")).toHaveText("/overview");
+});
+
+test("a userId in the portal address is replaced by the signed-in user", async ({
+  page,
+}) => {
+  await page.goto("/dev-shell/reg/overview?userId=adm01&devUser=pm01");
+  const app = page.frameLocator("#app");
+  await expect(app.getByText("김하늘")).toBeVisible();
+  await expect(app.getByText("박서연")).toHaveCount(0);
 });
 
 test("an unknown user gets the notice screen", async ({ page }) => {

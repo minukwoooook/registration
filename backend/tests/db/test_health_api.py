@@ -237,7 +237,7 @@ def test_two_fails_in_a_row_mail_the_owner_once(api, admin_conn):
     assert to == "own01@example.com"
     assert subject == "[상태 체크 오류] A one/EVT0 · HC1 name"
     assert "A1/EVT0:bad" in body and "연속 2회" in body
-    assert f"%2Fregistrations%2F{reg_id}" in body  # the deep link (mail.link encodes it)
+    assert f"/registrations/{reg_id}" in body  # the deep link
     assert run(api, reg_id).json()["streak"] == 3
     assert len(mails(admin_conn)) == 1
     assert hist_count(admin_conn, reg_id) == 3

@@ -20,13 +20,13 @@ The docs are written in Korean. Domain terms stay in English (Project, Revision,
 | Backend modules, batch jobs, local vs. company environment | `docs/architecture.md` |
 | Build order, per-stage integration tests, open decisions D1–D10 | `docs/implementation-plan.md` |
 | Why a decision was made | `docs/adr/NNNN-*.md` |
-| Unresolved external assumptions (portal user-ID handoff, real external table names, design guide) | `docs/README.md` → "미결 사항" |
+| Unresolved external assumptions (real external table names, design guide) | `docs/README.md` → "미결 사항" |
 
 **Change the docs first.** If the implementation has to depart from the docs, update the docs before writing code. If the decision is hard to reverse, add an ADR. When you review or change a design doc, give a recommendation and ask the user before you edit it.
 
 ## Architecture (big picture)
 
-- **Frontend**: React + TypeScript (Vite, Ant Design, TanStack Query, React Router, react-hook-form, React Flow + dagre). It runs inside an **iframe in the existing company portal**. The user ID arrives from the portal, is kept in memory, and is sent as the `X-User-Id` header. Locally, a `dev-shell` page stands in for the portal.
+- **Frontend**: React + TypeScript (Vite, Ant Design, TanStack Query, React Router, react-hook-form, React Flow + dagre). It runs inside an **iframe in the existing company portal**. The user ID arrives from the portal, is kept in memory, and is sent as the `X-User-Id` header. The portal strips its `/common/v3/reg` prefix and passes the app path plus `?userId=` as the iframe src; the app reports route changes back with `postMessage` (ADR-0022). Locally, a `dev-shell` page stands in for the portal.
 - **Backend**: a new FastAPI service with **sync `def` endpoints**. It uses python-oracledb (thin, sync pool) and hand-written SQL repositories. **No ORM** (ADR-0001). One request = one connection = one transaction.
 - **DB**: production is Oracle **19c**; locally it is `gvenzl/oracle-xe:21` (PDB `XEPDB1`). Rules:
   - Use no features newer than 19c: no JSON data type, SQL macros, or blockchain tables.

@@ -12,7 +12,8 @@ def test_send_inserts_one_row(admin_conn):
     admin_conn.rollback()
 
 
-def test_link_appends_the_encoded_path():
-    assert mail.link("http://portal/?path=", "/registrations/3?a=1") == (
-        "http://portal/?path=%2Fregistrations%2F3%3Fa%3D1"
-    )
+def test_link_appends_the_app_path_as_is():
+    # ADR-0022: the portal URL mirrors the app path under its /common/v3/reg prefix.
+    assert mail.link(
+        "http://portal/common/v3/reg", "/projects/3/systems/new?revision=1&system=2"
+    ) == ("http://portal/common/v3/reg/projects/3/systems/new?revision=1&system=2")

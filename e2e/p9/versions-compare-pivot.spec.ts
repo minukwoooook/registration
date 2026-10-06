@@ -14,6 +14,7 @@ import {
   unique,
 } from "../helpers/api";
 import { query, queryAsOwner } from "../helpers/db";
+import { shell } from "../helpers/shell";
 
 // P9 통합 테스트: 버전 일괄 적용(S8, RETIRED, IN_VERSION_YN), S12 값 비교, 담당자 계정의
 // PIVOT SQL, recompute-status(DONE, 이벤트 DATE).
@@ -114,7 +115,7 @@ const cell = (inputKey: string, values: string[], item: string | null = null) =>
 });
 
 async function open(page: Page, path: string, user = "pm01"): Promise<FrameLocator> {
-  await page.goto(`/dev-shell/?user=${user}&path=${encodeURIComponent(path)}`);
+  await page.goto(shell(user, path));
   return page.frameLocator("#app");
 }
 

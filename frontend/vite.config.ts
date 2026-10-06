@@ -1,10 +1,24 @@
 /// <reference types="vitest/config" />
 import { resolve } from "node:path";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
+
+// The dev-shell mirrors the portal's /common/v3/reg/<app path> as /dev-shell/reg/<app path>
+// (ADR-0022): every such address serves the dev-shell page.
+const devShellRoutes: Plugin = {
+  name: "dev-shell-routes",
+  configureServer(server) {
+    server.middlewares.use((req, _res, next) => {
+      if (req.url === "/dev-shell/reg" || req.url?.match(/^\/dev-shell\/reg[/?]/)) {
+        req.url = "/dev-shell/index.html";
+      }
+      next();
+    });
+  },
+};
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), devShellRoutes],
   server: {
     port: 5173,
     proxy: {

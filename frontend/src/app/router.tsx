@@ -15,31 +15,34 @@ import { SystemListPage } from "../features/systems/SystemListPage";
 import { AdminLayout } from "./AdminLayout";
 import { AppLayout } from "./AppLayout";
 
-export const router = createBrowserRouter([
-  {
-    element: <AppLayout />,
-    children: [
-      { index: true, element: <Navigate to="/overview" replace /> },
-      { path: "/overview", element: <OverviewPage /> },
-      { path: "/health", element: <HealthPage /> },
-      { path: "/projects/new", element: <ProjectNewPage /> },
-      { path: "/projects/:pid", element: <ProjectHubPage /> },
-      { path: "/projects/:pid/systems/new", element: <SystemAddPage /> },
-      { path: "/registrations/:regId", element: <RegistrationPage /> },
-      { path: "/systems/:sid", element: <SystemViewPage /> },
-      {
-        path: "/admin",
-        element: <AdminLayout />,
-        children: [
-          { path: "systems", element: <SystemListPage /> },
-          { path: "systems/:sid", element: <SystemEditPage /> },
-          { path: "graph", element: <GraphPage /> },
-          { path: "defaults", element: <DefaultsPage /> },
-          { path: "settings", element: <SettingsPage /> },
-          { path: "*", element: <Empty description="없는 화면입니다" /> },
-        ],
-      },
-      { path: "*", element: <Empty description="없는 화면입니다" /> },
-    ],
-  },
-]);
+// A function, not a module-level router: the browser router reads the address when it is created,
+// and that must happen after initUserIdFromUrl has removed ?userId= (ADR-0022).
+export const createRouter = () =>
+  createBrowserRouter([
+    {
+      element: <AppLayout />,
+      children: [
+        { index: true, element: <Navigate to="/overview" replace /> },
+        { path: "/overview", element: <OverviewPage /> },
+        { path: "/health", element: <HealthPage /> },
+        { path: "/projects/new", element: <ProjectNewPage /> },
+        { path: "/projects/:pid", element: <ProjectHubPage /> },
+        { path: "/projects/:pid/systems/new", element: <SystemAddPage /> },
+        { path: "/registrations/:regId", element: <RegistrationPage /> },
+        { path: "/systems/:sid", element: <SystemViewPage /> },
+        {
+          path: "/admin",
+          element: <AdminLayout />,
+          children: [
+            { path: "systems", element: <SystemListPage /> },
+            { path: "systems/:sid", element: <SystemEditPage /> },
+            { path: "graph", element: <GraphPage /> },
+            { path: "defaults", element: <DefaultsPage /> },
+            { path: "settings", element: <SettingsPage /> },
+            { path: "*", element: <Empty description="없는 화면입니다" /> },
+          ],
+        },
+        { path: "*", element: <Empty description="없는 화면입니다" /> },
+      ],
+    },
+  ]);

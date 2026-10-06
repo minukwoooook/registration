@@ -8,7 +8,7 @@
 |---|---|
 | 기본 경로 | `/api/v1` |
 | 형식 | JSON. 필드 이름은 **camelCase**(Pydantic alias로 변환). DB 컬럼 이름은 드러내지 않는다. 날짜는 `YYYY-MM-DD`, 시각은 ISO 8601. |
-| 사용자 | 모든 요청에 `X-User-Id` 헤더. Frontend는 포털이 iframe에 넘긴 ID를 메모리에 보관해 붙인다. Backend는 auth adapter에서만 읽는다. (가정, [ADR-0002](adr/0002-iframe-and-separate-backend.md)) |
+| 사용자 | 모든 요청에 `X-User-Id` 헤더. Frontend는 포털이 iframe에 넘긴 ID를 메모리에 보관해 붙인다. Backend는 auth adapter에서만 읽는다. (확정·위조 위험 수용, [ADR-0022](adr/0022-portal-integration-contract.md)) |
 | 권한 | `/admin/*`은 ADMIN만 호출할 수 있다. 그 밖의 API는 로그인한 사용자 누구나 호출할 수 있다. |
 | 내부 API | `/internal/*`는 Airflow만 호출하며, 공유 토큰(`Authorization: Bearer …`)으로 보호한다. |
 | 조회와 쓰기 | **조회는 화면 단위**로, 상태·추천·우선순위를 계산한 결과를 돌려준다. **쓰기는 자원 단위**다. [ADR-0018](adr/0018-screen-level-read-apis.md) |

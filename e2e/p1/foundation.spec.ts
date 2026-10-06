@@ -1,4 +1,5 @@
 import { expect, test, type FrameLocator } from "@playwright/test";
+import { shell } from "../helpers/shell";
 
 // P1 통합 테스트: 권한 경계, ADMIN Query 실행기, 기준 정보(S11).
 
@@ -12,7 +13,7 @@ async function openSettings(
   user: string,
   tab = "subcat",
 ) {
-  await page.goto(`/dev-shell/?user=${user}&path=/admin/settings?tab=${tab}`);
+  await page.goto(shell(user, `/admin/settings?tab=${tab}`));
   return page.frameLocator("#app");
 }
 

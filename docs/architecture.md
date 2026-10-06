@@ -33,14 +33,14 @@ flowchart LR
 | 폼 | react-hook-form | `INPUT_TYPE_ATTR_DEF` 기반 동적 폼 |
 | 의존 그래프 | React Flow + dagre | 선행 → 후행을 왼쪽에서 오른쪽으로 자동 배치 |
 
-- **iframe 가정**: 포털의 iframe은 고정 높이이고, 앱 안에서 스크롤한다. 라우트가 바뀔 때마다 `postMessage`로 현재 경로를 부모 창에 알린다. 포털이 이를 반영할지는 미결이다.
+- **포털 연동**([ADR-0022](adr/0022-portal-integration-contract.md)): 포털 `/common/v3/reg/<앱 경로>`가 iframe src `<앱 경로>?…&userId=`로 넘어온다. 앱은 `userId`를 메모리에 두고 주소에서 지운다. iframe 높이는 100% 고정이고 앱 안에서 스크롤한다. 라우트가 바뀔 때마다 `postMessage`(`reg:route`, `userId` 제외)로 앱 경로를 알리고, 포털은 `replaceState`로 주소창을 맞춘다.
 - 목록 화면의 필터, 정렬, 스크롤 상태는 URL 쿼리에 보관한다. 브라우저 뒤로 가기에 의존하지 않고, 화면 안의 [← 목록] 링크로 복원한다.
 
 ## Backend 모듈
 
 | 모듈 | 책임 |
 |---|---|
-| **auth adapter** | `X-User-Id` 헤더에서 사용자 ID를 꺼내 `V_HR_USER`로 팀을 조회하고, 팀이 `ADMIN_TEAM` 코드에 있으면 ADMIN으로 판별한다. `/admin/*`은 ADMIN만 호출할 수 있다. ID 전달 방식이 확정되면 이 모듈만 바꾼다. |
+| **auth adapter** | `X-User-Id` 헤더에서 사용자 ID를 꺼내 `V_HR_USER`로 팀을 조회하고, 팀이 `ADMIN_TEAM` 코드에 있으면 ADMIN으로 판별한다. `/admin/*`은 ADMIN만 호출할 수 있다. ID는 포털이 iframe src 쿼리로 넘긴 값이고 위조 위험은 받아들였다([ADR-0022](adr/0022-portal-integration-contract.md)). 서명된 토큰으로 바뀌면 이 모듈만 바꾼다. |
 | **screen queries** | 화면 단위 조회 API의 조합과 계산(추천, 칸 우선순위, 표시명). [ADR-0018](adr/0018-screen-level-read-apis.md) |
 | **repositories** | 테이블 단위 SQL. 결과는 Pydantic 모델로 변환한다. |
 | **query executor** | ADMIN Query를 실행하는 유일한 경로. SELECT/WITH만 허용하고, 바인드 변수는 화이트리스트 방식, 타임아웃 5초, 최대 1000행으로 제한한다. [ADR-0005](adr/0005-admin-query-execution-policy.md) |
@@ -67,7 +67,7 @@ flowchart LR
 
 - 외부 테이블은 모두 `V_` 접두어의 읽기 전용 View 뒤에 둔다(물리 이름은 `R_V_…`, [ADR-0021](adr/0021-r-prefix-for-db-objects.md)). 실제 이름이 확정되면 View만 다시 정의한다.
 - 전사 DB와 연결된 테이블에는 쓰지 않는다. [ADR-0003](adr/0003-snapshot-erp-project.md)
-- 메일의 링크는 포털 URL에 우리 경로를 파라미터로 붙인 형태다. 포털이 이 경로를 iframe의 src로 전달해야 한다. (미결)
+- 메일의 링크는 `MAIL_LINK_BASE`(포털 `…/common/v3/reg`) 뒤에 앱 경로를 인코딩하지 않고 그대로 붙인 형태다. 포털이 이 경로를 iframe의 src로 넘긴다. [ADR-0022](adr/0022-portal-integration-contract.md)
 
 ## 개발·검증 환경
 
@@ -93,8 +93,9 @@ flowchart LR
 | DB 접속 (DSN, 계정) | 컨테이너 XE | 부서 19c DB 서비스 계정 (환경 변수) |
 | 외부 테이블 | `db/dev`의 stub 테이블과 `V_` View | 실제 전사·인사 테이블을 가리키도록 `V_` View만 다시 정의 |
 | 메일 | stub 테이블에 INSERT만 함 | 실제 메일 발송 테이블 |
-| 메일 링크 앞부분 (`MAIL_LINK_BASE`, 뒤에 URL 인코딩한 우리 경로를 붙임) | dev-shell `http://localhost:5173/dev-shell/?path=` | 포털 URL (미결) |
-| 사용자 ID | 개발용 셸 페이지에서 선택 | 포털 iframe (auth adapter) |
+| 메일 링크 앞부분 (`MAIL_LINK_BASE`, 뒤에 앱 경로를 그대로 붙임) | dev-shell `http://localhost:5173/dev-shell/reg` | `https://<portal>/common/v3/reg` |
+| 경로 알림 대상 (`VITE_PORTAL_ORIGIN`, Frontend 빌드 시점) | 없음(같은 origin의 dev-shell) | 포털 origin `https://<portal>` |
+| 사용자 ID | 개발용 셸 페이지에서 선택 | 포털이 iframe src 쿼리 `userId`로 넘김 (auth adapter) |
 | 배치 | 스크립트로 내부 API 호출 | Airflow DAG |
 | System 담당자 계정 | `REG_OWNER`(docker-init이 만들고 `db/dev`가 View 권한을 줌) | 담당자 계정마다 `db/grants/owner_views.sql` 템플릿으로 권한 부여 |
 
