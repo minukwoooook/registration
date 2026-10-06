@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { keyFromName } from "./keyGen";
+import { codeFromName, keyFromName } from "./keyGen";
 
 const none = new Set<string>();
 
@@ -33,5 +33,14 @@ describe("keyFromName (spec.md → Key 자동 생성)", () => {
   it("is empty when the name has no letters or digits", () => {
     expect(keyFromName("담당 모듈", "in_", none)).toBe("");
     expect(keyFromName("", "in_", none)).toBe("");
+  });
+});
+
+describe("codeFromName (spec.md → Key 자동 생성: System Code)", () => {
+  it("upper-cases, prefixes SYS_, and adds _2 when another System has the code", () => {
+    expect(codeFromName("Bus Config", none)).toBe("BUS_CONFIG");
+    expect(codeFromName("2nd Bus", none)).toBe("SYS_2ND_BUS");
+    expect(codeFromName("Bus", new Set(["BUS"]))).toBe("BUS_2");
+    expect(codeFromName("버스 설정", none)).toBe("");
   });
 });

@@ -69,8 +69,9 @@ test("ADMIN defines a PR System with all four input types and the Draft survives
   const app = page.frameLocator("#app");
   await app.getByRole("button", { name: "+ System" }).click();
   const d = app.getByRole("dialog");
+  await d.getByLabel("이름").fill(`PR System ${code}`);
+  await expect(d.getByLabel("System Code")).toHaveValue(`PR_SYSTEM_${code}`);
   await d.getByLabel("System Code").fill(code);
-  await d.getByLabel("이름").fill("PR System");
   await d.getByLabel("Project · Revision (PR)").check();
   await d.getByRole("button", { name: "저장" }).click();
 

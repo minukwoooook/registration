@@ -118,13 +118,37 @@ describe("SystemListPage (S7)", () => {
     renderAt(tree, "/admin/systems");
     await userEvent.click(await screen.findByRole("button", { name: "+ System" }));
     const dialog = await screen.findByRole("dialog");
-    await userEvent.type(within(dialog).getByLabelText("System Code"), "DVFS");
     await userEvent.type(within(dialog).getByLabelText("이름"), "DVFS");
+    expect(within(dialog).getByLabelText("System Code")).toHaveValue("DVFS");
     await userEvent.click(within(dialog).getByLabelText("Project · Revision (PR)"));
     await userEvent.click(within(dialog).getByRole("button", { name: "저장" }));
     await waitFor(() =>
       expect(body).toEqual({ systemCode: "DVFS", systemName: "DVFS", scope: "PR" }),
     );
     expect(await screen.findByText("at /admin/systems/42?tab=inputs")).toBeInTheDocument();
+  });
+
+  it("fills the code from the name until the code is typed, and says what the code is for", async () => {
+    server.use(
+      http.get(`${API}/admin/systems`, () =>
+        HttpResponse.json([sys({ systemCode: "BUS_CONFIG" })]),
+      ),
+    );
+    renderAt(tree, "/admin/systems");
+    await userEvent.click(await screen.findByRole("button", { name: "+ System" }));
+    const dialog = await screen.findByRole("dialog");
+    const labels = within(dialog)
+      .getAllByText(/^(이름|System Code|Scope)$/)
+      .map((e) => e.textContent);
+    expect(labels).toEqual(["이름", "System Code", "Scope"]);
+    const name = within(dialog).getByLabelText("이름");
+    const code = within(dialog).getByLabelText("System Code");
+    await userEvent.type(name, "Bus Config");
+    expect(code).toHaveValue("BUS_CONFIG_2");
+    expect(within(dialog).getByText(/SYSTEM_CODE = 'BUS_CONFIG_2'/)).toBeInTheDocument();
+    await userEvent.clear(code);
+    await userEvent.type(code, "BUSCFG");
+    await userEvent.type(name, " X");
+    expect(code).toHaveValue("BUSCFG");
   });
 });

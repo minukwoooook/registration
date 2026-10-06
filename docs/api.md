@@ -111,7 +111,7 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 ### ADMIN
 | 메서드 · 경로 | 용도 |
 |---|---|
-| `GET /admin/systems` · `POST /admin/systems` | 목록, 생성. System 응답에 `registrations: { ongoing, total }`(진행 = INCOMPLETE·IN_PROGRESS, P9) |
+| `GET /admin/systems` · `POST /admin/systems` | 목록, 생성. System 응답에 `registrations: { ongoing, total }`(진행 = INCOMPLETE·IN_PROGRESS, P9). 생성 시 `systemCode`가 형식(영문 대문자 시작, 대문자·숫자·`_`, 30자 이내)에 맞지 않으면 400 `VALIDATION_FAILED`(`field: systemCode`) |
 | `GET /admin/systems/{id}` · `PATCH /admin/systems/{id}` · `DELETE /admin/systems/{id}` | 기본 정보(Scope 변경은 등록 건이 있으면 409, 삭제는 등록 건이 있거나 다른 System이 참조하면 409) |
 | `PUT /admin/systems/{id}/owners` · `PUT /admin/systems/{id}/health-query` | 담당자, 상태 체크 쿼리(바로 적용). health-query 요청 `{ sqlText \| null, use }`(null이면 쿼리 삭제, 쿼리 없이 `use: true`는 400). `GET`도 있으며 응답은 `{ sqlText, use, recent: { ok, warn, fail, lastCheckedAt }, items(최근 결과, 나쁜 순 10건), samples(지원 중 Registration) }`. System 응답에 `healthCheck`(쿼리 있고 사용) |
 | `GET /admin/action-plugins` | 등록된 Checkbox 플러그인 `[ { key, label, params: [ { name, label, required } ] } ]`. S8 속성 패널이 플러그인 인자 칸을 그린다. 로컬 전용 가짜 플러그인은 로컬 설정에서만 나온다. |

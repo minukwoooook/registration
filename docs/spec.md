@@ -13,6 +13,7 @@
 ## 1. 시스템 관리 (ADMIN) 페이지
 
 - System 정의 항목: System Code(변하지 않음), 이름, 설명, Scope(P/PR), System Owner(여러 명), Health Check 쿼리(선택)
+  - System Code는 영문 대문자로 시작하는 대문자·숫자·밑줄 30자 이내다. 담당자가 View에서 `SYSTEM_CODE = '<code>'`로 이 System을 고를 때 쓰므로, 이름이 바뀌어도 그대로다. 이름을 입력하면 자동으로 채워진다(아래 'Key 자동 생성').
   - Scope는 Registration이 1건이라도 있으면 바꿀 수 없다. Registration이 없어도, 바꾼 Scope에서 최신 발행 버전이나 Draft가 규칙을 어기면(P System의 Block/Label Section, `:revision` 쿼리, PR→P 선후행) 위반 목록과 함께 막는다.
   - System은 Registration이 없을 때만 삭제할 수 있다. 다른 System이 이 System을 선행으로 지정했거나 Input 연결의 원본으로 쓰고 있으면 참조 목록과 함께 막는다. 이 System에만 속한 것(자신의 선행 지정, 기본 구성, Alarm Rule, 버전)은 함께 지운다.
   - **사용 중지**(`USE_YN='N'`)는 신규 등록만 막는다. 기존 Registration은 그대로 유지하고, 사용 중지된 System은 추천과 알람 대상에서 빠진다.
@@ -34,6 +35,7 @@
 - **Key 자동 생성**: Input의 라벨과 User Defined Section의 이름을 입력하면 Key가 자동으로 채워진다. 사용자는 Key를 고칠 수 있다.
   - 만드는 규칙: 소문자로 바꾸고, 영문·숫자가 아닌 글자가 이어지면 `_` 하나로 바꾸고, 앞뒤 `_`는 지운다. 영문자로 시작하지 않으면 앞에 `in_`(Input) 또는 `sec_`(Section)를 붙이고, 30자에서 자른다. System 안에서 겹치면 `_2`, `_3`…을 붙인다. 결과가 비면(라벨에 영문·숫자가 없을 때) 사용자가 직접 입력한다.
   - 사용자가 Key를 직접 고치면, 그 뒤로는 라벨·이름을 바꿔도 Key가 따라 바뀌지 않는다.
+  - System Code도 System 이름에서 같은 규칙으로 만든다. 다른 점은 대문자로 바꾸고, 영문자로 시작하지 않으면 `SYS_`를 붙이고, 다른 System의 Code와 겹치면 `_2`, `_3`…을 붙이는 것이다(예: "Bus Config" → `BUS_CONFIG`).
   - Draft에서 새로 만든 Input·Section의 Key는 발행 전까지 고칠 수 있다. 한 번 발행된 Key는 바꿀 수 없다.
   - 타입별 속성(아래 표)
   - 선행 Input 연결(Link 또는 Prefill). **Checkbox는 선행 연결을 받을 수 없다**(Draft 저장·발행 시 검사).

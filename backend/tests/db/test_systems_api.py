@@ -43,6 +43,14 @@ def test_duplicate_code_is_409(api):
     assert r.status_code == 409
 
 
+def test_code_must_be_upper_case_letters_digits_and_underscores(api):
+    for bad in ["bus_cfg", "1BUS", "_BUS", "BUS CFG", "버스", "A" * 31]:
+        r = api.post(BASE, json={"systemCode": bad, "systemName": "x", "scope": "P"}, headers=ADMIN)
+        assert r.status_code == 400, bad
+        assert r.json()["fields"][0]["field"] == "systemCode", bad
+    assert create_system(api, "BUS_CFG_2")["systemCode"] == "BUS_CFG_2"
+
+
 def test_list_is_ordered_by_code(api):
     create_system(api, "B")
     create_system(api, "A")

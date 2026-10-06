@@ -131,7 +131,8 @@ class Owner(CamelModel):
 
 
 class SystemIn(CamelModel):
-    system_code: str = Field(min_length=1, max_length=30)
+    # Owners pick the System by it in their view SQL (spec.md → System 정의).
+    system_code: str = Field(max_length=30, pattern=r"^[A-Z][A-Z0-9_]*$")
     system_name: str = Field(min_length=1, max_length=200)
     description: str | None = Field(default=None, max_length=4000)
     scope: Scope

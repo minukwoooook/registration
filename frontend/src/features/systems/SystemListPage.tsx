@@ -7,6 +7,7 @@ import { useLookups } from "../../api/lookups";
 import type { Scope, SystemDefaultPtypes, SystemInfo } from "../../api/types";
 import { AdminToolbar } from "../../app/AdminLayout";
 import { C } from "../../app/theme";
+import { codeFromName } from "./keyGen";
 
 const pill = (style: React.CSSProperties) => ({
   display: "inline-flex",
@@ -159,14 +160,21 @@ export function SystemListPage() {
       <Typography.Text type="secondary" style={{ fontSize: 12 }}>
         이름을 누르면 System 편집으로 이동합니다
       </Typography.Text>
-      {adding && <AddSystemDialog onClose={() => setAdding(false)} />}
+      {adding && (
+        <AddSystemDialog
+          taken={new Set((systems.data ?? []).map((s) => s.systemCode))}
+          onClose={() => setAdding(false)}
+        />
+      )}
     </>
   );
 }
 
-function AddSystemDialog({ onClose }: { onClose: () => void }) {
+function AddSystemDialog({ taken, onClose }: { taken: Set<string>; onClose: () => void }) {
   const navigate = useNavigate();
   const [systemCode, setCode] = useState("");
+  // Once typed, the code no longer follows the name (spec.md → Key 자동 생성).
+  const [codeTyped, setCodeTyped] = useState(false);
   const [systemName, setName] = useState("");
   const [scope, setScope] = useState<Scope | null>(null);
   const create = useMutation({
@@ -192,16 +200,30 @@ function AddSystemDialog({ onClose }: { onClose: () => void }) {
       onCancel={onClose}
     >
       <Form layout="vertical">
-        <Form.Item label="System Code" htmlFor="sys-code" extra="만든 뒤에는 바꿀 수 없습니다">
+        <Form.Item label="이름" htmlFor="sys-name">
+          <Input
+            id="sys-name"
+            value={systemName}
+            onChange={(e) => {
+              setName(e.target.value);
+              if (!codeTyped) setCode(codeFromName(e.target.value, taken));
+            }}
+          />
+        </Form.Item>
+        <Form.Item
+          label="System Code"
+          htmlFor="sys-code"
+          extra={`담당자가 View에서 SYSTEM_CODE = '${systemCode || "<code>"}'로 이 System의 등록을 조회할 때 쓰는 이름입니다. 만든 뒤에는 바꿀 수 없습니다.`}
+        >
           <Input
             id="sys-code"
             value={systemCode}
             maxLength={30}
-            onChange={(e) => setCode(e.target.value)}
+            onChange={(e) => {
+              setCode(e.target.value);
+              setCodeTyped(true);
+            }}
           />
-        </Form.Item>
-        <Form.Item label="이름" htmlFor="sys-name">
-          <Input id="sys-name" value={systemName} onChange={(e) => setName(e.target.value)} />
         </Form.Item>
         <Form.Item label="Scope" extra="등록 단위입니다. Registration이 생기면 바꿀 수 없습니다">
           <Radio.Group value={scope} onChange={(e) => setScope(e.target.value)}>
