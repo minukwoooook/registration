@@ -1,0 +1,904 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>등록 DB 지도</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: one reading column for the flows; the table map is a two-zone board
+   (company tables on a hatched band, our R_ tables in domain blocks) with a sticky detail panel. */
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --ink: #18212b;
+  --muted: #5b6672;
+  --line: #d9dee4;
+  --accent: #1f5fa8;
+  --accent-soft: #e6eef8;
+  --ext: #9a5b00;
+  --ext-soft: #fbf1df;
+  --ext-hatch: #f3e2c2;
+  --op-i: #1d7a46; --op-i-bg: #e3f3e9;
+  --op-u: #1f5fa8; --op-u-bg: #e6eef8;
+  --op-d: #b42318; --op-d-bg: #fbe7e5;
+  --op-m: #6b3fa0; --op-m-bg: #efe8f8;
+  --op-r: #5b6672; --op-r-bg: #eceff2;
+  --dim: 0.28;
+  --font-body: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12161b; --surface: #1a2027; --ink: #e4e8ec; --muted: #9aa5b1; --line: #2e3742;
+    --accent: #7fb0ea; --accent-soft: #1d2b3c;
+    --ext: #f0b765; --ext-soft: #2a2117; --ext-hatch: #3a2c18;
+    --op-i: #6fd39a; --op-i-bg: #17301f;
+    --op-u: #7fb0ea; --op-u-bg: #1d2b3c;
+    --op-d: #f28b82; --op-d-bg: #3a1c1a;
+    --op-m: #c4a3f0; --op-m-bg: #2a2138;
+    --op-r: #9aa5b1; --op-r-bg: #252c34;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12161b; --surface: #1a2027; --ink: #e4e8ec; --muted: #9aa5b1; --line: #2e3742;
+  --accent: #7fb0ea; --accent-soft: #1d2b3c;
+  --ext: #f0b765; --ext-soft: #2a2117; --ext-hatch: #3a2c18;
+  --op-i: #6fd39a; --op-i-bg: #17301f;
+  --op-u: #7fb0ea; --op-u-bg: #1d2b3c;
+  --op-d: #f28b82; --op-d-bg: #3a1c1a;
+  --op-m: #c4a3f0; --op-m-bg: #2a2138;
+  --op-r: #9aa5b1; --op-r-bg: #252c34;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 15px/1.6 var(--font-body);
+  padding-inline: 16px; padding-block: 0 64px;
+}
+.wrap { max-width: 1280px; margin: 0 auto; }
+h1, h2, h3 { text-wrap: balance; line-height: 1.3; }
+h1 { font-size: 1.9rem; margin: 0 0 6px; font-weight: 700; }
+h2 { font-size: 1.4rem; margin: 0 0 8px; font-weight: 700; }
+h3 { font-size: 1.08rem; margin: 0; font-weight: 600; }
+p { margin: 0; }
+.prose { max-width: 72ch; color: var(--muted); }
+code, .mono { font-family: var(--font-mono); font-size: 0.86em; }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+header.top { padding-block: 32px 20px; display: grid; gap: 14px; }
+.meta { font-size: 0.85rem; color: var(--muted); font-family: var(--font-mono); }
+nav.toc { display: flex; flex-wrap: wrap; gap: 8px; }
+nav.toc a {
+  text-decoration: none; color: var(--ink); background: var(--surface); border: 1px solid var(--line);
+  padding: 6px 12px; border-radius: 999px; font-size: 0.9rem;
+}
+nav.toc a:hover { border-color: var(--accent); }
+
+section.block { padding-block: 36px 8px; border-top: 1px solid var(--line); margin-top: 28px; display: grid; gap: 18px; }
+.eyebrow { font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+
+/* legend */
+.legend { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; font-size: 0.85rem; color: var(--muted); }
+.legend span { display: inline-flex; gap: 6px; align-items: center; }
+
+/* op badges and table chips */
+.op {
+  display: inline-block; min-width: 4.6em; text-align: center; font: 600 0.7rem/1 var(--font-mono);
+  padding: 4px 6px; border-radius: 4px; letter-spacing: 0.03em; flex: none;
+}
+.op.I { color: var(--op-i); background: var(--op-i-bg); }
+.op.U { color: var(--op-u); background: var(--op-u-bg); }
+.op.D { color: var(--op-d); background: var(--op-d-bg); }
+.op.X { color: var(--op-d); background: linear-gradient(90deg, var(--op-d-bg) 50%, var(--op-i-bg) 50%); }
+.op.M { color: var(--op-m); background: var(--op-m-bg); }
+.op.R { color: var(--op-r); background: var(--op-r-bg); }
+.op.B { color: var(--ink); background: transparent; border: 1px dashed var(--muted); }
+.tchip {
+  font: 500 0.82rem/1.3 var(--font-mono); color: var(--ink); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 4px; padding: 2px 6px; cursor: pointer;
+}
+.tchip:hover { border-color: var(--accent); color: var(--accent); }
+.tchip.ext { border-color: var(--ext); color: var(--ext); background: var(--ext-soft); }
+
+/* flows */
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; border-bottom: 1px solid var(--line); }
+.tabs button {
+  font: 600 0.95rem var(--font-body); background: none; border: none; color: var(--muted);
+  padding: 10px 14px; cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -1px;
+}
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.flow-lead { display: grid; gap: 12px; }
+.path { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 0.85rem; }
+.path .stepn {
+  background: var(--accent-soft); color: var(--accent); border-radius: 6px; padding: 4px 10px; font-weight: 500;
+}
+.path .arrow { color: var(--muted); }
+.screen { display: grid; gap: 10px; margin-top: 10px; }
+.screen > h3 { display: flex; gap: 10px; align-items: baseline; }
+.screen > h3 .sid { font: 600 0.8rem var(--font-mono); color: var(--accent); }
+.steps { display: grid; gap: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.step { display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); gap: 6px 20px; padding: 14px 16px; border-top: 1px solid var(--line); }
+.step:first-child { border-top: none; }
+.step .act { font-weight: 600; }
+.step .api { font: 0.78rem/1.4 var(--font-mono); color: var(--muted); margin-top: 4px; word-break: break-word; }
+.writes { display: grid; gap: 5px; min-width: 0; }
+.w { display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; font-size: 0.88rem; }
+.w .note { color: var(--muted); flex: 1 1 14rem; min-width: 0; }
+.w.read { opacity: 0.85; }
+.step .n { grid-column: 2; font-size: 0.84rem; color: var(--muted); border-left: 2px solid var(--line); padding-left: 10px; }
+.none { color: var(--muted); font-size: 0.88rem; }
+details.bundle { flex: 1 1 100%; min-width: 0; }
+details.bundle summary { cursor: pointer; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; list-style: none; }
+details.bundle summary::-webkit-details-marker { display: none; }
+details.bundle summary .bname { font-weight: 600; font-size: 0.88rem; border-bottom: 1px dashed var(--muted); }
+details.bundle summary .note { color: var(--muted); font-size: 0.85rem; }
+details.bundle .inner { margin: 8px 0 4px 10px; padding-left: 12px; border-left: 2px dashed var(--line); display: grid; gap: 5px; }
+@media (max-width: 760px) {
+  .step { grid-template-columns: minmax(0, 1fr); }
+  .step .n { grid-column: 1; }
+}
+
+/* bundles appendix */
+.bundles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 14px; }
+.bcard { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; display: grid; gap: 8px; align-content: start; }
+.bcard p { font-size: 0.88rem; color: var(--muted); }
+
+/* map */
+.map-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+@media (min-width: 1100px) { .map-layout { grid-template-columns: minmax(0, 1fr) 360px; } }
+.board { position: relative; display: grid; gap: 18px; }
+.board svg.links { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 2; }
+.zone-ext {
+  border: 2px solid var(--ext); border-radius: 10px; padding: 14px;
+  background: repeating-linear-gradient(135deg, var(--ext-soft) 0 12px, var(--ext-hatch) 12px 14px);
+  display: grid; gap: 10px;
+}
+.zone-ext .zh { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; }
+.zone-ext .zh h3 { color: var(--ext); }
+.zone-ext .zh p { font-size: 0.85rem; color: var(--muted); }
+.zone-new { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); align-items: start; }
+.grp { border: 1px solid var(--line); border-radius: 10px; padding: 12px; background: var(--bg); display: grid; gap: 8px; }
+.grp .gh { display: grid; gap: 2px; }
+.grp .gh h3 { font-size: 0.95rem; }
+.grp .gh p { font-size: 0.8rem; color: var(--muted); }
+.cards { display: grid; gap: 6px; }
+.zone-ext .cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); }
+.card {
+  position: relative; z-index: 3; text-align: left; width: 100%; cursor: pointer;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px;
+  display: grid; gap: 1px; font: inherit; color: inherit; transition: opacity .15s, border-color .15s;
+}
+.card .tn { font: 600 0.8rem/1.3 var(--font-mono); word-break: break-all; }
+.card .td { font-size: 0.76rem; color: var(--muted); line-height: 1.35; }
+.card.ext { border-color: var(--ext); }
+.card.ext .tn { color: var(--ext); }
+.card.view { border-style: dashed; }
+.card:hover { border-color: var(--accent); }
+.board.selecting .card { opacity: var(--dim); }
+.board.selecting .card.rel, .board.selecting .card.sel { opacity: 1; }
+.card.sel { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.card.rel { border-color: var(--accent); }
+
+aside.detail {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px;
+  display: grid; gap: 12px; align-content: start; min-width: 0;
+}
+@media (min-width: 1100px) { aside.detail { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); max-height: calc(100vh - 24px); overflow: auto; } }
+aside.detail .dn { font: 600 1rem var(--font-mono); word-break: break-all; }
+aside.detail .dg { font-size: 0.78rem; color: var(--muted); }
+aside.detail h4 { margin: 4px 0 0; font-size: 0.8rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+aside.detail ul { margin: 0; padding-left: 0; list-style: none; display: grid; gap: 4px; font-size: 0.85rem; }
+aside.detail li { display: flex; gap: 6px; flex-wrap: wrap; align-items: baseline; }
+aside.detail .cols { font: 0.78rem/1.6 var(--font-mono); color: var(--ink); word-break: break-word; }
+aside.detail .flowtag { font-size: 0.72rem; color: var(--accent); background: var(--accent-soft); border-radius: 4px; padding: 1px 6px; }
+.empty-detail { color: var(--muted); font-size: 0.9rem; }
+
+/* tables */
+.tbl-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+table { border-collapse: collapse; width: 100%; font-size: 0.86rem; }
+th, td { text-align: left; padding: 8px 12px; border-top: 1px solid var(--line); vertical-align: top; }
+thead th { border-top: none; font-size: 0.75rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); background: var(--bg); }
+td.mono { white-space: nowrap; }
+.mx td.c { text-align: center; white-space: nowrap; font: 600 0.75rem var(--font-mono); font-variant-numeric: tabular-nums; }
+.mx td.c span { display: inline-block; width: 1.5em; border-radius: 3px; padding: 2px 0; margin: 0 1px; }
+.mx td.c .I { color: var(--op-i); background: var(--op-i-bg); }
+.mx td.c .U { color: var(--op-u); background: var(--op-u-bg); }
+.mx td.c .D { color: var(--op-d); background: var(--op-d-bg); }
+.mx td.c .M { color: var(--op-m); background: var(--op-m-bg); }
+.mx td.c .R { color: var(--op-r); background: var(--op-r-bg); }
+.mx tr.gr td { background: var(--bg); font-weight: 600; font-size: 0.8rem; color: var(--muted); }
+.callout { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--ext); border-radius: 6px; padding: 12px 14px; font-size: 0.88rem; display: grid; gap: 6px; }
+.callout.info { border-left-color: var(--accent); }
+.callout ul { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <div class="eyebrow">DB 구조 안내 · Oracle 19c</div>
+  <h1>등록 DB 지도</h1>
+  <p class="prose">화면에서 무엇을 누르면 어느 테이블에 무엇이 저장되는지, 그리고 어떤 테이블이 사내에 이미 있다고 가정한 것이고 어떤 테이블을 이번에 새로 만들었는지를 한곳에 모았다. 테이블 이름을 누르면 아래 지도에서 그 테이블과 연결된 테이블, 그 테이블에 쓰는 동작이 함께 표시된다.</p>
+  <p class="meta">기준: 커밋 621c48d (P9 + ADR-0021) · 백엔드 코드에서 추적 · API 경로는 /api/v1 생략</p>
+  <nav class="toc" aria-label="목차">
+    <a href="#flows">1. 화면 동작별 저장 흐름</a>
+    <a href="#map">2. 테이블 지도 (사내 가정 / 신규)</a>
+    <a href="#matrix">3. 동선 × 테이블 표</a>
+    <a href="#bundles">부록. 공통 쓰기 묶음</a>
+  </nav>
+  <div class="legend" aria-label="범례">
+    <span><b class="op I">INSERT</b></span>
+    <span><b class="op U">UPDATE</b></span>
+    <span><b class="op D">DELETE</b></span>
+    <span><b class="op X">교체</b> DELETE 후 INSERT</span>
+    <span><b class="op M">MERGE</b></span>
+    <span><b class="op R">읽기</b></span>
+    <span><b class="op B">묶음</b> 여러 쓰기를 묶은 공통 처리 (눌러서 펼침)</span>
+    <span><span class="tchip ext">R_V_HR_USER</span> 사내 테이블 (가정)</span>
+  </div>
+</header>
+
+<section class="block" id="flows">
+  <div class="eyebrow">1</div>
+  <h2>화면 동작별 저장 흐름</h2>
+  <p class="prose">요청 하나가 트랜잭션 하나다. 성공하면 끝에서 커밋하고, 오류가 나면 그 요청의 쓰기를 모두 되돌린다. 화면 버튼 하나가 요청을 여러 번 보내는 경우(따로 커밋됨)는 주석에 적었다. 모든 테이블의 CREATED_BY·UPDATED_BY·UPDATED_AT 갱신은 생략했다.</p>
+  <div class="tabs" role="tablist" id="flowTabs"></div>
+  <div id="flowBody"></div>
+</section>
+
+<section class="block" id="map">
+  <div class="eyebrow">2</div>
+  <h2>테이블 지도</h2>
+  <p class="prose">위의 줄무늬 띠가 사내에 있다고 <b>가정</b>한 테이블이다. 회사 DB로 옮길 때 이 띠에 있는 것만 실제 테이블로 바꾸면 된다. 아래 블록은 이번 Project에서 새로 만든 <code>R_</code> 테이블을 기능별로 나눈 것이다. 카드를 누르면 FK로 이어진 테이블이 선으로 표시된다(실선 = FK 제약, 점선 = 제약 없이 값으로만 참조). 사내 테이블로 가는 선은 모두 점선이다. 사내 테이블에는 FK를 걸지 않는다(ADR-0003).</p>
+  <p class="prose">지도에 그리지 않은 값 참조가 하나 더 있다. 모든 테이블의 <code>CREATED_BY</code>·<code>UPDATED_BY</code>와 이력 테이블의 <code>CHANGED_BY</code>, <code>R_SYS_VERSION.PUBLISHED_BY</code>에는 <code>R_V_HR_USER.USER_ID</code>가 들어간다(배치가 쓴 행은 <code>'SYSTEM'</code>, 마이그레이션·seed가 넣은 행은 <code>'MIGRATION'</code>·<code>'SEED'</code>).</p>
+  <div class="map-layout">
+    <div class="board" id="board">
+      <svg class="links" id="links" aria-hidden="true"></svg>
+      <div class="zone-ext">
+        <div class="zh"><h3>사내 테이블 (가정한 이름)</h3><p>앱은 읽기만 한다. 메일 발송 테이블만 예외로 INSERT 한다. 로컬에서는 <code>db/dev/stub</code>이 대신 만든다.</p></div>
+        <div class="cards" id="zoneExt"></div>
+      </div>
+      <div class="zone-new" id="zoneNew"></div>
+    </div>
+    <aside class="detail" id="detail" aria-live="polite">
+      <p class="empty-detail">지도에서 테이블을 하나 누르면 컬럼, 연결된 테이블, 그 테이블을 쓰거나 읽는 화면 동작이 여기에 나온다.</p>
+    </aside>
+  </div>
+
+  <h3 style="margin-top:12px">사내 테이블 치환 체크리스트</h3>
+  <div class="callout">
+    <p>회사 DB에 배포할 때 바꿀 곳은 아래 표의 "바꿀 곳" 열이 전부다. <code>R_V_*</code> View는 이름은 그대로 두고 정의만 실제 테이블 위로 다시 만들면 앱 코드는 고치지 않아도 된다. <code>db/dev/stub</code>, <code>db/dev/seed</code>는 회사 DB에 적용하지 않는다.</p>
+    <p><b>값 형식을 확인할 것.</b> "값으로 참조하는 우리 컬럼"에는 FK가 없어서, 실제 테이블의 사번·팀 코드·Product Type 코드·Revision 이름 체계가 로컬 가정과 달라도 DB가 막지 않는다. 저장은 되지만 조인이 비어 화면에 이름이 안 나오거나 ADMIN 판정·알람 수신자가 어긋난다. 바꾸기 전에 각 컬럼의 길이(<code>VARCHAR2(50)</code>)와 값 형식이 같은지 확인한다. 특히 Revision 이름은 대문자·공백 제거로 정규화해 저장하므로, 전사 Milestone의 <code>REVISION</code> 값도 같은 규칙으로 비교된다.</p>
+  </div>
+  <div class="tbl-wrap"><table id="extTable">
+    <thead><tr><th>앱이 쓰는 이름</th><th>뜻</th><th>로컬 대역</th><th>필요한 컬럼</th><th>바꿀 곳</th><th>값으로 참조하는 우리 컬럼</th><th>쓰는 곳</th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+</section>
+
+<section class="block" id="matrix">
+  <div class="eyebrow">3</div>
+  <h2>동선 × 테이블 표</h2>
+  <p class="prose">각 동선(1장의 탭)이 어느 테이블에 어떤 연산을 하는지 모은 표다. 공통 쓰기 묶음은 펼친 결과로 셌다. 테이블 이름을 누르면 지도에서 선택된다.</p>
+  <div class="tbl-wrap"><table class="mx" id="mxTable"></table></div>
+</section>
+
+<section class="block" id="bundles">
+  <div class="eyebrow">부록</div>
+  <h2>공통 쓰기 묶음</h2>
+  <p class="prose">여러 동작이 같은 쓰기 순서를 공유한다. 1장에서는 이 묶음을 이름으로만 적고, 눌러서 펼칠 수 있게 했다. 출처는 <code>backend/app/services/registrations.py</code>, <code>repositories/registrations.py</code>, <code>repositories/versioning.py</code>다.</p>
+  <div class="bundles" id="bundleCards"></div>
+  <div class="callout info">
+    <p><b>상태 계산 규칙 (ADR-0009)</b></p>
+    <ul>
+      <li>Registration Status를 정하는 곳은 <code>engine/status_engine.py</code>의 <code>compute_status</code> 하나뿐이다. 결과는 <code>R_REGISTRATION.STATUS</code>·<code>MISSING_CNT</code>에 저장한다.</li>
+      <li>상태 이벤트(<code>R_REG_EVENT_HIST</code>, EVENT_TYPE=STATUS)는 상태가 실제로 바뀌었을 때만 남긴다. 생성 때는 항상 남긴다. REASON 열이 원인(INPUT_CHANGE, LINK_CHANGE, MTO_CHANGE …)을 담는다.</li>
+      <li>Link 값도 <code>R_REG_VALUE</code>에 실제로 저장한다(ADR-0010). 선행 값이 바뀌면 같은 트랜잭션 안에서 후행의 Link 값과 상태가 함께 바뀐다.</li>
+    </ul>
+  </div>
+</section>
+
+</div>
+
+<script>
+/* ---------------------------------------------------------------------------------------------
+   Data. Physical names (R_ prefix). fk: [target, label, logical?]  logical = no FK constraint.
+   --------------------------------------------------------------------------------------------- */
+const GROUPS = [
+  { id: "ext", title: "사내 테이블 (가정)", ext: true },
+  { id: "base", title: "공통 · 기준 정보", sub: "코드, ADMIN Query, 기준 정의. S11과 마이그레이션이 쓴다." },
+  { id: "sys", title: "System 정의", sub: "System 자체, 담당자, 선후행. 버전과 무관하다." },
+  { id: "ver", title: "System 버전 (입력 정의)", sub: "논리 ID(SECTION, INPUT)는 영구, *_VER·ATTR·OPTION은 버전에 속한다 (ADR-0008)." },
+  { id: "proj", title: "Project", sub: "전사 Project를 복사(스냅샷)해 두고, 팀·별칭·확장 속성을 붙인다." },
+  { id: "reg", title: "Registration", sub: "System × Project(× Revision) 하나. 값은 EAV 행으로 저장한다." },
+  { id: "ops", title: "기본 구성 · 알람", sub: "Product Type별 기본 System, Milestone 알람 규칙과 발송 기록." },
+  { id: "health", title: "Health Check · 작업", sub: "상태 체크 결과와 화면에서 시작한 긴 작업의 진행률." },
+  { id: "view", title: "담당자 제공 View", sub: "System 담당자 계정이 SELECT 하는 세로형 View (ADR-0015)." },
+];
+
+const T = {
+  // --- company (assumed) ---
+  "R_V_HR_USER": { g: "ext", d: "인사: 사용자와 팀", c: "USER_ID, USER_NAME, EMAIL, TEAM_CODE, TEAM_NAME" },
+  "R_V_ERP_PROJECT": { g: "ext", d: "전사 Project", c: "PROJECT_CODE, PROJECT_NAME, PLM_CODE, PLM_NAME, PRODUCT_TYPE, BOI_CODE" },
+  "R_V_ERP_MILESTONE": { g: "ext", d: "전사 Milestone (Revision별 날짜)", c: "PROJECT_CODE, REVISION, MS_CODE, MS_DATE" },
+  "PRODUCT_TYPE": { g: "ext", d: "Product Type (회사 기존 테이블)", c: "PRODUCT_TYPE_CODE, NAME" },
+  "메일 발송 테이블": { g: "ext", d: "INSERT 하면 인프라가 메일을 보낸다", c: "로컬: RECIPIENT, SUBJECT, BODY, CREATED_AT" },
+  "Block 목록": { g: "ext", d: "[Project, Revision]별 Block 원본", c: "로컬: PROJECT_CODE, REVISION, BLOCK_NAME, BLOCK_DESC" },
+  "Label 목록": { g: "ext", d: "[Project, Revision]별 Label 원본", c: "로컬: PROJECT_CODE, REVISION, LABEL_NAME, LABEL_DESC" },
+
+  // --- base ---
+  "R_CODE": { g: "base", d: "코드 값 (CHECK 제약 대신)", c: "PK(CODE_GROUP, CODE), CODE_NAME, SORT_ORDER, USE_YN, SYSTEM_YN",
+    fk: [["R_V_HR_USER", "ADMIN_TEAM 그룹의 CODE = TEAM_CODE (ADMIN 판정)", true]] },
+  "R_ADMIN_QUERY": { g: "base", d: "ADMIN이 입력한 SQL 모음 (ADR-0005)", c: "QUERY_ID, PURPOSE(OPTION/SUBCAT_LIST/DEFAULT/ACTION/HEALTH), SQL_TEXT(CLOB), RESULT_SPEC, LAST_TEST_AT, LAST_TEST_RESULT",
+    fk: [["Block 목록", "SUBCAT_LIST SQL이 읽음", true], ["Label 목록", "SUBCAT_LIST SQL이 읽음", true]] },
+  "R_SUBCAT_TYPE": { g: "base", d: "Sub Category 타입 (User Defined, Block, Label …)", c: "SUBCAT_TYPE_ID, TYPE_CODE(UK), TYPE_NAME(대소문자 무시 UK), LIST_QUERY_ID, NEED_REVISION_YN, USE_YN",
+    fk: [["R_ADMIN_QUERY", "LIST_QUERY_ID"]] },
+  "R_INPUT_TYPE_ATTR_DEF": { g: "base", d: "Input 타입별 속성 정의 (ADMIN 폼을 그림)", c: "PK(INPUT_TYPE, ATTR_KEY), LABEL, VALUE_KIND, REQUIRED_YN, MULTI_YN, SORT_ORDER" },
+  "R_PROJECT_ATTR_DEF": { g: "base", d: "Project 확장 속성 정의", c: "ATTR_KEY(PK), LABEL, SORT_ORDER, USE_YN" },
+  "R_SCHEMA_VERSION": { g: "base", d: "적용한 마이그레이션 (V00N)", c: "VERSION(PK), APPLIED_AT" },
+
+  // --- sys ---
+  "R_SYS_SYSTEM": { g: "sys", d: "System", c: "SYSTEM_ID, SYSTEM_CODE(UK), SYSTEM_NAME, DESCRIPTION, SCOPE(P/PR), HEALTH_QUERY_ID, HEALTH_USE_YN, USE_YN",
+    fk: [["R_ADMIN_QUERY", "HEALTH_QUERY_ID"]] },
+  "R_SYS_OWNER": { g: "sys", d: "System 담당자", c: "PK(SYSTEM_ID, USER_ID)",
+    fk: [["R_SYS_SYSTEM", "SYSTEM_ID"], ["R_V_HR_USER", "USER_ID", true]] },
+  "R_SYS_DEP": { g: "sys", d: "선후행 (SYSTEM_ID = 후행)", c: "PK(SYSTEM_ID, PRE_SYSTEM_ID)",
+    fk: [["R_SYS_SYSTEM", "SYSTEM_ID · PRE_SYSTEM_ID"]] },
+
+  // --- ver ---
+  "R_SYS_VERSION": { g: "ver", d: "System Version (DRAFT/PUBLISHED/RETIRED)", c: "SYS_VERSION_ID, SYSTEM_ID, VERSION_NO(발행 때 부여), STATE, NOTE, PUBLISHED_BY, PUBLISHED_AT · System당 DRAFT 최대 1개",
+    fk: [["R_SYS_SYSTEM", "SYSTEM_ID"]] },
+  "R_SYS_SECTION": { g: "ver", d: "논리 Section (영구)", c: "SECTION_ID, SYSTEM_ID, SECTION_KEY(System 안 UK), SUBCAT_TYPE_ID(공통 Section이면 NULL)",
+    fk: [["R_SYS_SYSTEM", "SYSTEM_ID"], ["R_SUBCAT_TYPE", "SUBCAT_TYPE_ID"]] },
+  "R_SYS_SECTION_VER": { g: "ver", d: "버전별 Section 정의", c: "PK(SYS_VERSION_ID, SECTION_ID), SECTION_NAME, MIN_ITEMS, SORT_ORDER",
+    fk: [["R_SYS_VERSION", "SYS_VERSION_ID"], ["R_SYS_SECTION", "SECTION_ID"]] },
+  "R_SYS_INPUT": { g: "ver", d: "논리 Input (영구)", c: "INPUT_ID, SYSTEM_ID, SECTION_ID, INPUT_KEY(System 안 UK), INPUT_TYPE",
+    fk: [["R_SYS_SYSTEM", "SYSTEM_ID"], ["R_SYS_SECTION", "SECTION_ID"]] },
+  "R_SYS_INPUT_VER": { g: "ver", d: "버전별 Input 정의", c: "PK(SYS_VERSION_ID, INPUT_ID), LABEL, DESCRIPTION, REQUIRED_YN, SORT_ORDER, SRC_INPUT_ID, REUSE_MODE(LINK/PREFILL)",
+    fk: [["R_SYS_VERSION", "SYS_VERSION_ID"], ["R_SYS_INPUT", "INPUT_ID · SRC_INPUT_ID(선행 Input)"]] },
+  "R_SYS_INPUT_ATTR": { g: "ver", d: "Input 속성 (regex, option_query_id, default_* …)", c: "PK(SYS_VERSION_ID, INPUT_ID, ATTR_KEY, ATTR_SEQ), ATTR_VALUE",
+    fk: [["R_SYS_INPUT_VER", "SYS_VERSION_ID, INPUT_ID"], ["R_ADMIN_QUERY", "*_query_id 값", true]] },
+  "R_SYS_INPUT_OPTION": { g: "ver", d: "정적 옵션 목록", c: "PK(SYS_VERSION_ID, INPUT_ID, SORT_ORDER), OPT_VALUE, OPT_LABEL",
+    fk: [["R_SYS_INPUT_VER", "SYS_VERSION_ID, INPUT_ID"]] },
+
+  // --- proj ---
+  "R_PROJECT": { g: "proj", d: "Project (전사 값 스냅샷 또는 직접 입력)", c: "PROJECT_ID, PROJECT_CODE(UK), PROJECT_NAME, PRODUCT_TYPE_CODE, PLM_CODE, PLM_NAME, BOI_CODE, SOURCE(ERP/LOCAL), STATUS(ONGOING/CLOSED)",
+    fk: [["R_V_ERP_PROJECT", "PROJECT_CODE로 비교", true], ["PRODUCT_TYPE", "PRODUCT_TYPE_CODE", true]] },
+  "R_PROJECT_REVISION": { g: "proj", d: "Revision (이름 정규화, MTO 비어도 됨)", c: "REVISION_ID, PROJECT_ID, REVISION_NAME(Project 안 UK), MTO_DATE, SORT_ORDER",
+    fk: [["R_PROJECT", "PROJECT_ID"], ["R_V_ERP_MILESTONE", "REVISION 후보·날짜", true]] },
+  "R_PROJECT_ATTR": { g: "proj", d: "확장 속성 값", c: "PK(PROJECT_ID, ATTR_KEY), ATTR_VALUE",
+    fk: [["R_PROJECT", "PROJECT_ID"], ["R_PROJECT_ATTR_DEF", "ATTR_KEY"]] },
+  "R_PROJECT_TEAM": { g: "proj", d: "Related Team (우리 팀 Project 필터)", c: "PK(PROJECT_ID, TEAM_CODE)",
+    fk: [["R_PROJECT", "PROJECT_ID"], ["R_V_HR_USER", "TEAM_CODE", true]] },
+  "R_PROJECT_ALIAS": { g: "proj", d: "Team Alias (팀별 과제명)", c: "PK(PROJECT_ID, TEAM_CODE), ALIAS_NAME",
+    fk: [["R_PROJECT", "PROJECT_ID"], ["R_V_HR_USER", "TEAM_CODE", true]] },
+  "R_PROJECT_CODE_HIST": { g: "proj", d: "Project Code 변경 이력", c: "HIST_ID, PROJECT_ID, OLD_CODE, NEW_CODE, CHANGED_BY, CHANGED_AT",
+    fk: [["R_PROJECT", "PROJECT_ID"]] },
+  "R_REVISION_NAME_HIST": { g: "proj", d: "Revision 이름 변경 이력", c: "HIST_ID, REVISION_ID, OLD_NAME, NEW_NAME, CHANGED_BY, CHANGED_AT",
+    fk: [["R_PROJECT_REVISION", "REVISION_ID"]] },
+
+  // --- reg ---
+  "R_REGISTRATION": { g: "reg", d: "Registration (상태와 누락 수를 저장)", c: "REG_ID, SYSTEM_ID, SYS_VERSION_ID, PROJECT_ID, REVISION_ID(P System이면 NULL), ORIGIN(MANUAL/DEFAULT_SYS/PREDECESSOR), SUPPORT_START, SUPPORT_END, STATUS, STATUS_AT, MISSING_CNT · UK(SYSTEM_ID, PROJECT_ID, REVISION_ID)",
+    fk: [["R_SYS_SYSTEM", "SYSTEM_ID"], ["R_SYS_VERSION", "SYS_VERSION_ID (따르는 버전)"], ["R_PROJECT", "PROJECT_ID"], ["R_PROJECT_REVISION", "REVISION_ID"]] },
+  "R_REG_ITEM": { g: "reg", d: "Sub Category Item (소프트 삭제)", c: "ITEM_ID, REG_ID, SECTION_ID, ITEM_NAME, SORT_ORDER, USE_YN · UK(REG_ID, SECTION_ID, ITEM_NAME)",
+    fk: [["R_REGISTRATION", "REG_ID"], ["R_SYS_SECTION", "SECTION_ID"],
+         ["Block 목록", "ITEM_NAME (Block Section이면 목록의 VALUE)", true], ["Label 목록", "ITEM_NAME (Label Section이면 목록의 VALUE)", true]] },
+  "R_REG_VALUE": { g: "reg", d: "입력 값 (값 1개 = 1행, Link 값도 저장)", c: "VALUE_ID, REG_ID, INPUT_ID, ITEM_ID, VALUE_SEQ, VALUE_TEXT(4000 BYTE), VALUE_SOURCE(USER/LINK/PREFILL/COPY/DEFAULT), SRC_VALUE_ID(사용 안 함), VERIFIED_AT",
+    fk: [["R_REGISTRATION", "REG_ID"], ["R_SYS_INPUT", "INPUT_ID (논리 Input)"], ["R_REG_ITEM", "ITEM_ID"]] },
+  "R_REG_VALUE_HIST": { g: "reg", d: "값 변경 이력", c: "HIST_ID, REG_ID, INPUT_ID, ITEM_ID, VALUE_SEQ, OLD_VALUE, NEW_VALUE, VALUE_SOURCE, CHANGED_BY, CHANGED_AT",
+    fk: [["R_REGISTRATION", "REG_ID"]] },
+  "R_REG_EVENT_HIST": { g: "reg", d: "이벤트 이력 (생성·상태·버전·Item·비활성화·지원 기간)", c: "HIST_ID, REG_ID, EVENT_TYPE, FROM_VALUE, TO_VALUE, REASON, CHANGED_BY(배치면 SYSTEM), CHANGED_AT",
+    fk: [["R_REGISTRATION", "REG_ID"]] },
+
+  // --- ops ---
+  "R_PTYPE_DEFAULT_SYS": { g: "ops", d: "Product Type별 Default System", c: "PK(PRODUCT_TYPE_CODE, SYSTEM_ID)",
+    fk: [["R_SYS_SYSTEM", "SYSTEM_ID"], ["PRODUCT_TYPE", "PRODUCT_TYPE_CODE", true]] },
+  "R_ALARM_RULE": { g: "ops", d: "Alarm Rule", c: "RULE_ID, SYSTEM_ID, PRODUCT_TYPE_CODE, MS_CODE · UK(SYSTEM_ID, PRODUCT_TYPE_CODE, MS_CODE)",
+    fk: [["R_SYS_SYSTEM", "SYSTEM_ID"], ["PRODUCT_TYPE", "PRODUCT_TYPE_CODE", true], ["R_V_ERP_MILESTONE", "MS_CODE", true]] },
+  "R_ALARM_RULE_DAY": { g: "ops", d: "D-N 발송 단계", c: "PK(RULE_ID, DAYS_BEFORE)",
+    fk: [["R_ALARM_RULE", "RULE_ID"]] },
+  "R_NOTI_LOG": { g: "ops", d: "알람 발송 기록 (중복 발송 방지)", c: "LOG_ID, RULE_ID, PROJECT_ID, REVISION_ID, DAYS_BEFORE, USER_ID, SENT_AT · UK(RULE_ID, PROJECT_ID, REVISION_ID, DAYS_BEFORE, USER_ID)",
+    fk: [["R_ALARM_RULE", "RULE_ID"], ["R_PROJECT", "PROJECT_ID", true], ["R_PROJECT_REVISION", "REVISION_ID", true],
+         ["R_V_HR_USER", "USER_ID (알람 수신자)", true]] },
+
+  // --- health ---
+  "R_HEALTH_LATEST": { g: "health", d: "Registration별 최근 Health Check 결과", c: "REG_ID(PK), STATUS(OK/WARN/FAIL), MESSAGE, CHECKED_AT, FAIL_COUNT(연속 FAIL)",
+    fk: [["R_REGISTRATION", "REG_ID"]] },
+  "R_HEALTH_HIST": { g: "health", d: "Health Check 결과 이력 (90일)", c: "HIST_ID, REG_ID, STATUS, MESSAGE, CHECKED_AT",
+    fk: [["R_REGISTRATION", "REG_ID"]] },
+  "R_JOB_RUN": { g: "health", d: "화면에서 시작한 긴 작업의 진행률 (90일)", c: "JOB_ID, JOB_TYPE(HEALTH_ALL), STATUS(RUNNING/DONE/FAILED), TOTAL_CNT, DONE_CNT, STARTED_AT, FINISHED_AT, ERROR_MSG" },
+
+  // --- views ---
+  "R_V_REG_SUMMARY": { g: "view", view: true, d: "Registration 1행 (상태, 지원 기간, 버전, Health)", c: "SYSTEM_CODE, PROJECT_CODE, PROJECT_NAME, PRODUCT_TYPE, REVISION_NAME, MTO_DATE, SUPPORT_START, SUPPORT_END_EFF, STATUS, MISSING_CNT, VERSION_NO, ORIGIN, HEALTH_STATUS, CREATED_BY, UPDATED_AT",
+    fk: [["R_REGISTRATION", "FROM", true], ["R_HEALTH_LATEST", "LEFT JOIN", true], ["R_REG_EVENT_HIST", "UPDATED_AT 계산", true], ["R_REG_VALUE_HIST", "UPDATED_AT 계산", true]] },
+  "R_V_REG_VALUE": { g: "view", view: true, d: "값 1행 (삭제된 Item 제외)", c: "SYSTEM_CODE, PROJECT_CODE, REVISION_NAME, VERSION_NO, SECTION_KEY, SECTION_NAME, SUBCAT_TYPE, ITEM_NAME, INPUT_KEY, LABEL, VALUE_SEQ, VALUE_TEXT, VALUE_SOURCE, IN_VERSION_YN, UPDATED_AT",
+    fk: [["R_REG_VALUE", "FROM", true], ["R_SYS_INPUT_VER", "LABEL", true], ["R_SYS_SECTION_VER", "SECTION_NAME", true], ["R_REG_ITEM", "ITEM_NAME", true]] },
+};
+
+/* Company tables: what to replace and where. */
+const EXT = [
+  { n: "R_V_HR_USER", local: "DEV_HR_USER 위의 View", need: "USER_ID, USER_NAME, EMAIL, TEAM_CODE, TEAM_NAME",
+    fix: "View 정의를 실제 인사 테이블 위로 다시 만든다 (이름 유지).",
+    alsoRef: "모든 테이블의 CREATED_BY·UPDATED_BY, 이력의 CHANGED_BY",
+    use: "auth/adapter.py (팀 → ADMIN 판정), repositories/users.py, lookups.py (팀 목록), systems.py (담당자 이름), 알람·Health 메일 수신자" },
+  { n: "R_V_ERP_PROJECT", local: "DEV_ERP_PROJECT 위의 View", need: "PROJECT_CODE, PROJECT_NAME, PLM_CODE, PLM_NAME, PRODUCT_TYPE, BOI_CODE",
+    fix: "View 정의를 실제 전사 Project 테이블 위로 다시 만든다.",
+    use: "repositories/erp.py: 전사 Project 검색, 신규 저장 때 코드 확인, 전사 값 비교·재동기화, 코드 변경 때 SOURCE 판정" },
+  { n: "R_V_ERP_MILESTONE", local: "DEV_ERP_MILESTONE 위의 View", need: "PROJECT_CODE, REVISION, MS_CODE, MS_DATE",
+    fix: "View 정의를 실제 전사 Milestone 테이블 위로 다시 만든다.",
+    use: "repositories/erp.py: Revision 추가 후보, 허브의 Milestone 표시, 추천 날짜, Alarm Rule의 Milestone 목록과 D-N 계산" },
+  { n: "PRODUCT_TYPE", local: "같은 이름의 stub 테이블", need: "PRODUCT_TYPE_CODE, NAME",
+    fix: "회사 기존 테이블을 그대로 SELECT 한다. 이름·컬럼이 다르면 아래 두 파일의 SQL을 고치거나 동의어를 만든다.",
+    use: "repositories/lookups.py (Product Type 선택지), repositories/defaults.py (기본 구성 탭)" },
+  { n: "메일 발송 테이블", local: "DEV_MAIL_OUTBOX", need: "수신자, 제목, 본문 (실제 구조 미확인)",
+    fix: "backend/app/mail.py의 INSERT 문 한 곳만 바꾼다 (D8).",
+    use: "Milestone 알람 배치, Health Check 연속 FAIL 메일" },
+  { n: "Block 목록", local: "DEV_BLOCK", need: "Project·Revision으로 걸러 VALUE 열을 돌려줄 수 있는 원본",
+    fix: "코드가 아니라 데이터다. S11 기준 정보 → Sub Category 타입 → Block의 목록 쿼리(R_ADMIN_QUERY.SQL_TEXT)를 실제 테이블로 바꾼다.",
+    use: "R_ADMIN_QUERY (PURPOSE=SUBCAT_LIST)를 query executor가 실행: Item 후보, Item 저장 검사, 값 불러오기 매칭" },
+  { n: "Label 목록", local: "DEV_LABEL", need: "Block과 같음",
+    fix: "Block과 같은 방법으로 Label 타입의 목록 쿼리를 바꾼다.",
+    use: "Block과 같음" },
+];
+
+/* Shared write bundles. Each entry is a write row; ["B", id, note] nests another bundle. */
+const BUNDLES = {
+  CELL: { name: "값 칸 쓰기", src: "repositories/registrations.py replace_cell",
+    desc: "한 칸(Registration × Input × Item)을 통째로 바꾼다. 출처가 USER·COPY·LINK·PREFILL·DEFAULT 어느 것이든 같은 경로를 탄다.",
+    w: [["D", "R_REG_VALUE", "그 칸의 기존 행"], ["I", "R_REG_VALUE", "값마다 1행, VALUE_SEQ 1..n, VALUE_SOURCE"], ["I", "R_REG_VALUE_HIST", "값이 바뀐 위치만 (OLD → NEW)"]] },
+  RECOMPUTE: { name: "상태 재계산", src: "services/registrations.py recompute",
+    desc: "compute_status로 상태와 누락 수를 다시 계산해 저장한다.",
+    w: [["U", "R_REGISTRATION", "STATUS, MISSING_CNT. STATUS_AT은 상태가 바뀔 때만"], ["I", "R_REG_EVENT_HIST", "EVENT_TYPE=STATUS, REASON=원인. 상태가 바뀔 때만 (생성 때는 항상)"]] },
+  SYNC: { name: "후행 동기화", src: "services/registrations.py sync_successors",
+    desc: "이 Registration을 선행으로 둔 후행 Registration(같은 Project, PR 선행이면 같은 Revision)을 따라 내려가며 반복한다.",
+    w: [["B", "CELL", "후행의 LINK 칸은 선행 값을 따라가고, PREFILL 칸은 비어 있을 때만 채움"], ["B", "RECOMPUTE", "후행 상태 재계산 (REASON=LINK_CHANGE 등)"]] },
+  CREATE: { name: "Registration 생성", src: "services/registrations.py create",
+    desc: "SYS_VERSION_ID는 화면이 고르지 않고 최신 발행 버전으로 정해진다. 검사 오류가 나면 전부 되돌린다.",
+    w: [["I", "R_REGISTRATION", "ORIGIN, STATUS='INCOMPLETE', SYS_VERSION_ID=최신 발행"], ["I", "R_REG_EVENT_HIST", "EVENT_TYPE=CREATE, TO_VALUE=ORIGIN"],
+        ["B", "CELL", "공통 Section의 LINK·PREFILL 칸, 이어서 남은 빈 칸에 기본값(DEFAULT)"],
+        ["I", "R_REG_ITEM", "입력 단계에서 추가한 Item"], ["B", "CELL", "입력 단계에서 입력한 칸 (USER)"],
+        ["B", "RECOMPUTE", "REASON=CREATE"], ["B", "SYNC", "이미 있던 후행이 있으면"]] },
+  REGDEL: { name: "Registration 삭제", src: "repositories/registrations.py delete",
+    desc: "PM은 사용자가 입력한 값(VALUE_SOURCE USER·COPY)이 있으면 지울 수 없다(409). ADMIN은 항상 지울 수 있다.",
+    w: [["D", "R_REG_VALUE_HIST", ""], ["D", "R_REG_EVENT_HIST", ""], ["D", "R_REG_VALUE", ""], ["D", "R_REG_ITEM", ""],
+        ["D", "R_HEALTH_HIST", ""], ["D", "R_HEALTH_LATEST", ""], ["D", "R_REGISTRATION", ""],
+        ["U", "R_SYS_VERSION", "따르는 Registration이 0건이 된 옛 발행 버전 → STATE='RETIRED'"]] },
+  DEFREPLACE: { name: "버전 정의 교체", src: "repositories/versioning.py replace_definition",
+    desc: "한 버전의 Section·Input 정의를 통째로 다시 쓴다. 논리 행(SECTION, INPUT)은 key로 재사용하고 수정하지 않는다.",
+    w: [["D", "R_SYS_INPUT_OPTION", "대상 버전"], ["D", "R_SYS_INPUT_ATTR", "대상 버전"], ["D", "R_SYS_INPUT_VER", "대상 버전"], ["D", "R_SYS_SECTION_VER", "대상 버전"],
+        ["D", "R_SYS_INPUT", "어느 버전에도 없는 논리 Input (Draft에서만 쓰던 key)"], ["D", "R_SYS_SECTION", "어느 버전에도 없는 논리 Section"],
+        ["I", "R_SYS_SECTION", "새 SECTION_KEY만"], ["I", "R_SYS_SECTION_VER", "이름, MIN_ITEMS, 순서"],
+        ["I", "R_SYS_INPUT", "새 INPUT_KEY만"], ["I", "R_SYS_INPUT_VER", "라벨, 필수, SRC_INPUT_ID, REUSE_MODE"],
+        ["I", "R_SYS_INPUT_ATTR", "타입별 속성"], ["I", "R_SYS_INPUT_OPTION", "정적 옵션"]] },
+};
+
+/* Flows. step: { a: UI action, api, w: writes, n: note } */
+const FLOWS = [
+  { id: "system", tab: "System 추가 · 정의 (ADMIN)",
+    lead: "ADMIN이 System을 만들고, 입력 정의를 Draft로 편집해 버전으로 발행하고, 선후행·기본 적용·알람·상태 체크를 붙이는 동선이다. 발행만으로는 기존 Registration이 바뀌지 않고, [일괄 적용]을 해야 옮겨 간다.",
+    path: ["S7 System 추가", "S8 입력 정의 Draft 저장", "버전 발행", "선후행 · 기본 적용 · 알람", "버전 일괄 적용", "S10 기존 Project에 적용"],
+    screens: [
+      { sid: "S7", title: "System 목록", steps: [
+        { a: "[+ System] → 저장", api: "POST /admin/systems",
+          w: [["I", "R_SYS_SYSTEM", "SYSTEM_CODE(중복이면 409), 이름, 설명, SCOPE"], ["I", "R_SYS_VERSION", "STATE='DRAFT', VERSION_NO 없음"],
+              ["I", "R_SYS_SECTION", "SECTION_KEY='common' (공통 Section)"], ["I", "R_SYS_SECTION_VER", "'Common', MIN_ITEMS=0"]],
+          n: "저장 후 입력 정의 탭으로 이동한다. 이때부터 Draft가 있는 상태다." },
+        { a: "목록 보기", api: "GET /admin/systems", w: [["R", "R_SYS_SYSTEM", ""], ["R", "R_SYS_VERSION", "Draft·발행 버전"], ["R", "R_REGISTRATION", "등록 수"]] },
+      ]},
+      { sid: "S8", title: "System 편집 · 기본 정보", steps: [
+        { a: "[저장]", api: "PATCH /admin/systems/{id}",
+          w: [["U", "R_SYS_SYSTEM", "이름, 설명, SCOPE, USE_YN"]],
+          n: "Registration이 있으면 SCOPE를 바꿀 수 없다(409). PR 선행 → P 후행 관계가 생기는 변경도 막는다." },
+        { a: "[저장] (담당자를 바꾼 경우)", api: "PUT /admin/systems/{id}/owners",
+          w: [["X", "R_SYS_OWNER", "System의 담당자 전체 교체"], ["R", "R_V_HR_USER", "담당자 검색"]],
+          n: "기본 정보 PATCH와 별도 요청이라 따로 커밋된다." },
+        { a: "[System 삭제]", api: "DELETE /admin/systems/{id}",
+          w: [["D", "R_SYS_DEP", ""], ["D", "R_PTYPE_DEFAULT_SYS", ""], ["D", "R_NOTI_LOG", ""], ["D", "R_ALARM_RULE_DAY", ""], ["D", "R_ALARM_RULE", ""],
+              ["D", "R_SYS_INPUT_OPTION", "모든 버전"], ["D", "R_SYS_INPUT_ATTR", ""], ["D", "R_SYS_INPUT_VER", ""], ["D", "R_SYS_SECTION_VER", ""],
+              ["D", "R_SYS_VERSION", ""], ["D", "R_SYS_INPUT", ""], ["D", "R_SYS_SECTION", ""], ["D", "R_SYS_OWNER", ""], ["D", "R_SYS_SYSTEM", ""],
+              ["D", "R_ADMIN_QUERY", "Health Check 쿼리가 있었다면"]],
+          n: "Registration이 있거나, 다른 System이 선행·Link 원본으로 참조하면 409로 막는다." },
+      ]},
+      { sid: "S8", title: "System 편집 · 입력 정의", steps: [
+        { a: "[편집 시작] (Draft가 없을 때)", api: "POST /admin/systems/{id}/draft",
+          w: [["I", "R_SYS_VERSION", "STATE='DRAFT'"], ["B", "DEFREPLACE", "최신 발행 버전의 정의를 새 Draft로 복사"]],
+          n: "Draft가 이미 있으면 409. 발행 버전이 없으면 공통 Section만 있는 정의로 시작한다." },
+        { a: "[저장]", api: "POST·PATCH /admin/queries → PUT /admin/systems/{id}/draft",
+          w: [["I", "R_ADMIN_QUERY", "새로 쓴 쿼리 (옵션·기본값·Action)"], ["U", "R_ADMIN_QUERY", "고친 쿼리 SQL_TEXT. 그 쿼리를 쓰는 모든 버전을 다시 검사"],
+              ["B", "DEFREPLACE", "Draft 정의 전체"], ["U", "R_SYS_VERSION", "Draft의 UPDATED_AT"]],
+          n: "쿼리 요청이 먼저 따로 커밋된다. 뒤의 PUT이 실패해도 쿼리 변경은 남는다. 트리 편집은 [저장] 전까지 화면에만 있다." },
+        { a: "[Draft 폐기]", api: "DELETE /admin/systems/{id}/draft",
+          w: [["D", "R_SYS_INPUT_OPTION", "Draft"], ["D", "R_SYS_INPUT_ATTR", "Draft"], ["D", "R_SYS_INPUT_VER", "Draft"], ["D", "R_SYS_SECTION_VER", "Draft"],
+              ["D", "R_SYS_VERSION", "Draft 행"], ["D", "R_SYS_INPUT", "Draft에서만 쓰던 논리 Input"], ["D", "R_SYS_SECTION", "Draft에서만 쓰던 논리 Section"]] },
+        { a: "[버전 발행]", api: "POST /admin/systems/{id}/draft/publish",
+          w: [["U", "R_SYS_VERSION", "Draft 행을 그대로 STATE='PUBLISHED'로. VERSION_NO=MAX+1 (RETIRED 포함), PUBLISHED_BY/AT"],
+              ["U", "R_SYS_VERSION", "따르는 Registration이 없는 옛 발행 버전 → 'RETIRED'"]],
+          n: "복사하지 않고 같은 행이 바뀐다. 발행 뒤에는 Draft가 없다. Registration은 그대로 옛 버전을 따른다." },
+        { a: "[표시 정보 저장] (발행 버전 보기에서)", api: "PATCH /admin/versions/{vid}/display",
+          w: [["U", "R_SYS_SECTION_VER", "Section 이름 (최신 발행 버전과 Draft 둘 다)"], ["U", "R_SYS_INPUT_VER", "라벨, 설명"]],
+          n: "최신 발행 버전에서만 된다. 새 버전을 만들지 않고 이름만 고치는 경로다." },
+        { a: "쿼리 [테스트 실행], 미리보기", api: "POST /admin/queries/test",
+          w: [["R", "R_ADMIN_QUERY", "query executor로 실행 (SELECT/WITH만, 5초, 1000행)"]] },
+      ]},
+      { sid: "S8", title: "System 편집 · 선후행 · 기본 적용 · 알람 · 상태 체크", steps: [
+        { a: "선행 System [추가] / [✕]", api: "PUT /admin/systems/{id}/predecessors",
+          w: [["X", "R_SYS_DEP", "이 System의 선행 목록 전체 교체"]],
+          n: "자기 자신, 순환, PR 선행 → P 후행, 아직 Link가 쓰는 선행 제거는 409. Input 연결 자체는 입력 정의(SRC_INPUT_ID)에 저장된다." },
+        { a: "기본 적용 Product Type 체크", api: "PUT /admin/systems/{id}/default-ptypes",
+          w: [["X", "R_PTYPE_DEFAULT_SYS", "이 System 기준 교체"], ["R", "PRODUCT_TYPE", "선택지"]],
+          n: "이것만으로는 기존 Project에 아무것도 등록하지 않는다." },
+        { a: "[기존 진행 중 Project에 적용…] → [N건 등록]", api: "POST /admin/product-types/{code}/apply-existing",
+          w: [["B", "CREATE", "대상마다 ORIGIN='DEFAULT_SYS'"]],
+          n: "Product Type마다 요청을 하나씩 보낸다(각각 커밋). 미리보기(…/preview)는 쓰지 않는다." },
+        { a: "알람 [+ 규칙] / [편집]", api: "POST·PATCH /admin/systems/{id}/alarm-rules",
+          w: [["I", "R_ALARM_RULE", "Product Type, MS_CODE (편집이면 UPDATE)"], ["X", "R_ALARM_RULE_DAY", "D-N 단계"], ["R", "R_V_ERP_MILESTONE", "Milestone 목록"]] },
+        { a: "알람 [삭제]", api: "DELETE /admin/systems/{id}/alarm-rules/{rid}",
+          w: [["D", "R_NOTI_LOG", ""], ["D", "R_ALARM_RULE_DAY", ""], ["D", "R_ALARM_RULE", ""]] },
+        { a: "상태 체크 [저장]", api: "PUT /admin/systems/{id}/health-query",
+          w: [["I", "R_ADMIN_QUERY", "PURPOSE='HEALTH' (있으면 UPDATE)"], ["U", "R_SYS_SYSTEM", "HEALTH_QUERY_ID, HEALTH_USE_YN"], ["D", "R_ADMIN_QUERY", "SQL을 비웠다면"]],
+          n: "[테스트 실행]은 샘플 Registration으로 실행만 하고 R_HEALTH_*에 남기지 않는다." },
+      ]},
+      { sid: "S8", title: "System 편집 · 버전 · 일괄 적용", steps: [
+        { a: "적용 미리보기", api: "POST /admin/versions/{vid}/apply-preview", w: [["R", "R_REGISTRATION", "옛 버전을 따르는 Registration과 적용 후 상태"]] },
+        { a: "[선택 N건을 vX로 적용] → [적용]", api: "POST /admin/versions/{vid}/apply",
+          w: [["U", "R_REGISTRATION", "SYS_VERSION_ID (Registration마다)"], ["I", "R_REG_EVENT_HIST", "EVENT_TYPE=VERSION, 'v1' → 'v2', REASON=VERSION_APPLY"],
+              ["B", "CELL", "LINK·PREFILL 다시 맞춤, 새 Input의 빈 칸에 기본값. 옛 값은 남김"],
+              ["B", "RECOMPUTE", "REASON=VERSION_APPLY"], ["B", "SYNC", ""],
+              ["U", "R_SYS_VERSION", "모두 끝난 뒤 쓰지 않게 된 옛 버전 → 'RETIRED'"]],
+          n: "최신 발행 버전으로만 적용할 수 있다." },
+        { a: "PIVOT SQL 생성 · [복사]", api: "GET /admin/systems/{id}/pivot-sql", w: [["R", "R_SYS_INPUT_VER", "SQL 문자열만 만든다"]] },
+      ]},
+      { sid: "S9 · S10", title: "의존 그래프 · 기본 구성", steps: [
+        { a: "S9 의존 그래프 보기", api: "GET /admin/graph", w: [["R", "R_SYS_DEP", ""], ["R", "R_SYS_INPUT_VER", "연결된 Input"]] },
+        { a: "S10 System [추가] / [제외]", api: "PUT /admin/product-types/{code}/defaults",
+          w: [["X", "R_PTYPE_DEFAULT_SYS", "이 Product Type 기준 교체"]], n: "기존 Project는 바뀌지 않는다." },
+        { a: "S10 [미리보기 후 적용…] → [N건 등록]", api: "POST /admin/product-types/{code}/apply-existing",
+          w: [["B", "CREATE", "STATUS='ONGOING' Project 중 아직 없는 쌍마다 ORIGIN='DEFAULT_SYS'"]],
+          n: "대상: 사용 중이고 발행 버전이 있는 System. P System은 Project당, PR System은 Revision당 1건." },
+      ]},
+      { sid: "S11", title: "기준 정보", steps: [
+        { a: "Sub Category [타입 추가] → 저장", api: "POST /admin/queries → POST /admin/subcat-types",
+          w: [["I", "R_ADMIN_QUERY", "PURPOSE='SUBCAT_LIST' 목록 쿼리"], ["I", "R_SUBCAT_TYPE", "TYPE_CODE, TYPE_NAME, LIST_QUERY_ID, NEED_REVISION_YN"]],
+          n: "두 요청이 따로 커밋된다. 두 번째가 실패하면 쿼리 행만 남는다." },
+        { a: "Sub Category [수정] → 저장", api: "PATCH /admin/queries/{qid} → PATCH /admin/subcat-types/{id}",
+          w: [["U", "R_ADMIN_QUERY", "목록 쿼리 SQL"], ["U", "R_SUBCAT_TYPE", "이름, 사용 여부 (User Defined는 이름만)"]] },
+        { a: "Project 확장 속성 추가 / 수정 / 삭제", api: "POST·PATCH·DELETE /admin/project-attr-defs",
+          w: [["I", "R_PROJECT_ATTR_DEF", "(수정 UPDATE, 삭제 DELETE)"]], n: "값을 가진 Project가 있으면 삭제는 409이고 사용 중지를 안내한다." },
+        { a: "팀별 과제명 · 관련 팀 [변경 저장]", api: "PUT /admin/aliases",
+          w: [["X", "R_PROJECT_TEAM", "Project마다"], ["X", "R_PROJECT_ALIAS", "Project마다"]] },
+        { a: "코드 그룹 [저장]", api: "PUT /admin/codes/{group}",
+          w: [["X", "R_CODE", "그룹 전체 교체"]], n: "SYSTEM_YN='Y' 코드가 있는 그룹은 409. 그런 그룹은 마이그레이션 SQL로만 바꾼다." },
+      ]},
+    ]},
+
+  { id: "project", tab: "Project 추가 · 관리",
+    lead: "PM이 S3 Project 허브에서 Project를 만들고 Revision을 붙이는 동선이다. 전사 Project를 고르면 그 값을 R_PROJECT에 복사해 두고, 저장하는 순간 Product Type의 기본 System(P Scope)이 자동으로 등록된다.",
+    path: ["전사 Project 검색", "[저장] → Project + 기본 System 자동 등록", "Revision 추가 → PR 기본 System 자동 등록", "팀 · 별칭 · 확장 속성"],
+    screens: [
+      { sid: "S3", title: "Project 허브 · 신규 모드", steps: [
+        { a: "전사 Project 검색", api: "GET /erp/projects?q=", w: [["R", "R_V_ERP_PROJECT", "코드·이름 LIKE, 20행"], ["R", "R_PROJECT", "이미 등록됐는지"]] },
+        { a: "Product Type 선택지", api: "GET /lookups", w: [["R", "PRODUCT_TYPE", ""], ["R", "R_V_HR_USER", "팀 목록"]] },
+        { a: "[저장]", api: "POST /projects",
+          w: [["R", "R_V_ERP_PROJECT", "SOURCE=ERP면 코드가 있어야 함"], ["I", "R_PROJECT", "코드, 이름, PRODUCT_TYPE_CODE, PLM, BOI, SOURCE(ERP/LOCAL), STATUS 기본 ONGOING"],
+              ["X", "R_PROJECT_TEAM", "만든 사람의 팀"], ["R", "R_PTYPE_DEFAULT_SYS", "이 Product Type의 기본 System"],
+              ["B", "CREATE", "P Scope 기본 System마다 ORIGIN='DEFAULT_SYS'"]],
+          n: "'직접 입력'은 화면에서 SOURCE=LOCAL로 바꾸는 것뿐이다. 코드가 이미 있으면 409와 기존 Project 링크를 준다." },
+      ]},
+      { sid: "S3", title: "Project 허브 · 상세 모드", steps: [
+        { a: "[편집] → Project 정보 수정", api: "PATCH /projects/{id}",
+          w: [["U", "R_PROJECT", "모든 컬럼을 다시 씀"], ["X", "R_PROJECT_ATTR", "확장 속성 키마다. 빈 값이면 지움"]],
+          n: "Product Type을 바꿔도 기본 System을 다시 등록하지 않고 상태도 재계산하지 않는다. 이력 없음." },
+        { a: "전사 값과 다름 → [재동기화]", api: "POST /projects/{id}/resync",
+          w: [["R", "R_V_ERP_PROJECT", ""], ["U", "R_PROJECT", "고른 필드만 전사 값으로"]] },
+        { a: "⋯ → [코드 변경]", api: "PATCH /projects/{id}/code",
+          w: [["I", "R_PROJECT_CODE_HIST", "OLD_CODE → NEW_CODE"], ["U", "R_PROJECT", "PROJECT_CODE, SOURCE(전사에 있으면 ERP)"]] },
+        { a: "관련 팀 · 팀별 과제명 [관리] → 저장", api: "PUT /projects/{id}/teams → PUT /projects/{id}/aliases",
+          w: [["R", "R_V_HR_USER", "팀 코드 확인"], ["X", "R_PROJECT_TEAM", ""], ["X", "R_PROJECT_ALIAS", ""]],
+          n: "두 요청이 따로 커밋된다." },
+        { a: "⋯ → [종료로 전환] / [진행으로 전환]", api: "PATCH /projects/{id}",
+          w: [["U", "R_PROJECT", "STATUS"]], n: "CLOSED Project는 '기존 진행 중 Project에 적용' 대상에서 빠진다." },
+        { a: "⋯ → [Project 삭제]", api: "DELETE /projects/{id}",
+          w: [["B", "REGDEL", "이 Project의 모든 Registration"], ["D", "R_REVISION_NAME_HIST", ""], ["D", "R_NOTI_LOG", ""], ["D", "R_PROJECT_REVISION", ""],
+              ["D", "R_PROJECT_ATTR", ""], ["D", "R_PROJECT_TEAM", ""], ["D", "R_PROJECT_ALIAS", ""], ["D", "R_PROJECT_CODE_HIST", ""], ["D", "R_PROJECT", ""]],
+          n: "Registration이 있어도 지울 수 있다. 그중 하나라도 요청자가 지울 수 없는 것(PM + 사용자 입력 값)이 있으면 전체가 409다." },
+      ]},
+      { sid: "S3", title: "Project 허브 · Revision", steps: [
+        { a: "[Revision 추가] (전사 후보 또는 직접 입력, MTO)", api: "POST /projects/{id}/revisions",
+          w: [["R", "R_V_ERP_MILESTONE", "후보 목록 (SOURCE=ERP일 때)"], ["I", "R_PROJECT_REVISION", "이름 정규화(대문자, 공백 제거), MTO_DATE, SORT_ORDER"],
+              ["B", "RECOMPUTE", "이 Project의 P Registration, REASON=REVISION_ADD"],
+              ["B", "CREATE", "PR Scope 기본 System마다 ORIGIN='DEFAULT_SYS'"]],
+          n: "S4의 [+ 새 Revision 추가]도 같은 요청이다. 같은 이름이면 409." },
+        { a: "[이름 변경]", api: "PATCH /revisions/{rid}",
+          w: [["I", "R_REVISION_NAME_HIST", "OLD_NAME → NEW_NAME"], ["U", "R_PROJECT_REVISION", "REVISION_NAME"]] },
+        { a: "[MTO 수정] (또는 MTO 미정)", api: "PATCH /revisions/{rid}",
+          w: [["U", "R_PROJECT_REVISION", "MTO_DATE"], ["B", "RECOMPUTE", "P Registration + 이 Revision의 PR Registration, REASON=MTO_CHANGE"]],
+          n: "MTO는 기본 지원 종료일이라 DONE 판정이 바뀔 수 있다." },
+        { a: "[삭제]", api: "DELETE /revisions/{rid}",
+          w: [["B", "REGDEL", "이 Revision의 모든 Registration"], ["D", "R_REVISION_NAME_HIST", ""], ["D", "R_NOTI_LOG", ""], ["D", "R_PROJECT_REVISION", ""],
+              ["B", "RECOMPUTE", "P Registration, REASON=REVISION_DELETE"]],
+          n: "지울 수 없는 Registration이 하나라도 있으면 전체 409." },
+      ]},
+    ]},
+
+  { id: "reg", tab: "등록 (Registration)",
+    lead: "PM이 S4에서 System을 고르고 입력 단계에서 저장하면 Registration이 생긴다. 저장 전 입력 단계는 화면에만 있고 DB에는 아무것도 없다. 이후 S5에서 값을 고치면 같은 트랜잭션 안에서 상태 재계산과 후행 Link 동기화가 함께 일어난다.",
+    path: ["S4 System 고르기 (읽기만)", "입력 단계 (저장 전, DB 없음)", "[저장하고 다음] → Registration 생성", "S5 값 [저장]", "상태 재계산 + 후행 동기화"],
+    screens: [
+      { sid: "S4", title: "System 추가", steps: [
+        { a: "추천 · 전체 · 내가 담당 목록", api: "GET /projects/{pid}/system-candidates",
+          w: [["R", "R_PTYPE_DEFAULT_SYS", "추천 사유"], ["R", "R_REGISTRATION", "이미 등록됨"], ["R", "R_V_ERP_MILESTONE", "곧 등록 필요 D-N"], ["R", "R_V_HR_USER", "담당자 이름"]] },
+        { a: "등록 계획 패널 (선행 확인, 진행 순서)", api: "POST /registration-plans", w: [["R", "R_SYS_DEP", "선행 순서 계산만"]] },
+        { a: "[다음] → 입력 단계", api: "GET /systems/{id}/new-form",
+          w: [["R", "R_ADMIN_QUERY", "기본값·옵션·Sub Category 목록 쿼리 실행"], ["R", "R_REG_VALUE", "선행 값 (Link·Prefill 미리보기)"]],
+          n: "진행 순서와 단계는 URL에만 있다. 아직 Registration은 없다." },
+        { a: "[저장하고 다음] / [저장하고 등록]", api: "POST /registrations",
+          w: [["B", "CREATE", "ORIGIN='MANUAL' (선행 단계면 'PREDECESSOR'), 입력한 값과 Item 포함"], ["U", "R_REG_VALUE", "Checkbox Action이 OK면 VERIFIED_AT"]],
+          n: "마지막 단계를 저장하면 그 Registration의 S5로 간다." },
+        { a: "[나중에 입력] (선행 단계)", api: "POST /registrations", w: [["B", "CREATE", "값 없이 ORIGIN='PREDECESSOR'"]] },
+        { a: "[이 System 제외]", api: "없음", w: [], n: "URL의 진행 순서에서만 뺀다." },
+        { a: "비활성 등록 [해제]", api: "POST /registrations/{id}/reactivate", w: [["B", "SYNC", "S5의 [비활성 해제]와 같음 (아래)"]] },
+      ]},
+      { sid: "S5", title: "등록 입력", steps: [
+        { a: "화면 열기 · 옵션 펼치기 · Item 후보 · Checkbox 체크", api: "GET /registrations/{id}/form, POST /runtime/options · action · subcat-candidates",
+          w: [["R", "R_ADMIN_QUERY", "OPTION·ACTION·SUBCAT_LIST 쿼리를 query executor로 실행"], ["R", "Block 목록", "SUBCAT_LIST 쿼리가 읽음"], ["R", "Label 목록", ""]],
+          n: "누락 목록과 Link 문제는 그때 계산해 보여주고 저장하지 않는다." },
+        { a: "[저장] (값, Item 추가·삭제)", api: "PATCH /registrations/{id}/values",
+          w: [["U", "R_REG_ITEM", "삭제한 Item: USE_YN='N' (값은 남김)"], ["I", "R_REG_EVENT_HIST", "EVENT_TYPE=ITEM (삭제는 FROM, 추가는 TO에 이름)"],
+              ["I", "R_REG_ITEM", "추가한 Item (같은 이름이 있으면 USE_YN='Y'로 되살리고 옛 값도 돌아옴)"],
+              ["B", "CELL", "새 Item 칸의 LINK·PREFILL·기본값"], ["B", "CELL", "바뀐 칸만 (VALUE_SOURCE USER, 불러온 값이면 COPY)"],
+              ["U", "R_REG_VALUE", "Checkbox Action 재실행이 OK면 VERIFIED_AT"], ["B", "CELL", "바뀐 칸을 참조하던 빈 칸의 기본값"],
+              ["B", "RECOMPUTE", "REASON=ITEM_CHANGE (Item 변화가 있으면) 또는 INPUT_CHANGE"], ["B", "SYNC", "REASON=LINK_CHANGE, 연쇄"]],
+          n: "필수 칸이 비어도 오류가 아니다. 저장되고 계산된 상태와 누락 수를 돌려준다. Action이 FAIL이면 그 체크는 빈 값으로 저장하고 알려준다." },
+        { a: "지원 기간 [기간 저장]", api: "PATCH /registrations/{id}",
+          w: [["U", "R_REGISTRATION", "SUPPORT_START, SUPPORT_END"], ["I", "R_REG_EVENT_HIST", "EVENT_TYPE=SUPPORT_PERIOD"], ["B", "RECOMPUTE", "REASON=SUPPORT_PERIOD"]],
+          n: "후행 동기화는 하지 않는다." },
+        { a: "[다른 등록에서 불러오기] → 미리보기 → 적용", api: "POST /registrations/{id}/copy-preview",
+          w: [["R", "R_REG_VALUE", "원본 Registration의 값"]],
+          n: "미리보기와 적용은 화면만 채운다. [저장]을 눌러야 위의 값 저장 경로로 COPY 값이 들어간다." },
+        { a: "⋯ → [비활성화]", api: "POST /registrations/{id}/deactivate",
+          w: [["I", "R_REG_EVENT_HIST", "EVENT_TYPE=DEACTIVATE, TO='Y', REASON=MANUAL"], ["B", "RECOMPUTE", "STATUS='DEACTIVATED'"], ["B", "SYNC", "후행은 값을 유지하고 필수 Link를 누락으로 셈, REASON=PRED_DEACTIVATE"]] },
+        { a: "⋯ → [비활성 해제]", api: "POST /registrations/{id}/reactivate",
+          w: [["I", "R_REG_EVENT_HIST", "EVENT_TYPE=DEACTIVATE, TO='N'"], ["B", "RECOMPUTE", "REASON=MANUAL"], ["B", "SYNC", "후행 Link 값을 현재 값으로, REASON=PRED_REACTIVATE"]] },
+        { a: "⋯ → [삭제]", api: "DELETE /registrations/{id}?dryRun=true → DELETE /registrations/{id}",
+          w: [["B", "REGDEL", ""], ["B", "SYNC", "후행은 복사된 Link 값을 유지, REASON=PRED_DELETE"]],
+          n: "dryRun은 지울 수 있는지와 Link 후행 목록만 돌려준다." },
+        { a: "[변경 이력]", api: "GET /registrations/{id}/history", w: [["R", "R_REG_VALUE_HIST", ""], ["R", "R_REG_EVENT_HIST", ""], ["R", "R_V_HR_USER", "변경자 이름"]] },
+      ]},
+      { sid: "배치", title: "Airflow → POST /internal/jobs/* (로컬은 scripts/run-job.sh)", steps: [
+        { a: "일일 상태 재계산", api: "POST /internal/jobs/recompute-status",
+          w: [["B", "RECOMPUTE", "모든 Registration, REASON=DATE, CHANGED_BY='SYSTEM'"]], n: "날짜가 지나 DONE이 되는 경우를 반영한다." },
+        { a: "Milestone 알람", api: "POST /internal/jobs/milestone-alarm",
+          w: [["R", "R_V_ERP_MILESTONE", "MS_DATE"], ["R", "R_V_HR_USER", "수신자 EMAIL"], ["I", "R_NOTI_LOG", "(규칙, Project, Revision, D-N, 수신자)마다 한 번"], ["I", "메일 발송 테이블", "EMAIL이 있는 수신자만"]] },
+        { a: "Health Check", api: "POST /internal/jobs/health-check",
+          w: [["R", "R_ADMIN_QUERY", "PURPOSE=HEALTH"], ["M", "R_HEALTH_LATEST", "STATUS, MESSAGE, FAIL_COUNT(연속 FAIL)"], ["I", "R_HEALTH_HIST", ""], ["I", "메일 발송 테이블", "연속 FAIL이 2가 되는 순간 System 담당자에게"]],
+          n: "대상은 IN_PROGRESS이면서 System의 HEALTH_USE_YN='Y'인 Registration." },
+        { a: "S6 [지금 체크] (화면)", api: "POST /health/run-all → GET /jobs/{id}",
+          w: [["I", "R_JOB_RUN", "RUNNING (같은 종류가 이미 돌면 그 작업에 합류)"], ["U", "R_JOB_RUN", "TOTAL_CNT, DONE_CNT, 끝나면 DONE/FAILED"], ["M", "R_HEALTH_LATEST", ""], ["I", "R_HEALTH_HIST", ""]],
+          n: "S8 상태 체크 탭의 칸 단위 실행(POST /health/{regId}/run)은 R_JOB_RUN 없이 R_HEALTH_*만 쓴다." },
+        { a: "이력 정리", api: "POST /internal/jobs/purge-history",
+          w: [["D", "R_HEALTH_HIST", "90일 지난 것"], ["D", "R_JOB_RUN", "90일 지난, RUNNING이 아닌 것"]] },
+      ]},
+    ]},
+];
+
+/* ---------------------------------------------------------------------------------------------
+   Derived index: table -> [{flow, action, op}]
+   --------------------------------------------------------------------------------------------- */
+const USES = {};  // name -> list
+function addUse(tbl, op, flow, act, via) {
+  (USES[tbl] = USES[tbl] || []).push({ op, flow, act, via });
+}
+function expand(entries, flow, act, via, depth) {
+  for (const [op, t] of entries) {
+    if (op === "B") { if (depth < 4) expand(BUNDLES[t].w, flow, act, via || BUNDLES[t].name, depth + 1); }
+    else addUse(t, op, flow, act, via);
+  }
+}
+for (const f of FLOWS) for (const s of f.screens) for (const st of s.steps) expand(st.w, f, st.a, null, 0);
+
+/* ---------------------------------------------------------------------------------------------
+   Rendering helpers
+   --------------------------------------------------------------------------------------------- */
+const OPNAME = { I: "INSERT", U: "UPDATE", D: "DELETE", X: "교체", M: "MERGE", R: "읽기", B: "묶음" };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const isExt = n => T[n] && T[n].g === "ext";
+const chip = n => `<button type="button" class="tchip${isExt(n) ? " ext" : ""}" data-t="${esc(n)}">${esc(n)}</button>`;
+
+function writeRow([op, t, note]) {
+  if (op === "B") {
+    const b = BUNDLES[t];
+    return `<details class="bundle"><summary><b class="op B">묶음</b><span class="bname">${esc(b.name)}</span>${note ? `<span class="note">${esc(note)}</span>` : ""}</summary>
+      <div class="inner">${b.w.map(writeRow).join("")}</div></details>`;
+  }
+  return `<div class="w${op === "R" ? " read" : ""}"><b class="op ${op}">${OPNAME[op]}</b>${chip(t)}${note ? `<span class="note">${esc(note)}</span>` : ""}</div>`;
+}
+
+function renderFlow(f) {
+  const path = f.path.map((p, i) => `<span class="stepn">${i + 1}. ${esc(p)}</span>`).join('<span class="arrow">→</span>');
+  const screens = f.screens.map(s => `
+    <div class="screen">
+      <h3><span class="sid">${esc(s.sid)}</span>${esc(s.title)}</h3>
+      <div class="steps">${s.steps.map(st => `
+        <div class="step">
+          <div><div class="act">${esc(st.a)}</div><div class="api">${esc(st.api)}</div></div>
+          <div class="writes">${st.w.length ? st.w.map(writeRow).join("") : '<span class="none">DB에 쓰지 않음</span>'}</div>
+          ${st.n ? `<div class="n">${esc(st.n)}</div>` : ""}
+        </div>`).join("")}
+      </div>
+    </div>`).join("");
+  return `<div class="flow-lead"><p class="prose">${esc(f.lead)}</p><div class="path" aria-label="대표 순서">${path}</div></div>${screens}`;
+}
+
+function setFlow(id) {
+  document.querySelectorAll("#flowTabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.f === id));
+  document.getElementById("flowBody").innerHTML = renderFlow(FLOWS.find(f => f.id === id));
+  try { localStorage.setItem("dbguide.flow", id); } catch (e) {}
+}
+
+function initFlows() {
+  const tabs = document.getElementById("flowTabs");
+  tabs.innerHTML = FLOWS.map(f => `<button type="button" role="tab" data-f="${f.id}">${esc(f.tab)}</button>`).join("");
+  tabs.addEventListener("click", e => { const b = e.target.closest("button"); if (b) setFlow(b.dataset.f); });
+  let start = FLOWS[0].id;
+  try { const s = localStorage.getItem("dbguide.flow"); if (s && FLOWS.some(f => f.id === s)) start = s; } catch (e) {}
+  setFlow(start);
+}
+
+/* --- map --- */
+function cardHtml(n) {
+  const t = T[n];
+  const cls = ["card", t.g === "ext" ? "ext" : "", t.view ? "view" : ""].join(" ");
+  return `<button type="button" class="${cls}" data-t="${esc(n)}" id="card-${esc(n)}"><span class="tn">${esc(n)}</span><span class="td">${esc(t.d)}</span></button>`;
+}
+function initMap() {
+  const names = Object.keys(T);
+  document.getElementById("zoneExt").innerHTML = names.filter(n => T[n].g === "ext").map(cardHtml).join("");
+  document.getElementById("zoneNew").innerHTML = GROUPS.filter(g => !g.ext).map(g => `
+    <div class="grp"><div class="gh"><h3>${esc(g.title)}</h3><p>${esc(g.sub)}</p></div>
+      <div class="cards">${names.filter(n => T[n].g === g.id).map(cardHtml).join("")}</div></div>`).join("");
+  document.getElementById("extTable").querySelector("tbody").innerHTML = EXT.map(e => `
+    <tr><td class="mono">${chip(e.n)}</td><td>${esc(T[e.n].d)}</td><td class="mono"><code>${esc(e.local)}</code></td>
+    <td><code>${esc(e.need)}</code></td><td>${esc(e.fix)}</td><td>${refCols(e)}</td><td>${esc(e.use)}</td></tr>`).join("");
+}
+
+function refCols(e) {
+  const refs = related(e.n).filter(r => r.dir === "in")
+    .map(r => `<div>${chip(r.other)} <span class="dg">${esc(r.label)}</span></div>`);
+  if (e.alsoRef) refs.push(`<div class="dg">${esc(e.alsoRef)}</div>`);
+  return refs.join("") || '<span class="dg">없음</span>';
+}
+
+function related(n) {
+  const out = [];
+  for (const [to, label, logical] of (T[n].fk || [])) out.push({ other: to, label, logical, dir: "out" });
+  for (const m of Object.keys(T)) for (const [to, label, logical] of (T[m].fk || [])) if (to === n) out.push({ other: m, label, logical, dir: "in" });
+  return out;
+}
+
+let selected = null;
+function select(n, scroll) {
+  if (!T[n]) return;
+  selected = n;
+  const board = document.getElementById("board");
+  board.classList.add("selecting");
+  const rel = related(n);
+  const relSet = new Set(rel.map(r => r.other));
+  board.querySelectorAll(".card").forEach(c => {
+    c.classList.toggle("sel", c.dataset.t === n);
+    c.classList.toggle("rel", relSet.has(c.dataset.t));
+  });
+  drawLinks();
+  renderDetail(n, rel);
+  if (scroll) document.getElementById("card-" + n).scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+}
+function clearSel() {
+  selected = null;
+  const board = document.getElementById("board");
+  board.classList.remove("selecting");
+  board.querySelectorAll(".card").forEach(c => c.classList.remove("sel", "rel"));
+  document.getElementById("links").innerHTML = "";
+}
+
+function drawLinks() {
+  const svg = document.getElementById("links");
+  if (!selected) { svg.innerHTML = ""; return; }
+  const board = document.getElementById("board").getBoundingClientRect();
+  const a = document.getElementById("card-" + selected).getBoundingClientRect();
+  const paths = related(selected).map(r => {
+    const el = document.getElementById("card-" + r.other);
+    if (!el) return "";
+    const b = el.getBoundingClientRect();
+    const ax = a.left + a.width / 2 - board.left, ay = a.top + a.height / 2 - board.top;
+    const bx = b.left + b.width / 2 - board.left, by = b.top + b.height / 2 - board.top;
+    const dy = Math.max(40, Math.abs(by - ay) / 2);
+    const sameRow = Math.abs(by - ay) < 30;
+    const d = sameRow
+      ? `M${ax},${ay} C${ax},${ay - 60} ${bx},${by - 60} ${bx},${by}`
+      : `M${ax},${ay} C${ax},${ay + (by > ay ? dy : -dy)} ${bx},${by - (by > ay ? dy : -dy)} ${bx},${by}`;
+    return `<path d="${d}" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-opacity="0.75" ${r.logical ? 'stroke-dasharray="5 4"' : ""}/>
+            <circle cx="${bx}" cy="${by}" r="3.5" fill="var(--accent)"/>`;
+  }).join("");
+  svg.innerHTML = paths;
+}
+
+function renderDetail(n, rel) {
+  const t = T[n];
+  const g = GROUPS.find(x => x.id === t.g);
+  const ext = EXT.find(e => e.n === n);
+  const outs = rel.filter(r => r.dir === "out"), ins = rel.filter(r => r.dir === "in");
+  const relList = list => list.length ? `<ul>${list.map(r => `<li>${chip(r.other)}<span class="dg">${esc(r.label)}${r.logical ? " · 제약 없음" : ""}</span></li>`).join("")}</ul>` : '<p class="dg">없음</p>';
+  const uses = USES[n] || [];
+  const byFlow = {};
+  for (const u of uses) {
+    const key = u.flow.id + "|" + u.act;
+    (byFlow[key] = byFlow[key] || { flow: u.flow, act: u.act, ops: new Set(), via: new Set() });
+    byFlow[key].ops.add(u.op); if (u.via) byFlow[key].via.add(u.via);
+  }
+  const rows = Object.values(byFlow);
+  const writes = rows.filter(r => [...r.ops].some(o => o !== "R"));
+  const reads = rows.filter(r => [...r.ops].every(o => o === "R"));
+  const useList = list => list.length ? `<ul>${list.map(r => `<li>${[...r.ops].filter(o => o !== "R" || list === reads).map(o => `<b class="op ${o}">${OPNAME[o]}</b>`).join("")}
+      <span class="flowtag">${esc(r.flow.tab.split(" ")[0])}</span><span>${esc(r.act)}</span>${r.via.size ? `<span class="dg">(${esc([...r.via].join(", "))})</span>` : ""}</li>`).join("")}</ul>` : '<p class="dg">1장에 나온 동작 중에는 없음</p>';
+  document.getElementById("detail").innerHTML = `
+    <div><div class="dn">${esc(n)}</div><div class="dg">${esc(g.title)}${t.view ? " · View" : ""}</div></div>
+    <p>${esc(t.d)}</p>
+    ${ext ? `<p class="dg"><b>로컬 대역</b> ${esc(ext.local)}<br><b>바꿀 곳</b> ${esc(ext.fix)}</p>` : ""}
+    <h4>컬럼</h4><div class="cols">${esc(t.c)}</div>
+    <h4>이 테이블이 가리키는 곳</h4>${relList(outs)}
+    <h4>이 테이블을 가리키는 곳</h4>${relList(ins)}
+    <h4>쓰는 동작</h4>${useList(writes)}
+    <h4>읽기만 하는 동작</h4>${useList(reads)}
+    <button type="button" class="tchip" id="clearSel">선택 해제</button>`;
+}
+
+/* --- matrix --- */
+function initMatrix() {
+  const cols = FLOWS;
+  let html = `<thead><tr><th>테이블</th>${cols.map(f => `<th>${esc(f.tab)}</th>`).join("")}</tr></thead><tbody>`;
+  for (const g of GROUPS) {
+    const names = Object.keys(T).filter(n => T[n].g === g.id);
+    html += `<tr class="gr"><td colspan="${cols.length + 1}">${esc(g.title)}</td></tr>`;
+    for (const n of names) {
+      html += `<tr><td class="mono">${chip(n)}</td>` + cols.map(f => {
+        const ops = new Set();
+        for (const u of (USES[n] || [])) if (u.flow === f) { if (u.op === "X") { ops.add("D"); ops.add("I"); } else ops.add(u.op); }
+        const order = ["I", "U", "D", "M"].filter(o => ops.has(o));
+        if (!order.length && ops.has("R")) order.push("R");
+        return `<td class="c">${order.map(o => `<span class="${o}" title="${OPNAME[o]}">${o === "R" ? "r" : o}</span>`).join("") || ""}</td>`;
+      }).join("") + "</tr>";
+    }
+  }
+  document.getElementById("mxTable").innerHTML = html + "</tbody>";
+}
+
+function initBundles() {
+  document.getElementById("bundleCards").innerHTML = Object.values(BUNDLES).map(b => `
+    <div class="bcard"><h3>${esc(b.name)}</h3><p>${esc(b.desc)}</p><p class="mono">${esc(b.src)}</p>
+    <div class="writes">${b.w.map(writeRow).join("")}</div></div>`).join("");
+}
+
+/* --- wiring --- */
+document.addEventListener("click", e => {
+  if (e.target.id === "clearSel") { clearSel(); document.getElementById("detail").innerHTML = '<p class="empty-detail">지도에서 테이블을 하나 누르면 컬럼, 연결된 테이블, 그 테이블을 쓰거나 읽는 화면 동작이 여기에 나온다.</p>'; return; }
+  const el = e.target.closest("[data-t]");
+  if (!el) return;
+  const inMap = el.classList.contains("card");
+  select(el.dataset.t, !inMap);
+});
+window.addEventListener("resize", () => { if (selected) drawLinks(); });
+
+initFlows();
+initMap();
+initMatrix();
+initBundles();
+</script>
+</body>
+</html>
