@@ -8,8 +8,9 @@ export function KeyHelp({ kind, value }: { kind: "input" | "section"; value: str
   if (kind === "section") {
     return (
       <Text type="secondary" style={{ fontSize: 12 }}>
-        담당자 View(<Text code>V_REG_VALUE</Text>)에서 <Text code>{`SECTION_KEY = '${key}'`}</Text>
-        로 이 그룹의 값만 골라낼 때 씁니다. 발행 후에는 바꿀 수 없습니다.
+        담당자 View(<Text code>R_V_REG_VALUE</Text>)에서{" "}
+        <Text code>{`SECTION_KEY = '${key}'`}</Text>로 이 그룹의 값만 골라낼 때 씁니다. 발행 후에는
+        바꿀 수 없습니다.
       </Text>
     );
   }

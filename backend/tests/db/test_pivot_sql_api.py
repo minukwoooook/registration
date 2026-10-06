@@ -107,8 +107,8 @@ def test_item_section_sql_gives_one_row_per_item(api, system):
 def test_active_only_keeps_in_progress_registrations(api, admin_conn, system):
     with admin_conn.cursor() as cur:
         cur.execute(
-            "UPDATE REGISTRATION SET STATUS = 'DEACTIVATED' WHERE REVISION_ID ="
-            " (SELECT REVISION_ID FROM PROJECT_REVISION WHERE REVISION_NAME = 'EVT1')"
+            "UPDATE R_REGISTRATION SET STATUS = 'DEACTIVATED' WHERE REVISION_ID ="
+            " (SELECT REVISION_ID FROM R_PROJECT_REVISION WHERE REVISION_NAME = 'EVT1')"
         )
     admin_conn.commit()
     _, rows = _as_owner(_pivot(api, system["id"], activeOnly="true").json()["sql"])

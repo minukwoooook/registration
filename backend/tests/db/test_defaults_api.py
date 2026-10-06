@@ -46,9 +46,9 @@ def regs(conn, project_id: int) -> list[tuple]:
     """(system code, revision name, origin, created by) of a Project."""
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT s.SYSTEM_CODE, r.REVISION_NAME, g.ORIGIN, g.CREATED_BY FROM REGISTRATION g"
-            " JOIN SYS_SYSTEM s ON s.SYSTEM_ID = g.SYSTEM_ID"
-            " LEFT JOIN PROJECT_REVISION r ON r.REVISION_ID = g.REVISION_ID"
+            "SELECT s.SYSTEM_CODE, r.REVISION_NAME, g.ORIGIN, g.CREATED_BY FROM R_REGISTRATION g"
+            " JOIN R_SYS_SYSTEM s ON s.SYSTEM_ID = g.SYSTEM_ID"
+            " LEFT JOIN R_PROJECT_REVISION r ON r.REVISION_ID = g.REVISION_ID"
             " WHERE g.PROJECT_ID = :p ORDER BY 1, 2",
             p=project_id,
         )
@@ -161,7 +161,7 @@ def test_new_project_registers_its_p_defaults(api, admin_conn, soc):
     assert regs(admin_conn, p["id"]) == [("JIRA", None, "DEFAULT_SYS", "pm01")]
     reg_id = (
         admin_conn.cursor()
-        .execute("SELECT REG_ID FROM REGISTRATION WHERE PROJECT_ID = :p", p=p["id"])
+        .execute("SELECT REG_ID FROM R_REGISTRATION WHERE PROJECT_ID = :p", p=p["id"])
         .fetchone()[0]
     )
     assert events(admin_conn, reg_id)[0] == ("CREATE", None, "DEFAULT_SYS", "CREATE")
@@ -207,7 +207,7 @@ def test_auto_registration_fills_defaults_and_status(api, admin_conn, soc):
     p = create_project(api, "PRJ9", "Nine", productType="SOC")
     with admin_conn.cursor() as cur:
         cur.execute(
-            "SELECT g.STATUS FROM REGISTRATION g WHERE g.PROJECT_ID = :p AND g.SYSTEM_ID = :s",
+            "SELECT g.STATUS FROM R_REGISTRATION g WHERE g.PROJECT_ID = :p AND g.SYSTEM_ID = :s",
             p=p["id"],
             s=lib["id"],
         )

@@ -117,8 +117,8 @@ def _run_file(cur, path: Path) -> None:
 
 def _pending_migrations(cur, root: Path) -> list[tuple[str, Path]]:
     applied: set[str] = set()
-    if _table_exists(cur, "SCHEMA_VERSION"):
-        cur.execute("SELECT VERSION FROM SCHEMA_VERSION")
+    if _table_exists(cur, "R_SCHEMA_VERSION"):
+        cur.execute("SELECT VERSION FROM R_SCHEMA_VERSION")
         applied = {r[0] for r in cur.fetchall()}
     files = sorted((root / "migrations").glob("V*__*.sql"))
     return [(f.name.split("__")[0], f) for f in files if f.name.split("__")[0] not in applied]
@@ -148,7 +148,7 @@ def apply(conn, root: Path, dev: bool) -> list[str]:
     with conn.cursor() as cur:
         for version, path in _pending_migrations(cur, root):
             _run_file(cur, path)
-            cur.execute("INSERT INTO SCHEMA_VERSION (VERSION) VALUES (:v)", v=version)
+            cur.execute("INSERT INTO R_SCHEMA_VERSION (VERSION) VALUES (:v)", v=version)
             conn.commit()
             done.append(version)
         if dev:

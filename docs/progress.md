@@ -346,3 +346,17 @@
 - Playwright MCP로 S12·S8 화면을 시안과 직접 비교하지는 않았다(E2E로만 확인).
 
 **다음 단계 전에 정할 것**: 없음.
+
+## DB 객체 `R_` 접두어 (P10 전, 2026-10-06)
+
+회사 DB가 공유 스키마라서 우리가 만드는 테이블·View·제약조건·인덱스 이름을 모두 `R_`로 시작하게 바꿨다. [ADR-0021](adr/0021-r-prefix-for-db-objects.md)
+
+**결과**: 빈 스키마에서 `make db-reset`(두 번), `make lint`, `make test`(Backend 단위 337 · DB 통합 418 · Frontend 347), `make e2e`(P0~P9 52)가 통과했다. 앱 스키마에서 접두어가 없는 객체는 로컬 전용 `DEV_*`와 외부 테이블 `PRODUCT_TYPE`뿐이다.
+
+**문서와 달라진 점**
+- 문서는 논리 이름을 그대로 쓰고, 물리 이름 규칙만 erd.md·architecture.md·CLAUDE.md에 적었다.
+- D3에 따라 V001~V011을 직접 고쳤다(추가 마이그레이션 없음).
+- `make lint`의 DB 규칙 검사가 `db/migrations`에서 접두어 없는 객체 이름(테이블, View, 인덱스, 이름 붙인 제약조건)을 막는다.
+
+**남은 일**
+- 회사 DB에서 `V_` View(`R_V_ERP_*`, `R_V_HR_USER`)를 실제 테이블 위에 다시 정의할 때 새 이름을 쓴다(P10 이관 문서).

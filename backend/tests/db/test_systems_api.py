@@ -150,6 +150,7 @@ def test_delete_removes_the_system_and_its_definitions(api, admin_conn):
     assert api.delete(f"{BASE}/{s['id']}", headers=ADMIN).status_code == 204
     assert api.get(f"{BASE}/{s['id']}", headers=ADMIN).status_code == 404
     with admin_conn.cursor() as cur:
-        for table in ("SYS_INPUT", "SYS_SECTION", "SYS_VERSION", "SYS_OWNER", "SYS_INPUT_VER"):
+        tables = ("R_SYS_INPUT", "R_SYS_SECTION", "R_SYS_VERSION", "R_SYS_OWNER", "R_SYS_INPUT_VER")
+        for table in tables:
             cur.execute(f"SELECT COUNT(*) FROM {table}")
             assert cur.fetchone()[0] == 0, table

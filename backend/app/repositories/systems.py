@@ -9,16 +9,16 @@ _SELECT = """
 SELECT s.SYSTEM_ID, s.SYSTEM_CODE, s.SYSTEM_NAME, s.DESCRIPTION, s.SCOPE, s.USE_YN,
        s.UPDATED_BY, s.UPDATED_AT,
        (SELECT MAX(v.SYS_VERSION_ID) KEEP (DENSE_RANK LAST ORDER BY v.VERSION_NO)
-          FROM SYS_VERSION v WHERE v.SYSTEM_ID = s.SYSTEM_ID AND v.STATE = 'PUBLISHED'),
+          FROM R_SYS_VERSION v WHERE v.SYSTEM_ID = s.SYSTEM_ID AND v.STATE = 'PUBLISHED'),
        (SELECT MAX(v.VERSION_NO)
-          FROM SYS_VERSION v WHERE v.SYSTEM_ID = s.SYSTEM_ID AND v.STATE = 'PUBLISHED'),
+          FROM R_SYS_VERSION v WHERE v.SYSTEM_ID = s.SYSTEM_ID AND v.STATE = 'PUBLISHED'),
        (SELECT MAX(v.SYS_VERSION_ID)
-          FROM SYS_VERSION v WHERE v.SYSTEM_ID = s.SYSTEM_ID AND v.STATE = 'DRAFT'),
+          FROM R_SYS_VERSION v WHERE v.SYSTEM_ID = s.SYSTEM_ID AND v.STATE = 'DRAFT'),
        CASE WHEN s.HEALTH_QUERY_ID IS NOT NULL AND s.HEALTH_USE_YN = 'Y' THEN 'Y' ELSE 'N' END,
-       (SELECT COUNT(*) FROM REGISTRATION r
+       (SELECT COUNT(*) FROM R_REGISTRATION r
          WHERE r.SYSTEM_ID = s.SYSTEM_ID AND r.STATUS IN ('INCOMPLETE', 'IN_PROGRESS')),
-       (SELECT COUNT(*) FROM REGISTRATION r WHERE r.SYSTEM_ID = s.SYSTEM_ID)
-  FROM SYS_SYSTEM s
+       (SELECT COUNT(*) FROM R_REGISTRATION r WHERE r.SYSTEM_ID = s.SYSTEM_ID)
+  FROM R_SYS_SYSTEM s
 """
 
 
@@ -29,8 +29,8 @@ def _owners(conn: oracledb.Connection, system_ids: list[int]) -> dict[int, list[
     binds = {f"s{i}": sid for i, sid in enumerate(system_ids)}
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT o.SYSTEM_ID, o.USER_ID, NVL(u.USER_NAME, o.USER_ID) FROM SYS_OWNER o"
-            " LEFT JOIN V_HR_USER u ON u.USER_ID = o.USER_ID"
+            "SELECT o.SYSTEM_ID, o.USER_ID, NVL(u.USER_NAME, o.USER_ID) FROM R_SYS_OWNER o"
+            " LEFT JOIN R_V_HR_USER u ON u.USER_ID = o.USER_ID"
             f" WHERE o.SYSTEM_ID IN ({', '.join(':' + k for k in binds)})"
             " ORDER BY o.SYSTEM_ID, o.USER_ID",
             binds,
@@ -84,7 +84,7 @@ def insert(conn: oracledb.Connection, s: SystemIn, user_id: str) -> int:
     with conn.cursor() as cur:
         new_id = cur.var(int)
         cur.execute(
-            "INSERT INTO SYS_SYSTEM (SYSTEM_CODE, SYSTEM_NAME, DESCRIPTION, SCOPE, CREATED_BY,"
+            "INSERT INTO R_SYS_SYSTEM (SYSTEM_CODE, SYSTEM_NAME, DESCRIPTION, SCOPE, CREATED_BY,"
             " UPDATED_BY) VALUES (:code, :name, :descr, :scope, :u, :u)"
             " RETURNING SYSTEM_ID INTO :new_id",
             code=s.system_code,
@@ -100,7 +100,7 @@ def insert(conn: oracledb.Connection, s: SystemIn, user_id: str) -> int:
 def update(conn: oracledb.Connection, s: SystemOut, user_id: str) -> None:
     with conn.cursor() as cur:
         cur.execute(
-            "UPDATE SYS_SYSTEM SET SYSTEM_NAME = :name, DESCRIPTION = :descr, SCOPE = :scope,"
+            "UPDATE R_SYS_SYSTEM SET SYSTEM_NAME = :name, DESCRIPTION = :descr, SCOPE = :scope,"
             " USE_YN = :use, UPDATED_BY = :u, UPDATED_AT = SYSTIMESTAMP WHERE SYSTEM_ID = :id",
             name=s.system_name,
             descr=s.description,
@@ -113,14 +113,14 @@ def update(conn: oracledb.Connection, s: SystemOut, user_id: str) -> None:
 
 def set_owners(conn: oracledb.Connection, system_id: int, user_ids: list[str], by: str) -> None:
     with conn.cursor() as cur:
-        cur.execute("DELETE FROM SYS_OWNER WHERE SYSTEM_ID = :id", id=system_id)
+        cur.execute("DELETE FROM R_SYS_OWNER WHERE SYSTEM_ID = :id", id=system_id)
         cur.executemany(
-            "INSERT INTO SYS_OWNER (SYSTEM_ID, USER_ID, CREATED_BY, UPDATED_BY)"
+            "INSERT INTO R_SYS_OWNER (SYSTEM_ID, USER_ID, CREATED_BY, UPDATED_BY)"
             " VALUES (:s, :u, :who, :who)",
             [{"s": system_id, "u": u, "who": by} for u in dict.fromkeys(user_ids)],
         )
         cur.execute(
-            "UPDATE SYS_SYSTEM SET UPDATED_BY = :who, UPDATED_AT = SYSTIMESTAMP"
+            "UPDATE R_SYS_SYSTEM SET UPDATED_BY = :who, UPDATED_AT = SYSTIMESTAMP"
             " WHERE SYSTEM_ID = :id",
             who=by,
             id=system_id,
@@ -129,22 +129,24 @@ def set_owners(conn: oracledb.Connection, system_id: int, user_ids: list[str], b
 
 def delete(conn: oracledb.Connection, system_id: int) -> None:
     """Delete the System with everything that belongs only to it."""
-    per_version = "SYS_VERSION_ID IN (SELECT SYS_VERSION_ID FROM SYS_VERSION WHERE SYSTEM_ID = :id)"
-    per_rule = "RULE_ID IN (SELECT RULE_ID FROM ALARM_RULE WHERE SYSTEM_ID = :id)"
+    per_version = (
+        "SYS_VERSION_ID IN (SELECT SYS_VERSION_ID FROM R_SYS_VERSION WHERE SYSTEM_ID = :id)"
+    )
+    per_rule = "RULE_ID IN (SELECT RULE_ID FROM R_ALARM_RULE WHERE SYSTEM_ID = :id)"
     statements = [
-        "DELETE FROM PTYPE_DEFAULT_SYS WHERE SYSTEM_ID = :id",
-        f"DELETE FROM NOTI_LOG WHERE {per_rule}",
-        f"DELETE FROM ALARM_RULE_DAY WHERE {per_rule}",
-        "DELETE FROM ALARM_RULE WHERE SYSTEM_ID = :id",
-        f"DELETE FROM SYS_INPUT_OPTION WHERE {per_version}",
-        f"DELETE FROM SYS_INPUT_ATTR WHERE {per_version}",
-        f"DELETE FROM SYS_INPUT_VER WHERE {per_version}",
-        f"DELETE FROM SYS_SECTION_VER WHERE {per_version}",
-        "DELETE FROM SYS_VERSION WHERE SYSTEM_ID = :id",
-        "DELETE FROM SYS_INPUT WHERE SYSTEM_ID = :id",
-        "DELETE FROM SYS_SECTION WHERE SYSTEM_ID = :id",
-        "DELETE FROM SYS_OWNER WHERE SYSTEM_ID = :id",
-        "DELETE FROM SYS_SYSTEM WHERE SYSTEM_ID = :id",
+        "DELETE FROM R_PTYPE_DEFAULT_SYS WHERE SYSTEM_ID = :id",
+        f"DELETE FROM R_NOTI_LOG WHERE {per_rule}",
+        f"DELETE FROM R_ALARM_RULE_DAY WHERE {per_rule}",
+        "DELETE FROM R_ALARM_RULE WHERE SYSTEM_ID = :id",
+        f"DELETE FROM R_SYS_INPUT_OPTION WHERE {per_version}",
+        f"DELETE FROM R_SYS_INPUT_ATTR WHERE {per_version}",
+        f"DELETE FROM R_SYS_INPUT_VER WHERE {per_version}",
+        f"DELETE FROM R_SYS_SECTION_VER WHERE {per_version}",
+        "DELETE FROM R_SYS_VERSION WHERE SYSTEM_ID = :id",
+        "DELETE FROM R_SYS_INPUT WHERE SYSTEM_ID = :id",
+        "DELETE FROM R_SYS_SECTION WHERE SYSTEM_ID = :id",
+        "DELETE FROM R_SYS_OWNER WHERE SYSTEM_ID = :id",
+        "DELETE FROM R_SYS_SYSTEM WHERE SYSTEM_ID = :id",
     ]
     with conn.cursor() as cur:
         for sql in statements:

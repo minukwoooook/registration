@@ -3,9 +3,9 @@ import { query } from "../helpers/db";
 
 // P0 통합 테스트: DB · Backend · Frontend가 연결되고, dev-shell로 사용자를 고를 수 있다.
 
-test("migrations are recorded in SCHEMA_VERSION", async () => {
+test("migrations are recorded in R_SCHEMA_VERSION", async () => {
   const rows = await query<[string]>(
-    "SELECT VERSION FROM SCHEMA_VERSION ORDER BY VERSION",
+    "SELECT VERSION FROM R_SCHEMA_VERSION ORDER BY VERSION",
   );
   expect(rows.map((r) => r[0])).toContain("V001");
 });

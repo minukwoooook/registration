@@ -11,7 +11,8 @@ def test_returns_reference_data_to_a_pm(api, admin_conn):
     with admin_conn.cursor() as cur:
         cur.execute("INSERT INTO PRODUCT_TYPE (PRODUCT_TYPE_CODE, NAME) VALUES ('SOC', 'SoC')")
         cur.execute(
-            "INSERT INTO CODE (CODE_GROUP, CODE, CODE_NAME, USE_YN) VALUES ('MY', 'OFF', 'x', 'N')"
+            "INSERT INTO R_CODE (CODE_GROUP, CODE, CODE_NAME, USE_YN)"
+            " VALUES ('MY', 'OFF', 'x', 'N')"
         )
     admin_conn.commit()
     old_list = create_query(api, "SUBCAT_LIST", "SELECT 'x' VALUE FROM DUAL")

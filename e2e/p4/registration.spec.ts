@@ -132,7 +132,7 @@ test("hub + 추가 → S4 → save: two required fields missing is 입력 필요
   await expect(header(app).getByText("지원 중")).toBeVisible();
 
   const hist = await query<[string, string, string, string]>(
-    "SELECT EVENT_TYPE, FROM_VALUE, TO_VALUE, REASON FROM REG_EVENT_HIST" +
+    "SELECT EVENT_TYPE, FROM_VALUE, TO_VALUE, REASON FROM R_REG_EVENT_HIST" +
       " WHERE REG_ID = :id AND EVENT_TYPE = 'STATUS' ORDER BY HIST_ID",
     { id: regId },
   );
@@ -282,7 +282,7 @@ test("two sessions saving different cells of one Registration keep both values",
   await expect(app2.getByLabel(/B 값/)).toHaveValue("from two");
 
   const rows = await query<[string, string]>(
-    "SELECT I.INPUT_KEY, V.VALUE_TEXT FROM REG_VALUE V JOIN SYS_INPUT I ON I.INPUT_ID = V.INPUT_ID" +
+    "SELECT I.INPUT_KEY, V.VALUE_TEXT FROM R_REG_VALUE V JOIN R_SYS_INPUT I ON I.INPUT_ID = V.INPUT_ID" +
       " WHERE V.REG_ID = :id ORDER BY I.INPUT_KEY",
     { id: reg.id },
   );
@@ -325,7 +325,7 @@ test("a regex mismatch and a value over 4000 bytes are refused with a reason per
   await expect(app.getByText("형식이 맞지 않습니다")).toBeVisible();
   await expect(app.getByText("4000바이트를 넘습니다")).toBeVisible();
 
-  const rows = await query("SELECT 1 FROM REG_VALUE WHERE REG_ID = :id", {
+  const rows = await query("SELECT 1 FROM R_REG_VALUE WHERE REG_ID = :id", {
     id: reg.id,
   });
   expect(rows).toEqual([]); // nothing was saved

@@ -154,7 +154,7 @@ async function open(
 
 async function cell(regId: number, key: string) {
   return query<[string, string]>(
-    "SELECT v.VALUE_TEXT, v.VALUE_SOURCE FROM REG_VALUE v JOIN SYS_INPUT i" +
+    "SELECT v.VALUE_TEXT, v.VALUE_SOURCE FROM R_REG_VALUE v JOIN R_SYS_INPUT i" +
       " ON i.INPUT_ID = v.INPUT_ID WHERE v.REG_ID = :r AND i.INPUT_KEY = :k",
     { r: regId, k: key },
   );
@@ -162,7 +162,7 @@ async function cell(regId: number, key: string) {
 
 async function status(regId: number) {
   const rows = await query<[string]>(
-    "SELECT STATUS FROM REGISTRATION WHERE REG_ID = :r",
+    "SELECT STATUS FROM R_REGISTRATION WHERE REG_ID = :r",
     {
       r: regId,
     },
@@ -245,7 +245,7 @@ test("adding B registers Z and A first, resumes after a reload, and B shows the 
   ).toBeVisible();
 
   const origins = await query<[string, string]>(
-    "SELECT s.SYSTEM_CODE, g.ORIGIN FROM REGISTRATION g JOIN SYS_SYSTEM s ON s.SYSTEM_ID = g.SYSTEM_ID" +
+    "SELECT s.SYSTEM_CODE, g.ORIGIN FROM R_REGISTRATION g JOIN R_SYS_SYSTEM s ON s.SYSTEM_ID = g.SYSTEM_ID" +
       " WHERE g.PROJECT_ID = :p ORDER BY g.REG_ID",
     { p: c.pid },
   );
@@ -292,7 +292,7 @@ test("a Z change reaches A and B in every Revision; deactivating A breaks B unti
   expect(await cell(regs[0].a.id, "a_note")).toEqual([["mine", "USER"]]);
   expect(await cell(regs[1].a.id, "a_note")).toEqual([["/z/1", "PREFILL"]]);
   const hist = await query<[string, string]>(
-    "SELECT h.NEW_VALUE, h.VALUE_SOURCE FROM REG_VALUE_HIST h WHERE h.REG_ID = :r ORDER BY h.HIST_ID",
+    "SELECT h.NEW_VALUE, h.VALUE_SOURCE FROM R_REG_VALUE_HIST h WHERE h.REG_ID = :r ORDER BY h.HIST_ID",
     { r: regs[1].b.id },
   );
   expect(hist.at(-1)).toEqual(["/z/2", "LINK"]);

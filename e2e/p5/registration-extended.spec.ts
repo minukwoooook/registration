@@ -87,9 +87,9 @@ const saveButton = (app: FrameLocator) =>
 
 async function values(regId: number, key: string) {
   return query<[string | null, string, string]>(
-    "SELECT it.ITEM_NAME, v.VALUE_TEXT, v.VALUE_SOURCE FROM REG_VALUE v" +
-      " JOIN SYS_INPUT i ON i.INPUT_ID = v.INPUT_ID" +
-      " LEFT JOIN REG_ITEM it ON it.ITEM_ID = v.ITEM_ID" +
+    "SELECT it.ITEM_NAME, v.VALUE_TEXT, v.VALUE_SOURCE FROM R_REG_VALUE v" +
+      " JOIN R_SYS_INPUT i ON i.INPUT_ID = v.INPUT_ID" +
+      " LEFT JOIN R_REG_ITEM it ON it.ITEM_ID = v.ITEM_ID" +
       " WHERE v.REG_ID = :r AND i.INPUT_KEY = :k ORDER BY it.ITEM_NAME NULLS FIRST, v.VALUE_SEQ",
     { r: regId, k: key },
   );
@@ -234,7 +234,7 @@ test("Blocks are picked from the list; one that leaves the list is flagged", asy
   await expect
     .poll(() =>
       query(
-        "SELECT ITEM_NAME FROM REG_ITEM WHERE REG_ID = :r ORDER BY ITEM_NAME",
+        "SELECT ITEM_NAME FROM R_REG_ITEM WHERE REG_ID = :r ORDER BY ITEM_NAME",
         {
           r: reg.id,
         },
@@ -349,7 +349,7 @@ test("a PM cannot delete a registration with typed values but an ADMIN can; hist
   await app.getByRole("button", { name: "삭제", exact: true }).click();
   await expect(page.getByTestId("route")).toHaveText(`/projects/${prj.id}`);
   expect(
-    await query("SELECT COUNT(*) FROM REGISTRATION WHERE REG_ID = :r", {
+    await query("SELECT COUNT(*) FROM R_REGISTRATION WHERE REG_ID = :r", {
       r: reg.id,
     }),
   ).toEqual([[0]]);

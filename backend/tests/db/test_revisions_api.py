@@ -45,7 +45,7 @@ def test_rename_is_normalized_and_recorded(api, admin_conn):
     assert r.status_code == 200
     assert r.json()["name"] == "PROTO1"
     with admin_conn.cursor() as cur:
-        cur.execute("SELECT OLD_NAME, NEW_NAME, CHANGED_BY FROM REVISION_NAME_HIST")
+        cur.execute("SELECT OLD_NAME, NEW_NAME, CHANGED_BY FROM R_REVISION_NAME_HIST")
         assert cur.fetchall() == [("EVT0", "PROTO1", "pm01")]
 
 

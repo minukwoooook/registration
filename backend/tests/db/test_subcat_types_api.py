@@ -75,7 +75,9 @@ def test_the_database_also_refuses_a_name_in_another_case(admin_conn):
     import pytest
 
     with admin_conn.cursor() as cur, pytest.raises(oracledb.IntegrityError):
-        cur.execute("INSERT INTO SUBCAT_TYPE (TYPE_CODE, TYPE_NAME) VALUES ('UD2', 'user defined')")
+        cur.execute(
+            "INSERT INTO R_SUBCAT_TYPE (TYPE_CODE, TYPE_NAME) VALUES ('UD2', 'user defined')"
+        )
     admin_conn.rollback()
 
 

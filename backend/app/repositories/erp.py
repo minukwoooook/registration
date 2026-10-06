@@ -10,7 +10,7 @@ MAX_RESULTS = 20
 
 _SELECT = (
     "SELECT e.PROJECT_CODE, e.PROJECT_NAME, e.PLM_CODE, e.PLM_NAME, e.PRODUCT_TYPE, e.BOI_CODE,"
-    " p.PROJECT_ID FROM V_ERP_PROJECT e LEFT JOIN PROJECT p ON p.PROJECT_CODE = e.PROJECT_CODE"
+    " p.PROJECT_ID FROM R_V_ERP_PROJECT e LEFT JOIN R_PROJECT p ON p.PROJECT_CODE = e.PROJECT_CODE"
 )
 
 
@@ -49,8 +49,8 @@ def milestone_codes(conn: oracledb.Connection, product_type: str) -> list[str]:
     """Milestone codes the ERP Projects of a Product Type use (each type has its own scheme)."""
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT DISTINCT m.MS_CODE FROM V_ERP_MILESTONE m"
-            " JOIN V_ERP_PROJECT e ON e.PROJECT_CODE = m.PROJECT_CODE"
+            "SELECT DISTINCT m.MS_CODE FROM R_V_ERP_MILESTONE m"
+            " JOIN R_V_ERP_PROJECT e ON e.PROJECT_CODE = m.PROJECT_CODE"
             " WHERE e.PRODUCT_TYPE = :t ORDER BY 1",
             t=product_type,
         )
@@ -64,8 +64,8 @@ def milestones_of_projects(
     of our Projects or all of them."""
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT p.PROJECT_ID, m.REVISION, m.MS_CODE, m.MS_DATE FROM V_ERP_MILESTONE m"
-            " JOIN PROJECT p ON p.PROJECT_CODE = m.PROJECT_CODE WHERE m.MS_DATE IS NOT NULL"
+            "SELECT p.PROJECT_ID, m.REVISION, m.MS_CODE, m.MS_DATE FROM R_V_ERP_MILESTONE m"
+            " JOIN R_PROJECT p ON p.PROJECT_CODE = m.PROJECT_CODE WHERE m.MS_DATE IS NOT NULL"
             " AND (:p IS NULL OR p.PROJECT_ID = :p)",
             p=project_id,
         )
@@ -76,7 +76,7 @@ def milestones(conn: oracledb.Connection, code: str) -> list[tuple[str, str, dat
     """(ERP revision name as stored, milestone code, date), by date."""
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT REVISION, MS_CODE, MS_DATE FROM V_ERP_MILESTONE WHERE PROJECT_CODE = :c"
+            "SELECT REVISION, MS_CODE, MS_DATE FROM R_V_ERP_MILESTONE WHERE PROJECT_CODE = :c"
             " ORDER BY MS_DATE NULLS LAST, MS_CODE",
             c=code,
         )

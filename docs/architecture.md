@@ -65,7 +65,7 @@ flowchart LR
 
 ## 연동 가정
 
-- 외부 테이블은 모두 `V_` 접두어의 읽기 전용 View 뒤에 둔다. 실제 이름이 확정되면 View만 다시 정의한다.
+- 외부 테이블은 모두 `V_` 접두어의 읽기 전용 View 뒤에 둔다(물리 이름은 `R_V_…`, [ADR-0021](adr/0021-r-prefix-for-db-objects.md)). 실제 이름이 확정되면 View만 다시 정의한다.
 - 전사 DB와 연결된 테이블에는 쓰지 않는다. [ADR-0003](adr/0003-snapshot-erp-project.md)
 - 메일의 링크는 포털 URL에 우리 경로를 파라미터로 붙인 형태다. 포털이 이 경로를 iframe의 src로 전달해야 한다. (미결)
 
@@ -81,6 +81,7 @@ flowchart LR
 | `frontend` | Vite 개발 서버, 또는 빌드 결과를 정적 서빙 | 포털이 없으므로 사용자 ID를 고르는 개발용 셸 페이지가 iframe으로 앱을 띄운다. |
 
 - **19c 호환 규칙**: JSON 데이터 타입, SQL 매크로, Blockchain 테이블처럼 20c 이후에 나온 기능은 쓰지 않는다. 식별자는 30자 이내로 짓는다([erd.md](erd.md)).
+- **객체 이름 접두어**: 회사 DB는 공유 스키마라서 우리가 만드는 테이블·View·제약조건·인덱스 이름은 모두 `R_`로 시작한다. [ADR-0021](adr/0021-r-prefix-for-db-objects.md)
 - Airflow는 로컬에 띄우지 않는다. 대신 `/internal/jobs/*`를 직접 호출하는 스크립트로 배치를 검증한다.
 
 ### 회사 환경으로 이관

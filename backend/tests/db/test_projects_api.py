@@ -140,7 +140,9 @@ def test_code_change_to_an_erp_code_links_the_project_and_is_recorded(api, admin
     api.patch(f"{BASE}/{local['id']}/code", json={"code": "LOCAL-2"}, headers=PM)
     assert _hub(api, local["id"])["source"] == "LOCAL"
     with admin_conn.cursor() as cur:
-        cur.execute("SELECT OLD_CODE, NEW_CODE, CHANGED_BY FROM PROJECT_CODE_HIST ORDER BY HIST_ID")
+        cur.execute(
+            "SELECT OLD_CODE, NEW_CODE, CHANGED_BY FROM R_PROJECT_CODE_HIST ORDER BY HIST_ID"
+        )
         assert cur.fetchall() == [("LOCAL-1", "PRJ2", "pm01"), ("PRJ2", "LOCAL-2", "pm01")]
 
 
@@ -208,7 +210,7 @@ def test_delete_removes_the_project_with_its_revisions_teams_and_aliases(api, ad
     assert api.delete(f"{BASE}/{p['id']}", headers=PM).status_code == 204
     assert api.get(f"{BASE}/{p['id']}/hub", headers=PM).status_code == 404
     with admin_conn.cursor() as cur:
-        for t in ("PROJECT", "PROJECT_REVISION", "PROJECT_TEAM", "PROJECT_ALIAS"):
+        for t in ("R_PROJECT", "R_PROJECT_REVISION", "R_PROJECT_TEAM", "R_PROJECT_ALIAS"):
             cur.execute(f"SELECT COUNT(*) FROM {t}")
             assert cur.fetchone()[0] == 0, t
 

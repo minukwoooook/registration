@@ -19,7 +19,7 @@ _BRIEF = "s.SYSTEM_ID, s.SYSTEM_CODE, s.SYSTEM_NAME, s.SCOPE"
 def predecessors(conn: oracledb.Connection, system_id: int) -> list[SystemBrief]:
     with conn.cursor() as cur:
         cur.execute(
-            f"SELECT {_BRIEF} FROM SYS_DEP d JOIN SYS_SYSTEM s ON s.SYSTEM_ID = d.PRE_SYSTEM_ID"
+            f"SELECT {_BRIEF} FROM R_SYS_DEP d JOIN R_SYS_SYSTEM s ON s.SYSTEM_ID = d.PRE_SYSTEM_ID"
             " WHERE d.SYSTEM_ID = :s ORDER BY s.SYSTEM_CODE",
             s=system_id,
         )
@@ -29,7 +29,7 @@ def predecessors(conn: oracledb.Connection, system_id: int) -> list[SystemBrief]
 def successors(conn: oracledb.Connection, system_id: int) -> list[SystemBrief]:
     with conn.cursor() as cur:
         cur.execute(
-            f"SELECT {_BRIEF} FROM SYS_DEP d JOIN SYS_SYSTEM s ON s.SYSTEM_ID = d.SYSTEM_ID"
+            f"SELECT {_BRIEF} FROM R_SYS_DEP d JOIN R_SYS_SYSTEM s ON s.SYSTEM_ID = d.SYSTEM_ID"
             " WHERE d.PRE_SYSTEM_ID = :s ORDER BY s.SYSTEM_CODE",
             s=system_id,
         )
@@ -39,15 +39,15 @@ def successors(conn: oracledb.Connection, system_id: int) -> list[SystemBrief]:
 def edges(conn: oracledb.Connection) -> list[tuple[int, int]]:
     """(successor, predecessor) of every pair."""
     with conn.cursor() as cur:
-        cur.execute("SELECT SYSTEM_ID, PRE_SYSTEM_ID FROM SYS_DEP ORDER BY 1, 2")
+        cur.execute("SELECT SYSTEM_ID, PRE_SYSTEM_ID FROM R_SYS_DEP ORDER BY 1, 2")
         return cur.fetchall()
 
 
 def replace(conn: oracledb.Connection, system_id: int, pred_ids: list[int], user_id: str) -> None:
     with conn.cursor() as cur:
-        cur.execute("DELETE FROM SYS_DEP WHERE SYSTEM_ID = :s", s=system_id)
+        cur.execute("DELETE FROM R_SYS_DEP WHERE SYSTEM_ID = :s", s=system_id)
         cur.executemany(
-            "INSERT INTO SYS_DEP (SYSTEM_ID, PRE_SYSTEM_ID, CREATED_BY, UPDATED_BY)"
+            "INSERT INTO R_SYS_DEP (SYSTEM_ID, PRE_SYSTEM_ID, CREATED_BY, UPDATED_BY)"
             " VALUES (:s, :p, :u, :u)",
             [{"s": system_id, "p": p, "u": user_id} for p in pred_ids],
         )
@@ -73,12 +73,12 @@ class LinkRef:
 _CURRENT_LINKS = """
 SELECT s.SYSTEM_ID, s.SYSTEM_CODE, s.SYSTEM_NAME, v.SYS_VERSION_ID, v.VERSION_NO, i.INPUT_KEY,
        src.SYSTEM_ID, src.INPUT_KEY, iv.REUSE_MODE
-  FROM SYS_INPUT_VER iv
-  JOIN SYS_VERSION v ON v.SYS_VERSION_ID = iv.SYS_VERSION_ID
-  JOIN SYS_SYSTEM s ON s.SYSTEM_ID = v.SYSTEM_ID
-  JOIN SYS_INPUT i ON i.INPUT_ID = iv.INPUT_ID
-  JOIN SYS_INPUT src ON src.INPUT_ID = iv.SRC_INPUT_ID
- WHERE (v.STATE = 'DRAFT' OR v.VERSION_NO = (SELECT MAX(x.VERSION_NO) FROM SYS_VERSION x
+  FROM R_SYS_INPUT_VER iv
+  JOIN R_SYS_VERSION v ON v.SYS_VERSION_ID = iv.SYS_VERSION_ID
+  JOIN R_SYS_SYSTEM s ON s.SYSTEM_ID = v.SYSTEM_ID
+  JOIN R_SYS_INPUT i ON i.INPUT_ID = iv.INPUT_ID
+  JOIN R_SYS_INPUT src ON src.INPUT_ID = iv.SRC_INPUT_ID
+ WHERE (v.STATE = 'DRAFT' OR v.VERSION_NO = (SELECT MAX(x.VERSION_NO) FROM R_SYS_VERSION x
          WHERE x.SYSTEM_ID = v.SYSTEM_ID AND x.STATE = 'PUBLISHED'))
 """
 
@@ -97,10 +97,10 @@ def systems_linking_to(conn: oracledb.Connection, system_id: int) -> list[str]:
     """SYSTEM_CODEs of the other Systems that have any version with a link to `system_id`."""
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT DISTINCT s.SYSTEM_CODE FROM SYS_INPUT_VER iv"
-            " JOIN SYS_VERSION v ON v.SYS_VERSION_ID = iv.SYS_VERSION_ID"
-            " JOIN SYS_SYSTEM s ON s.SYSTEM_ID = v.SYSTEM_ID"
-            " JOIN SYS_INPUT src ON src.INPUT_ID = iv.SRC_INPUT_ID"
+            "SELECT DISTINCT s.SYSTEM_CODE FROM R_SYS_INPUT_VER iv"
+            " JOIN R_SYS_VERSION v ON v.SYS_VERSION_ID = iv.SYS_VERSION_ID"
+            " JOIN R_SYS_SYSTEM s ON s.SYSTEM_ID = v.SYSTEM_ID"
+            " JOIN R_SYS_INPUT src ON src.INPUT_ID = iv.SRC_INPUT_ID"
             " WHERE src.SYSTEM_ID = :s AND v.SYSTEM_ID <> :s ORDER BY 1",
             s=system_id,
         )

@@ -186,7 +186,7 @@ def test_apply_moves_the_version_fills_defaults_and_keeps_dropped_values(api, ad
         ("STATUS", "IN_PROGRESS", "INCOMPLETE", "VERSION_APPLY"),
     ]
     with admin_conn.cursor() as cur:
-        cur.execute("SELECT VALUE_TEXT, IN_VERSION_YN FROM V_REG_VALUE WHERE INPUT_KEY = 'old'")
+        cur.execute("SELECT VALUE_TEXT, IN_VERSION_YN FROM R_V_REG_VALUE WHERE INPUT_KEY = 'old'")
         assert cur.fetchall() == [("keep", "N")]
 
 
@@ -282,7 +282,7 @@ def test_deleting_a_revision_with_the_last_old_registration_retires_the_version(
 ):
     apply(api, setup["v2"], setup["regs"][0], setup["regs"][1])
     with admin_conn.cursor() as cur:
-        cur.execute("SELECT REVISION_ID FROM REGISTRATION WHERE REG_ID = :r", r=setup["regs"][2])
+        cur.execute("SELECT REVISION_ID FROM R_REGISTRATION WHERE REG_ID = :r", r=setup["regs"][2])
         (rev_id,) = cur.fetchone()
     assert api.delete(f"/api/v1/revisions/{rev_id}", headers=ADMIN).status_code == 204
     assert versions(api, setup["system"]["id"]) == {1: "RETIRED", 2: "PUBLISHED"}

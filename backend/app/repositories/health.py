@@ -19,8 +19,8 @@ class CheckQuery:
 def check_query(conn: oracledb.Connection, system_id: int) -> CheckQuery:
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT s.HEALTH_QUERY_ID, q.SQL_TEXT, s.HEALTH_USE_YN FROM SYS_SYSTEM s"
-            " LEFT JOIN ADMIN_QUERY q ON q.QUERY_ID = s.HEALTH_QUERY_ID WHERE s.SYSTEM_ID = :s",
+            "SELECT s.HEALTH_QUERY_ID, q.SQL_TEXT, s.HEALTH_USE_YN FROM R_SYS_SYSTEM s"
+            " LEFT JOIN R_ADMIN_QUERY q ON q.QUERY_ID = s.HEALTH_QUERY_ID WHERE s.SYSTEM_ID = :s",
             s=system_id,
         )
         r = cur.fetchone()
@@ -32,7 +32,7 @@ def set_check_query(
 ) -> None:
     with conn.cursor() as cur:
         cur.execute(
-            "UPDATE SYS_SYSTEM SET HEALTH_QUERY_ID = :q, HEALTH_USE_YN = :u, UPDATED_BY = :who,"
+            "UPDATE R_SYS_SYSTEM SET HEALTH_QUERY_ID = :q, HEALTH_USE_YN = :u, UPDATED_BY = :who,"
             " UPDATED_AT = SYSTIMESTAMP WHERE SYSTEM_ID = :s",
             q=query_id,
             u=yn(use),
@@ -52,9 +52,9 @@ def targets(conn: oracledb.Connection, reg_id: int | None = None) -> list[Target
     """Registrations to check: IN_PROGRESS, of a System with a query in use."""
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT g.REG_ID, g.SYSTEM_ID, q.SQL_TEXT FROM REGISTRATION g"
-            " JOIN SYS_SYSTEM s ON s.SYSTEM_ID = g.SYSTEM_ID"
-            " JOIN ADMIN_QUERY q ON q.QUERY_ID = s.HEALTH_QUERY_ID"
+            "SELECT g.REG_ID, g.SYSTEM_ID, q.SQL_TEXT FROM R_REGISTRATION g"
+            " JOIN R_SYS_SYSTEM s ON s.SYSTEM_ID = g.SYSTEM_ID"
+            " JOIN R_ADMIN_QUERY q ON q.QUERY_ID = s.HEALTH_QUERY_ID"
             " WHERE g.STATUS = 'IN_PROGRESS' AND s.HEALTH_USE_YN = 'Y'"
             " AND (:r IS NULL OR g.REG_ID = :r) ORDER BY g.REG_ID",
             r=reg_id,
@@ -64,7 +64,7 @@ def targets(conn: oracledb.Connection, reg_id: int | None = None) -> list[Target
 
 def streak(conn: oracledb.Connection, reg_id: int) -> int:
     with conn.cursor() as cur:
-        cur.execute("SELECT FAIL_COUNT FROM HEALTH_LATEST WHERE REG_ID = :r", r=reg_id)
+        cur.execute("SELECT FAIL_COUNT FROM R_HEALTH_LATEST WHERE REG_ID = :r", r=reg_id)
         r = cur.fetchone()
     return r[0] if r else 0
 
@@ -84,7 +84,7 @@ def save(
         cur.setinputsizes(at=oracledb.DB_TYPE_TIMESTAMP)
         binds = {"r": reg_id, "st": status, "m": _fit(message), "at": at, "who": by}
         cur.execute(
-            "MERGE INTO HEALTH_LATEST h USING (SELECT :r AS REG_ID FROM DUAL) s"
+            "MERGE INTO R_HEALTH_LATEST h USING (SELECT :r AS REG_ID FROM DUAL) s"
             " ON (h.REG_ID = s.REG_ID)"
             " WHEN MATCHED THEN UPDATE SET STATUS = :st, MESSAGE = :m, CHECKED_AT = :at,"
             " FAIL_COUNT = :n, UPDATED_BY = :who, UPDATED_AT = SYSTIMESTAMP"
@@ -94,8 +94,8 @@ def save(
         )
         cur.setinputsizes(at=oracledb.DB_TYPE_TIMESTAMP)
         cur.execute(
-            "INSERT INTO HEALTH_HIST (REG_ID, STATUS, MESSAGE, CHECKED_AT, CREATED_BY, UPDATED_BY)"
-            " VALUES (:r, :st, :m, :at, :who, :who)",
+            "INSERT INTO R_HEALTH_HIST (REG_ID, STATUS, MESSAGE, CHECKED_AT, CREATED_BY,"
+            " UPDATED_BY) VALUES (:r, :st, :m, :at, :who, :who)",
             binds,
         )
     return at
@@ -111,7 +111,7 @@ class Latest:
 
 def latest_all(conn: oracledb.Connection) -> dict[int, Latest]:
     with conn.cursor() as cur:
-        cur.execute("SELECT REG_ID, STATUS, MESSAGE, FAIL_COUNT, CHECKED_AT FROM HEALTH_LATEST")
+        cur.execute("SELECT REG_ID, STATUS, MESSAGE, FAIL_COUNT, CHECKED_AT FROM R_HEALTH_LATEST")
         return {r[0]: Latest(*r[1:]) for r in cur.fetchall()}
 
 
@@ -121,7 +121,7 @@ def history(
     """(hist id, status, message, checked at), newest first, below `before_id`."""
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT HIST_ID, STATUS, MESSAGE, CHECKED_AT FROM HEALTH_HIST"
+            "SELECT HIST_ID, STATUS, MESSAGE, CHECKED_AT FROM R_HEALTH_HIST"
             " WHERE REG_ID = :r AND (:b IS NULL OR HIST_ID < :b)"
             " ORDER BY HIST_ID DESC FETCH FIRST :n ROWS ONLY",
             r=reg_id,
@@ -134,7 +134,7 @@ def history(
 def purge(conn: oracledb.Connection, before: datetime) -> int:
     with conn.cursor() as cur:
         cur.setinputsizes(b=oracledb.DB_TYPE_TIMESTAMP)
-        cur.execute("DELETE FROM HEALTH_HIST WHERE CHECKED_AT < :b", b=before)
+        cur.execute("DELETE FROM R_HEALTH_HIST WHERE CHECKED_AT < :b", b=before)
         return cur.rowcount
 
 
@@ -154,9 +154,9 @@ def in_progress(conn: oracledb.Connection, system_id: int) -> list[SystemReg]:
         cur.execute(
             "SELECT g.REG_ID, p.PROJECT_ID, p.PROJECT_NAME, r.REVISION_NAME,"
             " h.STATUS, h.MESSAGE, h.FAIL_COUNT, h.CHECKED_AT"
-            " FROM REGISTRATION g JOIN PROJECT p ON p.PROJECT_ID = g.PROJECT_ID"
-            " LEFT JOIN PROJECT_REVISION r ON r.REVISION_ID = g.REVISION_ID"
-            " LEFT JOIN HEALTH_LATEST h ON h.REG_ID = g.REG_ID"
+            " FROM R_REGISTRATION g JOIN R_PROJECT p ON p.PROJECT_ID = g.PROJECT_ID"
+            " LEFT JOIN R_PROJECT_REVISION r ON r.REVISION_ID = g.REVISION_ID"
+            " LEFT JOIN R_HEALTH_LATEST h ON h.REG_ID = g.REG_ID"
             " WHERE g.SYSTEM_ID = :s AND g.STATUS = 'IN_PROGRESS'"
             " ORDER BY p.PROJECT_CODE, r.SORT_ORDER NULLS FIRST, g.REG_ID",
             s=system_id,
@@ -174,7 +174,7 @@ def recent(conn: oracledb.Connection, system_id: int) -> HealthRecent:
             "SELECT NVL(SUM(CASE h.STATUS WHEN 'OK' THEN 1 END), 0),"
             " NVL(SUM(CASE h.STATUS WHEN 'WARN' THEN 1 END), 0),"
             " NVL(SUM(CASE h.STATUS WHEN 'FAIL' THEN 1 END), 0), MAX(h.CHECKED_AT)"
-            " FROM HEALTH_LATEST h JOIN REGISTRATION g ON g.REG_ID = h.REG_ID"
+            " FROM R_HEALTH_LATEST h JOIN R_REGISTRATION g ON g.REG_ID = h.REG_ID"
             " WHERE g.SYSTEM_ID = :s AND g.STATUS = 'IN_PROGRESS'",
             s=system_id,
         )

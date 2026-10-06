@@ -25,7 +25,7 @@ def test_common_section_pivots_each_input_into_a_quoted_column():
 
 def test_pr_system_keeps_the_revision_and_p_system_drops_it():
     assert "s.REVISION_NAME" in build(_spec())
-    assert "REVISION_NAME" not in build(_spec(scope="P")).split("JOIN V_REG_VALUE")[0]
+    assert "REVISION_NAME" not in build(_spec(scope="P")).split("JOIN R_V_REG_VALUE")[0]
 
 
 def test_item_section_adds_the_item_name():
@@ -47,7 +47,7 @@ def test_multiple_values_are_joined_in_value_order():
 def test_section_without_inputs_lists_only_the_registrations():
     sql = build(_spec(input_keys=[]))
     assert "PIVOT" not in sql
-    assert "FROM V_REG_SUMMARY s" in sql
+    assert "FROM R_V_REG_SUMMARY s" in sql
 
 
 def test_quotes_in_literals_are_doubled():

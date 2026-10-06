@@ -115,7 +115,7 @@ async function open(
 
 async function origins(pid: number) {
   return query<[number, string, string | null]>(
-    "SELECT SYSTEM_ID, ORIGIN, REVISION_ID FROM REGISTRATION WHERE PROJECT_ID = :p ORDER BY SYSTEM_ID",
+    "SELECT SYSTEM_ID, ORIGIN, REVISION_ID FROM R_REGISTRATION WHERE PROJECT_ID = :p ORDER BY SYSTEM_ID",
     { p: pid },
   );
 }
@@ -186,7 +186,7 @@ test("S8: a default added later reaches existing Projects only through [적용]"
   await expect(app.getByRole("checkbox", { name: pt.name })).toBeChecked();
   await expect
     .poll(() =>
-      query("SELECT 1 FROM PTYPE_DEFAULT_SYS WHERE PRODUCT_TYPE_CODE = :c", {
+      query("SELECT 1 FROM R_PTYPE_DEFAULT_SYS WHERE PRODUCT_TYPE_CODE = :c", {
         c: pt.code,
       }),
     )

@@ -11,7 +11,7 @@ from tests.db.helpers import make_settings
 
 def _insert(conn, code: str) -> None:
     with conn.cursor() as cur:
-        cur.execute("INSERT INTO CODE (CODE_GROUP, CODE, CODE_NAME) VALUES ('T', :c, :c)", c=code)
+        cur.execute("INSERT INTO R_CODE (CODE_GROUP, CODE, CODE_NAME) VALUES ('T', :c, :c)", c=code)
 
 
 @pytest.fixture
@@ -41,7 +41,7 @@ def client():
 
 def _codes(conn) -> list[str]:
     with conn.cursor() as cur:
-        cur.execute("SELECT CODE FROM CODE WHERE CODE_GROUP = 'T' ORDER BY CODE")
+        cur.execute("SELECT CODE FROM R_CODE WHERE CODE_GROUP = 'T' ORDER BY CODE")
         return [r[0] for r in cur.fetchall()]
 
 

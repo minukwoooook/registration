@@ -78,7 +78,7 @@ test("a LOCAL project cannot take a code in use, and a code change is recorded",
   const link = dialog.getByRole("link", { name: "그 Project 열기" });
   await expect(link).toBeVisible();
   const [[a칩]] = await query<[number]>(
-    "SELECT PROJECT_ID FROM PROJECT WHERE PROJECT_CODE = 'PRJ1'",
+    "SELECT PROJECT_ID FROM R_PROJECT WHERE PROJECT_CODE = 'PRJ1'",
   );
   await expect(link).toHaveAttribute("href", `/projects/${a칩}`);
 
@@ -88,7 +88,7 @@ test("a LOCAL project cannot take a code in use, and a code change is recorded",
   await expect(dialog).toBeHidden();
   await expect(app.getByText(newCode)).toBeVisible();
   const hist = await query<[string]>(
-    "SELECT NEW_CODE FROM PROJECT_CODE_HIST WHERE PROJECT_ID = :id",
+    "SELECT NEW_CODE FROM R_PROJECT_CODE_HIST WHERE PROJECT_ID = :id",
     { id },
   );
   expect(hist.map((r) => r[0])).toEqual([newCode]);

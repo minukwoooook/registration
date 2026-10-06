@@ -66,7 +66,7 @@ def _cell(form, key, item=None):
 def _verified_at(conn, reg_id, key):
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT v.VERIFIED_AT FROM REG_VALUE v JOIN SYS_INPUT i ON i.INPUT_ID = v.INPUT_ID"
+            "SELECT v.VERIFIED_AT FROM R_REG_VALUE v JOIN R_SYS_INPUT i ON i.INPUT_ID = v.INPUT_ID"
             " WHERE v.REG_ID = :r AND i.INPUT_KEY = :k",
             r=reg_id,
             k=key,

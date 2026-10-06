@@ -23,13 +23,13 @@ def _out(row) -> SubcatTypeOut:
 def list_all(conn: oracledb.Connection, *, in_use_only: bool = False) -> list[SubcatTypeOut]:
     where = " WHERE USE_YN = 'Y'" if in_use_only else ""
     with conn.cursor() as cur:
-        cur.execute(f"SELECT {_COLS} FROM SUBCAT_TYPE{where} ORDER BY SUBCAT_TYPE_ID")
+        cur.execute(f"SELECT {_COLS} FROM R_SUBCAT_TYPE{where} ORDER BY SUBCAT_TYPE_ID")
         return [_out(r) for r in cur.fetchall()]
 
 
 def get(conn: oracledb.Connection, type_id: int) -> SubcatTypeOut | None:
     with conn.cursor() as cur:
-        cur.execute(f"SELECT {_COLS} FROM SUBCAT_TYPE WHERE SUBCAT_TYPE_ID = :id", id=type_id)
+        cur.execute(f"SELECT {_COLS} FROM R_SUBCAT_TYPE WHERE SUBCAT_TYPE_ID = :id", id=type_id)
         row = cur.fetchone()
     return _out(row) if row else None
 
@@ -38,7 +38,7 @@ def name_taken(conn: oracledb.Connection, name: str, *, except_id: int | None = 
     """Type names are unique ignoring case (UK_SUBCAT_TYPE_NAME on UPPER(TYPE_NAME))."""
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT COUNT(*) FROM SUBCAT_TYPE WHERE UPPER(TYPE_NAME) = UPPER(:n)"
+            "SELECT COUNT(*) FROM R_SUBCAT_TYPE WHERE UPPER(TYPE_NAME) = UPPER(:n)"
             " AND SUBCAT_TYPE_ID <> NVL(:id, -1)",
             n=name,
             id=except_id,
@@ -59,7 +59,7 @@ def insert(
     with conn.cursor() as cur:
         new_id = cur.var(int)
         cur.execute(
-            "INSERT INTO SUBCAT_TYPE (TYPE_CODE, TYPE_NAME, LIST_QUERY_ID, NEED_REVISION_YN,"
+            "INSERT INTO R_SUBCAT_TYPE (TYPE_CODE, TYPE_NAME, LIST_QUERY_ID, NEED_REVISION_YN,"
             " USE_YN, CREATED_BY, UPDATED_BY) VALUES (:code, :name, :q, :rev, :use, :u, :u)"
             " RETURNING SUBCAT_TYPE_ID INTO :new_id",
             code=type_code,
@@ -76,7 +76,7 @@ def insert(
 def update(conn: oracledb.Connection, t: SubcatTypeOut, user_id: str) -> None:
     with conn.cursor() as cur:
         cur.execute(
-            "UPDATE SUBCAT_TYPE SET TYPE_NAME = :name, LIST_QUERY_ID = :q,"
+            "UPDATE R_SUBCAT_TYPE SET TYPE_NAME = :name, LIST_QUERY_ID = :q,"
             " NEED_REVISION_YN = :rev, USE_YN = :use, UPDATED_BY = :u, UPDATED_AT = SYSTIMESTAMP"
             " WHERE SUBCAT_TYPE_ID = :id",
             name=t.type_name,
@@ -90,5 +90,5 @@ def update(conn: oracledb.Connection, t: SubcatTypeOut, user_id: str) -> None:
 
 def delete(conn: oracledb.Connection, type_id: int) -> bool:
     with conn.cursor() as cur:
-        cur.execute("DELETE FROM SUBCAT_TYPE WHERE SUBCAT_TYPE_ID = :id", id=type_id)
+        cur.execute("DELETE FROM R_SUBCAT_TYPE WHERE SUBCAT_TYPE_ID = :id", id=type_id)
         return cur.rowcount > 0

@@ -30,7 +30,9 @@ def build(spec: PivotSpec) -> str:
         where += "\n           AND s.STATUS = 'IN_PROGRESS'"
     if not spec.input_keys:
         cols = ", ".join(f"s.{k}" for k in keys)
-        return f"SELECT {cols}\n  FROM V_REG_SUMMARY s\n WHERE {where}\n ORDER BY {', '.join(keys)}"
+        return (
+            f"SELECT {cols}\n  FROM R_V_REG_SUMMARY s\n WHERE {where}\n ORDER BY {', '.join(keys)}"
+        )
     row_keys = [f"s.{k}" for k in keys] + (["v.ITEM_NAME"] if spec.item_section else [])
     order = keys + (["ITEM_NAME"] if spec.item_section else [])
     group = ", ".join([*row_keys, "v.INPUT_KEY"])
@@ -40,8 +42,8 @@ def build(spec: PivotSpec) -> str:
         f"  FROM (SELECT {group},\n"
         f"               LISTAGG(v.VALUE_TEXT, ', ' ON OVERFLOW TRUNCATE)\n"
         f"                 WITHIN GROUP (ORDER BY v.VALUE_SEQ) AS VALUE_TEXT\n"
-        f"          FROM V_REG_SUMMARY s\n"
-        f"          LEFT JOIN V_REG_VALUE v\n"
+        f"          FROM R_V_REG_SUMMARY s\n"
+        f"          LEFT JOIN R_V_REG_VALUE v\n"
         f"            ON v.SYSTEM_CODE = s.SYSTEM_CODE\n"
         f"           AND v.PROJECT_CODE = s.PROJECT_CODE\n"
         f"           AND NVL(v.REVISION_NAME, '-') = NVL(s.REVISION_NAME, '-')\n"

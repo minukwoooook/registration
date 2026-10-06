@@ -18,7 +18,7 @@ def _rows(conn: oracledb.Connection, where: str = "", **binds) -> list[RuleRow]:
     with conn.cursor() as cur:
         cur.execute(
             "SELECT r.RULE_ID, r.SYSTEM_ID, r.PRODUCT_TYPE_CODE, r.MS_CODE, d.DAYS_BEFORE"
-            " FROM ALARM_RULE r LEFT JOIN ALARM_RULE_DAY d ON d.RULE_ID = r.RULE_ID"
+            " FROM R_ALARM_RULE r LEFT JOIN R_ALARM_RULE_DAY d ON d.RULE_ID = r.RULE_ID"
             f" {where} ORDER BY r.PRODUCT_TYPE_CODE, r.MS_CODE, r.RULE_ID, d.DAYS_BEFORE DESC",
             binds,
         )
@@ -47,8 +47,8 @@ def insert(conn: oracledb.Connection, system_id: int, product_type: str, ms: str
     with conn.cursor() as cur:
         new_id = cur.var(int)
         cur.execute(
-            "INSERT INTO ALARM_RULE (SYSTEM_ID, PRODUCT_TYPE_CODE, MS_CODE, CREATED_BY, UPDATED_BY)"
-            " VALUES (:s, :p, :m, :u, :u) RETURNING RULE_ID INTO :new_id",
+            "INSERT INTO R_ALARM_RULE (SYSTEM_ID, PRODUCT_TYPE_CODE, MS_CODE, CREATED_BY,"
+            " UPDATED_BY) VALUES (:s, :p, :m, :u, :u) RETURNING RULE_ID INTO :new_id",
             s=system_id,
             p=product_type,
             m=ms,
@@ -61,7 +61,7 @@ def insert(conn: oracledb.Connection, system_id: int, product_type: str, ms: str
 def update(conn: oracledb.Connection, rule_id: int, product_type: str, ms: str, by: str) -> None:
     with conn.cursor() as cur:
         cur.execute(
-            "UPDATE ALARM_RULE SET PRODUCT_TYPE_CODE = :p, MS_CODE = :m, UPDATED_BY = :u,"
+            "UPDATE R_ALARM_RULE SET PRODUCT_TYPE_CODE = :p, MS_CODE = :m, UPDATED_BY = :u,"
             " UPDATED_AT = SYSTIMESTAMP WHERE RULE_ID = :r",
             p=product_type,
             m=ms,
@@ -72,9 +72,9 @@ def update(conn: oracledb.Connection, rule_id: int, product_type: str, ms: str, 
 
 def set_days(conn: oracledb.Connection, rule_id: int, days: list[int], by: str) -> None:
     with conn.cursor() as cur:
-        cur.execute("DELETE FROM ALARM_RULE_DAY WHERE RULE_ID = :r", r=rule_id)
+        cur.execute("DELETE FROM R_ALARM_RULE_DAY WHERE RULE_ID = :r", r=rule_id)
         cur.executemany(
-            "INSERT INTO ALARM_RULE_DAY (RULE_ID, DAYS_BEFORE, CREATED_BY, UPDATED_BY)"
+            "INSERT INTO R_ALARM_RULE_DAY (RULE_ID, DAYS_BEFORE, CREATED_BY, UPDATED_BY)"
             " VALUES (:r, :n, :u, :u)",
             [{"r": rule_id, "n": n, "u": by} for n in days],
         )
@@ -82,7 +82,7 @@ def set_days(conn: oracledb.Connection, rule_id: int, days: list[int], by: str) 
 
 def delete(conn: oracledb.Connection, rule_id: int) -> None:
     with conn.cursor() as cur:
-        for table in ("NOTI_LOG", "ALARM_RULE_DAY", "ALARM_RULE"):
+        for table in ("R_NOTI_LOG", "R_ALARM_RULE_DAY", "R_ALARM_RULE"):
             cur.execute(f"DELETE FROM {table} WHERE RULE_ID = :r", r=rule_id)
 
 
@@ -94,7 +94,8 @@ def sent_steps(conn: oracledb.Connection, rule_id: int) -> dict[tuple[int, int |
     out: dict[tuple[int, int | None], set[int]] = {}
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT DISTINCT PROJECT_ID, REVISION_ID, DAYS_BEFORE FROM NOTI_LOG WHERE RULE_ID = :r",
+            "SELECT DISTINCT PROJECT_ID, REVISION_ID, DAYS_BEFORE FROM R_NOTI_LOG"
+            " WHERE RULE_ID = :r",
             r=rule_id,
         )
         for p, rev, n in cur.fetchall():
@@ -107,7 +108,7 @@ def logged_users(
 ) -> set[str]:
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT USER_ID FROM NOTI_LOG WHERE RULE_ID = :r AND PROJECT_ID = :p"
+            "SELECT USER_ID FROM R_NOTI_LOG WHERE RULE_ID = :r AND PROJECT_ID = :p"
             " AND DECODE(REVISION_ID, :rev, 1, 0) = 1 AND DAYS_BEFORE = :n",
             r=rule_id,
             p=project_id,
@@ -127,7 +128,7 @@ def log(
 ) -> None:
     with conn.cursor() as cur:
         cur.execute(
-            "INSERT INTO NOTI_LOG (RULE_ID, PROJECT_ID, REVISION_ID, DAYS_BEFORE, USER_ID,"
+            "INSERT INTO R_NOTI_LOG (RULE_ID, PROJECT_ID, REVISION_ID, DAYS_BEFORE, USER_ID,"
             " CREATED_BY, UPDATED_BY) VALUES (:r, :p, :rev, :n, :u, 'SYSTEM', 'SYSTEM')",
             r=rule_id,
             p=project_id,

@@ -22,7 +22,7 @@ def add_running(conn, minutes_ago: int = 0) -> int:
     with conn.cursor() as cur:
         new_id = cur.var(int)
         cur.execute(
-            "INSERT INTO JOB_RUN (JOB_TYPE, STATUS, TOTAL_CNT, DONE_CNT, STARTED_AT)"
+            "INSERT INTO R_JOB_RUN (JOB_TYPE, STATUS, TOTAL_CNT, DONE_CNT, STARTED_AT)"
             " VALUES ('HEALTH_ALL', 'RUNNING', 10, 3,"
             " SYSTIMESTAMP - NUMTODSINTERVAL(:m, 'MINUTE')) RETURNING JOB_ID INTO :id",
             m=minutes_ago,

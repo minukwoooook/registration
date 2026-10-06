@@ -31,7 +31,7 @@ def _real_clock():
 
 def _status(admin_conn, reg_id: int) -> str:
     with admin_conn.cursor() as cur:
-        cur.execute("SELECT STATUS FROM REGISTRATION WHERE REG_ID = :r", r=reg_id)
+        cur.execute("SELECT STATUS FROM R_REGISTRATION WHERE REG_ID = :r", r=reg_id)
         return cur.fetchone()[0]
 
 
@@ -54,7 +54,7 @@ def test_moving_today_past_the_support_end_makes_registrations_done(api, admin_c
     assert events(admin_conn, r0["id"])[-1] == ("STATUS", "IN_PROGRESS", "DONE", "DATE")
     with admin_conn.cursor() as cur:
         cur.execute(
-            "SELECT CHANGED_BY FROM REG_EVENT_HIST WHERE REG_ID = :r AND REASON = 'DATE'",
+            "SELECT CHANGED_BY FROM R_REG_EVENT_HIST WHERE REG_ID = :r AND REASON = 'DATE'",
             r=r0["id"],
         )
         assert cur.fetchall() == [("SYSTEM",)]

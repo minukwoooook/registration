@@ -45,11 +45,33 @@ def check_sql(sql: str) -> list[str]:
     return violations
 
 
+PREFIX = "R_"
+
+# Names of the objects a migration creates: tables, views, indexes, named constraints.
+_DEFINED_NAME = re.compile(
+    r"\bCREATE\s+(?:OR\s+REPLACE\s+)?(?:UNIQUE\s+)?(?:TABLE|VIEW|INDEX)\s+(\w+)"
+    r"|\bCONSTRAINT\s+(\w+)",
+    re.IGNORECASE,
+)
+
+
+def check_prefix(sql: str) -> list[str]:
+    """Objects created in the shared company schema start with R_ (ADR-0021)."""
+    code = _STRING.sub("''", strip_comments(sql))
+    return [
+        f"object name without {PREFIX} prefix: {name}"
+        for m in _DEFINED_NAME.finditer(code)
+        if not (name := m.group(1) or m.group(2)).upper().startswith(PREFIX)
+    ]
+
+
 def main(dirs: list[str]) -> int:
     failed = False
     for d in dirs:
+        prefixed = Path(d).name == "migrations"
         for path in sorted(Path(d).rglob("*.sql")):
-            for v in check_sql(path.read_text(encoding="utf-8")):
+            sql = path.read_text(encoding="utf-8")
+            for v in check_sql(sql) + (check_prefix(sql) if prefixed else []):
                 print(f"{path}: {v}")
                 failed = True
     if not failed:

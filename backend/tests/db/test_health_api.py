@@ -199,14 +199,14 @@ def run(api, reg_id: int):
 def latest(conn, reg_id: int):
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT STATUS, MESSAGE, FAIL_COUNT FROM HEALTH_LATEST WHERE REG_ID = :r", r=reg_id
+            "SELECT STATUS, MESSAGE, FAIL_COUNT FROM R_HEALTH_LATEST WHERE REG_ID = :r", r=reg_id
         )
         return cur.fetchone()
 
 
 def hist_count(conn, reg_id: int) -> int:
     with conn.cursor() as cur:
-        cur.execute("SELECT COUNT(*) FROM HEALTH_HIST WHERE REG_ID = :r", r=reg_id)
+        cur.execute("SELECT COUNT(*) FROM R_HEALTH_HIST WHERE REG_ID = :r", r=reg_id)
         return cur.fetchone()[0]
 
 
@@ -363,13 +363,13 @@ def test_history_is_newest_first_with_a_cursor(api, admin_conn):
 def add_old_hist(conn, reg_id: int, days_ago: int) -> None:
     with conn.cursor() as cur:
         cur.execute(
-            "INSERT INTO HEALTH_HIST (REG_ID, STATUS, MESSAGE, CHECKED_AT)"
+            "INSERT INTO R_HEALTH_HIST (REG_ID, STATUS, MESSAGE, CHECKED_AT)"
             " VALUES (:r, 'OK', 'old', CAST(SYSTIMESTAMP AS TIMESTAMP) - :d)",
             r=reg_id,
             d=days_ago,
         )
         cur.execute(
-            "INSERT INTO JOB_RUN (JOB_TYPE, STATUS, STARTED_AT, FINISHED_AT)"
+            "INSERT INTO R_JOB_RUN (JOB_TYPE, STATUS, STARTED_AT, FINISHED_AT)"
             " VALUES ('HEALTH_ALL', 'DONE', CAST(SYSTIMESTAMP AS TIMESTAMP) - :d,"
             " CAST(SYSTIMESTAMP AS TIMESTAMP) - :d)",
             d=days_ago,
@@ -390,7 +390,8 @@ def test_purge_history_drops_results_and_jobs_older_than_90_days(api, admin_conn
     r = api.post("/internal/jobs/purge-history", headers=TOKEN)
     assert r.status_code == 200, r.json()
     assert r.json() == {"healthHist": 1, "jobRuns": 1}
-    assert (table_count(admin_conn, "HEALTH_HIST"), table_count(admin_conn, "JOB_RUN")) == (1, 1)
+    counts = (table_count(admin_conn, "R_HEALTH_HIST"), table_count(admin_conn, "R_JOB_RUN"))
+    assert counts == (1, 1)
     clock.set_fixed(clock.today() + timedelta(days=2))  # "today" from the clock module only
     try:
         assert api.post("/internal/jobs/purge-history", headers=TOKEN).json() == {

@@ -364,7 +364,7 @@ def test_new_form_previews_defaults_before_anything_is_saved(api, project):
     ]
     assert [m["inputKey"] for m in form["missing"]] == ["a"]
     with api.app.state.pool.acquire() as conn, conn.cursor() as cur:
-        cur.execute("SELECT COUNT(*) FROM REGISTRATION")
+        cur.execute("SELECT COUNT(*) FROM R_REGISTRATION")
         assert cur.fetchone()[0] == 0
 
 
@@ -399,7 +399,7 @@ def test_saving_the_missing_values_makes_it_in_progress_and_is_recorded(
     )
     with admin_conn.cursor() as cur:
         cur.execute(
-            "SELECT OLD_VALUE, NEW_VALUE, VALUE_SOURCE, CHANGED_BY FROM REG_VALUE_HIST"
+            "SELECT OLD_VALUE, NEW_VALUE, VALUE_SOURCE, CHANGED_BY FROM R_REG_VALUE_HIST"
             " WHERE REG_ID = :r ORDER BY HIST_ID",
             r=r["id"],
         )

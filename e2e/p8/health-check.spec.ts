@@ -95,7 +95,7 @@ async function open(
 
 async function latest(regId: number) {
   const rows = await query<[string, string, number]>(
-    "SELECT STATUS, MESSAGE, FAIL_COUNT FROM HEALTH_LATEST WHERE REG_ID = :r",
+    "SELECT STATUS, MESSAGE, FAIL_COUNT FROM R_HEALTH_LATEST WHERE REG_ID = :r",
     { r: regId },
   );
   return rows[0] ?? null;

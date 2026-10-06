@@ -1,5 +1,5 @@
 -- Block / Label source lists per [Project, Revision] (docs/erd.md). The real tables are unknown;
--- ADMIN Queries on SUBCAT_TYPE read these locally.
+-- ADMIN Queries on R_SUBCAT_TYPE read these locally.
 
 CREATE TABLE DEV_BLOCK (
   PROJECT_CODE  VARCHAR2(50)  NOT NULL,

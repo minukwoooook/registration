@@ -16,7 +16,8 @@ def teams(conn: oracledb.Connection) -> list[LookupCode]:
     """Teams from the HR view (one row per team)."""
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT TEAM_CODE, MAX(TEAM_NAME) FROM V_HR_USER GROUP BY TEAM_CODE ORDER BY TEAM_CODE"
+            "SELECT TEAM_CODE, MAX(TEAM_NAME) FROM R_V_HR_USER"
+            " GROUP BY TEAM_CODE ORDER BY TEAM_CODE"
         )
         return [LookupCode(code=r[0], name=r[1]) for r in cur.fetchall()]
 
@@ -30,7 +31,7 @@ def input_type_attr_defs(conn: oracledb.Connection) -> list[InputTypeAttrDefOut]
     with conn.cursor() as cur:
         cur.execute(
             "SELECT INPUT_TYPE, ATTR_KEY, LABEL, VALUE_KIND, REQUIRED_YN, MULTI_YN, SORT_ORDER"
-            " FROM INPUT_TYPE_ATTR_DEF ORDER BY INPUT_TYPE, SORT_ORDER, ATTR_KEY"
+            " FROM R_INPUT_TYPE_ATTR_DEF ORDER BY INPUT_TYPE, SORT_ORDER, ATTR_KEY"
         )
         return [
             InputTypeAttrDefOut(

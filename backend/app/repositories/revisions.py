@@ -21,7 +21,7 @@ def _row(r) -> RevisionRow:
 def list_for(conn: oracledb.Connection, project_id: int) -> list[RevisionRow]:
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT REVISION_ID, PROJECT_ID, REVISION_NAME, MTO_DATE FROM PROJECT_REVISION"
+            "SELECT REVISION_ID, PROJECT_ID, REVISION_NAME, MTO_DATE FROM R_PROJECT_REVISION"
             " WHERE PROJECT_ID = :p ORDER BY SORT_ORDER, REVISION_ID",
             p=project_id,
         )
@@ -32,7 +32,7 @@ def list_all(conn: oracledb.Connection) -> list[RevisionRow]:
     """Every Revision, in each Project's order."""
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT REVISION_ID, PROJECT_ID, REVISION_NAME, MTO_DATE FROM PROJECT_REVISION"
+            "SELECT REVISION_ID, PROJECT_ID, REVISION_NAME, MTO_DATE FROM R_PROJECT_REVISION"
             " ORDER BY PROJECT_ID, SORT_ORDER, REVISION_ID"
         )
         return [_row(r) for r in cur.fetchall()]
@@ -41,7 +41,7 @@ def list_all(conn: oracledb.Connection) -> list[RevisionRow]:
 def get(conn: oracledb.Connection, revision_id: int) -> RevisionRow | None:
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT REVISION_ID, PROJECT_ID, REVISION_NAME, MTO_DATE FROM PROJECT_REVISION"
+            "SELECT REVISION_ID, PROJECT_ID, REVISION_NAME, MTO_DATE FROM R_PROJECT_REVISION"
             " WHERE REVISION_ID = :r",
             r=revision_id,
         )
@@ -54,13 +54,13 @@ def insert(
 ) -> int:
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT NVL(MAX(SORT_ORDER), 0) + 1 FROM PROJECT_REVISION WHERE PROJECT_ID = :p",
+            "SELECT NVL(MAX(SORT_ORDER), 0) + 1 FROM R_PROJECT_REVISION WHERE PROJECT_ID = :p",
             p=project_id,
         )
         (order,) = cur.fetchone()
         new_id = cur.var(int)
         cur.execute(
-            "INSERT INTO PROJECT_REVISION (PROJECT_ID, REVISION_NAME, MTO_DATE, SORT_ORDER,"
+            "INSERT INTO R_PROJECT_REVISION (PROJECT_ID, REVISION_NAME, MTO_DATE, SORT_ORDER,"
             " CREATED_BY, UPDATED_BY) VALUES (:p, :n, :m, :o, :u, :u)"
             " RETURNING REVISION_ID INTO :new_id",
             p=project_id,
@@ -76,7 +76,7 @@ def insert(
 def update(conn: oracledb.Connection, r: RevisionRow, user_id: str) -> None:
     with conn.cursor() as cur:
         cur.execute(
-            "UPDATE PROJECT_REVISION SET REVISION_NAME = :n, MTO_DATE = :m, UPDATED_BY = :u,"
+            "UPDATE R_PROJECT_REVISION SET REVISION_NAME = :n, MTO_DATE = :m, UPDATED_BY = :u,"
             " UPDATED_AT = SYSTIMESTAMP WHERE REVISION_ID = :r",
             n=r.name,
             m=r.mto,
@@ -88,7 +88,7 @@ def update(conn: oracledb.Connection, r: RevisionRow, user_id: str) -> None:
 def record_rename(conn: oracledb.Connection, revision_id: int, old: str, new: str, user: str):
     with conn.cursor() as cur:
         cur.execute(
-            "INSERT INTO REVISION_NAME_HIST (REVISION_ID, OLD_NAME, NEW_NAME, CHANGED_BY,"
+            "INSERT INTO R_REVISION_NAME_HIST (REVISION_ID, OLD_NAME, NEW_NAME, CHANGED_BY,"
             " CREATED_BY, UPDATED_BY) VALUES (:r, :o, :n, :u, :u, :u)",
             r=revision_id,
             o=old,
@@ -99,6 +99,6 @@ def record_rename(conn: oracledb.Connection, revision_id: int, old: str, new: st
 
 def delete(conn: oracledb.Connection, revision_id: int) -> None:
     with conn.cursor() as cur:
-        cur.execute("DELETE FROM REVISION_NAME_HIST WHERE REVISION_ID = :r", r=revision_id)
-        cur.execute("DELETE FROM NOTI_LOG WHERE REVISION_ID = :r", r=revision_id)
-        cur.execute("DELETE FROM PROJECT_REVISION WHERE REVISION_ID = :r", r=revision_id)
+        cur.execute("DELETE FROM R_REVISION_NAME_HIST WHERE REVISION_ID = :r", r=revision_id)
+        cur.execute("DELETE FROM R_NOTI_LOG WHERE REVISION_ID = :r", r=revision_id)
+        cur.execute("DELETE FROM R_PROJECT_REVISION WHERE REVISION_ID = :r", r=revision_id)

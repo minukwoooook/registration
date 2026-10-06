@@ -22,11 +22,11 @@ class CurrentUser(CamelModel):
 
 _SQL = """
 SELECT u.USER_ID, u.USER_NAME, u.TEAM_CODE, u.TEAM_NAME,
-       CASE WHEN EXISTS (SELECT 1 FROM CODE c
+       CASE WHEN EXISTS (SELECT 1 FROM R_CODE c
                           WHERE c.CODE_GROUP = 'ADMIN_TEAM' AND c.CODE = u.TEAM_CODE
                             AND c.USE_YN = 'Y')
             THEN 1 ELSE 0 END
-  FROM V_HR_USER u
+  FROM R_V_HR_USER u
  WHERE u.USER_ID = :user_id
 """
 

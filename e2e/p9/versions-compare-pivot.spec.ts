@@ -161,8 +161,8 @@ test("publish v2 → bulk apply preview → apply: defaults filled, dropped valu
   await expect(app.getByText("적용할 옛 버전의 등록이 없습니다")).toBeVisible();
 
   const versions = await query<[number, number]>(
-    "SELECT r.REG_ID, v.VERSION_NO FROM REGISTRATION r" +
-      " JOIN SYS_VERSION v ON v.SYS_VERSION_ID = r.SYS_VERSION_ID" +
+    "SELECT r.REG_ID, v.VERSION_NO FROM R_REGISTRATION r" +
+      " JOIN R_SYS_VERSION v ON v.SYS_VERSION_ID = r.SYS_VERSION_ID" +
       " WHERE r.REG_ID IN (:a, :b) ORDER BY r.REG_ID",
     { a: r0.id, b: r1.id },
   );
@@ -171,7 +171,7 @@ test("publish v2 → bulk apply preview → apply: defaults filled, dropped valu
     [r1.id, 2],
   ]);
   const kept = await query<[string, string, string, string]>(
-    "SELECT INPUT_KEY, VALUE_TEXT, VALUE_SOURCE, IN_VERSION_YN FROM V_REG_VALUE" +
+    "SELECT INPUT_KEY, VALUE_TEXT, VALUE_SOURCE, IN_VERSION_YN FROM R_V_REG_VALUE" +
       " WHERE SYSTEM_CODE = :s AND REVISION_NAME = 'EVT0' ORDER BY INPUT_KEY",
     { s: s.code },
   );
@@ -289,11 +289,11 @@ test("moving today past the support end and running recompute-status makes it DO
     expect(res.ok()).toBeTruthy();
     expect((await res.json()).changed).toBeGreaterThanOrEqual(1);
     expect(
-      await query("SELECT STATUS FROM REGISTRATION WHERE REG_ID = :r", { r: reg.id }),
+      await query("SELECT STATUS FROM R_REGISTRATION WHERE REG_ID = :r", { r: reg.id }),
     ).toEqual([["DONE"]]);
     expect(
       await query(
-        "SELECT FROM_VALUE, TO_VALUE, CHANGED_BY FROM REG_EVENT_HIST" +
+        "SELECT FROM_VALUE, TO_VALUE, CHANGED_BY FROM R_REG_EVENT_HIST" +
           " WHERE REG_ID = :r AND REASON = 'DATE'",
         { r: reg.id },
       ),

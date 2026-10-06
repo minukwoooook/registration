@@ -173,7 +173,7 @@ def test_a_change_cascades_down_the_chain_with_history(api, admin_conn, chain):
     assert values(api, b)[("b_path", None)] == (["/z2"], "LINK")
     with admin_conn.cursor() as cur:
         cur.execute(
-            "SELECT OLD_VALUE, NEW_VALUE, VALUE_SOURCE, CHANGED_BY FROM REG_VALUE_HIST"
+            "SELECT OLD_VALUE, NEW_VALUE, VALUE_SOURCE, CHANGED_BY FROM R_REG_VALUE_HIST"
             " WHERE REG_ID = :r ORDER BY HIST_ID",
             r=b,
         )

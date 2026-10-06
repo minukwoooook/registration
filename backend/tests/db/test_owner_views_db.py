@@ -27,7 +27,7 @@ def _rows(conn, sql: str, **binds) -> list[dict]:
 def _summary(conn, system_code: str) -> list[dict]:
     return _rows(
         conn,
-        "SELECT * FROM V_REG_SUMMARY WHERE SYSTEM_CODE = :s ORDER BY PROJECT_CODE, REVISION_NAME",
+        "SELECT * FROM R_V_REG_SUMMARY WHERE SYSTEM_CODE = :s ORDER BY PROJECT_CODE, REVISION_NAME",
         s=system_code,
     )
 
@@ -35,7 +35,7 @@ def _summary(conn, system_code: str) -> list[dict]:
 def _values(conn, system_code: str) -> list[dict]:
     return _rows(
         conn,
-        "SELECT * FROM V_REG_VALUE WHERE SYSTEM_CODE = :s"
+        "SELECT * FROM R_V_REG_VALUE WHERE SYSTEM_CODE = :s"
         " ORDER BY PROJECT_CODE, INPUT_KEY, ITEM_NAME, VALUE_SEQ",
         s=system_code,
     )
@@ -58,7 +58,9 @@ def _new_version(api, system_id, *sections) -> int:
 def _point(conn, reg_id: int, version_id: int) -> None:
     with conn.cursor() as cur:
         cur.execute(
-            "UPDATE REGISTRATION SET SYS_VERSION_ID = :v WHERE REG_ID = :r", v=version_id, r=reg_id
+            "UPDATE R_REGISTRATION SET SYS_VERSION_ID = :v WHERE REG_ID = :r",
+            v=version_id,
+            r=reg_id,
         )
     conn.commit()
 
@@ -111,7 +113,7 @@ def test_summary_shows_the_latest_health_result(api, admin_conn, project):
     r = register(api, pr["id"], project["id"], project["evt0"])
     with admin_conn.cursor() as cur:
         cur.execute(
-            "INSERT INTO HEALTH_LATEST (REG_ID, STATUS, MESSAGE, CHECKED_AT)"
+            "INSERT INTO R_HEALTH_LATEST (REG_ID, STATUS, MESSAGE, CHECKED_AT)"
             " VALUES (:r, 'WARN', 'm', SYSTIMESTAMP)",
             r=r["id"],
         )

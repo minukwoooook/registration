@@ -137,7 +137,7 @@ def events(conn, reg_id: int) -> list[tuple]:
     """(type, from, to, reason) of a Registration, oldest first."""
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT EVENT_TYPE, FROM_VALUE, TO_VALUE, REASON FROM REG_EVENT_HIST"
+            "SELECT EVENT_TYPE, FROM_VALUE, TO_VALUE, REASON FROM R_REG_EVENT_HIST"
             " WHERE REG_ID = :r ORDER BY HIST_ID",
             r=reg_id,
         )
@@ -162,7 +162,7 @@ def add_user(conn, user_id: str, team_code: str, *, admin_team: bool = False) ->
         )
         if admin_team:
             cur.execute(
-                "MERGE INTO CODE c USING (SELECT :1 AS CODE FROM DUAL) s"
+                "MERGE INTO R_CODE c USING (SELECT :1 AS CODE FROM DUAL) s"
                 " ON (c.CODE_GROUP = 'ADMIN_TEAM' AND c.CODE = s.CODE)"
                 " WHEN NOT MATCHED THEN INSERT (CODE_GROUP, CODE, CODE_NAME)"
                 " VALUES ('ADMIN_TEAM', s.CODE, s.CODE)",

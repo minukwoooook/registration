@@ -31,6 +31,7 @@ The docs are written in Korean. Domain terms stay in English (Project, Revision,
 - **DB**: production is Oracle **19c**; locally it is `gvenzl/oracle-xe:21` (PDB `XEPDB1`). Rules:
   - Use no features newer than 19c: no JSON data type, SQL macros, or blockchain tables.
   - Keep identifiers at **30 characters or fewer**.
+  - Every object we create (table, view, constraint, index) is named with an **`R_` prefix**, because the company schema is shared (ADR-0021). Docs use the unprefixed logical names. Existing company tables (`PRODUCT_TYPE`, the mail table) and local-only `DEV_*` objects have no prefix.
   - Store code values in the `CODE` table, not in CHECK constraints. Store structured values as EAV rows, not JSON (ADR-0006).
   - External data (ERP Project/Milestone, HR, Product Type, mail table) is read only through read-only `V_` views, and the app never writes to it (ADR-0003). Locally, `db/dev` stubs these views.
 - **Migrations**: numbered SQL files `db/migrations/V00N__<stage>.sql`, applied by a script and recorded in `SCHEMA_VERSION`. Each implementation stage adds at least one.

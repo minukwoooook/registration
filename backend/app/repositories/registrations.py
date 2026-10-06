@@ -56,14 +56,14 @@ def _reg(r) -> RegRow:
 
 def get(conn: oracledb.Connection, reg_id: int) -> RegRow | None:
     with conn.cursor() as cur:
-        cur.execute(f"SELECT {_COLS} FROM REGISTRATION WHERE REG_ID = :r", r=reg_id)
+        cur.execute(f"SELECT {_COLS} FROM R_REGISTRATION WHERE REG_ID = :r", r=reg_id)
         row = cur.fetchone()
     return _reg(row) if row else None
 
 
 def ids_where(conn: oracledb.Connection, where: str, **binds) -> list[int]:
     with conn.cursor() as cur:
-        cur.execute(f"SELECT REG_ID FROM REGISTRATION WHERE {where} ORDER BY REG_ID", binds)
+        cur.execute(f"SELECT REG_ID FROM R_REGISTRATION WHERE {where} ORDER BY REG_ID", binds)
         return [r[0] for r in cur.fetchall()]
 
 
@@ -91,8 +91,9 @@ def insert(
     with conn.cursor() as cur:
         new_id = cur.var(int)
         cur.execute(
-            "INSERT INTO REGISTRATION (SYSTEM_ID, SYS_VERSION_ID, PROJECT_ID, REVISION_ID, ORIGIN,"
-            " STATUS, CREATED_BY, UPDATED_BY) VALUES (:s, :v, :p, :r, :o, 'INCOMPLETE', :u, :u)"
+            "INSERT INTO R_REGISTRATION (SYSTEM_ID, SYS_VERSION_ID, PROJECT_ID, REVISION_ID,"
+            " ORIGIN, STATUS, CREATED_BY, UPDATED_BY)"
+            " VALUES (:s, :v, :p, :r, :o, 'INCOMPLETE', :u, :u)"
             " RETURNING REG_ID INTO :new_id",
             s=system_id,
             v=version_id,
@@ -110,7 +111,7 @@ def update_status(
 ) -> None:
     with conn.cursor() as cur:
         cur.execute(
-            "UPDATE REGISTRATION SET STATUS = :st, MISSING_CNT = :m,"
+            "UPDATE R_REGISTRATION SET STATUS = :st, MISSING_CNT = :m,"
             " STATUS_AT = CASE WHEN :c = 1 THEN SYSTIMESTAMP ELSE STATUS_AT END,"
             " UPDATED_BY = :u, UPDATED_AT = SYSTIMESTAMP WHERE REG_ID = :r",
             st=status,
@@ -126,7 +127,7 @@ def update_support(
 ) -> None:
     with conn.cursor() as cur:
         cur.execute(
-            "UPDATE REGISTRATION SET SUPPORT_START = :s, SUPPORT_END = :e, UPDATED_BY = :u,"
+            "UPDATE R_REGISTRATION SET SUPPORT_START = :s, SUPPORT_END = :e, UPDATED_BY = :u,"
             " UPDATED_AT = SYSTIMESTAMP WHERE REG_ID = :r",
             s=start,
             e=end,
@@ -138,7 +139,7 @@ def update_support(
 def set_version(conn: oracledb.Connection, reg_id: int, version_id: int, user_id: str) -> None:
     with conn.cursor() as cur:
         cur.execute(
-            "UPDATE REGISTRATION SET SYS_VERSION_ID = :v, UPDATED_BY = :u,"
+            "UPDATE R_REGISTRATION SET SYS_VERSION_ID = :v, UPDATED_BY = :u,"
             " UPDATED_AT = SYSTIMESTAMP WHERE REG_ID = :r",
             v=version_id,
             u=user_id,
@@ -152,7 +153,7 @@ def set_version(conn: oracledb.Connection, reg_id: int, version_id: int, user_id
 def items(conn: oracledb.Connection, reg_id: int) -> list[ItemRow]:
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT ITEM_ID, SECTION_ID, ITEM_NAME, USE_YN FROM REG_ITEM WHERE REG_ID = :r"
+            "SELECT ITEM_ID, SECTION_ID, ITEM_NAME, USE_YN FROM R_REG_ITEM WHERE REG_ID = :r"
             " ORDER BY SORT_ORDER, ITEM_ID",
             r=reg_id,
         )
@@ -163,11 +164,13 @@ def insert_item(
     conn: oracledb.Connection, reg_id: int, section_id: int, name: str, user_id: str
 ) -> int:
     with conn.cursor() as cur:
-        cur.execute("SELECT NVL(MAX(SORT_ORDER), 0) + 1 FROM REG_ITEM WHERE REG_ID = :r", r=reg_id)
+        cur.execute(
+            "SELECT NVL(MAX(SORT_ORDER), 0) + 1 FROM R_REG_ITEM WHERE REG_ID = :r", r=reg_id
+        )
         (order,) = cur.fetchone()
         new_id = cur.var(int)
         cur.execute(
-            "INSERT INTO REG_ITEM (REG_ID, SECTION_ID, ITEM_NAME, SORT_ORDER, CREATED_BY,"
+            "INSERT INTO R_REG_ITEM (REG_ID, SECTION_ID, ITEM_NAME, SORT_ORDER, CREATED_BY,"
             " UPDATED_BY) VALUES (:r, :s, :n, :o, :u, :u) RETURNING ITEM_ID INTO :new_id",
             r=reg_id,
             s=section_id,
@@ -182,7 +185,7 @@ def insert_item(
 def set_item_use(conn: oracledb.Connection, item_id: int, use: bool, user_id: str) -> None:
     with conn.cursor() as cur:
         cur.execute(
-            "UPDATE REG_ITEM SET USE_YN = :y, UPDATED_BY = :u, UPDATED_AT = SYSTIMESTAMP"
+            "UPDATE R_REG_ITEM SET USE_YN = :y, UPDATED_BY = :u, UPDATED_AT = SYSTIMESTAMP"
             " WHERE ITEM_ID = :i",
             y=yn(use),
             u=user_id,
@@ -196,7 +199,7 @@ def set_item_use(conn: oracledb.Connection, item_id: int, use: bool, user_id: st
 def values(conn: oracledb.Connection, reg_id: int) -> list[ValueRow]:
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT INPUT_ID, ITEM_ID, VALUE_SEQ, VALUE_TEXT, VALUE_SOURCE FROM REG_VALUE"
+            "SELECT INPUT_ID, ITEM_ID, VALUE_SEQ, VALUE_TEXT, VALUE_SOURCE FROM R_REG_VALUE"
             " WHERE REG_ID = :r ORDER BY INPUT_ID, ITEM_ID NULLS FIRST, VALUE_SEQ",
             r=reg_id,
         )
@@ -217,15 +220,15 @@ def replace_cell(
     """Write one cell (all its VALUE_SEQ rows) and record every changed position."""
     with conn.cursor() as cur:
         cur.execute(
-            "DELETE FROM REG_VALUE WHERE REG_ID = :r AND INPUT_ID = :i"
+            "DELETE FROM R_REG_VALUE WHERE REG_ID = :r AND INPUT_ID = :i"
             " AND DECODE(ITEM_ID, :it, 1, 0) = 1",
             r=reg_id,
             i=input_id,
             it=item_id,
         )
         cur.executemany(
-            "INSERT INTO REG_VALUE (REG_ID, INPUT_ID, ITEM_ID, VALUE_SEQ, VALUE_TEXT, VALUE_SOURCE,"
-            " CREATED_BY, UPDATED_BY) VALUES (:r, :i, :it, :q, :v, :s, :u, :u)",
+            "INSERT INTO R_REG_VALUE (REG_ID, INPUT_ID, ITEM_ID, VALUE_SEQ, VALUE_TEXT,"
+            " VALUE_SOURCE, CREATED_BY, UPDATED_BY) VALUES (:r, :i, :it, :q, :v, :s, :u, :u)",
             [
                 {
                     "r": reg_id,
@@ -257,7 +260,7 @@ def replace_cell(
                     }
                 )
         cur.executemany(
-            "INSERT INTO REG_VALUE_HIST (REG_ID, INPUT_ID, ITEM_ID, VALUE_SEQ, OLD_VALUE,"
+            "INSERT INTO R_REG_VALUE_HIST (REG_ID, INPUT_ID, ITEM_ID, VALUE_SEQ, OLD_VALUE,"
             " NEW_VALUE, VALUE_SOURCE, CHANGED_BY, CREATED_BY, UPDATED_BY)"
             " VALUES (:r, :i, :it, :q, :o, :v, :s, :u, :u, :u)",
             hist,
@@ -268,7 +271,7 @@ def set_verified(conn: oracledb.Connection, reg_id: int, input_id: int, item_id:
     """A Checkbox whose Action passed on save (VERIFIED_AT)."""
     with conn.cursor() as cur:
         cur.execute(
-            "UPDATE REG_VALUE SET VERIFIED_AT = SYSTIMESTAMP WHERE REG_ID = :r AND INPUT_ID = :i"
+            "UPDATE R_REG_VALUE SET VERIFIED_AT = SYSTIMESTAMP WHERE REG_ID = :r AND INPUT_ID = :i"
             " AND DECODE(ITEM_ID, :it, 1, 0) = 1",
             r=reg_id,
             i=input_id,
@@ -279,7 +282,8 @@ def set_verified(conn: oracledb.Connection, reg_id: int, input_id: int, item_id:
 def has_user_values(conn: oracledb.Connection, reg_id: int) -> bool:
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT COUNT(*) FROM REG_VALUE WHERE REG_ID = :r AND VALUE_SOURCE IN ('USER', 'COPY')",
+            "SELECT COUNT(*) FROM R_REG_VALUE"
+            " WHERE REG_ID = :r AND VALUE_SOURCE IN ('USER', 'COPY')",
             r=reg_id,
         )
         return cur.fetchone()[0] > 0
@@ -299,7 +303,7 @@ def add_event(
 ) -> None:
     with conn.cursor() as cur:
         cur.execute(
-            "INSERT INTO REG_EVENT_HIST (REG_ID, EVENT_TYPE, FROM_VALUE, TO_VALUE, REASON,"
+            "INSERT INTO R_REG_EVENT_HIST (REG_ID, EVENT_TYPE, FROM_VALUE, TO_VALUE, REASON,"
             " CHANGED_BY, CREATED_BY, UPDATED_BY) VALUES (:r, :t, :f, :to_v, :re, :u, :u, :u)",
             r=reg_id,
             t=event_type,
@@ -345,11 +349,11 @@ def history(conn: oracledb.Connection, reg_id: int, after: Cursor | None, n: int
             "  OLD_VALUE, NEW_VALUE, VALUE_SOURCE, CAST(NULL AS VARCHAR2(20)) EVENT_TYPE,"
             "  CAST(NULL AS VARCHAR2(4000)) FROM_VALUE, CAST(NULL AS VARCHAR2(4000)) TO_VALUE,"
             "  CAST(NULL AS VARCHAR2(30)) REASON"
-            " FROM REG_VALUE_HIST WHERE REG_ID = :r"
+            " FROM R_REG_VALUE_HIST WHERE REG_ID = :r"
             " UNION ALL"
             " SELECT 'EVENT', HIST_ID, CHANGED_AT, CHANGED_BY, NULL, NULL, NULL, NULL, NULL, NULL,"
             "  EVENT_TYPE, FROM_VALUE, TO_VALUE, REASON"
-            " FROM REG_EVENT_HIST WHERE REG_ID = :r)"
+            " FROM R_REG_EVENT_HIST WHERE REG_ID = :r)"
             " WHERE :at IS NULL OR CHANGED_AT < :at OR (CHANGED_AT = :at"
             "  AND (KIND < :kind OR (KIND = :kind AND HIST_ID < :id)))"
             " ORDER BY CHANGED_AT DESC, KIND DESC, HIST_ID DESC FETCH FIRST :n ROWS ONLY",
@@ -368,8 +372,8 @@ def history(conn: oracledb.Connection, reg_id: int, after: Cursor | None, n: int
 def delete(conn: oracledb.Connection, reg_id: int) -> None:
     """The Registration with its values, Items, history (ADR-0013) and Health Check results."""
     tables = (
-        "REG_VALUE_HIST", "REG_EVENT_HIST", "REG_VALUE", "REG_ITEM", "HEALTH_HIST",
-        "HEALTH_LATEST", "REGISTRATION",
+        "R_REG_VALUE_HIST", "R_REG_EVENT_HIST", "R_REG_VALUE", "R_REG_ITEM", "R_HEALTH_HIST",
+        "R_HEALTH_LATEST", "R_REGISTRATION",
     )  # fmt: skip
     with conn.cursor() as cur:
         for table in tables:
@@ -382,8 +386,8 @@ def summaries(conn: oracledb.Connection, where: str, **binds) -> list[tuple]:
         cur.execute(
             "SELECT g.REG_ID, s.SYSTEM_ID, s.SYSTEM_NAME, s.SCOPE, g.REVISION_ID,"
             " r.REVISION_NAME, g.STATUS, g.MISSING_CNT"
-            " FROM REGISTRATION g JOIN SYS_SYSTEM s ON s.SYSTEM_ID = g.SYSTEM_ID"
-            " LEFT JOIN PROJECT_REVISION r ON r.REVISION_ID = g.REVISION_ID"
+            " FROM R_REGISTRATION g JOIN R_SYS_SYSTEM s ON s.SYSTEM_ID = g.SYSTEM_ID"
+            " LEFT JOIN R_PROJECT_REVISION r ON r.REVISION_ID = g.REVISION_ID"
             f" WHERE {where} ORDER BY s.SYSTEM_CODE, r.SORT_ORDER NULLS FIRST, g.REG_ID",
             binds,
         )
@@ -406,7 +410,7 @@ def briefs(conn: oracledb.Connection, project_id: int | None = None) -> list[Bri
     with conn.cursor() as cur:
         cur.execute(
             "SELECT REG_ID, SYSTEM_ID, PROJECT_ID, REVISION_ID, STATUS, MISSING_CNT, CREATED_BY"
-            " FROM REGISTRATION WHERE :p IS NULL OR PROJECT_ID = :p ORDER BY REG_ID",
+            " FROM R_REGISTRATION WHERE :p IS NULL OR PROJECT_ID = :p ORDER BY REG_ID",
             p=project_id,
         )
         return [Brief(*r) for r in cur.fetchall()]
@@ -427,8 +431,8 @@ def others_of_system(conn: oracledb.Connection, system_id: int, except_id: int) 
     with conn.cursor() as cur:
         cur.execute(
             "SELECT g.REG_ID, g.PROJECT_ID, r.REVISION_NAME, g.STATUS, v.VERSION_NO, g.UPDATED_AT"
-            " FROM REGISTRATION g JOIN SYS_VERSION v ON v.SYS_VERSION_ID = g.SYS_VERSION_ID"
-            " LEFT JOIN PROJECT_REVISION r ON r.REVISION_ID = g.REVISION_ID"
+            " FROM R_REGISTRATION g JOIN R_SYS_VERSION v ON v.SYS_VERSION_ID = g.SYS_VERSION_ID"
+            " LEFT JOIN R_PROJECT_REVISION r ON r.REVISION_ID = g.REVISION_ID"
             " WHERE g.SYSTEM_ID = :s AND g.REG_ID <> :r ORDER BY g.UPDATED_AT DESC, g.REG_ID",
             s=system_id,
             r=except_id,
@@ -440,10 +444,10 @@ def logical_ids(conn: oracledb.Connection, system_id: int) -> tuple[dict, dict]:
     """Section key -> SECTION_ID and Input key -> INPUT_ID of a System."""
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT SECTION_KEY, SECTION_ID FROM SYS_SECTION WHERE SYSTEM_ID = :s", s=system_id
+            "SELECT SECTION_KEY, SECTION_ID FROM R_SYS_SECTION WHERE SYSTEM_ID = :s", s=system_id
         )
         sections = dict(cur.fetchall())
-        cur.execute("SELECT INPUT_KEY, INPUT_ID FROM SYS_INPUT WHERE SYSTEM_ID = :s", s=system_id)
+        cur.execute("SELECT INPUT_KEY, INPUT_ID FROM R_SYS_INPUT WHERE SYSTEM_ID = :s", s=system_id)
         inputs = dict(cur.fetchall())
     return sections, inputs
 

@@ -280,7 +280,7 @@ def test_discarding_a_draft_frees_its_new_keys(api, admin_conn):
     assert api.delete(f"{SYS}/{s['id']}/draft", headers=ADMIN).status_code == 204
     assert _draft(api, s["id"]).status_code == 404
     with admin_conn.cursor() as cur:
-        cur.execute("SELECT INPUT_KEY FROM SYS_INPUT ORDER BY 1")
+        cur.execute("SELECT INPUT_KEY FROM R_SYS_INPUT ORDER BY 1")
         assert [r[0] for r in cur.fetchall()] == ["a"]
     api.post(f"{SYS}/{s['id']}/draft", headers=ADMIN)
     cb = {"inputKey": "new_x", "type": "CHECKBOX", "label": "x"}

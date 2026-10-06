@@ -9,7 +9,7 @@ from app.repositories.rows import is_y, yn
 def list_groups(conn: oracledb.Connection) -> list[CodeGroupOut]:
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT CODE_GROUP, CODE, CODE_NAME, SORT_ORDER, USE_YN, SYSTEM_YN FROM CODE"
+            "SELECT CODE_GROUP, CODE, CODE_NAME, SORT_ORDER, USE_YN, SYSTEM_YN FROM R_CODE"
             " ORDER BY CODE_GROUP, SORT_ORDER, CODE"
         )
         groups: dict[str, CodeGroupOut] = {}
@@ -22,15 +22,17 @@ def list_groups(conn: oracledb.Connection) -> list[CodeGroupOut]:
 
 def is_system_group(conn: oracledb.Connection, group: str) -> bool:
     with conn.cursor() as cur:
-        cur.execute("SELECT COUNT(*) FROM CODE WHERE CODE_GROUP = :g AND SYSTEM_YN = 'Y'", g=group)
+        cur.execute(
+            "SELECT COUNT(*) FROM R_CODE WHERE CODE_GROUP = :g AND SYSTEM_YN = 'Y'", g=group
+        )
         return cur.fetchone()[0] > 0
 
 
 def replace_group(conn: oracledb.Connection, group: str, codes: list[CodeIn], user_id: str) -> None:
     with conn.cursor() as cur:
-        cur.execute("DELETE FROM CODE WHERE CODE_GROUP = :g", g=group)
+        cur.execute("DELETE FROM R_CODE WHERE CODE_GROUP = :g", g=group)
         cur.executemany(
-            "INSERT INTO CODE (CODE_GROUP, CODE, CODE_NAME, SORT_ORDER, USE_YN, CREATED_BY,"
+            "INSERT INTO R_CODE (CODE_GROUP, CODE, CODE_NAME, SORT_ORDER, USE_YN, CREATED_BY,"
             " UPDATED_BY) VALUES (:g, :code, :name, :sort, :use, :u, :u)",
             [
                 {
@@ -49,7 +51,7 @@ def replace_group(conn: oracledb.Connection, group: str, codes: list[CodeIn], us
 def in_use_by_group(conn: oracledb.Connection) -> dict[str, list[tuple[str, str]]]:
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT CODE_GROUP, CODE, CODE_NAME FROM CODE WHERE USE_YN = 'Y'"
+            "SELECT CODE_GROUP, CODE, CODE_NAME FROM R_CODE WHERE USE_YN = 'Y'"
             " ORDER BY CODE_GROUP, SORT_ORDER, CODE"
         )
         out: dict[str, list[tuple[str, str]]] = {}

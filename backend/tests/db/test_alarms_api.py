@@ -229,7 +229,7 @@ def test_p_system_uses_the_earliest_revision_and_logs_no_revision(api, admin_con
     add_revision(api, p["id"], "EVT1")  # an earlier ML2 now, same step: not sent again
     assert run_job(api, "2026-05-13") == 0
     with admin_conn.cursor() as cur:
-        cur.execute("SELECT REVISION_ID FROM NOTI_LOG WHERE PROJECT_ID = :p", p=p["id"])
+        cur.execute("SELECT REVISION_ID FROM R_NOTI_LOG WHERE PROJECT_ID = :p", p=p["id"])
         assert cur.fetchall() == [(None,)]
 
 
@@ -263,5 +263,5 @@ def test_deleting_the_project_drops_its_log(api, admin_conn, perf):
     r = api.delete(f"/api/v1/projects/{perf['project']['id']}", headers=PM)
     assert r.status_code == 204
     with admin_conn.cursor() as cur:
-        cur.execute("SELECT COUNT(*) FROM NOTI_LOG")
+        cur.execute("SELECT COUNT(*) FROM R_NOTI_LOG")
         assert cur.fetchone()[0] == 0

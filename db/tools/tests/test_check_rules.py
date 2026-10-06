@@ -1,4 +1,4 @@
-from check_rules import check_sql
+from check_rules import check_prefix, check_sql
 
 
 def test_clean_sql_has_no_violations():
@@ -54,3 +54,46 @@ def test_except_set_operator_is_forbidden():
 
 def test_forbidden_word_inside_string_is_ignored():
     assert check_sql("INSERT INTO T VALUES ('JSON');") == []
+
+
+# ADR-0021: objects created by migrations start with R_.
+
+
+def test_prefixed_objects_have_no_prefix_violations():
+    sql = (
+        "CREATE TABLE R_CODE (CODE VARCHAR2(50),"
+        " CONSTRAINT R_PK_CODE PRIMARY KEY (CODE));\n"
+        "CREATE UNIQUE INDEX R_UX_CODE ON R_CODE (UPPER(CODE));\n"
+        "CREATE OR REPLACE VIEW R_V_CODE AS SELECT CODE FROM R_CODE;\n"
+        "ALTER TABLE R_CODE ADD CONSTRAINT R_UK_CODE UNIQUE (CODE);"
+    )
+    assert check_prefix(sql) == []
+
+
+def test_table_without_prefix_is_reported():
+    violations = check_prefix("CREATE TABLE CODE (X NUMBER);")
+    assert len(violations) == 1
+    assert "CODE" in violations[0]
+
+
+def test_view_index_and_constraint_without_prefix_are_reported():
+    sql = (
+        "CREATE OR REPLACE VIEW V_REG AS SELECT 1 X FROM DUAL;\n"
+        "CREATE INDEX IX_A ON R_A (X);\n"
+        "CREATE UNIQUE INDEX UX_A ON R_A (X);\n"
+        "CREATE TABLE R_A (X NUMBER, CONSTRAINT PK_A PRIMARY KEY (X));\n"
+        "ALTER TABLE R_A ADD CONSTRAINT FK_A FOREIGN KEY (X) REFERENCES R_B (X);"
+    )
+    names = " ".join(check_prefix(sql))
+    for name in ("V_REG", "IX_A", "UX_A", "PK_A", "FK_A"):
+        assert name in names
+
+
+def test_references_to_unprefixed_external_objects_are_allowed():
+    sql = "CREATE OR REPLACE VIEW R_V_X AS SELECT NAME FROM PRODUCT_TYPE;"
+    assert check_prefix(sql) == []
+
+
+def test_create_inside_string_or_comment_is_ignored():
+    sql = "-- CREATE TABLE A\nINSERT INTO R_Q (SQL_TEXT) VALUES ('CREATE TABLE B');"
+    assert check_prefix(sql) == []

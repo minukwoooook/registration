@@ -15,7 +15,7 @@ def search(conn: oracledb.Connection, q: str) -> list[UserOut]:
     pattern = _escape_like(q)
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT USER_ID, USER_NAME, TEAM_CODE, TEAM_NAME FROM V_HR_USER"
+            "SELECT USER_ID, USER_NAME, TEAM_CODE, TEAM_NAME FROM R_V_HR_USER"
             " WHERE UPPER(USER_ID) LIKE UPPER(:p) || '%' ESCAPE '\\'"
             "    OR UPPER(USER_NAME) LIKE '%' || UPPER(:p) || '%' ESCAPE '\\'"
             " ORDER BY USER_ID FETCH FIRST :n ROWS ONLY",
@@ -34,7 +34,7 @@ def names(conn: oracledb.Connection, user_ids: list[str]) -> dict[str, str]:
     with conn.cursor() as cur:
         binds = {f"u{i}": u for i, u in enumerate(user_ids)}
         cur.execute(
-            "SELECT USER_ID, USER_NAME FROM V_HR_USER"
+            "SELECT USER_ID, USER_NAME FROM R_V_HR_USER"
             f" WHERE USER_ID IN ({', '.join(':' + k for k in binds)})",
             binds,
         )
@@ -48,7 +48,7 @@ def contacts(conn: oracledb.Connection, user_ids: list[str]) -> dict[str, tuple[
     with conn.cursor() as cur:
         binds = {f"u{i}": u for i, u in enumerate(user_ids)}
         cur.execute(
-            "SELECT USER_ID, EMAIL, TEAM_CODE FROM V_HR_USER"
+            "SELECT USER_ID, EMAIL, TEAM_CODE FROM R_V_HR_USER"
             f" WHERE USER_ID IN ({', '.join(':' + k for k in binds)})",
             binds,
         )
@@ -62,7 +62,8 @@ def missing(conn: oracledb.Connection, user_ids: list[str]) -> list[str]:
     with conn.cursor() as cur:
         binds = {f"u{i}": u for i, u in enumerate(user_ids)}
         cur.execute(
-            f"SELECT USER_ID FROM V_HR_USER WHERE USER_ID IN ({', '.join(':' + k for k in binds)})",
+            "SELECT USER_ID FROM R_V_HR_USER"
+            f" WHERE USER_ID IN ({', '.join(':' + k for k in binds)})",
             binds,
         )
         found = {r[0] for r in cur.fetchall()}

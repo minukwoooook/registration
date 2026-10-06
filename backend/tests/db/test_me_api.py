@@ -46,7 +46,7 @@ def test_unknown_user_is_401(client):
 
 def test_unused_admin_team_code_does_not_grant_admin(admin_conn, client):
     with admin_conn.cursor() as cur:
-        cur.execute("UPDATE CODE SET USE_YN = 'N' WHERE CODE_GROUP = 'ADMIN_TEAM'")
+        cur.execute("UPDATE R_CODE SET USE_YN = 'N' WHERE CODE_GROUP = 'ADMIN_TEAM'")
     admin_conn.commit()
     r = client.get("/api/v1/me", headers={"X-User-Id": "adm01"})
     assert r.json()["isAdmin"] is False
