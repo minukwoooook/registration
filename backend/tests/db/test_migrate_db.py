@@ -45,6 +45,23 @@ def test_reset_loads_dev_seed(admin_conn, db_root):
         assert cur.fetchone()[0] >= 1
 
 
+def _registrations(conn) -> int:
+    with conn.cursor() as cur:
+        cur.execute("SELECT COUNT(*) FROM R_REGISTRATION")
+        return cur.fetchone()[0]
+
+
+def test_reset_does_not_load_snapshot(admin_conn, db_root):
+    migrate.reset(admin_conn, db_root, dev=True)
+    assert _registrations(admin_conn) == 0
+
+
+def test_reset_with_snapshot_loads_it(admin_conn, db_root):
+    migrate.reset(admin_conn, db_root, dev=True, snapshot=True)
+    assert _registrations(admin_conn) > 0
+    migrate.reset(admin_conn, db_root, dev=True)
+
+
 def test_apply_without_dev_skips_stubs(admin_conn, db_root):
     migrate.drop_all(admin_conn)
     applied = migrate.apply(admin_conn, db_root, dev=False)

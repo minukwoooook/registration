@@ -397,3 +397,23 @@
 - System Code: 영문 대문자로 시작하는 대문자·숫자·`_` 30자 이내로 정했다(서버 400 검사). S7 새 System 대화상자는 이름 → Code → Scope 순서이고, 이름에서 Code를 자동으로 만든다(`BUS_CONFIG`, 겹치면 `_2`). 사용자가 Code를 고치면 더 따라가지 않는다. Code 칸에는 담당자 View에서 쓰는 용도를 안내한다.
 - S3 허브: [+ Revision 추가]를 표 머리 마지막 열에서 두 카드 위로 옮겨 [+ System 추가] 왼쪽에 둔다(둘 다 primary, 등록 순서대로). 표의 빈 마지막 열은 없앴다. 표가 비었을 때 Revision이 없으면 Revision 추가를 먼저 안내한다.
 - `InputsTab.test.tsx`의 "warns before removing an Input a successor links to"가 전체 실행 부하에서 가끔 실패했다(새 확인 대화상자가 나타나기 전 `ant-zoom-appear-prepare` 단계에서는 `pointer-events: none`이고, 부하가 크면 이 단계가 1초를 넘는다). 클릭을 `waitFor`(최대 5초)로 다시 시도하게 고쳤다.
+
+## 로컬 DB snapshot (2026-10-07)
+
+화면에서 직접 입력한 데이터를 `make db-reset` 뒤에도 되살릴 수 있게, 현재 로컬 DB를 파일로 저장·복원하는 명령을 추가했다.
+
+| 명령 | 하는 일 |
+|---|---|
+| `make db-reset` | 기존과 같다. 스키마를 비우고 마이그레이션, `db/dev` stub, 기본 seed만 적용한다. snapshot은 적용하지 않는다. |
+| `make db-snapshot` | 현재 로컬 DB(`REG`)의 데이터를 읽기만 해서 `db/dev/snapshot/snapshot.sql`로 저장한다(호스트 `uv`로 실행). |
+| `make db-load-snapshot` | `db-reset`과 같은 초기화 뒤 snapshot을 적용한다. **앱 스키마를 비우므로 그 뒤에 입력한 데이터는 사라진다.** |
+
+**구현 메모**
+- snapshot은 `db/dev/seed/`가 아닌 `db/dev/snapshot/`에 둔다. 적용기가 자동으로 읽는 경로(`stub/`, `seed/`)가 아니라서 `db-init`·`db-reset`에는 영향이 없다.
+- `snapshot.sql`은 `SCHEMA_VERSION`·`DEV_SCRIPT_LOG`를 뺀 모든 테이블(`DEV_*`, `PRODUCT_TYPE` 포함)을 자식부터 `DELETE`한 뒤 부모부터 `INSERT`한다. 앞선 seed의 행은 snapshot이 대체한다. identity 컬럼은 `START WITH LIMIT VALUE`로 맞춰 새 행이 기존 ID와 겹치지 않는다.
+- `migrate.py reset --dev --snapshot`(`migrate.reset(..., snapshot=True)`)와 `db/tools/export_snapshot.py`로 구현했다.
+- DB 테스트(`REG_TEST`)는 snapshot을 쓰지 않는다. 테스트는 기존처럼 `reset(dev=True)`만 한다.
+- 테스트: `backend/tests/db/test_export_snapshot_db.py`(export → 재로드 시 행 수·특수 문자·CLOB·identity 복원), `test_migrate_db.py`(reset은 snapshot을 안 읽고, `snapshot=True`는 읽는다).
+
+**남은 일**
+- E2E는 `db-reset` 기준이다. snapshot을 깐 상태에서는 E2E를 돌려 보지 않았다.

@@ -2,6 +2,7 @@
 
   python migrate.py apply [--dev]   pending migrations (+ pending db/dev stubs and seed)
   python migrate.py reset --dev     drop every object in the schema, then apply
+  python migrate.py reset --dev --snapshot   same, then load db/dev/snapshot/snapshot.sql
 
 Connection comes from DB_DSN, DB_USER, DB_PASSWORD. Applied migrations are recorded in
 SCHEMA_VERSION (VERSION = the `V00N` file prefix); applied db/dev scripts in DEV_SCRIPT_LOG,
@@ -172,9 +173,20 @@ def drop_all(conn) -> None:
                 cur.execute(f'DROP {obj_type} "{name}"{_DROP_SUFFIX.get(obj_type, "")}')
 
 
-def reset(conn, root: Path, dev: bool) -> list[str]:
+def load_snapshot(conn, root: Path) -> None:
+    """Load db/dev/snapshot/snapshot.sql (not part of the automatic seed)."""
+    with conn.cursor() as cur:
+        _run_file(cur, root / "dev" / "snapshot" / "snapshot.sql")
+    conn.commit()
+
+
+def reset(conn, root: Path, dev: bool, snapshot: bool = False) -> list[str]:
     drop_all(conn)
-    return apply(conn, root, dev)
+    done = apply(conn, root, dev)
+    if snapshot:
+        load_snapshot(conn, root)
+        done.append("snapshot/snapshot.sql")
+    return done
 
 
 def main(argv: list[str]) -> int:
@@ -183,17 +195,22 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("command", choices=["apply", "reset"])
     parser.add_argument("--dev", action="store_true", help="also apply db/dev stubs and seed")
+    parser.add_argument("--snapshot", action="store_true", help="reset only: load the snapshot too")
     args = parser.parse_args(argv)
     if args.command == "reset" and not args.dev:
         parser.error("reset is local-only; pass --dev")
+    if args.snapshot and args.command != "reset":
+        parser.error("--snapshot goes with reset")
 
     root = Path(__file__).resolve().parents[1]
     conn = oracledb.connect(
         dsn=os.environ["DB_DSN"], user=os.environ["DB_USER"], password=os.environ["DB_PASSWORD"]
     )
     try:
-        run = reset if args.command == "reset" else apply
-        done = run(conn, root, args.dev)
+        if args.command == "reset":
+            done = reset(conn, root, args.dev, args.snapshot)
+        else:
+            done = apply(conn, root, args.dev)
     finally:
         conn.close()
     print("applied: " + (", ".join(done) if done else "nothing"))
