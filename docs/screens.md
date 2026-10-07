@@ -12,15 +12,16 @@
 - 포털의 좌측 사이드바 안에 iframe으로 들어간다. 그래서 우리 앱은 **상단 가로 메뉴**만 둔다: `등록 현황 · 시스템 현황 · Project 추가 · ADMIN ▾`, 오른쪽에 사용자 이름과 팀. `ADMIN ▾` 메뉴는 ADMIN에게만 보이고, PM이 ADMIN 라우트에 들어오면 권한 없음 화면을 보여준다.
 - ADMIN 하위 화면은 ADMIN ▾ 메뉴와 System 관리 화면 상단의 전환 버튼 `[System 목록 | 의존 그래프 | 기본 구성 | 기준 정보]` 양쪽에서 들어갈 수 있다.
 - PM 흐름 화면(허브, System 추가, 입력)에는 단계 표시 `①Project → ②Revision → ③System`을 둔다. 순서를 강제하지 않고 진행 상태만 보여준다.
+- 화면 왼쪽 위의 돌아가기 링크(`← …`)는 **화면마다 정해진 부모**로 간다. 어디서 들어왔는지에 따라 바뀌지 않는다: S3·S12 → S1(목록 상태 복원), S4·S5 → 그 Project의 S3, S8 → S7. 들어온 화면으로 돌아가는 것은 브라우저 뒤로 가기가 맡는다.
 
 ## 라우트
 
 | ID | 라우트 | 화면 | 캔버스 시안 |
 |---|---|---|---|
-| S1 | `/overview?view=project\|system&team=mine\|all&system=&...` | 등록 현황 | S1 등록 현황 (기본) · System 필터 · System 기준 보기 |
+| S1 | `/overview?view=project\|system&team=mine&system=&...` (`team`이 없으면 전체) | 등록 현황 | S1 등록 현황 (기본) · System 필터 · System 기준 보기 |
 | S3 | `/projects/new` · `/projects/:pid` | Project 허브 (신규 모드와 상세 모드) | S3 Project 허브 |
 | S4 | `/projects/:pid/systems/new?revision=&system=&plan=&step=` | System 추가 + 저장 전 입력 단계 (메일 딥링크 대상) | S4 System 추가 |
-| S5 | `/registrations/:regId` | 등록 입력 | S5 등록 입력 |
+| S5 | `/registrations/:regId?focus=&item=` | 등록 입력 (`focus`=Input Key, `item`=Item 이름: 그 칸을 펼쳐 강조) | S5 등록 입력 |
 | S12 | `/systems/:sid?tab=list\|compare&regs=&base=` | System 기준 화면 | S12 등록 목록 · 값 비교 |
 | S6 | `/health?view=project\|revision&...` | 시스템 현황 | S6 히트맵 Project 단위 · Revision 단위 |
 | S7 | `/admin/systems` | System 목록 | S7 System 목록 |
@@ -43,6 +44,9 @@ flowchart LR
     S3 -- 등록된 칸 --> S5
     S4 -- "입력 단계 저장 후" --> S5
     S5 -- 다른 등록과 비교 --> S12
+    S5 -- "← Project" --> S3
+    S5 -- "막힌 Link: 선행에서 입력" --> S5
+    S5 -- "막힌 Link: 선행 등록" --> S4
     S6[S6 시스템 현황] -- 칸 --> S5
     S6 -- 행 --> S3
     S6 -- 열 머리 --> S12
@@ -56,11 +60,11 @@ flowchart LR
 ### S1 등록 현황
 - Project 기준 보기: Project 1줄 요약 표(펼침 없음). System 필터를 걸면 해당 System 상태 열이 추가된다.
 - System 기준 보기: System 행 + Project 상태 칩.
-- 상단: 보기 전환, 내 팀/전체, System·상태 필터, Project·별칭 검색, [+ Project], "내 팀 Project 알림" 줄.
+- 상단: 보기 전환, 전체(기본)/내 팀, System·상태 필터, Project·별칭 검색, [+ Project], 알림 줄(팀 필터를 따른다. 전체면 "Project 알림", 내 팀이면 "내 팀 Project 알림").
 
 ### S3 Project 허브
 - 상단: [← 등록 현황](목록 상태 복원), 단계 표시.
-- Project 정보 카드: 메타데이터, "전사 값과 다름" 배지와 [비교·재동기화], 관련 팀과 팀별 과제명의 [관리] 링크, [Project 삭제].
+- Project 정보 카드: 메타데이터, "전사 값과 다름" 배지와 [비교·재동기화], 관련 팀과 팀별 과제명(PM에게는 값만, [관리] 링크는 ADMIN에게만 보인다), [Project 삭제].
 - Revision 열 머리 메뉴: [이름 변경] [MTO 수정] [삭제].
 - 두 카드 위에 등록 순서대로 [+ Revision 추가] [+ System 추가]를 나란히 둔다(둘 다 primary). Revision이 있어야 Revision별 System을 등록할 수 있으므로 Revision 추가가 눈에 띄게 한다. System 추가는 하나뿐이다. Revision별 System 표가 비어 있으면, Revision이 없을 때는 "아직 Revision이 없습니다 · Revision별 System은 먼저 [+ Revision 추가]로 Revision을 추가한 뒤 등록하세요", 있을 때는 "Revision별로 등록된 System이 없습니다 · [+ System 추가]에서 추가하세요"를 보여준다. Project 공통 System 칩 영역, Revision별 System 매트릭스(등록된 System + 추천만, 열 = Revision, 빈 칸 `+ 추가`는 System·Revision을 미리 고른 S4).
 
@@ -72,25 +76,28 @@ flowchart LR
 - 입력 단계는 S5와 같은 입력 폼 컴포넌트를 쓴다. 저장하기 전이므로 Registration은 아직 없다. 마지막 단계를 저장하면 그 Registration의 S5로 이동한다.
 
 ### S5 등록 입력
+- 상단: [← <Project 이름>](허브로. 어디서 들어왔든 같은 곳), 단계 표시.
 - 헤더: System, Project/Revision, 상태, 버전, 선행 상태 배지, [다른 등록에서 불러오기], [다른 등록과 비교], [변경 이력], 더보기 메뉴([비활성화/해제] [삭제]).
+  - 선행 배지: 이 등록의 필수 Link 칸 중 그 선행에서 값을 받지 못한 칸이 있으면 상태 옆에 "값 필요 N"(주황 점선)을 붙이고, 툴팁에 "이 등록이 기다리는 값 N칸"을 보여준다.
 - 지원 기간 입력, 공통 Section 폼, Sub Category Section은 Item별 카드(아코디언).
   - Input이 없는 System이면 Section 자리에 "입력 항목이 없는 System입니다. 등록만으로 완료됩니다."를 보여준다. 지원 기간과 하단 버튼은 그대로다.
 - 하단: [저장].
 - 쿼리 옵션 Dropdown·Button은 열 때 화면의 현재 값으로 목록을 가져온다. 참조하는 칸이 비어 있으면 비활성이고 "○○을 먼저 입력하세요"를 보여준다. Checkbox Action은 체크하는 순간 실행하고, FAIL이면 체크하지 않고 메시지를 보여준다. 저장 뒤 서버 재실행으로 해제된 칸은 안내한다.
+- 선행 값이 없는 Link 칸: 원인 문구 뒤에 바로 가기를 붙인다. 선행 Registration이 있으면 [<선행 System>에서 입력 →](선행 S5를 `?focus=<원본 Input Key>&item=`로 열기), 없으면 [<선행 System> 등록 →](그 System·Revision을 미리 고른 S4). `focus`로 열린 S5는 해당 Item 카드를 펼치고 그 칸으로 스크롤해 잠깐 강조한다.
 - Block·Label Section은 [Item 고르기]로 후보 목록에서 여러 개를 고른다. 원본 목록에 없는 Item은 "원본 목록에 없음" 경고를 붙인다.
 - [다른 등록에서 불러오기]: 대상 선택 → 미리보기(가져올 칸, 덮어쓰는 칸, 미매칭 Item 수) → 덮어쓰는 칸이 있으면 확인 → 폼에 채움(저장은 [저장]). [변경 이력]은 폼 대신 이력 목록(최신순, [더 보기])을 보여주는 탭이다. 더보기 메뉴의 [삭제]는 삭제할 수 없으면 비활성이고 이유를 툴팁으로 보여준다.
 - S4의 입력 단계도 같은 폼을 쓴다. 이때는 하위 단계 줄 `[TraceX(선행) ✓] → [Perf]`을 표시하고, 하단 버튼은 [이 System 제외] [나중에 입력] [저장하고 다음]이다.
 
 ### S12 System 기준 화면
 - 상단: [← 등록 현황], System 이름 · Scope · 설명 · 담당 · 현재 버전, 상태별 건수.
-- 등록 목록 탭: 상태 필터, 내 팀/전체, "표시할 Input" 칩(브라우저에 기억), 체크 후 [선택 N건 비교]. 행을 누르면 S5.
+- 등록 목록 탭: 상태 필터, 전체(기본)/내 팀, "표시할 Input" 칩(브라우저에 기억), 체크 후 [선택 N건 비교]. 행을 누르면 S5.
 - 값 비교 탭: 비교 대상 칩(기준 표시, 누르면 기준 변경, ✕로 제외), [+ 비교 대상](이 System의 다른 등록 고르기), [차이만 보기], 다른 값·한쪽에만 있는 Item 수. 표는 Section 줄 → Item 줄 → Input 행이고 기준 열과 다른 칸을 강조한다.
 - 고른 등록과 기준은 URL(`regs=31,40&base=31`)에 둔다. S5 [다른 등록과 비교]는 `tab=compare&regs=<그 등록>`으로 연다.
 
 ## 시스템 현황
 
 ### S6 히트맵
-- 상단 상태별 건수 카드(누르면 필터), 범례, [Project 단위 | Revision 단위], 진행 중/전체, 내 팀/전체 팀, Project·System 필터, [지금 체크].
+- 상단 상태별 건수 카드(누르면 필터), 범례, [Project 단위 | Revision 단위], 진행 중/전체, 전체 팀(기본)/내 팀, Project·System 필터, [지금 체크].
 - 표: 행 Project(고정 열), 열 System(이름 가로 표기, 폭 약 64px, 넘치면 가로 스크롤), 칸 안 작은 사각형.
 
 ## ADMIN 화면
@@ -100,13 +107,13 @@ flowchart LR
 - **새 System** 대화상자: 이름, System Code, Scope 순서로 둔다. 이름을 입력하면 Code가 자동으로 채워지고, 사용자가 고칠 수 있다(spec.md "Key 자동 생성"). Code 칸 안내: "담당자가 View에서 `SYSTEM_CODE = '<code>'`로 이 System의 등록을 조회할 때 쓰는 이름입니다. 만든 뒤에는 바꿀 수 없습니다."
 
 ### S8 System 편집
-- 상단: [← System 목록], System 이름·Code·Scope, **Draft 줄**(저장 상태 "저장 안 됨/저장됨", 변경 건수, [저장] [변경 요약] [Draft 폐기] [버전 발행]). [버전 발행]은 변경 요약 확인 후 발행한다. 저장하지 않고 떠나면 경고한다.
+- 상단: [← System 목록], System 이름·Code·Scope, **Draft 줄**(저장 상태 "저장 안 됨/저장됨", 변경 건수, [저장] [변경 요약] [Draft 폐기] [버전 발행]). [버전 발행]은 변경 요약 확인 후 발행한다. 저장하지 않고 떠나면 경고한다. Draft에 경고(예: 필수 Link가 필수 아닌 원본을 가리킴)가 있으면 변경 요약과 발행 확인에 경고 목록을 함께 보여준다(발행은 막지 않음).
 - 탭
 
   | 탭 | 구성 |
   |---|---|
   | 기본 정보 | 이름, Code(읽기 전용), 설명, Scope(등록이 있으면 잠김), 사용/사용 중지, 담당자, 삭제(등록이 있으면 비활성) |
-  | 입력 정의 | **3단 편집기**: 왼쪽 Section/Input 트리, 가운데 PM 화면 미리보기(샘플 Project 선택), 오른쪽 Input 속성 패널(타입별 속성, 쿼리와 [테스트 실행], 기본값, 선행 연결). 선행 연결 칸은 선행 System이 없으면 "선행 System이 없습니다"와 [선후행 · 연결 탭으로 →]를, 발행된 버전이 없는 선행이 있으면 그 이름을 안내한다. 트리와 추가 대화상자는 아래 "입력 정의 트리" 참조 |
+  | 입력 정의 | **3단 편집기**: 왼쪽 Section/Input 트리, 가운데 PM 화면 미리보기(샘플 Project 선택), 오른쪽 Input 속성 패널(타입별 속성, 쿼리와 [테스트 실행], 기본값, 선행 연결). 선행 연결 칸은 선행 System이 없으면 "선행 System이 없습니다"와 [선후행 · 연결 탭으로 →]를, 발행된 버전이 없는 선행이 있으면 그 이름을 안내한다. 필수 Input의 Link 원본이 선행에서 필수가 아니면 "원본 칸이 선행에서 필수가 아니어서, 비어 있으면 이 등록이 '입력 필요'로 남습니다"를 경고한다. 트리와 추가 대화상자는 아래 "입력 정의 트리" 참조 |
   | 선후행 · 연결 | 선행 System 목록, Input 연결 표(LINK/PREFILL, 타입 호환, 읽기 전용이며 [입력 정의에서 연결하기 →]로 이동), 이 System을 참조하는 후행 목록, [의존 그래프에서 보기] |
   | 기본 적용 · 알람 | 기본 적용 Product Type, 선행 누락 경고, [기존 진행 중 Project에 적용…](이 System만), Alarm Rule 표(Product Type, Milestone, D-N 칩, 다음 발송 예정 = 아직 보내지 않은 단계 중 가장 가까운 발송일과 그 Project/Revision·D-N) |
   | 상태 체크 | 사용 여부, 쿼리 편집기, 결과 규약, 샘플 등록으로 [테스트 실행], 최근 결과 요약 |

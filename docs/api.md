@@ -27,7 +27,7 @@
 |---|---|---|
 | 400 | 검증 실패(형식 오류, 옵션에 없는 값, Link Input 수정) | `VALIDATION_FAILED` |
 | 401 | `X-User-Id` 헤더가 없거나 `V_HR_USER`에 없는 사용자 | `UNAUTHENTICATED` |
-| 403 | ADMIN이 아닌 사용자가 `/admin/*` 호출 | `FORBIDDEN` |
+| 403 | ADMIN이 아닌 사용자가 `/admin/*` 또는 ADMIN 전용 쓰기(`PUT /projects/{id}/teams`·`/aliases`) 호출 | `FORBIDDEN` |
 | 404 | 대상 없음 | `NOT_FOUND` |
 | 409 | 규칙 위반(등록 건이 있는 System의 Scope 변경·삭제, 순환 관계, PR→P 선행, 규칙을 어기게 되는 Scope 변경, Input 연결이 남은 선행 제거, 허용되지 않는 Input 연결(Checkbox, Item→공통, 타입 불일치), 읽기 전용 코드 수정) | `RULE_VIOLATION` |
 | 422 | ADMIN Query 규약 위반(SELECT 외 문장, 허용되지 않은 바인드 변수, P System의 `:revision`, 다중 값 Input이나 다른 Item Section을 가리키는 `:in_*`, Health Check의 `:user_id`·`:item_name`·Item Section `:in_*`, 결과 컬럼 누락, 타임아웃, 실행 중 SQL 오류) | `QUERY_REJECTED` |
@@ -53,16 +53,16 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 ### 화면 단위 조회
 | 메서드 · 경로 | 화면 |
 |---|---|
-| `GET /overview?view=project\|system&team=mine\|all&status=ongoing\|all&system=&q=` | S1 등록 현황 |
+| `GET /overview?view=project\|system&team=mine\|all&status=ongoing\|all&system=&q=` | S1 등록 현황. `team` 기본값은 `all` |
 | `GET /projects/{id}/hub` | S3 허브 |
 | `GET /projects/{id}/system-candidates?revisionId=` | S4 System 선택: 발행된 System(사용 중이거나 이미 등록됨)마다 Code, 이름, 설명, Scope, 담당자 이름, 이 Project(PR은 그 Revision)의 등록 ID·상태, 내가 담당 여부, 추천 사유(`recommend`, 허브와 같은 객체 목록)와 `daysLeft`, 선행(`predecessors: [ { systemId, name, registrationId, status, missingCount } ]`, 이 Project·Revision 기준). `revisionId`가 없으면 PR System의 추천은 모든 Revision의 사유를 합치고 `daysLeft`는 가장 작은 값이다. |
 | `POST /registration-plans` | S4 등록 계획(누락된 선행 System을 순서대로, 아래 예시) |
 | `GET /registrations/{id}/form` | S5 입력 |
 | `GET /systems/{id}/new-form?projectId=&revisionId=` | S4 입력 단계(Registration 생성 전 폼과 기본값 미리보기) |
 | `GET /registrations/{id}/history?cursor=` | S5 변경 이력(값 이력 + 이벤트 이력) |
-| `GET /systems/{id}/registrations?team=mine\|all&status=` | S12 등록 목록(아래 예시). 고를 수 있는 열과 모든 열의 값을 함께 돌려주고, 열 선택은 화면이 한다. |
+| `GET /systems/{id}/registrations?team=mine\|all&status=` | S12 등록 목록(아래 예시, `team` 기본값 `all`). 고를 수 있는 열과 모든 열의 값을 함께 돌려주고, 열 선택은 화면이 한다. |
 | `GET /systems/{id}/compare?regs=&base=` | S12 값 비교(아래 예시). `regs`는 이 System의 Registration ID 목록(1개 이상, 아니면 400), `base`가 없으면 첫 번째 |
-| `GET /health/heatmap?view=project\|revision&team=mine\|all&status=ongoing\|all&state=&projectIds=&systemIds=` | S6 히트맵. `state`(ERROR/WARNING/…)는 상태별 건수 카드 필터로, 그 상태인 칸만 남긴다(`summary`는 그대로). `projectOptions`는 팀·상태 필터만 적용한 Project 목록(Project 필터용) |
+| `GET /health/heatmap?view=project\|revision&team=mine\|all&status=ongoing\|all&state=&projectIds=&systemIds=` | S6 히트맵(`team` 기본값 `all`). `state`(ERROR/WARNING/…)는 상태별 건수 카드 필터로, 그 상태인 칸만 남긴다(`summary`는 그대로). `projectOptions`는 팀·상태 필터만 적용한 Project 목록(Project 필터용) |
 | `GET /health/{regId}/history?cursor=&limit=` | S6 체크 이력 `{ entries: [{ status, message, checkedAt }], nextCursor }`, 최신순 |
 
 ### Project · Revision
@@ -75,7 +75,7 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 | `PATCH /projects/{id}` | 메타데이터, 상태(진행/종료) |
 | `POST /projects/{id}/resync` | 전사 값 재동기화(`fields` 선택) |
 | `PATCH /projects/{id}/code` | Project Code 변경(이력 기록). 다른 Project가 쓰는 코드면 409와 그 Project ID. 새 코드가 전사에 있으면 SOURCE가 ERP, 없으면 LOCAL이 된다. |
-| `PUT /projects/{id}/teams` · `PUT /projects/{id}/aliases` | 관련 팀, 팀별 과제명 |
+| `PUT /projects/{id}/teams` · `PUT /projects/{id}/aliases` | 관련 팀, 팀별 과제명. **ADMIN만**(아니면 403). `POST /projects`는 관련 팀을 넣지 않는다(생성 직후 비어 있음). |
 | `POST /projects/{id}/revisions` | Revision 추가. PR Default System을 자동 등록하고, 그 Project의 모든 P Registration 상태를 다시 계산한다(기본 종료일이 바뀔 수 있음). |
 | `DELETE /revisions/{rid}` | 삭제. 조건은 Project 삭제와 같다. P Registration 상태를 다시 계산한다. |
 | `PATCH /revisions/{rid}` | 이름 변경(이력 기록), MTO 수정. 해당 Revision의 PR Registration과 Project의 모든 P Registration 상태를 다시 계산한다. |
@@ -115,7 +115,7 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 | `GET /admin/systems/{id}` · `PATCH /admin/systems/{id}` · `DELETE /admin/systems/{id}` | 기본 정보(Scope 변경은 등록 건이 있으면 409, 삭제는 등록 건이 있거나 다른 System이 참조하면 409) |
 | `PUT /admin/systems/{id}/owners` · `PUT /admin/systems/{id}/health-query` | 담당자, 상태 체크 쿼리(바로 적용). health-query 요청 `{ sqlText \| null, use }`(null이면 쿼리 삭제, 쿼리 없이 `use: true`는 400). `GET`도 있으며 응답은 `{ sqlText, use, recent: { ok, warn, fail, lastCheckedAt }, items(최근 결과, 나쁜 순 10건), samples(지원 중 Registration) }`. System 응답에 `healthCheck`(쿼리 있고 사용) |
 | `GET /admin/action-plugins` | 등록된 Checkbox 플러그인 `[ { key, label, params: [ { name, label, required } ] } ]`. S8 속성 패널이 플러그인 인자 칸을 그린다. 로컬 전용 가짜 플러그인은 로컬 설정에서만 나온다. |
-| `POST /admin/systems/{id}/draft` · `GET` · `PUT` · `DELETE` | Draft 생성(최신 발행 버전 복사, 이미 있으면 409), 조회(최신 발행 버전 대비 `changes` 포함), **전체 저장**(충돌 검사 없음, 마지막 저장 우선), 폐기(Draft에서 새로 만든 논리 Input·Section도 삭제). System을 만들면 공통 Section(`common`)만 있는 Draft가 함께 생긴다. |
+| `POST /admin/systems/{id}/draft` · `GET` · `PUT` · `DELETE` | Draft 생성(최신 발행 버전 복사, 이미 있으면 409), 조회(최신 발행 버전 대비 `changes`와 막지 않는 `warnings` 포함), **전체 저장**(충돌 검사 없음, 마지막 저장 우선), 폐기(Draft에서 새로 만든 논리 Input·Section도 삭제). System을 만들면 공통 Section(`common`)만 있는 Draft가 함께 생긴다. |
 | `POST /admin/systems/{id}/draft/publish` | 발행. 변경 요약을 반환한다. |
 | `PATCH /admin/versions/{vid}/display` | 라벨, 설명, 순서만 바로 수정. `vid`는 최신 발행 버전이어야 하며(아니면 409), Draft가 있으면 같이 반영한다. |
 | `GET /admin/systems/{id}/versions` | 버전 목록. 버전마다 따르는 Registration 수(`registrationCount`) |
@@ -158,7 +158,7 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
       "counts": { "registered": 9, "inProgress": 6, "incomplete": 2, "dueSoon": 1, "recommended": 2 } } ],
   "systemColumn": null }
 ```
-`system=` 필터가 있으면 행을 그 System이 등록되었거나 추천된 Project로 좁히고, 각 행에 `systemColumn: { "cells": [ { "revisionId": 4, "revisionName": "EVT0", "status": "IN_PROGRESS", "registrationId": 30 }, { "revisionId": 6, "revisionName": "EVT2", "status": null, "registrationId": null, "recommend": [ … ], "daysLeft": null } ] }`가 붙는다(P System이면 칸 하나, `revisionId`·`revisionName`은 `null`). `displayName`은 조회자 팀의 Alias, 없으면 공통명이다. `DUE_SOON`은 알람이 도래한 미등록 건(P System이면 `revisionId`는 `null`), `INCOMPLETE`는 입력 필요 건이며 알람이 도래했으면 `daysLeft`가 붙는다. 알림 줄(`alerts`)은 `team`과 상관없이 조회자 팀이 Related Team인 진행 중 Project만 대상이다. `counts.registered`는 Registration 수(모든 상태), `inProgress`·`incomplete`는 그 상태의 수, `recommended`·`dueSoon`은 spec.md "등록 현황 페이지"의 정의를 따른다.
+`system=` 필터가 있으면 행을 그 System이 등록되었거나 추천된 Project로 좁히고, 각 행에 `systemColumn: { "cells": [ { "revisionId": 4, "revisionName": "EVT0", "status": "IN_PROGRESS", "registrationId": 30 }, { "revisionId": 6, "revisionName": "EVT2", "status": null, "registrationId": null, "recommend": [ … ], "daysLeft": null } ] }`가 붙는다(P System이면 칸 하나, `revisionId`·`revisionName`은 `null`). `displayName`은 조회자 팀의 Alias, 없으면 공통명이다. `DUE_SOON`은 알람이 도래한 미등록 건(P System이면 `revisionId`는 `null`), `INCOMPLETE`는 입력 필요 건이며 알람이 도래했으면 `daysLeft`가 붙는다. 알림 줄(`alerts`)은 목록과 같은 `team` 필터를 따르는 진행 중 Project가 대상이다(`all`이면 모든 진행 중 Project, `mine`이면 조회자 팀이 Related Team인 것). `status` 필터와 검색어는 알림 줄에 적용하지 않는다. `counts.registered`는 Registration 수(모든 상태), `inProgress`·`incomplete`는 그 상태의 수, `recommended`·`dueSoon`은 spec.md "등록 현황 페이지"의 정의를 따른다.
 
 `view=system`이면 `rows` 대신 `systemRows`를 돌려준다. 행은 보이는 Project(같은 `team`·`status`·`q` 필터)에 등록되었거나 추천된 System이다.
 ```json
@@ -227,10 +227,10 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
   "missing": [ { "inputKey": "spec_path", "item": "CPU", "cause": "DIRECT" },
                { "inputKey": "pd_list", "item": null, "cause": "PREDECESSOR", "detail": "PRED_DEACTIVATED" },
                { "sectionKey": "block", "cause": "DIRECT", "detail": "MIN_ITEMS" } ],
-  "linkIssues": [ { "inputKey": "pd_list", "item": null, "detail": "PRED_DEACTIVATED" },
-                  { "inputKey": "note_path", "item": null, "detail": "PRED_EMPTY" } ] }
+  "linkIssues": [ { "inputKey": "pd_list", "item": null, "detail": "PRED_DEACTIVATED", "predecessorRegistrationId": 12 },
+                  { "inputKey": "note_path", "item": null, "detail": "PRED_EMPTY", "predecessorRegistrationId": null } ] }
 ```
-`predecessors`는 이 System의 선행마다 이 Registration이 쓰는 선행 Registration(`registrationId`, 없으면 `null`)과 상태(`status`, 없으면 `null`)다. `reuse`는 Link·Prefill 원본(`mode`, 원본 System의 `systemCode`·`systemName`, 원본 `inputKey`)이고, 연결이 없으면 `null`이다. `linkIssues`는 필수 여부와 상관없이 **모든 Link Input**의 선행 원인(`PRED_EMPTY`, `PRED_DEACTIVATED`)이다. 누락 수에는 필수 Link Input만 들어가고 `missing`에도 그것만 담긴다(spec.md → Registration Status).
+`predecessors`는 이 System의 선행마다 이 Registration이 쓰는 선행 Registration(`registrationId`, 없으면 `null`)과 상태(`status`, 없으면 `null`)다. `reuse`는 Link·Prefill 원본(`mode`, 원본 System의 `systemCode`·`systemName`, 원본 `inputKey`)이고, 연결이 없으면 `null`이다. `linkIssues`는 필수 여부와 상관없이 **모든 Link Input**의 선행 원인(`PRED_EMPTY`, `PRED_DEACTIVATED`)이다. `predecessorRegistrationId`는 그 칸이 값을 받아야 할 선행 Registration이고, 선행이 미등록이면 `null`이다. 화면은 이 값으로 바로 가기(선행 S5 또는 S4)와 선행 배지의 "값 필요"를 정한다(spec.md '막힌 Link 안내'). 누락 수에는 필수 Link Input만 들어가고 `missing`에도 그것만 담긴다(spec.md → Registration Status).
 `missing`은 누락 사유 목록이다. `cause`는 `DIRECT`(직접 입력 필요) 또는 `PREDECESSOR`(Link Input 누락)이고, `detail`은 `EMPTY`, `MIN_ITEMS`, `PRED_EMPTY`, `PRED_DEACTIVATED` 중 하나다(`EMPTY`는 생략).
 Section과 Input은 System 정의(Draft 저장 형식)와 같은 모양이다. `attrs`는 `{ key, values }` 목록, `options`는 정적 옵션이다. ADMIN Query의 SQL은 응답에 넣지 않는다. `dependsOn`은 그 Input의 쿼리가 참조하는 `:in_*` 대상 Input Key 목록으로, 비어 있으면 버튼을 비활성화하는 데 쓴다.
 
@@ -341,7 +341,9 @@ Draft 저장과 발행은 다음 순서로 검사하고, 앞 단계에서 위반
 2. **409 `RULE_VIOLATION`**: 구조 규칙. `SECTION_COUNT`(공통 Section이 정확히 1개가 아님, 같은 목록형 Sub Category의 Section이 2개 이상), `SUBCAT_NOT_ALLOWED`(P System의 Revision 필요 Sub Category), `TYPE_CHANGED`, `SECTION_CHANGED`, `SUBCAT_CHANGED`(논리 Key에 고정된 값 변경), `DEFAULT_NOT_ALLOWED`(Action Checkbox·Link Input의 기본값). Input이 하나도 없는 Draft도 발행할 수 있다. 선행 연결: `PRED_NOT_LISTED`(선행 목록에 없는 System), `SOURCE_NOT_FOUND`(원본 System의 최신 발행 버전에 없는 Input), `LINK_CHECKBOX`(Checkbox가 받거나 Checkbox에서 받음), `LINK_ITEM_TO_COMMON`(Item Section → 공통 Section), `LINK_SUBCAT_MISMATCH`(Item → Item인데 Sub Category 타입이 다름), `LINK_TYPE_MISMATCH`(타입이나 Button 다중 여부가 맞지 않음). `detail`은 `<systemCode>.<inputKey>`다.
 3. **422 `QUERY_REJECTED`**: 쿼리 문맥. P System의 `:revision`, 없는 Input이나 다중 값 Input을 가리키는 `:in_*`, 허용되지 않는 Section을 가리키는 `:in_*`, 공통 Section Input의 `:item_name`. 플러그인 인자의 `{{in.<key>}}`도 `:in_*`와 같이 검사한다(`detail`은 `in_<key>`). `fields`에 그 쿼리를 쓰는 `inputKey`가 붙는다.
 
-`POST …/draft/publish` 응답: `{ "versionId": 13, "versionNo": 4, "changes": [ { "kind": "INPUT_ADDED", "inputKey": "power_domain" }, { "kind": "REQUIRED_CHANGED", "inputKey": "spec_path" } ] }`
+`POST …/draft/publish` 응답: `{ "versionId": 13, "versionNo": 4, "changes": [ { "kind": "INPUT_ADDED", "inputKey": "power_domain" }, { "kind": "REQUIRED_CHANGED", "inputKey": "spec_path" } ], "warnings": [] }`
+
+**Draft 경고(`warnings`)**: 저장·발행을 막지 않는 안내다. Draft 조회(`GET …/draft`)와 발행 응답에 `[ { "sectionKey", "inputKey", "reason", "detail" } ]`로 담는다. 지금 사유는 `LINK_SOURCE_OPTIONAL` 하나다: 필수 Input이 Link로 받는 원본 Input이 선행 System의 최신 발행 버전에서 필수가 아니다(`detail`은 `<systemCode>.<inputKey>`). Prefill과 필수가 아닌 Link는 대상이 아니다.
 
 ### `POST /admin/versions/{vid}/apply-preview`
 요청 `{ "fromVersionIds": [12] }`(같은 System의 옛 발행 버전, 아니면 400) → 그 버전을 따르는 등록 건마다:

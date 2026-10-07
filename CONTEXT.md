@@ -35,7 +35,7 @@ _Avoid_: Version, Phase
 Project의 제품 분류(SoC, Sensor, LSI, Custom …). 확장될 수 있다.
 
 **Related Team (관련 팀)**:
-Project에 관여하는 조직도상의 팀. "우리 팀 Project" 필터의 기준이 된다.
+Project에 관여하는 조직도상의 팀. "내 팀" 필터와 알림 줄의 기준이 된다. ADMIN이 지정하며, 지정하기 전에는 비어 있다(Project 생성자의 팀이 자동으로 들어가지 않는다).
 
 **Team Alias (팀별 과제명)**:
 특정 팀이 Project를 부르는 이름. 없으면 공통 Project 이름을 쓴다.

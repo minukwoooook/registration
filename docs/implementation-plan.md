@@ -182,7 +182,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 
 **Backend**
 - `/erp/projects` 검색·조회·Revision 후보.
-- `POST /projects`(생성자 팀을 Related Team으로), `PATCH`, `resync`(필드 선택), `PATCH /code`(다른 Project가 쓰면 409 + ID, 이력), teams, aliases, `/admin/aliases` 일괄.
+- `POST /projects`(Related Team은 넣지 않음. 2026-10 변경: 처음에는 생성자 팀을 넣었다), `PATCH`, `resync`(필드 선택), `PATCH /code`(다른 Project가 쓰면 409 + ID, 이력), teams, aliases, `/admin/aliases` 일괄.
 - Revision 추가·수정(이름 정규화 `'evt 1'→'EVT1'`, 이름 이력, MTO)·삭제. 전사 Milestone 매칭 시 전사 이름도 정규화.
 - 표시명 계산(조회자 팀 Alias → 공통명)을 screen queries 공통 함수로 둔다.
 - `GET /projects/{id}/hub`: Project 정보, `erpDiff`, Revision(MTO, Milestone). System 영역은 빈 배열.
@@ -378,7 +378,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 - `GET /overview`(Project·System 보기, 알림 줄, System 필터 열, 개수 정렬용 값), 허브의 추천 행·`recommendedOnly`, system-candidates의 추천 사유, "종료 제안" 배지.
 
 **Frontend**
-- S1 등록 현황: Project 기준·System 기준 보기, 내 팀/전체, 진행 중/전체, System 필터와 상태 열, 검색, 알림 줄 칩(입력 필요 → S5, 곧 등록 필요 → S4). 필터·정렬·스크롤을 URL에 보관하고 허브의 [← 등록 현황]으로 복원.
+- S1 등록 현황: Project 기준·System 기준 보기, 전체(기본)/내 팀, 진행 중/전체, System 필터와 상태 열, 검색, 알림 줄 칩(입력 필요 → S5, 곧 등록 필요 → S4). 필터·정렬·스크롤을 URL에 보관하고 허브의 [← 등록 현황]으로 복원.
 - S3 추천 칩(점선 + 사유), S4 추천 카드와 [추천 | 전체 | 내가 담당].
 - S8 기본 적용·알람 탭(선행 누락 경고, 기존 Project 적용, Alarm Rule 표와 D-N 칩, 다음 발송 예정), S10 기본 구성.
 

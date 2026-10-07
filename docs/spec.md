@@ -9,6 +9,7 @@
   - **PM**: ADMIN 페이지를 뺀 모든 화면과 기능(등록 현황, Project 허브, System 추가·입력, System 기준 화면, 시스템 현황, 비활성화·해제, 지원 기간 수정)을 쓸 수 있다.
   - **ADMIN**: PM의 기능에 더해 ADMIN 페이지(System 정의, 의존 그래프, 기본 구성, 기준 정보)를 쓸 수 있다.
 - 같은 권한 안에서는 세밀하게 제한하지 않는다. ADMIN이면 누구나 모든 System을 정의·수정하고, 로그인한 사용자면 누구나 Registration 값을 입력·수정한다. 대신 추적이 필요한 변경은 이력으로 남긴다. [ADR-0016](adr/0016-open-edit-with-history.md)
+  - 예외: Project의 **Related Team과 Team Alias**는 ADMIN만 편집한다(허브와 기준 정보 모두). Related Team이 "내 팀" 필터와 알림 줄의 기준이라, 팀과 Project의 매핑을 부서가 관리하기 위해서다. PM은 값을 볼 수만 있다.
 
 ## 1. 시스템 관리 (ADMIN) 페이지
 
@@ -67,6 +68,7 @@
   - 순환 관계와 PR→P 관계는 금지한다.
   - Input 연결은 선행 목록에 있는 System만 가리킬 수 있다. 이 System의 최신 발행 버전이나 Draft에 어떤 선행을 가리키는 연결이 있으면, 그 선행은 목록에서 뺄 수 없다.
   - 선행 System 화면에는 "이 Input을 참조하는 후행 System"을 표시한다. 참조되는 Input을 바꾸거나 삭제하려 하면 경고한다.
+  - **필수 Link가 필수 아닌 원본을 가리키면 경고한다**(막지 않음). 원본 칸이 비어도 선행은 IN_PROGRESS가 될 수 있어, 후행이 계속 INCOMPLETE로 남을 수 있기 때문이다. Draft 조회와 발행 응답의 경고로 돌려주고, 변경 요약·발행 확인과 그 Input의 속성 패널에 보여준다. 원본의 필수 여부는 연결 원본과 같이 선행의 최신 발행 버전 기준이다. Prefill과 필수가 아닌 Link는 대상이 아니다.
   - 전체 의존 그래프 화면을 제공한다(1차 범위에 포함).
 - **Default System**: System 화면에서 "기본 적용 Product Type"을 체크한다. Product Type별 목록 탭도 따로 둔다. 선행 System이 기본 목록에 없으면 경고한다.
 - **Alarm Rule**: System, Product Type, Milestone, 사전 알림 일수 목록(예: 30, 14, 7)으로 구성한다.
@@ -79,7 +81,7 @@
   - Sub Category 타입: **User Defined**(`USER_DEFINED`, 목록 쿼리 없음)는 마이그레이션으로 제공하며, 이름만 바꿀 수 있고 삭제할 수 없다. 기준 정보 화면에서 새로 추가하는 타입은 모두 목록형이므로 목록 쿼리가 반드시 있어야 한다. Section이 쓰고 있는 타입은 삭제할 수 없다.
   - Sub Category 타입의 이름은 코드처럼 겹칠 수 없다(대소문자만 다른 이름도 같은 이름으로 본다). 입력 정의 화면은 이름만 보여주고, 목록형 Section의 이름도 타입 이름에서 오기 때문이다. 추가와 이름 변경 모두에 적용한다.
   - 프로그램 로직이 의존하는 코드 그룹(`CODE.SYSTEM_YN='Y'`: 상태값, Input 타입 등)은 화면에서 **읽기 전용**이다. 이 코드는 마이그레이션 SQL로만 바꾼다.
-  - 팀별 과제명과 관련 팀은 허브(Project 단위)와 기준 정보(여러 Project 일괄) 양쪽에서 편집할 수 있다.
+  - 팀별 과제명과 관련 팀은 ADMIN이 허브(Project 단위)와 기준 정보(여러 Project 일괄) 양쪽에서 편집할 수 있다.
 
 ## 2. 등록 현황 페이지
 
@@ -88,14 +90,14 @@
   - 행을 클릭하면 Project 허브로 이동한다. 펼침 영역은 두지 않는다. 필터, 정렬, 스크롤 상태는 URL에 보관하고, 허브의 [← 등록 현황]으로 돌아오면 복원한다.
   - System 필터를 적용하면 목록을 해당 System이 등록되었거나 추천되는 Project로 좁히고, **해당 System 상태 열**(PR System은 Revision별 칩)을 추가한다. [값 비교]를 누르면 System 기준 화면으로 간다.
 - **System 기준 보기(전환)**: 행은 System이고, 그 System이 지원하는 Project를 상태 칩으로 보여준다. System 이름을 누르면 System 기준 화면으로 간다.
-- 상단의 **"내 팀 Project 알림"** 줄: 내 팀이 Related Team인 Project에서 입력 필요와 곧 등록 필요 건을 칩으로 보여준다. 입력 필요 칩을 누르면 입력 화면으로, 곧 등록 필요 칩을 누르면 System과 Revision이 미리 선택된 System 추가 화면으로 간다.
-- 기본 필터는 "내 팀 + 진행 중 Project"이고, [전체]로 모두 볼 수 있다.
+- 상단의 **알림 줄**: 목록과 같은 팀 필터를 따르는 진행 중 Project에서 입력 필요와 곧 등록 필요 건을 칩으로 보여준다. [전체]면 모든 진행 중 Project가 대상이고 이름은 "Project 알림", [내 팀]이면 내 팀이 Related Team인 진행 중 Project가 대상이고 이름은 "내 팀 Project 알림"이다. 입력 필요 칩을 누르면 입력 화면으로, 곧 등록 필요 칩을 누르면 System과 Revision이 미리 선택된 System 추가 화면으로 간다.
+- 기본 필터는 "전체 + 진행 중 Project"이고, [내 팀]으로 내 팀이 Related Team인 Project만 볼 수 있다. Related Team은 ADMIN이 지정하기 전에는 비어 있으므로, 처음부터 모든 Project가 보이도록 전체를 기본으로 한다.
 - Project 이름은 조회자 팀의 Team Alias로 보여주고, 없으면 공통명을 쓴다. Project 검색은 공통명과 모든 Alias를 대상으로 한다.
 
 ## 3. Project 허브 (Project와 Revision 추가)
 
 - 상단에 단계 표시 `①Project → ②Revision → ③System`가 있다. 순서를 강제하지 않고 진행 상태만 보여준다.
-- 신규 Project: 전사 목록에서 검색해 선택하면 값이 자동으로 채워지고 수정할 수 있다. 목록에 없으면 직접 입력한다(LOCAL). 생성자의 팀이 Related Team으로 자동 등록된다.
+- 신규 Project: 전사 목록에서 검색해 선택하면 값이 자동으로 채워지고 수정할 수 있다. 목록에 없으면 직접 입력한다(LOCAL). Related Team은 자동으로 정하지 않는다. 생성 직후에는 비어 있고, ADMIN이 매핑하면 그때부터 그 팀의 "내 팀" Project가 된다.
 - 전사 Project에서 가져온 값과 전사의 현재 값이 다르면 "전사 값과 다름"을 표시하고 [재동기화]를 제공한다. [ADR-0003](adr/0003-snapshot-erp-project.md)
 - 상단에 [← 등록 현황]을 둔다. 누르면 목록의 필터, 정렬, 스크롤이 복원된다.
 - **Project 공통 System**: P System을 상태 칩으로 보여준다. Revision이 없어도 추가할 수 있다.
@@ -112,7 +114,7 @@
 - Project Status(진행/종료): 가장 늦은 MTO가 지나면 "종료 제안" 배지를 보여주고, 전환은 수동으로 한다.
   - 종료는 **표시·필터용**이다. Registration의 상태와 Health Check에는 영향을 주지 않으므로, 종료된 Project에 지원 중인 Registration이 남을 수 있다.
   - 종료된 Project에는 알람 메일을 보내지 않고 추천도 하지 않는다.
-- Related Team과 Team Alias를 관리한다.
+- Related Team과 Team Alias를 보여준다. 편집([관리])은 ADMIN만 할 수 있다(위 '사용자와 권한'의 예외).
 
 ## 4. System 추가·입력 페이지
 
@@ -123,7 +125,8 @@
   - Scope는 화면에서 `P`/`PR` 대신 **Project 공통**/**Revision별**로 쓴다. System을 고르면 패널이 등록 단위를 안내한다("Project 전체에 한 번 등록합니다" / "Revision마다 따로 등록합니다"). Project 공통 System이면 Revision 칸을 보이지 않는다.
   - Revision별 System을 고를 때 Revision이 없거나 원하는 Revision이 없으면, 패널의 [+ 새 Revision 추가]로 그 자리에서 만든다(허브의 Revision 추가와 같은 규칙과 API). 만든 Revision이 바로 선택된다.
 - **입력 폼**: Section별로 구성한다. Sub Category Section은 **Item마다 카드(아코디언)**로 보여주고, 카드를 접으면 값 요약과 상태를 표시한다.
-  - Link 값은 "○○에서 연결 · 읽기 전용", 기본값은 "기본값" 배지로 구분한다.
+  - Link 값은 "○○에서 연결 · 읽기 전용", 기본값은 "기본값" 배지로 구분한다. 선행 값이 없는 Link 칸은 원인과 바로 가기를 보여준다(아래 비즈니스 규칙 '막힌 Link 안내').
+  - 상단에 Project 허브로 가는 [← <Project 이름>]을 둔다. 어디서 들어왔든 같은 곳(허브)으로 간다.
   - [다른 등록에서 불러오기], [다른 등록과 비교](System 기준 화면으로 이동), [변경 이력] 버튼을 둔다.
 - **선행 System 순차 등록** [ADR-0011](adr/0011-predecessor-warn-and-sequential-flow.md)
   1. 아직 등록되지 않은 선행 System을 모두(선행의 선행까지) 체크박스로 보여주고 함께 등록할지 묻는다. 중간 선행이 이미 등록되어 있어도 그 위의 미등록 선행까지 보여준다(Z → A → B에서 A만 등록되어 있으면 Z를 묻는다). DEACTIVATED인 Registration은 등록된 것으로 본다. 발행된 버전이 없거나 사용 중지된 선행은 등록할 수 없으므로 빼고 안내한다.
@@ -156,7 +159,7 @@
 - 상단에 System 이름, Scope, 설명, 담당자, 최신 발행 버전과 상태별 건수(지원 중, 입력 필요, 완료)를 보여준다.
 - **등록 목록 탭**: 행은 이 System의 Registration 전체다. 열은 상태, 버전, 지원 기간과 **사용자가 고른 Input 열**이다. 고른 열은 브라우저에 기억한다.
   - 고를 수 있는 열은 최신 발행 버전의 공통 Section Input과, Sub Category Section마다 한 열이다. Sub Category Section 열은 그 Registration의 Item 목록으로 요약한다.
-  - 필터: 상태(전체 또는 한 상태), 내 팀(기본, 등록 현황과 같이 Project 관련 팀 기준)/전체.
+  - 필터: 상태(전체 또는 한 상태), 전체(기본)/내 팀(등록 현황과 같이 Project 관련 팀 기준).
   - 체크박스로 등록 건을 고르고 [선택 비교]를 누르면 값 비교 탭으로 간다.
 - **값 비교 탭**: 열은 고른 Registration, 행은 Input이다. 2개 이상이어야 비교가 되고, 1개뿐이면 "비교할 등록을 추가하세요"와 [+ 비교 대상]을 보여준다.
   - 첫 열이 **기준**이고, 기준과 다른 칸을 강조한다. 기준 열은 칩을 클릭해서 바꿀 수 있다. [차이만 보기] 토글이 있다.
@@ -183,7 +186,7 @@
 - 칸 우선순위: `오류 > 경고 > 입력 필요 > 정상 > Done > 비활성`. Project 단위 보기에서 PR System 칸은 그 Project의 Revision 중 가장 우선순위가 높은 상태를 표시한다.
 - [Project 단위 | Revision 단위] 전환을 제공한다. Revision 단위에서는 행이 Project·Revision이고, P System 칸은 Project의 첫 행에만 표시한다.
 - 상단에 상태별 **등록 건수**(오류, 경고, 입력 필요, 정상, Done, 비활성)를 보여주고, 누르면 그 상태로 필터한다.
-- 필터: 진행 중(기본, Project 상태 ONGOING 기준)/전체, 내 팀(기본)/전체 팀, Project, System. 보이는 Project 중 아무도 쓰지 않는 System 열은 숨긴다.
+- 필터: 진행 중(기본, Project 상태 ONGOING 기준)/전체, 전체 팀(기본)/내 팀, Project, System. 보이는 Project 중 아무도 쓰지 않는 System 열은 숨긴다.
 - 칸 툴팁에는 Revision별 결과, 메시지, 연속 횟수, 마지막 체크 시각을 보여준다. 칸을 누르면 입력 화면이나 체크 이력으로, 행을 누르면 허브로, 열 머리를 누르면 System 기준 화면으로 간다. [지금 체크] 버튼이 있다.
 - Health Check 실행 대상은 **IN_PROGRESS이면서 Health Check 쿼리가 있고 사용(`HEALTH_USE_YN='Y'`)인 System**의 Registration이다. 사용을 끄면 쿼리가 없는 것과 같이 취급한다(히트맵 "체크 없음").
 - 쿼리 규약: `STATUS`('OK'/'WARN'/'FAIL')와 `MESSAGE`를 반환한다.
@@ -268,6 +271,10 @@
 - **Prefill 복사 시점**: 값 칸이 생길 때 선행 값을 복사한다. 그때 선행 값이 없었으면, 나중에 선행 값이 생길 때 후행 칸이 **비어 있으면** 복사한다. 후행 칸에 값이 있으면 어떤 경우에도 덮어쓰지 않는다.
 - **연결 끊김**: 선행 Registration이 없거나, DEACTIVATED이거나, 선행이 선행 목록에서 빠졌거나(옛 버전의 연결), 선행 Registration이 따르는 버전에 원본 Input이 없으면 선행 값이 없는 것으로 본다. 원본 Input이 빠진 경우 보존된 값이 있어도 따라가지 않는다. 선행이 DONE이면 연결을 유지한다.
 - **끊긴 연결의 후행 값**: 연결이 끊기면 후행에 이미 복사된 값은 **지우지 않고 그대로 둔다**(필수 Link Input이면 누락으로 센다). 연결이 다시 이어지면(선행 해제, 선행 재등록) 그때의 선행 값으로 다시 동기화한다. 반대로 연결이 살아 있는데 선행 값이 비면(선행 칸을 비움, 같은 이름의 선행 Item 삭제) Link 값도 함께 비운다.
+- **막힌 Link 안내**: Link Input에 선행 값이 없으면 입력 화면은 그 칸에 원인과 함께 바로 가기를 보여준다. PM이 어디를 고쳐야 하는지 화면 안에서 찾아갈 수 있게 하기 위해서다.
+  - 선행 Registration이 있으면(값이 비었거나 원본 Input이 빠짐, DEACTIVATED) [<선행 System>에서 입력 →]으로 그 Registration의 입력 화면을 열고, 원본 칸을 펼쳐 강조한다(Item → Item이면 같은 이름의 Item).
+  - 선행 Registration이 없으면 [<선행 System> 등록 →]으로 그 System(PR이면 같은 Revision)이 미리 선택된 System 추가 화면을 연다.
+- **선행 배지의 "값 필요"**: 선행 배지는 선행 Registration 자신의 상태를 보여주므로, 원본 칸이 선행에서 필수가 아니면 선행은 IN_PROGRESS인데 후행은 막힐 수 있다. 그래서 이 Registration의 **필수** Link Input 중 그 선행 Registration에서 값을 받지 못한 칸이 있으면 배지에 "값 필요"(칸 수)를 덧붙인다. 필수만 세는 이유는 누락 수와 같은 기준이기 때문이다.
 
 ### 값의 출처와 기본값
 
