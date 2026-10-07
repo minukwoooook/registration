@@ -21,7 +21,7 @@ export function HealthPage() {
   const [open, setOpen] = useState<{ row: HeatmapRow; systemId: number } | null>(null);
 
   const view = params.get("view") === "revision" ? "revision" : "project";
-  const team = params.get("team") === "all" ? "all" : "mine";
+  const team = params.get("team") === "mine" ? "mine" : "all";
   const status = params.get("status") === "all" ? "all" : "ongoing";
   const state = STATES.find((s) => s === params.get("state")) ?? null;
   const projectIds = ids(params.get("projectIds"));
@@ -85,10 +85,10 @@ export function HealthPage() {
         />
         <Segmented
           value={team}
-          onChange={(v) => update({ team: v === "mine" ? null : v })}
+          onChange={(v) => update({ team: v === "all" ? null : v })}
           options={[
-            { value: "mine", label: "내 팀" },
             { value: "all", label: "전체 팀" },
+            { value: "mine", label: "내 팀" },
           ]}
         />
         <Select

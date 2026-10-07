@@ -171,7 +171,7 @@ describe("SystemViewPage (S12) header and 등록 목록", () => {
     expect(screen.getByTestId("count-DONE")).toHaveTextContent("1");
     // all of the System's Registrations (canvas F6), not just the filtered rows
     expect(screen.getByRole("tab", { name: "등록 목록 · 12", selected: true })).toBeInTheDocument();
-    expect(listQueries[0].get("team")).toBe("mine");
+    expect(listQueries[0].get("team")).toBe("all");
   });
 
   it("lists Registrations with the picked Input columns, remembered in the browser", async () => {
@@ -204,8 +204,9 @@ describe("SystemViewPage (S12) header and 등록 목록", () => {
   it("filters by status and team through the request", async () => {
     renderAt(tree, "/systems/3");
     await screen.findByText("A칩 / EVT1");
-    await userEvent.click(screen.getByRole("radio", { name: "전체" }).closest("label")!);
-    await waitFor(() => expect(listQueries.at(-1)?.get("team")).toBe("all"));
+    await userEvent.click(screen.getByRole("radio", { name: "내 팀" }).closest("label")!);
+    await waitFor(() => expect(listQueries.at(-1)?.get("team")).toBe("mine"));
+    expect(where()).toContain("team=mine");
     await userEvent.click(screen.getByRole("combobox", { name: "상태" }));
     await userEvent.click(await screen.findByTitle("입력 필요"));
     await waitFor(() => expect(listQueries.at(-1)?.get("status")).toBe("INCOMPLETE"));

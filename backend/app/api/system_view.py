@@ -14,7 +14,7 @@ router = APIRouter(prefix="/systems")
 @router.get("/{system_id}/registrations", response_model=RegistrationListOut)
 def registrations(
     system_id: int,
-    team: str = "mine",
+    team: str = "all",
     status: str | None = None,
     conn: oracledb.Connection = Depends(get_conn),
     user: CurrentUser = Depends(current_user),

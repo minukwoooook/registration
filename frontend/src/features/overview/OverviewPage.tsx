@@ -23,7 +23,7 @@ export function OverviewPage() {
   const restored = useRef(false);
 
   const view = params.get("view") === "system" ? "system" : "project";
-  const team = params.get("team") === "all" ? "all" : "mine";
+  const team = params.get("team") === "mine" ? "mine" : "all";
   const status = params.get("status") === "all" ? "all" : "ongoing";
   const system = view === "project" && params.get("system") ? Number(params.get("system")) : null;
   const q = params.get("q") ?? "";
@@ -112,10 +112,10 @@ export function OverviewPage() {
           />
           <Segmented
             value={team}
-            onChange={(v) => update({ team: v === "mine" ? null : v })}
+            onChange={(v) => update({ team: v === "all" ? null : v })}
             options={[
-              { value: "mine", label: "내 팀" },
               { value: "all", label: "전체" },
+              { value: "mine", label: "내 팀" },
             ]}
           />
           {view === "project" && (
@@ -158,7 +158,7 @@ export function OverviewPage() {
           <Spin />
         ) : (
           <>
-            <AlertBar alerts={data.data.alerts} />
+            <AlertBar alerts={data.data.alerts} team={team} />
             {view === "project" && system != null && (
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                 <Typography.Text type="secondary">

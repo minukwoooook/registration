@@ -1,4 +1,4 @@
-"""S1 등록 현황 (GET /overview): Project or System view, the team's alert chips and counts
+"""S1 등록 현황 (GET /overview): Project or System view, the alert chips and counts
 (spec.md → 등록 현황 페이지; ADR-0018 screen-level read)."""
 
 from app import clock
@@ -64,9 +64,9 @@ class _Project:
         return f"{where} · {self.world.systems[system_id].system_name}"
 
 
-def _alerts(mine: list[_Project]) -> list[Alert]:
+def _alerts(targets: list[_Project]) -> list[Alert]:
     due, incomplete = [], []
-    for p in mine:
+    for p in targets:
         pid = p.view.project.id
         for (sid, rid), (_, left) in p.recs.items():
             if left is not None:
@@ -193,14 +193,17 @@ def overview(
     def ongoing(p: _Project) -> bool:
         return p.view.project.status == "ONGOING"
 
+    def in_team(p: _Project) -> bool:
+        return team == "all" or mine(p)
+
     visible = [
         p
         for p in all_projects
-        if (team == "all" or mine(p))
+        if in_team(p)
         and (status == "all" or ongoing(p))
         and _matches(p.view, aliases.get(p.view.project.id, {}), q)
     ]
-    alerts = _alerts([p for p in all_projects if mine(p) and ongoing(p)])
+    alerts = _alerts([p for p in all_projects if in_team(p) and ongoing(p)])
     if view == "system":
         return OverviewOut(alerts=alerts, system_rows=_system_rows(world, visible))
     if system_id is not None:

@@ -25,7 +25,7 @@ def _ids(text: str) -> set[int]:
 @router.get("/heatmap", response_model=HeatmapOut)
 def get_heatmap(
     view: Literal["project", "revision"] = "project",
-    team: Literal["mine", "all"] = "mine",
+    team: Literal["mine", "all"] = "all",
     status: Literal["ongoing", "all"] = "ongoing",
     state: Literal["ERROR", "WARNING", "INCOMPLETE", "OK", "DONE", "DEACTIVATED"] | None = None,
     project_ids: str = Query("", alias="projectIds"),

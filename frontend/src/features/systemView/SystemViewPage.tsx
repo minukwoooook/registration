@@ -117,7 +117,7 @@ function ListTab({ sid, data }: { sid: number; data: RegistrationList }) {
       return next;
     });
   const visible = data.columns.filter((c) => shown.includes(c.key));
-  const team = params.get("team") === "all" ? "all" : "mine";
+  const team = params.get("team") === "mine" ? "mine" : "all";
 
   return (
     <Space orientation="vertical" size={12} style={{ width: "100%" }}>
@@ -136,10 +136,10 @@ function ListTab({ sid, data }: { sid: number; data: RegistrationList }) {
         <Segmented
           size="small"
           value={team}
-          onChange={(v) => update({ team: v === "mine" ? null : String(v) })}
+          onChange={(v) => update({ team: v === "all" ? null : String(v) })}
           options={[
-            { value: "mine", label: "내 팀" },
             { value: "all", label: "전체" },
+            { value: "mine", label: "내 팀" },
           ]}
         />
         <span style={{ fontSize: 12, fontWeight: 600, color: C.textStrong, marginLeft: 8 }}>
@@ -466,7 +466,7 @@ export function SystemViewPage() {
   const sid = Number(useParams().sid);
   const [params, setParams] = useSearchParams();
   const tab = params.get("tab") === "compare" ? "compare" : "list";
-  const team = params.get("team") === "all" ? "all" : "mine";
+  const team = params.get("team") === "mine" ? "mine" : "all";
   const status = params.get("status") ?? "";
   const list = useQuery({
     queryKey: ["system-registrations", sid, team, status],

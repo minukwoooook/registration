@@ -66,7 +66,7 @@ def names(body: dict) -> list[str]:
 
 
 def test_project_view_shows_my_ongoing_projects(api, world):
-    body = heatmap(api)
+    body = heatmap(api, "?team=mine")
     assert body["summary"] == {
         "ERROR": 1,
         "WARNING": 0,
@@ -105,15 +105,15 @@ def test_project_view_shows_my_ongoing_projects(api, world):
     assert cells[str(world["bus"]["id"])]["state"] == "INCOMPLETE"
 
 
-def test_all_teams_adds_other_projects(api, world):
-    body = heatmap(api, "?team=all")
+def test_all_teams_is_the_default_and_adds_other_projects(api, world):
+    body = heatmap(api)
     assert [r["displayName"] for r in body["rows"]] == ["A-Chip", "B-Sensor"]
     assert body["rows"][1]["cells"][str(world["jira"]["id"])]["state"] == "DEACTIVATED"
     assert body["summary"]["DEACTIVATED"] == 1
 
 
 def test_revision_view_has_a_row_per_revision_and_p_systems_on_the_first(api, world):
-    body = heatmap(api, "?view=revision")
+    body = heatmap(api, "?team=mine&view=revision")
     rows = [(r["revisionName"], sorted(r["cells"])) for r in body["rows"]]
     ids = {k: str(world[k]["id"]) for k in ("perf", "jira", "bus")}
     assert rows == [
@@ -125,7 +125,7 @@ def test_revision_view_has_a_row_per_revision_and_p_systems_on_the_first(api, wo
 
 
 def test_a_state_filter_keeps_only_cells_in_that_state(api, world):
-    body = heatmap(api, "?state=ERROR")
+    body = heatmap(api, "?team=mine&state=ERROR")
     assert names(body) == ["PERF name"]
     (row,) = body["rows"]
     assert list(row["cells"]) == [str(world["perf"]["id"])]
@@ -133,14 +133,14 @@ def test_a_state_filter_keeps_only_cells_in_that_state(api, world):
 
 
 def test_project_and_system_filters(api, world):
-    body = heatmap(api, f"?team=all&projectIds={world['b']['id']}")
+    body = heatmap(api, f"?projectIds={world['b']['id']}")
     assert [r["displayName"] for r in body["rows"]] == ["B-Sensor"]
     # The Project filter offers every Project of the team/status filters.
     assert body["projectOptions"] == [
         {"projectId": world["a"]["id"], "displayName": "A-Chip"},
         {"projectId": world["b"]["id"], "displayName": "B-Sensor"},
     ]
-    body = heatmap(api, f"?systemIds={world['perf']['id']},{world['bus']['id']}")
+    body = heatmap(api, f"?team=mine&systemIds={world['perf']['id']},{world['bus']['id']}")
     assert names(body) == ["BUS name", "PERF name"]
     assert body["summary"]["OK"] == 1
 
@@ -148,8 +148,10 @@ def test_project_and_system_filters(api, world):
 def test_a_closed_project_shows_only_with_all(api, world):
     r = api.patch(f"{V1}/projects/{world['a']['id']}", json={"status": "CLOSED"}, headers=PM)
     assert r.status_code == 200, r.json()
-    assert heatmap(api)["rows"] == []
-    assert [r["displayName"] for r in heatmap(api, "?status=all")["rows"]] == ["A-Chip"]
+    assert heatmap(api, "?team=mine")["rows"] == []
+    assert [r["displayName"] for r in heatmap(api, "?team=mine&status=all")["rows"]] == [
+        "A-Chip"
+    ]
 
 
 def test_turning_the_check_off_shows_no_check(api, world):

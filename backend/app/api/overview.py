@@ -16,7 +16,7 @@ router = APIRouter()
 @router.get("/overview", response_model=OverviewOut)
 def get_overview(
     view: Literal["project", "system"] = "project",
-    team: Literal["mine", "all"] = "mine",
+    team: Literal["mine", "all"] = "all",
     status: Literal["ongoing", "all"] = "ongoing",
     system: int | None = None,
     q: str = "",

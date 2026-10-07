@@ -72,8 +72,12 @@ def overview(api, headers=PM, **params):
     return r.json()
 
 
-def test_project_rows_default_to_my_team_ongoing(api, world):
-    out = overview(api)
+def test_project_rows_default_to_all_teams_ongoing(api, world):
+    assert [r["code"] for r in overview(api)["rows"]] == ["PRA", "PRB"]
+
+
+def test_my_team_rows(api, world):
+    out = overview(api, team="mine")
     assert [r["code"] for r in out["rows"]] == ["PRA"]
     row = out["rows"][0]
     assert row["displayName"] == "A-Chip"
@@ -88,11 +92,10 @@ def test_project_rows_default_to_my_team_ongoing(api, world):
     }
 
 
-def test_team_all_and_status_filters(api, world):
-    assert [r["code"] for r in overview(api, team="all")["rows"]] == ["PRA", "PRB"]
+def test_team_and_status_filters(api, world):
     api.patch(f"/api/v1/projects/{world['a']['id']}", json={"status": "CLOSED"}, headers=PM)
-    assert overview(api)["rows"] == []
-    assert [r["code"] for r in overview(api, status="all")["rows"]] == ["PRA"]
+    assert overview(api, team="mine")["rows"] == []
+    assert [r["code"] for r in overview(api, team="mine", status="all")["rows"]] == ["PRA"]
 
 
 def test_search_matches_code_name_and_any_alias(api, world):
@@ -112,11 +115,11 @@ def test_display_name_is_the_viewers_team_alias(api, world):
         json={"aliases": [{"teamCode": "VERIFY", "alias": "비센서"}]},
         headers=PM2,
     )
-    assert overview(api, headers=PM2)["rows"][0]["displayName"] == "비센서"
+    assert overview(api, team="mine", headers=PM2)["rows"][0]["displayName"] == "비센서"
 
 
-def test_alerts_list_due_soon_and_incomplete_of_my_team(api, world):
-    alerts = overview(api, team="all")["alerts"]
+def test_alerts_list_due_soon_and_incomplete_of_the_team_filter(api, world):
+    alerts = overview(api, team="mine")["alerts"]
     assert alerts == [
         {
             "kind": "DUE_SOON",
@@ -141,7 +144,15 @@ def test_alerts_list_due_soon_and_incomplete_of_my_team(api, world):
             "target": {"screen": "S5"},
         },
     ]
-    assert overview(api, headers=PM2)["alerts"] == []
+    assert overview(api, team="mine", headers=PM2)["alerts"] == []
+    assert overview(api, headers=PM2)["alerts"] == alerts  # all teams: every ongoing Project
+
+
+def test_alerts_ignore_the_status_filter_and_search(api, world):
+    alerts = overview(api)["alerts"]
+    assert overview(api, status="all", q="sensor")["alerts"] == alerts
+    api.patch(f"/api/v1/projects/{world['a']['id']}", json={"status": "CLOSED"}, headers=PM)
+    assert overview(api, status="all")["alerts"] == []  # ongoing Projects only
 
 
 def test_system_filter_narrows_rows_and_adds_a_column(api, world):
@@ -183,5 +194,5 @@ def test_system_view_rows_and_chips(api, world):
 
 
 def test_system_view_follows_the_team_filter(api, world):
-    rows = overview(api, view="system", headers=PM2)["systemRows"]
+    rows = overview(api, view="system", team="mine", headers=PM2)["systemRows"]
     assert [(r["name"], len(r["chips"])) for r in rows] == [("JIRA name", 1)]

@@ -98,6 +98,10 @@ def test_list_shows_every_registration_with_columns_to_pick(api, setup):
 
 def test_list_filters_by_team_and_status(api, admin_conn, setup):
     url = f"{SYS}/{setup['system']['id']}/registrations"
+    every = api.get(url, headers=PM).json()  # all teams by default
+    assert sorted(r["registrationId"] for r in every["rows"]) == sorted(
+        [setup["a"], setup["b"], setup["c"]]
+    )
     mine = api.get(url, params={"team": "mine"}, headers=PM).json()
     assert sorted(r["registrationId"] for r in mine["rows"]) == [setup["a"], setup["b"]]
     assert sum(mine["counts"].values()) == 3  # counts ignore the filters

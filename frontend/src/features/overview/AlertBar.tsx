@@ -51,16 +51,17 @@ function text(a: OverviewAlert): string {
   return `${a.label} 입력 필요 ${a.missingCount}${due}`;
 }
 
-// "내 팀 Project 알림" (spec.md → 등록 현황 페이지, canvas F1): 입력 필요 → S5, 곧 등록 필요 → S4
-// with the System and Revision picked. One case never shows as both.
-export function AlertBar({ alerts }: { alerts: OverviewAlert[] }) {
+// The alert bar follows the team filter: "Project 알림" or "내 팀 Project 알림" (spec.md → 등록 현황
+// 페이지, canvas F1). 입력 필요 → S5, 곧 등록 필요 → S4 with the System and Revision picked.
+// One case never shows as both.
+export function AlertBar({ alerts, team }: { alerts: OverviewAlert[]; team: "mine" | "all" }) {
   const [all, setAll] = useState(false);
   const count = (kind: string) => alerts.filter((a) => a.kind === kind).length;
   const shown = all ? alerts : alerts.slice(0, SHOWN);
   return (
     <Card size="small" styles={{ body: { padding: "10px 16px" } }}>
       <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-        <b>내 팀 Project 알림</b>
+        <b>{team === "mine" ? "내 팀 Project 알림" : "Project 알림"}</b>
         <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
           <span style={pill({ background: C.incBg, border: `1px solid ${C.incLine}` })}>
             입력 필요

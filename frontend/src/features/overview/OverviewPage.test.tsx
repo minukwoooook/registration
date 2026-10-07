@@ -77,21 +77,22 @@ const last = () => seen[seen.length - 1];
 afterEach(() => sessionStorage.clear());
 
 describe("OverviewPage (S1 등록 현황)", () => {
-  it("defaults to my team's ongoing Projects in the Project view", async () => {
+  it("defaults to every team's ongoing Projects in the Project view", async () => {
     show();
     expect(await screen.findByText("A칩")).toBeInTheDocument();
     expect(last().get("view")).toBe("project");
-    expect(last().get("team")).toBe("mine");
+    expect(last().get("team")).toBe("all");
     expect(last().get("status")).toBe("ongoing");
-    expect(screen.getByText("내 팀 Project 알림")).toBeInTheDocument();
+    expect(screen.getByText("Project 알림")).toBeInTheDocument();
   });
 
   it("keeps the filters in the URL and refetches", async () => {
     const router = show();
     await screen.findByText("A칩");
-    await userEvent.click(screen.getByTitle("전체"));
-    await waitFor(() => expect(last().get("team")).toBe("all"));
-    expect(router.state.location.search).toContain("team=all");
+    await userEvent.click(screen.getByTitle("내 팀"));
+    await waitFor(() => expect(last().get("team")).toBe("mine"));
+    expect(router.state.location.search).toContain("team=mine");
+    expect(screen.getByText("내 팀 Project 알림")).toBeInTheDocument();
 
     await userEvent.type(screen.getByLabelText("Project · 별칭 검색"), "칩");
     await waitFor(() => expect(last().get("q")).toBe("칩"));
@@ -119,10 +120,10 @@ describe("OverviewPage (S1 등록 현황)", () => {
   });
 
   it("opens the hub from a row and remembers the list address", async () => {
-    const router = show("/overview?team=all&sort=incomplete&order=desc");
+    const router = show("/overview?team=mine&sort=incomplete&order=desc");
     await userEvent.click(await screen.findByText("A칩"));
     expect(router.state.location.pathname).toBe("/projects/1");
-    expect(overviewUrl()).toBe("/overview?team=all&sort=incomplete&order=desc&scroll=0");
+    expect(overviewUrl()).toBe("/overview?team=mine&sort=incomplete&order=desc&scroll=0");
   });
 
   it("restores the scroll position from the URL", async () => {

@@ -111,12 +111,12 @@ function show(path = "/health", jobs: Job[] = []) {
 const last = () => seen[seen.length - 1];
 
 describe("HealthPage (S6 시스템 현황)", () => {
-  it("defaults to my team's ongoing Projects by Project, with counts and a legend", async () => {
+  it("defaults to every team's ongoing Projects by Project, with counts and a legend", async () => {
     show();
     expect(await screen.findByLabelText("DVFS: 오류")).toBeInTheDocument();
     expect(Object.fromEntries(last())).toEqual({
       view: "project",
-      team: "mine",
+      team: "all",
       status: "ongoing",
     });
     const cards = screen.getByRole("group", { name: "상태별 등록 건수" });
@@ -137,9 +137,10 @@ describe("HealthPage (S6 시스템 현황)", () => {
       "true",
     );
     await userEvent.click(screen.getByText("Revision 단위"));
-    await userEvent.click(screen.getByText("전체 팀"));
+    await userEvent.click(screen.getByText("내 팀"));
     await waitFor(() => expect(last().get("view")).toBe("revision"));
-    expect(last().get("team")).toBe("all");
+    expect(last().get("team")).toBe("mine");
+    expect(router.state.location.search).toContain("team=mine");
     expect(router.state.location.search).toContain("state=ERROR");
   });
 

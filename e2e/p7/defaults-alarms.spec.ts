@@ -280,8 +280,8 @@ test("S1: alert chips and counts lead to the right screen; the hub returns to th
   const due = app.getByRole("link", {
     name: `${prj.name}/EVT1 · ${perf.name} D-10`,
   });
-  // Other stages leave pm01's team more alerts than the five shown at first.
-  await expect(app.getByText("내 팀 Project 알림")).toBeVisible();
+  // Other stages leave more alerts than the five shown at first.
+  await expect(app.getByText("Project 알림", { exact: true })).toBeVisible();
   const more = app.getByRole("button", { name: /모두 보기/ });
   if (await more.isVisible()) await more.click();
   await expect(due).toBeVisible();
@@ -301,7 +301,7 @@ test("S1: alert chips and counts lead to the right screen; the hub returns to th
 
   // Filters, sort and scroll come back through the hub's [← 등록 현황]. Enough rows to scroll:
   for (let i = 0; i < 15; i++) await project(request, pt.code);
-  app = await open(page, "/overview?team=all&sort=registered&order=desc");
+  app = await open(page, "/overview?status=all&sort=registered&order=desc");
   const target = app.getByRole("row").filter({ hasText: prj.code });
   await expect(target).toBeVisible();
   const root = app.locator("[data-scroll-root]");
@@ -311,7 +311,7 @@ test("S1: alert chips and counts lead to the right screen; the hub returns to th
   await target.dispatchEvent("click");
   await expect(page.getByTestId("route")).toContainText(`/projects/${prj.id}`);
   await app.getByRole("link", { name: "← 등록 현황" }).click();
-  await expect(page.getByTestId("route")).toContainText("team=all");
+  await expect(page.getByTestId("route")).toContainText("status=all");
   await expect(page.getByTestId("route")).toContainText("sort=registered");
   await expect(
     app.getByRole("row").filter({ hasText: prj.code }),

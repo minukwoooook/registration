@@ -29,9 +29,17 @@ const incomplete: OverviewAlert = {
   target: { screen: "S5" },
 };
 
-describe("AlertBar (내 팀 Project 알림)", () => {
+describe("AlertBar (Project 알림)", () => {
+  it("names the bar after the team filter", () => {
+    const { unmount } = renderAt(<AlertBar alerts={[]} team="all" />);
+    expect(screen.getByText("Project 알림")).toBeInTheDocument();
+    unmount();
+    renderAt(<AlertBar alerts={[]} team="mine" />);
+    expect(screen.getByText("내 팀 Project 알림")).toBeInTheDocument();
+  });
+
   it("counts each kind and links 곧 등록 필요 to S4, 입력 필요 to S5", () => {
-    renderAt(<AlertBar alerts={[due(7, 14), incomplete]} />);
+    renderAt(<AlertBar alerts={[due(7, 14), incomplete]} team="all" />);
     expect(screen.getByText("곧 등록 필요").nextSibling).toHaveTextContent("1");
     expect(screen.getByText("입력 필요").nextSibling).toHaveTextContent("1");
     expect(screen.getByRole("link", { name: "A칩/EVT1 · S7 D-14" })).toHaveAttribute(
@@ -45,7 +53,9 @@ describe("AlertBar (내 팀 Project 알림)", () => {
   });
 
   it("links a P System without a Revision", () => {
-    renderAt(<AlertBar alerts={[{ ...due(9, 3), revisionId: null, label: "A칩 · JIRA" }]} />);
+    renderAt(
+      <AlertBar alerts={[{ ...due(9, 3), revisionId: null, label: "A칩 · JIRA" }]} team="all" />,
+    );
     expect(screen.getByRole("link", { name: "A칩 · JIRA D-3" })).toHaveAttribute(
       "href",
       "/projects/1/systems/new?system=9",
@@ -53,7 +63,7 @@ describe("AlertBar (내 팀 Project 알림)", () => {
   });
 
   it("shows five chips, then all on [모두 보기]", async () => {
-    renderAt(<AlertBar alerts={[1, 2, 3, 4, 5, 6, 7].map((n) => due(n, n))} />);
+    renderAt(<AlertBar alerts={[1, 2, 3, 4, 5, 6, 7].map((n) => due(n, n))} team="all" />);
     expect(screen.getAllByRole("link")).toHaveLength(5);
     await userEvent.click(screen.getByRole("button", { name: "모두 보기 (7)" }));
     expect(screen.getAllByRole("link")).toHaveLength(7);
@@ -61,7 +71,7 @@ describe("AlertBar (내 팀 Project 알림)", () => {
   });
 
   it("says when there is nothing to do", () => {
-    renderAt(<AlertBar alerts={[]} />);
+    renderAt(<AlertBar alerts={[]} team="all" />);
     expect(screen.getByText("처리할 알림이 없습니다")).toBeInTheDocument();
   });
 });
