@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
@@ -20,16 +20,8 @@ const REVS: Revision[] = [
   { id: 12, name: "PROTO", mto: null, milestones: [] },
 ];
 
-function show(onChanged = vi.fn(), source: "ERP" | "LOCAL" = "ERP") {
-  renderAt(
-    <RevisionHeaders
-      projectId={1}
-      projectCode="PRJ1"
-      source={source}
-      revisions={REVS}
-      onChanged={onChanged}
-    />,
-  );
+function show(onChanged = vi.fn()) {
+  renderAt(<RevisionHeaders revisions={REVS} onChanged={onChanged} />);
   return onChanged;
 }
 
@@ -51,9 +43,6 @@ describe("RevisionHeaders", () => {
   it("is the header row of the System × Revision table", () => {
     renderAt(
       <RevisionHeaders
-        projectId={1}
-        projectCode="PRJ1"
-        source="ERP"
         revisions={REVS}
         onChanged={vi.fn()}
         rows={[
@@ -76,44 +65,24 @@ describe("RevisionHeaders", () => {
     );
   });
 
-  it("adds a Revision from the ERP candidates first", async () => {
-    let body: unknown;
-    server.use(
-      http.get(`${API}/erp/projects/PRJ1/revisions`, () =>
-        HttpResponse.json([
-          { name: "EVT0", erpName: "EVT0", added: false, milestones: [] },
-          { name: "EVT1", erpName: "Evt 1", added: true, milestones: [] },
-        ]),
-      ),
-      http.post(`${API}/projects/1/revisions`, async ({ request }) => {
-        body = await request.json();
-        return HttpResponse.json({ id: 13, name: "EVT0", mto: null }, { status: 201 });
-      }),
-    );
-    const onChanged = show();
-    await userEvent.click(screen.getByRole("button", { name: "Revision 추가" }));
-    const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByRole("radio", { name: /EVT1/ })).toBeDisabled();
-    await userEvent.click(within(dialog).getByRole("radio", { name: /EVT0/ }));
-    await userEvent.click(within(dialog).getByRole("button", { name: "추가" }));
-    await waitFor(() => expect(body).toEqual({ name: "EVT0", mto: null }));
-    expect(onChanged).toHaveBeenCalled();
+  it("leaves adding a Revision to the hub's top button", () => {
+    show();
+    expect(screen.queryByRole("button", { name: /Revision 추가/ })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("columnheader")).toHaveLength(REVS.length + 1);
   });
 
-  it("adds a Revision by name when it is not in the ERP list", async () => {
-    let body: unknown;
-    server.use(
-      http.post(`${API}/projects/1/revisions`, async ({ request }) => {
-        body = await request.json();
-        return HttpResponse.json({ id: 13, name: "EVT9", mto: null }, { status: 201 });
-      }),
-    );
-    show(vi.fn(), "LOCAL");
-    await userEvent.click(screen.getByRole("button", { name: "Revision 추가" }));
-    const dialog = await screen.findByRole("dialog");
-    await userEvent.type(within(dialog).getByLabelText("Revision 이름"), "evt 9");
-    await userEvent.click(within(dialog).getByRole("button", { name: "추가" }));
-    await waitFor(() => expect(body).toEqual({ name: "evt 9", mto: null }));
+  it("points an empty table to the step it needs: a Revision first, then a System", () => {
+    renderAt(<RevisionHeaders revisions={[]} onChanged={vi.fn()} />);
+    expect(
+      screen.getByText(
+        "아직 Revision이 없습니다 · Revision별 System은 먼저 [+ Revision 추가]로 Revision을 추가한 뒤 등록하세요",
+      ),
+    ).toBeInTheDocument();
+    cleanup();
+    show();
+    expect(
+      screen.getByText("Revision별로 등록된 System이 없습니다 · [+ System 추가]에서 추가하세요"),
+    ).toBeInTheDocument();
   });
 
   it("renames a Revision from its header menu", async () => {

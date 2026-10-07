@@ -1,16 +1,12 @@
-import { MoreOutlined, PlusOutlined } from "@ant-design/icons";
+import { MoreOutlined } from "@ant-design/icons";
 import { useMutation } from "@tanstack/react-query";
 import { Button, Checkbox, Dropdown, Form, Input, Modal } from "antd";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { apiFetch } from "../../api/client";
 import type { HubMatrixRow, Revision } from "../../api/types";
 import { C } from "../../app/theme";
-import { RevisionAddDialog } from "./RevisionAddDialog";
 
 type Props = {
-  projectId: number;
-  projectCode: string;
-  source: string;
   revisions: Revision[];
   onChanged: () => void;
   /** System rows of the matrix; each cell is drawn by `renderCell`. */
@@ -19,7 +15,7 @@ type Props = {
   recommendedRows?: HubMatrixRow[];
   renderCell?: (row: HubMatrixRow, revision: Revision) => ReactNode;
 };
-type Editing = { kind: "rename" | "mto"; revision: Revision } | { kind: "add" } | null;
+type Editing = { kind: "rename" | "mto"; revision: Revision } | null;
 
 const monthDay = (iso: string | null | undefined) => (iso ? iso.slice(5) : "");
 const short = (iso: string) => iso.slice(2);
@@ -40,11 +36,8 @@ const td: CSSProperties = {
 };
 
 // The S3 System × Revision table. Column headers show name, MTO and ERP milestones with the
-// header menu ([이름 변경] [MTO 수정] [삭제]); the last column is [+ Revision 추가].
+// header menu ([이름 변경] [MTO 수정] [삭제]). Revisions are added from the hub's top button.
 export function RevisionHeaders({
-  projectId,
-  projectCode,
-  source,
   revisions,
   onChanged,
   rows = [],
@@ -95,7 +88,6 @@ export function RevisionHeaders({
           {renderCell?.(row, r)}
         </td>
       ))}
-      <td style={td} />
     </tr>
   );
 
@@ -151,18 +143,6 @@ export function RevisionHeaders({
                 </div>
               </th>
             ))}
-            <th scope="col" style={{ ...th, width: 160 }}>
-              <Button
-                type="text"
-                size="small"
-                icon={<PlusOutlined />}
-                aria-label="Revision 추가"
-                style={{ color: C.primary }}
-                onClick={() => setEditing({ kind: "add" })}
-              >
-                Revision 추가
-              </Button>
-            </th>
           </tr>
         </thead>
         <tbody>
@@ -170,7 +150,7 @@ export function RevisionHeaders({
           {recommendedRows.length > 0 && (
             <tr>
               <td
-                colSpan={revisions.length + 2}
+                colSpan={revisions.length + 1}
                 style={{ ...td, background: C.headBg, fontSize: 12, fontWeight: 600 }}
               >
                 추천 · 아직 어느 Revision에도 없음
@@ -180,22 +160,15 @@ export function RevisionHeaders({
           {recommendedRows.map((row) => systemRow(row, true))}
           {rows.length === 0 && recommendedRows.length === 0 && (
             <tr>
-              <td colSpan={revisions.length + 2} style={{ ...td, color: C.muted }}>
-                Revision별로 등록된 System이 없습니다 · [+ System 추가]에서 추가하세요
+              <td colSpan={revisions.length + 1} style={{ ...td, color: C.muted }}>
+                {revisions.length === 0
+                  ? "아직 Revision이 없습니다 · Revision별 System은 먼저 [+ Revision 추가]로 Revision을 추가한 뒤 등록하세요"
+                  : "Revision별로 등록된 System이 없습니다 · [+ System 추가]에서 추가하세요"}
               </td>
             </tr>
           )}
         </tbody>
       </table>
-      {editing?.kind === "add" && (
-        <RevisionAddDialog
-          projectId={projectId}
-          projectCode={projectCode}
-          fromErp={source === "ERP"}
-          onDone={done}
-          onCancel={() => setEditing(null)}
-        />
-      )}
       {editing?.kind === "rename" && (
         <RenameDialog revision={editing.revision} onDone={done} onCancel={() => setEditing(null)} />
       )}

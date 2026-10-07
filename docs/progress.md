@@ -383,7 +383,7 @@
 
 ## 화면 확인 피드백 (P10 전, 2026-10-06)
 
-사용자가 화면을 직접 써 보며 준 피드백 네 건을 반영했다.
+사용자가 화면을 직접 써 보며 준 피드백 다섯 건을 반영했다.
 
 **결과**: `make db-reset`(두 번), `make lint`, `make test`(Backend 단위 337 · DB 통합 421 · Frontend 355), `make e2e`(P0~P9 54)가 통과했다.
 
@@ -395,3 +395,5 @@
 - `default_source`의 이름을 "기본값 방식" → "기본값 출처"로 바꾸고(V012), 무엇을 넣는지 안내를 붙였다.
 - Input이 하나도 없는 System도 발행할 수 있다(`EMPTY_DEFINITION` 삭제). 등록 자체가 의미인 System으로, 생성하면 바로 IN_PROGRESS이고 담당자는 `V_REG_SUMMARY`로 등록 여부를 본다. DB 구조 변경은 없다. PM 화면과 S8 미리보기는 "입력 항목이 없는 System입니다. 등록만으로 완료됩니다."를 보여준다.
 - System Code: 영문 대문자로 시작하는 대문자·숫자·`_` 30자 이내로 정했다(서버 400 검사). S7 새 System 대화상자는 이름 → Code → Scope 순서이고, 이름에서 Code를 자동으로 만든다(`BUS_CONFIG`, 겹치면 `_2`). 사용자가 Code를 고치면 더 따라가지 않는다. Code 칸에는 담당자 View에서 쓰는 용도를 안내한다.
+- S3 허브: [+ Revision 추가]를 표 머리 마지막 열에서 두 카드 위로 옮겨 [+ System 추가] 왼쪽에 둔다(둘 다 primary, 등록 순서대로). 표의 빈 마지막 열은 없앴다. 표가 비었을 때 Revision이 없으면 Revision 추가를 먼저 안내한다.
+- `InputsTab.test.tsx`의 "warns before removing an Input a successor links to"가 전체 실행 부하에서 가끔 실패했다(새 확인 대화상자가 나타나기 전 `ant-zoom-appear-prepare` 단계에서는 `pointer-events: none`이고, 부하가 크면 이 단계가 1초를 넘는다). 클릭을 `waitFor`(최대 5초)로 다시 시도하게 고쳤다.

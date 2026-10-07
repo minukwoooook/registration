@@ -62,7 +62,7 @@ flowchart LR
 - 상단: [← 등록 현황](목록 상태 복원), 단계 표시.
 - Project 정보 카드: 메타데이터, "전사 값과 다름" 배지와 [비교·재동기화], 관련 팀과 팀별 과제명의 [관리] 링크, [Project 삭제].
 - Revision 열 머리 메뉴: [이름 변경] [MTO 수정] [삭제].
-- [+ System 추가] 하나(두 카드 위). Project 공통 System 칩 영역, Revision별 System 매트릭스(등록된 System + 추천만, 열 = Revision, 빈 칸 `+ 추가`는 System·Revision을 미리 고른 S4).
+- 두 카드 위에 등록 순서대로 [+ Revision 추가] [+ System 추가]를 나란히 둔다(둘 다 primary). Revision이 있어야 Revision별 System을 등록할 수 있으므로 Revision 추가가 눈에 띄게 한다. System 추가는 하나뿐이다. Revision별 System 표가 비어 있으면, Revision이 없을 때는 "아직 Revision이 없습니다 · Revision별 System은 먼저 [+ Revision 추가]로 Revision을 추가한 뒤 등록하세요", 있을 때는 "Revision별로 등록된 System이 없습니다 · [+ System 추가]에서 추가하세요"를 보여준다. Project 공통 System 칩 영역, Revision별 System 매트릭스(등록된 System + 추천만, 열 = Revision, 빈 칸 `+ 추가`는 System·Revision을 미리 고른 S4).
 
 ### S4 System 추가
 - 추천 카드(추천 사유 표시), 전체 System 표(이름 검색, 이미 등록된 System은 흐리게, 비활성 등록은 "비활성" 표시와 [해제]), [추천 | 전체 | 내가 담당] 전환, Scope 필터.

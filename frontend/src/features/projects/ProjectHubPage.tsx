@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Card, Input, Result, Space, Spin, Typography } from "antd";
+import { Button, Card, Input, Result, Space, Spin, Typography } from "antd";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { apiFetch } from "../../api/client";
@@ -11,6 +11,7 @@ import { RecommendChip } from "../../components/RecommendChip";
 import { StatusBadge } from "../../components/StatusBadge";
 import { StepIndicator } from "../../components/StepIndicator";
 import { ProjectInfoCard } from "./ProjectInfoCard";
+import { RevisionAddDialog } from "./RevisionAddDialog";
 import { RevisionHeaders } from "./RevisionHeaders";
 
 const dashed = {
@@ -35,6 +36,7 @@ export function ProjectHubPage() {
   const qc = useQueryClient();
   const lookups = useLookups();
   const [q, setQ] = useState("");
+  const [addingRevision, setAddingRevision] = useState(false);
   const key = ["hub", pid];
   const hub = useQuery({
     queryKey: key,
@@ -70,12 +72,32 @@ export function ProjectHubPage() {
         onChanged={reload}
         onDeleted={() => navigate("/overview")}
       />
-      <div style={{ display: "flex", justifyContent: "flex-end" }}>
+      {/* In registration order: Revision별 Systems need a Revision first (screens.md → S3). */}
+      <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+        <Button
+          type="primary"
+          style={{ height: 26, padding: "0 10px", borderRadius: 6, fontSize: 12 }}
+          onClick={() => setAddingRevision(true)}
+        >
+          + Revision 추가
+        </Button>
         {/* One way in: S4 lists every System, Project 공통 and Revision별 alike. */}
         <Link to={addPath} style={linkButton(true)}>
           + System 추가
         </Link>
       </div>
+      {addingRevision && (
+        <RevisionAddDialog
+          projectId={project.id}
+          projectCode={project.code}
+          fromErp={project.source === "ERP"}
+          onDone={() => {
+            setAddingRevision(false);
+            reload();
+          }}
+          onCancel={() => setAddingRevision(false)}
+        />
+      )}
       <Card size="small" title="Project 공통 System">
         {commonSystems.length ? (
           <Space wrap size={8}>
@@ -125,9 +147,6 @@ export function ProjectHubPage() {
         }
       >
         <RevisionHeaders
-          projectId={project.id}
-          projectCode={project.code}
-          source={project.source}
           revisions={revisions}
           onChanged={reload}
           rows={revisionMatrix.filter(found)}

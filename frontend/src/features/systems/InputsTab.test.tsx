@@ -558,8 +558,15 @@ describe("InputsTab (S8 입력 정의)", () => {
     await userEvent.click(screen.getByRole("button", { name: "취소" }));
     expect(screen.getByText("Jira Key", { selector: "span" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "jira_key 삭제" }));
-    // The first dialog may still be closing (animation): use the newest one.
-    await userEvent.click((await screen.findAllByRole("button", { name: "지우기" })).at(-1)!);
+    // The first dialog stays in the DOM, closing. The newest one takes no clicks
+    // (pointer-events: none) until its appear motion starts, which can take over a second
+    // when the whole suite runs, so retry the click on it for longer than the default.
+    await waitFor(
+      async () => {
+        await userEvent.click(screen.getAllByRole("button", { name: "지우기" }).at(-1)!);
+      },
+      { timeout: 5000 },
+    );
     await waitFor(() =>
       expect(screen.queryByText("Jira Key", { selector: "span" })).not.toBeInTheDocument(),
     );

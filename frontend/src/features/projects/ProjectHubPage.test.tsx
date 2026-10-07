@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { Route, Routes } from "react-router";
@@ -7,6 +7,7 @@ import type { Hub } from "../../api/types";
 import { server } from "../../mocks/server";
 import { API, renderAt } from "../../test/render";
 import { CARD, LOOKUPS } from "../../test/projectFixtures";
+import { C } from "../../app/theme";
 import { ProjectHubPage } from "./ProjectHubPage";
 
 const HUB: Hub = {
@@ -159,6 +160,45 @@ describe("ProjectHubPage (S3 상세 모드)", () => {
       "/overview?team=all&scroll=300",
     );
     sessionStorage.clear();
+  });
+
+  it("puts [+ Revision 추가] before [+ System 추가], both primary, and adds a Revision", async () => {
+    let hubCalls = 0;
+    let body: unknown;
+    server.use(
+      http.get(`${API}/lookups`, () => HttpResponse.json(LOOKUPS)),
+      http.get(`${API}/projects/1/hub`, () => {
+        hubCalls++;
+        return HttpResponse.json({ ...HUB, revisions: [] });
+      }),
+      http.get(`${API}/erp/projects/PRJ1/revisions`, () =>
+        HttpResponse.json([{ name: "EVT0", erpName: "EVT0", added: false, milestones: [] }]),
+      ),
+      http.post(`${API}/projects/1/revisions`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ id: 13, name: "EVT0", mto: null }, { status: 201 });
+      }),
+    );
+    renderAt(
+      <Routes>
+        <Route path="/projects/:pid" element={<ProjectHubPage />} />
+      </Routes>,
+      "/projects/1",
+    );
+    const addRevision = await screen.findByRole("button", { name: "+ Revision 추가" });
+    const addSystem = screen.getByRole("link", { name: "+ System 추가" });
+    expect(
+      addRevision.compareDocumentPosition(addSystem) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(addRevision).toHaveClass("ant-btn-primary");
+    expect(addSystem).toHaveStyle({ background: C.primary });
+
+    await userEvent.click(addRevision);
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(await within(dialog).findByRole("radio", { name: /EVT0/ }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "추가" }));
+    await waitFor(() => expect(body).toEqual({ name: "EVT0", mto: null }));
+    await waitFor(() => expect(hubCalls).toBe(2));
   });
 
   it("marks the Revision step open when there is no Revision", async () => {
