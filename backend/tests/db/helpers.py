@@ -103,6 +103,14 @@ def create_project(
     return r.json()
 
 
+def set_teams(api, project_id: int, *team_codes: str) -> None:
+    """Map Related Teams (ADMIN only; a new Project has none)."""
+    r = api.put(
+        f"/api/v1/projects/{project_id}/teams", json={"teamCodes": list(team_codes)}, headers=ADMIN
+    )
+    assert r.status_code == 200, r.json()
+
+
 def publish_system(api, code: str, scope: str, *sections) -> dict:
     """Create a System, save the Draft with `sections`, publish it. Returns the System."""
     s = create_system(api, code, scope)

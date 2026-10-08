@@ -3,9 +3,9 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { Route, Routes } from "react-router";
 import { describe, expect, it } from "vitest";
-import type { Hub } from "../../api/types";
+import type { Hub, Me } from "../../api/types";
 import { server } from "../../mocks/server";
-import { API, renderAt } from "../../test/render";
+import { ADMIN_ME, API, meHandler, PM_ME, renderAt } from "../../test/render";
 import { CARD, LOOKUPS } from "../../test/projectFixtures";
 import { C } from "../../app/theme";
 import { ProjectHubPage } from "./ProjectHubPage";
@@ -18,8 +18,9 @@ const HUB: Hub = {
   recommendedOnly: [],
 };
 
-function show(hub: Hub = HUB) {
+function show(hub: Hub = HUB, me: Me = PM_ME) {
   server.use(
+    meHandler(me),
     http.get(`${API}/lookups`, () => HttpResponse.json(LOOKUPS)),
     http.get(`${API}/projects/1/hub`, () => HttpResponse.json(hub)),
   );
@@ -150,6 +151,11 @@ describe("ProjectHubPage (S3 상세 모드)", () => {
     // the empty EVT1 cell of PowerSim still offers + 추가
     expect(screen.getByRole("link", { name: "PowerSim EVT1 + 추가" })).toBeInTheDocument();
     expect(screen.getByText("등록 1 · 추천 2")).toBeInTheDocument();
+  });
+
+  it("offers 관리 of teams and aliases to an ADMIN only", async () => {
+    show(HUB, ADMIN_ME);
+    expect(await screen.findAllByRole("button", { name: "관리" })).toHaveLength(2);
   });
 
   it("returns to the remembered overview list", async () => {

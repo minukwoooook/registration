@@ -11,6 +11,7 @@ from tests.db.helpers import (
     put_draft,
     register,
     section,
+    set_teams,
     text_input,
 )
 
@@ -42,7 +43,8 @@ def cell(key, values, item=None):
 @pytest.fixture
 def setup(api):
     s = publish_system(api, "DVFS", "PR", *V1)
-    mine = create_project(api, "PRJ1", "Mine")  # created by pm01: the PM's team is related
+    mine = create_project(api, "PRJ1", "Mine")
+    set_teams(api, mine["id"], "SOC_DEV")  # pm01's team
     other = create_project(api, "PRJ2", "Other", headers=ADMIN)
     m0 = add_revision(api, mine["id"], "EVT0", "2027-06-30")
     m1 = add_revision(api, mine["id"], "EVT1", "2027-12-31")

@@ -17,7 +17,7 @@ def _hub(api, pid, headers=PM):
     return api.get(f"{BASE}/{pid}/hub", headers=headers).json()["project"]
 
 
-def test_pm_creates_an_erp_project_and_their_team_becomes_related(api, erp):
+def test_pm_creates_an_erp_project_with_no_related_team(api, erp):
     p = create_project(
         api,
         "PRJ1",
@@ -32,7 +32,7 @@ def test_pm_creates_an_erp_project_and_their_team_becomes_related(api, erp):
     assert p["status"] == "ONGOING"
     card = _hub(api, p["id"])
     assert card["name"] == "A-Chip (수정)"
-    assert card["teams"] == ["SOC_DEV"]
+    assert card["teams"] == []  # ADMIN maps teams later
 
 
 def test_erp_source_needs_an_erp_code(api, erp):
@@ -149,14 +149,30 @@ def test_code_change_to_an_erp_code_links_the_project_and_is_recorded(api, admin
 def test_teams_are_replaced_and_must_exist(api, admin_conn):
     add_user(admin_conn, "u1", "TEAM_B")
     p = create_project(api)
-    r = api.put(f"{BASE}/{p['id']}/teams", json={"teamCodes": ["TEAM_B", "SOC_DEV"]}, headers=PM)
+    r = api.put(
+        f"{BASE}/{p['id']}/teams", json={"teamCodes": ["TEAM_B", "SOC_DEV"]}, headers=ADMIN
+    )
     assert r.status_code == 200
     assert _hub(api, p["id"])["teams"] == ["SOC_DEV", "TEAM_B"]
-    r = api.put(f"{BASE}/{p['id']}/teams", json={"teamCodes": ["NOPE"]}, headers=PM)
+    r = api.put(f"{BASE}/{p['id']}/teams", json={"teamCodes": ["NOPE"]}, headers=ADMIN)
     assert r.status_code == 400
     assert r.json()["fields"] == [
         {"field": "teamCodes", "reason": "UNKNOWN_TEAM", "detail": "NOPE"}
     ]
+
+
+def test_only_admin_edits_teams_and_aliases(api):
+    p = create_project(api)
+    r = api.put(f"{BASE}/{p['id']}/teams", json={"teamCodes": ["SOC_DEV"]}, headers=PM)
+    assert (r.status_code, r.json()["code"]) == (403, "FORBIDDEN")
+    r = api.put(
+        f"{BASE}/{p['id']}/aliases",
+        json={"aliases": [{"teamCode": "SOC_DEV", "alias": "a"}]},
+        headers=PM,
+    )
+    assert (r.status_code, r.json()["code"]) == (403, "FORBIDDEN")
+    hub = _hub(api, p["id"])
+    assert (hub["teams"], hub["aliases"]) == ([], [])
 
 
 def test_team_alias_is_what_that_team_sees(api, admin_conn):
@@ -165,7 +181,7 @@ def test_team_alias_is_what_that_team_sees(api, admin_conn):
     r = api.put(
         f"{BASE}/{p['id']}/aliases",
         json={"aliases": [{"teamCode": "TEAM_B", "alias": "구번"}]},
-        headers=PM,
+        headers=ADMIN,
     )
     assert r.status_code == 200
     assert _hub(api, p["id"], {"X-User-Id": "b01"})["displayName"] == "구번"
@@ -180,7 +196,7 @@ def test_search_matches_code_common_name_and_any_alias(api, admin_conn):
     api.put(
         f"{BASE}/{p['id']}/aliases",
         json={"aliases": [{"teamCode": "TEAM_B", "alias": "구번"}]},
-        headers=PM,
+        headers=ADMIN,
     )
     for q in ("prj9", "nin", "구번"):
         got = api.get(f"{BASE}?q={q}", headers=PM).json()
@@ -202,10 +218,11 @@ def test_search_matches_code_common_name_and_any_alias(api, admin_conn):
 def test_delete_removes_the_project_with_its_revisions_teams_and_aliases(api, admin_conn):
     p = create_project(api)
     api.post(f"{BASE}/{p['id']}/revisions", json={"name": "EVT0"}, headers=PM)
+    api.put(f"{BASE}/{p['id']}/teams", json={"teamCodes": ["SOC_DEV"]}, headers=ADMIN)
     api.put(
         f"{BASE}/{p['id']}/aliases",
         json={"aliases": [{"teamCode": "SOC_DEV", "alias": "a"}]},
-        headers=PM,
+        headers=ADMIN,
     )
     assert api.delete(f"{BASE}/{p['id']}", headers=PM).status_code == 204
     assert api.get(f"{BASE}/{p['id']}/hub", headers=PM).status_code == 404

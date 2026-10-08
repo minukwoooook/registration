@@ -236,7 +236,7 @@ def test_project_name_is_the_recipients_team_alias(api, admin_conn, perf):
     r = api.put(
         f"/api/v1/projects/{perf['project']['id']}/aliases",
         json={"aliases": [{"teamCode": "SOC_DEV", "alias": "A칩"}]},
-        headers=PM,
+        headers=ADMIN,
     )
     assert r.status_code == 200
     run_job(api, "2026-05-05")

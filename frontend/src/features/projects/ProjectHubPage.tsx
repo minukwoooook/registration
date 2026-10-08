@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { apiFetch } from "../../api/client";
 import { useLookups } from "../../api/lookups";
+import { useMe } from "../../api/me";
 import type { Hub, HubMatrixRow } from "../../api/types";
 import { overviewUrl } from "../../app/overviewReturn";
 import { C, linkButton } from "../../app/theme";
@@ -35,6 +36,7 @@ export function ProjectHubPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const lookups = useLookups();
+  const me = useMe();
   const [q, setQ] = useState("");
   const [addingRevision, setAddingRevision] = useState(false);
   const key = ["hub", pid];
@@ -69,6 +71,7 @@ export function ProjectHubPage() {
       <ProjectInfoCard
         card={project}
         lookups={lookups.data}
+        canManageTeams={me.data?.isAdmin === true}
         onChanged={reload}
         onDeleted={() => navigate("/overview")}
       />

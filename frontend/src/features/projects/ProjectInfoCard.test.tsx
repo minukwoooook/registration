@@ -8,9 +8,20 @@ import { API, renderAt } from "../../test/render";
 import { CARD, LOOKUPS } from "../../test/projectFixtures";
 import { ProjectInfoCard } from "./ProjectInfoCard";
 
-function show(card: ProjectCard = CARD, onChanged = vi.fn(), onDeleted = vi.fn()) {
+function show(
+  card: ProjectCard = CARD,
+  onChanged = vi.fn(),
+  onDeleted = vi.fn(),
+  canManageTeams = true,
+) {
   renderAt(
-    <ProjectInfoCard card={card} lookups={LOOKUPS} onChanged={onChanged} onDeleted={onDeleted} />,
+    <ProjectInfoCard
+      card={card}
+      lookups={LOOKUPS}
+      canManageTeams={canManageTeams}
+      onChanged={onChanged}
+      onDeleted={onDeleted}
+    />,
   );
   return { onChanged, onDeleted };
 }
@@ -48,6 +59,13 @@ describe("ProjectInfoCard", () => {
     expect(screen.getByText(/관련 팀: SoC개발팀/)).toBeInTheDocument();
     expect(screen.getByText(/팀별 과제명: 검증팀 → A칩/)).toBeInTheDocument();
     expect(screen.queryByText(/전사 값과 다름/)).not.toBeInTheDocument();
+  });
+
+  it("shows teams and aliases without 관리 to a PM (ADMIN maps them)", () => {
+    show(CARD, vi.fn(), vi.fn(), false);
+    expect(screen.getByText(/관련 팀: SoC개발팀/)).toBeInTheDocument();
+    expect(screen.getByText(/팀별 과제명: 검증팀 → A칩/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "관리" })).not.toBeInTheDocument();
   });
 
   it("opens the teams dialog from either 관리 link", async () => {

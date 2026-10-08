@@ -1,13 +1,14 @@
 """/projects: create, edit, resync, code change, teams, aliases, search, delete, hub.
 
 Any signed-in user may do these (ADR-0016); changes that need tracing keep history.
+Exception: Related Teams and Team Aliases are edited by ADMIN only (spec.md → 사용자와 권한).
 """
 
 import oracledb
 from fastapi import APIRouter, Depends, Response
 
 from app.api.errors import ApiError
-from app.auth.adapter import CurrentUser, current_user
+from app.auth.adapter import CurrentUser, current_user, require_admin
 from app.db import get_conn
 from app.engine.project_rules import ERP_FIELDS
 from app.models.projects import (
@@ -105,8 +106,7 @@ def create(
     existing = projects.id_by_code(conn, body.code)
     if existing is not None:
         raise _code_in_use(existing)
-    project_id = projects.insert(conn, body, user.user_id)
-    projects.set_teams(conn, project_id, [user.team_code], user.user_id)  # creator's team
+    project_id = projects.insert(conn, body, user.user_id)  # Related Teams: ADMIN maps them later
     defaults.register_for_project(conn, project_id, user)
     return _out(project_or_404(conn, project_id))
 
@@ -190,7 +190,7 @@ def put_teams(
     project_id: int,
     body: TeamsPut,
     conn: oracledb.Connection = Depends(get_conn),
-    user: CurrentUser = Depends(current_user),
+    user: CurrentUser = Depends(require_admin),
 ):
     p = project_or_404(conn, project_id)
     check_teams(conn, body.team_codes, "teamCodes")
@@ -203,7 +203,7 @@ def put_aliases(
     project_id: int,
     body: AliasesPut,
     conn: oracledb.Connection = Depends(get_conn),
-    user: CurrentUser = Depends(current_user),
+    user: CurrentUser = Depends(require_admin),
 ):
     p = project_or_404(conn, project_id)
     check_aliases(conn, body)

@@ -34,13 +34,15 @@ const FIELD_LABEL: Record<string, string> = {
 type Props = {
   card: ProjectCard;
   lookups: Lookups;
+  /** Related Teams and Team Aliases are edited by ADMIN only; a PM sees just the values. */
+  canManageTeams: boolean;
   onChanged: () => void;
   onDeleted: () => void;
 };
 type Dialog = "resync" | "edit" | "code" | "teams" | null;
 
 // S3 → Project 정보 카드: values, "전사 값과 다름", edit, code change, teams, close, delete.
-export function ProjectInfoCard({ card, lookups, onChanged, onDeleted }: Props) {
+export function ProjectInfoCard({ card, lookups, canManageTeams, onChanged, onDeleted }: Props) {
   const [dialog, setDialog] = useState<Dialog>(null);
   const close = () => setDialog(null);
   const done = () => {
@@ -71,7 +73,7 @@ export function ProjectInfoCard({ card, lookups, onChanged, onDeleted }: Props) 
       cancelText: "취소",
       onOk: () => remove.mutateAsync(),
     });
-  const manage = (
+  const manage = canManageTeams && (
     <Button
       type="link"
       size="small"

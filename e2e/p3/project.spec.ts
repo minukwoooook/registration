@@ -126,8 +126,14 @@ test("a team's alias is what that team sees, and search finds both names", async
   });
   const { id } = await created.json();
 
+  // Related Teams and Team Aliases are mapped by ADMIN; a PM only sees them.
   await page.goto(shell("pm01", `/projects/${id}`));
-  const app = page.frameLocator("#app");
+  let app = page.frameLocator("#app");
+  await expect(app.getByText("관련 팀: 없음")).toBeVisible(); // the creator's team is not added
+  await expect(app.getByRole("button", { name: "관리" })).toHaveCount(0);
+
+  await page.goto(shell("adm01", `/projects/${id}`));
+  app = page.frameLocator("#app");
   await app.getByRole("button", { name: "관리" }).first().click();
   const dialog = app.getByRole("dialog");
   await dialog.getByLabel("다른 팀 과제명 추가").click();
@@ -135,7 +141,7 @@ test("a team's alias is what that team sees, and search finds both names", async
   await dialog.getByLabel("검증팀 과제명").fill("오메가");
   await dialog.getByRole("button", { name: "저장" }).click();
   await expect(dialog).toBeHidden();
-  await expect(app.getByText("Omega Chip", { exact: true })).toBeVisible(); // pm01: common name
+  await expect(app.getByText("Omega Chip", { exact: true })).toBeVisible(); // adm01: common name
 
   await page.goto(shell("pm02", `/projects/${id}`));
   const verify = page.frameLocator("#app");

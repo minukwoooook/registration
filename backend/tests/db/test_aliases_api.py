@@ -1,6 +1,6 @@
 """/admin/aliases: Related Teams and Team Aliases of many Projects at once (S11)."""
 
-from tests.db.helpers import ADMIN, PM, add_user, create_project
+from tests.db.helpers import ADMIN, PM, add_user, create_project, set_teams
 
 BASE = "/api/v1/admin/aliases"
 
@@ -12,10 +12,11 @@ def test_pm_is_forbidden(api):
 def test_lists_every_project_with_teams_and_aliases(api):
     a = create_project(api, "A1", "Alpha")
     b = create_project(api, "B1", "Beta")
+    set_teams(api, a["id"], "SOC_DEV")
     api.put(
         f"/api/v1/projects/{a['id']}/aliases",
         json={"aliases": [{"teamCode": "SOC_DEV", "alias": "알파"}]},
-        headers=PM,
+        headers=ADMIN,
     )
     got = api.get(BASE, headers=ADMIN).json()
     assert got == [
@@ -26,7 +27,7 @@ def test_lists_every_project_with_teams_and_aliases(api):
             "teams": ["SOC_DEV"],
             "aliases": [{"teamCode": "SOC_DEV", "alias": "알파"}],
         },
-        {"projectId": b["id"], "code": "B1", "name": "Beta", "teams": ["SOC_DEV"], "aliases": []},
+        {"projectId": b["id"], "code": "B1", "name": "Beta", "teams": [], "aliases": []},
     ]
 
 
@@ -34,6 +35,7 @@ def test_bulk_update_replaces_what_is_sent(api, admin_conn):
     add_user(admin_conn, "b01", "TEAM_B")
     a = create_project(api, "A1", "Alpha")
     b = create_project(api, "B1", "Beta")
+    set_teams(api, b["id"], "SOC_DEV")
     r = api.put(
         BASE,
         headers=ADMIN,

@@ -16,6 +16,7 @@ from tests.db.helpers import (
     publish_system,
     register,
     section,
+    set_teams,
     text_input,
 )
 
@@ -48,11 +49,13 @@ def world(api, admin_conn):
     )
     assert r.status_code == 201
     a = create_project(api, "PRA", "A-Chip", source="ERP", productType="SOC")
+    set_teams(api, a["id"], "SOC_DEV")
     evt0 = add_revision(api, a["id"], "EVT0", "2026-03-10")
     evt1 = add_revision(api, a["id"], "EVT1", "2026-07-22")
     register(api, jira["id"], a["id"])
     bus_reg = register(api, bus["id"], a["id"])
     b = create_project(api, "PRB", "B-Sensor", headers=PM2)
+    set_teams(api, b["id"], "VERIFY")
     register(api, jira["id"], b["id"], headers=PM2)
     return {
         "a": a,
@@ -102,7 +105,7 @@ def test_search_matches_code_name_and_any_alias(api, world):
     api.put(
         f"/api/v1/projects/{world['b']['id']}/aliases",
         json={"aliases": [{"teamCode": "VERIFY", "alias": "비센서"}]},
-        headers=PM2,
+        headers=ADMIN,
     )
     assert [r["code"] for r in overview(api, team="all", q="센서")["rows"]] == ["PRB"]
     assert [r["code"] for r in overview(api, team="all", q="pra")["rows"]] == ["PRA"]
@@ -113,7 +116,7 @@ def test_display_name_is_the_viewers_team_alias(api, world):
     api.put(
         f"/api/v1/projects/{world['b']['id']}/aliases",
         json={"aliases": [{"teamCode": "VERIFY", "alias": "비센서"}]},
-        headers=PM2,
+        headers=ADMIN,
     )
     assert overview(api, team="mine", headers=PM2)["rows"][0]["displayName"] == "비센서"
 

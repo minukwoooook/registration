@@ -10,6 +10,7 @@ from tests.db.helpers import (
     publish_system,
     register,
     section,
+    set_teams,
     text_input,
 )
 from tests.db.test_health_api import SPEC_SQL, put_health
@@ -37,6 +38,7 @@ def world(api, admin_conn):
     publish_system(api, "OLD", "PR", section("common", text_input("x")))
     put_health(api, perf["id"], SPEC_SQL)
     a = create_project(api, "PRA", "A-Chip")
+    set_teams(api, a["id"], "SOC_DEV")
     evt0 = add_revision(api, a["id"], "EVT0")
     evt1 = add_revision(api, a["id"], "EVT1")
     bad = [{"inputKey": "spec_path", "values": ["bad"]}]
@@ -46,6 +48,7 @@ def world(api, admin_conn):
     jira_a = register(api, jira["id"], a["id"])
     register(api, bus["id"], a["id"])
     b = create_project(api, "PRB", "B-Sensor", headers=PM2)
+    set_teams(api, b["id"], "VERIFY")
     jira_b = register(api, jira["id"], b["id"], headers=PM2)
     api.post(f"{V1}/registrations/{jira_b['id']}/deactivate", headers=PM2)
     assert api.post(f"{V1}/health/run-all", headers=PM).status_code == 202
