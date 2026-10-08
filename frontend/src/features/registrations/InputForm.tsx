@@ -1,5 +1,5 @@
 import { Alert, Button, Card, Checkbox, Input, Modal, Space, Spin, Typography } from "antd";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ErrorField } from "../../api/client";
 import type {
   CopyPreview,
@@ -7,6 +7,7 @@ import type {
   FormInput,
   FormSection,
   ItemRef,
+  LinkIssue,
   RuntimeOption,
   SubcatType,
   ValuesPatch,
@@ -34,6 +35,11 @@ type Props = {
   preview?: boolean;
   /** Buttons left of the save button (S4 plan steps: [이 System 제외] [나중에 입력]). */
   extraActions?: React.ReactNode;
+  /** S5: blocked Link cells link to the predecessor's field, or to its S4 (spec.md → 막힌 Link
+   * 안내). The Registration's Project and Revision pick the S4 to open. */
+  linkExits?: { projectId: number; revisionId: number | null };
+  /** S5 `?focus=&item=`: open that cell's Item card, scroll to it and highlight it. */
+  focus?: { inputKey: string; item: string | null };
 };
 
 type Edit = { inputKey: string; item: string | null; values: string[]; source?: "COPY" };
@@ -70,6 +76,8 @@ export function InputForm({
   copy,
   preview = false,
   extraActions,
+  linkExits,
+  focus,
 }: Props) {
   const saved = useMemo(
     () => new Map(form.values.map((v) => [keyOf(v.inputKey, v.item ?? null), v])),
@@ -97,8 +105,40 @@ export function InputForm({
     (errors ?? []).map((e) => [keyOf(e.inputKey ?? "", e.item ?? null), e.reason]),
   );
   const linkIssueOf = new Map(
-    (form.linkIssues ?? []).map((l) => [keyOf(l.inputKey, l.item ?? null), l.detail]),
+    (form.linkIssues ?? []).map((l) => [keyOf(l.inputKey, l.item ?? null), l]),
   );
+  const linkExit = (inp: FormInput, issue?: LinkIssue) => {
+    if (!linkExits || !issue || !inp.reuse) return undefined;
+    const { systemName, inputKey } = inp.reuse;
+    if (issue.predecessorRegistrationId != null) {
+      const item = issue.item != null ? `&item=${encodeURIComponent(issue.item)}` : "";
+      return {
+        label: `${systemName}에서 입력 →`,
+        to: `/registrations/${issue.predecessorRegistrationId}?focus=${inputKey}${item}`,
+      };
+    }
+    const revision = linkExits.revisionId != null ? `revision=${linkExits.revisionId}&` : "";
+    return {
+      label: `${systemName} 등록 →`,
+      to: `/projects/${linkExits.projectId}/systems/new?${revision}system=${issue.predecessorSystemId}`,
+    };
+  };
+
+  // The focused cell: an Item applies only when the Input is in a Sub Category Section.
+  const focusSection = form.sections.find((s) =>
+    s.inputs.some((i) => i.inputKey === focus?.inputKey),
+  );
+  const focusKey =
+    focus && focusSection
+      ? keyOf(focus.inputKey, focusSection.subcatType == null ? null : focus.item)
+      : null;
+  const focusRef = useRef<HTMLDivElement>(null);
+  const [highlight, setHighlight] = useState(focusKey != null);
+  useEffect(() => {
+    focusRef.current?.scrollIntoView({ block: "center" });
+    const timer = setTimeout(() => setHighlight(false), 2000);
+    return () => clearTimeout(timer);
+  }, []);
   // Required and empty, or a required Link whose predecessor gives no value (kept copy or not).
   const isMissing = (inp: FormInput, item: string | null) =>
     inp.required &&
@@ -157,14 +197,26 @@ export function InputForm({
     const values = valueOf(inp.inputKey, item);
     const k = keyOf(inp.inputKey, item);
     const reason = errorOf.get(k);
+    const focused = k === focusKey;
     return (
-      <div key={k} data-input>
+      <div
+        key={k}
+        data-input
+        data-focused={focused || undefined}
+        ref={focused ? focusRef : undefined}
+        style={
+          focused && highlight
+            ? { outline: `2px solid ${C.warn}`, outlineOffset: 4, borderRadius: 4 }
+            : undefined
+        }
+      >
         <InputRenderer
           input={inp}
           values={values}
           source={edits.has(k) ? (edits.get(k)!.source ?? "USER") : saved.get(k)?.source}
           missing={inp.required && values.length === 0}
-          linkIssue={linkIssueOf.get(k)}
+          linkIssue={linkIssueOf.get(k)?.detail}
+          linkExit={linkExit(inp, linkIssueOf.get(k))}
           onChange={(v) => setValue(inp.inputKey, item, v)}
           blockedBy={runtime ? blockedBy(inp, item) : []}
           loadOptions={
@@ -210,6 +262,7 @@ export function InputForm({
             key={s.sectionKey}
             section={s}
             items={itemsOf(s)}
+            initiallyOpen={s === focusSection && focus?.item ? focus.item : undefined}
             subcat={subcatTypes.find((t) => t.typeCode === s.subcatType)}
             missingIn={(item) => s.inputs.filter((i) => isMissing(i, item)).length}
             summaryOf={(item) => s.inputs.flatMap((i) => valueOf(i.inputKey, item)).join(" · ")}
@@ -271,6 +324,7 @@ const pill = (missing: number): React.CSSProperties => ({
 function ItemSection({
   section,
   items,
+  initiallyOpen,
   subcat,
   missingIn,
   summaryOf,
@@ -282,6 +336,8 @@ function ItemSection({
 }: {
   section: FormSection;
   items: string[];
+  /** The Item card open at first (the focused cell's). */
+  initiallyOpen?: string;
   subcat?: SubcatType;
   missingIn: (item: string) => number;
   summaryOf: (item: string) => string;
@@ -294,7 +350,9 @@ function ItemSection({
 }) {
   const [name, setName] = useState("");
   const typeName = subcat?.typeName ?? section.subcatType ?? "";
-  const [open, setOpen] = useState<Set<string>>(new Set());
+  const [open, setOpen] = useState<Set<string>>(
+    () => new Set(initiallyOpen ? [initiallyOpen] : []),
+  );
   const toggle = (item: string) =>
     setOpen((s) => {
       const next = new Set(s);

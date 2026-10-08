@@ -54,7 +54,7 @@ const FORM: Form = {
   ],
 };
 
-function show(form: Form = FORM) {
+function show(form: Form = FORM, path = "/registrations/1") {
   server.use(
     http.get(`${API}/lookups`, () => HttpResponse.json(LOOKUPS)),
     http.get(`${API}/registrations/1/form`, () => HttpResponse.json(form)),
@@ -63,10 +63,11 @@ function show(form: Form = FORM) {
     [
       { path: "/registrations/:regId", element: <RegistrationPage /> },
       { path: "/projects/:pid", element: <p>허브</p> },
+      { path: "/projects/:pid/systems/new", element: <p>System 추가</p> },
       { path: "/systems/:sid", element: <p>System 기준</p> },
     ],
     {
-      initialEntries: ["/registrations/1"],
+      initialEntries: [path],
     },
   );
   render(
@@ -235,6 +236,92 @@ describe("RegistrationPage (S5) · P5", () => {
       "href",
       "/registrations/20",
     );
+  });
+
+  describe("blocked Links (spec.md → 막힌 Link 안내)", () => {
+    const reuse = {
+      mode: "LINK" as const,
+      systemCode: "TRX",
+      systemName: "TraceX",
+      inputKey: "out",
+    };
+    const blocked = (predecessorRegistrationId: number | null): Form => ({
+      ...FORM,
+      predecessors: [
+        {
+          systemId: 9,
+          name: "TraceX",
+          registrationId: predecessorRegistrationId,
+          status: predecessorRegistrationId ? "IN_PROGRESS" : null,
+        },
+      ],
+      sections: [
+        {
+          ...FORM.sections[0],
+          inputs: [{ ...FORM.sections[0].inputs[0], inputKey: "path", label: "경로", reuse }],
+        },
+      ],
+      linkIssues: [
+        {
+          inputKey: "path",
+          item: null,
+          detail: "PRED_EMPTY",
+          predecessorSystemId: 9,
+          predecessorRegistrationId,
+        },
+      ],
+    });
+
+    it("marks the predecessor 값 필요 and opens its field, highlighted", async () => {
+      Element.prototype.scrollIntoView = () => {};
+      server.use(
+        http.get(`${API}/registrations/20/form`, () =>
+          HttpResponse.json({
+            ...FORM,
+            registration: { ...FORM.registration!, id: 20 },
+            sections: [
+              {
+                ...FORM.sections[0],
+                inputs: [{ ...FORM.sections[0].inputs[0], inputKey: "out", label: "출력" }],
+              },
+            ],
+          }),
+        ),
+      );
+      const router = show(blocked(20));
+      expect(await screen.findByText("값 필요 1")).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("link", { name: "TraceX에서 입력 →" }));
+      expect(router.state.location.search).toBe("?focus=out");
+      const field = (await screen.findByLabelText(/출력/)).closest("[data-input]")!;
+      expect(field).toHaveAttribute("data-focused", "true");
+    });
+
+    it("opens S4 for an unregistered predecessor, in this Revision", async () => {
+      const router = show(blocked(null));
+      await userEvent.click(await screen.findByRole("link", { name: "TraceX 등록 →" }));
+      expect(router.state.location.pathname + router.state.location.search).toBe(
+        "/projects/7/systems/new?revision=5&system=9",
+      );
+    });
+
+    it("highlights the focused field only until the next save", async () => {
+      Element.prototype.scrollIntoView = () => {};
+      server.use(
+        http.patch(`${API}/registrations/1/values`, () =>
+          HttpResponse.json({ ...SAVED, invalidated: [] }),
+        ),
+      );
+      show(FORM, "/registrations/1?focus=jira_key");
+      const field = (await screen.findByLabelText(/Jira/)).closest("[data-input]")!;
+      expect(field).toHaveAttribute("data-focused", "true");
+      await userEvent.type(screen.getByLabelText(/Jira/), "J-1");
+      await userEvent.click(screen.getByRole("button", { name: "저장" }));
+      await waitFor(() =>
+        expect(screen.getByLabelText(/Jira/).closest("[data-input]")).not.toHaveAttribute(
+          "data-focused",
+        ),
+      );
+    });
   });
 
   it("says why a PM cannot delete", async () => {

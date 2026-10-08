@@ -14,7 +14,7 @@ import {
   message,
 } from "antd";
 import { useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { ApiError, apiFetch, type ErrorField } from "../../api/client";
 import { useLookups } from "../../api/lookups";
 import type {
@@ -29,6 +29,7 @@ import type {
 import { C } from "../../app/theme";
 import { useLeaveGuard } from "../../app/useLeaveGuard";
 import { PredecessorBadges } from "../../components/PredecessorBadges";
+import { waitingValues } from "../../components/waitingValues";
 import { StatusBadge } from "../../components/StatusBadge";
 import { StepIndicator } from "../../components/StepIndicator";
 import { CopyDialog } from "./CopyDialog";
@@ -36,10 +37,21 @@ import { InputForm } from "./InputForm";
 import { RegistrationHistory } from "./RegistrationHistory";
 import { apiRuntime } from "./runtime";
 
-// S5 등록 입력 (/registrations/:regId). Values, Items, support period, 값 불러오기, 변경 이력,
-// 비활성화/해제, 삭제.
+// S5 등록 입력 (/registrations/:regId?focus=&item=). Values, Items, support period, 값 불러오기,
+// 변경 이력, 비활성화/해제, 삭제. A blocked Link opens another S5, so each Registration gets a
+// fresh page.
 export function RegistrationPage() {
   const regId = Number(useParams().regId);
+  return <RegistrationScreen key={regId} regId={regId} />;
+}
+
+function RegistrationScreen({ regId }: { regId: number }) {
+  const [params] = useSearchParams();
+  // `?focus=` highlights a cell when the page opens; a save ends it.
+  const [focus, setFocus] = useState(() => {
+    const inputKey = params.get("focus");
+    return inputKey ? { inputKey, item: params.get("item") } : undefined;
+  });
   const qc = useQueryClient();
   const navigate = useNavigate();
   const lookups = useLookups();
@@ -87,6 +99,7 @@ export function RegistrationPage() {
       setErrors([]);
       setCleared(r.invalidated);
       setCopy(undefined);
+      setFocus(undefined);
       if (r.warnings.length) {
         message.warning(`옵션에 없는 기본값 ${r.warnings.length}건을 채우지 않았습니다`);
       }
@@ -164,7 +177,10 @@ export function RegistrationPage() {
         </Link>
         <StatusBadge status={reg.status} missingCount={reg.missingCount} />
         <Tag variant="filled">v{reg.versionNo}</Tag>
-        <PredecessorBadges predecessors={form.data.predecessors ?? []} />
+        <PredecessorBadges
+          predecessors={form.data.predecessors ?? []}
+          waiting={waitingValues(form.data.sections, form.data.linkIssues ?? [])}
+        />
         <span style={{ flexGrow: 1 }} />
         <Tooltip title={dirty ? "저장하지 않은 변경을 먼저 저장하세요" : undefined}>
           <Button disabled={dirty || view !== "form"} onClick={() => setCopying(true)}>
@@ -238,6 +254,8 @@ export function RegistrationPage() {
           errors={errors}
           runtime={runtime}
           copy={copy?.preview}
+          linkExits={{ projectId: reg.project.id, revisionId: reg.revision?.id ?? null }}
+          focus={focus}
           onDirtyChange={setDirty}
           onSave={(patch) => save.mutate(patch)}
         />

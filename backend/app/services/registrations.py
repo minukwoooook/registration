@@ -834,10 +834,19 @@ def _form_body(conn, ctx: Ctx, state: State, result: StatusResult, user_id: str)
         )
         for p in link_sync.predecessors_of(conn, ctx.system.id, ctx.project.id, rev)
     ]
-    issues = [
-        LinkIssue(input_key=k, item=i, detail=d)
-        for (k, i), d in _link_issues(links(conn, ctx, state)).items()
-    ]
+    sources = link_sync.Preds(conn, ctx.system.id, ctx.project.id, rev)
+    issues = []
+    for (k, i), d in _link_issues(links(conn, ctx, state)).items():
+        source = sources.get(ctx.inputs[k][0].reuse.system_code)
+        issues.append(
+            LinkIssue(
+                input_key=k,
+                item=i,
+                detail=d,
+                predecessor_system_id=source.system_id,
+                predecessor_registration_id=source.reg.id if source.reg else None,
+            )
+        )
     return {
         "version_id": ctx.version_id,
         "predecessors": predecessors,

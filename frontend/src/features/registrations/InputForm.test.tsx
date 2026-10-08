@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import type { Form, FormInput, SubcatType } from "../../api/types";
 import { InputForm } from "./InputForm";
@@ -376,8 +377,20 @@ describe("InputForm runtime (P5)", () => {
       ],
       values: [{ inputKey: "spec", item: "CPU", values: ["/cpu"], source: "LINK" }],
       linkIssues: [
-        { inputKey: "path", item: null, detail: "PRED_EMPTY" },
-        { inputKey: "spec", item: "CPU", detail: "PRED_DEACTIVATED" },
+        {
+          inputKey: "path",
+          item: null,
+          detail: "PRED_EMPTY",
+          predecessorSystemId: 9,
+          predecessorRegistrationId: null,
+        },
+        {
+          inputKey: "spec",
+          item: "CPU",
+          detail: "PRED_DEACTIVATED",
+          predecessorSystemId: 9,
+          predecessorRegistrationId: 20,
+        },
       ],
     };
     show(form);
@@ -387,5 +400,95 @@ describe("InputForm runtime (P5)", () => {
     expect(screen.getByText("입력 필요 1")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /CPU/, expanded: false }));
     expect(screen.getByText("선행이 비활성 · 연결이 끊겼습니다")).toBeInTheDocument();
+  });
+
+  describe("blocked Link exits and focus (spec.md → 막힌 Link 안내)", () => {
+    const reuse = { mode: "LINK" as const, systemCode: "Z", systemName: "Zeta", inputKey: "o" };
+    const linked: Form = {
+      ...FORM,
+      sections: [
+        { ...FORM.sections[0], inputs: [{ ...text("path", "경로", true), reuse }] },
+        { ...FORM.sections[1], inputs: [{ ...text("spec", "Spec", true), reuse }] },
+      ],
+      values: [],
+    };
+    const inRouter = (form: Form, extra: Partial<Parameters<typeof InputForm>[0]>) =>
+      render(
+        <MemoryRouter>
+          <InputForm form={form} subcatTypes={SUBCATS} saving={false} onSave={vi.fn()} {...extra} />
+        </MemoryRouter>,
+      );
+
+    it("opens the predecessor at its source field, or S4 when it is not registered", async () => {
+      inRouter(
+        {
+          ...linked,
+          linkIssues: [
+            {
+              inputKey: "path",
+              item: null,
+              detail: "PRED_EMPTY",
+              predecessorSystemId: 9,
+              predecessorRegistrationId: null,
+            },
+            {
+              inputKey: "spec",
+              item: "CPU",
+              detail: "PRED_EMPTY",
+              predecessorSystemId: 9,
+              predecessorRegistrationId: 20,
+            },
+          ],
+        },
+        { linkExits: { projectId: 1, revisionId: 5 } },
+      );
+      expect(screen.getByRole("link", { name: "Zeta 등록 →" })).toHaveAttribute(
+        "href",
+        "/projects/1/systems/new?revision=5&system=9",
+      );
+      await userEvent.click(screen.getByRole("button", { name: /CPU/, expanded: false }));
+      expect(screen.getByRole("link", { name: "Zeta에서 입력 →" })).toHaveAttribute(
+        "href",
+        "/registrations/20?focus=o&item=CPU",
+      );
+    });
+
+    it("shows no exits without linkExits (S4 input step)", () => {
+      inRouter(
+        {
+          ...linked,
+          linkIssues: [
+            {
+              inputKey: "path",
+              item: null,
+              detail: "PRED_EMPTY",
+              predecessorSystemId: 9,
+              predecessorRegistrationId: 20,
+            },
+          ],
+        },
+        {},
+      );
+      expect(screen.getByText("선행 값 없음 · 선행 System에서 입력하세요")).toBeInTheDocument();
+      expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    });
+
+    it("opens the focused Item and scrolls to the highlighted field", () => {
+      const scroll = vi.fn();
+      Element.prototype.scrollIntoView = scroll;
+      show(FORM, { focus: { inputKey: "spec", item: "CPU" } });
+      expect(screen.getByRole("button", { name: /CPU/, expanded: true })).toBeInTheDocument();
+      const field = screen.getByLabelText(/Spec/).closest("[data-input]")!;
+      expect(field).toHaveAttribute("data-focused", "true");
+      expect(scroll).toHaveBeenCalledTimes(1);
+    });
+
+    it("focuses a common field and ignores the Item there", () => {
+      Element.prototype.scrollIntoView = vi.fn();
+      show(FORM, { focus: { inputKey: "memo", item: "CPU" } });
+      const field = screen.getByLabelText(/메모/).closest("[data-input]")!;
+      expect(field).toHaveAttribute("data-focused", "true");
+      expect(screen.getByRole("button", { name: /CPU/, expanded: false })).toBeInTheDocument();
+    });
   });
 });

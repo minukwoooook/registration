@@ -227,10 +227,10 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
   "missing": [ { "inputKey": "spec_path", "item": "CPU", "cause": "DIRECT" },
                { "inputKey": "pd_list", "item": null, "cause": "PREDECESSOR", "detail": "PRED_DEACTIVATED" },
                { "sectionKey": "block", "cause": "DIRECT", "detail": "MIN_ITEMS" } ],
-  "linkIssues": [ { "inputKey": "pd_list", "item": null, "detail": "PRED_DEACTIVATED", "predecessorRegistrationId": 12 },
-                  { "inputKey": "note_path", "item": null, "detail": "PRED_EMPTY", "predecessorRegistrationId": null } ] }
+  "linkIssues": [ { "inputKey": "pd_list", "item": null, "detail": "PRED_DEACTIVATED", "predecessorSystemId": 5, "predecessorRegistrationId": 12 },
+                  { "inputKey": "note_path", "item": null, "detail": "PRED_EMPTY", "predecessorSystemId": 7, "predecessorRegistrationId": null } ] }
 ```
-`predecessors`는 이 System의 선행마다 이 Registration이 쓰는 선행 Registration(`registrationId`, 없으면 `null`)과 상태(`status`, 없으면 `null`)다. `reuse`는 Link·Prefill 원본(`mode`, 원본 System의 `systemCode`·`systemName`, 원본 `inputKey`)이고, 연결이 없으면 `null`이다. `linkIssues`는 필수 여부와 상관없이 **모든 Link Input**의 선행 원인(`PRED_EMPTY`, `PRED_DEACTIVATED`)이다. `predecessorRegistrationId`는 그 칸이 값을 받아야 할 선행 Registration이고, 선행이 미등록이면 `null`이다. 화면은 이 값으로 바로 가기(선행 S5 또는 S4)와 선행 배지의 "값 필요"를 정한다(spec.md '막힌 Link 안내'). 누락 수에는 필수 Link Input만 들어가고 `missing`에도 그것만 담긴다(spec.md → Registration Status).
+`predecessors`는 이 System의 선행마다 이 Registration이 쓰는 선행 Registration(`registrationId`, 없으면 `null`)과 상태(`status`, 없으면 `null`)다. `reuse`는 Link·Prefill 원본(`mode`, 원본 System의 `systemCode`·`systemName`, 원본 `inputKey`)이고, 연결이 없으면 `null`이다. `linkIssues`는 필수 여부와 상관없이 **모든 Link Input**의 선행 원인(`PRED_EMPTY`, `PRED_DEACTIVATED`)이다. `predecessorSystemId`는 그 칸의 Link 원본 System이고, `predecessorRegistrationId`는 그 칸이 값을 받아야 할 선행 Registration이며 선행이 미등록이면 `null`이다(PR System이면 같은 Revision의 Registration). 화면은 이 값으로 바로 가기(선행 S5 또는 S4)와 선행 배지의 "값 필요"를 정한다(spec.md '막힌 Link 안내'). 누락 수에는 필수 Link Input만 들어가고 `missing`에도 그것만 담긴다(spec.md → Registration Status).
 `missing`은 누락 사유 목록이다. `cause`는 `DIRECT`(직접 입력 필요) 또는 `PREDECESSOR`(Link Input 누락)이고, `detail`은 `EMPTY`, `MIN_ITEMS`, `PRED_EMPTY`, `PRED_DEACTIVATED` 중 하나다(`EMPTY`는 생략).
 Section과 Input은 System 정의(Draft 저장 형식)와 같은 모양이다. `attrs`는 `{ key, values }` 목록, `options`는 정적 옵션이다. ADMIN Query의 SQL은 응답에 넣지 않는다. `dependsOn`은 그 Input의 쿼리가 참조하는 `:in_*` 대상 Input Key 목록으로, 비어 있으면 버튼을 비활성화하는 데 쓴다.
 

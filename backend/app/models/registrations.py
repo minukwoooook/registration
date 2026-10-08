@@ -152,6 +152,8 @@ class LinkIssue(CamelModel):
     input_key: str
     item: str | None
     detail: str  # PRED_EMPTY / PRED_DEACTIVATED
+    predecessor_system_id: int  # the Link's source System
+    predecessor_registration_id: int | None  # the Registration to fix; None: not registered
 
 
 class FormOut(CamelModel):

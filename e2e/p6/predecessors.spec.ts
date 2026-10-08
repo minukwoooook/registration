@@ -333,3 +333,31 @@ test("deleting A first lists the B that Links to it", async ({
     ),
   ).toBeVisible();
 });
+
+test("a blocked Link opens S4 for an unregistered predecessor, then the predecessor's field", async ({
+  page,
+  request,
+}) => {
+  const c = await chain(request);
+  const a = await register(request, c.a, c.pid, c.evt1);
+  let app = await open(page, `/registrations/${a.id}`);
+  await expect(
+    app.getByRole("link", { name: `${c.z.name} 등록 →` }),
+  ).toHaveAttribute(
+    "href",
+    `/projects/${c.pid}/systems/new?revision=${c.evt1}&system=${c.z.id}`,
+  );
+
+  const z = await register(request, c.z, c.pid, null); // registered, z_path still empty
+  app = await open(page, `/registrations/${a.id}`);
+  await expect(app.getByText("값 필요 1")).toBeVisible();
+  await app.getByRole("link", { name: `${c.z.name}에서 입력 →` }).click();
+  await expect(page.getByTestId("route")).toContainText(
+    `/registrations/${z.id}?focus=z_path`,
+  );
+  const field = app.locator("[data-focused]");
+  await expect(field.getByLabel(/Z 경로/)).toBeVisible();
+  await field.getByLabel(/Z 경로/).fill("/z/9");
+  await app.getByRole("button", { name: "저장" }).click();
+  await expect.poll(() => cell(a.id, "a_path")).toEqual([["/z/9", "LINK"]]);
+});

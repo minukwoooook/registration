@@ -1,5 +1,6 @@
 import { Button, Checkbox, Input, Modal, Radio, Select, Space, Spin, Tag, Typography } from "antd";
 import { useId, useState } from "react";
+import { Link } from "react-router";
 import type { ActionResult, InputDef, RuntimeOption } from "../api/types";
 import { C } from "../app/theme";
 import { SourceBadge } from "./SourceBadge";
@@ -23,6 +24,8 @@ type Props = {
   runAction?: () => Promise<ActionResult>;
   /** A Link Input whose predecessor gives no value: PRED_EMPTY / PRED_DEACTIVATED. */
   linkIssue?: string | null;
+  /** Where to fix that: the predecessor's field or its S4 (spec.md → 막힌 Link 안내). */
+  linkExit?: { label: string; to: string };
 };
 
 const LINK_ISSUE: Record<string, string> = {
@@ -64,6 +67,7 @@ function Field({
   loadOptions,
   runAction,
   linkIssue,
+  linkExit,
 }: Props) {
   const id = useId();
   const editing = onChange !== undefined;
@@ -193,6 +197,12 @@ function Field({
       {link && editing && linkIssue && (
         <Typography.Text style={{ color: C.incText, fontSize: 12 }}>
           {LINK_ISSUE[linkIssue] ?? linkIssue}
+          {linkExit && (
+            <>
+              {" "}
+              <Link to={linkExit.to}>{linkExit.label}</Link>
+            </>
+          )}
         </Typography.Text>
       )}
       {blocked && (

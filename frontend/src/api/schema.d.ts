@@ -2458,6 +2458,10 @@ export interface components {
             item: string | null;
             /** Detail */
             detail: string;
+            /** Predecessorsystemid */
+            predecessorSystemId: number;
+            /** Predecessorregistrationid */
+            predecessorRegistrationId: number | null;
         };
         /** LinkReference */
         LinkReference: {

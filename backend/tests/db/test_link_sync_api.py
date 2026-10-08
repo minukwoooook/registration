@@ -144,6 +144,28 @@ def test_without_a_predecessor_a_required_link_is_a_predecessor_cause(api, chain
     }
 
 
+def test_a_link_issue_names_the_predecessor_to_fix(api, chain):
+    c = chain
+    rev0, rev1 = (r["id"] for r in c["revs"])
+    a = register(api, c["a"]["id"], c["p"]["id"], rev0)
+    b = register(api, c["b"]["id"], c["p"]["id"], rev0)
+    issue = next(i for i in form(api, a["id"])["linkIssues"] if i["inputKey"] == "a_path")
+    assert (issue["predecessorSystemId"], issue["predecessorRegistrationId"]) == (
+        c["z"]["id"],
+        None,  # Z is not registered yet: register it (S4)
+    )
+    z = register(api, c["z"]["id"], c["p"]["id"])  # registered, but out_path stays empty
+    issue = next(i for i in form(api, a["id"])["linkIssues"] if i["inputKey"] == "a_path")
+    assert (issue["detail"], issue["predecessorRegistrationId"]) == ("PRED_EMPTY", z["id"])
+    # PR → PR: the predecessor of the same Revision
+    register(api, c["a"]["id"], c["p"]["id"], rev1)
+    (issue,) = form(api, b["id"])["linkIssues"]
+    assert (issue["predecessorSystemId"], issue["predecessorRegistrationId"]) == (
+        c["a"]["id"],
+        a["id"],
+    )
+
+
 def test_a_predecessor_created_later_fills_existing_successors(api, admin_conn, chain):
     c = chain
     a0 = register(api, c["a"]["id"], c["p"]["id"], c["revs"][0]["id"])["id"]
