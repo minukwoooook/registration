@@ -334,12 +334,63 @@ describe("PropertyPanel · 선행 연결", () => {
       systemName: "Jira",
       published: true,
       inputs: [
-        { inputKey: "out_path", label: "출력 경로", type: "TEXT", multi: false, subcatType: null },
-        { inputKey: "mods", label: "모듈", type: "BUTTON", multi: true, subcatType: null },
-        { inputKey: "blk", label: "Block 경로", type: "TEXT", multi: false, subcatType: "BLOCK" },
+        {
+          inputKey: "out_path",
+          label: "출력 경로",
+          type: "TEXT",
+          multi: false,
+          subcatType: null,
+          required: false,
+        },
+        {
+          inputKey: "key",
+          label: "키",
+          type: "TEXT",
+          multi: false,
+          subcatType: null,
+          required: true,
+        },
+        {
+          inputKey: "mods",
+          label: "모듈",
+          type: "BUTTON",
+          multi: true,
+          subcatType: null,
+          required: false,
+        },
+        {
+          inputKey: "blk",
+          label: "Block 경로",
+          type: "TEXT",
+          multi: false,
+          subcatType: "BLOCK",
+          required: false,
+        },
       ],
     },
   ];
+  const OPTIONAL_SOURCE_WARNING =
+    "원본 칸이 선행에서 필수가 아니어서, 비어 있으면 이 등록이 '입력 필요'로 남습니다";
+  const linkTo = (inputKey: string, mode: "LINK" | "PREFILL" = "LINK") => ({
+    mode,
+    systemCode: "JIRA",
+    systemName: "Jira",
+    inputKey,
+  });
+
+  it("warns when a required Link reads an Input the predecessor does not require", () => {
+    show({ ...saved[0].inputs[0], required: true, reuse: linkTo("out_path") });
+    expect(screen.getByText(OPTIONAL_SOURCE_WARNING)).toBeInTheDocument();
+  });
+
+  it.each([
+    ["an optional Link", { required: false, reuse: linkTo("out_path") }],
+    ["a Prefill", { required: true, reuse: linkTo("out_path", "PREFILL") }],
+    ["a required source", { required: true, reuse: linkTo("key") }],
+  ])("does not warn for %s", (_, patch) => {
+    show({ ...saved[0].inputs[0], ...patch });
+    expect(screen.queryByText(OPTIONAL_SOURCE_WARNING)).not.toBeInTheDocument();
+  });
 
   function show(
     start: EInput,

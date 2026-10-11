@@ -1,5 +1,5 @@
 // Readable text for version changes and Draft violations (docs/api.md → PUT draft).
-import type { Change } from "../../api/types";
+import type { Change, DraftWarning } from "../../api/types";
 import type { ErrorField } from "../../api/client";
 import { rejectionMessages } from "../../api/queryRejection";
 
@@ -19,6 +19,16 @@ const CHANGE: Record<string, string> = {
 export function changeLabel(c: Change): string {
   const where = [c.sectionKey, c.inputKey].filter(Boolean).join(" › ");
   return `${CHANGE[c.kind] ?? c.kind} · ${where}`;
+}
+
+const WARNING: Record<string, (detail: string) => string> = {
+  LINK_SOURCE_OPTIONAL: (d) => `필수인데 원본 ${d}가 선행에서 필수가 아닙니다`,
+};
+
+/** A Draft warning: shown with the changes, never blocks publishing. */
+export function warningLabel(w: DraftWarning): string {
+  const text = WARNING[w.reason]?.(w.detail) ?? `${w.reason} (${w.detail})`;
+  return `${w.sectionKey} › ${w.inputKey}: ${text}`;
 }
 
 const VIOLATION: Record<string, string> = {

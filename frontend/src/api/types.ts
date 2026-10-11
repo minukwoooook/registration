@@ -26,6 +26,7 @@ export type OptionDef = S["OptionDef"];
 export type VersionDefinition = S["VersionDefinitionOut"];
 export type VersionSummary = S["VersionSummary"];
 export type Change = S["Change"];
+export type DraftWarning = S["DraftWarning"];
 export type PublishResult = S["PublishOut"];
 export type PredecessorList = S["PredecessorsOut"];
 export type SystemBrief = S["SystemBriefOut"];

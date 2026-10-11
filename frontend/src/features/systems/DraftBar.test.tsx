@@ -88,6 +88,35 @@ describe("DraftBar", () => {
     expect(await screen.findByText("Input 추가 · common › a")).toBeInTheDocument();
   });
 
+  it("lists the Draft warnings with the changes (they do not block publishing)", async () => {
+    render(
+      <DraftBar
+        mode="draft"
+        versionNo={1}
+        dirty={false}
+        changes={[]}
+        warnings={[
+          {
+            sectionKey: "common",
+            inputKey: "path",
+            reason: "LINK_SOURCE_OPTIONAL",
+            detail: "JIRA.out_path",
+          },
+        ]}
+        errors={[]}
+        busy={false}
+        {...handlers()}
+      />,
+    );
+    expect(screen.getByText("경고 1건")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "변경 요약" }));
+    expect(
+      await screen.findByText(
+        "common › path: 필수인데 원본 JIRA.out_path가 선행에서 필수가 아닙니다",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("saves, publishes and discards", async () => {
     const h = handlers();
     render(

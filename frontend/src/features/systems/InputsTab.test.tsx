@@ -122,6 +122,7 @@ const version = (defn: Definition, over: Partial<VersionDefinition>): VersionDef
   versionNo: 1,
   state: "PUBLISHED",
   changes: [],
+  warnings: [],
   ...defn,
   ...over,
 });
@@ -461,6 +462,14 @@ describe("InputsTab (S8 입력 정의)", () => {
           versionId: 11,
           versionNo: 2,
           changes: [{ kind: "DISPLAY_CHANGED", sectionKey: "common", inputKey: "jira_key" }],
+          warnings: [
+            {
+              sectionKey: "common",
+              inputKey: "jira_key",
+              reason: "LINK_SOURCE_OPTIONAL",
+              detail: "JIRA.out_path",
+            },
+          ],
         });
       }),
     );
@@ -468,7 +477,12 @@ describe("InputsTab (S8 입력 정의)", () => {
     await userEvent.click(await screen.findByText("Jira Key", { selector: "span" }));
     await userEvent.type(screen.getByLabelText("라벨"), "!");
     await userEvent.click(screen.getByRole("button", { name: "버전 발행" }));
-    expect(await screen.findByRole("dialog", { name: "v2를 발행했습니다" })).toBeInTheDocument();
+    const done = await screen.findByRole("dialog", { name: "v2를 발행했습니다" });
+    expect(
+      within(done).getByText(
+        "common › jira_key: 필수인데 원본 JIRA.out_path가 선행에서 필수가 아닙니다",
+      ),
+    ).toBeInTheDocument();
     expect(calls).toEqual(["PUT", "PUBLISH"]);
     await userEvent.click(screen.getByRole("button", { name: "확인" }));
     expect(onPublished).toHaveBeenCalled();

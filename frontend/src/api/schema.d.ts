@@ -1893,6 +1893,20 @@ export interface components {
             /** Sortorder */
             sortOrder?: number | null;
         };
+        /**
+         * DraftWarning
+         * @description A notice that never blocks saving or publishing (LINK_SOURCE_OPTIONAL).
+         */
+        DraftWarning: {
+            /** Sectionkey */
+            sectionKey: string;
+            /** Inputkey */
+            inputKey: string;
+            /** Reason */
+            reason: string;
+            /** Detail */
+            detail: string;
+        };
         /** ErpDiff */
         ErpDiff: {
             /** Field */
@@ -2933,6 +2947,11 @@ export interface components {
             versionNo: number;
             /** Changes */
             changes: components["schemas"]["Change"][];
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: components["schemas"]["DraftWarning"][];
         };
         /** PurgeOut */
         PurgeOut: {
@@ -3643,6 +3662,11 @@ export interface components {
              * @default []
              */
             changes: components["schemas"]["Change"][];
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: components["schemas"]["DraftWarning"][];
         };
         /** VersionSummary */
         VersionSummary: {

@@ -47,6 +47,7 @@ class SourceInput:
     type: str
     multi: bool
     subcat_type: str | None  # None = common Section
+    required: bool = False
 
 
 @dataclass(frozen=True)
@@ -369,6 +370,23 @@ def check_draft(defn: Definition, ctx: DraftContext) -> None:
         raise ApiError(409, "RULE_VIOLATION", "입력 정의 규칙을 어겼습니다", fields)
     if fields := query_violations(defn, ctx):
         raise ApiError(422, "QUERY_REJECTED", "쿼리 규약을 위반했습니다", fields)
+
+
+def draft_warnings(defn: Definition, ctx: DraftContext) -> list[Field]:
+    """Notices that never block saving or publishing. LINK_SOURCE_OPTIONAL: a required Link
+    reads an Input its predecessor does not require, so this Registration may stay INCOMPLETE
+    while the predecessor is IN_PROGRESS."""
+    out: list[Field] = []
+    for s in defn.sections:
+        for inp in s.inputs:
+            r = inp.reuse
+            if not inp.required or r is None or r.mode != ReuseMode.LINK:
+                continue
+            src = ctx.sources.get((r.system_code, r.input_key))
+            if src is not None and not src.required:
+                detail = f"{r.system_code}.{r.input_key}"
+                out.append(_f(s.section_key, inp.input_key, "LINK_SOURCE_OPTIONAL", detail))
+    return out
 
 
 def rule_violations(defn: Definition, ctx: DraftContext) -> list[Field]:

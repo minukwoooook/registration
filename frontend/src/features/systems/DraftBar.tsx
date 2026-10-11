@@ -1,8 +1,8 @@
 import { Alert, Button, Modal, Popconfirm, Space, Typography } from "antd";
 import { useState } from "react";
-import type { Change } from "../../api/types";
+import type { Change, DraftWarning } from "../../api/types";
 import { C } from "../../app/theme";
-import { changeLabel } from "./labels";
+import { changeLabel, warningLabel } from "./labels";
 
 type Props = {
   /** readonly: a published version is shown (no Draft) · draft: the Draft is being edited */
@@ -12,6 +12,8 @@ type Props = {
   dirty: boolean;
   /** Saved Draft against the latest published version. */
   changes: Change[];
+  /** Saved Draft notices that do not block publishing (LINK_SOURCE_OPTIONAL). */
+  warnings?: DraftWarning[];
   errors: string[];
   busy: boolean;
   onStartEdit: () => void;
@@ -21,9 +23,29 @@ type Props = {
   onPublish: () => void;
 };
 
+/** Draft warnings under the changes (변경 요약 and the publish result). */
+export function WarningList({ warnings }: { warnings: DraftWarning[] }) {
+  if (warnings.length === 0) return null;
+  return (
+    <Alert
+      type="warning"
+      showIcon
+      message={`경고 ${warnings.length}건 · 발행은 막지 않습니다`}
+      description={
+        <ul style={{ margin: 0, paddingLeft: 20 }}>
+          {warnings.map((w) => (
+            <li key={warningLabel(w)}>{warningLabel(w)}</li>
+          ))}
+        </ul>
+      }
+    />
+  );
+}
+
 // The Draft bar on top of S8 (screens.md → S8 System 편집).
 export function DraftBar(p: Props) {
   const [showChanges, setShowChanges] = useState(false);
+  const warnings = p.warnings ?? [];
 
   if (p.mode === "readonly") {
     return (
@@ -79,6 +101,7 @@ export function DraftBar(p: Props) {
         <span>{p.versionNo != null ? `발행된 v${p.versionNo} 기준으로 편집 중` : "편집 중"}</span>
         {p.dirty ? <b style={{ color: C.incText }}>저장 안 됨</b> : <span>저장됨</span>}
         <span>변경 {p.changes.length}건</span>
+        {warnings.length > 0 && <b style={{ color: C.incText }}>{`경고 ${warnings.length}건`}</b>}
         <span style={{ flexGrow: 1 }} />
         <Button size="small" type="primary" loading={p.busy} onClick={p.onSave}>
           저장
@@ -130,6 +153,7 @@ export function DraftBar(p: Props) {
             ))}
           </ul>
         )}
+        <WarningList warnings={warnings} />
       </Modal>
     </Space>
   );

@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { changeLabel, violationLabel } from "./labels";
+import { changeLabel, violationLabel, warningLabel } from "./labels";
+
+describe("warningLabel", () => {
+  it("explains a Draft warning with where it is", () => {
+    expect(
+      warningLabel({
+        sectionKey: "common",
+        inputKey: "path",
+        reason: "LINK_SOURCE_OPTIONAL",
+        detail: "JIRA.out_path",
+      }),
+    ).toBe("common › path: 필수인데 원본 JIRA.out_path가 선행에서 필수가 아닙니다");
+  });
+});
 
 describe("changeLabel", () => {
   it("names the change and what it is about", () => {

@@ -45,7 +45,7 @@ export type LinkSource = {
   systemName: string;
   /** False: the predecessor has no published version yet, so nothing to link to. */
   published: boolean;
-  inputs: (LinkEnd & { inputKey: string; label: string })[];
+  inputs: (LinkEnd & { inputKey: string; label: string; required: boolean })[];
 };
 
 type Props = {
@@ -245,6 +245,12 @@ function LinkField({
   );
   const unpublished = sources.filter((s) => !s.published).map((s) => s.systemName);
   const current = input.reuse ? `${input.reuse.systemCode}.${input.reuse.inputKey}` : "";
+  // A required Link to an Input the predecessor may leave empty (spec.md → 선행 Input 연결).
+  const source = sources
+    .find((s) => s.systemCode === input.reuse?.systemCode)
+    ?.inputs.find((i) => i.inputKey === input.reuse?.inputKey);
+  const optionalSource =
+    input.required && input.reuse?.mode === "LINK" && source != null && !source.required;
   const pick = (value: string) => {
     const o = options.find((x) => x.value === value);
     change({
@@ -300,6 +306,12 @@ function LinkField({
               { value: "PREFILL", label: "Prefill" },
             ]}
           />
+        )}
+        {optionalSource && (
+          <Typography.Text type="warning" style={{ fontSize: 12 }}>
+            원본 칸이 선행에서 필수가 아니어서, 비어 있으면 이 등록이 &apos;입력 필요&apos;로
+            남습니다
+          </Typography.Text>
         )}
       </Space>
     </Form.Item>

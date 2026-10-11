@@ -76,12 +76,22 @@ class Change(CamelModel):
     input_key: str | None = None
 
 
+class DraftWarning(CamelModel):
+    """A notice that never blocks saving or publishing (LINK_SOURCE_OPTIONAL)."""
+
+    section_key: str
+    input_key: str
+    reason: str
+    detail: str
+
+
 class VersionDefinitionOut(Definition):
     version_id: int
     system_id: int
     version_no: int | None
     state: str
     changes: list[Change] = []  # Draft only: against the latest published version
+    warnings: list[DraftWarning] = []  # Draft only
 
 
 class PublishIn(CamelModel):
@@ -92,6 +102,7 @@ class PublishOut(CamelModel):
     version_id: int
     version_no: int
     changes: list[Change]
+    warnings: list[DraftWarning] = []
 
 
 class VersionSummary(CamelModel):

@@ -35,6 +35,7 @@ const DRAFT: VersionDefinition = {
   versionNo: null,
   state: "DRAFT",
   changes: [],
+  warnings: [],
   sections: [
     {
       sectionKey: "common",

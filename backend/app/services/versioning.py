@@ -11,6 +11,7 @@ from app.engine.version_diff import diff
 from app.models.systems import (
     Definition,
     DisplayPatch,
+    DraftWarning,
     PublishOut,
     Scope,
     SectionDef,
@@ -58,7 +59,9 @@ def build_context(
         for s in getattr(_latest_definition(conn, p.id), "sections", []):
             for i in s.inputs:
                 multi = any(a.key == "multi_yn" and a.values[:1] == ["Y"] for a in i.attrs)
-                sources[(p.code, i.input_key)] = SourceInput(i.type, multi, s.subcat_type)
+                sources[(p.code, i.input_key)] = SourceInput(
+                    i.type, multi, s.subcat_type, i.required
+                )
     return DraftContext(
         scope=scope,
         subcat_need_revision={t.type_code: t.need_revision for t in types},
@@ -93,8 +96,10 @@ def view_version(conn: oracledb.Connection, version_id: int) -> VersionDefinitio
     if v is None:
         raise _not_found("버전")
     defn = repo.load_definition(conn, version_id)
+    warnings: list[DraftWarning] = []
     if v.state == "DRAFT":  # against the latest published version
         changes = diff(_latest_definition(conn, v.system_id), defn)
+        warnings = _warnings(conn, v.system_id, systems.get(conn, v.system_id).scope, defn)
     else:  # against the version before it (S8 변경 요약)
         before = [
             x
@@ -110,7 +115,13 @@ def view_version(conn: oracledb.Connection, version_id: int) -> VersionDefinitio
         state=v.state,
         sections=defn.sections,
         changes=changes,
+        warnings=warnings,
     )
+
+
+def _warnings(conn, system_id: int, scope: Scope, defn: Definition) -> list[DraftWarning]:
+    ctx = build_context(conn, system_id, scope)
+    return [DraftWarning(**w) for w in draft_validator.draft_warnings(defn, ctx)]
 
 
 def view_draft(conn: oracledb.Connection, system_id: int) -> VersionDefinitionOut:
@@ -149,11 +160,13 @@ def publish(
 ) -> PublishOut:
     vid = _draft_or_404(conn, system_id)
     defn = repo.load_definition(conn, vid)
-    draft_validator.check_draft(defn, build_context(conn, system_id, scope))
+    ctx = build_context(conn, system_id, scope)
+    draft_validator.check_draft(defn, ctx)
     changes = diff(_latest_definition(conn, system_id), defn)
+    warnings = [DraftWarning(**w) for w in draft_validator.draft_warnings(defn, ctx)]
     version_no = repo.publish(conn, vid, system_id, note, user_id)
     repo.retire_unused(conn, system_id, user_id)
-    return PublishOut(version_id=vid, version_no=version_no, changes=changes)
+    return PublishOut(version_id=vid, version_no=version_no, changes=changes, warnings=warnings)
 
 
 def patch_display(

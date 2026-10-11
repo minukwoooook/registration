@@ -81,6 +81,39 @@ def test_a_draft_link_is_stored_and_read_back(api):
     assert [c["kind"] for c in draft["changes"]] == ["SECTION_ADDED", "INPUT_ADDED"]
 
 
+def test_a_required_link_to_an_optional_source_is_warned_not_refused(api):
+    j = publish_system(
+        api,
+        "JIRA",
+        "P",
+        section("common", text_input("out_path"), text_input("key", required=True)),
+    )
+    b = create_system(api, "B", "PR")
+    put_preds(api, b["id"], j["id"])
+    r = put_draft(
+        api,
+        b["id"],
+        section(
+            "common",
+            text_input("path", required=True, reuse=link("out_path")),
+            text_input("k", required=True, reuse=link("key")),
+        ),
+    )
+    assert r.status_code == 200, r.json()
+    warned = [
+        {
+            "sectionKey": "common",
+            "inputKey": "path",
+            "reason": "LINK_SOURCE_OPTIONAL",
+            "detail": "JIRA.out_path",
+        }
+    ]
+    assert r.json()["warnings"] == warned
+    assert api.get(f"{BASE}/{b['id']}/draft", headers=ADMIN).json()["warnings"] == warned
+    r = api.post(f"{BASE}/{b['id']}/draft/publish", json={}, headers=ADMIN)
+    assert (r.status_code, r.json()["warnings"]) == (200, warned)
+
+
 def test_a_link_to_an_unlisted_system_or_unknown_input_is_409(api):
     jira(api)
     b = create_system(api, "B", "PR")

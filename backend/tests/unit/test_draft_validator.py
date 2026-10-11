@@ -10,6 +10,7 @@ from app.engine.draft_validator import (
     DraftContext,
     SourceInput,
     check_draft,
+    draft_warnings,
     health_bind_violations,
     rule_violations,
 )
@@ -593,6 +594,48 @@ def test_a_link_input_has_no_default_but_a_prefill_may():
     ]
     assert reasons(d(common(linked(attrs=default))), LINK_CTX) == (409, {"DEFAULT_NOT_ALLOWED"})
     check_draft(d(common(linked(mode="PREFILL", attrs=default))), LINK_CTX)
+
+
+# --- warnings: kept out of the save/publish checks (spec.md → 선행 Input 연결) ---------------
+
+
+def test_a_required_link_to_an_optional_source_is_a_warning():
+    ctx = replace(
+        LINK_CTX,
+        sources={
+            ("JIRA", "out_path"): SourceInput("TEXT", False, None),  # optional
+            ("JIRA", "need"): SourceInput("TEXT", False, None, required=True),
+            ("JIRA", "blk_path"): SourceInput("TEXT", False, "BLOCK"),
+        },
+    )
+    defn = d(
+        common(
+            linked("a", required=True),  # warned
+            linked("b"),  # an optional Link: no warning
+            linked("c", mode="PREFILL", required=True),  # Prefill: no warning
+            linked("e", "need", required=True),  # the source is required too
+        ),
+        block(linked("f", "blk_path", required=True)),  # warned, per Section
+    )
+    check_draft(defn, ctx)  # a warning never blocks
+    assert draft_warnings(defn, ctx) == [
+        {
+            "sectionKey": "common",
+            "inputKey": "a",
+            "reason": "LINK_SOURCE_OPTIONAL",
+            "detail": "JIRA.out_path",
+        },
+        {
+            "sectionKey": "block",
+            "inputKey": "f",
+            "reason": "LINK_SOURCE_OPTIONAL",
+            "detail": "JIRA.blk_path",
+        },
+    ]
+
+
+def test_a_link_to_a_missing_source_is_not_also_a_warning():
+    assert draft_warnings(d(common(linked(source="nope", required=True))), LINK_CTX) == []
 
 
 # --- Health Check query binds (Registration level: the common Section only) -----------------

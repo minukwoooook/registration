@@ -9,6 +9,7 @@ import type {
   Change,
   Definition,
   Dependents,
+  DraftWarning,
   InputType,
   Lookups,
   PredecessorList,
@@ -19,7 +20,7 @@ import type {
 } from "../../api/types";
 import { useLeaveGuard } from "../../app/useLeaveGuard";
 import { DefinitionTree } from "./DefinitionTree";
-import { DraftBar } from "./DraftBar";
+import { DraftBar, WarningList } from "./DraftBar";
 import { KeyHelp } from "./KeyHelp";
 import { keyFromName } from "./keyGen";
 import { PreviewPane } from "./PreviewPane";
@@ -89,6 +90,7 @@ function useLinkSources(systemId: number): LinkSource[] | undefined {
         type: i.type,
         multi: getAttr(i, "multi_yn")[0] === "Y",
         subcatType: s.subcatType ?? null,
+        required: i.required ?? false,
       })),
     ),
   }));
@@ -246,6 +248,7 @@ function Editor(p: EditorProps) {
   const [dirty, setDirty] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [changes, setChanges] = useState<Change[]>(p.version.changes);
+  const [warnings, setWarnings] = useState<DraftWarning[]>(p.version.warnings);
   const [rejection, setRejection] = useState<Rejection>({ errors: [], keys: new Set() });
   const [addingSection, setAddingSection] = useState(false);
   const [addingInputTo, setAddingInputTo] = useState<string | null>(null);
@@ -297,6 +300,7 @@ function Editor(p: EditorProps) {
         body: toDefinition(s, defs),
       });
       setChanges(saved.changes);
+      setWarnings(saved.warnings);
       setDirty(false);
       setRejection({ errors: [], keys: new Set() });
     } catch (e) {
@@ -328,11 +332,14 @@ function Editor(p: EditorProps) {
         title: `v${r.versionNo}를 발행했습니다`,
         okText: "확인",
         content: (
-          <ul>
-            {r.changes.map((c) => (
-              <li key={changeLabel(c)}>{changeLabel(c)}</li>
-            ))}
-          </ul>
+          <>
+            <ul>
+              {r.changes.map((c) => (
+                <li key={changeLabel(c)}>{changeLabel(c)}</li>
+              ))}
+            </ul>
+            <WarningList warnings={r.warnings} />
+          </>
         ),
         onOk: p.onPublished,
       });
@@ -385,6 +392,7 @@ function Editor(p: EditorProps) {
         versionNo={p.version.versionNo ?? null}
         dirty={dirty}
         changes={changes}
+        warnings={warnings}
         errors={rejection.errors}
         busy={busy || p.startingEdit}
         onStartEdit={p.onStartEdit}
