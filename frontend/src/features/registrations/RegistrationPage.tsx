@@ -163,6 +163,8 @@ function RegistrationScreen({ regId }: { regId: number }) {
 
   return (
     <Space orientation="vertical" size={12} style={{ width: "100%" }}>
+      {/* A fixed parent, not where the PM came from (screens.md → 공통). */}
+      <Link to={`/projects/${reg.project.id}`}>← {reg.project.displayName}</Link>
       <StepIndicator project revision={reg.revision != null || reg.system.scope === "P"} system />
       <div
         data-testid="reg-header"

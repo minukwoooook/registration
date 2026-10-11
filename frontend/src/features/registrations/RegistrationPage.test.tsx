@@ -409,6 +409,12 @@ describe("RegistrationPage (S5)", () => {
     expect(screen.getByText("비우면 MTO 2026-12-31")).toBeInTheDocument();
   });
 
+  it("goes back to its Project's hub, wherever it was opened from", async () => {
+    const router = show();
+    await userEvent.click(await screen.findByRole("link", { name: "← 칠번" }));
+    expect(router.state.location.pathname).toBe("/projects/7");
+  });
+
   it("says MTO 미정 when there is no default end", async () => {
     show({ ...FORM, registration: { ...FORM.registration!, supportEndDefault: null } });
     expect(await screen.findByText("비우면 종료일 없음 (MTO 미정)")).toBeInTheDocument();

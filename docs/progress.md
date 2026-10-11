@@ -417,3 +417,24 @@
 
 **남은 일**
 - E2E는 `db-reset` 기준이다. snapshot을 깐 상태에서는 E2E를 돌려 보지 않았다.
+
+## 팀 필터 · 팀 매핑 · 막힌 Link 안내 · 돌아가기 링크 (2026-10-08 ~ 10-12)
+
+문서 변경(`50f28a8`)의 다섯 항목을 구현했다. 항목마다 커밋했다.
+
+**결과**: `make lint`, Backend 단위 339 · DB 통합 428(아래 남은 일의 1건 실패, 1건 제외) · Frontend 375, `make e2e`(55)가 통과했다.
+
+**문서와 달라진 점** (사용자 결정, api.md에 반영)
+- 막힌 Link 바로 가기의 S4 링크에 선행 System ID가 필요한데, 폼 응답에서 알 방법이 없었다(System 이름은 유일하지 않음). `linkIssues` 항목에 `predecessorSystemId`를 `predecessorRegistrationId` 옆에 더했다.
+
+**구현 메모**
+- 팀 필터: `/overview`, `/health/heatmap`, `/systems/{id}/registrations`의 `team` 기본값이 `all`이다. 화면은 `team=mine`일 때만 URL에 넣는다. S1 알림 줄은 목록과 같은 팀 필터를 따르고(상태 필터·검색은 적용 안 함), 이름이 "Project 알림"/"내 팀 Project 알림"으로 바뀐다.
+- 팀 매핑: `POST /projects`는 관련 팀을 넣지 않는다. `PUT /projects/{id}/teams`·`/aliases`는 `require_admin`(403). 허브의 [관리]는 ADMIN에게만 보인다(`ProjectInfoCard`의 `canManageTeams`). 이미 있는 Project의 관련 팀(예전에 자동으로 들어간 생성자 팀)은 데이터 마이그레이션 없이 그대로 두고 ADMIN이 S11에서 정리한다. DB 테스트는 `helpers.set_teams`(ADMIN)로 팀을 명시한다.
+- 막힌 Link: `InputForm`의 `linkExits`(S5만, S4 입력 단계에는 없음)와 `focus`. S5 `?focus=&item=`는 그 Item 카드를 펼치고 스크롤해 2초간 강조하며, 첫 저장 뒤에는 쓰지 않는다. 공통 Section Input의 `item`은 무시한다. S5에서 다른 S5로 가므로 `RegistrationPage`는 `regId`마다 새로 마운트한다. "값 필요 N"은 `components/waitingValues.ts`(필수 Link Input 중 선행 Registration이 있는 칸만 센다).
+- Draft 경고: `draft_validator.draft_warnings`(순수 함수, `SourceInput.required` 추가). Draft 조회·저장과 발행 응답의 `warnings`. 지금 S8은 발행 전 확인 단계가 없어 발행 결과 대화상자에 경고를 보여준다. 속성 패널 경고는 저장 전 편집 상태로 바로 계산한다.
+- 돌아가기 링크: S5에 [← <Project 이름>](허브)을 더했다. 나머지 화면은 이미 정해진 부모로 가고 있었다.
+
+**남은 일**
+- `test_export_snapshot_db.py::test_export_then_load_restores_the_same_data`가 DB 테스트 전체 실행에서만 실패한다(단독 실행은 통과). 앞선 테스트가 `app.db`를 import하면 `oracledb.defaults.fetch_lobs = False`(`backend/app/db.py:17`)가 전역으로 걸려 CLOB이 `str`로 오고 `.read()`가 깨진다. 테스트가 두 경우를 모두 받게 고쳐야 한다.
+- `test_query_executor_db.py::test_slow_query_times_out_and_the_connection_stays_usable`이 전체 실행에서 가끔 segfault로 프로세스를 죽인다(`oracledb` `call_timeout`). 단독 실행은 통과한다. 원인 미확인.
+- E2E의 global setup은 로컬 `REG` 스키마를 초기화한다. 손으로 넣은 데이터가 있으면 `make db-snapshot` 뒤에 돌리고 `make db-load-snapshot`으로 되살린다.
