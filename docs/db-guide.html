@@ -234,7 +234,18 @@ td.null { color: var(--muted); font-style: italic; }
   <div class="eyebrow">DB 구조 안내 · Oracle 19c</div>
   <h1>등록 DB 지도</h1>
   <p class="prose">화면에서 무엇을 누르면 어느 테이블에 무엇이 저장되는지, 그리고 어떤 테이블이 사내에 이미 있다고 가정한 것이고 어떤 테이블을 이번에 새로 만들었는지를 한곳에 모았다. 테이블 이름을 누르면 아래 지도에서 그 테이블과 연결된 테이블, 그 테이블에 쓰는 동작이 함께 표시된다.</p>
-  <p class="meta">기준: 커밋 621c48d (P9 + ADR-0021) · 백엔드 코드에서 추적 · API 경로는 /api/v1 생략</p>
+  <p class="meta">기준: 커밋 6b6ceb1 (P9 + ADR-0021 + UI 확인 수정) · 백엔드 코드에서 추적 · API 경로는 /api/v1 생략</p>
+  <div class="callout info">
+    <p><b>621c48d 이후 바뀐 점</b>: 테이블·컬럼·제약은 그대로다. 바뀐 것은 데이터 한 건과 쓰기 경로다.</p>
+    <ul>
+      <li><code>V012__ui_feedback.sql</code>: <code>R_INPUT_TYPE_ATTR_DEF</code>에서 <code>ATTR_KEY='default_source'</code> 행의 LABEL을 '기본값 출처'로 UPDATE.</li>
+      <li>Project 생성(<code>POST /projects</code>)이 더 이상 <code>R_PROJECT_TEAM</code>에 만든 사람의 팀을 넣지 않는다. Related Team·Team Alias는 ADMIN만 편집한다(허브의 <code>PUT /projects/{id}/teams·aliases</code>도 ADMIN 전용).</li>
+      <li>Input이 하나도 없는 System도 발행할 수 있다(<code>EMPTY_DEFINITION</code> 거부 삭제). 이런 System의 Registration은 <code>R_REG_VALUE</code> 행 없이 바로 IN_PROGRESS다.</li>
+      <li>Draft 경고 <code>LINK_SOURCE_OPTIONAL</code>은 응답으로만 돌려주고 DB에 저장하지 않는다.</li>
+      <li><code>SYSTEM_CODE</code>는 영문 대문자로 시작하는 대문자·숫자·밑줄만 받는다(API 검사. DB 제약은 없음).</li>
+      <li>로컬 전용 <code>make db-snapshot</code> / <code>db-load-snapshot</code> 추가: <code>db/dev/snapshot/snapshot.sql</code>에 화면 데이터를 저장·복원한다. 회사 DB에는 적용하지 않는다.</li>
+    </ul>
+  </div>
   <nav class="toc" aria-label="목차">
     <a href="#flows">1. 화면 동작별 저장 흐름</a>
     <a href="#map">2. 테이블 지도 (사내 가정 / 신규)</a>
@@ -283,7 +294,7 @@ td.null { color: var(--muted); font-style: italic; }
 
   <h3 style="margin-top:12px">사내 테이블 치환 체크리스트</h3>
   <div class="callout">
-    <p>회사 DB에 배포할 때 바꿀 곳은 아래 표의 "바꿀 곳" 열이 전부다. <code>R_V_*</code> View는 이름은 그대로 두고 정의만 실제 테이블 위로 다시 만들면 앱 코드는 고치지 않아도 된다. <code>db/dev/stub</code>, <code>db/dev/seed</code>는 회사 DB에 적용하지 않는다.</p>
+    <p>회사 DB에 배포할 때 바꿀 곳은 아래 표의 "바꿀 곳" 열이 전부다. <code>R_V_*</code> View는 이름은 그대로 두고 정의만 실제 테이블 위로 다시 만들면 앱 코드는 고치지 않아도 된다. <code>db/dev/stub</code>, <code>db/dev/seed</code>, <code>db/dev/snapshot</code>은 회사 DB에 적용하지 않는다.</p>
     <p><b>값 형식을 확인할 것.</b> "값으로 참조하는 우리 컬럼"에는 FK가 없어서, 실제 테이블의 사번·팀 코드·Product Type 코드·Revision 이름 체계가 로컬 가정과 달라도 DB가 막지 않는다. 저장은 되지만 조인이 비어 화면에 이름이 안 나오거나 ADMIN 판정·알람 수신자가 어긋난다. 바꾸기 전에 각 컬럼의 길이(<code>VARCHAR2(50)</code>)와 값 형식이 같은지 확인한다. 특히 Revision 이름은 대문자·공백 제거로 정규화해 저장하므로, 전사 Milestone의 <code>REVISION</code> 값도 같은 규칙으로 비교된다.</p>
   </div>
   <div class="tbl-wrap"><table id="extTable">
@@ -322,6 +333,7 @@ td.null { color: var(--muted); font-style: italic; }
       <li><code>SUBCAT_TYPE_ID IS NULL</code>인 행이 공통 Section이다. MIN_ITEMS는 0이고 쓰이지 않는다.</li>
       <li>모든 Input이 이 Section에 속한다(<code>R_SYS_INPUT.SECTION_ID = 501</code>).</li>
       <li>Item이 없으므로 <code>R_REG_ITEM</code> 행이 없고, 값은 <code>R_REG_VALUE.ITEM_ID</code>가 NULL인 행으로 저장된다. 상태 계산도 공통 Section은 칸 하나로 센다(<code>engine/status_engine.py</code>).</li>
+      <li>Input이 하나도 없는 System도 발행할 수 있다. 이때 <code>R_SYS_INPUT</code>·<code>R_REG_VALUE</code> 행이 0건이고, Registration은 누락 수 0이라 생성 즉시 IN_PROGRESS다. 담당자는 <code>R_V_REG_SUMMARY</code>로 등록 여부만 본다.</li>
     </ul></div>
   </div>
 
@@ -433,7 +445,7 @@ const T = {
     fk: [["Block 목록", "SUBCAT_LIST SQL이 읽음", true], ["Label 목록", "SUBCAT_LIST SQL이 읽음", true]] },
   "R_SUBCAT_TYPE": { g: "base", d: "Sub Category 타입 (User Defined, Block, Label …)", c: "SUBCAT_TYPE_ID, TYPE_CODE(UK), TYPE_NAME(대소문자 무시 UK), LIST_QUERY_ID, NEED_REVISION_YN, USE_YN",
     fk: [["R_ADMIN_QUERY", "LIST_QUERY_ID"]] },
-  "R_INPUT_TYPE_ATTR_DEF": { g: "base", d: "Input 타입별 속성 정의 (ADMIN 폼을 그림)", c: "PK(INPUT_TYPE, ATTR_KEY), LABEL, VALUE_KIND, REQUIRED_YN, MULTI_YN, SORT_ORDER" },
+  "R_INPUT_TYPE_ATTR_DEF": { g: "base", d: "Input 타입별 속성 정의 (ADMIN 폼을 그림)", c: "PK(INPUT_TYPE, ATTR_KEY), LABEL, VALUE_KIND, REQUIRED_YN, MULTI_YN, SORT_ORDER · default_source의 LABEL은 '기본값 출처'(V012)" },
   "R_PROJECT_ATTR_DEF": { g: "base", d: "Project 확장 속성 정의", c: "ATTR_KEY(PK), LABEL, SORT_ORDER, USE_YN" },
   "R_SCHEMA_VERSION": { g: "base", d: "적용한 마이그레이션 (V00N)", c: "VERSION(PK), APPLIED_AT" },
 
@@ -580,7 +592,7 @@ const FLOWS = [
     screens: [
       { sid: "S7", title: "System 목록", steps: [
         { a: "[+ System] → 저장", api: "POST /admin/systems",
-          w: [["I", "R_SYS_SYSTEM", "SYSTEM_CODE(중복이면 409), 이름, 설명, SCOPE"], ["I", "R_SYS_VERSION", "STATE='DRAFT', VERSION_NO 없음"],
+          w: [["I", "R_SYS_SYSTEM", "SYSTEM_CODE(대문자로 시작하는 A-Z·0-9·_, 중복이면 409), 이름, 설명, SCOPE"], ["I", "R_SYS_VERSION", "STATE='DRAFT', VERSION_NO 없음"],
               ["I", "R_SYS_SECTION", "SECTION_KEY='common' (공통 Section)"], ["I", "R_SYS_SECTION_VER", "'Common', MIN_ITEMS=0"]],
           n: "저장 후 입력 정의 탭으로 이동한다. 이때부터 Draft가 있는 상태다." },
         { a: "목록 보기", api: "GET /admin/systems", w: [["R", "R_SYS_SYSTEM", ""], ["R", "R_SYS_VERSION", "Draft·발행 버전"], ["R", "R_REGISTRATION", "등록 수"]] },
@@ -613,7 +625,7 @@ const FLOWS = [
         { a: "[버전 발행]", api: "POST /admin/systems/{id}/draft/publish",
           w: [["U", "R_SYS_VERSION", "Draft 행을 그대로 STATE='PUBLISHED'로. VERSION_NO=MAX+1 (RETIRED 포함), PUBLISHED_BY/AT"],
               ["U", "R_SYS_VERSION", "따르는 Registration이 없는 옛 발행 버전 → 'RETIRED'"]],
-          n: "복사하지 않고 같은 행이 바뀐다. 발행 뒤에는 Draft가 없다. Registration은 그대로 옛 버전을 따른다." },
+          n: "복사하지 않고 같은 행이 바뀐다. 발행 뒤에는 Draft가 없다. Registration은 그대로 옛 버전을 따른다. Input이 없어도 발행된다. 경고(LINK_SOURCE_OPTIONAL)는 응답에만 담고 저장하지 않는다." },
         { a: "[표시 정보 저장] (발행 버전 보기에서)", api: "PATCH /admin/versions/{vid}/display",
           w: [["U", "R_SYS_SECTION_VER", "Section 이름 (최신 발행 버전과 Draft 둘 다)"], ["U", "R_SYS_INPUT_VER", "라벨, 설명"]],
           n: "최신 발행 버전에서만 된다. 새 버전을 만들지 않고 이름만 고치는 경로다." },
@@ -673,16 +685,16 @@ const FLOWS = [
 
   { id: "project", tab: "Project 추가 · 관리",
     lead: "PM이 S3 Project 허브에서 Project를 만들고 Revision을 붙이는 동선이다. 전사 Project를 고르면 그 값을 R_PROJECT에 복사해 두고, 저장하는 순간 Product Type의 기본 System(P Scope)이 자동으로 등록된다.",
-    path: ["전사 Project 검색", "[저장] → Project + 기본 System 자동 등록", "Revision 추가 → PR 기본 System 자동 등록", "팀 · 별칭 · 확장 속성"],
+    path: ["전사 Project 검색", "[저장] → Project + 기본 System 자동 등록", "Revision 추가 → PR 기본 System 자동 등록", "확장 속성 · (ADMIN) 팀 · 별칭"],
     screens: [
       { sid: "S3", title: "Project 허브 · 신규 모드", steps: [
         { a: "전사 Project 검색", api: "GET /erp/projects?q=", w: [["R", "R_V_ERP_PROJECT", "코드·이름 LIKE, 20행"], ["R", "R_PROJECT", "이미 등록됐는지"]] },
         { a: "Product Type 선택지", api: "GET /lookups", w: [["R", "PRODUCT_TYPE", ""], ["R", "R_V_HR_USER", "팀 목록"]] },
         { a: "[저장]", api: "POST /projects",
           w: [["R", "R_V_ERP_PROJECT", "SOURCE=ERP면 코드가 있어야 함"], ["I", "R_PROJECT", "코드, 이름, PRODUCT_TYPE_CODE, PLM, BOI, SOURCE(ERP/LOCAL), STATUS 기본 ONGOING"],
-              ["X", "R_PROJECT_TEAM", "만든 사람의 팀"], ["R", "R_PTYPE_DEFAULT_SYS", "이 Product Type의 기본 System"],
+              ["R", "R_PTYPE_DEFAULT_SYS", "이 Product Type의 기본 System"],
               ["B", "CREATE", "P Scope 기본 System마다 ORIGIN='DEFAULT_SYS'"]],
-          n: "'직접 입력'은 화면에서 SOURCE=LOCAL로 바꾸는 것뿐이다. 코드가 이미 있으면 409와 기존 Project 링크를 준다." },
+          n: "'직접 입력'은 화면에서 SOURCE=LOCAL로 바꾸는 것뿐이다. 코드가 이미 있으면 409와 기존 Project 링크를 준다. R_PROJECT_TEAM은 쓰지 않는다. Related Team은 비어 있다가 ADMIN이 매핑한다." },
       ]},
       { sid: "S3", title: "Project 허브 · 상세 모드", steps: [
         { a: "[편집] → Project 정보 수정", api: "PATCH /projects/{id}",
@@ -692,9 +704,9 @@ const FLOWS = [
           w: [["R", "R_V_ERP_PROJECT", ""], ["U", "R_PROJECT", "고른 필드만 전사 값으로"]] },
         { a: "⋯ → [코드 변경]", api: "PATCH /projects/{id}/code",
           w: [["I", "R_PROJECT_CODE_HIST", "OLD_CODE → NEW_CODE"], ["U", "R_PROJECT", "PROJECT_CODE, SOURCE(전사에 있으면 ERP)"]] },
-        { a: "관련 팀 · 팀별 과제명 [관리] → 저장", api: "PUT /projects/{id}/teams → PUT /projects/{id}/aliases",
+        { a: "관련 팀 · 팀별 과제명 [관리] → 저장 (ADMIN만)", api: "PUT /projects/{id}/teams → PUT /projects/{id}/aliases",
           w: [["R", "R_V_HR_USER", "팀 코드 확인"], ["X", "R_PROJECT_TEAM", ""], ["X", "R_PROJECT_ALIAS", ""]],
-          n: "두 요청이 따로 커밋된다." },
+          n: "두 요청이 따로 커밋된다. PM이 호출하면 403. PM 화면에는 [관리] 링크가 없다." },
         { a: "⋯ → [종료로 전환] / [진행으로 전환]", api: "PATCH /projects/{id}",
           w: [["U", "R_PROJECT", "STATUS"]], n: "CLOSED Project는 '기존 진행 중 Project에 적용' 대상에서 빠진다." },
         { a: "⋯ → [Project 삭제]", api: "DELETE /projects/{id}",
@@ -741,7 +753,7 @@ const FLOWS = [
       { sid: "S5", title: "등록 입력", steps: [
         { a: "화면 열기 · 옵션 펼치기 · Item 후보 · Checkbox 체크", api: "GET /registrations/{id}/form, POST /runtime/options · action · subcat-candidates",
           w: [["R", "R_ADMIN_QUERY", "OPTION·ACTION·SUBCAT_LIST 쿼리를 query executor로 실행"], ["R", "Block 목록", "SUBCAT_LIST 쿼리가 읽음"], ["R", "Label 목록", ""]],
-          n: "누락 목록과 Link 문제는 그때 계산해 보여주고 저장하지 않는다." },
+          n: "누락 목록과 Link 문제(막힌 Link의 선행 System·Registration ID 포함)는 그때 계산해 보여주고 저장하지 않는다." },
         { a: "[저장] (값, Item 추가·삭제)", api: "PATCH /registrations/{id}/values",
           w: [["U", "R_REG_ITEM", "삭제한 Item: USE_YN='N' (값은 남김)"], ["I", "R_REG_EVENT_HIST", "EVENT_TYPE=ITEM (삭제는 FROM, 추가는 TO에 이름)"],
               ["I", "R_REG_ITEM", "추가한 Item (같은 이름이 있으면 USE_YN='Y'로 되살리고 옛 값도 돌아옴)"],
