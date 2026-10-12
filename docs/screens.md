@@ -18,12 +18,12 @@
 
 | ID | 라우트 | 화면 | 캔버스 시안 |
 |---|---|---|---|
-| S1 | `/overview?view=project\|system&team=mine&system=&...` (`team`이 없으면 전체) | 등록 현황 | S1 등록 현황 (기본) · System 필터 · System 기준 보기 |
+| S1 | `/overview?view=project\|system&team=mine&group=&system=&...` (`team`이 없으면 전체) | 등록 현황 | S1 등록 현황 (기본) · System 필터 · System 기준 보기 |
 | S3 | `/projects/new` · `/projects/:pid` | Project 허브 (신규 모드와 상세 모드) | S3 Project 허브 |
 | S4 | `/projects/:pid/systems/new?revision=&system=&plan=&step=` | System 추가 + 저장 전 입력 단계 (메일 딥링크 대상) | S4 System 추가 |
 | S5 | `/registrations/:regId?focus=&item=` | 등록 입력 (`focus`=Input Key, `item`=Item 이름: 그 칸을 펼쳐 강조) | S5 등록 입력 |
 | S12 | `/systems/:sid?tab=list\|compare&regs=&base=` | System 기준 화면 | S12 등록 목록 · 값 비교 |
-| S6 | `/health?view=project\|revision&...` | 시스템 현황 | S6 히트맵 Project 단위 · Revision 단위 |
+| S6 | `/health?view=project\|revision&group=&...` | 시스템 현황 | S6 히트맵 Project 단위 · Revision 단위 |
 | S7 | `/admin/systems` | System 목록 | S7 System 목록 |
 | S8 | `/admin/systems/:sid?tab=basic\|inputs\|deps\|defaults\|health\|versions\|pivot` | System 편집 | S8 각 탭 |
 | S9 | `/admin/graph` | 의존 그래프 | S9 의존 그래프 |
@@ -60,7 +60,8 @@ flowchart LR
 ### S1 등록 현황
 - Project 기준 보기: Project 1줄 요약 표(펼침 없음). System 필터를 걸면 해당 System 상태 열이 추가된다.
 - System 기준 보기: System 행 + Project 상태 칩.
-- 상단: 보기 전환, 전체(기본)/내 팀, System·상태 필터, Project·별칭 검색, [+ Project], 알림 줄(팀 필터를 따른다. 전체면 "Project 알림", 내 팀이면 "내 팀 Project 알림").
+- 상단: 보기 전환, 전체(기본)/내 팀, System Group·System·상태 필터, Project·별칭 검색, [+ Project], 알림 줄(팀 필터를 따른다. 전체면 "Project 알림", 내 팀이면 "내 팀 Project 알림").
+- 그룹 필터가 걸린 동안 표 위에 "<그룹> 그룹 System 기준"을 표시한다(Project 기준 보기의 개수가 그 그룹 System만 센 값이므로). 그룹을 바꿀 때 고른 System이 그 그룹에 없으면 System 필터를 해제한다.
 
 ### S3 Project 허브
 - 상단: [← 등록 현황](목록 상태 복원), 단계 표시.
@@ -69,7 +70,7 @@ flowchart LR
 - 두 카드 위에 등록 순서대로 [+ Revision 추가] [+ System 추가]를 나란히 둔다(둘 다 primary). Revision이 있어야 Revision별 System을 등록할 수 있으므로 Revision 추가가 눈에 띄게 한다. System 추가는 하나뿐이다. Revision별 System 표가 비어 있으면, Revision이 없을 때는 "아직 Revision이 없습니다 · Revision별 System은 먼저 [+ Revision 추가]로 Revision을 추가한 뒤 등록하세요", 있을 때는 "Revision별로 등록된 System이 없습니다 · [+ System 추가]에서 추가하세요"를 보여준다. Project 공통 System 칩 영역, Revision별 System 매트릭스(등록된 System + 추천만, 열 = Revision, 빈 칸 `+ 추가`는 System·Revision을 미리 고른 S4).
 
 ### S4 System 추가
-- 추천 카드(추천 사유 표시), 전체 System 표(이름 검색, 이미 등록된 System은 흐리게, 비활성 등록은 "비활성" 표시와 [해제]), [추천 | 전체 | 내가 담당] 전환, Scope 필터.
+- 추천 카드(추천 사유 표시), 전체 System 표(이름 검색, 이미 등록된 System은 흐리게, 비활성 등록은 "비활성" 표시와 [해제]), System Group 열(비어 있으면 "미분류"), [추천 | 전체 | 내가 담당] 전환, Scope 필터, System Group 필터.
 - 오른쪽 등록 계획 패널: 선택한 System과 등록 단위 안내(Project 공통 / Revision별), Revision별이면 Revision 선택과 [+ 새 Revision 추가](대화상자, 전사 Revision 후보 또는 직접 입력, MTO 선택), 선행 확인 체크박스, 진행 순서, [다음].
 - 표의 Scope 열과 필터는 "Project 공통"/"Revision별"로 쓴다.
 - [다음]을 누르면 같은 S4 주소에서 입력 단계로 넘어간다. 진행 순서(`plan`, System ID 목록)와 현재 단계(`step`)는 URL 쿼리에 두어 새로고침해도 이어서 진행한다. 이미 저장한 단계는 Registration이 있는지로 판단한다.
@@ -97,14 +98,15 @@ flowchart LR
 ## 시스템 현황
 
 ### S6 히트맵
-- 상단 상태별 건수 카드(누르면 필터), 범례, [Project 단위 | Revision 단위], 진행 중/전체, 전체 팀(기본)/내 팀, Project·System 필터, [지금 체크].
+- 상단 상태별 건수 카드(누르면 필터), 범례, [Project 단위 | Revision 단위], 진행 중/전체, 전체 팀(기본)/내 팀, Project·System Group·System 필터, [지금 체크]. System 필터의 선택지는 고른 그룹의 System으로 좁히고, 그룹을 바꿀 때 그룹 밖 System 선택은 해제한다. 그룹 필터가 걸리면 그 그룹 System 칸이 없는 행은 숨긴다.
 - 표: 행 Project(고정 열), 열 System(이름 가로 표기, 폭 약 64px, 넘치면 가로 스크롤), 칸 안 작은 사각형.
 
 ## ADMIN 화면
 
 ### S7 System 목록
-- 열: System, Code, Scope, 담당, 버전 상태(Draft 여부 표시), 등록 수(진행/전체, 진행 = 입력 필요 + 지원 중), 기본 적용 Product Type, 상태 체크 사용 여부, 수정자·수정일.
-- **새 System** 대화상자: 이름, System Code, Scope 순서로 둔다. 이름을 입력하면 Code가 자동으로 채워지고, 사용자가 고칠 수 있다(spec.md "Key 자동 생성"). Code 칸 안내: "담당자가 View에서 `SYSTEM_CODE = '<code>'`로 이 System의 등록을 조회할 때 쓰는 이름입니다. 만든 뒤에는 바꿀 수 없습니다."
+- 상단: System Group 필터(전체 / 그룹들 / 미분류).
+- 열: System Group(비어 있으면 "미분류"), System, Code, Scope, 담당, 버전 상태(Draft 여부 표시), 등록 수(진행/전체, 진행 = 입력 필요 + 지원 중), 기본 적용 Product Type, 상태 체크 사용 여부, 수정자·수정일.
+- **새 System** 대화상자: System Group, 이름, System Code, Scope 순서로 둔다. System Group은 필수이고 자동완성 입력칸이다. 이미 쓰이는 그룹을 고르거나 새 이름을 입력한다. 후보는 대소문자를 무시한 부분 일치로 찾고, 대소문자를 무시하고 입력과 같은 그룹을 맨 위에, 나머지는 이름순으로 둔다. 새 이름이면 "새 그룹으로 저장됩니다"를, 기존 그룹과 대소문자만 다르면 "대소문자만 다른 기존 그룹 '<이름>'이 있습니다" 경고를 보여준다(저장은 막지 않는다). 이름을 입력하면 Code가 자동으로 채워지고, 사용자가 고칠 수 있다(spec.md "Key 자동 생성"). Code 칸 안내: "담당자가 View에서 `SYSTEM_CODE = '<code>'`로 이 System의 등록을 조회할 때 쓰는 이름입니다. 만든 뒤에는 바꿀 수 없습니다."
 
 ### S8 System 편집
 - 상단: [← System 목록], System 이름·Code·Scope, **Draft 줄**(저장 상태 "저장 안 됨/저장됨", 변경 건수, [저장] [변경 요약] [Draft 폐기] [버전 발행]). [버전 발행]은 변경 요약 확인 후 발행한다. 저장하지 않고 떠나면 경고한다. Draft에 경고(예: 필수 Link가 필수 아닌 원본을 가리킴)가 있으면 변경 요약과 발행 확인에 경고 목록을 함께 보여준다(발행은 막지 않음).
@@ -112,7 +114,7 @@ flowchart LR
 
   | 탭 | 구성 |
   |---|---|
-  | 기본 정보 | 이름, Code(읽기 전용), 설명, Scope(등록이 있으면 잠김), 사용/사용 중지, 담당자, 삭제(등록이 있으면 비활성) |
+  | 기본 정보 | System Group(새 System 대화상자와 같은 자동완성. 비울 수 없고, 미분류 System은 빈 칸으로 보이며 그대로 다른 정보를 저장할 수 있다), 이름, Code(읽기 전용), 설명, Scope(등록이 있으면 잠김), 사용/사용 중지, 담당자, 삭제(등록이 있으면 비활성) |
   | 입력 정의 | **3단 편집기**: 왼쪽 Section/Input 트리, 가운데 PM 화면 미리보기(샘플 Project 선택), 오른쪽 Input 속성 패널(타입별 속성, 쿼리와 [테스트 실행], 기본값, 선행 연결). 선행 연결 칸은 선행 System이 없으면 "선행 System이 없습니다"와 [선후행 · 연결 탭으로 →]를, 발행된 버전이 없는 선행이 있으면 그 이름을 안내한다. 필수 Input의 Link 원본이 선행에서 필수가 아니면 "원본 칸이 선행에서 필수가 아니어서, 비어 있으면 이 등록이 '입력 필요'로 남습니다"를 경고한다. 트리와 추가 대화상자는 아래 "입력 정의 트리" 참조 |
   | 선후행 · 연결 | 선행 System 목록, Input 연결 표(LINK/PREFILL, 타입 호환, 읽기 전용이며 [입력 정의에서 연결하기 →]로 이동), 이 System을 참조하는 후행 목록, [의존 그래프에서 보기] |
   | 기본 적용 · 알람 | 기본 적용 Product Type, 선행 누락 경고, [기존 진행 중 Project에 적용…](이 System만), Alarm Rule 표(Product Type, Milestone, D-N 칩, 다음 발송 예정 = 아직 보내지 않은 단계 중 가장 가까운 발송일과 그 Project/Revision·D-N) |

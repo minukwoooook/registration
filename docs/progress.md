@@ -21,6 +21,7 @@
 | P7 기본 System · 추천 · 알람 | 완료 | 2026-10-02 | `p7-done` |
 | P8 Health Check | 완료 | 2026-10-05 | `p8-done` |
 | P9 일괄 적용 · 비교 · View | 완료 | 2026-10-06 | `p9-done` |
+| P9a System Group | 대기 | | |
 | P10 이관 준비 | 대기 | | |
 | P11 배치 연동 (Airflow) | 대기 | | |
 

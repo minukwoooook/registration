@@ -76,7 +76,7 @@ Block과 Label 목록은 `SUBCAT_TYPE.LIST_QUERY_ID`의 ADMIN Query로 조회한
 
 | 테이블 | 컬럼 | 비고 |
 |---|---|---|
-| `SYS_SYSTEM` | SYSTEM_ID, SYSTEM_CODE(UK), SYSTEM_NAME, DESCRIPTION, SCOPE(P/PR), HEALTH_QUERY_ID, HEALTH_USE_YN, USE_YN | Registration이 있거나 다른 System이 선행·연결 원본으로 참조하면 물리 삭제를 막는다. Registration이 있으면 SCOPE 변경을 막는다. `USE_YN='N'`(사용 중지)은 신규 등록만 막고 추천·알람에서 제외한다. |
+| `SYS_SYSTEM` | SYSTEM_ID, SYSTEM_CODE(UK), SYSTEM_NAME, SYSTEM_GROUP, DESCRIPTION, SCOPE(P/PR), HEALTH_QUERY_ID, HEALTH_USE_YN, USE_YN | SYSTEM_GROUP은 VARCHAR2(100), NULL이면 미분류다(그룹 도입 전 System, 도입 직후 ADMIN이 DB에서 직접 채운다). 한 번 정하면 NULL로 되돌리지 않는다. 대소문자는 입력 그대로 저장하며, 대소문자만 다르면 다른 그룹이다. `R_CK_SYS_SYSTEM_GROUP`: `CHECK (SYSTEM_GROUP = TRIM(SYSTEM_GROUP))`로 DB에 직접 넣을 때도 앞뒤 공백을 막는다(코드값이 아닌 형식 제약). 길이는 바이트 기준이므로 앱은 UTF-8 100바이트로 검사한다. 그룹 목록은 이 컬럼의 DISTINCT 값이며 별도 테이블은 두지 않는다. Registration이 있거나 다른 System이 선행·연결 원본으로 참조하면 물리 삭제를 막는다. Registration이 있으면 SCOPE 변경을 막는다. `USE_YN='N'`(사용 중지)은 신규 등록만 막고 추천·알람에서 제외한다. |
 | `SYS_OWNER` | SYSTEM_ID, USER_ID | |
 | `SYS_DEP` | SYSTEM_ID(후행), PRE_SYSTEM_ID(선행) | 순환 관계와 PR→P 관계는 앱에서 막는다. |
 | `PTYPE_DEFAULT_SYS` | PRODUCT_TYPE_CODE, SYSTEM_ID | |
@@ -140,11 +140,12 @@ Block과 Label 목록은 `SUBCAT_TYPE.LIST_QUERY_ID`의 ADMIN Query로 조회한
 
 | View | 1행의 단위 | 컬럼 |
 |---|---|---|
-| `V_REG_SUMMARY` | Registration | SYSTEM_CODE, PROJECT_CODE, PROJECT_NAME, PRODUCT_TYPE, REVISION_NAME, MTO_DATE, SUPPORT_START, SUPPORT_END_EFF, STATUS, MISSING_CNT, VERSION_NO, ORIGIN, HEALTH_STATUS, CREATED_BY, UPDATED_AT |
-| `V_REG_VALUE` | 값 | SYSTEM_CODE, PROJECT_CODE, REVISION_NAME, VERSION_NO, SECTION_KEY, SECTION_NAME, SUBCAT_TYPE, ITEM_NAME, INPUT_KEY, LABEL(Registration이 따르는 버전 기준), VALUE_SEQ, VALUE_TEXT, VALUE_SOURCE, IN_VERSION_YN, UPDATED_AT |
+| `V_REG_SUMMARY` | Registration | SYSTEM_CODE, SYSTEM_GROUP, PROJECT_CODE, PROJECT_NAME, PRODUCT_TYPE, REVISION_NAME, MTO_DATE, SUPPORT_START, SUPPORT_END_EFF, STATUS, MISSING_CNT, VERSION_NO, ORIGIN, HEALTH_STATUS, CREATED_BY, UPDATED_AT |
+| `V_REG_VALUE` | 값 | SYSTEM_CODE, SYSTEM_GROUP, PROJECT_CODE, REVISION_NAME, VERSION_NO, SECTION_KEY, SECTION_NAME, SUBCAT_TYPE, ITEM_NAME, INPUT_KEY, LABEL(Registration이 따르는 버전 기준), VALUE_SEQ, VALUE_TEXT, VALUE_SOURCE, IN_VERSION_YN, UPDATED_AT |
 
 - `SUPPORT_END_EFF`는 `SUPPORT_END`가 있으면 그 값을 쓴다. 없으면 PR System은 해당 Revision의 MTO를, P System은 가장 늦은 Revision의 MTO를 쓴다. 해당 MTO가 비어 있거나, P System인데 Revision이 없거나 MTO가 빈 Revision이 있으면 NULL(무기한)이다.
 - `V_REG_SUMMARY.UPDATED_AT`은 그 Registration의 값, 상태, 지원 기간 중 하나라도 바뀐 마지막 시각이다. 값 이력(`REG_VALUE_HIST`)과 이벤트 이력(`REG_EVENT_HIST`: 생성, 상태, 지원 기간, 버전, Item, 비활성화)의 가장 늦은 시각으로 구한다.
+- `SYSTEM_GROUP`은 표시와 묶음용이다. 그룹 이름은 바뀔 수 있으므로, 담당자 SQL의 조건에는 `SYSTEM_CODE`를 쓴다.
 - `V_REG_VALUE`는 사용 중인 Item의 값만 보여준다. 삭제된 Item(`REG_ITEM.USE_YN='N'`)의 값은 제외한다.
 - `V_REG_VALUE.IN_VERSION_YN`은 그 Input(Item 값이면 그 Section도)이 Registration이 따르는 버전에 있으면 `Y`다. `N`인 행의 `LABEL`·`SECTION_NAME`은 그 Input·Section이 있는 가장 최근 버전의 것이다.
 - 담당자 계정 권한은 `db/grants/owner_views.sql` 템플릿으로 준다(두 View의 SELECT 권한과 담당자 계정의 동의어). 로컬에서는 `db/docker-init`이 만드는 `REG_OWNER` 계정으로 확인한다.

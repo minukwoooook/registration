@@ -48,21 +48,21 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 |---|---|
 | `GET /me` | 사용자 ID, 이름, 팀, ADMIN 여부(`isAdmin`) |
 | `GET /users?q=` | 사용자 검색(ID·이름, 최대 20명). System 담당자 선택 등에 쓴다. |
-| `GET /lookups` | Product Type, 코드, Sub Category 타입, 팀(`V_HR_USER`의 팀 목록), 발행된 System(`systems: [ { systemId, name, scope } ]`, S1 System 필터) 등 기준 데이터 |
+| `GET /lookups` | Product Type, 코드, Sub Category 타입, 팀(`V_HR_USER`의 팀 목록), 발행된 System(`systems: [ { systemId, name, scope, group } ]`, S1·S6 System 필터), System Group 목록(`systemGroups: ["Infra", …]`, 모든 System의 그룹을 중복 없이 이름순으로. 미분류는 넣지 않는다) 등 기준 데이터 |
 
 ### 화면 단위 조회
 | 메서드 · 경로 | 화면 |
 |---|---|
-| `GET /overview?view=project\|system&team=mine\|all&status=ongoing\|all&system=&q=` | S1 등록 현황. `team` 기본값은 `all` |
+| `GET /overview?view=project\|system&team=mine\|all&status=ongoing\|all&system=&systemGroup=&q=` | S1 등록 현황. `team` 기본값은 `all`. `systemGroup`은 그룹 이름이고, 미분류는 `__NONE__`이다 |
 | `GET /projects/{id}/hub` | S3 허브 |
-| `GET /projects/{id}/system-candidates?revisionId=` | S4 System 선택: 발행된 System(사용 중이거나 이미 등록됨)마다 Code, 이름, 설명, Scope, 담당자 이름, 이 Project(PR은 그 Revision)의 등록 ID·상태, 내가 담당 여부, 추천 사유(`recommend`, 허브와 같은 객체 목록)와 `daysLeft`, 선행(`predecessors: [ { systemId, name, registrationId, status, missingCount } ]`, 이 Project·Revision 기준). `revisionId`가 없으면 PR System의 추천은 모든 Revision의 사유를 합치고 `daysLeft`는 가장 작은 값이다. |
+| `GET /projects/{id}/system-candidates?revisionId=` | S4 System 선택: 발행된 System(사용 중이거나 이미 등록됨)마다 Code, 이름, 설명, Scope, System Group(`group`, 미분류면 `null`), 담당자 이름, 이 Project(PR은 그 Revision)의 등록 ID·상태, 내가 담당 여부, 추천 사유(`recommend`, 허브와 같은 객체 목록)와 `daysLeft`, 선행(`predecessors: [ { systemId, name, registrationId, status, missingCount } ]`, 이 Project·Revision 기준). `revisionId`가 없으면 PR System의 추천은 모든 Revision의 사유를 합치고 `daysLeft`는 가장 작은 값이다. |
 | `POST /registration-plans` | S4 등록 계획(누락된 선행 System을 순서대로, 아래 예시) |
 | `GET /registrations/{id}/form` | S5 입력 |
 | `GET /systems/{id}/new-form?projectId=&revisionId=` | S4 입력 단계(Registration 생성 전 폼과 기본값 미리보기) |
 | `GET /registrations/{id}/history?cursor=` | S5 변경 이력(값 이력 + 이벤트 이력) |
 | `GET /systems/{id}/registrations?team=mine\|all&status=` | S12 등록 목록(아래 예시, `team` 기본값 `all`). 고를 수 있는 열과 모든 열의 값을 함께 돌려주고, 열 선택은 화면이 한다. |
 | `GET /systems/{id}/compare?regs=&base=` | S12 값 비교(아래 예시). `regs`는 이 System의 Registration ID 목록(1개 이상, 아니면 400), `base`가 없으면 첫 번째 |
-| `GET /health/heatmap?view=project\|revision&team=mine\|all&status=ongoing\|all&state=&projectIds=&systemIds=` | S6 히트맵(`team` 기본값 `all`). `state`(ERROR/WARNING/…)는 상태별 건수 카드 필터로, 그 상태인 칸만 남긴다(`summary`는 그대로). `projectOptions`는 팀·상태 필터만 적용한 Project 목록(Project 필터용) |
+| `GET /health/heatmap?view=project\|revision&team=mine\|all&status=ongoing\|all&state=&projectIds=&systemIds=&systemGroup=` | S6 히트맵(`team` 기본값 `all`). `systemGroup`(미분류는 `__NONE__`)은 `systemIds`와 같은 방식으로 열과 `summary`를 좁히고(둘 다 있으면 둘 다 적용), 그 그룹 System의 칸이 없는 행을 뺀다. `systemIds`만 있을 때는 행을 빼지 않는다. `state`(ERROR/WARNING/…)는 상태별 건수 카드 필터로, 그 상태인 칸만 남긴다(`summary`는 그대로). `projectOptions`는 팀·상태 필터만 적용한 Project 목록(Project 필터용) |
 | `GET /health/{regId}/history?cursor=&limit=` | S6 체크 이력 `{ entries: [{ status, message, checkedAt }], nextCursor }`, 최신순 |
 
 ### Project · Revision
@@ -111,8 +111,8 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 ### ADMIN
 | 메서드 · 경로 | 용도 |
 |---|---|
-| `GET /admin/systems` · `POST /admin/systems` | 목록, 생성. System 응답에 `registrations: { ongoing, total }`(진행 = INCOMPLETE·IN_PROGRESS, P9). 생성 시 `systemCode`가 형식(영문 대문자 시작, 대문자·숫자·`_`, 30자 이내)에 맞지 않으면 400 `VALIDATION_FAILED`(`field: systemCode`) |
-| `GET /admin/systems/{id}` · `PATCH /admin/systems/{id}` · `DELETE /admin/systems/{id}` | 기본 정보(Scope 변경은 등록 건이 있으면 409, 삭제는 등록 건이 있거나 다른 System이 참조하면 409) |
+| `GET /admin/systems` · `POST /admin/systems` | 목록, 생성. 생성 본문의 `systemGroup`은 필수다. 앞뒤 공백을 지운 뒤 비었거나, UTF-8 100바이트를 넘거나, `__NONE__`이면 400 `VALIDATION_FAILED`(`field: systemGroup`)다. 대소문자는 받은 그대로 저장한다. System 응답에 `systemGroup`(미분류면 `null`), `registrations: { ongoing, total }`(진행 = INCOMPLETE·IN_PROGRESS, P9). 생성 시 `systemCode`가 형식(영문 대문자 시작, 대문자·숫자·`_`, 30자 이내)에 맞지 않으면 400 `VALIDATION_FAILED`(`field: systemCode`) |
+| `GET /admin/systems/{id}` · `PATCH /admin/systems/{id}` · `DELETE /admin/systems/{id}` | 기본 정보(PATCH의 `systemGroup`은 다른 필드처럼 보내지 않거나 `null`이면 그대로다. 비울 수는 없고, 빈 문자열이면 400이다. 공백 제거와 검사는 생성과 같다. Scope 변경은 등록 건이 있으면 409, 삭제는 등록 건이 있거나 다른 System이 참조하면 409) |
 | `PUT /admin/systems/{id}/owners` · `PUT /admin/systems/{id}/health-query` | 담당자, 상태 체크 쿼리(바로 적용). health-query 요청 `{ sqlText \| null, use }`(null이면 쿼리 삭제, 쿼리 없이 `use: true`는 400). `GET`도 있으며 응답은 `{ sqlText, use, recent: { ok, warn, fail, lastCheckedAt }, items(최근 결과, 나쁜 순 10건), samples(지원 중 Registration) }`. System 응답에 `healthCheck`(쿼리 있고 사용) |
 | `GET /admin/action-plugins` | 등록된 Checkbox 플러그인 `[ { key, label, params: [ { name, label, required } ] } ]`. S8 속성 패널이 플러그인 인자 칸을 그린다. 로컬 전용 가짜 플러그인은 로컬 설정에서만 나온다. |
 | `POST /admin/systems/{id}/draft` · `GET` · `PUT` · `DELETE` | Draft 생성(최신 발행 버전 복사, 이미 있으면 409), 조회(최신 발행 버전 대비 `changes`와 막지 않는 `warnings` 포함), **전체 저장**(충돌 검사 없음, 마지막 저장 우선), 폐기(Draft에서 새로 만든 논리 Input·Section도 삭제). System을 만들면 공통 Section(`common`)만 있는 Draft가 함께 생긴다. |
@@ -158,9 +158,9 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
       "counts": { "registered": 9, "inProgress": 6, "incomplete": 2, "dueSoon": 1, "recommended": 2 } } ],
   "systemColumn": null }
 ```
-`system=` 필터가 있으면 행을 그 System이 등록되었거나 추천된 Project로 좁히고, 각 행에 `systemColumn: { "cells": [ { "revisionId": 4, "revisionName": "EVT0", "status": "IN_PROGRESS", "registrationId": 30 }, { "revisionId": 6, "revisionName": "EVT2", "status": null, "registrationId": null, "recommend": [ … ], "daysLeft": null } ] }`가 붙는다(P System이면 칸 하나, `revisionId`·`revisionName`은 `null`). `displayName`은 조회자 팀의 Alias, 없으면 공통명이다. `DUE_SOON`은 알람이 도래한 미등록 건(P System이면 `revisionId`는 `null`), `INCOMPLETE`는 입력 필요 건이며 알람이 도래했으면 `daysLeft`가 붙는다. 알림 줄(`alerts`)은 목록과 같은 `team` 필터를 따르는 진행 중 Project가 대상이다(`all`이면 모든 진행 중 Project, `mine`이면 조회자 팀이 Related Team인 것). `status` 필터와 검색어는 알림 줄에 적용하지 않는다. `counts.registered`는 Registration 수(모든 상태), `inProgress`·`incomplete`는 그 상태의 수, `recommended`·`dueSoon`은 spec.md "등록 현황 페이지"의 정의를 따른다.
+`system=` 필터가 있으면 행을 그 System이 등록되었거나 추천된 Project로 좁히고, 각 행에 `systemColumn: { "cells": [ { "revisionId": 4, "revisionName": "EVT0", "status": "IN_PROGRESS", "registrationId": 30 }, { "revisionId": 6, "revisionName": "EVT2", "status": null, "registrationId": null, "recommend": [ … ], "daysLeft": null } ] }`가 붙는다(P System이면 칸 하나, `revisionId`·`revisionName`은 `null`). `displayName`은 조회자 팀의 Alias, 없으면 공통명이다. `DUE_SOON`은 알람이 도래한 미등록 건(P System이면 `revisionId`는 `null`), `INCOMPLETE`는 입력 필요 건이며 알람이 도래했으면 `daysLeft`가 붙는다. 알림 줄(`alerts`)은 목록과 같은 `team` 필터를 따르는 진행 중 Project가 대상이다(`all`이면 모든 진행 중 Project, `mine`이면 조회자 팀이 Related Team인 것). `status`·`systemGroup` 필터와 검색어는 알림 줄에 적용하지 않는다. `systemGroup` 필터가 있으면 행을 그 그룹 System이 등록되었거나 추천된 Project로 좁히고, `counts`도 그 그룹 System의 칸만 센다(`system=`과 함께 쓰면 둘 다 적용). `counts.registered`는 Registration 수(모든 상태), `inProgress`·`incomplete`는 그 상태의 수, `recommended`·`dueSoon`은 spec.md "등록 현황 페이지"의 정의를 따른다.
 
-`view=system`이면 `rows` 대신 `systemRows`를 돌려준다. 행은 보이는 Project(같은 `team`·`status`·`q` 필터)에 등록되었거나 추천된 System이다.
+`view=system`이면 `rows` 대신 `systemRows`를 돌려준다. 행은 보이는 Project(같은 `team`·`status`·`q` 필터)에 등록되었거나 추천된 System이고, `systemGroup`이 있으면 그 그룹의 System만이다.
 ```json
 { "alerts": [ … ],
   "systemRows": [

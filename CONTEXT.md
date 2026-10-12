@@ -51,6 +51,10 @@ _Avoid_: 서비스, Service, Tool
 System을 책임지는 부서원. 한 System에 여러 명이 있을 수 있다.
 _Avoid_: ADMIN(ADMIN은 부서원 전체를 가리키고, System Owner는 특정 System의 책임자다)
 
+**System Group**:
+System을 묶어 보기 위한 이름. 한 System은 그룹 하나에 속하거나, 아직 정하지 않았으면 미분류다. 목록과 현황 화면의 필터에만 쓰이며, 등록·상태·추천 규칙에는 영향이 없다.
+_Avoid_: Category, 분류(Sub Category와 혼동된다)
+
 **Scope**:
 System이 등록되는 단위. P([Project]) 또는 PR([Project, Revision]) 중 하나이며 System마다 고정이다.
 

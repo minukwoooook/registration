@@ -13,7 +13,9 @@
 
 ## 1. 시스템 관리 (ADMIN) 페이지
 
-- System 정의 항목: System Code(변하지 않음), 이름, 설명, Scope(P/PR), System Owner(여러 명), Health Check 쿼리(선택)
+- System 정의 항목: System Group, System Code(변하지 않음), 이름, 설명, Scope(P/PR), System Owner(여러 명), Health Check 쿼리(선택)
+  - System Group은 이미 쓰이는 그룹 중에서 고르거나 새 이름을 입력한다. 별도로 그룹을 만드는 단계는 없다. 그룹 목록은 System들에 저장된 그룹 이름을 중복 없이 모은 것이므로, 마지막 System이 그룹을 바꾸면 그 그룹은 목록에서 사라진다. 이름은 앞뒤 공백을 지우고 저장하며, 대소문자는 입력한 그대로 둔다. 대소문자만 다른 이름(`Infra`, `infra`)은 서로 다른 그룹이다. 그래서 입력할 때 대소문자를 무시하고 기존 그룹을 먼저 보여 주어 고르게 하고, 대소문자만 다른 새 이름으로 저장하려 하면 경고한다(막지는 않는다). 이름은 UTF-8 100바이트(한글 약 33자) 이내이고, `__NONE__`은 미분류 필터용 예약값이라 쓸 수 없다.
+  - 새 System을 만들 때는 그룹이 필수다. 그룹 도입 전에 만든 System은 비어 있을 수 있고 화면에는 "미분류"로 표시한다. 도입 직후 기존 System의 그룹은 ADMIN이 DB에서 직접 채운다. 화면에는 여러 System의 그룹을 한 번에 지정하는 기능을 두지 않는다. 기본 정보에서 그룹을 바꿀 수 있고 바로 저장된다. 한 번 정한 그룹은 비울 수 없다. 미분류 System은 그룹을 정하지 않아도 다른 기본 정보를 저장할 수 있다. 그룹 이름을 바꾸려면 그 그룹의 System마다 바꾼다.
   - System Code는 영문 대문자로 시작하는 대문자·숫자·밑줄 30자 이내다. 담당자가 View에서 `SYSTEM_CODE = '<code>'`로 이 System을 고를 때 쓰므로, 이름이 바뀌어도 그대로다. 이름을 입력하면 자동으로 채워진다(아래 'Key 자동 생성').
   - Scope는 Registration이 1건이라도 있으면 바꿀 수 없다. Registration이 없어도, 바꾼 Scope에서 최신 발행 버전이나 Draft가 규칙을 어기면(P System의 Block/Label Section, `:revision` 쿼리, PR→P 선후행) 위반 목록과 함께 막는다.
   - System은 Registration이 없을 때만 삭제할 수 있다. 다른 System이 이 System을 선행으로 지정했거나 Input 연결의 원본으로 쓰고 있으면 참조 목록과 함께 막는다. 이 System에만 속한 것(자신의 선행 지정, 기본 구성, Alarm Rule, 버전)은 함께 지운다.
@@ -89,7 +91,9 @@
   - 추천 수는 추천 칸([System, Revision] 단위, P System은 Project 단위) 수이고 알람 추천도 포함한다. 곧 등록 필요는 그중 알람이 도래한(기한 지남 포함) 칸이다.
   - 행을 클릭하면 Project 허브로 이동한다. 펼침 영역은 두지 않는다. 필터, 정렬, 스크롤 상태는 URL에 보관하고, 허브의 [← 등록 현황]으로 돌아오면 복원한다.
   - System 필터를 적용하면 목록을 해당 System이 등록되었거나 추천되는 Project로 좁히고, **해당 System 상태 열**(PR System은 Revision별 칩)을 추가한다. [값 비교]를 누르면 System 기준 화면으로 간다.
-- **System 기준 보기(전환)**: 행은 System이고, 그 System이 지원하는 Project를 상태 칩으로 보여준다. System 이름을 누르면 System 기준 화면으로 간다.
+  - **System Group 필터**를 적용하면 목록과 개수 모두 그 그룹의 System만 대상으로 한다. 그룹 System이 등록되었거나 추천되는 Project만 남고, 등록 수·지원 중·입력 필요·곧 등록 필요·추천도 그 System들만 센다. System 필터를 함께 쓰면 두 조건을 모두 적용하고, System 필터의 선택지는 그 그룹의 System으로 좁힌다. 그룹을 바꿀 때 고른 System이 그 그룹에 없으면 System 필터를 해제한다. 미분류도 고를 수 있다. 개수 기준이 바뀌었음을 알 수 있도록 필터가 걸린 동안 표 위에 "<그룹> 그룹 System 기준"을 표시한다.
+- **System 기준 보기(전환)**: 행은 System이고, 그 System이 지원하는 Project를 상태 칩으로 보여준다. System 이름을 누르면 System 기준 화면으로 간다. System Group 필터를 적용하면 그 그룹의 System 행만 보인다.
+- System Group 필터는 알림 줄에 적용하지 않는다(상태 필터와 검색어처럼).
 - 상단의 **알림 줄**: 목록과 같은 팀 필터를 따르는 진행 중 Project에서 입력 필요와 곧 등록 필요 건을 칩으로 보여준다. [전체]면 모든 진행 중 Project가 대상이고 이름은 "Project 알림", [내 팀]이면 내 팀이 Related Team인 진행 중 Project가 대상이고 이름은 "내 팀 Project 알림"이다. 입력 필요 칩을 누르면 입력 화면으로, 곧 등록 필요 칩을 누르면 System과 Revision이 미리 선택된 System 추가 화면으로 간다.
 - 기본 필터는 "전체 + 진행 중 Project"이고, [내 팀]으로 내 팀이 Related Team인 Project만 볼 수 있다. Related Team은 ADMIN이 지정하기 전에는 비어 있으므로, 처음부터 모든 Project가 보이도록 전체를 기본으로 한다.
 - Project 이름은 조회자 팀의 Team Alias로 보여주고, 없으면 공통명을 쓴다. Project 검색은 공통명과 모든 Alias를 대상으로 한다.
@@ -119,7 +123,7 @@
 ## 4. System 추가·입력 페이지
 
 - 상단에 허브와 같은 단계 표시를 둔다. 메일 딥링크는 이 페이지로 연결된다.
-- **System 선택**: 추천 System은 카드로(추천 사유 표시), 전체 System은 표로 보여준다. [추천 | 전체 | 내가 담당] 전환과 Scope 필터가 있다.
+- **System 선택**: 추천 System은 카드로(추천 사유 표시), 전체 System은 표로 보여준다. [추천 | 전체 | 내가 담당] 전환과 Scope 필터, System Group 필터가 있다. 전체 표에는 System Group 열을 둔다.
   - 검색은 **System 이름**만 대상으로 한다. 이미 등록된 System은 흐리게 표시한다.
   - 오른쪽 **등록 계획 패널**에는 선택한 System, 선행 확인, 진행 순서를 보여준다.
   - Scope는 화면에서 `P`/`PR` 대신 **Project 공통**/**Revision별**로 쓴다. System을 고르면 패널이 등록 단위를 안내한다("Project 전체에 한 번 등록합니다" / "Revision마다 따로 등록합니다"). Project 공통 System이면 Revision 칸을 보이지 않는다.
@@ -186,7 +190,7 @@
 - 칸 우선순위: `오류 > 경고 > 입력 필요 > 정상 > Done > 비활성`. Project 단위 보기에서 PR System 칸은 그 Project의 Revision 중 가장 우선순위가 높은 상태를 표시한다.
 - [Project 단위 | Revision 단위] 전환을 제공한다. Revision 단위에서는 행이 Project·Revision이고, P System 칸은 Project의 첫 행에만 표시한다.
 - 상단에 상태별 **등록 건수**(오류, 경고, 입력 필요, 정상, Done, 비활성)를 보여주고, 누르면 그 상태로 필터한다.
-- 필터: 진행 중(기본, Project 상태 ONGOING 기준)/전체, 전체 팀(기본)/내 팀, Project, System. 보이는 Project 중 아무도 쓰지 않는 System 열은 숨긴다.
+- 필터: 진행 중(기본, Project 상태 ONGOING 기준)/전체, 전체 팀(기본)/내 팀, Project, System Group, System. System Group 필터는 열을 그 그룹의 System으로 좁히고(System 필터와 함께 쓰면 둘 다 적용), 그 그룹 System의 칸이 하나도 없는 행은 숨긴다. 상단 등록 건수도 그 그룹 System만 센다. System 필터의 선택지는 그 그룹으로 좁히고, 그룹을 바꿀 때 고른 System이 그 그룹에 없으면 해제한다. System 필터만 걸었을 때는 지금처럼 행을 숨기지 않는다. 보이는 Project 중 아무도 쓰지 않는 System 열은 숨긴다.
 - 칸 툴팁에는 Revision별 결과, 메시지, 연속 횟수, 마지막 체크 시각을 보여준다. 칸을 누르면 입력 화면이나 체크 이력으로, 행을 누르면 허브로, 열 머리를 누르면 System 기준 화면으로 간다. [지금 체크] 버튼이 있다.
 - Health Check 실행 대상은 **IN_PROGRESS이면서 Health Check 쿼리가 있고 사용(`HEALTH_USE_YN='Y'`)인 System**의 Registration이다. 사용을 끄면 쿼리가 없는 것과 같이 취급한다(히트맵 "체크 없음").
 - 쿼리 규약: `STATUS`('OK'/'WARN'/'FAIL')와 `MESSAGE`를 반환한다.
