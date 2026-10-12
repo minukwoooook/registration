@@ -37,7 +37,7 @@ e2e:
 	cd e2e && npx playwright test
 
 lint:
-	uv run --project backend python db/tools/check_rules.py
+	uv run --project backend python db/tools/check_rules.py db/migrations db/dev db/company
 	cd backend && uv run ruff check . ../db/tools
 	cd frontend && npm run lint
 

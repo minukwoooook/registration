@@ -100,3 +100,20 @@ flowchart LR
 | System 담당자 계정 | `REG_OWNER`(docker-init이 만들고 `db/dev`가 View 권한을 줌) | 담당자 계정마다 `db/grants/owner_views.sql` 템플릿으로 권한 부여 |
 
 - 이관할 때는 `db/dev`를 적용하지 않는다. 마이그레이션 적용 후 스모크 테스트로 확인한다.
+
+#### 실제 테이블 확정 전: 가정 테이블로 먼저 띄우기
+
+외부 테이블의 실제 이름이 정해지기 전에도 회사 환경에서 동작을 확인할 수 있도록, 마이그레이션 다음에 `db/company/001_assumed_external.sql`을 한 번 직접 적용한다. 이 파일은 가정 테이블과 그 위의 `V_` View를 만든다. 초기 데이터(사용자, `ADMIN_TEAM`, Product Type) INSERT 예시는 파일 끝에 주석으로 있다.
+
+| 외부 데이터 | 가정 테이블 | 앱이 읽는 곳 | 실제 테이블로 바꿀 때 |
+|---|---|---|---|
+| 인사 | `R_EXT_HR_USER` | `R_V_HR_USER` View | View만 다시 정의 |
+| 전사 Project | `R_EXT_ERP_PROJECT` | `R_V_ERP_PROJECT` View | View만 다시 정의 |
+| 전사 Milestone | `R_EXT_ERP_MILESTONE` | `R_V_ERP_MILESTONE` View | View만 다시 정의 |
+| Block / Label 목록 | `R_EXT_BLOCK`, `R_EXT_LABEL` | ADMIN Query(S11 Sub Category 타입) | ADMIN Query의 SQL을 고침 |
+| Product Type | `PRODUCT_TYPE`(접두어 없음) | 코드가 테이블 이름을 직접 씀: `backend/app/repositories/lookups.py`, `backend/app/repositories/defaults.py` | 실제 테이블이 이름·컬럼이 같으면 그대로, 다르면 이 두 곳을 고쳐 재배포 |
+| 메일 발송 | `DEV_MAIL_OUTBOX`(접두어 없음) | 코드가 테이블 이름을 직접 씀: `backend/app/mail.py`(메일 adapter) | 이 한 곳을 고쳐 재배포 |
+
+- `PRODUCT_TYPE`과 `DEV_MAIL_OUTBOX`는 코드가 그 이름을 쓰므로 접두어를 붙이지 않았다. 회사 DB에 `PRODUCT_TYPE`이 이미 있으면 그 `CREATE`는 건너뛴다.
+- 가정 테이블의 `DEV_MAIL_OUTBOX`에 쌓인 메일은 발송되지 않는다.
+- 교체를 마치면 쓰지 않게 된 가정 테이블을 지운다.
