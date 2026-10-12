@@ -1,8 +1,10 @@
 """Running ADMIN Queries: binds, row limit, timeout, result columns, SQL errors (ADR-0005)."""
 
+import oracledb
 import pytest
 
-from app.engine.query_executor import QueryPurpose, QueryRejected, execute
+from app.engine.query_executor import QueryConnectionLost, QueryPurpose, QueryRejected, execute
+from tests.db.conftest import TEST_DB
 
 SUBCAT = QueryPurpose.SUBCAT_LIST
 
@@ -73,12 +75,36 @@ def test_exactly_1000_rows_is_not_truncated(admin_conn):
     assert r.truncated is False
 
 
-def test_slow_query_times_out_and_the_connection_stays_usable(admin_conn):
-    slow = "SELECT COUNT(*) VALUE FROM ALL_OBJECTS a, ALL_OBJECTS b, ALL_OBJECTS c"
+SLOW = "SELECT COUNT(*) VALUE FROM ALL_OBJECTS a, ALL_OBJECTS b, ALL_OBJECTS c"
+
+
+@pytest.fixture
+def own_conn():
+    """A connection of the test's own: a timeout may close it."""
+    conn = oracledb.connect(**TEST_DB)
+    yield conn
+    if conn.is_healthy():
+        conn.close()
+
+
+def test_slow_query_times_out_and_the_connection_stays_usable(own_conn):
+    # The server answers the driver's break well within the timeout, so the connection survives.
     with pytest.raises(QueryRejected) as e:
-        execute(admin_conn, slow, SUBCAT, {}, timeout_ms=500)
+        execute(own_conn, SLOW, SUBCAT, {}, timeout_ms=2000)
     assert _reason(e) == {"TIMEOUT"}
-    assert execute(admin_conn, "SELECT 1 VALUE FROM DUAL", SUBCAT, {}).rows == [[1]]
+    assert execute(own_conn, "SELECT 1 VALUE FROM DUAL", SUBCAT, {}).rows == [[1]]
+
+
+def test_a_timeout_that_closes_the_connection_is_not_a_query_rejection(own_conn):
+    # After a call timeout the driver waits for the break answer for the same timeout; with 1 ms
+    # it never comes, so the driver closes the connection (DPY-4011). The transaction is gone, so
+    # callers must not take this as a QueryRejected they can carry on from.
+    with pytest.raises(QueryConnectionLost) as e:
+        execute(own_conn, SLOW, SUBCAT, {}, timeout_ms=1)
+    assert not isinstance(e.value, QueryRejected)
+    assert (e.value.status, e.value.code) == (422, "QUERY_REJECTED")
+    assert [f["reason"] for f in e.value.fields] == ["TIMEOUT"]
+    assert not own_conn.is_healthy()
 
 
 def test_timeout_is_restored_after_the_call(admin_conn):

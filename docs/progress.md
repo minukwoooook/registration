@@ -435,6 +435,24 @@
 - 돌아가기 링크: S5에 [← <Project 이름>](허브)을 더했다. 나머지 화면은 이미 정해진 부모로 가고 있었다.
 
 **남은 일**
-- `test_export_snapshot_db.py::test_export_then_load_restores_the_same_data`가 DB 테스트 전체 실행에서만 실패한다(단독 실행은 통과). 앞선 테스트가 `app.db`를 import하면 `oracledb.defaults.fetch_lobs = False`(`backend/app/db.py:17`)가 전역으로 걸려 CLOB이 `str`로 오고 `.read()`가 깨진다. 테스트가 두 경우를 모두 받게 고쳐야 한다.
-- `test_query_executor_db.py::test_slow_query_times_out_and_the_connection_stays_usable`이 전체 실행에서 가끔 segfault로 프로세스를 죽인다(`oracledb` `call_timeout`). 단독 실행은 통과한다. 원인 미확인.
 - E2E의 global setup은 로컬 `REG` 스키마를 초기화한다. 손으로 넣은 데이터가 있으면 `make db-snapshot` 뒤에 돌리고 `make db-load-snapshot`으로 되살린다.
+
+## DB 테스트 두 건 · 타임아웃으로 끊긴 연결 (2026-10-12)
+
+앞 절의 남은 일 중 DB 테스트 두 건을 원인대로 고쳤다.
+
+**결과**: `make lint`, Backend 단위 339, DB 통합 433(전체 실행 2회 연속 통과).
+
+**원인**
+- snapshot 테스트: `app.db`가 import될 때 `oracledb.defaults.fetch_lobs = False`를 프로세스 전체에 건다. 테스트는 드라이버 기본값(LOB 객체)을 가정하고 `.read()`를 불렀다. 그 조회에 `fetch_lobs=False`를 명시했다.
+- 타임아웃 segfault: 쿼리가 `call_timeout`을 넘기면 thin 드라이버는 서버에 break를 보내고 응답을 **같은 시간만큼** 기다린다. DB가 바빠 그 안에 응답이 없으면 드라이버가 연결을 끊는다(`DPY-4011`, "socket timed out while recovering from previous socket timeout"). 그 뒤 실행기가 `finally`에서 `call_timeout`을 되돌리면, oracledb 26.0.1(현재 최신)의 `set_call_timeout`이 `None`이 된 transport를 None 검사 없이 써서 프로세스가 죽는다. 운영에서도 바쁠 때 5초를 넘긴 ADMIN Query 하나가 uvicorn worker를 죽일 수 있었다. `timeout_ms=1`이면 매번 재현된다.
+
+**문서와 달라진 점** (사용자 결정, api.md·spec.md)
+- 타임아웃으로 연결이 끊기면 Action `ERROR`·Health Check FAIL·빈 기본값으로 바꾸지 않고 요청 전체를 422 `QUERY_REJECTED`(`TIMEOUT`)로 끝낸다. 전체 Health Check 작업은 FAILED로 끝나고 남은 대상은 확인하지 않는다.
+
+**구현 메모**
+- 실행기는 오류 뒤 연결이 끊겼으면(`is_healthy()`가 거짓) `QueryConnectionLost`를 낸다. 응답은 `QueryRejected`와 같은 422지만 하위 클래스가 아니라서 `except QueryRejected`로 이어 가는 호출자가 잡지 않는다. `call_timeout`은 살아 있는 연결에서만 되돌린다.
+- 오류 뒤 연결이 끊겼으면 원인을 가리지 않고 타임아웃으로 본다. 쿼리 도중 네트워크가 끊긴 경우도 같은 응답이 된다(테스트로 재현하기 어려워 구분하지 않았다).
+- `get_conn`과 job runner는 끊긴 연결에서 rollback하지 않는다(서버가 이미 롤백했고, 하면 `DPY-1001`이 원래 오류를 덮는다). job runner는 새 연결을 받아 FAILED를 기록한다.
+- "연결이 살아남는" 테스트는 `admin_conn` 대신 자기 연결을 쓰고 타임아웃을 2초로 늘렸다. 한가한 DB는 break에 수 ms 안에 응답한다. 끊기는 경우는 `timeout_ms=1`로 테스트한다(50/50 재현).
+

@@ -47,7 +47,11 @@ def execute(pool: oracledb.ConnectionPool, job_id: int, work: Work) -> None:
             work(conn, started, checked)
         except Exception as e:
             log.exception("job %s failed", job_id)
-            conn.rollback()
+            if conn.is_healthy():
+                conn.rollback()
+            else:  # closed (e.g. by a query timeout): record the failure on a fresh connection
+                pool.release(conn)
+                conn = pool.acquire()
             repo.finish(conn, job_id, str(e) or type(e).__name__)
         else:
             repo.finish(conn, job_id)

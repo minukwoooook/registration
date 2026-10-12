@@ -5,7 +5,8 @@ ADMIN Queries run as the service account, so every rule is enforced here:
 - whitelisted binds only (:project_code, :revision, :item_name, :user_id, :in_<key>)
 - a 5 s timeout and at most 1000 rows
 - the result columns each purpose requires
-Violations raise QueryRejected (422 QUERY_REJECTED).
+Violations raise QueryRejected (422 QUERY_REJECTED). A timeout that closes the connection raises
+QueryConnectionLost instead: the same 422, but callers cannot carry on from it.
 
 Validation works on a masked copy of the SQL: comments are dropped and string literals and
 quoted identifiers are blanked, so keywords and colons inside them never count. Anything after an
@@ -60,6 +61,20 @@ class QueryRejected(ApiError):
             "QUERY_REJECTED",
             "쿼리 규약을 위반했습니다",
             [{"reason": r, "detail": d} for r, d in violations],
+        )
+
+
+class QueryConnectionLost(ApiError):
+    """A timeout after which the driver closed the connection, taking the transaction with it.
+    Not a QueryRejected, so callers that turn a rejection into a FAIL or an empty value do not
+    catch it and the request (or job) ends here."""
+
+    def __init__(self, timeout_ms: int):
+        super().__init__(
+            422,
+            "QUERY_REJECTED",
+            "쿼리 타임아웃으로 DB 연결이 끊겼습니다",
+            [{"reason": "TIMEOUT", "detail": f"{timeout_ms} ms"}],
         )
 
 
@@ -213,10 +228,18 @@ def execute(
             fetched = cur.fetchmany(MAX_ROWS + 1)
     except oracledb.Error as e:
         (err,) = e.args
+        if not conn.is_healthy():
+            # After a timeout the driver waits for the server to answer its break for the same
+            # timeout; if the server is slower than that, the driver closes the connection
+            # (DPY-4011).
+            raise QueryConnectionLost(timeout_ms) from None
         if err.full_code in _TIMEOUT_CODES:
             raise QueryRejected([("TIMEOUT", f"{timeout_ms} ms")]) from None
         raise QueryRejected([("SQL_ERROR", err.message)]) from None
     finally:
-        conn.call_timeout = previous
+        # Setting call_timeout on a closed thin connection crashes the process (oracledb 26.0.1
+        # dereferences its transport, which the close set to None), so only a live one is reset.
+        if conn.is_healthy():
+            conn.call_timeout = previous
     rows = [[_json_value(v) for v in row] for row in fetched[:MAX_ROWS]]
     return QueryResult(columns=columns, rows=rows, truncated=len(fetched) > MAX_ROWS)

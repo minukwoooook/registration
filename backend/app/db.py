@@ -46,7 +46,10 @@ def get_conn(request: Request) -> Iterator[oracledb.Connection]:
         yield conn
         conn.commit()
     except BaseException:
-        conn.rollback()
+        # A closed connection (e.g. after a query timeout) cannot roll back; the server already
+        # did, and trying would replace the real error with "not connected".
+        if conn.is_healthy():
+            conn.rollback()
         raise
     finally:
         pool.release(conn)

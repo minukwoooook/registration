@@ -49,8 +49,11 @@ def test_export_then_load_restores_the_same_data(admin_conn, db_root):
     with admin_conn.cursor() as cur:
         cur.execute("SELECT CODE_NAME FROM R_CODE WHERE CODE_GROUP = 'SNAP_TEST'")
         assert cur.fetchone()[0] == SHORT
-        cur.execute("SELECT SQL_TEXT FROM R_ADMIN_QUERY WHERE PURPOSE = 'SNAP_TEST'")
-        assert cur.fetchone()[0].read() == LONG
+        # explicit: importing app.db sets the process-wide default fetch_lobs=False
+        cur.execute(
+            "SELECT SQL_TEXT FROM R_ADMIN_QUERY WHERE PURPOSE = 'SNAP_TEST'", fetch_lobs=False
+        )
+        assert cur.fetchone()[0] == LONG
         # identity continues after the exported rows, so new rows do not collide
         cur.execute(
             "SELECT s.LAST_NUMBER FROM USER_TAB_IDENTITY_COLS i"

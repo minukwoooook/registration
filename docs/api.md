@@ -34,7 +34,7 @@
 
 `fields`의 형식은 두 가지다. Input 값 검증은 위 예처럼 `{ inputKey, item, reason }`이다. 요청 본문 자체의 형식 오류(필드 누락, 타입 불일치)는 `{ field, reason }`이며, `field`는 camelCase 경로(예: `changes.0.values`)다.
 
-`QUERY_REJECTED`의 `fields`는 `{ reason, detail }` 목록이다. `reason`은 `NOT_SELECT`(SELECT/WITH가 아님), `MULTIPLE_STATEMENTS`, `FORBIDDEN_KEYWORD`(DML·DDL·PL/SQL 키워드), `BIND_NOT_ALLOWED`(화이트리스트 밖이거나 용도·문맥상 금지된 바인드), `MISSING_COLUMN`(용도별 결과 컬럼 누락), `TIMEOUT`, `SQL_ERROR`(실행 중 Oracle 오류이면 `detail`에 ORA 메시지, 닫히지 않은 따옴표·주석이면 실행 전에 거부) 중 하나다. `detail`은 해당 키워드·바인드·컬럼 이름이다.
+`QUERY_REJECTED`의 `fields`는 `{ reason, detail }` 목록이다. `reason`은 `NOT_SELECT`(SELECT/WITH가 아님), `MULTIPLE_STATEMENTS`, `FORBIDDEN_KEYWORD`(DML·DDL·PL/SQL 키워드), `BIND_NOT_ALLOWED`(화이트리스트 밖이거나 용도·문맥상 금지된 바인드), `MISSING_COLUMN`(용도별 결과 컬럼 누락), `TIMEOUT`, `SQL_ERROR`(실행 중 Oracle 오류이면 `detail`에 ORA 메시지, 닫히지 않은 따옴표·주석이면 실행 전에 거부) 중 하나다. `detail`은 해당 키워드·바인드·컬럼 이름이다. 타임아웃이 나면 드라이버가 서버에 중단을 요청하고 응답을 같은 시간만큼 기다리는데, 그 안에 응답이 없으면 드라이버가 연결을 끊는다. 이때는 요청의 트랜잭션이 사라졌으므로 Action `ERROR`·Health Check FAIL·빈 기본값으로 바꾸지 않고 **요청 전체를 422 `QUERY_REJECTED`(`TIMEOUT`)로 끝낸다**(앞서 한 변경은 저장되지 않는다).
 
 필수 누락은 오류가 아니다. 저장이 성공하고, 응답에 다시 계산한 `status`와 `missingCount`가 담긴다.
 
@@ -106,7 +106,7 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 |---|---|
 | `POST /health/{regId}/run` | 한 건 즉시 체크(동기, 최대 5초). 결과 저장·연속 횟수·메일은 배치와 같다. 응답 `{ status, message, streak, checkedAt }`. 대상이 아니면(IN_PROGRESS 아님, 쿼리 없음, 사용 안 함) 409 `RULE_VIOLATION` |
 | `POST /health/run-all` | 전체 체크(비동기). 202 + `{ jobId }`. 이미 실행 중인 전체 체크가 있으면 새로 시작하지 않고 그 `jobId`를 반환한다. |
-| `GET /jobs/{jobId}` | `{ jobId, type, status(RUNNING/DONE/FAILED), total, done, startedAt, finishedAt, error }`. 개별 Registration의 쿼리 실패는 그 건의 FAIL일 뿐이고 작업은 DONE으로 끝난다. FAILED는 작업 자체가 중단된 경우다. 없으면 404 |
+| `GET /jobs/{jobId}` | `{ jobId, type, status(RUNNING/DONE/FAILED), total, done, startedAt, finishedAt, error }`. 개별 Registration의 쿼리 실패는 그 건의 FAIL일 뿐이고 작업은 DONE으로 끝난다. FAILED는 작업 자체가 중단된 경우다(쿼리 타임아웃으로 연결이 끊긴 경우 포함, 남은 대상은 확인하지 않는다). 없으면 404 |
 
 ### ADMIN
 | 메서드 · 경로 | 용도 |
