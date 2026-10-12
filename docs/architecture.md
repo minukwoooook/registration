@@ -97,6 +97,7 @@ flowchart LR
 | 경로 알림 대상 (`VITE_PORTAL_ORIGIN`, Frontend 빌드 시점) | 없음(같은 origin의 dev-shell) | 포털 origin `https://<portal>` |
 | 사용자 ID | 개발용 셸 페이지에서 선택 | 포털이 iframe src 쿼리 `userId`로 넘김 (auth adapter) |
 | 배치 | 스크립트로 내부 API 호출 | Airflow DAG |
+| Jira 연동 (`JIRA_BASE_URL`, `JIRA_TOKEN`) | 없음(Jira 플러그인 미등록) | Jira Server 주소, `at.sec` 계정의 PAT |
 | System 담당자 계정 | `REG_OWNER`(docker-init이 만들고 `db/dev`가 View 권한을 줌) | 담당자 계정마다 `db/grants/owner_views.sql` 템플릿으로 권한 부여 |
 
 - 이관할 때는 `db/dev`를 적용하지 않는다. 마이그레이션 적용 후 스모크 테스트로 확인한다.

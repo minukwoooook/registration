@@ -16,3 +16,6 @@ class Settings(BaseSettings):
     dev_clock_enabled: bool = False
     # Local only: registers the fake Checkbox plugin (app.actions.dev_fake). Never in production.
     dev_plugins_enabled: bool = False
+    # Jira Server/DC for the jira_project_admin plugin; unset (local) means not registered.
+    jira_base_url: str = ""
+    jira_token: str = ""

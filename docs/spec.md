@@ -331,6 +331,7 @@
   - 플러그인은 인자와 함께 등록 대상 정보(Project 코드, Revision, Item 이름, 사용자)를 받고, `(OK|FAIL, 메시지)`를 돌려준다. 플러그인이 예외를 내면 실행 오류로 본다.
   - Draft 저장 때 없는 플러그인, 선언하지 않은 인자, 빠진 필수 인자를 막는다.
   - 로컬 테스트용 가짜 플러그인은 로컬 설정에서만 등록되고 운영에서는 고를 수 없다.
+  - **Jira 프로젝트 admin 확인**(`jira_project_admin`, 인자 `project_key`): Jira 연동 계정(`at.sec`, Server/DC PAT)이 그 Jira 프로젝트에 `ADMINISTER_PROJECTS` 권한이 있으면 OK, 없으면 FAIL이다. 프로젝트가 없으면 FAIL이고, 인증·연결 실패는 실행 오류다. Jira 주소가 설정된 환경에서만 등록된다.
 
 ### 저장과 동시 편집
 

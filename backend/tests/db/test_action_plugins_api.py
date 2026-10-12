@@ -41,6 +41,20 @@ def test_lists_the_fake_plugin_with_its_params_only_when_enabled(admin_conn, api
         assert c.get(PLUGINS, headers=ADMIN).json() == []
 
 
+def test_lists_the_jira_plugin_only_when_jira_is_configured(admin_conn, api):
+    jira = {"dev_plugins_enabled": False, "jira_base_url": "https://jira", "jira_token": "t"}
+    with TestClient(create_app(make_settings().model_copy(update=jira))) as c:
+        assert c.get(PLUGINS, headers=ADMIN).json() == [
+            {
+                "key": "jira_project_admin",
+                "label": "Jira 프로젝트 admin 확인",
+                "params": [{"name": "project_key", "label": "Jira 프로젝트 키", "required": True}],
+            }
+        ]
+    with _client(False) as c:
+        assert c.get(PLUGINS, headers=ADMIN).json() == []
+
+
 def test_only_admin(api):
     assert api.get(PLUGINS, headers=PM).status_code == 403
 

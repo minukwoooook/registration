@@ -2,6 +2,7 @@ from fastapi import FastAPI
 
 from app.actions import registry as action_registry
 from app.actions.dev_fake import DEV_PREFIX
+from app.actions.jira_admin import make_plugin
 from app.api import (
     admin,
     dev,
@@ -37,6 +38,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     action_registry.clear()
     if settings.dev_plugins_enabled:  # local only
         action_registry.register(DEV_PREFIX)
+    if settings.jira_base_url:
+        action_registry.register(make_plugin(settings.jira_base_url, settings.jira_token))
     for router in (
         me.router,
         lookups.router,
