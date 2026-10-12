@@ -42,7 +42,15 @@ function show(path = "/overview") {
   seen = [];
   server.use(
     http.get(`${API}/lookups`, () =>
-      HttpResponse.json({ ...LOOKUPS, systems: [{ systemId: 3, name: "DVFS", scope: "PR" }] }),
+      HttpResponse.json({
+        ...LOOKUPS,
+        systems: [
+          { systemId: 3, name: "DVFS", scope: "PR", group: "Power" },
+          { systemId: 4, name: "JIRA", scope: "P", group: "Tools" },
+          { systemId: 5, name: "OLD", scope: "P", group: null },
+        ],
+        systemGroups: ["Power", "Tools"],
+      }),
     ),
     http.get(`${API}/overview`, ({ request }) => {
       seen.push(new URL(request.url).searchParams);
@@ -108,6 +116,36 @@ describe("OverviewPage (S1 등록 현황)", () => {
       "href",
       "/systems/3",
     );
+  });
+
+  it("filters by System Group and says the counts follow it", async () => {
+    const router = show("/overview?system=3");
+    await screen.findByText("A칩");
+    expect(screen.queryByText(/그룹 System 기준/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByLabelText("System Group 필터"));
+    await userEvent.click(await screen.findByTitle("Tools"));
+    await waitFor(() => expect(last().get("systemGroup")).toBe("Tools"));
+    expect(router.state.location.search).toContain("group=Tools");
+    // DVFS is not in Tools: the System filter is let go
+    expect(router.state.location.search).not.toContain("system=");
+    expect(last().get("system")).toBeNull();
+    expect(screen.getByText("Tools 그룹 System 기준")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByLabelText("System 필터"));
+    expect(await screen.findByTitle("JIRA")).toBeInTheDocument();
+    expect(screen.queryByTitle("DVFS")).not.toBeInTheDocument();
+    expect(screen.queryByTitle("OLD")).not.toBeInTheDocument();
+  });
+
+  it("keeps a System of the picked group and filters unclassified Systems", async () => {
+    const router = show("/overview?system=5");
+    await screen.findByText("A칩");
+    await userEvent.click(screen.getByLabelText("System Group 필터"));
+    await userEvent.click(await screen.findByTitle("미분류"));
+    await waitFor(() => expect(last().get("systemGroup")).toBe("__NONE__"));
+    expect(last().get("system")).toBe("5");
+    expect(router.state.location.search).toContain("system=5");
+    expect(screen.getByText("미분류 System 기준")).toBeInTheDocument();
   });
 
   it("switches to the System view", async () => {

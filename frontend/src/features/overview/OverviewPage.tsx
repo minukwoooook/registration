@@ -7,6 +7,8 @@ import { useLookups } from "../../api/lookups";
 import type { Overview } from "../../api/types";
 import { rememberOverview } from "../../app/overviewReturn";
 import { linkButton } from "../../app/theme";
+import { SystemGroupFilter } from "../systems/SystemGroupFilter";
+import { UNCLASSIFIED, inGroup } from "../systems/systemGroup";
 import { AlertBar } from "./AlertBar";
 import { ProjectTable, SystemTable, type Sort, type SortKey } from "./OverviewTables";
 
@@ -26,6 +28,7 @@ export function OverviewPage() {
   const team = params.get("team") === "mine" ? "mine" : "all";
   const status = params.get("status") === "all" ? "all" : "ongoing";
   const system = view === "project" && params.get("system") ? Number(params.get("system")) : null;
+  const group = params.get("group") ?? "";
   const q = params.get("q") ?? "";
   const sortKey = params.get("sort") as SortKey | null;
   const sort: Sort =
@@ -35,6 +38,7 @@ export function OverviewPage() {
 
   const query = new URLSearchParams({ view, team, status });
   if (system) query.set("system", String(system));
+  if (group) query.set("systemGroup", group);
   if (q.trim()) query.set("q", q.trim());
   const data = useQuery({
     queryKey: ["overview", query.toString()],
@@ -90,8 +94,14 @@ export function OverviewPage() {
     navigate(`/projects/${projectId}`);
   };
 
-  const systems = lookups.data?.systems ?? [];
-  const systemName = systems.find((s) => s.systemId === system)?.name ?? "";
+  const allSystems = lookups.data?.systems ?? [];
+  const systems = allSystems.filter((s) => inGroup(s.group, group));
+  const systemName = allSystems.find((s) => s.systemId === system)?.name ?? "";
+  // A System outside the new group is let go (screens.md → S1).
+  const pickGroup = (g: string) => {
+    const kept = allSystems.some((s) => s.systemId === system && inGroup(s.group, g));
+    update({ group: g, ...(system != null && !kept ? { system: null } : {}) });
+  };
   const ptype = (code: string) =>
     lookups.data?.productTypes.find((p) => p.code === code)?.name ?? code;
 
@@ -117,6 +127,11 @@ export function OverviewPage() {
               { value: "all", label: "전체" },
               { value: "mine", label: "내 팀" },
             ]}
+          />
+          <SystemGroupFilter
+            groups={lookups.data?.systemGroups ?? []}
+            value={group}
+            onChange={pickGroup}
           />
           {view === "project" && (
             <Select
@@ -159,6 +174,11 @@ export function OverviewPage() {
         ) : (
           <>
             <AlertBar alerts={data.data.alerts} team={team} />
+            {group && (
+              <Typography.Text strong>
+                {group === UNCLASSIFIED ? "미분류" : `${group} 그룹`} System 기준
+              </Typography.Text>
+            )}
             {view === "project" && system != null && (
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                 <Typography.Text type="secondary">

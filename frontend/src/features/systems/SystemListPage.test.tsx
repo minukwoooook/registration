@@ -13,6 +13,7 @@ const sys = (over: Partial<SystemInfo>): SystemInfo => ({
   id: 1,
   systemCode: "BUSCFG",
   systemName: "Bus Config",
+  systemGroup: "Infra",
   description: null,
   scope: "PR",
   use: true,
@@ -86,6 +87,39 @@ describe("SystemListPage (S7)", () => {
     expect(screen.getByText("Jira")).toBeInTheDocument();
   });
 
+  it("shows the System Group first and filters by it", async () => {
+    server.use(
+      http.get(`${API}/lookups`, () =>
+        HttpResponse.json({ ...LOOKUPS, systemGroups: ["Infra", "Tools"] }),
+      ),
+      http.get(`${API}/admin/systems`, () =>
+        HttpResponse.json([
+          sys({}),
+          sys({ id: 2, systemCode: "JIRA", systemName: "Jira", systemGroup: "Tools" }),
+          sys({ id: 3, systemCode: "OLD", systemName: "Old", systemGroup: null }),
+        ]),
+      ),
+    );
+    renderAt(tree, "/admin/systems");
+    const header = (await screen.findAllByRole("columnheader")).map((h) => h.textContent);
+    expect(header[0]).toBe("System Group");
+    const old = (await screen.findByText("Old")).closest("tr")!;
+    expect(within(old).getByText("미분류")).toBeInTheDocument();
+
+    const pick = async (label: string) => {
+      await userEvent.click(screen.getByLabelText("System Group 필터"));
+      await userEvent.click(await screen.findByTitle(label));
+    };
+    await pick("Tools");
+    expect(screen.getByText("Jira")).toBeInTheDocument();
+    expect(screen.queryByText("Bus Config")).not.toBeInTheDocument();
+    await pick("미분류");
+    expect(screen.getByText("Old")).toBeInTheDocument();
+    expect(screen.queryByText("Jira")).not.toBeInTheDocument();
+    await pick("전체 그룹");
+    expect(screen.getByText("Bus Config")).toBeInTheDocument();
+  });
+
   it("shows the Product Types each System is a Default System of", async () => {
     server.use(
       http.get(`${API}/admin/systems`, () => HttpResponse.json([sys({})])),
@@ -121,11 +155,36 @@ describe("SystemListPage (S7)", () => {
     await userEvent.type(within(dialog).getByLabelText("이름"), "DVFS");
     expect(within(dialog).getByLabelText("System Code")).toHaveValue("DVFS");
     await userEvent.click(within(dialog).getByLabelText("Project · Revision (PR)"));
-    await userEvent.click(within(dialog).getByRole("button", { name: "저장" }));
+    const save = within(dialog).getByRole("button", { name: "저장" });
+    expect(save).toBeDisabled(); // the group is required
+    await userEvent.type(within(dialog).getByLabelText("System Group"), " Power ");
+    await userEvent.click(save);
     await waitFor(() =>
-      expect(body).toEqual({ systemCode: "DVFS", systemName: "DVFS", scope: "PR" }),
+      expect(body).toEqual({
+        systemGroup: "Power",
+        systemCode: "DVFS",
+        systemName: "DVFS",
+        scope: "PR",
+      }),
     );
     expect(await screen.findByText("at /admin/systems/42?tab=inputs")).toBeInTheDocument();
+  });
+
+  it("offers the groups in use for a new System", async () => {
+    server.use(
+      http.get(`${API}/admin/systems`, () => HttpResponse.json([])),
+      http.get(`${API}/lookups`, () =>
+        HttpResponse.json({ ...LOOKUPS, systemGroups: ["Infra", "Tools"] }),
+      ),
+    );
+    renderAt(tree, "/admin/systems");
+    await userEvent.click(await screen.findByRole("button", { name: "+ System" }));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.type(within(dialog).getByLabelText("System Group"), "infra");
+    expect(await screen.findByTitle("Infra")).toBeInTheDocument();
+    expect(
+      within(dialog).getByText("대소문자만 다른 기존 그룹 'Infra'이 있습니다"),
+    ).toBeInTheDocument();
   });
 
   it("fills the code from the name until the code is typed, and says what the code is for", async () => {
@@ -138,9 +197,9 @@ describe("SystemListPage (S7)", () => {
     await userEvent.click(await screen.findByRole("button", { name: "+ System" }));
     const dialog = await screen.findByRole("dialog");
     const labels = within(dialog)
-      .getAllByText(/^(이름|System Code|Scope)$/)
+      .getAllByText(/^(System Group|이름|System Code|Scope)$/)
       .map((e) => e.textContent);
-    expect(labels).toEqual(["이름", "System Code", "Scope"]);
+    expect(labels).toEqual(["System Group", "이름", "System Code", "Scope"]);
     const name = within(dialog).getByLabelText("이름");
     const code = within(dialog).getByLabelText("System Code");
     await userEvent.type(name, "Bus Config");

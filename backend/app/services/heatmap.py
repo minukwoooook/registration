@@ -5,6 +5,7 @@ ADR-0018 screen-level read)."""
 from app.auth.adapter import CurrentUser
 from app.engine.health import PRIORITY, cell_state, worst
 from app.engine.project_rules import display_name
+from app.engine.system_group import in_group
 from app.models.health import (
     HeatmapCell,
     HeatmapColumn,
@@ -43,8 +44,14 @@ def heatmap(
     state: str | None,
     project_ids: set[int],
     system_ids: set[int],
+    system_group: str | None = None,
 ) -> HeatmapOut:
-    all_systems = {s.id: s for s in systems.list_all(conn) if not system_ids or s.id in system_ids}
+    all_systems = {
+        s.id: s
+        for s in systems.list_all(conn)
+        if (not system_ids or s.id in system_ids)
+        and (system_group is None or in_group(s.system_group, system_group))
+    }
     teams = projects.all_teams(conn)
     aliases = projects.all_aliases(conn)
     offered = [
@@ -103,6 +110,8 @@ def heatmap(
                 )
             )
 
+    if system_group is not None:  # a System filter alone keeps every row
+        rows = [row for row in rows if row.cells]
     if state:
         for row in rows:
             row.cells = {k: c for k, c in row.cells.items() if c.state == state}

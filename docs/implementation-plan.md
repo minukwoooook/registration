@@ -451,8 +451,8 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 **목표**: System을 System Group으로 묶고, 목록과 현황 화면에서 그룹별로 거른다. 그룹은 문자열 컬럼이며 별도 테이블은 없다. 기존 System은 미분류로 두고, ADMIN이 DB에서 직접 채운다(spec.md "시스템 관리 (ADMIN) 페이지").
 
 **DB** (`V013`)
-- `SYS_SYSTEM.SYSTEM_GROUP VARCHAR2(100)`(NULL = 미분류), `R_CK_SYS_SYSTEM_GROUP`(앞뒤 공백 금지).
-- `V_REG_SUMMARY`, `V_REG_VALUE`에 `SYSTEM_GROUP` 추가. seed System에 그룹을 넣는다(일부는 미분류로 남긴다).
+- `SYS_SYSTEM.SYSTEM_GROUP VARCHAR2(100)`(NULL = 미분류), `R_CK_SYS_SYSTEM_GROUP`(앞뒤 공백, 공백만 있는 이름 금지).
+- `V_REG_SUMMARY`, `V_REG_VALUE`에 `SYSTEM_GROUP` 추가. `db/dev/seed`에는 System이 없으므로, 로컬 snapshot(`db/dev/snapshot/snapshot.sql`)의 System에 그룹을 넣는다(일부는 미분류로 남긴다).
 
 **Backend**
 - 그룹 이름 검사를 한곳에 둔다: 앞뒤 공백 제거, 빈 값, UTF-8 100바이트, 예약값 `__NONE__`. `POST /admin/systems`(필수)와 `PATCH`(비울 수 없음, `null`은 그대로)가 같이 쓴다.

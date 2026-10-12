@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Alert,
   Button,
@@ -14,15 +14,22 @@ import {
 } from "antd";
 import { useState } from "react";
 import { ApiError, apiFetch } from "../../api/client";
+import { useLookups } from "../../api/lookups";
 import type { Scope, SystemInfo, UserSummary } from "../../api/types";
 import { C } from "../../app/theme";
 import { violationLabel } from "./labels";
+import { SystemGroupInput } from "./SystemGroupInput";
 
 type Props = { system: SystemInfo; onSaved: () => void; onDeleted: () => void };
 
 // S8 → 기본 정보. Not versioned: saved at once (spec → System 정의 항목).
 export function BasicTab({ system, onSaved, onDeleted }: Props) {
+  const qc = useQueryClient();
+  const lookups = useLookups();
   const [systemName, setName] = useState(system.systemName);
+  // An unclassified System keeps an empty group; a group once set cannot be emptied.
+  const [systemGroup, setGroup] = useState(system.systemGroup ?? "");
+  const groupEmptied = system.systemGroup !== null && !systemGroup.trim();
   const [description, setDescription] = useState(system.description ?? "");
   const [scope, setScope] = useState<Scope>(system.scope);
   const [use, setUse] = useState(system.use);
@@ -50,7 +57,13 @@ export function BasicTab({ system, onSaved, onDeleted }: Props) {
     mutationFn: async () => {
       await apiFetch(`/admin/systems/${system.id}`, {
         method: "PATCH",
-        body: { systemName, description: description || null, scope, use },
+        body: {
+          systemName,
+          systemGroup: systemGroup.trim() || null,
+          description: description || null,
+          scope,
+          use,
+        },
       });
       const before = system.owners.map((o) => o.userId);
       if (before.join() !== owners.join()) {
@@ -62,6 +75,7 @@ export function BasicTab({ system, onSaved, onDeleted }: Props) {
     },
     onSuccess: () => {
       setErrors([]);
+      qc.invalidateQueries({ queryKey: ["lookups"] }); // the group list may change
       onSaved();
     },
     onError: (e) =>
@@ -85,6 +99,20 @@ export function BasicTab({ system, onSaved, onDeleted }: Props) {
             columnGap: 18,
           }}
         >
+          <Form.Item
+            label="System Group"
+            htmlFor="basic-group"
+            validateStatus={groupEmptied ? "error" : undefined}
+            help={groupEmptied ? "System Group은 비울 수 없습니다" : undefined}
+            style={{ gridColumn: "span 2" }}
+          >
+            <SystemGroupInput
+              id="basic-group"
+              groups={lookups.data?.systemGroups ?? []}
+              value={systemGroup}
+              onChange={setGroup}
+            />
+          </Form.Item>
           <Form.Item label="이름" htmlFor="basic-name">
             <Input id="basic-name" value={systemName} onChange={(e) => setName(e.target.value)} />
           </Form.Item>
@@ -151,7 +179,12 @@ export function BasicTab({ system, onSaved, onDeleted }: Props) {
             />
           )}
           <div style={{ gridColumn: "span 2", display: "flex", alignItems: "center", gap: 12 }}>
-            <Button type="primary" loading={save.isPending} onClick={() => save.mutate()}>
+            <Button
+              type="primary"
+              loading={save.isPending}
+              disabled={groupEmptied}
+              onClick={() => save.mutate()}
+            >
               저장
             </Button>
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>

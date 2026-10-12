@@ -36,7 +36,8 @@ def preds(api, system_id: int, *pred_ids: int) -> None:
 
 def publish_linked(api, code: str, scope: str, pred_ids: list[int], *sections) -> dict:
     """Like publish_system, but sets the predecessors before the Draft is saved."""
-    r = api.post(SYS, json={"systemCode": code, "systemName": code, "scope": scope}, headers=ADMIN)
+    body = {"systemCode": code, "systemName": code, "scope": scope, "systemGroup": "Core"}
+    r = api.post(SYS, json=body, headers=ADMIN)
     s = r.json()
     preds(api, s["id"], *pred_ids)
     r = api.put(f"{SYS}/{s['id']}/draft", json={"sections": list(sections)}, headers=ADMIN)

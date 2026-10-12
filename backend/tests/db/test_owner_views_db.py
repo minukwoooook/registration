@@ -1,7 +1,9 @@
 """System owner views V_REG_SUMMARY and V_REG_VALUE (erd.md 8, ADR-0015)."""
 
+import oracledb
 import pytest
 
+from tests.db.conftest import TEST_DB
 from tests.db.helpers import (
     ADMIN,
     PM,
@@ -198,3 +200,44 @@ def test_value_of_an_input_dropped_from_the_version_is_kept_with_its_last_label(
         "옛 v2",
     )
     assert row["VERSION_NO"] == 3
+
+
+def _set_group(conn, system_id: int, group: str | None) -> None:
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE R_SYS_SYSTEM SET SYSTEM_GROUP = :g WHERE SYSTEM_ID = :s", g=group, s=system_id
+        )
+    conn.commit()
+
+
+def _as_owner(sql: str) -> list[tuple]:
+    with oracledb.connect(dsn=TEST_DB["dsn"], user="REG_OWNER", password="reg_owner") as conn:
+        with conn.cursor() as cur:
+            cur.execute(f"ALTER SESSION SET CURRENT_SCHEMA = {TEST_DB['user']}")
+            cur.execute(sql)
+            return cur.fetchall()
+
+
+def test_owner_sees_the_system_group(api, admin_conn, project):
+    grouped = publish_system(api, "PRSYS", "PR", section("common", text_input("a")))
+    loose = publish_system(api, "PSYS", "P", section("common", text_input("a")))
+    _set_group(admin_conn, grouped["id"], "Infra")
+    _set_group(admin_conn, loose["id"], None)  # made before groups existed
+    r = register(api, grouped["id"], project["id"], project["evt0"])
+    register(api, loose["id"], project["id"])
+    _save(api, r["id"], [{"inputKey": "a", "item": None, "values": ["x"]}])
+
+    assert _as_owner(
+        "SELECT SYSTEM_CODE, SYSTEM_GROUP FROM R_V_REG_SUMMARY ORDER BY SYSTEM_CODE"
+    ) == [("PRSYS", "Infra"), ("PSYS", None)]
+    assert _as_owner("SELECT SYSTEM_CODE, SYSTEM_GROUP, VALUE_TEXT FROM R_V_REG_VALUE") == [
+        ("PRSYS", "Infra", "x")
+    ]
+
+
+@pytest.mark.parametrize("group", [" Infra", "Infra ", " "])
+def test_a_group_with_surrounding_spaces_is_refused_by_the_db(api, admin_conn, group):
+    s = publish_system(api, "PRSYS", "PR", section("common"))
+    with pytest.raises(oracledb.IntegrityError, match="R_CK_SYS_SYSTEM_GROUP"):
+        _set_group(admin_conn, s["id"], group)
+    admin_conn.rollback()

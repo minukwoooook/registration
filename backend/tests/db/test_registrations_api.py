@@ -257,7 +257,7 @@ def test_unused_or_unpublished_systems_take_no_new_registrations(api, project, p
     draft_only = api.post(
         "/api/v1/admin/systems",
         headers=ADMIN,
-        json={"systemCode": "NEW", "systemName": "New", "scope": "PR"},
+        json={"systemCode": "NEW", "systemName": "New", "scope": "PR", "systemGroup": "Core"},
     ).json()
     r = api.post(
         REG,

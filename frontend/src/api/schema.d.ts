@@ -2545,6 +2545,8 @@ export interface components {
             name: string;
             /** Scope */
             scope: string;
+            /** Group */
+            group: string | null;
         };
         /** LookupsOut */
         LookupsOut: {
@@ -2553,6 +2555,11 @@ export interface components {
              * @default []
              */
             systems: components["schemas"]["LookupSystem"][];
+            /**
+             * Systemgroups
+             * @default []
+             */
+            systemGroups: string[];
             /** Producttypes */
             productTypes: components["schemas"]["LookupCode"][];
             /** Codes */
@@ -3359,6 +3366,8 @@ export interface components {
             description: string | null;
             /** Scope */
             scope: string;
+            /** Group */
+            group: string | null;
             /** Ownernames */
             ownerNames: string[];
             /** Registrationid */
@@ -3413,6 +3422,8 @@ export interface components {
             systemCode: string;
             /** Systemname */
             systemName: string;
+            /** Systemgroup */
+            systemGroup: string;
             /** Description */
             description?: string | null;
             scope: components["schemas"]["Scope"];
@@ -3425,6 +3436,8 @@ export interface components {
             systemCode: string;
             /** Systemname */
             systemName: string;
+            /** Systemgroup */
+            systemGroup: string | null;
             /** Description */
             description: string | null;
             scope: components["schemas"]["Scope"];
@@ -3453,6 +3466,8 @@ export interface components {
         SystemPatch: {
             /** Systemname */
             systemName?: string | null;
+            /** Systemgroup */
+            systemGroup?: string | null;
             /** Description */
             description?: string | null;
             scope?: components["schemas"]["Scope"] | null;
@@ -3949,6 +3964,7 @@ export interface operations {
                 team?: "mine" | "all";
                 status?: "ongoing" | "all";
                 system?: number | null;
+                systemGroup?: string | null;
                 q?: string;
             };
             header?: {
@@ -5152,6 +5168,7 @@ export interface operations {
                 state?: ("ERROR" | "WARNING" | "INCOMPLETE" | "OK" | "DONE" | "DEACTIVATED") | null;
                 projectIds?: string;
                 systemIds?: string;
+                systemGroup?: string | null;
             };
             header?: {
                 "x-user-id"?: string | null;

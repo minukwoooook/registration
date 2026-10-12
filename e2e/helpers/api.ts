@@ -66,11 +66,13 @@ export async function createSystem(
   r: APIRequestContext,
   code: string,
   scope: "P" | "PR",
+  group = "Core",
 ) {
   return admin.post<{ id: number }>(r, "/admin/systems", {
     systemCode: code,
     systemName: `${code} 이름`,
     scope,
+    systemGroup: group,
   });
 }
 

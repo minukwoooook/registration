@@ -142,7 +142,7 @@ def test_candidates_list_published_systems_with_registration_and_ownership(api, 
     api.post(
         "/api/v1/admin/systems",
         headers=ADMIN,
-        json={"systemCode": "DRAFTONLY", "systemName": "x", "scope": "P"},
+        json={"systemCode": "DRAFTONLY", "systemName": "x", "scope": "P", "systemGroup": "Core"},
     )
     off = publish_system(api, "OFF", "P", section("common", text_input("a")))
     api.patch(f"/api/v1/admin/systems/{off['id']}", json={"use": False}, headers=ADMIN)

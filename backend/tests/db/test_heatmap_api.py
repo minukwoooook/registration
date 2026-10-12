@@ -162,3 +162,49 @@ def test_turning_the_check_off_shows_no_check(api, world):
     perf = heatmap(api)["rows"][0]["cells"][str(world["perf"]["id"])]
     assert perf["state"] == "OK"
     assert all(d["noCheck"] for d in perf["detail"])
+
+
+@pytest.fixture
+def grouped(world, admin_conn):
+    """PERF in Perf, JIRA and BUS in Tools, OLD (no Registration) unclassified."""
+    with admin_conn.cursor() as cur:
+        for code, group in [("PERF", "Perf"), ("JIRA", "Tools"), ("BUS", "Tools"), ("OLD", None)]:
+            cur.execute(
+                "UPDATE R_SYS_SYSTEM SET SYSTEM_GROUP = :g WHERE SYSTEM_CODE = :c", g=group, c=code
+            )
+    admin_conn.commit()
+    return world
+
+
+def test_group_filter_narrows_columns_counts_and_rows(api, grouped):
+    body = heatmap(api, "?systemGroup=Perf")
+    assert names(body) == ["PERF name"]
+    assert [r["displayName"] for r in body["rows"]] == ["A-Chip"]  # B-Sensor has no Perf cell
+    assert body["summary"] == {
+        "ERROR": 1,
+        "WARNING": 0,
+        "INCOMPLETE": 0,
+        "OK": 1,
+        "DONE": 0,
+        "DEACTIVATED": 0,
+    }
+    assert heatmap(api, "?systemGroup=__NONE__")["rows"] == []  # OLD has no Registration
+
+
+def test_a_system_filter_alone_keeps_rows_without_its_cells(api, grouped):
+    body = heatmap(api, f"?systemIds={grouped['perf']['id']}")
+    assert [r["displayName"] for r in body["rows"]] == ["A-Chip", "B-Sensor"]
+
+
+def test_group_and_system_filters_both_apply(api, grouped):
+    body = heatmap(api, f"?systemGroup=Tools&systemIds={grouped['bus']['id']}")
+    assert names(body) == ["BUS name"]
+    assert [r["displayName"] for r in body["rows"]] == ["A-Chip"]
+
+
+def test_group_filter_in_the_revision_view_hides_rows_without_its_cells(api, grouped):
+    body = heatmap(api, "?view=revision&systemGroup=Tools")
+    assert [(r["displayName"], r["revisionName"]) for r in body["rows"]] == [
+        ("A-Chip", "EVT0"),  # EVT1 has only PERF
+        ("B-Sensor", None),
+    ]

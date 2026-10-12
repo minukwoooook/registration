@@ -193,3 +193,16 @@ def test_candidates_show_predecessor_registrations(api, world):
     ]
     got = candidates(api, world["p"]["id"], world["evt1"]["id"])
     assert got["POWER name"]["predecessors"][0]["registrationId"] is None
+
+
+def test_candidates_carry_the_system_group(api, admin_conn):
+    p = create_project(api)
+    publish_system(api, "NET", "P", common(), group="Infra")
+    loose = publish_system(api, "OLD", "P", common())
+    with admin_conn.cursor() as cur:
+        cur.execute(
+            "UPDATE R_SYS_SYSTEM SET SYSTEM_GROUP = NULL WHERE SYSTEM_ID = :s", s=loose["id"]
+        )
+    admin_conn.commit()
+    got = candidates(api, p["id"])
+    assert (got["NET name"]["group"], got["OLD name"]["group"]) == ("Infra", None)

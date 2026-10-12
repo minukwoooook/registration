@@ -65,7 +65,7 @@ def update_system(
             )
         predecessors_service.check_scope(conn, system_id, body.scope)
         versioning_service.check_scope_change(conn, system_id, body.scope)
-    for field in ("system_name", "scope", "use"):
+    for field in ("system_name", "system_group", "scope", "use"):
         if changes.get(field) is not None:
             setattr(s, field, changes[field])
     if "description" in changes:

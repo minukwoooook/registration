@@ -1,9 +1,10 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SystemInfo } from "../../api/types";
 import { server } from "../../mocks/server";
+import { LOOKUPS } from "../../test/projectFixtures";
 import { API, renderAt } from "../../test/render";
 import { BasicTab } from "./BasicTab";
 
@@ -11,6 +12,7 @@ const SYS: SystemInfo = {
   id: 1,
   systemCode: "BUSCFG",
   systemName: "Bus Config",
+  systemGroup: "Infra",
   description: "버스 설정",
   scope: "PR",
   use: true,
@@ -25,11 +27,64 @@ const SYS: SystemInfo = {
 };
 
 describe("BasicTab (S8 기본 정보)", () => {
+  beforeEach(() => {
+    server.use(
+      http.get(`${API}/lookups`, () =>
+        HttpResponse.json({ ...LOOKUPS, systemGroups: ["Infra", "Tools"] }),
+      ),
+    );
+  });
+
   it("shows the system with a read-only code", () => {
     renderAt(<BasicTab system={SYS} onSaved={vi.fn()} onDeleted={vi.fn()} />);
     expect(screen.getByLabelText("System Code")).toBeDisabled();
     expect(screen.getByLabelText("이름")).toHaveValue("Bus Config");
+    expect(screen.getByLabelText("System Group")).toHaveValue("Infra");
     expect(screen.getByText("박서연")).toBeInTheDocument();
+  });
+
+  it("changes the group to one in use", async () => {
+    let patch: Record<string, unknown> = {};
+    server.use(
+      http.patch(`${API}/admin/systems/1`, async ({ request }) => {
+        patch = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json(SYS);
+      }),
+    );
+    const onSaved = vi.fn();
+    renderAt(<BasicTab system={SYS} onSaved={onSaved} onDeleted={vi.fn()} />);
+    const group = screen.getByLabelText("System Group");
+    await userEvent.clear(group);
+    await userEvent.type(group, "too");
+    await userEvent.click(await screen.findByTitle("Tools"));
+    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(patch.systemGroup).toBe("Tools");
+  });
+
+  it("cannot empty a group once set", async () => {
+    renderAt(<BasicTab system={SYS} onSaved={vi.fn()} onDeleted={vi.fn()} />);
+    await userEvent.clear(screen.getByLabelText("System Group"));
+    expect(screen.getByText("System Group은 비울 수 없습니다")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "저장" })).toBeDisabled();
+  });
+
+  it("saves other info of an unclassified System without a group", async () => {
+    let patch: Record<string, unknown> = {};
+    server.use(
+      http.patch(`${API}/admin/systems/1`, async ({ request }) => {
+        patch = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json(SYS);
+      }),
+    );
+    const onSaved = vi.fn();
+    const loose = { ...SYS, systemGroup: null };
+    renderAt(<BasicTab system={loose} onSaved={onSaved} onDeleted={vi.fn()} />);
+    expect(screen.getByLabelText("System Group")).toHaveValue("");
+    await userEvent.type(screen.getByLabelText("이름"), "2");
+    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(patch.systemGroup).toBeNull();
   });
 
   it("saves basic info and owners", async () => {
@@ -61,7 +116,13 @@ describe("BasicTab (S8 기본 정보)", () => {
     await userEvent.click(await screen.findByTitle("김철수 (kim01) · 팀"));
     await userEvent.click(screen.getByRole("button", { name: "저장" }));
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
-    expect(patch).toEqual({ systemName: "Bus", description: "버스 설정", scope: "PR", use: false });
+    expect(patch).toEqual({
+      systemName: "Bus",
+      systemGroup: "Infra",
+      description: "버스 설정",
+      scope: "PR",
+      use: false,
+    });
     expect(owners).toEqual({ userIds: ["adm01", "kim01"] });
   });
 

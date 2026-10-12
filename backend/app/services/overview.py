@@ -4,6 +4,7 @@
 from app import clock
 from app.auth.adapter import CurrentUser
 from app.engine.project_rules import display_name
+from app.engine.system_group import in_group
 from app.models.overview import (
     Alert,
     AlertTarget,
@@ -109,8 +110,10 @@ def _matches(view: ProjectView, aliases: dict[str, str], q: str) -> bool:
     return not q or any(q in n.upper() for n in names)
 
 
-def _project_row(p: _Project, system_id: int | None) -> ProjectRowOut:
-    statuses = [b.status for b in p.view.regs.values()]
+def _project_row(p: _Project, system_id: int | None, shown: set[int]) -> ProjectRowOut:
+    """Counts take only the cells of `shown` Systems (all of them, or the System Group's)."""
+    statuses = [b.status for (sid, _), b in p.view.regs.items() if sid in shown]
+    recs = [left for (sid, _), (_, left) in p.recs.items() if sid in shown]
     mtos = [r.mto for r in p.view.revisions if r.mto]
     return ProjectRowOut(
         project_id=p.view.project.id,
@@ -123,16 +126,18 @@ def _project_row(p: _Project, system_id: int | None) -> ProjectRowOut:
             registered=len(statuses),
             in_progress=statuses.count("IN_PROGRESS"),
             incomplete=statuses.count("INCOMPLETE"),
-            due_soon=sum(1 for _, left in p.recs.values() if left is not None),
-            recommended=len(p.recs),
+            due_soon=sum(1 for left in recs if left is not None),
+            recommended=len(recs),
         ),
         system_column=SystemColumn(cells=p.cells(system_id)) if system_id else None,
     )
 
 
-def _system_rows(world: World, visible: list[_Project]) -> list[SystemRowOut]:
+def _system_rows(world: World, visible: list[_Project], shown: set[int]) -> list[SystemRowOut]:
     out = []
     for s in sorted(world.systems.values(), key=lambda x: x.system_code):
+        if s.id not in shown:
+            continue
         chips = [
             Chip(**dict(c), project_id=p.view.project.id, display_name=p.shown)
             for p in visible
@@ -169,6 +174,7 @@ def overview(
     status: str,
     system_id: int | None,
     q: str,
+    system_group: str | None = None,
 ) -> OverviewOut:
     today = clock.today()
     world = recommendations.load_world(conn)
@@ -204,8 +210,15 @@ def overview(
         and _matches(p.view, aliases.get(p.view.project.id, {}), q)
     ]
     alerts = _alerts([p for p in all_projects if in_team(p) and ongoing(p)])
+    shown = {
+        s.id
+        for s in world.systems.values()
+        if system_group is None or in_group(s.system_group, system_group)
+    }
     if view == "system":
-        return OverviewOut(alerts=alerts, system_rows=_system_rows(world, visible))
+        return OverviewOut(alerts=alerts, system_rows=_system_rows(world, visible, shown))
+    if system_group is not None:
+        visible = [p for p in visible if any(p.cells(sid) for sid in shown)]
     if system_id is not None:
         visible = [p for p in visible if p.cells(system_id)]
-    return OverviewOut(alerts=alerts, rows=[_project_row(p, system_id) for p in visible])
+    return OverviewOut(alerts=alerts, rows=[_project_row(p, system_id, shown) for p in visible])

@@ -199,3 +199,60 @@ def test_system_view_rows_and_chips(api, world):
 def test_system_view_follows_the_team_filter(api, world):
     rows = overview(api, view="system", team="mine", headers=PM2)["systemRows"]
     assert [(r["name"], len(r["chips"])) for r in rows] == [("JIRA name", 1)]
+
+
+@pytest.fixture
+def grouped(world, admin_conn):
+    """JIRA in Tools, BUS in Infra, PERF unclassified."""
+    with admin_conn.cursor() as cur:
+        for key, group in [("jira", "Tools"), ("bus", "Infra"), ("perf", None)]:
+            cur.execute(
+                "UPDATE R_SYS_SYSTEM SET SYSTEM_GROUP = :g WHERE SYSTEM_ID = :s",
+                g=group,
+                s=world[key]["id"],
+            )
+    admin_conn.commit()
+    return world
+
+
+def _counts(out) -> dict:
+    return {r["code"]: r["counts"] for r in out["rows"]}
+
+
+def test_group_filter_narrows_rows_and_counts_to_the_group(api, grouped):
+    zero = dict.fromkeys(["registered", "inProgress", "incomplete", "dueSoon", "recommended"], 0)
+    assert _counts(overview(api, systemGroup="Infra")) == {
+        "PRA": {**zero, "registered": 1, "incomplete": 1}
+    }  # B-Sensor has no Infra System
+    assert _counts(overview(api, systemGroup="Tools")) == {
+        "PRA": {**zero, "registered": 1, "inProgress": 1},
+        "PRB": {**zero, "registered": 1, "inProgress": 1},
+    }
+    assert overview(api, systemGroup="tools")["rows"] == []  # the exact name only
+
+
+def test_unclassified_filter_takes_systems_without_a_group(api, grouped):
+    # PERF is only recommended (alarm due) in A-Chip.
+    zero = dict.fromkeys(["registered", "inProgress", "incomplete"], 0)
+    assert _counts(overview(api, systemGroup="__NONE__")) == {
+        "PRA": {**zero, "dueSoon": 1, "recommended": 1}
+    }
+
+
+def test_group_and_system_filters_both_apply(api, grouped):
+    out = overview(api, systemGroup="Tools", system=grouped["jira"]["id"])
+    assert [r["code"] for r in out["rows"]] == ["PRA", "PRB"]
+    assert out["rows"][0]["systemColumn"]["cells"][0]["status"] == "IN_PROGRESS"
+    # Each filter on its own: A-Chip has a Tools System and BUS; B-Sensor has no BUS.
+    out = overview(api, systemGroup="Tools", system=grouped["bus"]["id"])
+    assert [r["code"] for r in out["rows"]] == ["PRA"]
+    assert out["rows"][0]["counts"]["registered"] == 1  # counts stay those of the group
+
+
+def test_group_filter_leaves_the_alerts_alone(api, grouped):
+    assert overview(api, systemGroup="Tools")["alerts"] == overview(api)["alerts"]
+
+
+def test_system_view_with_a_group_shows_only_its_systems(api, grouped):
+    rows = overview(api, view="system", systemGroup="Tools")["systemRows"]
+    assert [(r["name"], len(r["chips"])) for r in rows] == [("JIRA name", 2)]

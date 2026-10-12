@@ -16,12 +16,15 @@ def get_lookups(
     conn: oracledb.Connection = Depends(get_conn),
     _: CurrentUser = Depends(current_user),
 ):
+    all_systems = systems.list_all(conn)
+    groups = {s.system_group for s in all_systems if s.system_group is not None}
     return LookupsOut(
         systems=[
-            LookupSystem(system_id=s.id, name=s.system_name, scope=s.scope)
-            for s in systems.list_all(conn)
+            LookupSystem(system_id=s.id, name=s.system_name, scope=s.scope, group=s.system_group)
+            for s in all_systems
             if s.latest_version_id is not None
         ],
+        system_groups=sorted(groups, key=lambda g: (g.casefold(), g)),
         product_types=lookups.product_types(conn),
         codes={
             group: [LookupCode(code=c, name=n) for c, n in rows]

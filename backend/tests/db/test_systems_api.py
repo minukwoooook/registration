@@ -39,16 +39,82 @@ def test_create_makes_an_unpublished_system_with_a_draft(api):
 
 def test_duplicate_code_is_409(api):
     create_system(api, "A")
-    r = api.post(BASE, json={"systemCode": "A", "systemName": "x", "scope": "P"}, headers=ADMIN)
+    r = _post(api, systemCode="A", systemGroup="Core")
     assert r.status_code == 409
 
 
 def test_code_must_be_upper_case_letters_digits_and_underscores(api):
     for bad in ["bus_cfg", "1BUS", "_BUS", "BUS CFG", "버스", "A" * 31]:
-        r = api.post(BASE, json={"systemCode": bad, "systemName": "x", "scope": "P"}, headers=ADMIN)
+        r = _post(api, systemCode=bad, systemGroup="Core")
         assert r.status_code == 400, bad
-        assert r.json()["fields"][0]["field"] == "systemCode", bad
+        assert [f["field"] for f in r.json()["fields"]] == ["systemCode"], bad
     assert create_system(api, "BUS_CFG_2")["systemCode"] == "BUS_CFG_2"
+
+
+def _post(api, **body):
+    return api.post(
+        BASE, json={"systemCode": "G", "systemName": "x", "scope": "P", **body}, headers=ADMIN
+    )
+
+
+def _set_group_in_db(admin_conn, system_id: int, group: str | None) -> None:
+    with admin_conn.cursor() as cur:
+        cur.execute(
+            "UPDATE R_SYS_SYSTEM SET SYSTEM_GROUP = :g WHERE SYSTEM_ID = :s", g=group, s=system_id
+        )
+    admin_conn.commit()
+
+
+def test_create_stores_the_group_trimmed_with_its_case(api):
+    r = _post(api, systemGroup="  infra ")
+    assert r.status_code == 201, r.json()
+    assert r.json()["systemGroup"] == "infra"
+    assert api.get(BASE, headers=ADMIN).json()[0]["systemGroup"] == "infra"
+
+
+def test_create_needs_a_usable_group(api):
+    for body in [
+        {},
+        {"systemGroup": None},
+        {"systemGroup": "   "},
+        {"systemGroup": "a" * 101},
+        {"systemGroup": "가" * 34},
+        {"systemGroup": "__NONE__"},
+    ]:
+        r = _post(api, **body)
+        assert r.status_code == 400, body
+        assert r.json()["code"] == "VALIDATION_FAILED"
+        assert [f["field"] for f in r.json()["fields"]] == ["systemGroup"], body
+    assert _post(api, systemGroup="가" * 33).status_code == 201  # 99 bytes
+
+
+def test_patch_changes_the_group_and_keeps_it_when_left_out(api):
+    s = create_system(api, group="Infra")
+    for body in [{"systemName": "새 이름"}, {"systemGroup": None}]:
+        r = api.patch(f"{BASE}/{s['id']}", json=body, headers=ADMIN)
+        assert r.status_code == 200, r.json()
+        assert r.json()["systemGroup"] == "Infra", body
+    r = api.patch(f"{BASE}/{s['id']}", json={"systemGroup": " Platform "}, headers=ADMIN)
+    assert r.json()["systemGroup"] == "Platform"
+
+
+def test_patch_cannot_empty_the_group(api):
+    s = create_system(api, group="Infra")
+    for bad in ["", "  ", "__NONE__", "a" * 101]:
+        r = api.patch(f"{BASE}/{s['id']}", json={"systemGroup": bad}, headers=ADMIN)
+        assert r.status_code == 400, bad
+        assert [f["field"] for f in r.json()["fields"]] == ["systemGroup"], bad
+    assert api.get(f"{BASE}/{s['id']}", headers=ADMIN).json()["systemGroup"] == "Infra"
+
+
+def test_an_unclassified_system_saves_other_info_and_can_get_a_group(api, admin_conn):
+    s = create_system(api)
+    _set_group_in_db(admin_conn, s["id"], None)  # made before groups existed
+    assert api.get(f"{BASE}/{s['id']}", headers=ADMIN).json()["systemGroup"] is None
+    r = api.patch(f"{BASE}/{s['id']}", json={"description": "설명"}, headers=ADMIN)
+    assert (r.json()["description"], r.json()["systemGroup"]) == ("설명", None)
+    r = api.patch(f"{BASE}/{s['id']}", json={"systemGroup": "Infra"}, headers=ADMIN)
+    assert r.json()["systemGroup"] == "Infra"
 
 
 def test_list_is_ordered_by_code(api):

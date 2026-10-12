@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, Form, Input, Modal, Radio, Space, Table, Tag, Typography } from "antd";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
@@ -8,6 +8,9 @@ import type { Scope, SystemDefaultPtypes, SystemInfo } from "../../api/types";
 import { AdminToolbar } from "../../app/AdminLayout";
 import { C } from "../../app/theme";
 import { codeFromName } from "./keyGen";
+import { SystemGroupFilter } from "./SystemGroupFilter";
+import { SystemGroupInput } from "./SystemGroupInput";
+import { inGroup } from "./systemGroup";
 
 const pill = (style: React.CSSProperties) => ({
   display: "inline-flex",
@@ -35,13 +38,20 @@ export function SystemListPage() {
     lookups.data?.productTypes.find((p) => p.code === code)?.name ?? code;
   const [adding, setAdding] = useState(false);
   const [q, setQ] = useState("");
-  const shown = (systems.data ?? []).filter((s) =>
-    s.systemName.toLowerCase().includes(q.trim().toLowerCase()),
+  const [group, setGroup] = useState("");
+  const shown = (systems.data ?? []).filter(
+    (s) =>
+      inGroup(s.systemGroup, group) && s.systemName.toLowerCase().includes(q.trim().toLowerCase()),
   );
 
   return (
     <>
       <AdminToolbar>
+        <SystemGroupFilter
+          groups={lookups.data?.systemGroups ?? []}
+          value={group}
+          onChange={setGroup}
+        />
         <Input
           aria-label="System 이름 검색"
           placeholder="System 이름 검색"
@@ -59,6 +69,11 @@ export function SystemListPage() {
         dataSource={shown}
         pagination={false}
         columns={[
+          {
+            title: "System Group",
+            render: (_, s) =>
+              s.systemGroup ?? <Typography.Text type="secondary">미분류</Typography.Text>,
+          },
           {
             title: "System",
             render: (_, s) => (
@@ -163,6 +178,7 @@ export function SystemListPage() {
       {adding && (
         <AddSystemDialog
           taken={new Set((systems.data ?? []).map((s) => s.systemCode))}
+          groups={lookups.data?.systemGroups ?? []}
           onClose={() => setAdding(false)}
         />
       )}
@@ -170,8 +186,18 @@ export function SystemListPage() {
   );
 }
 
-function AddSystemDialog({ taken, onClose }: { taken: Set<string>; onClose: () => void }) {
+function AddSystemDialog({
+  taken,
+  groups,
+  onClose,
+}: {
+  taken: Set<string>;
+  groups: string[];
+  onClose: () => void;
+}) {
   const navigate = useNavigate();
+  const qc = useQueryClient();
+  const [systemGroup, setGroup] = useState("");
   const [systemCode, setCode] = useState("");
   // Once typed, the code no longer follows the name (spec.md → Key 자동 생성).
   const [codeTyped, setCodeTyped] = useState(false);
@@ -181,9 +207,12 @@ function AddSystemDialog({ taken, onClose }: { taken: Set<string>; onClose: () =
     mutationFn: () =>
       apiFetch<SystemInfo>("/admin/systems", {
         method: "POST",
-        body: { systemCode, systemName, scope },
+        body: { systemGroup: systemGroup.trim(), systemCode, systemName, scope },
       }),
-    onSuccess: (s) => navigate(`/admin/systems/${s.id}?tab=inputs`),
+    onSuccess: (s) => {
+      qc.invalidateQueries({ queryKey: ["lookups"] }); // a new group joins the list
+      navigate(`/admin/systems/${s.id}?tab=inputs`);
+    },
   });
 
   return (
@@ -195,11 +224,19 @@ function AddSystemDialog({ taken, onClose }: { taken: Set<string>; onClose: () =
       onOk={() => create.mutate()}
       okButtonProps={{
         loading: create.isPending,
-        disabled: !systemCode.trim() || !systemName.trim() || !scope,
+        disabled: !systemGroup.trim() || !systemCode.trim() || !systemName.trim() || !scope,
       }}
       onCancel={onClose}
     >
       <Form layout="vertical">
+        <Form.Item label="System Group" htmlFor="sys-group">
+          <SystemGroupInput
+            id="sys-group"
+            groups={groups}
+            value={systemGroup}
+            onChange={setGroup}
+          />
+        </Form.Item>
         <Form.Item label="이름" htmlFor="sys-name">
           <Input
             id="sys-name"

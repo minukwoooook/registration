@@ -184,10 +184,12 @@ class LookupSystem(CamelModel):
     system_id: int
     name: str
     scope: str
+    group: str | None  # None = unclassified
 
 
 class LookupsOut(CamelModel):
     systems: list[LookupSystem] = []  # published (S1 System filter)
+    system_groups: list[str] = []  # every System's group once; unclassified left out
     product_types: list[LookupCode]
     codes: dict[str, list[LookupCode]]
     subcat_types: list[SubcatTypeOut]

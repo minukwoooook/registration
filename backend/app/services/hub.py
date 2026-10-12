@@ -198,6 +198,7 @@ def system_candidates(
                 name=s.system_name,
                 description=s.description,
                 scope=s.scope,
+                group=s.system_group,
                 owner_names=[o.name for o in s.owners],
                 registration_id=b.id if b else None,
                 status=b.status if b else None,

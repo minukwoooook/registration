@@ -8,6 +8,8 @@ import type { Heatmap, HeatmapRow, HeatState, Job, JobStarted } from "../../api/
 import { C } from "../../app/theme";
 import { HeatSquare } from "../../components/HealthBadge";
 import { HEAT_LABEL, shortTime } from "../../components/heatText";
+import { SystemGroupFilter } from "../systems/SystemGroupFilter";
+import { inGroup } from "../systems/systemGroup";
 import { CellDrawer } from "./CellDrawer";
 import { HeatTable } from "./HeatTable";
 
@@ -26,11 +28,13 @@ export function HealthPage() {
   const state = STATES.find((s) => s === params.get("state")) ?? null;
   const projectIds = ids(params.get("projectIds"));
   const systemIds = ids(params.get("systemIds"));
+  const group = params.get("group") ?? "";
 
   const query = new URLSearchParams({ view, team, status });
   if (state) query.set("state", state);
   if (projectIds.length) query.set("projectIds", projectIds.join(","));
   if (systemIds.length) query.set("systemIds", systemIds.join(","));
+  if (group) query.set("systemGroup", group);
   const data = useQuery({
     queryKey: ["heatmap", query.toString()],
     queryFn: () => apiFetch<Heatmap>(`/health/heatmap?${query}`),
@@ -52,6 +56,14 @@ export function HealthPage() {
 
   const ptype = (code: string) =>
     lookups.data?.productTypes.find((p) => p.code === code)?.name ?? code;
+  const allSystems = lookups.data?.systems ?? [];
+  // Picking a group lets go of the chosen Systems outside it (screens.md → S6).
+  const pickGroup = (g: string) => {
+    const kept = systemIds.filter((id) =>
+      allSystems.some((s) => s.systemId === id && inGroup(s.group, g)),
+    );
+    update({ group: g, systemIds: kept.join(",") || null });
+  };
   const heat = data.data;
   // The drawer follows the latest data (after a re-check) for the cell it was opened on.
   const openRow =
@@ -107,6 +119,11 @@ export function HealthPage() {
             label: p.displayName,
           }))}
         />
+        <SystemGroupFilter
+          groups={lookups.data?.systemGroups ?? []}
+          value={group}
+          onChange={pickGroup}
+        />
         <Select
           aria-label="System 필터"
           mode="multiple"
@@ -118,7 +135,9 @@ export function HealthPage() {
           style={{ minWidth: 170 }}
           value={systemIds}
           onChange={(v: number[]) => update({ systemIds: v.join(",") || null })}
-          options={(lookups.data?.systems ?? []).map((s) => ({ value: s.systemId, label: s.name }))}
+          options={allSystems
+            .filter((s) => inGroup(s.group, group))
+            .map((s) => ({ value: s.systemId, label: s.name }))}
         />
         <span style={{ flexGrow: 1 }} />
         {heat?.checkedAt && (

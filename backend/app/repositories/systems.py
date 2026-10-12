@@ -17,7 +17,8 @@ SELECT s.SYSTEM_ID, s.SYSTEM_CODE, s.SYSTEM_NAME, s.DESCRIPTION, s.SCOPE, s.USE_
        CASE WHEN s.HEALTH_QUERY_ID IS NOT NULL AND s.HEALTH_USE_YN = 'Y' THEN 'Y' ELSE 'N' END,
        (SELECT COUNT(*) FROM R_REGISTRATION r
          WHERE r.SYSTEM_ID = s.SYSTEM_ID AND r.STATUS IN ('INCOMPLETE', 'IN_PROGRESS')),
-       (SELECT COUNT(*) FROM R_REGISTRATION r WHERE r.SYSTEM_ID = s.SYSTEM_ID)
+       (SELECT COUNT(*) FROM R_REGISTRATION r WHERE r.SYSTEM_ID = s.SYSTEM_ID),
+       s.SYSTEM_GROUP
   FROM R_SYS_SYSTEM s
 """
 
@@ -50,6 +51,7 @@ def _rows(conn: oracledb.Connection, where: str = "", **binds) -> list[SystemOut
             id=r[0],
             system_code=r[1],
             system_name=r[2],
+            system_group=r[14],
             description=r[3],
             scope=r[4],
             use=is_y(r[5]),
@@ -84,11 +86,12 @@ def insert(conn: oracledb.Connection, s: SystemIn, user_id: str) -> int:
     with conn.cursor() as cur:
         new_id = cur.var(int)
         cur.execute(
-            "INSERT INTO R_SYS_SYSTEM (SYSTEM_CODE, SYSTEM_NAME, DESCRIPTION, SCOPE, CREATED_BY,"
-            " UPDATED_BY) VALUES (:code, :name, :descr, :scope, :u, :u)"
+            "INSERT INTO R_SYS_SYSTEM (SYSTEM_CODE, SYSTEM_NAME, SYSTEM_GROUP, DESCRIPTION, SCOPE,"
+            " CREATED_BY, UPDATED_BY) VALUES (:code, :name, :grp, :descr, :scope, :u, :u)"
             " RETURNING SYSTEM_ID INTO :new_id",
             code=s.system_code,
             name=s.system_name,
+            grp=s.system_group,
             descr=s.description,
             scope=s.scope,
             u=user_id,
@@ -100,9 +103,11 @@ def insert(conn: oracledb.Connection, s: SystemIn, user_id: str) -> int:
 def update(conn: oracledb.Connection, s: SystemOut, user_id: str) -> None:
     with conn.cursor() as cur:
         cur.execute(
-            "UPDATE R_SYS_SYSTEM SET SYSTEM_NAME = :name, DESCRIPTION = :descr, SCOPE = :scope,"
-            " USE_YN = :use, UPDATED_BY = :u, UPDATED_AT = SYSTIMESTAMP WHERE SYSTEM_ID = :id",
+            "UPDATE R_SYS_SYSTEM SET SYSTEM_NAME = :name, SYSTEM_GROUP = :grp,"
+            " DESCRIPTION = :descr, SCOPE = :scope, USE_YN = :use, UPDATED_BY = :u,"
+            " UPDATED_AT = SYSTIMESTAMP WHERE SYSTEM_ID = :id",
             name=s.system_name,
+            grp=s.system_group,
             descr=s.description,
             scope=s.scope,
             use=yn(s.use),

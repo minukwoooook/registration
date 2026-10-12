@@ -3,6 +3,7 @@ import type { Lookups, ProjectCard } from "../api/types";
 
 export const LOOKUPS: Lookups = {
   systems: [],
+  systemGroups: [],
   productTypes: [
     { code: "SOC", name: "SoC" },
     { code: "SENSOR", name: "Sensor" },

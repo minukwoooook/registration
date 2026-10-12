@@ -48,7 +48,7 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 |---|---|
 | `GET /me` | 사용자 ID, 이름, 팀, ADMIN 여부(`isAdmin`) |
 | `GET /users?q=` | 사용자 검색(ID·이름, 최대 20명). System 담당자 선택 등에 쓴다. |
-| `GET /lookups` | Product Type, 코드, Sub Category 타입, 팀(`V_HR_USER`의 팀 목록), 발행된 System(`systems: [ { systemId, name, scope, group } ]`, S1·S6 System 필터), System Group 목록(`systemGroups: ["Infra", …]`, 모든 System의 그룹을 중복 없이 이름순으로. 미분류는 넣지 않는다) 등 기준 데이터 |
+| `GET /lookups` | Product Type, 코드, Sub Category 타입, 팀(`V_HR_USER`의 팀 목록), 발행된 System(`systems: [ { systemId, name, scope, group } ]`, S1·S6 System 필터), System Group 목록(`systemGroups: ["Infra", …]`, 모든 System의 그룹을 중복 없이 대소문자를 무시한 이름순으로, 대소문자만 다르면 대문자를 먼저. 미분류는 넣지 않는다) 등 기준 데이터 |
 
 ### 화면 단위 조회
 | 메서드 · 경로 | 화면 |

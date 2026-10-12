@@ -31,12 +31,9 @@ def create_subcat(api, code: str, *, need_revision: bool) -> None:
     assert r.status_code == 201, r.json()
 
 
-def create_system(api, code: str = "SYS1", scope: str = "PR") -> dict:
-    r = api.post(
-        "/api/v1/admin/systems",
-        json={"systemCode": code, "systemName": f"{code} name", "scope": scope},
-        headers=ADMIN,
-    )
+def create_system(api, code: str = "SYS1", scope: str = "PR", *, group: str = "Core") -> dict:
+    body = {"systemCode": code, "systemName": f"{code} name", "scope": scope, "systemGroup": group}
+    r = api.post("/api/v1/admin/systems", json=body, headers=ADMIN)
     assert r.status_code == 201, r.json()
     return r.json()
 
@@ -111,9 +108,9 @@ def set_teams(api, project_id: int, *team_codes: str) -> None:
     assert r.status_code == 200, r.json()
 
 
-def publish_system(api, code: str, scope: str, *sections) -> dict:
+def publish_system(api, code: str, scope: str, *sections, group: str = "Core") -> dict:
     """Create a System, save the Draft with `sections`, publish it. Returns the System."""
-    s = create_system(api, code, scope)
+    s = create_system(api, code, scope, group=group)
     r = put_draft(api, s["id"], *sections)
     assert r.status_code == 200, r.json()
     r = api.post(f"/api/v1/admin/systems/{s['id']}/draft/publish", json={}, headers=ADMIN)

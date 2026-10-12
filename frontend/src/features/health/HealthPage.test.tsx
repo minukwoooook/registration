@@ -62,7 +62,15 @@ function show(path = "/health", jobs: Job[] = []) {
   const calls: string[] = [];
   server.use(
     http.get(`${API}/lookups`, () =>
-      HttpResponse.json({ ...LOOKUPS, systems: [{ systemId: 3, name: "DVFS", scope: "PR" }] }),
+      HttpResponse.json({
+        ...LOOKUPS,
+        systems: [
+          { systemId: 3, name: "DVFS", scope: "PR", group: "Power" },
+          { systemId: 4, name: "JIRA", scope: "P", group: "Tools" },
+          { systemId: 5, name: "OLD", scope: "P", group: null },
+        ],
+        systemGroups: ["Power", "Tools"],
+      }),
     ),
     http.get(`${API}/health/heatmap`, ({ request }) => {
       seen.push(new URL(request.url).searchParams);
@@ -149,6 +157,21 @@ describe("HealthPage (S6 시스템 현황)", () => {
     await screen.findByLabelText("DVFS: 오류");
     expect(last().get("projectIds")).toBe("10,11");
     expect(last().get("systemIds")).toBe("3");
+  });
+
+  it("filters by System Group and lets go of Systems outside it", async () => {
+    const { router } = show("/health?systemIds=3,4");
+    await screen.findByLabelText("DVFS: 오류");
+    await userEvent.click(screen.getByLabelText("System Group 필터"));
+    await userEvent.click(await screen.findByTitle("Tools"));
+    await waitFor(() => expect(last().get("systemGroup")).toBe("Tools"));
+    expect(last().get("systemIds")).toBe("4"); // DVFS is in Power
+    expect(router.state.location.search).toContain("group=Tools");
+
+    await userEvent.click(screen.getByLabelText("System 필터"));
+    await waitFor(() => expect(screen.getAllByTitle("JIRA").length).toBeGreaterThan(0));
+    expect(screen.queryByTitle("DVFS")).not.toBeInTheDocument();
+    expect(screen.queryByTitle("OLD")).not.toBeInTheDocument();
   });
 
   it("[지금 체크] shows the progress, then reloads the heatmap", async () => {

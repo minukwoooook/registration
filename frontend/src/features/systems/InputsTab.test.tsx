@@ -11,6 +11,7 @@ import { InputsTab } from "./InputsTab";
 
 const LOOKUPS: Lookups = {
   systems: [],
+  systemGroups: [],
   productTypes: [],
   codes: {
     INPUT_TYPE: [
@@ -102,6 +103,7 @@ const system = (over: Partial<SystemInfo> = {}): SystemInfo => ({
   id: 1,
   systemCode: "SYS1",
   systemName: "System 1",
+  systemGroup: "Core",
   description: null,
   scope: "PR",
   use: true,

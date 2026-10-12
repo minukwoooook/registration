@@ -30,11 +30,12 @@ def get_heatmap(
     state: Literal["ERROR", "WARNING", "INCOMPLETE", "OK", "DONE", "DEACTIVATED"] | None = None,
     project_ids: str = Query("", alias="projectIds"),
     system_ids: str = Query("", alias="systemIds"),
+    system_group: str | None = Query(None, alias="systemGroup"),  # __NONE__ = unclassified
     conn: oracledb.Connection = Depends(get_conn),
     user: CurrentUser = Depends(current_user),
 ):
     return heatmap.heatmap(
-        conn, user, view, team, status, state, _ids(project_ids), _ids(system_ids)
+        conn, user, view, team, status, state, _ids(project_ids), _ids(system_ids), system_group
     )
 
 

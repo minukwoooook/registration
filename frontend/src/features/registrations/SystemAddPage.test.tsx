@@ -28,6 +28,7 @@ const CANDIDATES: SystemCandidate[] = [
     name: "Bus Config",
     description: "Bus 설정",
     scope: "PR",
+    group: "Infra",
     ownerNames: ["김하늘"],
     registrationId: null,
     status: null,
@@ -41,6 +42,7 @@ const CANDIDATES: SystemCandidate[] = [
     name: "Jira",
     description: null,
     scope: "P",
+    group: null,
     ownerNames: [],
     registrationId: 20,
     status: "IN_PROGRESS",
@@ -57,6 +59,7 @@ const PERF: SystemCandidate = {
   name: "Perf",
   description: "성능 측정 자동화",
   scope: "PR",
+  group: "Perf",
   ownerNames: ["이준서"],
   registrationId: null,
   status: null,
@@ -153,7 +156,7 @@ describe("SystemAddPage (S4)", () => {
     const panel = screen.getByRole("region", { name: "등록 계획" });
     expect(within(panel).getByText("Perf")).toBeInTheDocument();
 
-    await userEvent.click(screen.getByTitle(/^전체/));
+    await userEvent.click(screen.getByTitle(/^전체 \d/));
     expect(screen.queryByRole("region", { name: "추천 System" })).not.toBeInTheDocument();
   });
 
@@ -189,6 +192,27 @@ describe("SystemAddPage (S4)", () => {
     await userEvent.click(screen.getByTitle("내가 담당 1"));
     expect(screen.getByText("Bus Config")).toBeInTheDocument();
     expect(screen.queryByText("Jira")).not.toBeInTheDocument();
+  });
+
+  it("shows the System Group in the table and filters only the table by it", async () => {
+    show("/projects/1/systems/new?revision=5", [...CANDIDATES, PERF]);
+    const cards = await screen.findByRole("region", { name: "추천 System" });
+    const jira = screen.getByText("Jira").closest("tr")!;
+    expect(within(jira).getByText("미분류")).toBeInTheDocument();
+    const bus = screen.getByText("Bus Config").closest("tr")!;
+    expect(within(bus).getByText("Infra")).toBeInTheDocument();
+
+    const pick = async (label: string) => {
+      await userEvent.click(screen.getByLabelText("System Group 필터"));
+      await userEvent.click(await screen.findByTitle(label));
+    };
+    await pick("Infra");
+    expect(screen.queryByText("Jira")).not.toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: "Perf 선택" })).not.toBeInTheDocument();
+    expect(within(cards).getByRole("button", { name: /Perf/ })).toBeInTheDocument();
+    await pick("미분류");
+    expect(screen.getByText("Jira")).toBeInTheDocument();
+    expect(screen.queryByText("Bus Config")).not.toBeInTheDocument();
   });
 
   it("goes to the input step with System and Revision picked, then creates and opens it", async () => {

@@ -12,6 +12,7 @@ const DVFS = {
   id: 1,
   systemCode: "DVFS",
   systemName: "DVFS",
+  systemGroup: "Core",
   description: null,
   scope: "PR",
   use: true,

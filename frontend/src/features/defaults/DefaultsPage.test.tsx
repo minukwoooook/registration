@@ -15,6 +15,7 @@ const sys = (id: number, name: string, scope: "P" | "PR") =>
     id,
     systemCode: name.toUpperCase(),
     systemName: name,
+    systemGroup: "Core",
     description: null,
     scope,
     use: true,

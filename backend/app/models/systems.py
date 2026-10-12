@@ -2,9 +2,11 @@
 
 from datetime import datetime
 from enum import StrEnum
+from typing import Annotated
 
-from pydantic import Field
+from pydantic import AfterValidator, Field
 
+from app.engine.system_group import clean_group
 from app.models.base import CamelModel
 
 
@@ -141,16 +143,21 @@ class Owner(CamelModel):
     name: str
 
 
+SystemGroupName = Annotated[str, AfterValidator(clean_group)]
+
+
 class SystemIn(CamelModel):
     # Owners pick the System by it in their view SQL (spec.md → System 정의).
     system_code: str = Field(max_length=30, pattern=r"^[A-Z][A-Z0-9_]*$")
     system_name: str = Field(min_length=1, max_length=200)
+    system_group: SystemGroupName
     description: str | None = Field(default=None, max_length=4000)
     scope: Scope
 
 
 class SystemPatch(CamelModel):
     system_name: str | None = Field(default=None, min_length=1, max_length=200)
+    system_group: SystemGroupName | None = None  # None: kept; a group cannot be emptied
     description: str | None = Field(default=None, max_length=4000)
     scope: Scope | None = None
     use: bool | None = None
@@ -165,6 +172,7 @@ class SystemOut(CamelModel):
     id: int
     system_code: str
     system_name: str
+    system_group: str | None  # None = unclassified (made before groups)
     description: str | None
     scope: Scope
     use: bool

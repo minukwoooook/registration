@@ -76,7 +76,7 @@ Block과 Label 목록은 `SUBCAT_TYPE.LIST_QUERY_ID`의 ADMIN Query로 조회한
 
 | 테이블 | 컬럼 | 비고 |
 |---|---|---|
-| `SYS_SYSTEM` | SYSTEM_ID, SYSTEM_CODE(UK), SYSTEM_NAME, SYSTEM_GROUP, DESCRIPTION, SCOPE(P/PR), HEALTH_QUERY_ID, HEALTH_USE_YN, USE_YN | SYSTEM_GROUP은 VARCHAR2(100), NULL이면 미분류다(그룹 도입 전 System, 도입 직후 ADMIN이 DB에서 직접 채운다). 한 번 정하면 NULL로 되돌리지 않는다. 대소문자는 입력 그대로 저장하며, 대소문자만 다르면 다른 그룹이다. `R_CK_SYS_SYSTEM_GROUP`: `CHECK (SYSTEM_GROUP = TRIM(SYSTEM_GROUP))`로 DB에 직접 넣을 때도 앞뒤 공백을 막는다(코드값이 아닌 형식 제약). 길이는 바이트 기준이므로 앱은 UTF-8 100바이트로 검사한다. 그룹 목록은 이 컬럼의 DISTINCT 값이며 별도 테이블은 두지 않는다. Registration이 있거나 다른 System이 선행·연결 원본으로 참조하면 물리 삭제를 막는다. Registration이 있으면 SCOPE 변경을 막는다. `USE_YN='N'`(사용 중지)은 신규 등록만 막고 추천·알람에서 제외한다. |
+| `SYS_SYSTEM` | SYSTEM_ID, SYSTEM_CODE(UK), SYSTEM_NAME, SYSTEM_GROUP, DESCRIPTION, SCOPE(P/PR), HEALTH_QUERY_ID, HEALTH_USE_YN, USE_YN | SYSTEM_GROUP은 VARCHAR2(100), NULL이면 미분류다(그룹 도입 전 System, 도입 직후 ADMIN이 DB에서 직접 채운다). 한 번 정하면 NULL로 되돌리지 않는다. 대소문자는 입력 그대로 저장하며, 대소문자만 다르면 다른 그룹이다. `R_CK_SYS_SYSTEM_GROUP`: `CHECK (SYSTEM_GROUP IS NULL OR (TRIM(SYSTEM_GROUP) IS NOT NULL AND SYSTEM_GROUP = TRIM(SYSTEM_GROUP)))`로 DB에 직접 넣을 때도 앞뒤 공백과 공백만 있는 이름을 막는다(코드값이 아닌 형식 제약. Oracle에서 `TRIM(' ')`은 NULL이라 `SYSTEM_GROUP = TRIM(SYSTEM_GROUP)`만으로는 `' '`이 통과한다). 길이는 바이트 기준이므로 앱은 UTF-8 100바이트로 검사한다. 그룹 목록은 이 컬럼의 DISTINCT 값이며 별도 테이블은 두지 않는다. Registration이 있거나 다른 System이 선행·연결 원본으로 참조하면 물리 삭제를 막는다. Registration이 있으면 SCOPE 변경을 막는다. `USE_YN='N'`(사용 중지)은 신규 등록만 막고 추천·알람에서 제외한다. |
 | `SYS_OWNER` | SYSTEM_ID, USER_ID | |
 | `SYS_DEP` | SYSTEM_ID(후행), PRE_SYSTEM_ID(선행) | 순환 관계와 PR→P 관계는 앱에서 막는다. |
 | `PTYPE_DEFAULT_SYS` | PRODUCT_TYPE_CODE, SYSTEM_ID | |

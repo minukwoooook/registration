@@ -236,8 +236,8 @@ def test_a_checked_checkbox_stays_checked_without_rerunning_its_action(api):
 
 def test_apply_syncs_links_of_the_moved_registration_and_its_successors(api):
     z = publish_system(api, "Z", "P", section("common", text_input("out"), text_input("out2")))
-    a = api.post(SYS, json={"systemCode": "A", "systemName": "A", "scope": "P"}, headers=ADMIN)
-    a = a.json()
+    body = {"systemCode": "A", "systemName": "A", "scope": "P", "systemGroup": "Core"}
+    a = api.post(SYS, json=body, headers=ADMIN).json()
     api.put(f"{SYS}/{a['id']}/predecessors", json={"systemIds": [z["id"]]}, headers=ADMIN)
     assert (
         put_draft(

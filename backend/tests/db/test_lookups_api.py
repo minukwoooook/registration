@@ -70,10 +70,30 @@ def test_default_source_is_labelled_as_a_source(api):
 def test_systems_are_the_published_ones(api):
     from tests.db.helpers import create_system, publish_system, section, text_input
 
-    s = publish_system(api, "JIRA", "P", section("common", text_input("x")))
+    s = publish_system(api, "JIRA", "P", section("common", text_input("x")), group="Tools")
     create_system(api, "DRAFTONLY", "PR")
     systems = api.get("/api/v1/lookups", headers=PM).json()["systems"]
-    assert systems == [{"systemId": s["id"], "name": "JIRA name", "scope": "P"}]
+    assert systems == [{"systemId": s["id"], "name": "JIRA name", "scope": "P", "group": "Tools"}]
+
+
+def test_system_groups_are_every_used_name_once(api, admin_conn):
+    from tests.db.helpers import create_system, publish_system, section
+
+    publish_system(api, "A", "P", section("common"), group="infra")
+    publish_system(api, "B", "P", section("common"), group="Infra")
+    publish_system(api, "C", "P", section("common"), group="Infra")
+    create_system(api, "D", group="Zeta")  # Draft only: its group still counts
+    loose = publish_system(api, "E", "P", section("common"))
+    with admin_conn.cursor() as cur:
+        cur.execute(
+            "UPDATE R_SYS_SYSTEM SET SYSTEM_GROUP = NULL WHERE SYSTEM_ID = :s", s=loose["id"]
+        )
+    admin_conn.commit()
+
+    body = api.get("/api/v1/lookups", headers=PM).json()
+    # Case-insensitive name order; names that differ only in case are separate groups.
+    assert body["systemGroups"] == ["Infra", "infra", "Zeta"]
+    assert {s["name"]: s["group"] for s in body["systems"]}["E name"] is None
 
 
 def test_teams_come_from_hr_once_each(api):

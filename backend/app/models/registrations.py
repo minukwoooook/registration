@@ -328,6 +328,7 @@ class SystemCandidate(CamelModel):
     name: str
     description: str | None
     scope: str
+    group: str | None  # System Group; None = unclassified
     owner_names: list[str]
     registration_id: int | None
     status: str | None

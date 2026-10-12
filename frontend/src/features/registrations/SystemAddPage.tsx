@@ -32,6 +32,8 @@ import { reasonText } from "../../components/recommendText";
 import { StatusBadge } from "../../components/StatusBadge";
 import { StepIndicator } from "../../components/StepIndicator";
 import { RevisionAddDialog } from "../projects/RevisionAddDialog";
+import { SystemGroupFilter } from "../systems/SystemGroupFilter";
+import { groupMatches, inGroup } from "../systems/systemGroup";
 import { InputForm } from "./InputForm";
 import { apiRuntime } from "./runtime";
 
@@ -306,6 +308,13 @@ function Picker({
       (!mine || c.mine),
   );
   const cards = recommended.filter((c) => shown.includes(c));
+  // The System Group filter narrows only the full table (screens.md → S4).
+  const [group, setGroup] = useState("");
+  const groups = groupMatches(
+    [...new Set(candidates.flatMap((c) => (c.group ? [c.group] : [])))],
+    "",
+  );
+  const rows = shown.filter((c) => inGroup(c.group, group));
   const pick = candidates.find((c) => c.systemId === picked);
   const needsRev = pick?.scope === "PR" && planRev == null;
   const planFor = pick
@@ -404,15 +413,17 @@ function Picker({
               전체 System
             </Typography.Title>
             <Typography.Text type="secondary">
-              {shown.length} · 이름순 · 이미 등록된 System은 흐리게
+              {rows.length} · 이름순 · 이미 등록된 System은 흐리게
             </Typography.Text>
+            <span style={{ flexGrow: 1 }} />
+            <SystemGroupFilter groups={groups} value={group} onChange={setGroup} />
           </div>
           <Table
             rowKey="systemId"
             size="small"
             bordered={false}
             pagination={false}
-            dataSource={[...shown].sort((a, b) => a.name.localeCompare(b.name))}
+            dataSource={[...rows].sort((a, b) => a.name.localeCompare(b.name))}
             onRow={(c) => ({ style: c.registrationId ? { opacity: 0.5 } : undefined })}
             columns={[
               {
@@ -428,6 +439,12 @@ function Picker({
                   ),
               },
               { title: "System", key: "name", render: (_, c) => <b>{c.name}</b> },
+              {
+                title: "System Group",
+                key: "group",
+                render: (_, c) =>
+                  c.group ?? <Typography.Text type="secondary">미분류</Typography.Text>,
+              },
               {
                 title: "설명",
                 key: "description",
