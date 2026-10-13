@@ -3035,6 +3035,8 @@ export interface components {
             kind: string;
             /** Milestone */
             milestone?: string | null;
+            /** Milestonedate */
+            milestoneDate?: string | null;
             /** Daysleft */
             daysLeft?: number | null;
             /**

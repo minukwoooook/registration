@@ -100,6 +100,7 @@ def test_hub_matrix_row_has_recommended_cells_and_predecessors(api, world):
         {
             "kind": "SUCCESSOR_OF_REGISTERED",
             "milestone": None,
+            "milestoneDate": None,
             "daysLeft": None,
             "predecessors": ["JIRA name"],
         }
@@ -117,6 +118,7 @@ def test_hub_recommended_only_holds_pr_systems_registered_nowhere(api, world):
     assert perf["recommend"][0] == {
         "kind": "ALARM_DUE",
         "milestone": "ML2",
+        "milestoneDate": "2026-05-11",
         "daysLeft": 10,
         "predecessors": [],
     }
@@ -178,6 +180,8 @@ def test_candidates_without_revision_merge_pr_reasons(api, world):
     got = candidates(api, world["p"]["id"])
     assert kinds(got["POWER name"]) == ["SUCCESSOR_OF_REGISTERED"]
     assert got["PERF name"]["daysLeft"] == 10
+    # the merged alarm keeps the date of the Revision it came from (EVT1 ML2)
+    assert got["PERF name"]["recommend"][0]["milestoneDate"] == "2026-05-11"
 
 
 def test_candidates_show_predecessor_registrations(api, world):

@@ -169,7 +169,12 @@ RULE7 = RuleFacts(rule_id=70, system_id=7, milestone="ML2", days=(30, 14, 7))
 def test_alarm_due_recommends_the_unregistered_pr_cell():
     p = project(milestones={5: {"ML2": d(10)}, 4: {"ML2": d(100)}})
     got = run(p, systems(PR7), rules=[RULE7])
-    assert got == {(7, 5): ([Reason("ALARM_DUE", milestone="ML2", days_left=10)], 10)}
+    assert got == {
+        (7, 5): (
+            [Reason("ALARM_DUE", milestone="ML2", days_left=10, milestone_date=d(10))],
+            10,
+        )
+    }
 
 
 def test_alarm_past_milestone_stays_recommended_with_negative_days():
@@ -190,7 +195,9 @@ def test_alarm_without_erp_milestone_is_no_reason():
 def test_p_system_alarm_uses_the_earliest_revision_milestone():
     rule = RuleFacts(rule_id=1, system_id=9, milestone="ML2", days=(14,))
     p = project(milestones={4: {"ML2": d(40)}, 5: {"ML2": d(12)}})
-    assert run(p, systems(P9), rules=[rule])[(9, None)][1] == 12
+    reasons, left = run(p, systems(P9), rules=[rule])[(9, None)]
+    assert left == 12
+    assert reasons[0].milestone_date == d(12)
 
 
 def test_p_system_alarm_needs_a_revision():
@@ -217,7 +224,7 @@ def test_merge_keeps_one_reason_per_kind():
     b = (
         [
             Reason("DEFAULT_SYSTEM"),
-            Reason("ALARM_DUE", milestone="ML1", days_left=4),
+            Reason("ALARM_DUE", milestone="ML1", days_left=4, milestone_date=d(4)),
             Reason("SUCCESSOR_OF_REGISTERED", predecessors=("B",)),
         ],
         4,
@@ -226,7 +233,7 @@ def test_merge_keeps_one_reason_per_kind():
     assert merge([a, b, c]) == (
         [
             Reason("DEFAULT_SYSTEM"),
-            Reason("ALARM_DUE", milestone="ML1", days_left=4),
+            Reason("ALARM_DUE", milestone="ML1", days_left=4, milestone_date=d(4)),
             Reason("SUCCESSOR_OF_REGISTERED", predecessors=("A", "B")),
         ],
         4,

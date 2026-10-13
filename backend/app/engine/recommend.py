@@ -48,6 +48,7 @@ class Reason:
     milestone: str | None = None
     days_left: int | None = None
     predecessors: tuple[str, ...] = ()
+    milestone_date: date | None = None  # ALARM_DUE: the Milestone the alarm counts to
 
 
 def days_left(ms_date: date, today: date) -> int:
@@ -137,7 +138,10 @@ def recommend(
         for cell in _cells(p, s):
             due = alarm_for(p, s, cell[1], rules, today)
             if due:
-                add(cell, Reason("ALARM_DUE", milestone=due[0], days_left=due[1]), due[1])
+                code, left = due
+                ms_date = today + timedelta(days=left)
+                reason = Reason("ALARM_DUE", milestone=code, days_left=left, milestone_date=ms_date)
+                add(cell, reason, left)
     for s in candidates:
         for cell in _cells(p, s):
             names = sorted(
