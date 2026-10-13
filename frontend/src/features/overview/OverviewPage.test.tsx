@@ -205,6 +205,17 @@ describe("OverviewPage (S1 등록 현황)", () => {
     await waitFor(() => expect(root.scrollTop).toBe(120));
   });
 
+  it("keeps a filter changed after load when the list then scrolls", async () => {
+    const router = show();
+    await screen.findByText("A칩");
+    await userEvent.click(screen.getByRole("tab", { name: "System 기준" }));
+    await waitFor(() => expect(router.state.location.search).toContain("view=system"));
+    const root = document.querySelector("[data-scroll-root]")!;
+    root.dispatchEvent(new Event("scroll"));
+    await waitFor(() => expect(router.state.location.search).toContain("scroll=0"));
+    expect(router.state.location.search).toContain("view=system");
+  });
+
   it("links [+ Project] to the new Project screen", async () => {
     show();
     await screen.findByText("A칩");

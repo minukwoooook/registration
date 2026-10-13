@@ -68,6 +68,13 @@ export function OverviewPage() {
 
   useEffect(() => rememberOverview(location.pathname + location.search), [location]);
 
+  // The scroll listener outlives renders; react-router's updater sees the params of the render
+  // its setter came from, so the listener must call the latest one or it drops newer filters.
+  const latestUpdate = useRef(update);
+  useEffect(() => {
+    latestUpdate.current = update;
+  });
+
   // Scroll: restore once the rows are there, then keep the position in the URL.
   const loaded = data.isSuccess;
   useEffect(() => {
@@ -80,7 +87,10 @@ export function OverviewPage() {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const onScroll = () => {
       clearTimeout(timer);
-      timer = setTimeout(() => update({ scroll: String(Math.round(root.scrollTop)) }), 200);
+      timer = setTimeout(
+        () => latestUpdate.current({ scroll: String(Math.round(root.scrollTop)) }),
+        200,
+      );
     };
     root.addEventListener("scroll", onScroll);
     return () => {
