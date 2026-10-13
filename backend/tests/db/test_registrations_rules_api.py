@@ -176,6 +176,8 @@ def test_hub_shows_common_system_chips_and_the_revision_matrix(api, systems):
         {
             "systemId": systems["p"]["id"],
             "name": "PS name",
+            "group": "Core",
+            "description": None,
             "registrationId": pp["id"],
             "status": "IN_PROGRESS",
             "missingCount": 0,
@@ -187,6 +189,8 @@ def test_hub_shows_common_system_chips_and_the_revision_matrix(api, systems):
         {
             "systemId": systems["pr"]["id"],
             "name": "PRS name",
+            "group": "Core",
+            "description": None,
             "predecessors": [],
             "defaultSystem": False,
             "cells": {

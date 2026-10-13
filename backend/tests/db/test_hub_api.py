@@ -1,6 +1,16 @@
 """GET /projects/{id}/hub (screen-level read, ADR-0018). Systems arrive in P4/P7."""
 
-from tests.db.helpers import PM, add_erp_project, create_project
+from tests.db.helpers import (
+    ADMIN,
+    PM,
+    add_erp_project,
+    add_revision,
+    create_project,
+    publish_system,
+    register,
+    section,
+    text_input,
+)
 
 
 def test_hub_shows_the_project_and_its_revisions_with_erp_milestones(api, admin_conn):
@@ -50,6 +60,54 @@ def test_hub_shows_the_project_and_its_revisions_with_erp_milestones(api, admin_
         ("PROTO", None, []),
     ]
     assert (hub["commonSystems"], hub["revisionMatrix"], hub["recommendedOnly"]) == ([], [], [])
+
+
+def test_hub_systems_carry_group_and_description(api, admin_conn):
+    """JIRA (P, Infra) → LIB (P, no group/description), DVFS (PR, Power) → POWER (PR)."""
+    common = section("common", text_input("x"))
+    s = {
+        c: publish_system(api, c, sc, common, group=g)
+        for c, sc, g in [
+            ("JIRA", "P", "Infra"),
+            ("LIB", "P", "Infra"),
+            ("DVFS", "PR", "Power"),
+            ("POWER", "PR", "Power"),
+        ]
+    }
+    with admin_conn.cursor() as cur:
+        for code, desc in [("JIRA", "Jira 연동"), ("DVFS", "DVFS 테이블")]:
+            cur.execute(
+                "UPDATE R_SYS_SYSTEM SET DESCRIPTION = :d WHERE SYSTEM_ID = :s",
+                d=desc,
+                s=s[code]["id"],
+            )
+        cur.execute(
+            "UPDATE R_SYS_SYSTEM SET SYSTEM_GROUP = NULL WHERE SYSTEM_ID = :s", s=s["LIB"]["id"]
+        )
+    admin_conn.commit()
+    for succ, pred in [("LIB", "JIRA"), ("DVFS", "JIRA"), ("POWER", "DVFS")]:
+        r = api.put(
+            f"/api/v1/admin/systems/{s[succ]['id']}/predecessors",
+            json={"systemIds": [s[pred]["id"]]},
+            headers=ADMIN,
+        )
+        assert r.status_code == 200, r.json()
+    p = create_project(api)
+    evt0 = add_revision(api, p["id"], "EVT0")
+    register(api, s["JIRA"]["id"], p["id"])
+    register(api, s["DVFS"]["id"], p["id"], evt0["id"])
+
+    hub = api.get(f"/api/v1/projects/{p['id']}/hub", headers=PM).json()
+
+    def shown(rows):
+        return {r["name"]: (r["group"], r["description"]) for r in rows}
+
+    assert shown(hub["commonSystems"]) == {
+        "JIRA name": ("Infra", "Jira 연동"),
+        "LIB name": (None, None),
+    }
+    assert shown(hub["revisionMatrix"]) == {"DVFS name": ("Power", "DVFS 테이블")}
+    assert shown(hub["recommendedOnly"]) == {"POWER name": ("Power", None)}
 
 
 def test_local_project_has_nothing_to_compare(api):

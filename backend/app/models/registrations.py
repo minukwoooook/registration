@@ -351,11 +351,15 @@ class HubCell(CamelModel):
 class HubCommonSystem(HubCell):
     system_id: int
     name: str
+    group: str | None = None  # None = 미분류
+    description: str | None = None
 
 
 class HubMatrixRow(CamelModel):
     system_id: int
     name: str
+    group: str | None = None  # None = 미분류
+    description: str | None = None
     predecessors: list[str] = []
     default_system: bool = False
     cells: dict[str, HubCell]  # revision id -> cell

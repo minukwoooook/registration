@@ -2322,6 +2322,10 @@ export interface components {
             systemId: number;
             /** Name */
             name: string;
+            /** Group */
+            group?: string | null;
+            /** Description */
+            description?: string | null;
         };
         /** HubMatrixRow */
         HubMatrixRow: {
@@ -2329,6 +2333,10 @@ export interface components {
             systemId: number;
             /** Name */
             name: string;
+            /** Group */
+            group?: string | null;
+            /** Description */
+            description?: string | null;
             /**
              * Predecessors
              * @default []

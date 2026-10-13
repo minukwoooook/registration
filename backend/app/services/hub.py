@@ -134,7 +134,15 @@ def _cells(conn: oracledb.Connection, project_id: int, today):
         if s.scope == "P":
             c = cell(s.id, None)
             if c is not None:
-                common.append(HubCommonSystem(system_id=s.id, name=s.system_name, **dict(c)))
+                common.append(
+                    HubCommonSystem(
+                        system_id=s.id,
+                        name=s.system_name,
+                        group=s.system_group,
+                        description=s.description,
+                        **dict(c),
+                    )
+                )
             continue
         cells = {str(r.id): c for r in view.revisions if (c := cell(s.id, r.id)) is not None}
         if not cells:
@@ -145,6 +153,8 @@ def _cells(conn: oracledb.Connection, project_id: int, today):
         row = HubMatrixRow(
             system_id=s.id,
             name=s.system_name,
+            group=s.system_group,
+            description=s.description,
             predecessors=[x.system_name for x in pred_systems],
             default_system=s.id in defaults,
             cells=cells,
