@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Fragment } from "react";
 import {
   Button,
+  Dropdown,
   Empty,
   Form,
   Input,
@@ -10,6 +11,7 @@ import {
   Select,
   Space,
   Switch,
+  Tooltip,
   Typography,
 } from "antd";
 import { Link } from "react-router";
@@ -35,6 +37,8 @@ type CodeList = Record<string, { code: string; name: string }[]>;
 
 /** Help under an attribute field, by attribute key (screens.md → S8 속성 패널). */
 const ATTR_HELP: Record<string, string> = {
+  regex:
+    "PM이 이 칸에 입력한 값을 저장할 때 형식을 검사합니다. 맞지 않으면 저장되지 않습니다. 정규식으로 적고, 값 전체를 검사하려면 ^로 시작해 $로 끝내세요. 예: ^[A-Z]{3}-\\d+$ → ABC-12 통과, abc-12 막힘. 비우면 검사하지 않습니다.",
   default_source:
     "Registration이 만들어질 때 이 칸에 미리 채울 값입니다. 고정 값은 직접 적은 값, 쿼리는 ADMIN Query 결과의 VALUE 컬럼입니다. PM이 바꿀 수 있고, 기본값으로 채워진 칸도 입력 완료로 인정됩니다.",
 };
@@ -57,6 +61,8 @@ type Props = {
   linkSources?: LinkSource[];
   /** Successor Inputs that link to the selected Input ("Perf.dvfs_spec (LINK)"). */
   referencedBy?: string[];
+  /** Inputs a plugin param may put in as {{in.<key>}} (definitionModel.templateCandidates). */
+  templateInputs?: { inputKey: string; label: string }[];
   attrDefs: InputTypeAttrDef[];
   codes: CodeList;
   subcatTypes: SubcatType[];
@@ -137,6 +143,30 @@ function SectionPanel({
 function InputPanel(props: Props & { input: EInput }) {
   const { input, mode, codes, onInputChange: change } = props;
   const edit = mode === "edit";
+  // Value rules first, then the link (a Link drops the default), then the default
+  // (screens.md → S8 속성 패널).
+  const attrs = visibleAttrs(input, props.attrDefs);
+  const isDefault = (d: InputTypeAttrDef) => d.attrKey.startsWith("default_");
+  const attrItem = (d: InputTypeAttrDef) => (
+    <Fragment key={d.attrKey}>
+      <Form.Item label={d.label} htmlFor={`attr-${d.attrKey}`} extra={ATTR_HELP[d.attrKey]}>
+        {d.attrKey === "action_key" ? (
+          <PluginFields
+            input={input}
+            templateInputs={props.templateInputs ?? []}
+            onInputChange={change}
+            disabled={!edit}
+          />
+        ) : (
+          <AttrField def={d} {...props} disabled={!edit} />
+        )}
+      </Form.Item>
+      {/* Static options sit where the option query would, ahead of the default. */}
+      {d.attrKey === "option_source" && hasStaticOptions(input) && (
+        <OptionsEditor {...props} disabled={!edit} />
+      )}
+    </Fragment>
+  );
   return (
     <Form layout="vertical">
       {props.referencedBy && props.referencedBy.length > 0 && (
@@ -144,16 +174,12 @@ function InputPanel(props: Props & { input: EInput }) {
           {`후행이 참조합니다: ${props.referencedBy.join(", ")}`}
         </Typography.Paragraph>
       )}
-      <Form.Item
-        label="Input Key"
-        htmlFor="in-key"
-        extra={<KeyHelp kind="input" value={input.inputKey} />}
-      >
+      <Form.Item label="라벨" htmlFor="in-label">
         <Input
-          id="in-key"
-          value={input.inputKey}
-          disabled={!edit || !input.isNew}
-          onChange={(e) => change({ ...input, inputKey: e.target.value })}
+          id="in-label"
+          value={input.label}
+          disabled={mode === "readonly"}
+          onChange={(e) => change({ ...input, label: e.target.value })}
         />
       </Form.Item>
       <Form.Item label="타입" htmlFor="in-type">
@@ -165,12 +191,16 @@ function InputPanel(props: Props & { input: EInput }) {
           options={(codes.INPUT_TYPE ?? []).map((c) => ({ value: c.code, label: c.name }))}
         />
       </Form.Item>
-      <Form.Item label="라벨" htmlFor="in-label">
+      <Form.Item
+        label="Input Key"
+        htmlFor="in-key"
+        extra={<KeyHelp kind="input" value={input.inputKey} />}
+      >
         <Input
-          id="in-label"
-          value={input.label}
-          disabled={mode === "readonly"}
-          onChange={(e) => change({ ...input, label: e.target.value })}
+          id="in-key"
+          value={input.inputKey}
+          disabled={!edit || !input.isNew}
+          onChange={(e) => change({ ...input, inputKey: e.target.value })}
         />
       </Form.Item>
       <Form.Item label="설명" htmlFor="in-desc">
@@ -191,21 +221,7 @@ function InputPanel(props: Props & { input: EInput }) {
         />
         필수
       </Space>
-      {visibleAttrs(input, props.attrDefs).map((d) => (
-        <Fragment key={d.attrKey}>
-          <Form.Item label={d.label} htmlFor={`attr-${d.attrKey}`} extra={ATTR_HELP[d.attrKey]}>
-            {d.attrKey === "action_key" ? (
-              <PluginFields input={input} onInputChange={change} disabled={!edit} />
-            ) : (
-              <AttrField def={d} {...props} disabled={!edit} />
-            )}
-          </Form.Item>
-          {/* Static options sit where the option query would, ahead of the default. */}
-          {d.attrKey === "option_source" && hasStaticOptions(input) && (
-            <OptionsEditor {...props} disabled={!edit} />
-          )}
-        </Fragment>
-      ))}
+      {attrs.filter((d) => !isDefault(d)).map(attrItem)}
       {props.linkSources && input.type !== "CHECKBOX" && (
         <LinkField
           input={input}
@@ -215,6 +231,7 @@ function InputPanel(props: Props & { input: EInput }) {
           onInputChange={change}
         />
       )}
+      {attrs.filter(isDefault).map(attrItem)}
     </Form>
   );
 }
@@ -330,14 +347,16 @@ function AttrField({
   const values = getAttr(input, def.attrKey);
   const set = (v: string[]) => change(setAttr(input, def.attrKey, v));
 
+  // No default source saved means none: show 없음 and offer no way to empty it.
+  const noneByDefault = def.attrKey === "default_source";
   switch (def.valueKind) {
     case "CODE":
       return (
         <Select
           id={id}
-          allowClear
+          allowClear={!noneByDefault}
           disabled={disabled}
-          value={values[0]}
+          value={values[0] ?? (noneByDefault ? "NONE" : undefined)}
           onChange={(v?: string) => set(v ? [v] : [])}
           options={(codes[def.attrKey.toUpperCase()] ?? []).map((c) => ({
             value: c.code,
@@ -396,10 +415,12 @@ function AttrField({
  * (`action_param.<name>`, spec.md → 플러그인 Action). */
 function PluginFields({
   input,
+  templateInputs,
   onInputChange: change,
   disabled,
 }: {
   input: EInput;
+  templateInputs: { inputKey: string; label: string }[];
   onInputChange: (next: EInput) => void;
   disabled: boolean;
 }) {
@@ -434,6 +455,9 @@ function PluginFields({
         <>
           {plugin.params.map((p) => {
             const attrKey = PARAM_PREFIX + p.name;
+            const value = getAttr(input, attrKey)[0] ?? "";
+            const put = (text: string) => change(setAttr(input, attrKey, text ? [text] : []));
+            const none = templateInputs.length === 0;
             return (
               <Form.Item
                 key={p.name}
@@ -441,19 +465,44 @@ function PluginFields({
                 htmlFor={`param-${p.name}`}
                 style={{ marginBottom: 8 }}
               >
-                <Input
-                  id={`param-${p.name}`}
-                  disabled={disabled}
-                  value={getAttr(input, attrKey)[0] ?? ""}
-                  onChange={(e) =>
-                    change(setAttr(input, attrKey, e.target.value ? [e.target.value] : []))
-                  }
-                />
+                <Space.Compact style={{ width: "100%" }}>
+                  <Input
+                    id={`param-${p.name}`}
+                    disabled={disabled}
+                    value={value}
+                    onChange={(e) => put(e.target.value)}
+                  />
+                  <Dropdown
+                    disabled={disabled || none}
+                    trigger={["click"]}
+                    menu={{
+                      items: templateInputs.map((t) => ({
+                        key: t.inputKey,
+                        label: `${t.label} (${t.inputKey})`,
+                      })),
+                      onClick: ({ key }) => put(`${value}{{in.${key}}}`),
+                    }}
+                  >
+                    <Tooltip
+                      title={
+                        none
+                          ? "넣을 수 있는 Input이 없습니다 (공통 Section이나 같은 Item Section의 단일 값 Input)"
+                          : undefined
+                      }
+                    >
+                      <Button aria-label={`${p.label}에 Input 값 넣기`} disabled={disabled || none}>
+                        Input 값 넣기 ▾
+                      </Button>
+                    </Tooltip>
+                  </Dropdown>
+                </Space.Compact>
               </Form.Item>
             );
           })}
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            {"{{in.<key>}}로 다른 Input의 값을 넣을 수 있습니다"}
+            고정 값을 적거나 [Input 값 넣기]로 PM이 입력한 값을 쓸 수 있습니다. 예: Text Input
+            &apos;Jira 프로젝트 키&apos;를 만들고 project_key에 {"{{in.jira_project_key}}"}를
+            넣습니다.
           </Typography.Text>
         </>
       )}

@@ -53,7 +53,7 @@ def test_returns_reference_data_to_a_pm(api, admin_conn):
     assert regex == {
         "inputType": "TEXT",
         "attrKey": "regex",
-        "label": "정규식",
+        "label": "입력값 형식 검사",
         "valueKind": "TEXT",
         "required": False,
         "multi": False,

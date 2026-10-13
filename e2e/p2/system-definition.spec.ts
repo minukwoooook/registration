@@ -77,7 +77,7 @@ test("ADMIN defines a PR System with all four input types and the Draft survives
   await d.getByRole("button", { name: "저장" }).click();
 
   await addInput(app, null, "Text", "Jira Project Key");
-  await app.getByLabel("정규식").fill("^[A-Z]+-[A-Z]$");
+  await app.getByLabel("입력값 형식 검사").fill("^[A-Z]+-[A-Z]$");
   await addInput(app, null, "Dropdown", "Power Domain");
   await pick(app, "옵션 출처", "정적 목록");
   await app.getByRole("button", { name: "옵션 추가" }).click();

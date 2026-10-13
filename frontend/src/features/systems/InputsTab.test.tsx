@@ -49,7 +49,7 @@ const LOOKUPS: Lookups = {
     {
       inputType: "TEXT",
       attrKey: "regex",
-      label: "정규식",
+      label: "입력값 형식 검사",
       valueKind: "TEXT",
       required: false,
       multi: false,
@@ -603,5 +603,67 @@ describe("InputsTab (S8 입력 정의)", () => {
         inputKey: "out_path",
       }),
     );
+  });
+
+  it("a plugin param offers this System's Inputs to put in as {{in.<key>}}", async () => {
+    const checkbox = (attrKey: string, label: string, valueKind: string, sortOrder: number) => ({
+      inputType: "CHECKBOX",
+      attrKey,
+      label,
+      valueKind,
+      required: false,
+      multi: false,
+      sortOrder,
+    });
+    const withPlugin: Definition = {
+      sections: [
+        {
+          ...V1.sections[0],
+          inputs: [
+            ...V1.sections[0].inputs,
+            {
+              inputKey: "jira_ok",
+              type: "CHECKBOX",
+              label: "Jira 권한",
+              required: false,
+              attrs: [
+                { key: "action_type", values: ["PLUGIN"] },
+                { key: "action_key", values: ["jira_project_admin"] },
+              ],
+              options: [],
+            },
+          ],
+        },
+      ],
+    };
+    base({ draft: withPlugin });
+    server.use(
+      http.get(`${API}/lookups`, () =>
+        HttpResponse.json({
+          ...LOOKUPS,
+          inputTypeAttrDefs: [
+            ...LOOKUPS.inputTypeAttrDefs,
+            checkbox("action_type", "Action 방식", "CODE", 1),
+            checkbox("action_key", "플러그인", "TEXT", 3),
+          ],
+        }),
+      ),
+      http.get(`${API}/admin/action-plugins`, () =>
+        HttpResponse.json([
+          {
+            key: "jira_project_admin",
+            label: "Jira 프로젝트 admin 확인",
+            params: [{ name: "project_key", label: "Jira 프로젝트 키", required: true }],
+          },
+        ]),
+      ),
+    );
+    renderTab(system({ draftVersionId: 11 }));
+    await userEvent.click((await screen.findAllByText("Jira 권한", { selector: "span" }))[0]);
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Jira 프로젝트 키에 Input 값 넣기" }),
+    );
+    await userEvent.click(await screen.findByText("Jira Key (jira_key)"));
+    expect(screen.getByLabelText("Jira 프로젝트 키 *")).toHaveValue("{{in.jira_key}}");
   });
 });

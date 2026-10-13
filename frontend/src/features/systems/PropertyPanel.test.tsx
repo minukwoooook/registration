@@ -29,7 +29,8 @@ const d = (
   }) as InputTypeAttrDef;
 
 const DEFS = [
-  d("TEXT", "regex", "정규식", "TEXT", 1),
+  d("TEXT", "regex", "입력값 형식 검사", "TEXT", 1),
+  d("TEXT", "default_source", "기본값 출처", "CODE", 10),
   d("DROPDOWN", "option_source", "옵션 출처", "CODE", 1),
   d("DROPDOWN", "option_query_id", "옵션 쿼리", "QUERY_REF", 2),
   d("DROPDOWN", "default_source", "기본값 출처", "CODE", 10),
@@ -48,6 +49,11 @@ const CODES = {
   ],
   OPTION_SOURCE: [
     { code: "STATIC", name: "정적 목록" },
+    { code: "QUERY", name: "쿼리" },
+  ],
+  DEFAULT_SOURCE: [
+    { code: "NONE", name: "없음" },
+    { code: "STATIC", name: "고정 값" },
     { code: "QUERY", name: "쿼리" },
   ],
   INPUT_TYPE: [
@@ -76,16 +82,22 @@ function InputHarness({
   start,
   mode = "edit" as const,
   onChange = vi.fn(),
+  linkSources,
+  templateInputs,
 }: {
   start: EInput;
   mode?: "edit" | "display" | "readonly";
   onChange?: (i: EInput) => void;
+  linkSources?: LinkSource[];
+  templateInputs?: { inputKey: string; label: string }[];
 }) {
   const [input, setInput] = useState(start);
   return (
     <QueryClientProvider client={new QueryClient()}>
       <PropertyPanel
         input={input}
+        linkSources={linkSources}
+        templateInputs={templateInputs}
         attrDefs={DEFS}
         codes={CODES}
         subcatTypes={[]}
@@ -125,7 +137,7 @@ describe("PropertyPanel", () => {
     await userEvent.clear(screen.getByLabelText("라벨"));
     await userEvent.type(screen.getByLabelText("라벨"), "Jira");
     await userEvent.click(screen.getByRole("switch", { name: "필수" }));
-    await userEvent.type(screen.getByLabelText("정규식"), "^x$");
+    await userEvent.type(screen.getByLabelText("입력값 형식 검사"), "^x$");
     const last = onChange.mock.calls.at(-1)![0] as EInput;
     expect(last.label).toBe("Jira");
     expect(last.required).toBe(true);
@@ -174,6 +186,49 @@ describe("PropertyPanel", () => {
     }
   });
 
+  it("orders fields as they are filled in: label, type, key, …, link, then the default", () => {
+    render(
+      <MemoryRouter>
+        <InputHarness start={saved[0].inputs[0]} linkSources={[]} />
+      </MemoryRouter>,
+    );
+    const labels = [...document.querySelectorAll(".ant-form-item-label > label")].map(
+      (e) => e.textContent,
+    );
+    expect(labels).toEqual([
+      "라벨",
+      "타입",
+      "Input Key",
+      "설명",
+      "입력값 형식 검사",
+      "선행 연결",
+      "기본값 출처",
+    ]);
+  });
+
+  it("tells that the format check is on the value PM types", () => {
+    render(<InputHarness start={saved[0].inputs[0]} />);
+    expect(
+      screen.getByText(/PM이 이 칸에 입력한 값을 저장할 때 형식을 검사합니다/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/\^\[A-Z\]\{3\}-\\d\+\$ → ABC-12 통과, abc-12 막힘/),
+    ).toBeInTheDocument();
+  });
+
+  it("shows 없음 as the default source until another is chosen, with no clear button", async () => {
+    const onChange = vi.fn();
+    render(<InputHarness start={saved[0].inputs[0]} onChange={onChange} />);
+    const item = screen.getByLabelText("기본값 출처").closest(".ant-form-item")!;
+    expect(item).toHaveTextContent("없음");
+    expect(item.querySelector(".ant-select-clear")).toBeNull();
+    await userEvent.click(screen.getByLabelText("기본값 출처"));
+    await userEvent.click(await screen.findByTitle("고정 값"));
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ attrs: [{ key: "default_source", values: ["STATIC"] }] }),
+    );
+  });
+
   it("tells what to enter as the default", () => {
     const s = addInput(saved, saved[0].uid, { inputKey: "dd", type: "DROPDOWN", label: "DD" });
     render(<InputHarness start={s[0].inputs[1]} />);
@@ -208,7 +263,7 @@ describe("PropertyPanel", () => {
     expect(screen.getByLabelText("라벨")).toBeEnabled();
     expect(screen.getByLabelText("설명")).toBeEnabled();
     expect(screen.getByRole("switch", { name: "필수" })).toBeDisabled();
-    expect(screen.getByLabelText("정규식")).toBeDisabled();
+    expect(screen.getByLabelText("입력값 형식 검사")).toBeDisabled();
   });
 
   it("keeps query SQL read-only on a published version", () => {
@@ -322,8 +377,75 @@ describe("PropertyPanel", () => {
       }),
     );
     expect(
-      screen.getByText("{{in.<key>}}로 다른 Input의 값을 넣을 수 있습니다"),
+      screen.getByText(/\[Input 값 넣기\]로 PM이 입력한 값을 쓸 수 있습니다/),
     ).toBeInTheDocument();
+  });
+
+  it("puts another Input's value into a param from a list", async () => {
+    server.use(
+      http.get(`${API}/admin/action-plugins`, () =>
+        HttpResponse.json([
+          {
+            key: "jira_project_admin",
+            label: "Jira 프로젝트 admin 확인",
+            params: [{ name: "project_key", label: "Jira 프로젝트 키", required: true }],
+          },
+        ]),
+      ),
+    );
+    const s = addInput(saved, saved[0].uid, { inputKey: "ok", type: "CHECKBOX", label: "OK" });
+    const start = {
+      ...s[0].inputs[1],
+      attrs: [
+        { key: "action_type", values: ["PLUGIN"] },
+        { key: "action_key", values: ["jira_project_admin"] },
+      ],
+    };
+    const onChange = vi.fn();
+    render(
+      <InputHarness
+        start={start}
+        onChange={onChange}
+        templateInputs={[{ inputKey: "jira_key", label: "Jira 키" }]}
+      />,
+    );
+    await userEvent.type(await screen.findByLabelText("Jira 프로젝트 키 *"), "X-");
+    await userEvent.click(screen.getByRole("button", { name: "Jira 프로젝트 키에 Input 값 넣기" }));
+    await userEvent.click(await screen.findByText("Jira 키 (jira_key)"));
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        attrs: expect.arrayContaining([
+          { key: "action_param.project_key", values: ["X-{{in.jira_key}}"] },
+        ]),
+      }),
+    );
+    expect(screen.getByLabelText("Jira 프로젝트 키 *")).toHaveValue("X-{{in.jira_key}}");
+  });
+
+  it("disables Input 값 넣기 when no Input can be put in", async () => {
+    server.use(
+      http.get(`${API}/admin/action-plugins`, () =>
+        HttpResponse.json([
+          {
+            key: "jira_project_admin",
+            label: "Jira 프로젝트 admin 확인",
+            params: [{ name: "project_key", label: "Jira 프로젝트 키", required: true }],
+          },
+        ]),
+      ),
+    );
+    const s = addInput(saved, saved[0].uid, { inputKey: "ok", type: "CHECKBOX", label: "OK" });
+    const start = {
+      ...s[0].inputs[1],
+      attrs: [
+        { key: "action_type", values: ["PLUGIN"] },
+        { key: "action_key", values: ["jira_project_admin"] },
+      ],
+    };
+    render(<InputHarness start={start} templateInputs={[]} />);
+    expect(
+      await screen.findByRole("button", { name: "Jira 프로젝트 키에 Input 값 넣기" }),
+    ).toBeDisabled();
   });
 });
 

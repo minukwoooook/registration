@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Alert,
   Button,
@@ -7,7 +7,6 @@ import {
   Input,
   Popconfirm,
   Radio,
-  Select,
   Space,
   Switch,
   Typography,
@@ -15,9 +14,10 @@ import {
 import { useState } from "react";
 import { ApiError, apiFetch } from "../../api/client";
 import { useLookups } from "../../api/lookups";
-import type { Scope, SystemInfo, UserSummary } from "../../api/types";
+import type { Scope, SystemInfo } from "../../api/types";
 import { C } from "../../app/theme";
 import { violationLabel } from "./labels";
+import { OwnerInput } from "./OwnerInput";
 import { SystemGroupInput } from "./SystemGroupInput";
 
 type Props = { system: SystemInfo; onSaved: () => void; onDeleted: () => void };
@@ -34,23 +34,7 @@ export function BasicTab({ system, onSaved, onDeleted }: Props) {
   const [scope, setScope] = useState<Scope>(system.scope);
   const [use, setUse] = useState(system.use);
   const [owners, setOwners] = useState(system.owners.map((o) => o.userId));
-  const [q, setQ] = useState("");
   const [errors, setErrors] = useState<string[]>([]);
-
-  const found = useQuery({
-    queryKey: ["users", q],
-    queryFn: () => apiFetch<UserSummary[]>(`/users?q=${encodeURIComponent(q)}`),
-    enabled: q.trim().length > 0,
-  });
-  const ownerOptions = [
-    ...system.owners.map((o) => ({ value: o.userId, label: o.name, title: o.name })),
-    ...(found.data ?? [])
-      .filter((u) => !system.owners.some((o) => o.userId === u.userId))
-      .map((u) => {
-        const text = `${u.name} (${u.userId}) · ${u.teamName}`;
-        return { value: u.userId, label: text, title: text };
-      }),
-  ];
 
   const save = useMutation({
     meta: { silent: true },
@@ -146,21 +130,16 @@ export function BasicTab({ system, onSaved, onDeleted }: Props) {
             <Switch aria-label="사용" checked={use} onChange={setUse} />
           </Form.Item>
           <Form.Item
-            label="담당자"
+            label="담당자(Knox ID)"
             htmlFor="basic-owners"
-            extra="알람·상태 체크 메일을 받습니다 · 여러 명 가능"
+            extra="알람·상태 체크 메일을 받습니다 · 입력한 ID 그대로 저장됩니다"
             style={{ gridColumn: "span 2" }}
           >
-            <Select
+            <OwnerInput
               id="basic-owners"
-              mode="multiple"
-              showSearch
-              filterOption={false}
-              onSearch={setQ}
               value={owners}
+              known={system.owners}
               onChange={setOwners}
-              options={ownerOptions}
-              placeholder="이름이나 ID로 검색"
             />
           </Form.Item>
           {errors.length > 0 && (

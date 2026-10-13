@@ -146,6 +146,14 @@ class Owner(CamelModel):
 SystemGroupName = Annotated[str, AfterValidator(clean_group)]
 
 
+def _clean_owner_ids(ids: list[str]) -> list[str]:
+    """Knox IDs as typed (ADR-0024): trimmed, blanks and duplicates dropped, order kept."""
+    return list(dict.fromkeys(i.strip() for i in ids if i.strip()))
+
+
+OwnerIds = Annotated[list[Annotated[str, Field(max_length=50)]], AfterValidator(_clean_owner_ids)]
+
+
 class SystemIn(CamelModel):
     # Owners pick the System by it in their view SQL (spec.md → System 정의).
     system_code: str = Field(max_length=30, pattern=r"^[A-Z][A-Z0-9_]*$")
@@ -153,6 +161,7 @@ class SystemIn(CamelModel):
     system_group: SystemGroupName
     description: str | None = Field(default=None, max_length=4000)
     scope: Scope
+    owner_ids: OwnerIds = []
 
 
 class SystemPatch(CamelModel):
@@ -187,7 +196,7 @@ class SystemOut(CamelModel):
 
 
 class OwnersPut(CamelModel):
-    user_ids: list[str]
+    user_ids: OwnerIds
 
 
 class UserOut(CamelModel):

@@ -8,7 +8,7 @@ from app.auth.adapter import CurrentUser, current_user
 from app.db import get_conn
 from app.models.health import HealthQueryOut, HealthQueryPut
 from app.models.systems import OwnersPut, SystemIn, SystemOut, SystemPatch
-from app.repositories import admin_queries, registrations, users
+from app.repositories import admin_queries, registrations
 from app.repositories import health as health_repo
 from app.repositories import systems as repo
 from app.services import health
@@ -41,6 +41,8 @@ def create_system(
     except oracledb.IntegrityError:
         raise ApiError(409, "RULE_VIOLATION", "이미 있는 System Code입니다") from None
     versioning_service.create_draft(conn, system_id, user.user_id)  # with the common Section
+    if body.owner_ids:
+        repo.set_owners(conn, system_id, body.owner_ids, user.user_id)
     return system_or_404(conn, system_id)
 
 
@@ -82,10 +84,7 @@ def put_owners(
     user: CurrentUser = Depends(current_user),
 ):
     system_or_404(conn, system_id)
-    unknown = users.missing(conn, body.user_ids)
-    if unknown:
-        fields = [{"field": "userIds", "reason": "UNKNOWN_USER", "detail": u} for u in unknown]
-        raise ApiError(400, "VALIDATION_FAILED", "없는 사용자입니다", fields)
+    # Knox IDs are saved as typed, without an HR check (ADR-0024).
     repo.set_owners(conn, system_id, body.user_ids, user.user_id)
     return system_or_404(conn, system_id)
 

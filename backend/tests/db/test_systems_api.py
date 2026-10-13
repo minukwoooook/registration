@@ -196,11 +196,49 @@ def test_owners_are_replaced_and_shown_with_names(api, admin_conn):
     assert [o["userId"] for o in r.json()["owners"]] == ["own1"]
 
 
-def test_unknown_owner_is_rejected(api):
+def test_owner_knox_id_not_in_hr_is_saved_as_typed(api):
+    """ADR-0024: no HR check; an ID HR does not know shows as the ID itself."""
     s = create_system(api)
     r = api.put(f"{BASE}/{s['id']}/owners", json={"userIds": ["ghost"]}, headers=ADMIN)
+    assert r.status_code == 200
+    assert r.json()["owners"] == [{"userId": "ghost", "name": "ghost"}]
+
+
+def test_owner_ids_are_trimmed_and_blanks_and_duplicates_dropped(api):
+    s = create_system(api)
+    body = {"userIds": [" adm01 ", "", "  ", "adm01", "ghost"]}
+    r = api.put(f"{BASE}/{s['id']}/owners", json=body, headers=ADMIN)
+    assert r.status_code == 200
+    assert [o["userId"] for o in r.json()["owners"]] == ["adm01", "ghost"]
+
+
+def test_owner_id_longer_than_50_is_400(api):
+    s = create_system(api)
+    r = api.put(f"{BASE}/{s['id']}/owners", json={"userIds": ["a" * 51]}, headers=ADMIN)
     assert r.status_code == 400
-    assert r.json()["fields"] == [{"field": "userIds", "reason": "UNKNOWN_USER", "detail": "ghost"}]
+
+
+def test_create_saves_description_and_owners_at_once(api):
+    r = _post(
+        api,
+        systemCode="NEWSYS",
+        systemGroup="Core",
+        description="설명",
+        ownerIds=[" adm01", "ghost", "ghost", ""],
+    )
+    assert r.status_code == 201
+    s = r.json()
+    assert s["description"] == "설명"
+    assert s["owners"] == [
+        {"userId": "adm01", "name": "name-adm01"},
+        {"userId": "ghost", "name": "ghost"},
+    ]
+
+
+def test_create_without_owners_has_none(api):
+    r = _post(api, systemCode="NOOWN", systemGroup="Core")
+    assert r.status_code == 201
+    assert r.json()["owners"] == []
 
 
 def test_system_counts_ongoing_and_all_registrations(api):

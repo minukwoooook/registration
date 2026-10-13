@@ -3437,6 +3437,11 @@ export interface components {
             /** Description */
             description?: string | null;
             scope: components["schemas"]["Scope"];
+            /**
+             * Ownerids
+             * @default []
+             */
+            ownerIds: string[];
         };
         /** SystemOut */
         SystemOut: {

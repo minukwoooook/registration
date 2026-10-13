@@ -158,6 +158,8 @@ describe("SystemListPage (S7)", () => {
     const save = within(dialog).getByRole("button", { name: "저장" });
     expect(save).toBeDisabled(); // the group is required
     await userEvent.type(within(dialog).getByLabelText("System Group"), " Power ");
+    await userEvent.type(within(dialog).getByLabelText("설명"), "전력 설정");
+    await userEvent.type(within(dialog).getByLabelText("담당자(Knox ID)"), "kim01 ghost{enter}");
     await userEvent.click(save);
     await waitFor(() =>
       expect(body).toEqual({
@@ -165,6 +167,8 @@ describe("SystemListPage (S7)", () => {
         systemCode: "DVFS",
         systemName: "DVFS",
         scope: "PR",
+        description: "전력 설정",
+        ownerIds: ["kim01", "ghost"],
       }),
     );
     expect(await screen.findByText("at /admin/systems/42?tab=inputs")).toBeInTheDocument();
@@ -196,10 +200,21 @@ describe("SystemListPage (S7)", () => {
     renderAt(tree, "/admin/systems");
     await userEvent.click(await screen.findByRole("button", { name: "+ System" }));
     const dialog = await screen.findByRole("dialog");
-    const labels = within(dialog)
-      .getAllByText(/^(System Group|이름|System Code|Scope)$/)
-      .map((e) => e.textContent);
-    expect(labels).toEqual(["System Group", "이름", "System Code", "Scope"]);
+    const labels = [...dialog.querySelectorAll(".ant-form-item-label > label")];
+    expect(labels.map((e) => e.textContent)).toEqual([
+      "System Group",
+      "이름",
+      "System Code",
+      "Scope",
+      "설명",
+      "담당자(Knox ID)",
+    ]);
+    // Group, name and Scope are required (System Code fills itself from the name).
+    expect(
+      labels
+        .filter((e) => e.classList.contains("ant-form-item-required"))
+        .map((e) => e.textContent),
+    ).toEqual(["System Group", "이름", "Scope"]);
     const name = within(dialog).getByLabelText("이름");
     const code = within(dialog).getByLabelText("System Code");
     await userEvent.type(name, "Bus Config");

@@ -8,6 +8,7 @@ import type { Scope, SystemDefaultPtypes, SystemInfo } from "../../api/types";
 import { AdminToolbar } from "../../app/AdminLayout";
 import { C } from "../../app/theme";
 import { codeFromName } from "./keyGen";
+import { OwnerInput } from "./OwnerInput";
 import { SystemGroupFilter } from "./SystemGroupFilter";
 import { SystemGroupInput } from "./SystemGroupInput";
 import { inGroup } from "./systemGroup";
@@ -203,11 +204,20 @@ function AddSystemDialog({
   const [codeTyped, setCodeTyped] = useState(false);
   const [systemName, setName] = useState("");
   const [scope, setScope] = useState<Scope | null>(null);
+  const [description, setDescription] = useState("");
+  const [owners, setOwners] = useState<string[]>([]);
   const create = useMutation({
     mutationFn: () =>
       apiFetch<SystemInfo>("/admin/systems", {
         method: "POST",
-        body: { systemGroup: systemGroup.trim(), systemCode, systemName, scope },
+        body: {
+          systemGroup: systemGroup.trim(),
+          systemCode,
+          systemName,
+          scope,
+          description: description.trim() || null,
+          ownerIds: owners,
+        },
       }),
     onSuccess: (s) => {
       qc.invalidateQueries({ queryKey: ["lookups"] }); // a new group joins the list
@@ -229,7 +239,7 @@ function AddSystemDialog({
       onCancel={onClose}
     >
       <Form layout="vertical">
-        <Form.Item label="System Group" htmlFor="sys-group">
+        <Form.Item label="System Group" htmlFor="sys-group" required>
           <SystemGroupInput
             id="sys-group"
             groups={groups}
@@ -237,7 +247,7 @@ function AddSystemDialog({
             onChange={setGroup}
           />
         </Form.Item>
-        <Form.Item label="이름" htmlFor="sys-name">
+        <Form.Item label="이름" htmlFor="sys-name" required>
           <Input
             id="sys-name"
             value={systemName}
@@ -262,11 +272,30 @@ function AddSystemDialog({
             }}
           />
         </Form.Item>
-        <Form.Item label="Scope" extra="등록 단위입니다. Registration이 생기면 바꿀 수 없습니다">
+        <Form.Item
+          label="Scope"
+          required
+          extra="등록 단위입니다. Registration이 생기면 바꿀 수 없습니다"
+        >
           <Radio.Group value={scope} onChange={(e) => setScope(e.target.value)}>
             <Radio value="P">Project (P)</Radio>
             <Radio value="PR">Project · Revision (PR)</Radio>
           </Radio.Group>
+        </Form.Item>
+        <Form.Item label="설명" htmlFor="sys-desc" extra="System 추가 화면의 표에 표시됩니다">
+          <Input.TextArea
+            id="sys-desc"
+            value={description}
+            autoSize={{ minRows: 2 }}
+            onChange={(e) => setDescription(e.target.value)}
+          />
+        </Form.Item>
+        <Form.Item
+          label="담당자(Knox ID)"
+          htmlFor="sys-owners"
+          extra="알람·상태 체크 메일을 받습니다 · 입력한 ID 그대로 저장됩니다"
+        >
+          <OwnerInput id="sys-owners" value={owners} onChange={setOwners} />
         </Form.Item>
       </Form>
     </Modal>

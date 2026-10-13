@@ -14,5 +14,15 @@ export default defineConfig({
     baseURL: process.env.E2E_BASE_URL ?? "http://localhost:5173",
     trace: "retain-on-failure",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  // The dev-shell header plus its 800px iframe must fit on screen, or dialog buttons near the
+  // iframe bottom (e.g. the S7 새 System dialog's 저장) cannot be clicked.
+  projects: [
+    {
+      name: "chromium",
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport: { width: 1280, height: 900 },
+      },
+    },
+  ],
 });

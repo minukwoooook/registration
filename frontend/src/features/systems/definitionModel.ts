@@ -136,6 +136,22 @@ export function canLink(
   );
 }
 
+/** Inputs a plugin param of `inputUid` may put in as `{{in.<key>}}`: single-value Inputs of the
+ * common Section, plus its own Section's when that is an Item Section (spec.md → 플러그인
+ * Action; the server's draft_validator._bind_not_allowed checks the same). */
+export function templateCandidates(
+  state: EditorState,
+  inputUid: string,
+): { inputKey: string; label: string }[] {
+  const own = state.find((s) => s.inputs.some((i) => i.uid === inputUid));
+  return state
+    .filter((s) => s.subcatType === null || s === own)
+    .flatMap((s) => s.inputs)
+    .filter((i) => i.uid !== inputUid)
+    .filter((i) => !(i.type === "BUTTON" && getAttr(i, "multi_yn")[0] === "Y"))
+    .map((i) => ({ inputKey: i.inputKey, label: i.label }));
+}
+
 export function hasStaticOptions(input: InputDef): boolean {
   return (
     (input.type === "DROPDOWN" || input.type === "BUTTON") &&

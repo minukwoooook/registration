@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Definition, InputTypeAttrDef } from "../../api/types";
+import type { Definition, InputDef, InputType, InputTypeAttrDef } from "../../api/types";
 import {
   addInput,
   addSection,
@@ -11,6 +11,7 @@ import {
   rekeyInput,
   rekeySection,
   relabelInput,
+  templateCandidates,
   removeInput,
   removeSection,
   renameSection,
@@ -264,5 +265,66 @@ describe("canLink (spec.md → 선행 Input 연결)", () => {
     [src("TEXT", "BLOCK"), "TEXT", false, null, false], // Item → 공통
   ])("%o → %s (multi %s) in %s: %s", (source, type, multi, subcat, ok) => {
     expect(canLink(source, { type, multi }, subcat)).toBe(ok);
+  });
+});
+
+describe("templateCandidates ({{in.<key>}}, spec.md → 플러그인 Action)", () => {
+  const inp = (
+    inputKey: string,
+    type: InputType = "TEXT",
+    attrs: { key: string; values: string[] }[] = [],
+  ): InputDef => ({
+    inputKey,
+    type,
+    label: inputKey.toUpperCase(),
+    required: false,
+    attrs,
+    options: [],
+  });
+  const state = fromDefinition({
+    sections: [
+      {
+        sectionKey: "common",
+        name: "Common",
+        subcatType: null,
+        minItems: 0,
+        inputs: [
+          inp("jira_key"),
+          inp("mods", "BUTTON", [{ key: "multi_yn", values: ["Y"] }]),
+          inp("one", "BUTTON", [{ key: "multi_yn", values: ["N"] }]),
+          inp("chk", "CHECKBOX"),
+        ],
+      },
+      {
+        sectionKey: "block",
+        name: "Block",
+        subcatType: "BLOCK",
+        minItems: 1,
+        inputs: [inp("owner"), inp("bchk", "CHECKBOX")],
+      },
+      {
+        sectionKey: "label",
+        name: "Label",
+        subcatType: "LABEL",
+        minItems: 1,
+        inputs: [inp("tag")],
+      },
+    ],
+  });
+  const keys = (uid: string) => templateCandidates(state, uid).map((c) => c.inputKey);
+
+  it("a common Input takes single-value common Inputs but itself", () => {
+    expect(keys(state[0].inputs[3].uid)).toEqual(["jira_key", "one"]);
+  });
+
+  it("an Item Input also takes its own Section's Inputs, never another Item Section's", () => {
+    expect(keys(state[1].inputs[1].uid)).toEqual(["jira_key", "one", "chk", "owner"]);
+  });
+
+  it("names each candidate by label and key", () => {
+    expect(templateCandidates(state, state[0].inputs[3].uid)[0]).toEqual({
+      inputKey: "jira_key",
+      label: "JIRA_KEY",
+    });
   });
 });

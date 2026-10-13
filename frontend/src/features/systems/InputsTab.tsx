@@ -42,6 +42,7 @@ import {
   renameSection,
   setAttr,
   takenKeys,
+  templateCandidates,
   toDefinition,
   updateInput,
   updateSection,
@@ -456,6 +457,9 @@ function Editor(p: EditorProps) {
               }
               linkSources={p.linkSources}
               referencedBy={selectedInput ? p.referencedBy[selectedInput.inputKey] : undefined}
+              templateInputs={
+                selectedInput ? templateCandidates(state, selectedInput.uid) : undefined
+              }
               attrDefs={defs}
               codes={p.lookups.codes}
               subcatTypes={p.lookups.subcatTypes}

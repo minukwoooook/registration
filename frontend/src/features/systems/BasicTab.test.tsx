@@ -40,7 +40,7 @@ describe("BasicTab (S8 기본 정보)", () => {
     expect(screen.getByLabelText("System Code")).toBeDisabled();
     expect(screen.getByLabelText("이름")).toHaveValue("Bus Config");
     expect(screen.getByLabelText("System Group")).toHaveValue("Infra");
-    expect(screen.getByText("박서연")).toBeInTheDocument();
+    expect(screen.getByText("박서연 (adm01)")).toBeInTheDocument();
   });
 
   it("changes the group to one in use", async () => {
@@ -87,7 +87,7 @@ describe("BasicTab (S8 기본 정보)", () => {
     expect(patch.systemGroup).toBeNull();
   });
 
-  it("saves basic info and owners", async () => {
+  it("saves basic info and owners typed as Knox IDs", async () => {
     let patch: unknown;
     let owners: unknown;
     server.use(
@@ -99,21 +99,13 @@ describe("BasicTab (S8 기본 정보)", () => {
         owners = await request.json();
         return HttpResponse.json(SYS);
       }),
-      http.get(`${API}/users`, ({ request }) =>
-        HttpResponse.json(
-          new URL(request.url).searchParams.get("q") === "kim"
-            ? [{ userId: "kim01", name: "김철수", teamCode: "T", teamName: "팀" }]
-            : [],
-        ),
-      ),
     );
     const onSaved = vi.fn();
     renderAt(<BasicTab system={SYS} onSaved={onSaved} onDeleted={vi.fn()} />);
     await userEvent.clear(screen.getByLabelText("이름"));
     await userEvent.type(screen.getByLabelText("이름"), "Bus");
     await userEvent.click(screen.getByRole("switch", { name: "사용" }));
-    await userEvent.type(screen.getByLabelText("담당자"), "kim");
-    await userEvent.click(await screen.findByTitle("김철수 (kim01) · 팀"));
+    await userEvent.type(screen.getByLabelText("담당자(Knox ID)"), "kim01{enter}");
     await userEvent.click(screen.getByRole("button", { name: "저장" }));
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
     expect(patch).toEqual({
