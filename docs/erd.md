@@ -101,7 +101,7 @@ Block과 Label 목록은 `SUBCAT_TYPE.LIST_QUERY_ID`의 ADMIN Query로 조회한
 
 | ATTR_KEY | 대상 타입 | 값 |
 |---|---|---|
-| `regex` | Text | 정규식 |
+| `regex` | Text | 입력값 형식 검사(정규식) |
 | `option_source` | Dropdown, Button | STATIC / QUERY |
 | `option_query_id` | Dropdown, Button | ADMIN_QUERY ID |
 | `multi_yn` | Button | Y / N |

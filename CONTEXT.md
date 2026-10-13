@@ -48,7 +48,7 @@ _Avoid_: 별명, Nickname
 _Avoid_: 서비스, Service, Tool
 
 **System Owner (System 담당자)**:
-System을 책임지는 부서원. 한 System에 여러 명이 있을 수 있다.
+System을 책임지는 부서원. 한 System에 여러 명이 있을 수 있다. Knox ID(= 포털 사용자 ID)로 저장한다.
 _Avoid_: ADMIN(ADMIN은 부서원 전체를 가리키고, System Owner는 특정 System의 책임자다)
 
 **System Group**:
