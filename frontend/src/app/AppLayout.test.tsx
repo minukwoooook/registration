@@ -47,6 +47,13 @@ describe("AppLayout", () => {
     expect(screen.getByText("overview page")).toBeInTheDocument();
   });
 
+  it("puts the page in the centred content column with the user's initial in an avatar", async () => {
+    server.use(me(false));
+    renderLayout();
+    expect(await screen.findByText("김", { selector: ".reg-avatar" })).toBeInTheDocument();
+    expect(screen.getByText("overview page").closest(".reg-main")).not.toBeNull();
+  });
+
   it("shows the ADMIN menu to an ADMIN", async () => {
     server.use(me(true));
     renderLayout();

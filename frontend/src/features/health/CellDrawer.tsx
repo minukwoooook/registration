@@ -22,7 +22,24 @@ type Props = { row: HeatmapRow; column: Heatmap["columns"][number]; onClose: () 
 export function CellDrawer({ row, column, onClose }: Props) {
   const cell = row.cells[String(column.systemId)];
   return (
-    <Drawer open onClose={onClose} title={`${column.name} · ${row.displayName}`} width={460}>
+    <Drawer
+      open
+      onClose={onClose}
+      width={410}
+      title={null}
+      styles={{ body: { padding: 30 } }}
+      aria-label={`${column.name} · ${row.displayName}`}
+    >
+      <div style={{ fontSize: 10, color: "#929caa", letterSpacing: 1, margin: "4px 0 15px" }}>
+        SYSTEM HEALTH
+      </div>
+      <h2 style={{ fontSize: 23, fontWeight: 600, margin: "0 0 10px", color: C.text }}>
+        {column.name}
+      </h2>
+      <p style={{ color: "#8490a0", fontSize: 12, margin: "0 0 24px" }}>
+        <span>{row.displayName}</span>
+        {column.scope === "P" ? " · Project 공통" : " · Revision별"}
+      </p>
       <Space orientation="vertical" size={16} style={{ width: "100%" }}>
         {cell?.detail.map((d) => (
           <Registration key={d.registrationId} detail={d} />
@@ -51,7 +68,13 @@ function Registration({ detail }: { detail: HeatmapDetail }) {
   return (
     <div
       data-testid="cell-reg"
-      style={{ border: `1px solid ${C.line}`, borderRadius: 8, padding: "10px 12px" }}
+      style={{
+        background: "#f8f9fc",
+        border: "1px solid #e9edf3",
+        borderRadius: 8,
+        padding: "14px 16px",
+        fontSize: 12,
+      }}
     >
       <Space orientation="vertical" size={8} style={{ width: "100%" }}>
         <CellLines cell={{ state: detail.state, detail: [detail] }} />

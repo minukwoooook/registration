@@ -1,9 +1,9 @@
-import { Tooltip, Typography } from "antd";
+import { Tooltip } from "antd";
 import type { CSSProperties } from "react";
 import { Link } from "react-router";
 import type { Heatmap, HeatmapCell, HeatmapRow, HeatState } from "../../api/types";
 import { C } from "../../app/theme";
-import { HeatSquare } from "../../components/HealthBadge";
+import { HeatBadge } from "../../components/HealthBadge";
 import { HEAT_LABEL, shortTime } from "../../components/heatText";
 
 type Column = Heatmap["columns"][number];
@@ -15,46 +15,47 @@ type Props = {
   onOpen: (row: HeatmapRow, column: Column) => void;
 };
 
-const border = `1px solid #e6e8eb`;
+// ui-guide §8.2 `.heat-table`
+const line = "1px solid #edf0f4";
 const th: CSSProperties = {
-  width: 64,
-  minWidth: 64,
-  maxWidth: 64,
-  overflowWrap: "anywhere",
-  padding: "6px 4px",
+  padding: "12px 10px",
   fontSize: 11,
-  fontWeight: 600,
-  color: C.textStrong,
+  fontWeight: 500,
+  color: "#8b93a1",
   background: C.headBg,
   textAlign: "center",
-  lineHeight: 1.25,
-  verticalAlign: "bottom",
-  border,
+  whiteSpace: "nowrap",
+  borderBottom: "1px solid #e8ebf0",
 };
 // The P / PR group label above the System names (same words as S1's Scope labels).
 const group: CSSProperties = {
-  padding: "4px 6px",
-  fontSize: 11,
-  fontWeight: 600,
-  color: C.textSub,
-  background: C.headBg,
-  textAlign: "left",
-  whiteSpace: "nowrap",
-  border,
+  ...th,
+  padding: 10,
+  fontSize: 10,
+  letterSpacing: 0.2,
+  background: "#f7f9fc",
+  borderTop: "1px solid #eff1f5",
 };
-const sticky: CSSProperties = { position: "sticky", left: 0, zIndex: 1 };
-const sep: CSSProperties = { width: 4, minWidth: 4, padding: 0, background: C.line, border };
+const sticky: CSSProperties = {
+  position: "sticky",
+  left: 0,
+  zIndex: 1,
+  textAlign: "left",
+  paddingLeft: 24,
+  minWidth: 240,
+  boxShadow: "1px 0 0 #edf0f4",
+};
+const td: CSSProperties = { padding: "12px 10px", textAlign: "center", borderBottom: line };
 const chipTag: CSSProperties = {
   display: "inline-flex",
   alignItems: "center",
-  height: 20,
-  padding: "0 6px",
+  padding: "2px 6px",
   borderRadius: 4,
   background: C.chipBg,
-  color: C.textStrong,
-  fontSize: 11,
-  fontWeight: 600,
+  color: "#8c96a7",
+  fontSize: 10,
 };
+const revisionTag: CSSProperties = { ...chipTag, padding: "3px 6px" };
 
 /** What a cell holds, per Revision (also the drawer's summary). */
 export function CellLines({ cell }: { cell: HeatmapCell }) {
@@ -72,8 +73,7 @@ export function CellLines({ cell }: { cell: HeatmapCell }) {
         return (
           <div key={d.registrationId} style={{ display: "flex", alignItems: "center", gap: 6 }}>
             {d.revisionName && <span>{d.revisionName}</span>}
-            <HeatSquare state={d.state as HeatState} />
-            <b>{HEAT_LABEL[d.state as HeatState]}</b>
+            <HeatBadge state={d.state as HeatState} />
             {extra && <span>{extra}</span>}
           </div>
         );
@@ -87,40 +87,29 @@ function lastChecked(cell: HeatmapCell): string | null {
   return times.length ? times.sort().at(-1)! : null;
 }
 
-// S6 히트맵 table (canvas H3 · H4): rows Project (or Project · Revision), columns System with
-// the P Systems first, a small square per cell. The Project column stays put while the System
-// columns scroll sideways.
+// S6 히트맵 table: rows Project (or Project · Revision), columns System with the P Systems first,
+// a dot-and-name badge per cell. The Project column stays put while the System columns scroll
+// sideways inside the panel.
 export function HeatTable({ data, view, productType, onOpen }: Props) {
   if (data.rows.length === 0) {
-    return <Typography.Text type="secondary">보여줄 Project가 없습니다</Typography.Text>;
+    return (
+      <div style={{ textAlign: "center", padding: 50, color: "#929baa", fontSize: 12 }}>
+        보여줄 Project가 없습니다
+      </div>
+    );
   }
   const pCols = data.columns.filter((c) => c.scope === "P");
   const prCols = data.columns.filter((c) => c.scope !== "P");
-  const cols: (Column | null)[] = [
-    ...pCols,
-    ...(pCols.length && prCols.length ? [null] : []),
-    ...prCols,
-  ];
+  const cols = [...pCols, ...prCols];
 
   return (
     <div style={{ overflowX: "auto", maxWidth: "100%" }}>
-      <table style={{ borderCollapse: "collapse", background: "#fff" }}>
+      <table
+        style={{ borderCollapse: "collapse", width: "100%", minWidth: 880, background: "#fff" }}
+      >
         <thead>
           <tr>
-            <th
-              rowSpan={2}
-              style={{
-                ...sticky,
-                textAlign: "left",
-                verticalAlign: "bottom",
-                fontSize: 12,
-                color: C.textSub,
-                padding: "6px 10px",
-                background: C.headBg,
-                minWidth: 170,
-                border,
-              }}
-            >
+            <th rowSpan={2} style={{ ...group, ...sticky, background: C.headBg, width: "32%" }}>
               {view === "revision" ? "Project · Revision" : "Project"}
             </th>
             {pCols.length > 0 && (
@@ -128,26 +117,37 @@ export function HeatTable({ data, view, productType, onOpen }: Props) {
                 Project 공통 (P)
               </th>
             )}
-            {pCols.length > 0 && prCols.length > 0 && <th rowSpan={2} style={sep} />}
             {prCols.length > 0 && (
-              <th colSpan={prCols.length} style={group}>
+              <th
+                colSpan={prCols.length}
+                style={{ ...group, borderLeft: pCols.length ? line : undefined }}
+              >
                 Revision별 (PR)
               </th>
             )}
           </tr>
           <tr>
-            {cols.map((c) =>
-              c ? (
-                <th key={c.systemId} style={th}>
-                  <Link to={`/systems/${c.systemId}`} style={{ color: "inherit" }}>
-                    {c.name}
-                  </Link>
-                  <small style={{ display: "block", fontWeight: 400, color: "#6b737d" }}>
-                    {c.scope}
-                  </small>
-                </th>
-              ) : null,
-            )}
+            {cols.map((c, i) => (
+              <th
+                key={c.systemId}
+                style={{ ...th, borderLeft: i === pCols.length && i > 0 ? line : undefined }}
+              >
+                <Link to={`/systems/${c.systemId}`} style={{ color: C.textStrong }}>
+                  {c.name}
+                </Link>
+                <small
+                  style={{
+                    display: "block",
+                    fontSize: 10,
+                    fontWeight: 400,
+                    color: "#a0a8b4",
+                    marginTop: 4,
+                  }}
+                >
+                  {c.scope}
+                </small>
+              </th>
+            ))}
           </tr>
         </thead>
         <tbody>
@@ -155,51 +155,38 @@ export function HeatTable({ data, view, productType, onOpen }: Props) {
             const first = ri === 0 || data.rows[ri - 1].projectId !== row.projectId;
             return (
               <tr key={`${row.projectId}-${row.revisionId ?? ""}`}>
-                <td
-                  style={{
-                    ...sticky,
-                    fontSize: 12,
-                    whiteSpace: "nowrap",
-                    padding: "0 10px",
-                    height: 30,
-                    background: "#fff",
-                    border,
-                    boxShadow: `2px 0 0 #e6e8eb`,
-                  }}
-                >
+                <td style={{ ...td, ...sticky, background: "#fff" }}>
                   {first ? (
-                    <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
-                      <Link
-                        to={`/projects/${row.projectId}`}
-                        style={{ fontWeight: 700, color: C.text }}
-                      >
+                    <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
+                      <Link to={`/projects/${row.projectId}`} className="reg-name">
                         {row.displayName}
                       </Link>
                       {row.productType && (
                         <span style={chipTag}>{productType(row.productType)}</span>
                       )}
-                      {row.revisionName && <span>{row.revisionName}</span>}
+                      {row.revisionName && <span style={revisionTag}>{row.revisionName}</span>}
                     </span>
                   ) : (
-                    <span style={{ paddingLeft: 50 }}>{row.revisionName}</span>
+                    <span style={{ ...revisionTag, marginLeft: 20 }}>{row.revisionName}</span>
                   )}
                 </td>
                 {cols.map((c, i) => {
-                  if (!c) return <td key={`sep${i}`} style={sep} />;
+                  const edge = i === pCols.length && i > 0 ? line : undefined;
                   if (view === "revision" && !first && c.scope === "P") {
-                    return <td key={c.systemId} style={{ background: "#fafbfc", border }} />;
+                    return (
+                      <td key={c.systemId} style={{ ...td, borderLeft: edge }}>
+                        <span style={{ color: "#b5bdc9", fontSize: 10 }}>공통</span>
+                      </td>
+                    );
                   }
                   const cell = row.cells[String(c.systemId)];
                   return (
-                    <td
-                      key={c.systemId}
-                      style={{ height: 30, padding: 0, textAlign: "center", border }}
-                    >
+                    <td key={c.systemId} style={{ ...td, borderLeft: edge }}>
                       {cell ? (
                         <Cell cell={cell} row={row} column={c} onOpen={onOpen} />
                       ) : (
                         <span aria-label={`${c.name}: 미등록`}>
-                          <HeatSquare state={null} />
+                          <HeatBadge state={null} style={{ minWidth: 65 }} />
                         </span>
                       )}
                     </td>
@@ -236,18 +223,11 @@ function Cell({ cell, row, column, onOpen }: CellProps) {
     <Tooltip title={tip} color="#fff" styles={{ container: { color: C.text } }}>
       <button
         type="button"
+        className="reg-heat-cell"
         aria-label={`${column.name}: ${HEAT_LABEL[cell.state as HeatState]}`}
         onClick={() => onOpen(row, column)}
-        style={{
-          width: "100%",
-          height: 30,
-          border: "none",
-          background: "transparent",
-          cursor: "pointer",
-          padding: 0,
-        }}
       >
-        <HeatSquare state={cell.state as HeatState} />
+        <HeatBadge state={cell.state as HeatState} style={{ minWidth: 65 }} />
       </button>
     </Tooltip>
   );

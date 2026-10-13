@@ -1,62 +1,68 @@
 import type { ThemeConfig } from "antd";
 
-// Design tokens from the canvas mockups (screens.md → 시안). The one place colours live:
-// components use `C` for custom pieces (badges, chips, stepper) and antd reads `theme`.
+// Design tokens from docs/design/ui-guide.md §4. The one place colours live: components use `C`
+// for custom pieces (badges, chips, stepper), `STATE` for status colours, and antd reads `theme`.
 export const C = {
-  primary: "#1d4fa3",
-  primaryHover: "#133a7c",
-  primarySoft: "#e8effa",
-  primaryDashed: "#9db3d9",
-  text: "#1d232b",
-  textStrong: "#39414b",
-  textSub: "#4a525c",
-  muted: "#5f6771",
-  faint: "#8a919c",
-  line: "#dde1e6",
-  lineSoft: "#eef0f3",
-  control: "#c9ced5",
-  bg: "#f4f5f7",
-  headBg: "#f8f9fb",
-  chipBg: "#eef0f3",
-  // Registration Status
-  incBg: "#fff1de",
-  incLine: "#e2a15a",
-  incText: "#7a3d00",
-  doneBg: "#e3e6ea",
-  doneText: "#333b45",
-  offLine: "#aab1ba",
-  warn: "#c26a00",
-  warnBg: "#fffaf3",
-  draftBg: "#fff8ec",
-  required: "#a8321d",
+  primary: "#315baf",
+  primaryHover: "#244a95",
+  primarySoft: "#f1f5fc",
+  primaryDashed: "#9fb4dc",
+  text: "#242a35",
+  textStrong: "#303948",
+  textSub: "#535c6c",
+  muted: "#7a8291",
+  faint: "#9299a5",
+  line: "#e3e7ed",
+  lineSoft: "#edf0f4",
+  control: "#e1e5ec",
+  bg: "#f7f8fa",
+  headBg: "#fafbfc",
+  chipBg: "#f2f4f8",
+  // attention (amber): Draft warnings, 곧 등록 필요, 미완료 종료
+  incBg: "#fcf3e5",
+  incLine: "#e8cf9f",
+  incText: "#876635",
+  doneBg: "#f0f2f5",
+  doneText: "#939baa",
+  offLine: "#c5cbd4",
+  warn: "#b98129",
+  draftBg: "#fffaf1",
+  required: "#b75b60",
   // value sources
-  defaultBg: "#f0ecf8",
-  defaultText: "#553a8f",
-  roBg: "#f1f3f5", // a read-only (Link) field, canvas `.in.ro`
-  // Health Check heatmap squares (canvas S6 `.q`)
-  heatError: "#b3261e",
-  heatWarn: "#f2c200",
-  heatInc: "#4a5a7a",
-  heatOk: "#3a9a5b",
-  heatDone: "#8d949e",
-  heatOff: "#e3e6ea",
-  heatNone: "#c3c8ce",
+  defaultBg: "#f3f0f9",
+  defaultText: "#6a5a9a",
+  roBg: "#f6f7f9", // a read-only (Link) field
 } as const;
 
-/** A router link drawn as the mockups' small button (`.btn.s`), so no button nests in a link. */
+/** One look per status, the same on every screen (screens.md → 공통 표시 규칙). */
+export const STATE = {
+  progress: { bg: "#edf3fd", fg: "#577bb8" }, // IN_PROGRESS 지원 중
+  need: { bg: "#eef1f8", fg: "#7d8ba7" }, // INCOMPLETE 입력 필요
+  end: { bg: "#f0f2f5", fg: "#939baa" }, // DONE 지원 종료 / 완료
+  off: { bg: "#f8f9fb", fg: "#b5bbc5" }, // DEACTIVATED, 미등록
+  ok: { bg: "#eef5f0", fg: "#608672" },
+  error: { bg: "#fbeff0", fg: "#b2676b" },
+  warn: { bg: "#fff5e5", fg: "#ae8b4a" },
+  attention: { bg: "#fcf3e5", fg: "#b28a45" }, // 미완료 종료, 곧 등록 필요
+} as const;
+
+/** A router link drawn as a small button, so no button nests in a link. */
 export const linkButton = (primary = false) => ({
   display: "inline-flex",
   alignItems: "center",
-  height: 26,
-  padding: "0 10px",
+  height: 28,
+  padding: "0 12px",
   borderRadius: 6,
   fontSize: 12,
-  border: `1px solid ${primary ? C.primary : C.control}`,
+  border: `1px solid ${primary ? C.primary : "#e1e4ea"}`,
   background: primary ? C.primary : "#fff",
-  color: primary ? "#fff" : C.text,
+  color: primary ? "#fff" : C.textSub,
 });
 
-export const FONT = "'IBM Plex Sans KR', sans-serif";
+/** The page title of screens that keep their own title row (S3–S5, S7–S12). */
+export const TITLE = { margin: 0, fontSize: 24, fontWeight: 650, letterSpacing: -0.8 } as const;
+
+export const FONT = `Inter, "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
 export const MONO = "'IBM Plex Mono', monospace";
 
 export const theme: ThemeConfig = {
@@ -66,45 +72,71 @@ export const theme: ThemeConfig = {
     colorLinkHover: C.primaryHover,
     colorText: C.text,
     colorTextSecondary: C.muted,
+    colorTextTertiary: C.faint,
     colorBorder: C.control,
-    colorBorderSecondary: C.line,
+    colorBorderSecondary: C.lineSoft,
     colorBgLayout: C.bg,
     colorWarning: C.warn,
     colorError: C.required,
+    colorSuccess: "#56836d",
     fontFamily: FONT,
     fontFamilyCode: MONO,
-    fontSize: 13,
+    fontSize: 14,
     borderRadius: 6,
-    borderRadiusLG: 8,
+    borderRadiusLG: 10,
     controlHeight: 32,
+    controlHeightLG: 36,
   },
   components: {
-    Layout: { headerBg: "#fff", bodyBg: C.bg, headerHeight: 52, headerPadding: "0 28px" },
+    Layout: { headerBg: "#fff", bodyBg: C.bg, headerHeight: 70, headerPadding: "0 40px" },
     Menu: {
-      itemColor: C.textSub,
-      horizontalItemSelectedColor: C.primary,
-      itemHoverColor: C.primary,
-      horizontalLineHeight: "50px",
-      fontSize: 14,
+      itemColor: "#727b89",
+      itemHoverColor: "#284f9e",
+      horizontalItemSelectedColor: "#284f9e",
+      horizontalItemHoverColor: "#284f9e",
+      horizontalLineHeight: "68px",
+      activeBarHeight: 2,
+      itemPaddingInline: 16,
+      fontSize: 13,
     },
-    Card: { headerFontSize: 15, colorBorderSecondary: C.line },
+    Button: {
+      defaultBorderColor: "#e1e4ea",
+      defaultColor: C.textSub,
+      primaryShadow: "0 2px 3px #203d7010",
+      defaultShadow: "none",
+      borderRadius: 7,
+    },
+    Card: { headerFontSize: 14, colorBorderSecondary: C.line, borderRadiusLG: 10 },
     Table: {
       headerBg: C.headBg,
-      headerColor: C.textSub,
+      headerColor: "#8b93a1",
       headerSplitColor: "transparent",
       borderColor: C.lineSoft,
-      cellPaddingBlock: 9,
-      cellPaddingInline: 12,
-      cellFontSize: 13,
+      rowHoverBg: "#fafbfd",
+      cellPaddingBlock: 16,
+      cellPaddingInline: 18,
+      cellPaddingBlockSM: 10,
+      cellPaddingInlineSM: 12,
+      cellFontSize: 12,
+      cellFontSizeSM: 12,
     },
     Segmented: {
-      itemSelectedBg: C.primary,
-      itemSelectedColor: "#fff",
-      trackBg: "#fff",
-      trackPadding: 0,
+      trackBg: C.chipBg,
+      itemSelectedBg: "#fff",
+      itemSelectedColor: "#303b4e",
+      itemColor: "#8a92a0",
     },
-    Tabs: { itemColor: C.textSub, itemSelectedColor: C.text, fontSize: 13 },
-    Tag: { defaultBg: C.chipBg, defaultColor: C.textStrong },
+    Tabs: {
+      itemColor: "#8a92a0",
+      itemSelectedColor: "#303b4e",
+      itemHoverColor: "#303b4e",
+      inkBarColor: "#415f98",
+      horizontalItemGutter: 26,
+      titleFontSize: 13,
+    },
+    Tag: { defaultBg: C.chipBg, defaultColor: C.textSub },
+    Modal: { titleFontSize: 20, borderRadiusLG: 12 },
+    Drawer: { colorBgMask: "#24344c25" },
     Form: { labelFontSize: 12, labelColor: C.textStrong, verticalLabelPadding: "0 0 6px" },
   },
 };

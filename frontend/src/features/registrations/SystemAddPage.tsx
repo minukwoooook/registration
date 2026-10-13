@@ -25,7 +25,7 @@ import type {
   SystemCandidate,
   ValuesPatch,
 } from "../../api/types";
-import { C } from "../../app/theme";
+import { C, TITLE } from "../../app/theme";
 import { useLeaveGuard } from "../../app/useLeaveGuard";
 import { PredecessorBadges } from "../../components/PredecessorBadges";
 import { alarmText, reasonText } from "../../components/recommendText";
@@ -351,7 +351,7 @@ function Picker({
   return (
     <>
       <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-        <Typography.Title level={1} style={{ margin: 0, fontSize: 20 }}>
+        <Typography.Title level={1} style={TITLE}>
           System 추가
         </Typography.Title>
         <Typography.Text type="secondary">{where(hub, revision)}</Typography.Text>
@@ -758,7 +758,7 @@ function InputStep({
   return (
     <Space orientation="vertical" size={12} style={{ width: "100%" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-        <Typography.Title level={1} style={{ margin: 0, fontSize: 20 }}>
+        <Typography.Title level={1} style={TITLE}>
           {system.name}
         </Typography.Title>
         <Typography.Text type="secondary">{where}</Typography.Text>

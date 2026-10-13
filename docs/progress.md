@@ -23,6 +23,8 @@
 | P9 일괄 적용 · 비교 · View | 완료 | 2026-10-06 | `p9-done` |
 | P9a System Group | 완료 | 2026-10-13 | `p9a-done` |
 | P9b 허브 화면 정리 | 완료 | 2026-10-13 | `p9b-done` |
+| P9c System 편집 정리 | 완료 | 2026-10-13 | `p9c-done` |
+| P9d 디자인 적용 | 완료 | 2026-10-13 | `p9d-done` |
 | P10 이관 준비 | 대기 | | |
 | P11 배치 연동 (Airflow) | 대기 | | |
 
@@ -539,3 +541,25 @@
 
 **남은 일**
 - 회사 DB에 `V014` 적용(P10 이관 문서).
+
+## P9d. 디자인 적용
+
+**결과**: `make lint`, Backend 단위 358 · DB 통합 461, Frontend 445, `make e2e`(P0~P9c 62 + P9d 2 = 64)를 돌렸다. 전체 E2E 첫 실행에서 2건이 실패했다: P9d S1 시나리오는 테스트의 locator가 알림 칩과 행 두 곳에 걸려서(테스트 수정), P3 "a team's alias …"는 팀 선택 뒤 과제명 칸이 안 나와서였다. 고친 뒤 P3·P9d만 다시 돌려 6건 모두 통과했고, P3 실패는 다시 나오지 않아 원인은 조사하지 않았다. E2E가 로컬 `REG`를 비우므로 실행 전 `make db-snapshot`, 실행 뒤 `make db-load-snapshot`으로 되돌렸다.
+
+**문서와 달라진 점** (사용자 결정, screens·spec·README·implementation-plan에 반영)
+- 시각 디자인 기준을 캔버스 시안에서 [design/ui-guide.md](design/ui-guide.md)와 샘플 HTML(`docs/design/`)로 바꿨다. 가이드와 다르게 정한 점은 screens.md "디자인 적용 규칙"에 있다.
+- 상태명은 그대로 두고 색만 뜻에 맞췄다: 지원 중 파랑, 입력 필요 청회색, 완료 회색, 비활성 연회색. 황색은 기한·경고에만 쓴다. 히트맵 DONE은 "지원 종료"로 쓴다.
+- 상단 바에 로고·브레드크럼·푸터를 두지 않는다(포털 안 iframe).
+- S1: 요약 4칸(보이는 행의 합, 서버 변경 없음), 밑줄 탭, 필터 행, [초기화](보기 전환은 남기고 검색·필터·정렬을 기본값으로). 팀 전환은 Select.
+- S6: 요약 6칸(누르면 상태 필터), 오류·경고 배너와 [오류 보기 →], [초기화], 범례 7개, 점 + 상태명 칸, Revision 단위 이후 행의 P 칸 "공통", 상세 패널 410px.
+- 글꼴: Inter·Noto Sans KR을 번들(`@fontsource`), IBM Plex Sans KR을 뺐다. 코드·ID는 IBM Plex Mono 그대로.
+
+**구현 메모**
+- 공통 블록은 `components/Page.tsx`(`PageHeader`, `StatPanel`, `Panel`, `Notice`), 크기·반응형(850/520px)은 `styles/page.css`의 `reg-*` 클래스다. `Panel`의 필터 행은 antd 글자 크기 12px(`ConfigProvider`).
+- 상태 색은 `theme.ts`의 `STATE` 한 곳에 있다. `C`의 키는 그대로 두고 값만 바꿨다(`inc*`는 황색 주의 색으로 쓰인다). `heat*` 키는 없앴다.
+- 히트맵 배지 `HeatBadge`(점 + 상태명), 점만 `HeatSquare`. 계획에 적은 다른 화면의 `PageHeader` 적용 대신, 제목 글자만 `TITLE`(24px)로 맞췄다(문서 반영).
+- 새 글꼴 패키지 때문에 frontend 컨테이너를 다시 띄워야 한다(`npm ci`).
+
+**남은 일**
+- 820px 폭과 S3·S4·S5 화면은 눈으로 확인하지 않았다.
+- P3 "a team's alias …" E2E의 한 번 실패는 원인 미조사.

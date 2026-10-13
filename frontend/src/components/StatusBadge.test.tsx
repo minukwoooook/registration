@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { STATE } from "../app/theme";
 import { StatusBadge } from "./StatusBadge";
 
 describe("StatusBadge", () => {
@@ -13,12 +14,22 @@ describe("StatusBadge", () => {
     expect(screen.getByText(text)).toBeInTheDocument();
   });
 
-  it("as a hub chip shows the System name with a shape, not colour alone", () => {
+  it.each([
+    ["IN_PROGRESS", STATE.progress.bg],
+    ["INCOMPLETE", STATE.need.bg],
+    ["DONE", STATE.end.bg],
+    ["DEACTIVATED", STATE.off.bg],
+  ] as const)("colours %s like the same state elsewhere", (status, bg) => {
+    const { container } = render(<StatusBadge status={status} />);
+    expect(container.querySelector("[data-status]")).toHaveStyle({ background: bg });
+  });
+
+  it("as a hub chip shows the System name, and the status unless it is 지원 중", () => {
     const { rerender } = render(<StatusBadge status="IN_PROGRESS" name="JIRA" chip />);
-    expect(screen.getByText("JIRA").closest("[data-status]")).toHaveTextContent("●JIRA");
+    expect(screen.getByText("JIRA").closest("[data-status]")).toHaveTextContent(/^JIRA$/);
     rerender(<StatusBadge status="INCOMPLETE" missingCount={2} name="BusCfg" chip />);
     expect(screen.getByText(/BusCfg/).closest("[data-status]")).toHaveTextContent(
-      "◐BusCfg 입력 필요 2",
+      "BusCfg 입력 필요 2",
     );
   });
 

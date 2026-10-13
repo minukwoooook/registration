@@ -1,26 +1,50 @@
-/* Bundled fonts (the company network may not reach Google Fonts). */
-@import "@fontsource/ibm-plex-sans-kr/400.css";
-@import "@fontsource/ibm-plex-sans-kr/500.css";
-@import "@fontsource/ibm-plex-sans-kr/600.css";
-@import "@fontsource/ibm-plex-sans-kr/700.css";
+/* Bundled fonts (the company network may not reach a font CDN). docs/design/ui-guide.md §3 */
+@import "@fontsource/inter/400.css";
+@import "@fontsource/inter/500.css";
+@import "@fontsource/inter/600.css";
+@import "@fontsource/inter/700.css";
+@import "@fontsource/noto-sans-kr/400.css";
+@import "@fontsource/noto-sans-kr/500.css";
+@import "@fontsource/noto-sans-kr/600.css";
+@import "@fontsource/noto-sans-kr/700.css";
 @import "@fontsource/ibm-plex-mono/400.css";
 @import "@fontsource/ibm-plex-mono/500.css";
+@import "./page.css";
 
 body {
   margin: 0;
-  background: #f4f5f7;
-  color: #1d232b;
-  font-family: "IBM Plex Sans KR", sans-serif;
-  font-size: 13px;
+  background: #f7f8fa;
+  color: #242a35;
+  font-family:
+    Inter,
+    "Noto Sans KR",
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+  font-size: 14px;
+  font-synthesis: none;
 }
 
 .mono {
   font-family: "IBM Plex Mono", monospace;
 }
 
-/* Form labels in the mockups: 12px semibold. */
+/* Form labels: 12px semibold. */
 .reg-label {
   font-size: 12px;
   font-weight: 600;
-  color: #39414b;
+  color: #303948;
+}
+
+button:focus-visible,
+a:focus-visible {
+  outline: 3px solid #94b7ff;
+  outline-offset: 3px;
+}
+
+/* Table header: small, quiet (ui-guide §7.2). */
+.ant-table-wrapper .ant-table-thead > tr > th {
+  font-size: 11px;
+  font-weight: 500;
 }

@@ -23,7 +23,7 @@ import type {
   RegistrationList,
 } from "../../api/types";
 import { overviewUrl } from "../../app/overviewReturn";
-import { C } from "../../app/theme";
+import { C, TITLE } from "../../app/theme";
 import { SourceBadge } from "../../components/SourceBadge";
 import { StatusBadge } from "../../components/StatusBadge";
 import { STATUS_TEXT } from "../../components/statusText";
@@ -493,7 +493,7 @@ export function SystemViewPage() {
         <span style={{ color: C.muted }}>/ System 기준</span>
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-        <Typography.Title level={1} style={{ margin: 0, fontSize: 20 }}>
+        <Typography.Title level={1} style={TITLE}>
           {s.systemName}
         </Typography.Title>
         <Tag variant="filled">{s.scope}</Tag>

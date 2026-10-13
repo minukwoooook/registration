@@ -26,7 +26,7 @@ import type {
   SaveResult,
   ValuesPatch,
 } from "../../api/types";
-import { C } from "../../app/theme";
+import { C, TITLE } from "../../app/theme";
 import { useLeaveGuard } from "../../app/useLeaveGuard";
 import { PredecessorBadges } from "../../components/PredecessorBadges";
 import { waitingValues } from "../../components/waitingValues";
@@ -170,7 +170,7 @@ function RegistrationScreen({ regId }: { regId: number }) {
         data-testid="reg-header"
         style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}
       >
-        <Typography.Title level={1} style={{ margin: 0, fontSize: 20 }}>
+        <Typography.Title level={1} style={TITLE}>
           {reg.system.name}
         </Typography.Title>
         <Link to={`/projects/${reg.project.id}`} style={{ color: C.muted }}>

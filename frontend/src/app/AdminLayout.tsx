@@ -3,6 +3,7 @@ import { createContext, useContext, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Outlet, useLocation, useNavigate } from "react-router";
 import { useMe } from "../api/me";
+import { TITLE } from "./theme";
 
 const SCREENS = [
   { value: "/admin/systems", label: "System 목록" },
@@ -44,7 +45,7 @@ export function AdminLayout() {
   return (
     <Space orientation="vertical" size={12} style={{ width: "100%" }}>
       <div data-admin-header style={{ display: "flex", alignItems: "center", gap: 12 }}>
-        <Typography.Title level={1} style={{ margin: 0, fontSize: 20 }}>
+        <Typography.Title level={1} style={TITLE}>
           System 관리
         </Typography.Title>
         <Segmented options={SCREENS} value={current} onChange={(v) => navigate(v)} />

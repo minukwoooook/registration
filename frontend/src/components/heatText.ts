@@ -6,7 +6,7 @@ export const HEAT_LABEL: Record<HeatState, string> = {
   WARNING: "경고",
   INCOMPLETE: "입력 필요",
   OK: "정상",
-  DONE: "Done",
+  DONE: "지원 종료",
   DEACTIVATED: "비활성",
 };
 

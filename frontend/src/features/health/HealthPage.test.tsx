@@ -127,12 +127,45 @@ describe("HealthPage (S6 시스템 현황)", () => {
       team: "all",
       status: "ongoing",
     });
-    const cards = screen.getByRole("group", { name: "상태별 등록 건수" });
+    const cards = screen.getByRole("region", { name: "상태별 등록 건수" });
+    expect(within(cards).getAllByRole("button")).toHaveLength(6);
     expect(within(cards).getByRole("button", { name: /입력 필요\s*2/ })).toBeInTheDocument();
+    expect(within(cards).getByRole("button", { name: /지원 종료\s*0/ })).toBeInTheDocument();
+    const legend = screen.getByRole("list", { name: "범례" });
     expect(
-      screen.getByText(/칸 우선순위: 오류 > 경고 > 입력 필요 > 정상 > Done > 비활성/),
+      within(legend)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual(["오류", "경고", "입력 필요", "정상", "지원 종료", "비활성", "미등록"]);
+    expect(
+      screen.getByText(/칸 우선순위: 오류 > 경고 > 입력 필요 > 정상 > 지원 종료 > 비활성/),
     ).toBeInTheDocument();
     expect(screen.getByText("체크 10-05 14:00 · 매시간")).toBeInTheDocument();
+    expect(screen.getByText("Project 1개 · System 1개")).toBeInTheDocument();
+  });
+
+  it("warns about errors and warnings and filters to the errors", async () => {
+    show();
+    await screen.findByLabelText("DVFS: 오류");
+    expect(screen.getByRole("status")).toHaveTextContent("오류 1건과 경고 0건이 있습니다.");
+    await userEvent.click(screen.getByRole("button", { name: "오류 보기 →" }));
+    await waitFor(() => expect(last().get("state")).toBe("ERROR"));
+  });
+
+  it("[초기화] puts the filters back to their defaults but keeps the view", async () => {
+    const { router } = show(
+      "/health?view=revision&team=mine&status=all&state=ERROR&projectIds=10&systemIds=3&group=Power",
+    );
+    await screen.findByLabelText("DVFS: 오류");
+    await userEvent.click(screen.getByRole("button", { name: /초기화/ }));
+    await waitFor(() => expect(router.state.location.search).toBe("?view=revision"));
+    await waitFor(() =>
+      expect(Object.fromEntries(last())).toEqual({
+        view: "revision",
+        team: "all",
+        status: "ongoing",
+      }),
+    );
   });
 
   it("filters by a state card and by the toggles, kept in the URL", async () => {
@@ -144,8 +177,9 @@ describe("HealthPage (S6 시스템 현황)", () => {
       "aria-pressed",
       "true",
     );
-    await userEvent.click(screen.getByText("Revision 단위"));
-    await userEvent.click(screen.getByText("내 팀"));
+    await userEvent.click(screen.getByRole("tab", { name: "Revision 단위" }));
+    await userEvent.click(screen.getByLabelText("팀"));
+    await userEvent.click(await screen.findByTitle("내 팀"));
     await waitFor(() => expect(last().get("view")).toBe("revision"));
     expect(last().get("team")).toBe("mine");
     expect(router.state.location.search).toContain("team=mine");
@@ -196,7 +230,9 @@ describe("HealthPage (S6 시스템 현황)", () => {
     const { calls, router } = show();
     await userEvent.click(await screen.findByLabelText("DVFS: 오류"));
     const drawer = await screen.findByRole("dialog");
-    expect(within(drawer).getByText("DVFS · A칩")).toBeInTheDocument();
+    expect(within(drawer).getByText("SYSTEM HEALTH")).toBeInTheDocument();
+    expect(within(drawer).getByText("DVFS")).toBeInTheDocument();
+    expect(within(drawer).getByText("A칩")).toBeInTheDocument();
     expect(within(drawer).getByText(/2회 연속 · spec 경로 없음/)).toBeInTheDocument();
     await userEvent.click(within(drawer).getByRole("button", { name: "체크 이력" }));
     expect(await within(drawer).findByText("10-05 13:00")).toBeInTheDocument();

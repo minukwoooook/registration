@@ -1,0 +1,131 @@
+import {
+  expect,
+  test,
+  type APIRequestContext,
+  type FrameLocator,
+  type Page,
+} from "@playwright/test";
+import {
+  admin,
+  API,
+  commonSection,
+  createSystem,
+  textInput,
+  unique,
+} from "../helpers/api";
+import { shell } from "../helpers/shell";
+
+// P9d 통합 테스트: S1 요약 패널 · 탭 · [초기화], S6 요약 칸 필터 · 상세 패널 · 범례.
+
+const PM = { "X-User-Id": "pm01" };
+
+async function open(page: Page, path: string): Promise<FrameLocator> {
+  await page.goto(shell("pm01", path));
+  return page.frameLocator("#app");
+}
+
+async function publish(
+  r: APIRequestContext,
+  prefix: string,
+  required: boolean,
+) {
+  const code = unique(prefix);
+  const { id } = await createSystem(r, code, "P", unique("Grp"));
+  await admin.put(r, `/admin/systems/${id}/draft`, {
+    sections: [commonSection({ ...textInput("x"), required })],
+  });
+  await admin.post(r, `/admin/systems/${id}/draft/publish`, {});
+  return { id, name: `${code} 이름` };
+}
+
+async function projectWith(
+  r: APIRequestContext,
+  code: string,
+  systemId: number,
+) {
+  const res = await r.post(`${API}/projects`, {
+    headers: PM,
+    data: { code, name: `${code} 칩`, source: "LOCAL" },
+  });
+  expect(res.ok()).toBeTruthy();
+  const { id } = (await res.json()) as { id: number };
+  const reg = await r.post(`${API}/registrations`, {
+    headers: PM,
+    data: {
+      systemId,
+      projectId: id,
+      revisionId: null,
+      changes: [],
+      itemsAdded: [],
+    },
+  });
+  expect(reg.ok()).toBeTruthy();
+  return { id, name: `${code} 칩` };
+}
+
+test("S1: the summary panel adds up the shown rows; tabs and [초기화] work", async ({
+  page,
+  request,
+}) => {
+  const req = await publish(request, "D9REQ", true);
+  const opt = await publish(request, "D9OPT", false);
+  const prefix = unique("D9P");
+  await projectWith(request, `${prefix}A`, req.id); // 입력 필요
+  await projectWith(request, `${prefix}B`, opt.id); // 지원 중
+
+  const app = await open(page, `/overview?q=${prefix}`);
+  const stats = app.getByRole("region", { name: "등록 요약" });
+  await expect(stats).toContainText("Project2");
+  await expect(stats).toContainText("지원 중1");
+  await expect(stats).toContainText("입력 필요1");
+  await expect(app.getByText("Project 2개")).toBeVisible();
+
+  await app.getByRole("tab", { name: "System 기준" }).click();
+  await expect(app.getByRole("tab", { name: "System 기준" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(stats).toContainText(/^System\d+/);
+
+  await app.getByRole("tab", { name: "Project 기준" }).click();
+  await app.getByRole("button", { name: /초기화/ }).click();
+  await expect(app.getByLabel("Project · 별칭 검색")).toHaveValue("");
+  await expect(app.getByText(`${prefix}A 칩`, { exact: true })).toBeVisible();
+});
+
+test("S6: a summary cell filters by its state; a cell opens the detail panel", async ({
+  page,
+  request,
+}) => {
+  const req = await publish(request, "D9HREQ", true);
+  const opt = await publish(request, "D9HOPT", false);
+  const prefix = unique("D9H");
+  const a = await projectWith(request, `${prefix}A`, req.id);
+  await projectWith(request, `${prefix}B`, opt.id);
+
+  const app = await open(page, `/health?systemIds=${req.id},${opt.id}`);
+  const legend = app.getByRole("list", { name: "범례" });
+  await expect(legend).toContainText("지원 종료");
+  await expect(legend).toContainText("미등록");
+
+  const need = app
+    .getByRole("region", { name: "상태별 등록 건수" })
+    .getByRole("button", { name: /입력 필요/ });
+  await need.click();
+  await expect(need).toHaveAttribute("aria-pressed", "true");
+  const cell = app
+    .getByRole("row", { name: new RegExp(a.name) })
+    .getByLabel(`${req.name}: 입력 필요`);
+  await expect(cell).toBeVisible();
+  await expect(cell).toContainText("입력 필요");
+
+  await cell.click();
+  const drawer = app.getByRole("dialog");
+  await expect(drawer.getByText("SYSTEM HEALTH")).toBeVisible();
+  await expect(drawer.getByText(req.name)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(drawer).toBeHidden();
+
+  await need.click();
+  await expect(need).toHaveAttribute("aria-pressed", "false");
+});

@@ -1,15 +1,18 @@
+import { ReloadOutlined, SearchOutlined } from "@ant-design/icons";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Input, Segmented, Select, Space, Spin, Typography } from "antd";
+import { Input, Select, Spin, Typography } from "antd";
 import { useEffect, useRef } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { apiFetch } from "../../api/client";
 import { useLookups } from "../../api/lookups";
 import type { Overview } from "../../api/types";
 import { rememberOverview } from "../../app/overviewReturn";
-import { linkButton } from "../../app/theme";
+import { C, linkButton } from "../../app/theme";
+import { PageHeader, Panel, StatPanel } from "../../components/Page";
 import { SystemGroupFilter } from "../systems/SystemGroupFilter";
 import { UNCLASSIFIED, inGroup } from "../systems/systemGroup";
 import { AlertBar } from "./AlertBar";
+import { overviewStats } from "./overviewStats";
 import { ProjectTable, SystemTable, type Sort, type SortKey } from "./OverviewTables";
 
 const SORT_KEYS: SortKey[] = ["registered", "inProgress", "incomplete", "dueSoon", "recommended"];
@@ -105,83 +108,145 @@ export function OverviewPage() {
   const ptype = (code: string) =>
     lookups.data?.productTypes.find((p) => p.code === code)?.name ?? code;
 
+  // [초기화]: everything but the view back to its default.
+  const reset = () =>
+    update({
+      team: null,
+      status: null,
+      group: null,
+      system: null,
+      q: null,
+      sort: null,
+      order: null,
+    });
+
+  const filters = (
+    <>
+      <Input
+        className="reg-search"
+        aria-label="Project · 별칭 검색"
+        placeholder="Project · 별칭 검색"
+        prefix={<SearchOutlined style={{ color: "#8b94a4" }} />}
+        allowClear
+        value={q}
+        onChange={(e) => update({ q: e.target.value })}
+      />
+      <Select
+        aria-label="팀"
+        style={{ width: 110 }}
+        value={team}
+        onChange={(v) => update({ team: v === "all" ? null : v })}
+        options={[
+          { value: "all", label: "전체 팀" },
+          { value: "mine", label: "내 팀" },
+        ]}
+      />
+      <SystemGroupFilter
+        groups={lookups.data?.systemGroups ?? []}
+        value={group}
+        onChange={pickGroup}
+      />
+      {view === "project" && (
+        <Select
+          aria-label="System 필터"
+          allowClear
+          showSearch
+          optionFilterProp="label"
+          placeholder="System 전체"
+          style={{ width: 170 }}
+          value={system ?? undefined}
+          onChange={(v?: number) => update({ system: v ? String(v) : null })}
+          options={systems.map((s) => ({ value: s.systemId, label: s.name }))}
+        />
+      )}
+      <Select
+        aria-label="Project 상태"
+        style={{ width: 110 }}
+        value={status}
+        onChange={(v) => update({ status: v === "ongoing" ? null : v })}
+        options={[
+          { value: "ongoing", label: "진행 중" },
+          { value: "all", label: "상태 전체" },
+        ]}
+      />
+      <button type="button" className="reg-reset" onClick={reset}>
+        <ReloadOutlined /> 초기화
+      </button>
+    </>
+  );
+
+  const stats = data.data && overviewStats(data.data, view);
   return (
     <div ref={rootRef}>
-      <Space orientation="vertical" size={12} style={{ width: "100%" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-          <Typography.Title level={1} style={{ margin: 0, fontSize: 20 }}>
-            등록 현황
-          </Typography.Title>
-          <Segmented
-            value={view}
-            onChange={(v) => update({ view: v === "project" ? null : v })}
-            options={[
-              { value: "project", label: "Project 기준" },
-              { value: "system", label: "System 기준" },
-            ]}
-          />
-          <Segmented
-            value={team}
-            onChange={(v) => update({ team: v === "all" ? null : v })}
-            options={[
-              { value: "all", label: "전체" },
-              { value: "mine", label: "내 팀" },
-            ]}
-          />
-          <SystemGroupFilter
-            groups={lookups.data?.systemGroups ?? []}
-            value={group}
-            onChange={pickGroup}
-          />
-          {view === "project" && (
-            <Select
-              aria-label="System 필터"
-              allowClear
-              showSearch
-              optionFilterProp="label"
-              placeholder="System 전체"
-              style={{ width: 170 }}
-              value={system ?? undefined}
-              onChange={(v?: number) => update({ system: v ? String(v) : null })}
-              options={systems.map((s) => ({ value: s.systemId, label: s.name }))}
-            />
-          )}
-          <Select
-            aria-label="Project 상태"
-            style={{ width: 110 }}
-            value={status}
-            onChange={(v) => update({ status: v === "ongoing" ? null : v })}
-            options={[
-              { value: "ongoing", label: "진행 중" },
-              { value: "all", label: "상태 전체" },
-            ]}
-          />
-          <Input
-            aria-label="Project · 별칭 검색"
-            placeholder="Project · 별칭 검색"
-            allowClear
-            style={{ width: 200 }}
-            value={q}
-            onChange={(e) => update({ q: e.target.value })}
-          />
-          <span style={{ flexGrow: 1 }} />
-          <Link to="/projects/new" style={{ ...linkButton(true), height: 32, padding: "0 14px" }}>
+      <PageHeader
+        title="등록 현황"
+        description="Project의 System 등록 상태와 진행 상황을 한눈에 확인하세요."
+        actions={
+          <Link
+            to="/projects/new"
+            style={{ ...linkButton(true), height: 36, padding: "0 16px", fontSize: 14 }}
+          >
             + Project
           </Link>
-        </div>
-        {!data.data ? (
-          <Spin />
-        ) : (
-          <>
-            <AlertBar alerts={data.data.alerts} team={team} />
-            {group && (
-              <Typography.Text strong>
-                {group === UNCLASSIFIED ? "미분류" : `${group} 그룹`} System 기준
-              </Typography.Text>
-            )}
+        }
+      />
+      {!data.data || !stats ? (
+        <Spin />
+      ) : (
+        <>
+          <StatPanel
+            label="등록 요약"
+            items={[
+              {
+                key: "first",
+                label: stats.first.label,
+                value: stats.first.value,
+                foot: `지금 조건에 맞는 ${stats.first.label}`,
+              },
+              {
+                key: "inProgress",
+                label: "지원 중",
+                value: stats.inProgress,
+                foot: "지원 기간 중인 등록",
+              },
+              {
+                key: "incomplete",
+                label: "입력 필요",
+                value: stats.incomplete,
+                foot: "필수 항목이 비어 있는 등록",
+              },
+              {
+                key: "dueSoon",
+                label: "곧 등록 필요",
+                value: stats.dueSoon,
+                tone: stats.dueSoon > 0 ? C.warn : undefined,
+                toneValue: true,
+                foot: "알람 기한이 다가온 미등록",
+              },
+            ]}
+          />
+          <AlertBar alerts={data.data.alerts} team={team} />
+          <Panel
+            label={view === "project" ? "Project 목록" : "System 목록"}
+            tabs={[
+              { key: "project", label: "Project 기준" },
+              { key: "system", label: "System 기준" },
+            ]}
+            tab={view}
+            onTab={(v) => update({ view: v === "project" ? null : v })}
+            meta={group && `${group === UNCLASSIFIED ? "미분류" : `${group} 그룹`} System 기준`}
+            filters={filters}
+            footer={
+              view === "project"
+                ? `Project ${data.data.rows.length}개`
+                : `System ${data.data.systemRows.length}개`
+            }
+          >
             {view === "project" && system != null && (
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <Typography.Text type="secondary">
+              <div
+                style={{ display: "flex", alignItems: "center", gap: 10, padding: "0 23px 14px" }}
+              >
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                   {systemName}가 등록·추천된 Project {data.data.rows.length}건
                 </Typography.Text>
                 <span style={{ flexGrow: 1 }} />
@@ -202,9 +267,9 @@ export function OverviewPage() {
             ) : (
               <SystemTable rows={data.data.systemRows} />
             )}
-          </>
-        )}
-      </Space>
+          </Panel>
+        </>
+      )}
     </div>
   );
 }

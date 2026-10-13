@@ -3,7 +3,7 @@ import { Space, Spin, Tabs, Tag, Typography } from "antd";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { apiFetch } from "../../api/client";
 import type { SystemInfo } from "../../api/types";
-import { C } from "../../app/theme";
+import { C, TITLE } from "../../app/theme";
 import { BasicTab } from "./BasicTab";
 import { DefaultsTab } from "./DefaultsTab";
 import { DepsTab } from "./DepsTab";
@@ -75,7 +75,7 @@ export function SystemEditPage() {
         ← System 목록
       </Link>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-        <Typography.Title level={1} style={{ margin: 0, fontSize: 20 }}>
+        <Typography.Title level={1} style={TITLE}>
           {s.systemName}
         </Typography.Title>
         <span className="mono" style={{ color: C.muted }}>

@@ -1,0 +1,369 @@
+/* Page layout and building blocks: docs/design/ui-guide.md §5–6, §9 (components/Page.tsx). */
+
+.reg-main {
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 38px 48px 30px;
+}
+
+/* App header (AppLayout) */
+.reg-user {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  color: #667083;
+  white-space: nowrap;
+  line-height: normal;
+}
+.reg-avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #ecf0f6;
+  display: grid;
+  place-items: center;
+  color: #4a5b7b;
+  font-size: 11px;
+  font-weight: 600;
+}
+.reg-user-team {
+  color: #a1a8b3;
+  margin-left: 7px;
+}
+
+/* Page heading */
+.reg-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 29px;
+}
+.reg-title {
+  font-size: 28px;
+  font-weight: 650;
+  letter-spacing: -1px;
+  line-height: 1.25;
+  margin: 0 0 10px;
+  color: #242a35;
+}
+.reg-subtitle {
+  color: #7a8291;
+  font-size: 13px;
+  margin: 0;
+}
+.reg-heading-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 9px;
+}
+.reg-heading-actions small {
+  font-size: 10px;
+  color: #99a2af;
+}
+.reg-heading-actions > a,
+.reg-heading-actions > button {
+  white-space: nowrap;
+}
+
+/* Summary panel */
+.reg-stats {
+  display: grid;
+  grid-template-columns: repeat(var(--reg-cols, 4), minmax(0, 1fr));
+  border: 1px solid #e4e7ed;
+  background: #fff;
+  border-radius: 10px;
+  margin: 0 0 24px;
+  padding: 22px 0;
+  box-shadow: 0 2px 4px #182e4e03;
+}
+.reg-stat {
+  padding: 0 26px;
+  border: 0;
+  border-right: 1px solid #edf0f4;
+  border-radius: 0;
+  background: none;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+}
+.reg-stat:last-child {
+  border-right: 0;
+}
+button.reg-stat {
+  cursor: pointer;
+  margin: -22px 0;
+  padding-top: 22px;
+  padding-bottom: 22px;
+}
+button.reg-stat:first-child {
+  border-radius: 10px 0 0 10px;
+}
+button.reg-stat:last-child {
+  border-radius: 0 10px 10px 0;
+}
+button.reg-stat[aria-pressed="true"] {
+  background: #f1f5fc;
+}
+.reg-stat-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #778090;
+  font-size: 12px;
+  margin-bottom: 13px;
+}
+.reg-stat-num {
+  font-size: 29px;
+  letter-spacing: -1px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: #242a35;
+}
+.reg-stat-num small {
+  font-size: 12px;
+  letter-spacing: 0;
+  color: #a0a8b4;
+  margin-left: 6px;
+  font-weight: 400;
+}
+.reg-stat-foot {
+  color: #9299a5;
+  font-size: 11px;
+  margin-top: 8px;
+}
+
+/* Notice banner */
+.reg-notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border: 1px solid #eee2cb;
+  background: #fffaf1;
+  border-radius: 7px;
+  font-size: 12px;
+  color: #876635;
+  margin-bottom: 28px;
+}
+.reg-notice-error {
+  background: #fff8f7;
+  border-color: #f0deda;
+  color: #a26c64;
+}
+.reg-notice-body {
+  flex: 1;
+  min-width: 0;
+}
+.reg-notice-action {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.reg-notice-action button,
+.reg-notice-action a {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  padding: 2px;
+  cursor: pointer;
+}
+
+/* Data panel */
+.reg-panel {
+  background: #fff;
+  border: 1px solid #e3e7ed;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 3px 6px #162c4f03;
+}
+.reg-panel-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 23px;
+  height: 61px;
+  border-bottom: 1px solid #e9ecf1;
+}
+.reg-tabs {
+  display: flex;
+  gap: 26px;
+  height: 100%;
+}
+.reg-tabs button {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  color: #8a92a0;
+  position: relative;
+  cursor: pointer;
+}
+.reg-tabs button[aria-selected="true"] {
+  color: #303b4e;
+  font-weight: 600;
+}
+.reg-tabs button[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  bottom: -1px;
+  height: 2px;
+  left: 0;
+  right: 0;
+  background: #415f98;
+}
+.reg-panel-meta {
+  font-size: 11px;
+  color: #949ca9;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.reg-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  padding: 18px 23px;
+  align-items: center;
+}
+.reg-filters .reg-search {
+  flex: 1;
+  max-width: 320px;
+  min-width: 200px;
+}
+.reg-reset {
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  color: #8a93a3;
+  padding: 8px;
+  cursor: pointer;
+}
+.reg-panel-bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 23px;
+  color: #929aa8;
+  font-size: 11px;
+}
+
+/* Name cell: name above a small code */
+.reg-name {
+  color: #303948;
+  font-size: 13px;
+  font-weight: 550;
+}
+.reg-code {
+  font-size: 10px;
+  color: #99a1af;
+  margin-top: 5px;
+  letter-spacing: 0.4px;
+  font-family: "IBM Plex Mono", monospace;
+}
+
+/* Heatmap cell button (ui-guide §8.2 `.cell:hover`) */
+.reg-heat-cell {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 5px;
+}
+.reg-heat-cell:hover > span {
+  filter: brightness(0.96);
+  border-color: currentColor !important;
+}
+
+/* Heatmap legend */
+.reg-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+  padding: 0 23px 17px;
+  margin: 0;
+  list-style: none;
+  color: #8b94a3;
+  font-size: 11px;
+}
+.reg-legend li {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+@media (min-width: 1500px) {
+  .reg-main {
+    padding-top: 50px;
+  }
+}
+
+@media (max-width: 850px) {
+  .ant-layout .ant-layout-header {
+    padding: 0 20px;
+  }
+  .reg-main {
+    padding: 28px 20px;
+  }
+  .reg-user-name {
+    display: none;
+  }
+  .reg-heading {
+    align-items: flex-start;
+  }
+  .reg-title {
+    font-size: 24px;
+  }
+  .reg-heading-actions small {
+    display: none;
+  }
+  .reg-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 22px;
+  }
+  .reg-stat {
+    border-right: 0;
+  }
+  button.reg-stat {
+    margin: 0;
+    padding: 8px 26px;
+    border-radius: 0;
+  }
+  .reg-filters .reg-search {
+    min-width: 100%;
+    max-width: none;
+  }
+  .reg-notice {
+    align-items: flex-start;
+    line-height: 1.6;
+  }
+  .reg-panel-meta {
+    display: none;
+  }
+  .reg-legend {
+    gap: 12px;
+  }
+}
+
+@media (max-width: 520px) {
+  .reg-user {
+    display: none;
+  }
+  .reg-subtitle {
+    font-size: 11px;
+  }
+  .reg-stat {
+    padding: 0 18px;
+  }
+}

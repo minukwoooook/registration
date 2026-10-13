@@ -2,7 +2,7 @@ import { Table, Typography } from "antd";
 import type { CSSProperties, ReactNode } from "react";
 import { Link } from "react-router";
 import type { OverviewCell, OverviewRow, OverviewSystemRow } from "../../api/types";
-import { C, MONO } from "../../app/theme";
+import { C, STATE } from "../../app/theme";
 import { RecommendChip } from "../../components/RecommendChip";
 import { StatusBadge } from "../../components/StatusBadge";
 
@@ -35,19 +35,19 @@ const pill: CSSProperties = {
   boxSizing: "border-box",
 };
 const COUNT_LOOK: Record<string, CSSProperties> = {
-  inProgress: { background: C.primary, color: "#fff" },
-  incomplete: { background: C.incBg, color: C.incText, border: `1px solid ${C.incLine}` },
+  inProgress: { background: STATE.progress.bg, color: STATE.progress.fg },
+  incomplete: { background: STATE.need.bg, color: STATE.need.fg },
   dueSoon: {
     background: "#fff",
-    color: C.incText,
-    border: `1.5px solid ${C.warn}`,
-    fontWeight: 700,
+    color: STATE.attention.fg,
+    border: `1px solid ${STATE.attention.fg}`,
+    fontWeight: 600,
   },
   recommended: { background: "#fff", color: C.primary, border: `1px dashed ${C.primaryDashed}` },
 };
 
 function Count({ n, kind, label }: { n: number; kind: string; label: string }) {
-  if (n === 0) return <span style={{ color: "#c3c8ce" }}>0</span>;
+  if (n === 0) return <span style={{ color: "#c5cbd4" }}>0</span>;
   return (
     <span aria-label={`${label} ${n}`} style={{ ...pill, ...COUNT_LOOK[kind] }}>
       {n}
@@ -58,9 +58,9 @@ function Count({ n, kind, label }: { n: number; kind: string; label: string }) {
 function Progress({ counts }: { counts: OverviewRow["counts"] }) {
   const total = Math.max(counts.registered + counts.dueSoon, 1);
   const parts = [
-    { n: counts.inProgress, color: C.primary, label: "지원 중" },
-    { n: counts.incomplete, color: C.incLine, label: "입력 필요" },
-    { n: counts.dueSoon, color: C.warn, label: "곧 등록 필요" },
+    { n: counts.inProgress, color: "#7896c8", label: "지원 중" },
+    { n: counts.incomplete, color: "#aab5ca", label: "입력 필요" },
+    { n: counts.dueSoon, color: "#d6b57a", label: "곧 등록 필요" },
   ];
   return (
     <div
@@ -68,11 +68,11 @@ function Progress({ counts }: { counts: OverviewRow["counts"] }) {
       aria-label={`진행: ${parts.map((p) => `${p.label} ${p.n}`).join(", ")}`}
       style={{
         display: "flex",
-        width: 140,
-        height: 6,
-        borderRadius: 3,
+        width: 85,
+        height: 4,
+        borderRadius: 9,
         overflow: "hidden",
-        background: C.lineSoft,
+        background: "#edf0f5",
       }}
     >
       {parts.map((p) => (
@@ -165,7 +165,6 @@ export function ProjectTable({
   return (
     <Table<OverviewRow>
       rowKey="projectId"
-      size="small"
       pagination={false}
       dataSource={sorted}
       locale={{ emptyText: "조건에 맞는 Project가 없습니다" }}
@@ -183,11 +182,13 @@ export function ProjectTable({
           title: "Project",
           key: "project",
           render: (_, r) => (
-            <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
-              <b>{r.displayName}</b>
-              <span style={{ fontFamily: MONO, color: C.muted }}>{r.code}</span>
-              {r.productType && <span style={chipTag}>{productType(r.productType)}</span>}
-            </span>
+            <div>
+              <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
+                <span className="reg-name">{r.displayName}</span>
+                {r.productType && <span style={chipTag}>{productType(r.productType)}</span>}
+              </span>
+              <div className="reg-code">{r.code}</div>
+            </div>
           ),
         },
         {
@@ -256,7 +257,6 @@ export function SystemTable({ rows }: { rows: OverviewSystemRow[] }) {
   return (
     <Table<OverviewSystemRow>
       rowKey="systemId"
-      size="small"
       pagination={false}
       dataSource={rows}
       locale={{ emptyText: "표시할 System이 없습니다" }}

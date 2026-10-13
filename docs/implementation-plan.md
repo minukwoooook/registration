@@ -8,7 +8,7 @@
 - 각 단계는 DB · Backend · Frontend를 함께 만드는 **세로 조각**이다. 단계가 끝나면 docker compose로 전체를 띄워 통합 테스트를 통과해야 다음 단계로 넘어간다.
 - 단계마다 마이그레이션 파일을 하나 이상 추가한다(`V00N__<단계>.sql`). 앞 단계의 테이블은 뒤 단계에서 필요한 만큼만 확장한다.
 - 설계 문서와 다르게 구현해야 하는 것이 생기면 먼저 문서를 고친다. 되돌리기 어려운 결정이면 ADR을 추가한다.
-- 각 단계의 화면은 [screens.md](screens.md)가 가리키는 캔버스 시안 보드(PM 최종안, ADMIN 페이지)를 기준으로 구현한다. 색·글꼴·배치·배지 모양을 시안에 맞추고, 시안에 없는 부분은 같은 톤으로 만든다. 뒤 단계 기능이 들어갈 자리(추천 카드, [다른 등록에서 불러오기] 등)는 그 단계에서 채운다.
+- 각 단계의 화면은 [screens.md](screens.md)가 가리키는 캔버스 시안 보드(PM 최종안, ADMIN 페이지)를 기준으로 구현한다. 시안에 없는 부분은 같은 톤으로 만든다. P9d부터 색·글꼴·크기·배지 모양은 [design/ui-guide.md](design/ui-guide.md)를 따른다. 뒤 단계 기능이 들어갈 자리(추천 카드, [다른 등록에서 불러오기] 등)는 그 단계에서 채운다.
 - 아래 **결정 필요** 항목(D1~D10)은 표시한 단계를 시작하기 전에 정한다.
 
 ```mermaid
@@ -29,7 +29,8 @@ flowchart LR
     P9 --> P9a[P9a System Group]
     P9a --> P9b[P9b 허브 화면 정리]
     P9b --> P9c[P9c System 편집 정리]
-    P9c --> P10
+    P9c --> P9d[P9d 디자인 적용]
+    P9d --> P10
     P10 --> P11[P11 배치 연동 · Airflow]
 ```
 
@@ -540,6 +541,33 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 - S7에서 설명과 담당자(Knox ID 두 개, 하나는 HR에 없는 ID)를 넣어 System을 만들면, 목록 담당 열과 S8 기본 정보에 그대로 보인다.
 - 입력 정의에서 공통 Section에 Text Input "Jira 프로젝트 키"를 만들고, Checkbox의 플러그인(로컬 가짜 플러그인) 인자에 [Input 값 넣기]로 `{{in.<key>}}`를 넣어 Draft를 저장하면 오류 없이 저장된다.
 - P0~P9b E2E가 다시 통과한다.
+
+## P9d. 디자인 적용
+
+**목표**: 화면의 색·글꼴·크기·여백과 S1·S6의 페이지 구성을 [design/ui-guide.md](design/ui-guide.md)와 샘플 HTML에 맞춘다(screens.md → 전역 레이아웃, S1, S6, 공통 표시 규칙, 디자인 적용 규칙). 업무 규칙, API, URL 상태, 권한은 바꾸지 않는다. Backend·DB 변경이 없으므로 마이그레이션은 추가하지 않는다.
+
+**Frontend**
+- 글꼴: `@fontsource/inter`, `@fontsource/noto-sans-kr`을 넣고 IBM Plex Sans KR을 뺀다. 코드·ID는 IBM Plex Mono 그대로. 기본 글자 14px.
+- 토큰(`app/theme.ts`): `C`의 키는 유지하고 값을 가이드 4장 토큰으로 바꾼다. 상태 색은 `STATE`(Registration Status와 히트맵 상태 → 배경·글자 색) 한 곳에 둔다. antd 테마: Button·Input·Select(radius 6~7px), Table(헤더 11px `#fafbfc`, 행 구분선만), Tabs(밑줄), Menu(활성 밑줄), Drawer, Modal.
+- 공통 레이아웃(`AppLayout`): 70px 상단 바, 이니셜 아바타, 본문 최대 폭 1360px. `data-scroll-root`는 그대로 둔다.
+- 공통 컴포넌트(`components/Page.tsx`, 크기·반응형은 `styles/page.css`): `PageHeader`(제목 · 설명 · 동작), `StatPanel`(한 패널 n칸, 누를 수 있는 칸은 `aria-pressed`), `Panel`(밑줄 탭 · 오른쪽 메타 · 필터 행 · 본문 · 하단), `Notice`(황색/적색 배너).
+- 배지: `StatusBadge`, `HeatSquare`/`HealthBadge`를 옅은 배경 + 점 + 상태명으로 바꾼다. 히트맵 DONE 이름은 "지원 종료".
+- S1: 제목·설명·[+ Project] → 요약 4칸(보이는 행의 합) → 알림 배너 → 패널(탭 · 필터 행 · [초기화] · 표 · 결과 수). Project 칸은 이름 아래 코드(mono). 팀 전환은 Select로 바꾼다.
+- S6: 제목·설명·[지금 체크]와 체크 시각 → 요약 6칸 → 오류·경고 배너 → 패널(탭 · 필터 행 · [초기화] · 범례 · 2단 머리 히트맵 · 결과 수). 칸은 점 + 상태명 버튼. 상세 Drawer 폭 410px.
+- 나머지 화면: 토큰이 바뀌는 것 외에 S3·S4·S5·S12·S7~S11의 제목 글자를 공통 `TITLE`(24px)로 맞춘다. 제목 줄의 배치(배지, 버튼)는 그대로.
+
+**테스트 (먼저 쓴다)**
+- 단위(Vitest): S1 요약 수치 함수(Project 기준: 행 수와 `counts` 합, System 기준: System 수와 합).
+- 컴포넌트: `PageHeader`, `StatPanel`(누르면 `onSelect`, 선택 칸 `aria-pressed`), `Panel`(탭이 `role="tab"`과 `aria-selected`), `Notice`. `StatusBadge`·`HeatSquare`가 상태명을 쓴다(DONE 히트맵 "지원 종료"). `OverviewPage`: 요약 4칸 수치, 탭으로 보기 전환, 팀 Select, [초기화]가 URL의 검색·필터·정렬을 지운다. `HealthPage`: 요약 6칸을 누르면 `state` 필터, 오류·경고 배너와 [오류 보기 →], [초기화], 범례 7개. `HeatTable`: 칸 버튼 이름에 상태명, Revision 단위 이후 행의 P 칸 "공통".
+- Segmented(`radio`)나 "Done" 문구에 기대는 기존 테스트(`OverviewPage`, `HealthPage`, `HeatTable`, `CellDrawer`)는 새 화면에 맞춰 먼저 고친다.
+
+**통합 테스트** (`e2e/p9d`)
+- S1: Project 2개를 만들고 하나에 입력 필요 등록을 두면 요약 칸이 "Project 2", "입력 필요 1"이다. [System 기준] 탭으로 바꾸면 첫 칸이 System 수다. 검색어를 넣고 [초기화]를 누르면 검색이 비고 두 Project가 다시 보인다.
+- S6: 요약의 "입력 필요" 칸을 누르면 그 상태 칸만 남고 다시 누르면 풀린다. 칸을 누르면 상세 패널이 열리고 Escape로 닫힌다. 범례에 "지원 종료"가 있다.
+- 앞 단계 E2E 중 S1·S6의 바뀐 컨트롤(Segmented, "Done")에 기대는 것은 새 화면에 맞춰 고친다. P0~P9c E2E가 다시 통과한다.
+- Playwright MCP로 1440 / 820 / 390 폭에서 S1·S6을 캡처해 샘플과 비교하고, 다른 화면도 한 번씩 열어 깨진 곳이 없는지 본다.
+
+---
 
 ## P10. 이관 준비 · 전체 회귀
 

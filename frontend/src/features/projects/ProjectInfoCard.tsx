@@ -19,7 +19,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { ApiError, apiFetch } from "../../api/client";
 import type { Lookups, ProjectCard } from "../../api/types";
-import { C } from "../../app/theme";
+import { C, TITLE } from "../../app/theme";
 import { TeamsAliasesDialog } from "./TeamsAliasesDialog";
 
 // Compared/resynced ERP fields (spec.md → Project 허브).
@@ -93,7 +93,7 @@ export function ProjectInfoCard({ card, lookups, canManageTeams, onChanged, onDe
     <Card size="small" styles={{ body: { padding: "16px 20px" } }}>
       <Space orientation="vertical" size={8} style={{ width: "100%" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-          <Typography.Title level={1} style={{ margin: 0, fontSize: 20 }}>
+          <Typography.Title level={1} style={TITLE}>
             {card.displayName}
           </Typography.Title>
           {card.displayName !== card.name && (

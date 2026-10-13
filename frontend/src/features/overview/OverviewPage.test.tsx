@@ -97,7 +97,8 @@ describe("OverviewPage (S1 등록 현황)", () => {
   it("keeps the filters in the URL and refetches", async () => {
     const router = show();
     await screen.findByText("A칩");
-    await userEvent.click(screen.getByTitle("내 팀"));
+    await userEvent.click(screen.getByLabelText("팀"));
+    await userEvent.click(await screen.findByTitle("내 팀"));
     await waitFor(() => expect(last().get("team")).toBe("mine"));
     expect(router.state.location.search).toContain("team=mine");
     expect(screen.getByText("내 팀 Project 알림")).toBeInTheDocument();
@@ -151,10 +152,43 @@ describe("OverviewPage (S1 등록 현황)", () => {
   it("switches to the System view", async () => {
     const router = show();
     await screen.findByText("A칩");
-    await userEvent.click(screen.getByTitle("System 기준"));
+    await userEvent.click(screen.getByRole("tab", { name: "System 기준" }));
     expect(await screen.findByText("DVFS")).toBeInTheDocument();
     expect(router.state.location.search).toContain("view=system");
     expect(last().get("view")).toBe("system");
+  });
+
+  it("sums the shown rows in the summary panel, per view", async () => {
+    const router = show();
+    await screen.findByText("A칩");
+    const stats = screen.getByRole("region", { name: "등록 요약" });
+    expect(stats).toHaveTextContent("Project1");
+    expect(stats).toHaveTextContent("지원 중1");
+    expect(stats).toHaveTextContent("입력 필요1");
+    expect(stats).toHaveTextContent("곧 등록 필요0");
+    await userEvent.click(screen.getByRole("tab", { name: "System 기준" }));
+    await waitFor(() => expect(router.state.location.search).toContain("view=system"));
+    await waitFor(() =>
+      expect(screen.getByRole("region", { name: "등록 요약" })).toHaveTextContent("System1"),
+    );
+    expect(screen.getByText("System 1개")).toBeInTheDocument();
+  });
+
+  it("shows how many rows are shown under the table", async () => {
+    show();
+    await screen.findByText("A칩");
+    expect(screen.getByText("Project 1개")).toBeInTheDocument();
+  });
+
+  it("[초기화] puts search, filters and sort back to their defaults", async () => {
+    const router = show(
+      "/overview?team=mine&status=all&group=Tools&system=4&q=%EC%B9%A9&sort=incomplete&order=desc",
+    );
+    await screen.findByText("A칩");
+    await userEvent.click(screen.getByRole("button", { name: /초기화/ }));
+    await waitFor(() => expect(router.state.location.search).toBe(""));
+    await waitFor(() => expect(last().get("team")).toBe("all"));
+    expect(screen.getByLabelText("Project · 별칭 검색")).toHaveValue("");
   });
 
   it("opens the hub from a row and remembers the list address", async () => {

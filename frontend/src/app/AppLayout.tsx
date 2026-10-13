@@ -1,7 +1,6 @@
-import { Layout, Menu, Result, Spin, Typography, type MenuProps } from "antd";
+import { Layout, Menu, Result, Spin, type MenuProps } from "antd";
 import { Outlet, useLocation, useNavigate } from "react-router";
 import { useMe } from "../api/me";
-import { C } from "./theme";
 import { useRouteNotifier } from "./useRouteNotifier";
 
 const PM_MENU: MenuProps["items"] = [
@@ -52,7 +51,7 @@ export function AppLayout() {
           display: "flex",
           alignItems: "center",
           gap: 16,
-          borderBottom: `1px solid ${C.line}`,
+          borderBottom: "1px solid #e6e8ed",
         }}
       >
         <Menu
@@ -62,13 +61,21 @@ export function AppLayout() {
           onClick={({ key }) => navigate(key)}
           style={{ flex: 1, minWidth: 0, borderBottom: "none" }}
         />
-        <Typography.Text style={{ color: C.textSub }}>
-          <span>{user.name}</span> · <span>{user.teamName}</span>
-        </Typography.Text>
+        <div className="reg-user">
+          <span className="reg-avatar" aria-hidden>
+            {user.name.slice(0, 1)}
+          </span>
+          <span className="reg-user-name">
+            <span>{user.name}</span>
+            <span className="reg-user-team">{user.teamName}</span>
+          </span>
+        </div>
       </Layout.Header>
       {/* data-scroll-root: lists keep and restore their scroll position here (S1). */}
-      <Layout.Content data-scroll-root style={{ overflow: "auto", padding: "20px 28px" }}>
-        <Outlet />
+      <Layout.Content data-scroll-root style={{ overflow: "auto" }}>
+        <div className="reg-main">
+          <Outlet />
+        </div>
       </Layout.Content>
     </Layout>
   );

@@ -1,13 +1,14 @@
+import { InfoCircleOutlined, ReloadOutlined } from "@ant-design/icons";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Segmented, Select, Space, Spin, Typography } from "antd";
-import { useEffect, useState } from "react";
+import { Button, Select, Spin, Typography } from "antd";
+import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import { apiFetch } from "../../api/client";
 import { useLookups } from "../../api/lookups";
 import type { Heatmap, HeatmapRow, HeatState, Job, JobStarted } from "../../api/types";
-import { C } from "../../app/theme";
 import { HeatSquare } from "../../components/HealthBadge";
 import { HEAT_LABEL, shortTime } from "../../components/heatText";
+import { Notice, PageHeader, Panel, StatPanel } from "../../components/Page";
 import { SystemGroupFilter } from "../systems/SystemGroupFilter";
 import { inGroup } from "../systems/systemGroup";
 import { CellDrawer } from "./CellDrawer";
@@ -16,7 +17,24 @@ import { HeatTable } from "./HeatTable";
 const STATES = Object.keys(HEAT_LABEL) as HeatState[];
 const ids = (text: string | null) => (text ? text.split(",").map(Number).filter(Boolean) : []);
 
-// S6 시스템 현황 (/health, canvas H3 · H4). Filters live in the URL.
+// What each summary cell counts (screens.md → S6, spec → 시스템 현황).
+const FOOT: Record<HeatState, string> = {
+  ERROR: "체크 결과 실패",
+  WARNING: "체크 기준 확인 필요",
+  INCOMPLETE: "필수 입력이 빈 등록",
+  OK: "체크 정상 또는 체크 없음",
+  DONE: "지원 기간 종료",
+  DEACTIVATED: "수동 비활성",
+};
+// Label colours of the summary (ui-guide §4.3 요약·범례 글자).
+const TONE: Partial<Record<HeatState, string>> = {
+  ERROR: "#b75b60",
+  WARNING: "#b28a45",
+  INCOMPLETE: "#7382a1",
+  OK: "#56836d",
+};
+
+// S6 시스템 현황 (/health). Filters live in the URL.
 export function HealthPage() {
   const [params, setParams] = useSearchParams();
   const lookups = useLookups();
@@ -53,6 +71,16 @@ export function HealthPage() {
       },
       { replace: true },
     );
+  // [초기화]: everything but the view back to its default.
+  const reset = () =>
+    update({
+      team: null,
+      status: null,
+      state: null,
+      projectIds: null,
+      systemIds: null,
+      group: null,
+    });
 
   const ptype = (code: string) =>
     lookups.data?.productTypes.find((p) => p.code === code)?.name ?? code;
@@ -72,163 +100,186 @@ export function HealthPage() {
       (r) => r.projectId === open.row.projectId && r.revisionId === open.row.revisionId,
     );
   const openColumn = open && heat?.columns.find((c) => c.systemId === open.systemId);
+  const errors = heat?.summary.ERROR ?? 0;
+  const warnings = heat?.summary.WARNING ?? 0;
+  const projects = new Set(heat?.rows.map((r) => r.projectId)).size;
+
+  const filters = (
+    <>
+      <Select
+        aria-label="Project 필터"
+        mode="multiple"
+        allowClear
+        showSearch
+        optionFilterProp="label"
+        placeholder="Project 전체"
+        maxTagCount="responsive"
+        style={{ minWidth: 200 }}
+        value={projectIds}
+        onChange={(v: number[]) => update({ projectIds: v.join(",") || null })}
+        options={(heat?.projectOptions ?? []).map((p) => ({
+          value: p.projectId,
+          label: p.displayName,
+        }))}
+      />
+      <Select
+        aria-label="팀"
+        style={{ width: 110 }}
+        value={team}
+        onChange={(v) => update({ team: v === "all" ? null : v })}
+        options={[
+          { value: "all", label: "전체 팀" },
+          { value: "mine", label: "내 팀" },
+        ]}
+      />
+      <Select
+        aria-label="Project 상태"
+        style={{ width: 110 }}
+        value={status}
+        onChange={(v) => update({ status: v === "ongoing" ? null : v })}
+        options={[
+          { value: "ongoing", label: "진행 중" },
+          { value: "all", label: "전체" },
+        ]}
+      />
+      <SystemGroupFilter
+        groups={lookups.data?.systemGroups ?? []}
+        value={group}
+        onChange={pickGroup}
+      />
+      <Select
+        aria-label="System 필터"
+        mode="multiple"
+        allowClear
+        showSearch
+        optionFilterProp="label"
+        placeholder="System 전체"
+        maxTagCount="responsive"
+        style={{ minWidth: 170 }}
+        value={systemIds}
+        onChange={(v: number[]) => update({ systemIds: v.join(",") || null })}
+        options={allSystems
+          .filter((s) => inGroup(s.group, group))
+          .map((s) => ({ value: s.systemId, label: s.name }))}
+      />
+      <button type="button" className="reg-reset" onClick={reset}>
+        <ReloadOutlined /> 초기화
+      </button>
+    </>
+  );
 
   return (
-    <Space orientation="vertical" size={12} style={{ width: "100%" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-        <Typography.Title level={1} style={{ margin: 0, fontSize: 20 }}>
-          시스템 현황
-        </Typography.Title>
-        <Segmented
-          value={view}
-          onChange={(v) => update({ view: v === "project" ? null : v })}
-          options={[
-            { value: "project", label: "Project 단위" },
-            { value: "revision", label: "Revision 단위" },
-          ]}
-        />
-        <Segmented
-          value={status}
-          onChange={(v) => update({ status: v === "ongoing" ? null : v })}
-          options={[
-            { value: "ongoing", label: "진행 중" },
-            { value: "all", label: "전체" },
-          ]}
-        />
-        <Segmented
-          value={team}
-          onChange={(v) => update({ team: v === "all" ? null : v })}
-          options={[
-            { value: "all", label: "전체 팀" },
-            { value: "mine", label: "내 팀" },
-          ]}
-        />
-        <Select
-          aria-label="Project 필터"
-          mode="multiple"
-          allowClear
-          showSearch
-          optionFilterProp="label"
-          placeholder="Project 전체"
-          maxTagCount="responsive"
-          style={{ minWidth: 170 }}
-          value={projectIds}
-          onChange={(v: number[]) => update({ projectIds: v.join(",") || null })}
-          options={(heat?.projectOptions ?? []).map((p) => ({
-            value: p.projectId,
-            label: p.displayName,
-          }))}
-        />
-        <SystemGroupFilter
-          groups={lookups.data?.systemGroups ?? []}
-          value={group}
-          onChange={pickGroup}
-        />
-        <Select
-          aria-label="System 필터"
-          mode="multiple"
-          allowClear
-          showSearch
-          optionFilterProp="label"
-          placeholder="System 전체"
-          maxTagCount="responsive"
-          style={{ minWidth: 170 }}
-          value={systemIds}
-          onChange={(v: number[]) => update({ systemIds: v.join(",") || null })}
-          options={allSystems
-            .filter((s) => inGroup(s.group, group))
-            .map((s) => ({ value: s.systemId, label: s.name }))}
-        />
-        <span style={{ flexGrow: 1 }} />
-        {heat?.checkedAt && (
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            체크 {shortTime(heat.checkedAt)} · 매시간
-          </Typography.Text>
-        )}
-        <CheckAll />
-      </div>
+    <div>
+      <PageHeader
+        title="시스템 현황"
+        description="Project별 System 상태를 비교하고, 확인이 필요한 항목을 빠르게 찾아보세요."
+        actions={
+          <CheckAll
+            checked={heat?.checkedAt ? `체크 ${shortTime(heat.checkedAt)} · 매시간` : null}
+          />
+        }
+      />
       {!heat ? (
         <Spin />
       ) : (
         <>
-          <div
-            role="group"
-            aria-label="상태별 등록 건수"
-            style={{ display: "flex", gap: 10, alignItems: "stretch", flexWrap: "wrap" }}
-          >
-            {STATES.map((s) => (
-              <button
-                key={s}
-                type="button"
-                aria-pressed={state === s}
-                onClick={() => update({ state: state === s ? null : s })}
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 2,
-                  padding: "10px 16px",
-                  minWidth: 110,
-                  textAlign: "left",
-                  cursor: "pointer",
-                  fontFamily: "inherit",
-                  background: state === s ? C.primarySoft : "#fff",
-                  border: `1px solid ${state === s ? C.primary : C.line}`,
-                  borderRadius: 8,
-                }}
-              >
-                <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12 }}>
+          <StatPanel
+            label="상태별 등록 건수"
+            selected={state}
+            onSelect={(s) => update({ state: state === s ? null : s })}
+            items={STATES.map((s) => ({
+              key: s,
+              label: (
+                <>
                   <HeatSquare state={s} />
                   {HEAT_LABEL[s]}
-                </span>
-                <span style={{ fontSize: 22, fontWeight: 700 }}>{heat.summary[s] ?? 0}</span>
-              </button>
-            ))}
-            <Typography.Text type="secondary" style={{ alignSelf: "center" }}>
-              등록 건 기준 · 누르면 해당 상태만 필터
-            </Typography.Text>
-          </div>
-          <Legend />
-          <HeatTable
-            data={heat}
-            view={view}
-            productType={ptype}
-            onOpen={(row, column) => setOpen({ row, systemId: column.systemId })}
+                </>
+              ),
+              tone: TONE[s],
+              value: (
+                <>
+                  {heat.summary[s] ?? 0}
+                  <small>건</small>
+                </>
+              ),
+              foot: FOOT[s],
+            }))}
           />
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            Project 열 고정 · 보이는 Project 중 아무도 안 쓰는 System 열은 숨김 · PR 칸 = Revision
-            중 가장 나쁜 상태 · 정상에는 체크 쿼리 없는 지원 중 포함
-          </Typography.Text>
+          {errors + warnings > 0 && (
+            <Notice
+              tone="error"
+              icon={<InfoCircleOutlined />}
+              action={
+                <button
+                  type="button"
+                  onClick={() => update({ state: errors > 0 ? "ERROR" : "WARNING" })}
+                >
+                  {errors > 0 ? "오류 보기 →" : "경고 보기 →"}
+                </button>
+              }
+            >
+              오류 <b>{errors}</b>건과 경고 <b>{warnings}</b>건이 있습니다.
+            </Notice>
+          )}
+          <Panel
+            label="Project별 System 상태"
+            tabs={[
+              { key: "project", label: "Project 단위" },
+              { key: "revision", label: "Revision 단위" },
+            ]}
+            tab={view}
+            onTab={(v) => update({ view: v === "project" ? null : v })}
+            meta="등록 건 기준 · 요약 칸을 누르면 그 상태만 필터"
+            filters={filters}
+            footer={
+              <>
+                <span>{`Project ${projects}개 · System ${heat.columns.length}개`}</span>
+                <span>
+                  Project 열 고정 · 보이는 Project 중 아무도 안 쓰는 System 열은 숨김 · PR 칸 =
+                  Revision 중 가장 나쁜 상태 · 정상에는 체크 쿼리 없는 지원 중 포함
+                </span>
+              </>
+            }
+          >
+            <Legend />
+            <HeatTable
+              data={heat}
+              view={view}
+              productType={ptype}
+              onOpen={(row, column) => setOpen({ row, systemId: column.systemId })}
+            />
+          </Panel>
         </>
       )}
       {openRow && openColumn && (
         <CellDrawer row={openRow} column={openColumn} onClose={() => setOpen(null)} />
       )}
-    </Space>
+    </div>
   );
 }
 
 function Legend() {
+  const item = (key: string, state: HeatState | null, text: ReactNode) => (
+    <li key={key} style={{ color: state ? (TONE[state] ?? undefined) : undefined }}>
+      <HeatSquare state={state} />
+      {text}
+    </li>
+  );
   return (
-    <div style={{ display: "flex", gap: 16, alignItems: "center", fontSize: 12, flexWrap: "wrap" }}>
-      {STATES.map((s) => (
-        <span key={s} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-          <HeatSquare state={s} />
-          {s === "DONE" ? "Done (지원 기간 종료)" : HEAT_LABEL[s]}
-        </span>
-      ))}
-      <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-        <HeatSquare state={null} />
-        미등록
-      </span>
-      <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-        · 칸 우선순위: 오류 &gt; 경고 &gt; 입력 필요 &gt; 정상 &gt; Done &gt; 비활성
+    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline" }}>
+      <ul aria-label="범례" className="reg-legend">
+        {STATES.map((s) => item(s, s, HEAT_LABEL[s]))}
+        {item("NONE", null, "미등록")}
+      </ul>
+      <Typography.Text type="secondary" style={{ fontSize: 11, padding: "0 23px 17px" }}>
+        칸 우선순위: 오류 &gt; 경고 &gt; 입력 필요 &gt; 정상 &gt; 지원 종료 &gt; 비활성
       </Typography.Text>
     </div>
   );
 }
 
 // [지금 체크]: starts (or joins) the full check and follows its progress (GET /jobs/{id}).
-function CheckAll() {
+function CheckAll({ checked }: { checked: string | null }) {
   const qc = useQueryClient();
   const [jobId, setJobId] = useState<number | null>(null);
   const start = useMutation({
@@ -252,20 +303,28 @@ function CheckAll() {
     if (finished) qc.invalidateQueries({ queryKey: ["heatmap"] });
   }, [finished, jobId, qc]);
   return (
-    <Space>
-      {running && job.data && (
-        <Typography.Text style={{ fontSize: 12 }}>
+    <>
+      <Button
+        type="primary"
+        size="large"
+        style={{ fontSize: 14 }}
+        onClick={() => start.mutate()}
+        loading={start.isPending || running}
+      >
+        지금 체크
+      </Button>
+      {running && job.data ? (
+        <small role="status">
           체크 중 {job.data.done}/{job.data.total}
-        </Typography.Text>
+        </small>
+      ) : (
+        checked && <small>{checked}</small>
       )}
       {failed && (
-        <Typography.Text type="danger" style={{ fontSize: 12 }}>
+        <Typography.Text type="danger" style={{ fontSize: 11 }}>
           전체 체크 실패: {failed}
         </Typography.Text>
       )}
-      <Button size="small" onClick={() => start.mutate()} loading={start.isPending || running}>
-        지금 체크
-      </Button>
-    </Space>
+    </>
   );
 }

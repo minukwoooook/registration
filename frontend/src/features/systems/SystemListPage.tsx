@@ -6,7 +6,7 @@ import { apiFetch } from "../../api/client";
 import { useLookups } from "../../api/lookups";
 import type { Scope, SystemDefaultPtypes, SystemInfo } from "../../api/types";
 import { AdminToolbar } from "../../app/AdminLayout";
-import { C } from "../../app/theme";
+import { C, STATE } from "../../app/theme";
 import { codeFromName } from "./keyGen";
 import { OwnerInput } from "./OwnerInput";
 import { SystemGroupFilter } from "./SystemGroupFilter";
@@ -156,7 +156,7 @@ export function SystemListPage() {
             title: "상태 체크",
             render: (_, s) =>
               s.healthCheck ? (
-                <span aria-label="상태 체크 사용" style={{ color: C.heatOk, fontWeight: 600 }}>
+                <span aria-label="상태 체크 사용" style={{ color: STATE.ok.fg, fontWeight: 600 }}>
                   ✓ 사용
                 </span>
               ) : (

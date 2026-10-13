@@ -1,8 +1,10 @@
-import { Button, Card, Typography } from "antd";
+import { ClockCircleOutlined } from "@ant-design/icons";
+import { Button } from "antd";
 import { useState, type CSSProperties } from "react";
 import { Link } from "react-router";
 import type { OverviewAlert } from "../../api/types";
-import { C } from "../../app/theme";
+import { STATE } from "../../app/theme";
+import { Notice } from "../../components/Page";
 import { dueText } from "../../components/recommendText";
 
 const SHOWN = 5;
@@ -11,33 +13,30 @@ const chip = (look: CSSProperties): CSSProperties => ({
   display: "inline-flex",
   alignItems: "center",
   gap: 5,
-  height: 24,
+  height: 22,
   padding: "0 8px",
   borderRadius: 5,
-  fontSize: 12,
+  fontSize: 11,
   fontWeight: 500,
   whiteSpace: "nowrap",
   boxSizing: "border-box",
+  border: "1px solid transparent",
   ...look,
 });
 const DUE = chip({
   background: "#fff",
-  border: `1.5px solid ${C.warn}`,
-  color: C.incText,
-  fontWeight: 700,
+  border: `1px solid ${STATE.attention.fg}`,
+  color: STATE.attention.fg,
+  fontWeight: 600,
 });
 const OVERDUE = chip({
   background: "#fff",
-  border: `1.5px solid ${C.required}`,
-  color: C.required,
-  fontWeight: 700,
+  border: `1px solid ${STATE.error.fg}`,
+  color: STATE.error.fg,
+  fontWeight: 600,
 });
-const INCOMPLETE = chip({
-  background: C.incBg,
-  border: `1px solid ${C.incLine}`,
-  color: C.incText,
-});
-const pill = (look: CSSProperties) => ({ ...chip(look), height: 22, borderRadius: 11 });
+const INCOMPLETE = chip({ background: STATE.need.bg, color: STATE.need.fg });
+const pill = (look: CSSProperties) => chip(look);
 
 function target(a: OverviewAlert): string {
   if (a.kind === "INCOMPLETE") return `/registrations/${a.registrationId}`;
@@ -59,25 +58,26 @@ export function AlertBar({ alerts, team }: { alerts: OverviewAlert[]; team: "min
   const count = (kind: string) => alerts.filter((a) => a.kind === kind).length;
   const shown = all ? alerts : alerts.slice(0, SHOWN);
   return (
-    <Card size="small" styles={{ body: { padding: "10px 16px" } }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+    <Notice tone="warn" icon={<ClockCircleOutlined />}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
         <b>{team === "mine" ? "내 팀 Project 알림" : "Project 알림"}</b>
         <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-          <span style={pill({ background: C.incBg, border: `1px solid ${C.incLine}` })}>
-            입력 필요
-          </span>
-          <b style={{ fontSize: 14 }}>{count("INCOMPLETE")}</b>
+          <span style={pill({ background: STATE.need.bg, color: STATE.need.fg })}>입력 필요</span>
+          <b style={{ fontSize: 13 }}>{count("INCOMPLETE")}</b>
         </span>
         <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-          <span style={pill({ border: `1.5px solid ${C.warn}`, color: C.incText })}>
+          <span
+            style={pill({
+              border: `1px solid ${STATE.attention.fg}`,
+              color: STATE.attention.fg,
+            })}
+          >
             곧 등록 필요
           </span>
-          <b style={{ fontSize: 14 }}>{count("DUE_SOON")}</b>
+          <b style={{ fontSize: 13 }}>{count("DUE_SOON")}</b>
         </span>
-        <Typography.Text type="secondary">|</Typography.Text>
-        {alerts.length === 0 && (
-          <Typography.Text type="secondary">처리할 알림이 없습니다</Typography.Text>
-        )}
+        <span style={{ color: "#d8c9a8" }}>|</span>
+        {alerts.length === 0 && <span>처리할 알림이 없습니다</span>}
         {shown.map((a) => (
           <Link
             key={`${a.kind}-${a.projectId}-${a.revisionId}-${a.systemId}`}
@@ -91,11 +91,16 @@ export function AlertBar({ alerts, team }: { alerts: OverviewAlert[]; team: "min
           </Link>
         ))}
         {alerts.length > SHOWN && (
-          <Button type="link" size="small" onClick={() => setAll(!all)}>
+          <Button
+            type="link"
+            size="small"
+            style={{ color: "inherit", fontSize: 12 }}
+            onClick={() => setAll(!all)}
+          >
             {all ? "접기" : `모두 보기 (${alerts.length})`}
           </Button>
         )}
       </div>
-    </Card>
+    </Notice>
   );
 }

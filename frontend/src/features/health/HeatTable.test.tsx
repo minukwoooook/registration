@@ -71,7 +71,6 @@ describe("HeatTable (S6 히트맵)", () => {
     expect(heads).toEqual([
       "Project",
       "Project 공통 (P)",
-      "",
       "Revision별 (PR)",
       "JIRAP",
       "BusCfgP",
@@ -90,9 +89,26 @@ describe("HeatTable (S6 히트맵)", () => {
     expect(within(row).getByLabelText("DVFS: 오류")).toBeInTheDocument();
     expect(within(row).getByLabelText("JIRA: 정상")).toBeInTheDocument();
     expect(within(row).getByLabelText("BusCfg: 미등록")).toBeInTheDocument();
+    // the state is written in the cell, not shown by colour alone
+    expect(within(row).getByLabelText("DVFS: 오류")).toHaveTextContent("오류");
+    expect(within(row).getByLabelText("BusCfg: 미등록")).toHaveTextContent("미등록");
   });
 
-  it("labels only the groups there are, without a separator for one group", () => {
+  it("writes 공통 in the P cells of a Project's later Revision rows", () => {
+    const data = {
+      ...DATA,
+      rows: [
+        { ...DATA.rows[0], revisionId: 5, revisionName: "EVT0" },
+        { ...DATA.rows[0], revisionId: 6, revisionName: "EVT1" },
+      ],
+    };
+    renderAt(<HeatTable data={data} view="revision" productType={ptype} onOpen={() => {}} />);
+    const second = screen.getAllByRole("row").at(-1)!;
+    expect(within(second).getAllByText("공통")).toHaveLength(2);
+    expect(within(second).getByLabelText("DVFS: 오류")).toBeInTheDocument();
+  });
+
+  it("labels only the groups there are", () => {
     const data = { ...DATA, columns: DATA.columns.filter((c) => c.scope === "PR") };
     renderAt(<HeatTable data={data} view="project" productType={ptype} onOpen={() => {}} />);
     const heads = screen.getAllByRole("columnheader").map((h) => h.textContent);
