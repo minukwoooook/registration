@@ -40,35 +40,35 @@ describe("RevisionHeaders", () => {
     expect(within(proto as HTMLElement).getByText("MTO 미정")).toBeInTheDocument();
   });
 
-  it("is the header row of the System × Revision table", () => {
+  it("is the header row of the System × Revision table, after System Group and System", () => {
     renderAt(
       <RevisionHeaders
         revisions={REVS}
         onChanged={vi.fn()}
         rows={[
-          { systemId: 3, name: "DVFS", predecessors: ["JIRA"], defaultSystem: true, cells: {} },
-        ]}
-        recommendedRows={[
-          { systemId: 4, name: "PowerSim", predecessors: [], defaultSystem: false, cells: {} },
+          {
+            systemId: 3,
+            name: "DVFS",
+            group: "Power",
+            predecessors: ["JIRA"],
+            defaultSystem: true,
+            cells: {},
+          },
         ]}
         renderCell={(row, rev) => `${row.name}@${rev.name}`}
       />,
     );
     const headers = screen.getAllByRole("columnheader").map((h) => h.textContent);
-    expect(headers[0]).toBe("System");
+    expect(headers.slice(0, 2)).toEqual(["System Group", "System"]);
+    expect(screen.getByRole("cell", { name: "Power" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "DVFS@PROTO" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "DVFS기본선행 JIRA" })).toBeInTheDocument();
-    // recommended-only rows come after their own heading
-    const cells = screen.getAllByRole("cell").map((c) => c.textContent);
-    expect(cells.indexOf("추천 · 아직 어느 Revision에도 없음")).toBeLessThan(
-      cells.indexOf("PowerSim@PROTO"),
-    );
   });
 
   it("leaves adding a Revision to the hub's top button", () => {
     show();
     expect(screen.queryByRole("button", { name: /Revision 추가/ })).not.toBeInTheDocument();
-    expect(screen.getAllByRole("columnheader")).toHaveLength(REVS.length + 1);
+    expect(screen.getAllByRole("columnheader")).toHaveLength(REVS.length + 2);
   });
 
   it("points an empty table to the step it needs: a Revision first, then a System", () => {

@@ -11,26 +11,34 @@ import { C, linkButton } from "../../app/theme";
 import { RecommendChip } from "../../components/RecommendChip";
 import { StatusBadge } from "../../components/StatusBadge";
 import { StepIndicator } from "../../components/StepIndicator";
+import { HubSystemTable } from "./HubSystemTable";
+import { recommendRows } from "./hubRows";
 import { ProjectInfoCard } from "./ProjectInfoCard";
 import { RevisionAddDialog } from "./RevisionAddDialog";
 import { RevisionHeaders } from "./RevisionHeaders";
 
-const dashed = {
+// An unregistered cell of a registered table: grey, recommended or not (spec.md → Project 허브).
+const addCell = {
   display: "inline-flex",
   alignItems: "center",
-  gap: 5,
   height: 24,
   padding: "0 8px",
   borderRadius: 5,
   fontSize: 12,
-  border: `1px dashed ${C.primaryDashed}`,
+  border: `1px dashed ${C.control}`,
   background: "#fff",
-  color: C.primary,
+  color: C.faint,
 };
 
-// S3 Project 허브, 상세 모드 (/projects/:pid): Project 공통 System chips and the System ×
-// Revision matrix (canvas "S3 Project 허브"), each with the recommended Systems as dashed chips;
-// recommended Systems registered in no Revision come last under their own heading.
+const count = (text: string | number) => (
+  <Typography.Text type="secondary" style={{ fontWeight: 400 }}>
+    {text}
+  </Typography.Text>
+);
+
+// S3 Project 허브, 상세 모드 (/projects/:pid): the registered Project 공통 and Revision별 Systems
+// in tables of the same shape (System Group → System → status), then the recommendations in a
+// card of their own (spec.md → Project 허브).
 export function ProjectHubPage() {
   const pid = Number(useParams().pid);
   const navigate = useNavigate();
@@ -49,14 +57,15 @@ export function ProjectHubPage() {
 
   if (hub.isError) return <Result status="404" title={hub.error.message} />;
   if (!hub.data || !lookups.data) return <Spin />;
-  const { project, revisions, commonSystems, revisionMatrix, recommendedOnly } = hub.data;
+  const { project, revisions, commonSystems, revisionMatrix } = hub.data;
   const addPath = `/projects/${project.id}/systems/new`;
   const registeredCommon = commonSystems.filter((s) => s.registrationId != null);
   const systemCount = registeredCommon.length + revisionMatrix.length;
   const found = (r: HubMatrixRow) => r.name.toLowerCase().includes(q.trim().toLowerCase());
-  const cells = [...revisionMatrix, ...recommendedOnly].flatMap((r) => Object.values(r.cells));
-  const registered = cells.filter((c) => c.registrationId != null).length;
-  const recommended = cells.length - registered;
+  const registered = revisionMatrix
+    .flatMap((r) => Object.values(r.cells))
+    .filter((c) => c.registrationId != null).length;
+  const recommended = recommendRows(hub.data);
 
   return (
     <Space orientation="vertical" size={14} style={{ width: "100%" }}>
@@ -102,41 +111,23 @@ export function ProjectHubPage() {
         />
       )}
       <Card size="small" title="Project 공통 System">
-        {commonSystems.length ? (
-          <Space wrap size={8}>
-            {commonSystems.map((s) =>
-              s.registrationId != null ? (
-                <Link key={s.systemId} to={`/registrations/${s.registrationId}`}>
-                  <StatusBadge
-                    status={s.status!}
-                    missingCount={s.missingCount ?? 0}
-                    name={s.name}
-                    chip
-                  />
-                </Link>
-              ) : (
-                <RecommendChip
-                  key={s.systemId}
-                  name={s.name}
-                  reasons={s.recommend ?? []}
-                  daysLeft={s.daysLeft}
-                  to={`${addPath}?system=${s.systemId}`}
-                />
-              ),
-            )}
-          </Space>
-        ) : (
-          <Typography.Text type="secondary">등록된 공통 System이 없습니다</Typography.Text>
-        )}
+        <HubSystemTable
+          rows={registeredCommon}
+          columns={[{ key: "status", title: "상태" }]}
+          empty="등록된 공통 System이 없습니다"
+          renderCell={(s) => (
+            <Link to={`/registrations/${s.registrationId}`}>
+              <StatusBadge status={s.status!} missingCount={s.missingCount ?? 0} />
+            </Link>
+          )}
+        />
       </Card>
       <Card
         size="small"
         title={
           <Space>
             Revision별 System
-            <Typography.Text type="secondary" style={{ fontWeight: 400 }}>
-              {recommended ? `등록 ${registered} · 추천 ${recommended}` : `등록 ${registered}`}
-            </Typography.Text>
+            {count(`등록 ${registered}`)}
           </Space>
         }
         extra={
@@ -153,10 +144,8 @@ export function ProjectHubPage() {
           revisions={revisions}
           onChanged={reload}
           rows={revisionMatrix.filter(found)}
-          recommendedRows={recommendedOnly.filter(found)}
           renderCell={(row, r) => {
             const cell = row.cells[String(r.id)];
-            const to = `${addPath}?revision=${r.id}&system=${row.systemId}`;
             if (cell?.registrationId != null) {
               return (
                 <Link to={`/registrations/${cell.registrationId}`}>
@@ -164,16 +153,60 @@ export function ProjectHubPage() {
                 </Link>
               );
             }
-            return cell ? (
-              <RecommendChip reasons={cell.recommend ?? []} daysLeft={cell.daysLeft} to={to} />
-            ) : (
-              <Link aria-label={`${row.name} ${r.name} + 추가`} to={to} style={dashed}>
+            return (
+              <Link
+                aria-label={`${row.name} ${r.name} + 추가`}
+                to={`${addPath}?revision=${r.id}&system=${row.systemId}`}
+                style={addCell}
+              >
                 + 추가
               </Link>
             );
           }}
         />
       </Card>
+      {recommended.length > 0 && (
+        <Card
+          size="small"
+          title={
+            <Space>
+              추천 System · 아직 등록되지 않음
+              {count(recommended.length)}
+            </Space>
+          }
+        >
+          <HubSystemTable
+            rows={recommended}
+            columns={[
+              { key: "targets", title: "대상" },
+              { key: "reasons", title: "추천 사유" },
+            ]}
+            empty={null}
+            renderCell={(row, col) =>
+              col === "targets" ? (
+                <Space wrap size={6}>
+                  {row.targets.map((t) => (
+                    <RecommendChip
+                      key={t.revisionId ?? 0}
+                      name={t.label}
+                      label={`${row.name} ${t.label} 등록`}
+                      reasons={(t.recommend ?? []).filter((x) => x.kind === "ALARM_DUE")}
+                      daysLeft={t.daysLeft}
+                      to={`${addPath}?${t.revisionId != null ? `revision=${t.revisionId}&` : ""}system=${row.systemId}`}
+                    />
+                  ))}
+                </Space>
+              ) : (
+                <Space wrap size={4} separator="·">
+                  {row.reasons.map((x) => (
+                    <span key={x}>{x}</span>
+                  ))}
+                </Space>
+              )
+            }
+          />
+        </Card>
+      )}
     </Space>
   );
 }

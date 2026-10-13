@@ -7,5 +7,5 @@ export const dueText = (daysLeft: number) => (daysLeft >= 0 ? `D-${daysLeft}` : 
 export function reasonText(r: Reason): string {
   if (r.kind === "DEFAULT_SYSTEM") return "기본 System";
   if (r.kind === "ALARM_DUE") return `알람 ${r.milestone} ${dueText(r.daysLeft ?? 0)}`;
-  return `${(r.predecessors ?? []).join(", ")}의 후행`;
+  return `${(r.predecessors ?? []).join(", ")}(선행시스템) 등록됨`;
 }

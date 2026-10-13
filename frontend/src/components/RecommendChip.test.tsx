@@ -45,4 +45,28 @@ describe("RecommendChip", () => {
     expect(screen.getByRole("link")).toHaveTextContent("!추가 ML2 D+3");
     expect(screen.getByRole("link")).toHaveAttribute("data-due", "overdue");
   });
+
+  it("as a target chip with a label, shows no reason but keeps a due alarm", () => {
+    renderAt(
+      <>
+        <RecommendChip
+          name="EVT0"
+          label="PowerSim EVT0 등록"
+          reasons={[{ kind: "SUCCESSOR_OF_REGISTERED", predecessors: ["DVFS"] }]}
+          to="/a"
+        />
+        <RecommendChip
+          name="EVT1"
+          label="PowerSim EVT1 등록"
+          reasons={[{ kind: "ALARM_DUE", milestone: "ML2", daysLeft: -3, predecessors: [] }]}
+          daysLeft={-3}
+          to="/b"
+        />
+      </>,
+    );
+    expect(screen.getByRole("link", { name: "PowerSim EVT0 등록" })).toHaveTextContent(/^\+EVT0$/);
+    const due = screen.getByRole("link", { name: "PowerSim EVT1 등록" });
+    expect(due).toHaveTextContent("!EVT1 ML2 D+3");
+    expect(due).toHaveAttribute("data-due", "overdue");
+  });
 });

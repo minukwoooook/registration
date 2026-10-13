@@ -1,49 +1,27 @@
 import { MoreOutlined } from "@ant-design/icons";
 import { useMutation } from "@tanstack/react-query";
 import { Button, Checkbox, Dropdown, Form, Input, Modal } from "antd";
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { apiFetch } from "../../api/client";
 import type { HubMatrixRow, Revision } from "../../api/types";
 import { C } from "../../app/theme";
+import { HubSystemTable } from "./HubSystemTable";
 
 type Props = {
   revisions: Revision[];
   onChanged: () => void;
   /** System rows of the matrix; each cell is drawn by `renderCell`. */
   rows?: HubMatrixRow[];
-  /** Recommended Systems registered in no Revision, under their own heading (canvas F3). */
-  recommendedRows?: HubMatrixRow[];
   renderCell?: (row: HubMatrixRow, revision: Revision) => ReactNode;
 };
 type Editing = { kind: "rename" | "mto"; revision: Revision } | null;
 
 const monthDay = (iso: string | null | undefined) => (iso ? iso.slice(5) : "");
 const short = (iso: string) => iso.slice(2);
-const th: CSSProperties = {
-  fontSize: 12,
-  fontWeight: 600,
-  color: C.textSub,
-  textAlign: "left",
-  padding: "10px 12px",
-  background: C.headBg,
-  borderBottom: `1px solid ${C.line}`,
-  verticalAlign: "top",
-};
-const td: CSSProperties = {
-  padding: "9px 12px",
-  borderBottom: `1px solid ${C.lineSoft}`,
-  verticalAlign: "middle",
-};
 
 // The S3 System × Revision table. Column headers show name, MTO and ERP milestones with the
 // header menu ([이름 변경] [MTO 수정] [삭제]). Revisions are added from the hub's top button.
-export function RevisionHeaders({
-  revisions,
-  onChanged,
-  rows = [],
-  recommendedRows = [],
-  renderCell,
-}: Props) {
+export function RevisionHeaders({ revisions, onChanged, rows = [], renderCell }: Props) {
   const [editing, setEditing] = useState<Editing>(null);
   const done = () => {
     setEditing(null);
@@ -61,114 +39,56 @@ export function RevisionHeaders({
       cancelText: "취소",
       onOk: () => remove.mutateAsync(r.id),
     });
-  const systemRow = (row: HubMatrixRow, recommended = false) => (
-    <tr key={row.systemId}>
-      <td style={{ ...td, ...(recommended ? { background: "#fbfbfc" } : {}) }}>
-        <b>{row.name}</b>
-        {row.defaultSystem && (
-          <span
-            style={{
-              marginLeft: 6,
-              padding: "0 6px",
-              borderRadius: 4,
-              background: C.chipBg,
-              fontSize: 11,
-              fontWeight: 600,
-            }}
-          >
-            기본
-          </span>
-        )}
-        {row.predecessors.length > 0 && (
-          <span style={{ marginLeft: 6, color: C.muted }}>선행 {row.predecessors.join(", ")}</span>
-        )}
-      </td>
-      {revisions.map((r) => (
-        <td key={r.id} style={{ ...td, ...(recommended ? { background: "#fbfbfc" } : {}) }}>
-          {renderCell?.(row, r)}
-        </td>
-      ))}
-    </tr>
-  );
+  const byId = new Map(revisions.map((r) => [String(r.id), r]));
 
   return (
     <>
-      <table
-        style={{
-          borderCollapse: "separate",
-          borderSpacing: 0,
-          width: "100%",
-          background: "#fff",
-          border: `1px solid ${C.line}`,
-          borderRadius: 8,
-          overflow: "hidden",
-        }}
-      >
-        <thead>
-          <tr>
-            <th scope="col" style={{ ...th, width: 220 }}>
-              System
-            </th>
-            {revisions.map((r) => (
-              <th scope="col" key={r.id} data-revision style={th}>
-                <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                  <span>{r.name}</span>
-                  <Dropdown
-                    trigger={["click"]}
-                    menu={{
-                      items: [
-                        { key: "rename", label: "이름 변경" },
-                        { key: "mto", label: "MTO 수정" },
-                        { key: "delete", label: "삭제", danger: true },
-                      ],
-                      onClick: ({ key }) =>
-                        key === "delete"
-                          ? confirmDelete(r)
-                          : setEditing({ kind: key as "rename" | "mto", revision: r }),
-                    }}
-                  >
-                    <Button
-                      size="small"
-                      type="text"
-                      icon={<MoreOutlined />}
-                      aria-label={`${r.name} 메뉴`}
-                    />
-                  </Dropdown>
-                </div>
-                <div style={{ fontWeight: 400, color: r.mto ? C.muted : C.warn }}>
-                  {[
-                    r.mto ? `MTO ${short(r.mto)}` : "MTO 미정",
-                    ...r.milestones.map((m) => `${m.code} ${monthDay(m.date)}`),
-                  ].join(" · ")}
-                </div>
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => systemRow(row))}
-          {recommendedRows.length > 0 && (
-            <tr>
-              <td
-                colSpan={revisions.length + 1}
-                style={{ ...td, background: C.headBg, fontSize: 12, fontWeight: 600 }}
-              >
-                추천 · 아직 어느 Revision에도 없음
-              </td>
-            </tr>
-          )}
-          {recommendedRows.map((row) => systemRow(row, true))}
-          {rows.length === 0 && recommendedRows.length === 0 && (
-            <tr>
-              <td colSpan={revisions.length + 1} style={{ ...td, color: C.muted }}>
-                {revisions.length === 0
-                  ? "아직 Revision이 없습니다 · Revision별 System은 먼저 [+ Revision 추가]로 Revision을 추가한 뒤 등록하세요"
-                  : "Revision별로 등록된 System이 없습니다 · [+ System 추가]에서 추가하세요"}
-              </td>
-            </tr>
-          )}
-        </tbody>
-      </table>
+      <HubSystemTable
+        rows={rows}
+        renderCell={(row, key) => renderCell?.(row, byId.get(key)!)}
+        empty={
+          revisions.length === 0
+            ? "아직 Revision이 없습니다 · Revision별 System은 먼저 [+ Revision 추가]로 Revision을 추가한 뒤 등록하세요"
+            : "Revision별로 등록된 System이 없습니다 · [+ System 추가]에서 추가하세요"
+        }
+        columns={revisions.map((r) => ({
+          key: String(r.id),
+          title: (
+            <div data-revision>
+              <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                <span>{r.name}</span>
+                <Dropdown
+                  trigger={["click"]}
+                  menu={{
+                    items: [
+                      { key: "rename", label: "이름 변경" },
+                      { key: "mto", label: "MTO 수정" },
+                      { key: "delete", label: "삭제", danger: true },
+                    ],
+                    onClick: ({ key }) =>
+                      key === "delete"
+                        ? confirmDelete(r)
+                        : setEditing({ kind: key as "rename" | "mto", revision: r }),
+                  }}
+                >
+                  <Button
+                    size="small"
+                    type="text"
+                    icon={<MoreOutlined />}
+                    aria-label={`${r.name} 메뉴`}
+                  />
+                </Dropdown>
+              </div>
+              <div style={{ fontWeight: 400, color: r.mto ? C.muted : C.warn }}>
+                {[
+                  r.mto ? `MTO ${short(r.mto)}` : "MTO 미정",
+                  ...r.milestones.map((m) => `${m.code} ${monthDay(m.date)}`),
+                ].join(" · ")}
+              </div>
+            </div>
+          ),
+        }))}
+      />
       {editing?.kind === "rename" && (
         <RenameDialog revision={editing.revision} onDone={done} onCancel={() => setEditing(null)} />
       )}

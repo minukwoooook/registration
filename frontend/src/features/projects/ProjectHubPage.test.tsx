@@ -18,6 +18,73 @@ const HUB: Hub = {
   recommendedOnly: [],
 };
 
+// Registered Jira (P) and DVFS, Perf (PR), with recommendations mixed in as the API sends them.
+const MIXED: Hub = {
+  ...HUB,
+  revisions: [
+    { id: 11, name: "EVT1", mto: null, milestones: [] },
+    { id: 12, name: "EVT2", mto: null, milestones: [] },
+  ],
+  commonSystems: [
+    {
+      systemId: 4,
+      name: "Jira",
+      group: "Infra",
+      description: "Jira 프로젝트 연동",
+      registrationId: 20,
+      status: "IN_PROGRESS",
+      missingCount: 0,
+    },
+    {
+      systemId: 9,
+      name: "LibMgr",
+      group: null,
+      registrationId: null,
+      recommend: [{ kind: "DEFAULT_SYSTEM", predecessors: [] }],
+    },
+  ],
+  revisionMatrix: [
+    {
+      systemId: 3,
+      name: "DVFS",
+      group: "Power",
+      predecessors: [],
+      defaultSystem: false,
+      cells: { "11": { registrationId: 30, status: "INCOMPLETE", missingCount: 2 } },
+    },
+    {
+      systemId: 7,
+      name: "Perf",
+      group: "Power",
+      predecessors: ["DVFS"],
+      defaultSystem: true,
+      cells: {
+        "11": { registrationId: 33, status: "IN_PROGRESS", missingCount: 0 },
+        "12": {
+          registrationId: null,
+          daysLeft: -3,
+          recommend: [{ kind: "ALARM_DUE", milestone: "ML2", daysLeft: -3, predecessors: [] }],
+        },
+      },
+    },
+  ],
+  recommendedOnly: [
+    {
+      systemId: 11,
+      name: "PowerSim",
+      group: "Power",
+      predecessors: ["DVFS"],
+      defaultSystem: false,
+      cells: {
+        "11": {
+          registrationId: null,
+          recommend: [{ kind: "SUCCESSOR_OF_REGISTERED", predecessors: ["DVFS"] }],
+        },
+      },
+    },
+  ],
+};
+
 function show(hub: Hub = HUB, me: Me = PM_ME) {
   server.use(
     meHandler(me),
@@ -32,6 +99,12 @@ function show(hub: Hub = HUB, me: Me = PM_ME) {
   );
 }
 
+const card = (title: string) => screen.getByText(title).closest(".ant-card") as HTMLElement;
+const heads = (el: HTMLElement) =>
+  within(el)
+    .getAllByRole("columnheader")
+    .map((h) => h.textContent);
+
 describe("ProjectHubPage (S3 상세 모드)", () => {
   it("shows the steps, the project card and the Revision columns", async () => {
     show();
@@ -41,38 +114,43 @@ describe("ProjectHubPage (S3 상세 모드)", () => {
     expect(steps).toEqual(["true", "true", "false"]);
     expect(screen.getByText("EVT1")).toBeInTheDocument();
     expect(screen.getByText("Project 공통 System")).toBeInTheDocument();
+    expect(screen.getByText("등록된 공통 System이 없습니다")).toBeInTheDocument();
+    // nothing recommended: no recommendation card
+    expect(screen.queryByText(/추천 System/)).not.toBeInTheDocument();
   });
 
-  it("shows registered Systems and links empty cells to System 추가", async () => {
-    show({
-      ...HUB,
-      revisions: [
-        { id: 11, name: "EVT1", mto: null, milestones: [] },
-        { id: 12, name: "EVT2", mto: null, milestones: [] },
-      ],
-      commonSystems: [
-        { systemId: 4, name: "Jira", registrationId: 20, status: "IN_PROGRESS", missingCount: 0 },
-      ],
-      revisionMatrix: [
-        {
-          systemId: 3,
-          name: "DVFS",
-          predecessors: [],
-          defaultSystem: false,
-          cells: { "11": { registrationId: 30, status: "INCOMPLETE", missingCount: 2 } },
-        },
-      ],
-    });
-    const jira = await screen.findByRole("link", { name: /Jira/ });
-    expect(jira).toHaveAttribute("href", "/registrations/20");
-    expect(screen.getByRole("link", { name: /입력 필요 2/ })).toHaveAttribute(
+  it("shows registered Systems only, in two tables of the same shape", async () => {
+    show(MIXED);
+    await screen.findByText("Jira");
+    const common = card("Project 공통 System");
+    expect(heads(common)).toEqual(["System Group", "System", "상태"]);
+    expect(within(common).getByRole("cell", { name: "Infra" })).toBeInTheDocument();
+    expect(within(common).getByText("Jira 프로젝트 연동")).toBeInTheDocument();
+    expect(within(common).getByRole("link", { name: "지원 중" })).toHaveAttribute(
+      "href",
+      "/registrations/20",
+    );
+    expect(within(common).queryByText("LibMgr")).not.toBeInTheDocument();
+
+    const matrix = card("Revision별 System");
+    expect(heads(matrix).slice(0, 2)).toEqual(["System Group", "System"]);
+    expect(within(matrix).getByRole("cell", { name: "Power" })).toHaveAttribute("rowspan", "2");
+    expect(within(matrix).getByRole("link", { name: /입력 필요 2/ })).toHaveAttribute(
       "href",
       "/registrations/30",
     );
-    expect(screen.getByRole("link", { name: "DVFS EVT2 + 추가" })).toHaveAttribute(
+    expect(within(matrix).getByRole("link", { name: "DVFS EVT2 + 추가" })).toHaveAttribute(
       "href",
       "/projects/1/systems/new?revision=12&system=3",
     );
+    // a recommended cell is a plain grey + 추가 here; the recommendation is in its own card
+    const perfEvt2 = within(matrix).getByRole("link", { name: "Perf EVT2 + 추가" });
+    expect(perfEvt2).toHaveAttribute("href", "/projects/1/systems/new?revision=12&system=7");
+    expect(perfEvt2).toHaveStyle({ color: C.faint });
+    expect(within(matrix).queryByText(/추천|D\+3/)).not.toBeInTheDocument();
+    expect(within(matrix).queryByText("PowerSim")).not.toBeInTheDocument();
+    expect(within(matrix).getByText("등록 2")).toBeInTheDocument();
+
     // One way in, whatever the System's Scope (spec.md → Project 허브).
     expect(screen.getByRole("link", { name: "+ System 추가" })).toHaveAttribute(
       "href",
@@ -81,76 +159,33 @@ describe("ProjectHubPage (S3 상세 모드)", () => {
     const steps = screen.getAllByRole("listitem").map((s) => s.getAttribute("data-done"));
     expect(steps).toEqual(["true", "true", "true"]);
     expect(screen.getByText("Revision (2)")).toBeInTheDocument();
-    expect(screen.getByText("System (2)")).toBeInTheDocument();
+    expect(screen.getByText("System (3)")).toBeInTheDocument();
 
     await userEvent.type(screen.getByLabelText("System 찾기"), "zz");
-    expect(screen.queryByText("DVFS")).not.toBeInTheDocument();
+    expect(within(matrix).queryByText("DVFS")).not.toBeInTheDocument();
   });
 
-  it("shows recommended Systems as dashed chips and cells (P7)", async () => {
-    show({
-      ...HUB,
-      revisions: [
-        { id: 11, name: "EVT0", mto: null, milestones: [] },
-        { id: 12, name: "EVT1", mto: null, milestones: [] },
-      ],
-      commonSystems: [
-        {
-          systemId: 9,
-          name: "LibMgr",
-          registrationId: null,
-          recommend: [{ kind: "DEFAULT_SYSTEM", predecessors: [] }],
-        },
-      ],
-      revisionMatrix: [
-        {
-          systemId: 7,
-          name: "Perf",
-          predecessors: ["DVFS"],
-          defaultSystem: true,
-          cells: {
-            "11": { registrationId: 33, status: "IN_PROGRESS", missingCount: 0 },
-            "12": {
-              registrationId: null,
-              daysLeft: 14,
-              recommend: [{ kind: "ALARM_DUE", milestone: "ML2", daysLeft: 14, predecessors: [] }],
-            },
-          },
-        },
-      ],
-      recommendedOnly: [
-        {
-          systemId: 11,
-          name: "PowerSim",
-          predecessors: ["DVFS"],
-          defaultSystem: false,
-          cells: {
-            "11": {
-              registrationId: null,
-              recommend: [{ kind: "SUCCESSOR_OF_REGISTERED", predecessors: ["DVFS"] }],
-            },
-          },
-        },
-      ],
-    });
-    expect(await screen.findByRole("link", { name: "LibMgr 추천: 기본 System" })).toHaveAttribute(
+  it("gathers recommendations in their own card, one row per System with its targets", async () => {
+    show(MIXED);
+    await screen.findByText("Jira");
+    const rec = card("추천 System · 아직 등록되지 않음");
+    expect(within(rec).getByText("3")).toBeInTheDocument();
+    expect(heads(rec)).toEqual(["System Group", "System", "대상", "추천 사유"]);
+    expect(within(rec).getByRole("link", { name: "LibMgr Project 공통 등록" })).toHaveAttribute(
       "href",
       "/projects/1/systems/new?system=9",
     );
-    expect(screen.getByRole("link", { name: "추천: 알람 ML2 D-14" })).toHaveAttribute(
-      "href",
-      "/projects/1/systems/new?revision=12&system=7",
-    );
-    expect(screen.getAllByText("선행 DVFS")).toHaveLength(2);
-    expect(screen.getByText("기본")).toBeInTheDocument();
-    expect(screen.getByText("추천 · 아직 어느 Revision에도 없음")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "추천: DVFS의 후행" })).toHaveAttribute(
+    const perf = within(rec).getByRole("link", { name: "Perf EVT2 등록" });
+    expect(perf).toHaveAttribute("href", "/projects/1/systems/new?revision=12&system=7");
+    expect(perf).toHaveTextContent("EVT2 ML2 D+3");
+    expect(perf).toHaveAttribute("data-due", "overdue");
+    expect(within(rec).getByRole("link", { name: "PowerSim EVT1 등록" })).toHaveAttribute(
       "href",
       "/projects/1/systems/new?revision=11&system=11",
     );
-    // the empty EVT1 cell of PowerSim still offers + 추가
-    expect(screen.getByRole("link", { name: "PowerSim EVT1 + 추가" })).toBeInTheDocument();
-    expect(screen.getByText("등록 1 · 추천 2")).toBeInTheDocument();
+    expect(within(rec).getByText("DVFS(선행시스템) 등록됨")).toBeInTheDocument();
+    expect(within(rec).getByText("기본 System")).toBeInTheDocument();
+    expect(within(rec).getByRole("cell", { name: "미분류" })).toBeInTheDocument();
   });
 
   it("offers 관리 of teams and aliases to an ADMIN only", async () => {

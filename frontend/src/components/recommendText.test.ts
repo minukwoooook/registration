@@ -8,7 +8,7 @@ describe("reasonText", () => {
       reasonText({ kind: "ALARM_DUE", milestone: "ML2", daysLeft: 14, predecessors: [] }),
     ).toBe("알람 ML2 D-14");
     expect(reasonText({ kind: "SUCCESSOR_OF_REGISTERED", predecessors: ["DVFS", "JIRA"] })).toBe(
-      "DVFS, JIRA의 후행",
+      "DVFS, JIRA(선행시스템) 등록됨",
     );
   });
 });

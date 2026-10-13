@@ -164,9 +164,7 @@ test("S10: a new Project registers its P defaults, a new Revision its PR default
   ]);
 
   const hub = await open(page, `/projects/${prj.id}`);
-  await expect(
-    hub.getByRole("link", { name: new RegExp(jira.name) }),
-  ).toBeVisible();
+  await expect(hub.getByRole("cell", { name: jira.name })).toBeVisible();
   await expect(hub.getByRole("cell", { name: dvfs.name })).toBeVisible();
 });
 
@@ -345,7 +343,8 @@ test("a closed Project gets no recommendation and no alarm", async ({
   await expect(app.getByText(`${prj.name}/EVT1 · ${perf.name}`)).toHaveCount(0);
 
   const hub = await open(page, `/projects/${prj.id}`);
-  await expect(hub.getByText("추천 · 아직 어느 Revision에도 없음")).toHaveCount(
+  await expect(hub.getByText("EVT1", { exact: true })).toBeVisible();
+  await expect(hub.getByText("추천 System · 아직 등록되지 않음")).toHaveCount(
     0,
   );
 });
