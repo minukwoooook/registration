@@ -1,10 +1,10 @@
 """Models for Projects, Revisions, ERP lookups and the S3 hub."""
 
 from datetime import date
-from enum import StrEnum
 
 from pydantic import Field
 
+from app.compat import StrEnum
 from app.models.base import CamelModel
 from app.models.registrations import HubCommonSystem, HubMatrixRow
 

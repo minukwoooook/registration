@@ -3,10 +3,11 @@
 DONE and D-N logic depend on the date, so tests (and later the local dev clock, D7) can fix it.
 """
 
-from datetime import UTC, date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 __all__ = ["KST", "UTC", "now", "set_fixed", "today"]
 
+UTC = timezone.utc  # datetime.UTC is 3.11+ (ADR-0023)
 KST = timezone(timedelta(hours=9), "KST")
 
 _fixed: date | None = None

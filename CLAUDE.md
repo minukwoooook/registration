@@ -27,7 +27,7 @@ The docs are written in Korean. Domain terms stay in English (Project, Revision,
 ## Architecture (big picture)
 
 - **Frontend**: React + TypeScript (Vite, Ant Design, TanStack Query, React Router, react-hook-form, React Flow + dagre). It runs inside an **iframe in the existing company portal**. The user ID arrives from the portal, is kept in memory, and is sent as the `X-User-Id` header. The portal strips its `/common/v3/reg` prefix and passes the app path plus `?userId=` as the iframe src; the app reports route changes back with `postMessage` (ADR-0022). Locally, a `dev-shell` page stands in for the portal.
-- **Backend**: a new FastAPI service with **sync `def` endpoints**. It uses python-oracledb (thin, sync pool) and hand-written SQL repositories. **No ORM** (ADR-0001). One request = one connection = one transaction.
+- **Backend**: a new FastAPI service with **sync `def` endpoints**. It uses python-oracledb (thin, sync pool) and hand-written SQL repositories. **No ORM** (ADR-0001). One request = one connection = one transaction. It runs on **Python 3.10** (company runtime, ADR-0023): use no 3.11+ features (use `app.compat.StrEnum`, `datetime.timezone.utc`). The company installs with pip from `backend/requirements.txt`; regenerate it with `make requirements` whenever dependencies change.
 - **DB**: production is Oracle **19c**; locally it is `gvenzl/oracle-xe:21` (PDB `XEPDB1`). Rules:
   - Use no features newer than 19c: no JSON data type, SQL macros, or blockchain tables.
   - Keep identifiers at **30 characters or fewer**.
@@ -76,7 +76,7 @@ Test files, config, type, style, and framework skeleton files, as well as SQL, a
 - `make db-reset`: apply all migrations, then the `db/dev` stubs, then seed. Running it twice must give the same result.
 - `make test`: backend pytest (`backend/tests/unit`, plus `backend/tests/db` against XE) and frontend Vitest
 - `make e2e`: Playwright scenarios in `e2e/<stage>/`, run against the full compose stack through the dev-shell
-- `make lint`: includes the DB rule check for 30-character identifiers and features newer than 19c
+- `make lint`: includes the DB rule check for 30-character identifiers and features newer than 19c, and fails if `frontend/src/api/schema.d.ts` differs from what `make gen-api` would generate (run `make gen-api` after API changes)
 - `make job`: runs the batch jobs through the internal API (the same job `scripts/run-job.sh` covers)
 
 To be done, a stage must pass all of the following on a fresh DB, and the earlier stages' E2E scenarios must still pass:

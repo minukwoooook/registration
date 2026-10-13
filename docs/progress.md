@@ -478,3 +478,20 @@
 - 회사 DB에 `V013`을 적용한 뒤 기존 System의 `SYSTEM_GROUP`을 ADMIN이 DB에서 채운다(P10 이관 문서).
 - 전체 E2E 첫 실행에서 P0 "an ADMIN sees the ADMIN menu"가 한 번 실패했다(iframe이 5초 안에 그려지지 않음, 실행 첫 테스트). 다시 실행하면 통과했다. Frontend 파일이 바뀐 직후 Vite 첫 컴파일 때문으로 보인다.
 
+
+## Python 3.10 전환 · API 타입 검사 (2026-10-13)
+
+회사 Backend 런타임이 Python 3.10이고 패키지를 pip로 설치해서, Backend를 3.10에 맞췄다. [ADR-0023](adr/0023-python-310-runtime.md)
+
+**결과**: `make lint`, Backend 단위 358 · DB 통합 454 · Frontend 397(모두 3.10 venv·컨테이너)이 통과했다. 깨끗한 3.10 venv에 `pip install -r backend/requirements.txt`로 설치해 앱 import를 확인했다. `make db-reset`과 `make e2e`는 돌리지 않았다(사용자 판단, 로컬 데이터는 `make db-snapshot`으로 저장).
+
+**문서와 달라진 점** (architecture.md, ADR-0023, implementation-plan.md D5, CLAUDE.md)
+- Python 3.10 호환 규칙: 3.11 이후 기능을 쓰지 않는다. ruff `target-version = "py310"`, `requires-python >=3.10`, `backend/.python-version`, `python:3.10-slim`.
+- 회사 설치용 `backend/requirements.txt`를 `make requirements`로 `uv.lock`에서 만든다(런타임 의존성만, 해시 없음). 의존성을 바꾸면 다시 만든다.
+- `make lint`가 `make check-api`를 돌린다. 다시 생성한 타입이 커밋된 `frontend/src/api/schema.d.ts`와 다르면 실패한다.
+
+**구현 메모**
+- 3.11 이후 기능은 `enum.StrEnum`(4개 파일)과 `datetime.UTC`(`app/clock.py`)뿐이었다. 3.10으로 compile하면 문법 오류는 없었다.
+- `app.compat.StrEnum`은 `str, Enum`에 `__str__`이 값을 돌려주게 한 것이다. 그냥 `(str, Enum)`이면 3.10에서 `str(X.A)`가 `'X.A'`가 된다. `make gen-api` 결과가 그대로라서 API 명세의 enum 값도 같다.
+- `uv.lock`을 3.10으로 다시 풀면서 `websockets`가 3.10에서는 16.1.1이 된다(17.x는 3.11 이상).
+- 기존 코드 중 `ruff format --check`에서 걸리는 파일 5개(`tests/db/test_heatmap_api.py` 등)는 3.12 기준에서도 같았고 손대지 않았다. `make lint`에는 format 검사가 없다.

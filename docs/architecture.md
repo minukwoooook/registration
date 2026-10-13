@@ -17,7 +17,7 @@ flowchart LR
 | 구성요소 | 선택 | 근거 |
 |---|---|---|
 | Frontend | React + TypeScript, 포털 안에 iframe으로 삽입 | [ADR-0002](adr/0002-iframe-and-separate-backend.md) |
-| Backend | FastAPI 신규 서비스, 동기 `def` 엔드포인트 | [ADR-0002](adr/0002-iframe-and-separate-backend.md) |
+| Backend | FastAPI 신규 서비스, 동기 `def` 엔드포인트, Python 3.10 | [ADR-0002](adr/0002-iframe-and-separate-backend.md), [ADR-0023](adr/0023-python-310-runtime.md) |
 | DB 접근 | python-oracledb(thin) + 직접 작성한 SQL Repository, ORM 미사용 | [ADR-0001](adr/0001-python-oracledb-without-orm.md) |
 | 스키마 변경 | 번호 SQL 파일(`V001__init.sql` …)을 수동으로 적용하고 `SCHEMA_VERSION`에 기록 | |
 | 배치 | Airflow DAG가 Backend 내부 API를 호출 | [ADR-0004](adr/0004-airflow-calls-backend.md) |
@@ -77,10 +77,11 @@ flowchart LR
 |---|---|---|
 | `oracle` | `gvenzl/oracle-xe:21` (PDB `XEPDB1`), 볼륨으로 데이터 유지 | 운영은 19c다. 19c에 없는 기능은 쓰지 않는다. |
 | `db-init` | 마이그레이션(`db/migrations`) 적용 후, 개발용 stub(`db/dev`)과 seed 적용 | stub은 외부 테이블(`V_ERP_*`, `V_HR_USER`, `PRODUCT_TYPE`, 메일 발송 테이블)을 흉내 낸다. |
-| `backend` | FastAPI (uvicorn) | 접속 정보, 내부 API 토큰은 환경 변수로 받는다. |
+| `backend` | FastAPI (uvicorn), Python 3.10 | 접속 정보, 내부 API 토큰은 환경 변수로 받는다. |
 | `frontend` | Vite 개발 서버, 또는 빌드 결과를 정적 서빙 | 포털이 없으므로 사용자 ID를 고르는 개발용 셸 페이지가 iframe으로 앱을 띄운다. |
 
 - **19c 호환 규칙**: JSON 데이터 타입, SQL 매크로, Blockchain 테이블처럼 20c 이후에 나온 기능은 쓰지 않는다. 식별자는 30자 이내로 짓는다([erd.md](erd.md)).
+- **Python 3.10 호환 규칙**: 회사 Backend 런타임이 Python 3.10이다. 3.11 이후에 나온 기능(`enum.StrEnum`, `datetime.UTC`, `tomllib`, `typing.Self`, `except*`, `asyncio.TaskGroup`, `type X = …` 같은 문법)은 쓰지 않는다. `StrEnum`은 `app.compat.StrEnum`을 쓴다. ruff `target-version`은 `py310`이다. [ADR-0023](adr/0023-python-310-runtime.md)
 - **객체 이름 접두어**: 회사 DB는 공유 스키마라서 우리가 만드는 테이블·View·제약조건·인덱스 이름은 모두 `R_`로 시작한다. [ADR-0021](adr/0021-r-prefix-for-db-objects.md)
 - Airflow는 로컬에 띄우지 않는다. 대신 `/internal/jobs/*`를 직접 호출하는 스크립트로 배치를 검증한다.
 
@@ -90,6 +91,7 @@ flowchart LR
 
 | 항목 | 로컬 | 회사 |
 |---|---|---|
+| Python 패키지 설치 (둘 다 Python 3.10) | `uv sync` (`backend/uv.lock`) | `pip install -r backend/requirements.txt` (`make requirements`로 `uv.lock`에서 생성, 의존성을 바꾸면 다시 생성) |
 | DB 접속 (DSN, 계정) | 컨테이너 XE | 부서 19c DB 서비스 계정 (환경 변수) |
 | 외부 테이블 | `db/dev`의 stub 테이블과 `V_` View | 실제 전사·인사 테이블을 가리키도록 `V_` View만 다시 정의 |
 | 메일 | stub 테이블에 INSERT만 함 | 실제 메일 발송 테이블 |

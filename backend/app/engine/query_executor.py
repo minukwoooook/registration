@@ -16,12 +16,12 @@ unclosed quote or comment would go unchecked, so that is rejected outright.
 import re
 from dataclasses import dataclass
 from datetime import date, datetime
-from enum import StrEnum
 from typing import Any
 
 import oracledb
 
 from app.api.errors import ApiError
+from app.compat import StrEnum
 
 TIMEOUT_MS = 5000
 MAX_ROWS = 1000

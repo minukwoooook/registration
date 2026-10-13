@@ -1,11 +1,11 @@
 """Models for Registrations: create, form, value save, support period, S4 candidates."""
 
 from datetime import date, datetime
-from enum import StrEnum
 from typing import Literal
 
 from pydantic import Field
 
+from app.compat import StrEnum
 from app.models.base import CamelModel
 from app.models.recommendations import ReasonOut
 from app.models.systems import InputDef, SectionDef

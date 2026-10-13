@@ -1,11 +1,11 @@
 """Models for System definition, versions and Drafts (ADR-0007, ADR-0008)."""
 
 from datetime import datetime
-from enum import StrEnum
 from typing import Annotated
 
 from pydantic import AfterValidator, Field
 
+from app.compat import StrEnum
 from app.engine.system_group import clean_group
 from app.models.base import CamelModel
 
