@@ -27,7 +27,8 @@ flowchart LR
     P7 --> P9[P9 일괄 적용 · 비교 · View]
     P8 --> P10[P10 이관 준비]
     P9 --> P9a[P9a System Group]
-    P9a --> P10
+    P9a --> P9b[P9b 허브 화면 정리]
+    P9b --> P10
     P10 --> P11[P11 배치 연동 · Airflow]
 ```
 
@@ -468,6 +469,44 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 - 그룹 System이 하나만 등록된 Project에서 S1 그룹 필터를 걸면 행이 남고 건수가 그 System 기준으로 바뀐다. 그룹 System이 없는 Project는 빠진다. 미분류 필터는 그룹 없는 System만 대상이다.
 - S6 그룹 필터에서 열·건수·행이 그룹으로 좁혀지고, System 필터만 걸면 지금처럼 행이 남는다.
 - 담당자 계정으로 `V_REG_SUMMARY`의 `SYSTEM_GROUP`이 조회된다. DB에서 앞뒤 공백이 있는 값을 넣으면 제약으로 막힌다.
+
+---
+
+## P9b. 허브 화면 정리
+
+**목표**: S3 Project 허브에서 등록된 System과 추천을 나누고, Project 공통 System과 Revision별 System을 같은 모양의 표로 보여준다(spec.md "Project 허브", screens.md S3). 업무 규칙(상태, 추천 판정)은 바꾸지 않는다. DB 변경이 없으므로 마이그레이션은 추가하지 않는다(P4a처럼 화면 단계).
+
+**Backend**
+- `GET /projects/{id}/hub`의 `commonSystems`, `revisionMatrix`, `recommendedOnly` 항목에 `group`(미분류면 `null`)과 `description`(없으면 `null`)을 더한다. 응답 구조와 정렬, 추천 계산은 그대로다. `make gen-api`로 `schema.d.ts`를 다시 만든다.
+
+**Frontend**
+- 추천 사유 문구(`recommendText.reasonText`): 선행 사유를 "`<선행 이름>`(선행시스템) 등록됨"으로 바꾼다. 여러 선행이면 이름을 `, `로 잇는다. S1 System 기준 보기, S3, S4가 같은 함수를 쓴다.
+- 허브 등록 표 하나(`HubSystemTable`)를 Project 공통과 Revision별이 같이 쓴다.
+  - 열: `System Group | System | 상태…`. 공통 표는 "상태" 열 하나, Revision별 표는 Revision마다 열(지금의 열 머리와 메뉴 그대로).
+  - System 칸: 이름, 기본·선행 표시, 그 아래 설명 한 줄(줄임, `title`에 전체).
+  - Group 칸: 그룹 이름, 없으면 "미분류". 정렬: Group 이름 순(미분류 마지막), 그 안은 System 이름 순. 같은 Group의 연속 행은 Group 칸 하나로 묶는다(`rowSpan`). 정렬·묶음은 순수 함수로 두고 단위 테스트한다.
+  - 상태 칸: 등록된 칸은 Registration Status 배지(→ S5). 등록 안 된 칸은 회색 `+ 추가`(→ S4, System·Revision 미리 선택). 추천이어도 추천 표시를 하지 않는다.
+  - 공통 표는 등록된 P System만, Revision별 표는 `revisionMatrix`만 쓴다. 공통 칩과 "추천 · 아직 어느 Revision에도 없음" 구역은 없앤다.
+  - Revision별 카드 제목 옆은 "등록 N"만, [System 찾기]는 이 표만 거른다. 빈 표 안내 문구는 지금과 같다.
+- 추천 System 카드(`HubRecommendCard`): 공통의 미등록 추천, `revisionMatrix`의 미등록 추천 칸, `recommendedOnly`를 System마다 한 행으로 모은다. 추천이 없으면 카드를 그리지 않는다.
+  - 제목 "추천 System · 아직 등록되지 않음 N"(N = 행 수). 열: `System Group | System | 대상 | 추천 사유`. 행 순서는 등록 표와 같다.
+  - 대상: "Project 공통" 또는 Revision 이름(Revision 순서)의 점선 링크 칩, 알람이 도래한 칸은 `D-N`(굵은 주황)·`D+N`(굵은 빨강) 테두리. 누르면 미리 고른 S4.
+  - 추천 사유: 대상들의 사유를 문구 기준으로 중복 없이 합쳐 `, `로 잇는다.
+- 카드 순서: Project 공통 System → Revision별 System → 추천 System.
+
+**테스트 (먼저 쓴다)**
+- DB 통합(`test_hub_api.py`): 그룹과 설명이 있는 System, 둘 다 없는 System이 공통·매트릭스·`recommendedOnly`에 `group`·`description`으로 나온다.
+- 단위(Vitest): `reasonText`의 새 선행 문구. 정렬·묶음 함수(Group 순, 미분류 마지막, 이름 순, `rowSpan`). 추천 행 모으기(공통 + 매트릭스 미등록 칸 + `recommendedOnly`, 같은 System 한 행, 대상 순서, 사유 중복 제거).
+- 컴포넌트(`ProjectHubPage.test.tsx`): 두 등록 표가 같은 열 머리를 갖는다. 등록 표에는 추천 칩이 없고, 추천인 미등록 칸도 회색 `+ 추가`다. 추천 카드에 대상 칩·`D+N`·사유가 나오고 칩 링크가 S4 미리 선택 경로다. 추천이 없으면 카드가 없다. 설명이 System 이름 아래에 보인다.
+- 기존 테스트 중 공통 칩, 추천 구역 문구, "의 후행" 문구에 기대는 것(`ProjectHubPage`, `RevisionHeaders`, `RecommendChip`, `recommendText`, `OverviewTables`, `SystemAddPage`)은 새 화면에 맞춰 먼저 고친다.
+
+**통합 테스트** (`e2e/p9b`)
+- 그룹이 다른 P System 둘(하나는 미분류)과 PR System 셋으로 Project를 만들고, 선행 P System을 등록한다. 허브에서
+  - 공통 표에 등록된 P System이 그룹 칸 · 이름 · 설명과 상태 배지로 보이고, 미분류가 마지막이다.
+  - 후행 PR System은 Revision별 표에 없고 추천 카드에 "EVT0", "EVT1" 대상 칩과 "`<선행>`(선행시스템) 등록됨"으로 나온다. 칩을 누르면 S4에 System·Revision이 미리 선택된다.
+  - 그 System을 EVT0에만 등록하면 Revision별 표에 행이 생기고 EVT1 칸은 회색 `+ 추가`이며, 추천 카드에는 EVT1 대상만 남는다.
+- 앞 단계 E2E 중 허브 문구에 기대는 것(P7 "추천 · 아직 어느 Revision에도 없음", 공통 칩 링크)은 새 화면에 맞춰 고친다. P0~P9a E2E가 다시 통과한다.
+- Playwright로 허브를 캡처해 화면을 확인한다.
 
 ---
 

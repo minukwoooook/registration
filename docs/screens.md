@@ -67,7 +67,11 @@ flowchart LR
 - 상단: [← 등록 현황](목록 상태 복원), 단계 표시.
 - Project 정보 카드: 메타데이터, "전사 값과 다름" 배지와 [비교·재동기화], 관련 팀과 팀별 과제명(PM에게는 값만, [관리] 링크는 ADMIN에게만 보인다), [Project 삭제].
 - Revision 열 머리 메뉴: [이름 변경] [MTO 수정] [삭제].
-- 두 카드 위에 등록 순서대로 [+ Revision 추가] [+ System 추가]를 나란히 둔다(둘 다 primary). Revision이 있어야 Revision별 System을 등록할 수 있으므로 Revision 추가가 눈에 띄게 한다. System 추가는 하나뿐이다. Revision별 System 표가 비어 있으면, Revision이 없을 때는 "아직 Revision이 없습니다 · Revision별 System은 먼저 [+ Revision 추가]로 Revision을 추가한 뒤 등록하세요", 있을 때는 "Revision별로 등록된 System이 없습니다 · [+ System 추가]에서 추가하세요"를 보여준다. Project 공통 System 칩 영역, Revision별 System 매트릭스(등록된 System + 추천만, 열 = Revision, 빈 칸 `+ 추가`는 System·Revision을 미리 고른 S4).
+- 두 카드 위에 등록 순서대로 [+ Revision 추가] [+ System 추가]를 나란히 둔다(둘 다 primary). Revision이 있어야 Revision별 System을 등록할 수 있으므로 Revision 추가가 눈에 띄게 한다. System 추가는 하나뿐이다. Revision별 System 표가 비어 있으면, Revision이 없을 때는 "아직 Revision이 없습니다 · Revision별 System은 먼저 [+ Revision 추가]로 Revision을 추가한 뒤 등록하세요", 있을 때는 "Revision별로 등록된 System이 없습니다 · [+ System 추가]에서 추가하세요"를 보여준다.
+- 카드 순서: Project 공통 System 표 → Revision별 System 매트릭스 → 추천 System 카드(추천이 있을 때만).
+  - 두 등록 표는 같은 모양: 열 `System Group | System | 상태…`. System 칸은 이름, 기본·선행 표시, 그 아래 설명 한 줄(줄임, 툴팁에 전체). 같은 Group 행은 Group 칸 하나로 묶는다(Group 순, 미분류 마지막, 그 안은 이름 순). 상태는 Registration Status 배지(공통 표의 "상태" 열 하나, 매트릭스는 Revision마다 열).
+  - 매트릭스: 등록된 PR System만, 열 = Revision, 등록 안 된 칸은 회색 `+ 추가`(System·Revision을 미리 고른 S4). 카드 제목 옆 "등록 N", 오른쪽 [System 찾기]는 매트릭스만 거른다.
+  - 추천 System 카드: 제목 "추천 System · 아직 등록되지 않음 N". 열 `System Group | System | 대상 | 추천 사유`. 대상은 "Project 공통" 또는 Revision 이름의 점선 링크 칩(알람이면 `D-N` 굵은 주황 / `D+N` 굵은 빨강 테두리), 누르면 미리 고른 S4.
 
 ### S4 System 추가
 - 추천 카드(추천 사유 표시), 전체 System 표(이름 검색, 이미 등록된 System은 흐리게, 비활성 등록은 "비활성" 표시와 [해제]), System Group 열(비어 있으면 "미분류"), [추천 | 전체 | 내가 담당] 전환, Scope 필터, System Group 필터.
@@ -153,7 +157,7 @@ flowchart LR
 |---|---|
 | Registration Status 배지 | 지원 중(파랑 채움) · 입력 필요(연주황) · 완료(회색) · 비활성(점선 취소선) · 미등록 `+ 추가`(점선) · 곧 등록 필요 `D-N`(굵은 주황 테두리) · 기한 지남 `D+N`(굵은 빨강 테두리) |
 | 값 출처 배지 | Link "○○에서 연결 · 읽기 전용"(파랑) · 기본값(보라) |
-| 추천 | 점선 칩 + 추천 사유 |
+| 추천 | 점선 칩 + 추천 사유. 사유 문구: "기본 System" · "알람 `<Milestone>` `D-N`" · "`<선행 이름>`(선행시스템) 등록됨". 허브(S3)에서는 등록 표와 섞지 않고 추천 System 카드에만 둔다 |
 | 히트맵 칸 | 오류 붉은색 · 경고 노란색 · 입력 필요 속 빈 사각형 · 정상 초록색 · Done 진회색 · 비활성 연회색 · 미등록 점 |
 
 색만으로 구분하지 않도록 모양(채움/빈 사각형/점선)과 글자(배지 문구, 툴팁)를 함께 쓴다.

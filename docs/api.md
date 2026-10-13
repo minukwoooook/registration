@@ -181,24 +181,24 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
                "teams": ["SOC_DEV", "VERIFY"], "aliases": [ { "teamCode": "VERIFY", "alias": "A칩" } ] },
   "revisions": [ { "id": 5, "name": "EVT1", "mto": "2026-07-22",
                    "milestones": [ { "code": "ML2", "date": "2026-05-15" } ] } ],
-  "commonSystems": [ { "systemId": 1, "name": "JIRA", "registrationId": 20, "status": "IN_PROGRESS" },
-                     { "systemId": 9, "name": "LibMgr", "registrationId": null, "recommend": [ { "kind": "DEFAULT_SYSTEM" } ] } ],
+  "commonSystems": [ { "systemId": 1, "name": "JIRA", "group": "Infra", "description": "Jira 프로젝트 연동", "registrationId": 20, "status": "IN_PROGRESS" },
+                     { "systemId": 9, "name": "LibMgr", "group": null, "description": null, "registrationId": null, "recommend": [ { "kind": "DEFAULT_SYSTEM" } ] } ],
   "revisionMatrix": [
-    { "systemId": 3, "name": "DVFS", "predecessors": ["JIRA"], "defaultSystem": false,
+    { "systemId": 3, "name": "DVFS", "group": "Power", "description": "DVFS 테이블", "predecessors": ["JIRA"], "defaultSystem": false,
       "cells": { "4": { "registrationId": 30, "status": "IN_PROGRESS" },
                  "5": { "registrationId": 31, "status": "INCOMPLETE", "missingCount": 1 } } },
-    { "systemId": 7, "name": "Perf", "predecessors": ["DVFS"], "defaultSystem": false,
+    { "systemId": 7, "name": "Perf", "group": "Power", "description": null, "predecessors": ["DVFS"], "defaultSystem": false,
       "cells": { "4": { "registrationId": 33, "status": "IN_PROGRESS" },
                  "5": { "registrationId": null, "daysLeft": 14,
                         "recommend": [ { "kind": "ALARM_DUE", "milestone": "ML2", "daysLeft": 14 } ] } } } ],
   "recommendedOnly": [
-    { "systemId": 11, "name": "PowerSim", "predecessors": ["DVFS"], "defaultSystem": false,
+    { "systemId": 11, "name": "PowerSim", "group": "Power", "description": null, "predecessors": ["DVFS"], "defaultSystem": false,
       "cells": { "4": { "registrationId": null, "recommend": [ { "kind": "SUCCESSOR_OF_REGISTERED", "predecessors": ["DVFS"] } ] },
                  "5": { "registrationId": null, "recommend": [ { "kind": "SUCCESSOR_OF_REGISTERED", "predecessors": ["DVFS"] } ] } } } ] }
 ```
 `project.closeSuggested`는 진행 중인 Project의 가장 늦은 MTO가 지났을 때 true다("종료 제안" 배지, Revision이 없거나 MTO가 빈 Revision이 있으면 false).
 추천 사유(`recommend`)는 객체 목록이다. `kind`는 `DEFAULT_SYSTEM`(Product Type의 기본 System), `ALARM_DUE`(`milestone` 코드와 `daysLeft`, 음수면 기한 지남), `SUCCESSOR_OF_REGISTERED`(`predecessors`는 근거가 된 등록된 선행 이름)다. 칸의 `daysLeft`는 알람이 도래한 미등록 칸과 INCOMPLETE 칸에 붙는다(여러 규칙이면 가장 작은 값).
-`revisionMatrix`의 행은 이 Project의 어느 Revision에 등록된 PR System이고, 다른 Revision의 추천 칸도 함께 담는다. 어느 Revision에도 등록되지 않은 추천 PR System은 `recommendedOnly`에 같은 모양으로 담는다. `predecessors`는 선행 System 이름, `defaultSystem`은 이 Project의 Product Type 기본 System인지다.
+`revisionMatrix`의 행은 이 Project의 어느 Revision에 등록된 PR System이고, 다른 Revision의 추천 칸도 함께 담는다. 어느 Revision에도 등록되지 않은 추천 PR System은 `recommendedOnly`에 같은 모양으로 담는다. `predecessors`는 선행 System 이름, `defaultSystem`은 이 Project의 Product Type 기본 System인지다. `commonSystems`와 행 모두 System Group(`group`, 미분류면 `null`)과 설명(`description`, 없으면 `null`)을 담는다. 등록 표와 추천 카드로 나누는 것은 화면이 한다(spec.md → Project 허브).
 
 ### `GET /registrations/{id}/form`
 ```json

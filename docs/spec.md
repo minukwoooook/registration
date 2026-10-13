@@ -104,11 +104,17 @@
 - 신규 Project: 전사 목록에서 검색해 선택하면 값이 자동으로 채워지고 수정할 수 있다. 목록에 없으면 직접 입력한다(LOCAL). Related Team은 자동으로 정하지 않는다. 생성 직후에는 비어 있고, ADMIN이 매핑하면 그때부터 그 팀의 "내 팀" Project가 된다.
 - 전사 Project에서 가져온 값과 전사의 현재 값이 다르면 "전사 값과 다름"을 표시하고 [재동기화]를 제공한다. [ADR-0003](adr/0003-snapshot-erp-project.md)
 - 상단에 [← 등록 현황]을 둔다. 누르면 목록의 필터, 정렬, 스크롤이 복원된다.
-- **Project 공통 System**: P System을 상태 칩으로 보여준다. Revision이 없어도 추가할 수 있다.
+- 허브는 **등록된 System**과 **추천 System**을 다른 카드에 나눠 보여준다. 등록된 System 표(Project 공통, Revision별)에는 등록된 칸만 상태 배지로 보이고, 추천은 아래 "추천 System" 카드에만 보인다.
+  - 두 등록 표는 같은 모양이다. 왼쪽 열은 System Group → System 순서이고, System 칸에는 이름 아래에 설명 한 줄(길면 줄임, 전체는 툴팁)과 기본·선행 표시를 둔다. 행은 Group 이름 순(미분류는 마지막), 그 안에서 System 이름 순이며, 같은 Group은 한 칸으로 묶는다.
+- **Project 공통 System**: 등록된 P System 표. 상태 열이 하나다. Revision이 없어도 추가할 수 있다.
 - [+ System 추가]는 허브에 **하나만** 둔다. PM이 System의 Scope를 몰라도 되도록, System 추가 화면은 Scope와 상관없이 전체 System을 보여준다.
-- **Revision별 System**: 행은 System, 열은 Revision(열 머리에 MTO와 전사 Milestone)인 매트릭스다. 마지막 열은 [+ Revision 추가]다.
-  - 행은 **이 Project에 등록된 System과 추천 System**만 보여준다. 어느 Revision에도 없는 추천 System은 아래 별도 구역에 모은다. 나머지 System은 [+ System 추가]에서 찾는다.
-  - 빈 칸의 `+ 추가`를 누르면 System과 Revision이 미리 선택된 채로 System 추가 화면이 열린다.
+- **Revision별 System**: 행은 System, 열은 Revision(열 머리에 MTO와 전사 Milestone)인 매트릭스다.
+  - 행은 **어느 Revision에든 등록된 PR System**만 보여준다. 나머지 System은 [+ System 추가]에서 찾는다.
+  - 등록되지 않은 칸은 회색 `+ 추가`이고, 누르면 System과 Revision이 미리 선택된 채로 System 추가 화면이 열린다. 그 칸이 추천이어도 여기서는 추천으로 표시하지 않는다(추천 카드에 나온다).
+- **추천 System**: 아직 등록되지 않은 추천(P와 PR)을 System마다 한 행으로 모은 카드. 추천이 없으면 카드를 숨긴다.
+  - 열: System Group, System(이름과 설명 한 줄), 대상, 추천 사유. 행 순서는 등록 표와 같다.
+  - 대상은 추천된 곳마다 링크 칩이다(P는 "Project 공통", PR은 Revision 이름). 알람이 도래한 대상은 칩에 `D-N`(곧 등록 필요)·`D+N`(기한 지남)을 붙인다. 칩을 누르면 그 System(과 Revision)이 미리 선택된 System 추가 화면이 열린다.
+  - 추천 사유는 대상들의 사유를 중복 없이 합쳐 문장으로 보여준다: 기본 System, 알람 `<Milestone>` `D-N`, `<선행 이름>(선행시스템) 등록됨`. 이 문구는 추천을 보여주는 모든 화면(S1 System 기준 보기, S4 추천 카드)에 같이 쓴다.
 - Revision 이름은 전사 목록을 먼저 보여주고, 없으면 직접 입력한다. 저장할 때 대문자로 바꾸고 공백을 없앤다('evt 1' → 'EVT1'). 전사 Milestone과 맞출 때는 전사 쪽 이름도 같은 방식으로 정규화한다.
 - Project Code 변경(LOCAL Project를 전사 코드로 다시 연결)은 이력을 남긴다. 그 코드를 이미 다른 Project가 쓰고 있으면 막고, 그 Project로 가는 링크를 보여준다. System 담당자에게 따로 알리지는 않는다.
   - 새 코드가 전사에 있으면 SOURCE를 ERP로 바꾸고, 우리 값은 덮어쓰지 않는다. 다른 값은 "전사 값과 다름"으로 보이고 [재동기화]로 맞춘다. 전사에 없는 코드로 바꾸면 LOCAL이 된다.
