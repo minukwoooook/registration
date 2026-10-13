@@ -1933,6 +1933,13 @@ export interface components {
             /** Registeredprojectid */
             registeredProjectId?: number | null;
         };
+        /** ErpSearchOut */
+        ErpSearchOut: {
+            /** Items */
+            items: components["schemas"]["ErpProjectOut"][];
+            /** Total */
+            total: number;
+        };
         /**
          * EventEntry
          * @description A REG_EVENT_HIST row.
@@ -4029,7 +4036,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErpProjectOut"][];
+                    "application/json": components["schemas"]["ErpSearchOut"];
                 };
             };
             /** @description Validation Error */

@@ -41,14 +41,62 @@ const tree = (
   </Routes>
 );
 
-function base(erp: ErpProject[] = [ERP]) {
+const CHIP: ErpProject = { ...ERP, code: "PRJ1", name: "A-Chip" };
+
+// Filters like the server: code or name contains q, first `shown` of them, total of all matches.
+function base(erp: ErpProject[] = [ERP], shown = 20) {
   server.use(
     http.get(`${API}/lookups`, () => HttpResponse.json(LOOKUPS)),
-    http.get(`${API}/erp/projects`, () => HttpResponse.json(erp)),
+    http.get(`${API}/erp/projects`, ({ request }) => {
+      const q = (new URL(request.url).searchParams.get("q") ?? "").toLowerCase();
+      const hits = erp.filter((e) => `${e.code} ${e.name}`.toLowerCase().includes(q));
+      return HttpResponse.json({ items: hits.slice(0, shown), total: hits.length });
+    }),
   );
 }
 
 describe("ProjectNewPage (S3 신규 모드)", () => {
+  it("lists ERP projects as soon as the search box opens, before typing", async () => {
+    base([CHIP, ERP]);
+    renderAt(tree, "/projects/new");
+    await userEvent.click(screen.getByLabelText("전사 Project 검색"));
+    expect(await screen.findByTitle("PRJ1 · A-Chip")).toBeInTheDocument();
+    expect(screen.getByTitle("PRJ2 · B-Sensor")).toBeInTheDocument();
+    expect(screen.queryByText(/전체 \d+개 중/)).not.toBeInTheDocument();
+  });
+
+  it("narrows the list to what is typed", async () => {
+    base([CHIP, ERP]);
+    renderAt(tree, "/projects/new");
+    await userEvent.click(screen.getByLabelText("전사 Project 검색"));
+    await screen.findByTitle("PRJ1 · A-Chip");
+    await userEvent.type(screen.getByLabelText("전사 Project 검색"), "sensor");
+    await waitFor(() => expect(screen.queryByTitle("PRJ1 · A-Chip")).not.toBeInTheDocument());
+    expect(screen.getByTitle("PRJ2 · B-Sensor")).toBeInTheDocument();
+  });
+
+  it("says the list is only part of all ERP projects", async () => {
+    base([CHIP, ERP], 1);
+    renderAt(tree, "/projects/new");
+    await userEvent.click(screen.getByLabelText("전사 Project 검색"));
+    expect(
+      await screen.findByText("전체 2개 중 1개 표시 · 코드나 이름을 입력해 좁히세요"),
+    ).toBeInTheDocument();
+  });
+
+  it("offers direct entry inside the list when nothing matches", async () => {
+    base([CHIP, ERP]);
+    renderAt(tree, "/projects/new");
+    await userEvent.type(screen.getByLabelText("전사 Project 검색"), "zzz");
+    expect(await screen.findByText("맞는 전사 Project가 없습니다")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "직접 입력" }));
+    expect(screen.getByText("직접 입력 (LOCAL)")).toBeInTheDocument();
+    expect(screen.getByLabelText("Project Code")).toBeEnabled();
+    expect(screen.getByLabelText("Project Code")).toHaveValue("zzz");
+    // A closed antd popup stays in the DOM under jsdom, so check the box, not the popup.
+    expect(screen.getByLabelText("전사 Project 검색")).toHaveAttribute("aria-expanded", "false");
+  });
+
   it("fills the form from the chosen ERP project and saves it as ERP", async () => {
     base();
     let body: unknown;

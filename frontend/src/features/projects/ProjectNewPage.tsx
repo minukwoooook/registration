@@ -1,10 +1,10 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { Alert, Button, Card, Form, Input, Select, Space, Typography } from "antd";
+import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
+import { Alert, Button, Card, Form, Input, Select, Space, Spin, Typography } from "antd";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { ApiError, apiFetch } from "../../api/client";
 import { useLookups } from "../../api/lookups";
-import type { ErpProject, ProjectOut } from "../../api/types";
+import type { ErpProject, ErpSearch, ProjectOut } from "../../api/types";
 import { StepIndicator } from "../../components/StepIndicator";
 
 type Fields = {
@@ -30,17 +30,21 @@ export function ProjectNewPage() {
   const navigate = useNavigate();
   const lookups = useLookups();
   const [q, setQ] = useState("");
+  const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<ErpProject | null>(null);
   const [local, setLocal] = useState(false);
   const [fields, setFields] = useState<Fields>(EMPTY);
   const [inUse, setInUse] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // Empty q lists the first ERP Projects, so the box shows something before typing.
   const found = useQuery({
     queryKey: ["erp", "projects", q],
-    queryFn: () => apiFetch<ErpProject[]>(`/erp/projects?q=${encodeURIComponent(q)}`),
-    enabled: q.trim().length > 0,
+    queryFn: () => apiFetch<ErpSearch>(`/erp/projects?q=${encodeURIComponent(q)}`),
+    placeholderData: keepPreviousData,
   });
+  const items = found.data?.items ?? [];
+  const total = found.data?.total ?? 0;
   const set = (patch: Partial<Fields>) => setFields((f) => ({ ...f, ...patch }));
 
   const save = useMutation({
@@ -59,7 +63,7 @@ export function ProjectNewPage() {
   });
 
   const choose = (code: string) => {
-    const e = found.data?.find((x) => x.code === code) ?? null;
+    const e = items.find((x) => x.code === code) ?? null;
     setPicked(e);
     setLocal(false);
     setInUse(null);
@@ -73,6 +77,13 @@ export function ProjectNewPage() {
         boiCode: e.boiCode,
       });
     }
+  };
+  const enterLocal = (code = "") => {
+    setOpen(false);
+    setLocal(true);
+    setPicked(null);
+    setFields({ ...EMPTY, code });
+    setInUse(null);
   };
   const alreadyRegistered = !local && picked?.registeredProjectId != null;
   const editing = local || picked != null;
@@ -92,25 +103,43 @@ export function ProjectNewPage() {
               filterOption={false}
               placeholder="코드나 이름으로 검색"
               value={picked?.code}
+              open={open}
+              onOpenChange={setOpen}
               onSearch={setQ}
               onChange={choose}
-              options={(found.data ?? []).map((e) => ({
+              notFoundContent={
+                found.isFetching ? (
+                  <Spin size="small" />
+                ) : (
+                  <Space>
+                    <span>맞는 전사 Project가 없습니다</span>
+                    <Button size="small" onClick={() => enterLocal(q.trim())}>
+                      직접 입력
+                    </Button>
+                  </Space>
+                )
+              }
+              popupRender={(menu) => (
+                <>
+                  {menu}
+                  {total > items.length && (
+                    <Typography.Text
+                      type="secondary"
+                      style={{ display: "block", padding: "4px 12px", fontSize: 12 }}
+                    >
+                      전체 {total}개 중 {items.length}개 표시 · 코드나 이름을 입력해 좁히세요
+                    </Typography.Text>
+                  )}
+                </>
+              )}
+              options={items.map((e) => ({
                 value: e.code,
                 label: `${e.code} · ${e.name}`,
                 title: `${e.code} · ${e.name}`,
               }))}
             />
           </Form.Item>
-          <Button
-            type="link"
-            style={{ padding: 0 }}
-            onClick={() => {
-              setLocal(true);
-              setPicked(null);
-              setFields(EMPTY);
-              setInUse(null);
-            }}
-          >
+          <Button type="link" style={{ padding: 0 }} onClick={() => enterLocal()}>
             전사 목록에 없음 · 직접 입력
           </Button>
         </Form>

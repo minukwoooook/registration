@@ -24,7 +24,7 @@ def erp(admin_conn):
 
 
 def test_search_by_code_or_name(api, erp):
-    got = api.get("/api/v1/erp/projects?q=chip", headers=PM).json()
+    got = api.get("/api/v1/erp/projects?q=chip", headers=PM).json()["items"]
     assert [p["code"] for p in got] == ["PRJ1"]
     assert got[0] == {
         "code": "PRJ1",
@@ -35,14 +35,29 @@ def test_search_by_code_or_name(api, erp):
         "boiCode": "B-77",
         "registeredProjectId": None,
     }
-    assert [p["code"] for p in api.get("/api/v1/erp/projects?q=prj2", headers=PM).json()] == [
-        "PRJ2"
-    ]
+    got = api.get("/api/v1/erp/projects?q=prj2", headers=PM).json()["items"]
+    assert [p["code"] for p in got] == ["PRJ2"]
+
+
+def test_empty_search_lists_the_first_projects_by_code(api, erp):
+    got = api.get("/api/v1/erp/projects", headers=PM).json()
+    assert [p["code"] for p in got["items"]] == ["PRJ1", "PRJ2"]
+    assert got["total"] == 2
+
+
+def test_search_says_how_many_match_beyond_the_first_20(api, admin_conn):
+    for i in range(25):
+        add_erp_project(admin_conn, f"X{i:02}", f"Chip {i}")
+    add_erp_project(admin_conn, "Y00", "Other")
+    got = api.get("/api/v1/erp/projects?q=chip", headers=PM).json()
+    assert len(got["items"]) == 20
+    assert got["items"][0]["code"] == "X00"
+    assert got["total"] == 25
 
 
 def test_search_marks_projects_already_registered(api, erp):
     ours = create_project(api, "PRJ1", "A-Chip", source="ERP")
-    got = api.get("/api/v1/erp/projects?q=PRJ1", headers=PM).json()
+    got = api.get("/api/v1/erp/projects?q=PRJ1", headers=PM).json()["items"]
     assert got[0]["registeredProjectId"] == ours["id"]
 
 

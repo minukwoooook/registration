@@ -26,16 +26,23 @@ def _out(r) -> ErpProjectOut:
     )
 
 
-def search(conn: oracledb.Connection, q: str) -> list[ErpProjectOut]:
+_MATCH = (
+    " WHERE UPPER(e.PROJECT_CODE) LIKE '%' || UPPER(:q) || '%'"
+    " OR UPPER(e.PROJECT_NAME) LIKE '%' || UPPER(:q) || '%'"
+)
+
+
+def search(conn: oracledb.Connection, q: str) -> tuple[list[ErpProjectOut], int]:
+    """The first MAX_RESULTS matches by code, and how many match in all (empty q matches all)."""
     with conn.cursor() as cur:
         cur.execute(
-            f"{_SELECT} WHERE UPPER(e.PROJECT_CODE) LIKE '%' || UPPER(:q) || '%'"
-            " OR UPPER(e.PROJECT_NAME) LIKE '%' || UPPER(:q) || '%'"
-            " ORDER BY e.PROJECT_CODE FETCH FIRST :n ROWS ONLY",
+            f"{_SELECT}{_MATCH} ORDER BY e.PROJECT_CODE FETCH FIRST :n ROWS ONLY",
             q=q,
             n=MAX_RESULTS,
         )
-        return [_out(r) for r in cur.fetchall()]
+        items = [_out(r) for r in cur.fetchall()]
+        cur.execute(f"SELECT COUNT(*) FROM R_V_ERP_PROJECT e{_MATCH}", q=q)
+        return items, cur.fetchone()[0]
 
 
 def get(conn: oracledb.Connection, code: str) -> ErpProjectOut | None:

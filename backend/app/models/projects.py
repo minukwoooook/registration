@@ -32,6 +32,11 @@ class ErpProjectOut(CamelModel):
     registered_project_id: int | None = None
 
 
+class ErpSearchOut(CamelModel):
+    items: list[ErpProjectOut]
+    total: int
+
+
 class Milestone(CamelModel):
     code: str
     date: date | None

@@ -6,16 +6,17 @@ from fastapi import APIRouter, Depends
 from app.api.errors import ApiError
 from app.auth.adapter import current_user
 from app.db import get_conn
-from app.models.projects import ErpProjectOut, RevisionCandidate
+from app.models.projects import ErpProjectOut, ErpSearchOut, RevisionCandidate
 from app.repositories import erp
 from app.services import hub
 
 router = APIRouter(prefix="/erp/projects", dependencies=[Depends(current_user)])
 
 
-@router.get("", response_model=list[ErpProjectOut])
+@router.get("", response_model=ErpSearchOut)
 def search(q: str = "", conn: oracledb.Connection = Depends(get_conn)):
-    return erp.search(conn, q.strip()) if q.strip() else []
+    items, total = erp.search(conn, q.strip())
+    return ErpSearchOut(items=items, total=total)
 
 
 @router.get("/{code}", response_model=ErpProjectOut)

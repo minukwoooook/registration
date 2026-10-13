@@ -69,7 +69,8 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 | 메서드 · 경로 | 용도 |
 |---|---|
 | `GET /projects?q=` | 우리 Project 검색(공통명·모든 Alias·코드, 최대 20건). 이름은 조회자 팀의 표시명이다. Project 선택 상자(쿼리 테스트의 샘플 Project 등)에 쓴다. |
-| `GET /erp/projects?q=` · `GET /erp/projects/{code}` · `GET /erp/projects/{code}/revisions` | 전사 검색, 자동 채움, Revision 후보 |
+| `GET /erp/projects?q=` | 전사 검색(코드·이름, 코드순 최대 20건) `{ items, total }`. `q`가 비어 있으면 전체에서 앞 20건. `total`은 조건에 맞는 전체 건수 |
+| `GET /erp/projects/{code}` · `GET /erp/projects/{code}/revisions` | 자동 채움, Revision 후보 |
 | `POST /projects` | 생성. P Default System을 자동 등록한다. |
 | `DELETE /projects/{id}` | 삭제. 남은 Registration이 모두 요청자가 삭제할 수 있는 건이면 함께 지우고, 아니면 409 |
 | `PATCH /projects/{id}` | 메타데이터, 상태(진행/종료) |
