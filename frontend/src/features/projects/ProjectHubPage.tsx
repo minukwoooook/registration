@@ -190,18 +190,20 @@ export function ProjectHubPage() {
                       key={t.revisionId ?? 0}
                       name={t.label}
                       label={`${row.name} ${t.label} 등록`}
-                      reasons={(t.recommend ?? []).filter((x) => x.kind === "ALARM_DUE")}
+                      tip={t.reasons.join("\n")}
+                      reasons={t.recommend ?? []}
                       daysLeft={t.daysLeft}
                       to={`${addPath}?${t.revisionId != null ? `revision=${t.revisionId}&` : ""}system=${row.systemId}`}
                     />
                   ))}
                 </Space>
               ) : (
-                <Space wrap size={4} separator="·">
+                // one reason per line (spec.md → Project 허브)
+                <div>
                   {row.reasons.map((x) => (
-                    <span key={x}>{x}</span>
+                    <div key={x}>{x}</div>
                   ))}
-                </Space>
+                </div>
               )
             }
           />

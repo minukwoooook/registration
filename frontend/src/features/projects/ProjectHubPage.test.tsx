@@ -63,7 +63,15 @@ const MIXED: Hub = {
         "12": {
           registrationId: null,
           daysLeft: -3,
-          recommend: [{ kind: "ALARM_DUE", milestone: "ML2", daysLeft: -3, predecessors: [] }],
+          recommend: [
+            {
+              kind: "ALARM_DUE",
+              milestone: "ML2",
+              milestoneDate: "2026-09-29",
+              daysLeft: -3,
+              predecessors: [],
+            },
+          ],
         },
       },
     },
@@ -177,8 +185,12 @@ describe("ProjectHubPage (S3 상세 모드)", () => {
     );
     const perf = within(rec).getByRole("link", { name: "Perf EVT2 등록" });
     expect(perf).toHaveAttribute("href", "/projects/1/systems/new?revision=12&system=7");
-    expect(perf).toHaveTextContent("EVT2 ML2 D+3");
+    // the chip names the target only; the reason column says what the alarm means
+    const overdue = "EVT2 ML2(26-09-29)까지 등록 필요 · 3일 지남";
+    expect(perf).toHaveTextContent(/^!EVT2$/);
     expect(perf).toHaveAttribute("data-due", "overdue");
+    expect(perf).toHaveAttribute("title", overdue);
+    expect(within(rec).getByText(overdue)).toBeInTheDocument();
     expect(within(rec).getByRole("link", { name: "PowerSim EVT1 등록" })).toHaveAttribute(
       "href",
       "/projects/1/systems/new?revision=11&system=11",

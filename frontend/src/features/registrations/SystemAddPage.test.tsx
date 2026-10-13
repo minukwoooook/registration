@@ -64,7 +64,15 @@ const PERF: SystemCandidate = {
   registrationId: null,
   status: null,
   mine: false,
-  recommend: [{ kind: "ALARM_DUE", milestone: "ML2", daysLeft: 14, predecessors: [] }],
+  recommend: [
+    {
+      kind: "ALARM_DUE",
+      milestone: "ML2",
+      milestoneDate: "2026-05-15",
+      daysLeft: 14,
+      predecessors: [],
+    },
+  ],
   daysLeft: 14,
   predecessors: [
     {
@@ -143,7 +151,9 @@ describe("SystemAddPage (S4)", () => {
     show("/projects/1/systems/new?revision=5", [...CANDIDATES, PERF]);
     const cards = await screen.findByRole("region", { name: "추천 System" });
     const card = within(cards).getByRole("button", { name: /Perf/ });
-    expect(card).toHaveTextContent("알람 ML2 D-14");
+    // the alarm as a dated sentence; the Revision is already chosen on this screen
+    expect(card).toHaveTextContent("ML2(26-05-15)까지 등록 필요 · 14일 남음");
+    expect(card).not.toHaveTextContent("알람 ML2");
     expect(card).toHaveTextContent("성능 측정 자동화 · 이준서");
     expect(card).toHaveTextContent("선행DVFS입력 필요 1 · TraceX미등록"); // gaps are CSS
     expect(screen.getByTitle("추천 1")).toBeInTheDocument();

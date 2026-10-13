@@ -46,27 +46,32 @@ describe("RecommendChip", () => {
     expect(screen.getByRole("link")).toHaveAttribute("data-due", "overdue");
   });
 
-  it("as a target chip with a label, shows no reason but keeps a due alarm", () => {
+  it("as a target chip with a label, shows only the name (! when due) and the tip on hover", () => {
     renderAt(
       <>
         <RecommendChip
           name="EVT0"
           label="PowerSim EVT0 등록"
+          tip="DVFS(선행시스템) 등록됨"
           reasons={[{ kind: "SUCCESSOR_OF_REGISTERED", predecessors: ["DVFS"] }]}
           to="/a"
         />
         <RecommendChip
           name="EVT1"
           label="PowerSim EVT1 등록"
+          tip="EVT1 ML2(26-09-29)까지 등록 필요 · 3일 지남"
           reasons={[{ kind: "ALARM_DUE", milestone: "ML2", daysLeft: -3, predecessors: [] }]}
           daysLeft={-3}
           to="/b"
         />
       </>,
     );
-    expect(screen.getByRole("link", { name: "PowerSim EVT0 등록" })).toHaveTextContent(/^\+EVT0$/);
+    const plain = screen.getByRole("link", { name: "PowerSim EVT0 등록" });
+    expect(plain).toHaveTextContent(/^\+EVT0$/);
+    expect(plain).toHaveAttribute("title", "DVFS(선행시스템) 등록됨");
     const due = screen.getByRole("link", { name: "PowerSim EVT1 등록" });
-    expect(due).toHaveTextContent("!EVT1 ML2 D+3");
+    expect(due).toHaveTextContent(/^!EVT1$/);
     expect(due).toHaveAttribute("data-due", "overdue");
+    expect(due).toHaveAttribute("title", "EVT1 ML2(26-09-29)까지 등록 필요 · 3일 지남");
   });
 });

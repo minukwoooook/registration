@@ -28,7 +28,7 @@ import type {
 import { C } from "../../app/theme";
 import { useLeaveGuard } from "../../app/useLeaveGuard";
 import { PredecessorBadges } from "../../components/PredecessorBadges";
-import { reasonText } from "../../components/recommendText";
+import { alarmText, reasonText } from "../../components/recommendText";
 import { StatusBadge } from "../../components/StatusBadge";
 import { StepIndicator } from "../../components/StepIndicator";
 import { RevisionAddDialog } from "../projects/RevisionAddDialog";
@@ -250,7 +250,7 @@ function RecommendCard({
                 : { border: `1px dashed ${C.primaryDashed}`, color: C.primary },
             )}
           >
-            {reasonText(r)}
+            {r.kind === "ALARM_DUE" ? alarmText(r) : reasonText(r)}
           </span>
         ))}
       </span>

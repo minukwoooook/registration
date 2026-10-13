@@ -20,6 +20,11 @@ import { shell } from "../helpers/shell";
 
 const PM = { "X-User-Id": "pm01" };
 const ADMIN = { "X-User-Id": "adm01" };
+const CLOCK = `${API.replace(/\/api\/v1$/, "")}/internal/dev/clock`;
+
+test.afterEach(async ({ request }) => {
+  await request.post(CLOCK, { data: { date: null } });
+});
 
 async function open(page: Page, path: string): Promise<FrameLocator> {
   await page.goto(shell("pm01", path));
@@ -152,4 +157,62 @@ test("registered Systems sit in Group → System tables; recommendations in thei
   await expect(
     after.getByRole("link", { name: `${succ.name} EVT0 등록` }),
   ).toHaveCount(0);
+});
+
+test("a due alarm is a ! chip with a dated sentence in the hub and on S4", async ({
+  page,
+  request,
+}) => {
+  // Product Type and ERP Project are external tables: the local stubs. EVT1 ML2 on 11-20.
+  const pt = unique("PTH");
+  await execute(
+    "INSERT INTO PRODUCT_TYPE (PRODUCT_TYPE_CODE, NAME) VALUES (:c, :n)",
+    { c: pt, n: `${pt}타입` },
+  );
+  const code = unique("HUBA");
+  await execute(
+    "INSERT INTO DEV_ERP_PROJECT (PROJECT_CODE, PROJECT_NAME, PRODUCT_TYPE) VALUES (:c, :n, :t)",
+    { c: code, n: `${code} 칩`, t: pt },
+  );
+  await execute(
+    "INSERT INTO DEV_ERP_MILESTONE (PROJECT_CODE, REVISION, MS_CODE, MS_DATE)" +
+      " VALUES (:c, 'Evt 1', 'ML2', TO_DATE('2026-11-20', 'YYYY-MM-DD'))",
+    { c: code },
+  );
+  const perf = await publish(request, "HUBPERF", "PR", "Perf");
+  await admin.post(request, `/admin/systems/${perf.id}/alarm-rules`, {
+    productType: pt,
+    milestone: "ML2",
+    days: [14],
+  });
+  const prj = await pm<{ id: number }>(request, "/projects", {
+    code,
+    name: `${code} 칩`,
+    source: "ERP",
+    productType: pt,
+  });
+  const evt1 = await pm<{ id: number }>(
+    request,
+    `/projects/${prj.id}/revisions`,
+    { name: "EVT1" },
+  );
+  await request.post(CLOCK, { data: { date: "2026-11-10" } });
+
+  const sentence = "ML2(26-11-20)까지 등록 필요 · 10일 남음";
+  const app = await open(page, `/projects/${prj.id}`);
+  const rec = app
+    .locator(".ant-card")
+    .filter({ hasText: "추천 System · 아직 등록되지 않음" });
+  const chip = rec.getByRole("link", { name: `${perf.name} EVT1 등록` });
+  await expect(chip).toHaveText("!EVT1");
+  await expect(chip).toHaveAttribute("data-due", "soon");
+  await expect(rec.getByText(`EVT1 ${sentence}`)).toBeVisible();
+
+  // S4 for that Revision: the same sentence, without the Revision name
+  const s4 = await open(
+    page,
+    `/projects/${prj.id}/systems/new?revision=${evt1.id}`,
+  );
+  const cards = s4.getByRole("region", { name: "추천 System" });
+  await expect(cards.getByText(sentence, { exact: true })).toBeVisible();
 });

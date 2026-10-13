@@ -24,13 +24,15 @@ type Props = {
   reasons: Reason[];
   daysLeft?: number | null;
   to: string;
-  /** A target chip (S3 추천 카드): its accessible name; the reason is shown beside it instead. */
+  /** A target chip (S3 추천 카드): its accessible name. The chip then shows only `name` (with
+   * `!` when due); the reasons are shown beside it, and `tip` on hover. */
   label?: string;
+  tip?: string;
 };
 
 // A recommended, unregistered cell (screens.md → 공통 표시 규칙): a dashed chip with the reason,
 // or for a due alarm "곧 등록 필요 D-N" (bold orange) / "기한 지남 D+N" (bold red).
-export function RecommendChip({ name, reasons, daysLeft, to, label }: Props) {
+export function RecommendChip({ name, reasons, daysLeft, to, label, tip }: Props) {
   const alarm = reasons.find((r) => r.kind === "ALARM_DUE");
   const due = daysLeft == null ? "none" : daysLeft < 0 ? "overdue" : "soon";
   const look: CSSProperties =
@@ -41,17 +43,18 @@ export function RecommendChip({ name, reasons, daysLeft, to, label }: Props) {
           color: due === "overdue" ? C.required : C.incText,
           fontWeight: 700,
         };
-  const text =
-    due !== "none" && alarm
+  const text = label
+    ? name
+    : due !== "none" && alarm
       ? `${name ?? "추가"} ${alarm.milestone} ${dueText(daysLeft!)}`
-      : `${name ?? "추가"}${reasons[0] && !label ? ` ${reasonText(reasons[0])}` : ""}`;
+      : `${name ?? "추가"}${reasons[0] ? ` ${reasonText(reasons[0])}` : ""}`;
   const all = reasons.map(reasonText).join(", ");
   return (
     <Link
       to={to}
       data-due={due}
       aria-label={label ?? `${name ? `${name} ` : ""}추천: ${all}`}
-      title={all}
+      title={tip ?? all}
       style={{ ...BASE, ...look }}
     >
       <i aria-hidden style={{ fontStyle: "normal", fontSize: 11 }}>

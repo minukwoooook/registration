@@ -56,7 +56,13 @@ const HUB: Hub = {
           registrationId: null,
           daysLeft: -3,
           recommend: [
-            { kind: "ALARM_DUE", milestone: "ML2", daysLeft: -3, predecessors: [] },
+            {
+              kind: "ALARM_DUE",
+              milestone: "ML2",
+              milestoneDate: "2026-09-29",
+              daysLeft: -3,
+              predecessors: [],
+            },
             { kind: "SUCCESSOR_OF_REGISTERED", predecessors: ["DVFS"] },
           ],
         },
@@ -102,6 +108,7 @@ describe("recommendRows", () => {
         revisionId: null,
         daysLeft: undefined,
         recommend: HUB.commonSystems[1].recommend,
+        reasons: ["기본 System"],
       },
     ]);
     expect(lib.reasons).toEqual(["기본 System"]);
@@ -109,7 +116,10 @@ describe("recommendRows", () => {
     expect(perf.targets.map((t) => [t.label, t.revisionId, t.daysLeft])).toEqual([
       ["EVT1", 12, -3],
     ]);
-    expect(perf.reasons).toEqual(["알람 ML2 D+3", "DVFS(선행시스템) 등록됨"]);
+    // one line each; an alarm as a dated sentence naming its Revision, also on the target
+    const lines = ["EVT1 ML2(26-09-29)까지 등록 필요 · 3일 지남", "DVFS(선행시스템) 등록됨"];
+    expect(perf.reasons).toEqual(lines);
+    expect(perf.targets[0].reasons).toEqual(lines);
     // targets in Revision order; the same reason once
     expect(sim.targets.map((t) => t.label)).toEqual(["EVT0", "EVT1"]);
     expect(sim.reasons).toEqual(["DVFS(선행시스템) 등록됨"]);
