@@ -93,6 +93,29 @@ describe("ProjectInfoCard", () => {
     expect(onChanged).toHaveBeenCalled();
   });
 
+  it("does not offer to resync an empty ERP name (the name is required)", async () => {
+    show({
+      ...CARD,
+      erpDiff: [
+        { field: "projectName", ours: "A-Chip", erp: null },
+        { field: "boiCode", ours: "B-77", erp: "B-78" },
+      ],
+    });
+    await userEvent.click(screen.getByRole("button", { name: "비교·재동기화" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("checkbox", { name: "Project 이름" })).toBeDisabled();
+    expect(within(dialog).getByRole("checkbox", { name: "BOI 코드" })).toBeEnabled();
+    expect(within(dialog).getByText("(없음)")).toBeInTheDocument();
+  });
+
+  it("marks Project 이름 as required in the edit dialog", async () => {
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "편집" }));
+    const dialog = await screen.findByRole("dialog");
+    const required = [...dialog.querySelectorAll("label.ant-form-item-required")];
+    expect(required.map((l) => l.textContent)).toEqual(["Project 이름"]);
+  });
+
   it("edits values and extension attributes", async () => {
     const seen = capture("patch", "/projects/1");
     show();

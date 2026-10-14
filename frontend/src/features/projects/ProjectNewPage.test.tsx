@@ -43,13 +43,16 @@ const tree = (
 
 const CHIP: ErpProject = { ...ERP, code: "PRJ1", name: "A-Chip" };
 
-// Filters like the server: code or name contains q, first `shown` of them, total of all matches.
+// Filters like the server: code, name or PLM code contains q, first `shown` of them, total of all
+// matches.
 function base(erp: ErpProject[] = [ERP], shown = 20) {
   server.use(
     http.get(`${API}/lookups`, () => HttpResponse.json(LOOKUPS)),
     http.get(`${API}/erp/projects`, ({ request }) => {
       const q = (new URL(request.url).searchParams.get("q") ?? "").toLowerCase();
-      const hits = erp.filter((e) => `${e.code} ${e.name}`.toLowerCase().includes(q));
+      const hits = erp.filter((e) =>
+        `${e.code} ${e.name ?? ""} ${e.plmCode ?? ""}`.toLowerCase().includes(q),
+      );
       return HttpResponse.json({ items: hits.slice(0, shown), total: hits.length });
     }),
   );
@@ -60,8 +63,8 @@ describe("ProjectNewPage (S3 신규 모드)", () => {
     base([CHIP, ERP]);
     renderAt(tree, "/projects/new");
     await userEvent.click(screen.getByLabelText("전사 Project 검색"));
-    expect(await screen.findByTitle("PRJ1 · A-Chip")).toBeInTheDocument();
-    expect(screen.getByTitle("PRJ2 · B-Sensor")).toBeInTheDocument();
+    expect(await screen.findByTitle("PRJ1 · A-Chip · PLM-0020")).toBeInTheDocument();
+    expect(screen.getByTitle("PRJ2 · B-Sensor · PLM-0020")).toBeInTheDocument();
     expect(screen.queryByText(/전체 \d+개 중/)).not.toBeInTheDocument();
   });
 
@@ -69,10 +72,12 @@ describe("ProjectNewPage (S3 신규 모드)", () => {
     base([CHIP, ERP]);
     renderAt(tree, "/projects/new");
     await userEvent.click(screen.getByLabelText("전사 Project 검색"));
-    await screen.findByTitle("PRJ1 · A-Chip");
+    await screen.findByTitle("PRJ1 · A-Chip · PLM-0020");
     await userEvent.type(screen.getByLabelText("전사 Project 검색"), "sensor");
-    await waitFor(() => expect(screen.queryByTitle("PRJ1 · A-Chip")).not.toBeInTheDocument());
-    expect(screen.getByTitle("PRJ2 · B-Sensor")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByTitle("PRJ1 · A-Chip · PLM-0020")).not.toBeInTheDocument(),
+    );
+    expect(screen.getByTitle("PRJ2 · B-Sensor · PLM-0020")).toBeInTheDocument();
   });
 
   it("says the list is only part of all ERP projects", async () => {
@@ -80,7 +85,7 @@ describe("ProjectNewPage (S3 신규 모드)", () => {
     renderAt(tree, "/projects/new");
     await userEvent.click(screen.getByLabelText("전사 Project 검색"));
     expect(
-      await screen.findByText("전체 2개 중 1개 표시 · 코드나 이름을 입력해 좁히세요"),
+      await screen.findByText("전체 2개 중 1개 표시 · 코드, 이름, PLM 코드를 입력해 좁히세요"),
     ).toBeInTheDocument();
   });
 
@@ -108,7 +113,7 @@ describe("ProjectNewPage (S3 신규 모드)", () => {
     );
     renderAt(tree, "/projects/new");
     await userEvent.type(screen.getByLabelText("전사 Project 검색"), "sensor");
-    await userEvent.click(await screen.findByTitle("PRJ2 · B-Sensor"));
+    await userEvent.click(await screen.findByTitle("PRJ2 · B-Sensor · PLM-0020"));
     expect(screen.getByLabelText("Project Code")).toHaveValue("PRJ2");
     expect(screen.getByLabelText("Project Code")).toBeDisabled();
     await userEvent.clear(screen.getByLabelText("Project 이름"));
@@ -132,7 +137,7 @@ describe("ProjectNewPage (S3 신규 모드)", () => {
     base([{ ...ERP, registeredProjectId: 9 }]);
     renderAt(tree, "/projects/new");
     await userEvent.type(screen.getByLabelText("전사 Project 검색"), "sensor");
-    await userEvent.click(await screen.findByTitle("PRJ2 · B-Sensor"));
+    await userEvent.click(await screen.findByTitle("PRJ2 · B-Sensor · PLM-0020"));
     expect(screen.getByRole("link", { name: "이미 등록된 Project 열기" })).toHaveAttribute(
       "href",
       "/projects/9",
@@ -157,6 +162,68 @@ describe("ProjectNewPage (S3 신규 모드)", () => {
     await waitFor(() =>
       expect(body).toMatchObject({ code: "LOCAL-1", name: "로컬 과제", source: "LOCAL" }),
     );
+  });
+
+  it("lists an ERP project without a name and searches by PLM code", async () => {
+    base([CHIP, { ...ERP, code: "PRJ9", name: null, plmCode: "PLM-0999" }]);
+    renderAt(tree, "/projects/new");
+    await userEvent.type(screen.getByLabelText("전사 Project 검색"), "plm-0999");
+    expect(await screen.findByTitle("PRJ9 · (이름 없음) · PLM-0999")).toBeInTheDocument();
+    expect(screen.queryByText(/null/)).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByTitle("PRJ1 · A-Chip · PLM-0020")).not.toBeInTheDocument(),
+    );
+  });
+
+  it("leaves out the PLM code from the list when the ERP project has none", async () => {
+    base([{ ...ERP, plmCode: null }]);
+    renderAt(tree, "/projects/new");
+    await userEvent.click(screen.getByLabelText("전사 Project 검색"));
+    expect(await screen.findByTitle("PRJ2 · B-Sensor")).toBeInTheDocument();
+  });
+
+  it("saves an ERP project without a name only after a name is typed", async () => {
+    base([{ ...ERP, code: "PRJ9", name: null }]);
+    let body: unknown;
+    server.use(
+      http.post(`${API}/projects`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ id: 7 }, { status: 201 });
+      }),
+    );
+    renderAt(tree, "/projects/new");
+    await userEvent.click(screen.getByLabelText("전사 Project 검색"));
+    await userEvent.click(await screen.findByTitle("PRJ9 · (이름 없음) · PLM-0020"));
+    expect(screen.getByLabelText("Project 이름")).toHaveValue("");
+    expect(screen.getByRole("button", { name: "저장" })).toBeDisabled();
+    await userEvent.type(screen.getByLabelText("Project 이름"), "새 이름");
+    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    await waitFor(() => expect(body).toMatchObject({ code: "PRJ9", name: "새 이름" }));
+  });
+
+  it("marks Project Code and Project 이름 as required, with Product Type first", async () => {
+    base([]);
+    renderAt(tree, "/projects/new");
+    await userEvent.click(screen.getByRole("button", { name: "전사 목록에 없음 · 직접 입력" }));
+    const labels = [
+      "Product Type",
+      "Project Code",
+      "Project 이름",
+      "PLM 코드",
+      "PLM 이름",
+      "BOI 코드",
+    ];
+    const els = labels.map((l) => screen.getByText(l, { selector: "label" }));
+    expect(els.filter((el) => el.classList.contains("ant-form-item-required"))).toEqual([
+      els[1],
+      els[2],
+    ]);
+    // Labels come in this order on the page.
+    els
+      .slice(1)
+      .forEach((el, i) =>
+        expect(els[i].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(),
+      );
   });
 
   it("links to the project that already uses the code", async () => {

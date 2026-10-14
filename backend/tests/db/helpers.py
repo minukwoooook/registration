@@ -63,7 +63,7 @@ def section(key: str, *inputs, subcat: str | None = None, name: str | None = Non
 def add_erp_project(
     conn,
     code: str,
-    name: str,
+    name: str | None,
     *,
     product_type: str = "SOC",
     plm_code: str = "PLM-1",

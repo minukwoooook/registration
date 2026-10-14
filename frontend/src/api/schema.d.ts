@@ -1921,7 +1921,7 @@ export interface components {
             /** Code */
             code: string;
             /** Name */
-            name: string;
+            name: string | null;
             /** Plmcode */
             plmCode: string | null;
             /** Plmname */

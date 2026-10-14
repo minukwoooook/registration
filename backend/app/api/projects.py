@@ -159,6 +159,8 @@ def resync(
     values = hub.erp_values(conn, p.code)
     if values is None:
         raise ApiError(409, "RULE_VIOLATION", "전사에 없는 Project입니다")
+    if "projectName" in body.fields and values["projectName"] is None:
+        raise ApiError(409, "RULE_VIOLATION", "전사 Project 이름이 비어 있어 가져올 수 없습니다")
     for f in body.fields:
         setattr(p, _FIELD_ATTR[f], values[f])
     projects.update(conn, p, user.user_id)

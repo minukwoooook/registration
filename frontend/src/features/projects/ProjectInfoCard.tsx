@@ -254,6 +254,8 @@ function ResyncDialog({ card, onDone, onCancel }: DialogProps) {
             render: (_, d) => (
               <Checkbox
                 aria-label={FIELD_LABEL[d.field] ?? d.field}
+                // The name is required, so an empty ERP name cannot replace ours.
+                disabled={d.field === "projectName" && d.erp == null}
                 checked={fields.includes(d.field)}
                 onChange={(e) =>
                   setFields((fs) =>
@@ -265,7 +267,7 @@ function ResyncDialog({ card, onDone, onCancel }: DialogProps) {
           },
           { title: "필드", render: (_, d) => FIELD_LABEL[d.field] ?? d.field },
           { title: "우리 값", dataIndex: "ours" },
-          { title: "전사 값", dataIndex: "erp" },
+          { title: "전사 값", render: (_, d) => d.erp ?? "(없음)" },
         ]}
       />
     </Modal>
@@ -306,7 +308,7 @@ function EditDialog({ card, lookups, onDone, onCancel }: DialogProps & { lookups
       onCancel={onCancel}
     >
       <Form layout="vertical">
-        <Form.Item label="Project 이름" htmlFor="e-name">
+        <Form.Item label="Project 이름" htmlFor="e-name" required>
           <Input id="e-name" value={v.name} onChange={(e) => set({ name: e.target.value })} />
         </Form.Item>
         <Form.Item label="Product Type" htmlFor="e-ptype">

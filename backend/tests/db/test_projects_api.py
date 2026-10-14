@@ -122,6 +122,38 @@ def test_resync_rejects_unknown_fields(api, erp):
     assert r.status_code == 400
 
 
+def _nameless_erp_project(api, admin_conn):
+    """An ERP Project whose company name is empty, registered under a name the PM typed."""
+    add_erp_project(admin_conn, "PRJ9", None)
+    return create_project(
+        api,
+        "PRJ9",
+        "직접 입력한 이름",
+        source="ERP",
+        productType="SOC",
+        plmCode="PLM-1",
+        plmName="Platform",
+        boiCode="B-1",
+    )
+
+
+def test_hub_shows_an_empty_erp_name_as_a_diff(api, admin_conn):
+    p = _nameless_erp_project(api, admin_conn)
+    r = api.get(f"{BASE}/{p['id']}/hub", headers=PM)
+    assert r.status_code == 200
+    assert r.json()["project"]["erpDiff"] == [
+        {"field": "projectName", "ours": "직접 입력한 이름", "erp": None}
+    ]
+
+
+def test_resync_refuses_an_empty_erp_name(api, admin_conn):
+    p = _nameless_erp_project(api, admin_conn)
+    r = api.post(f"{BASE}/{p['id']}/resync", json={"fields": ["projectName"]}, headers=PM)
+    assert r.status_code == 409
+    assert r.json()["code"] == "RULE_VIOLATION"
+    assert _hub(api, p["id"])["name"] == "직접 입력한 이름"
+
+
 def test_code_change_to_a_used_code_is_409_with_that_project(api, erp):
     taken = create_project(api, "PRJ1", "A-Chip", source="ERP")
     local = create_project(api, "LOCAL-1", "로컬")
@@ -149,9 +181,7 @@ def test_code_change_to_an_erp_code_links_the_project_and_is_recorded(api, admin
 def test_teams_are_replaced_and_must_exist(api, admin_conn):
     add_user(admin_conn, "u1", "TEAM_B")
     p = create_project(api)
-    r = api.put(
-        f"{BASE}/{p['id']}/teams", json={"teamCodes": ["TEAM_B", "SOC_DEV"]}, headers=ADMIN
-    )
+    r = api.put(f"{BASE}/{p['id']}/teams", json={"teamCodes": ["TEAM_B", "SOC_DEV"]}, headers=ADMIN)
     assert r.status_code == 200
     assert _hub(api, p["id"])["teams"] == ["SOC_DEV", "TEAM_B"]
     r = api.put(f"{BASE}/{p['id']}/teams", json={"teamCodes": ["NOPE"]}, headers=ADMIN)

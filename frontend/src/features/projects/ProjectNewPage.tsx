@@ -24,6 +24,10 @@ const EMPTY: Fields = {
   boiCode: null,
 };
 
+// The company table has Projects without a name; the PLM code shows why a PLM search matched.
+const erpLabel = (e: ErpProject) =>
+  [e.code, e.name ?? "(이름 없음)", e.plmCode].filter(Boolean).join(" · ");
+
 // S3 신규 모드 (/projects/new): pick an ERP Project to fill the form (values stay editable),
 // or enter a LOCAL one. Saving opens the hub.
 export function ProjectNewPage() {
@@ -70,7 +74,7 @@ export function ProjectNewPage() {
     if (e) {
       setFields({
         code: e.code,
-        name: e.name,
+        name: e.name ?? "",
         productType: e.productType,
         plmCode: e.plmCode,
         plmName: e.plmName,
@@ -101,7 +105,7 @@ export function ProjectNewPage() {
               id="erp-search"
               showSearch
               filterOption={false}
-              placeholder="코드나 이름으로 검색"
+              placeholder="코드, 이름, PLM 코드로 검색"
               value={picked?.code}
               open={open}
               onOpenChange={setOpen}
@@ -127,15 +131,16 @@ export function ProjectNewPage() {
                       type="secondary"
                       style={{ display: "block", padding: "4px 12px", fontSize: 12 }}
                     >
-                      전체 {total}개 중 {items.length}개 표시 · 코드나 이름을 입력해 좁히세요
+                      전체 {total}개 중 {items.length}개 표시 · 코드, 이름, PLM 코드를 입력해
+                      좁히세요
                     </Typography.Text>
                   )}
                 </>
               )}
               options={items.map((e) => ({
                 value: e.code,
-                label: `${e.code} · ${e.name}`,
-                title: `${e.code} · ${e.name}`,
+                label: erpLabel(e),
+                title: erpLabel(e),
               }))}
             />
           </Form.Item>
@@ -157,21 +162,6 @@ export function ProjectNewPage() {
       {editing && (
         <Card size="small" title={local ? "직접 입력 (LOCAL)" : "전사 값 (고칠 수 있음)"}>
           <Form layout="vertical">
-            <Form.Item label="Project Code" htmlFor="p-code">
-              <Input
-                id="p-code"
-                value={fields.code}
-                disabled={!local}
-                onChange={(e) => set({ code: e.target.value })}
-              />
-            </Form.Item>
-            <Form.Item label="Project 이름" htmlFor="p-name">
-              <Input
-                id="p-name"
-                value={fields.name}
-                onChange={(e) => set({ name: e.target.value })}
-              />
-            </Form.Item>
             <Form.Item label="Product Type" htmlFor="p-ptype">
               <Select
                 id="p-ptype"
@@ -182,6 +172,21 @@ export function ProjectNewPage() {
                   value: t.code,
                   label: t.name,
                 }))}
+              />
+            </Form.Item>
+            <Form.Item label="Project Code" htmlFor="p-code" required>
+              <Input
+                id="p-code"
+                value={fields.code}
+                disabled={!local}
+                onChange={(e) => set({ code: e.target.value })}
+              />
+            </Form.Item>
+            <Form.Item label="Project 이름" htmlFor="p-name" required>
+              <Input
+                id="p-name"
+                value={fields.name}
+                onChange={(e) => set({ name: e.target.value })}
               />
             </Form.Item>
             <Form.Item label="PLM 코드" htmlFor="p-plm-code">

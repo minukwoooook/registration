@@ -55,6 +55,28 @@ def test_search_says_how_many_match_beyond_the_first_20(api, admin_conn):
     assert got["total"] == 25
 
 
+def test_search_works_when_an_erp_name_is_null(api, erp, admin_conn):
+    # The company table has Projects without a name; one such row used to fail the whole list.
+    add_erp_project(admin_conn, "PRJ9", None)
+    r = api.get("/api/v1/erp/projects?q=", headers=PM)
+    assert r.status_code == 200
+    got = {p["code"]: p["name"] for p in r.json()["items"]}
+    assert got["PRJ9"] is None
+
+
+def test_get_one_with_a_null_erp_name(api, admin_conn):
+    add_erp_project(admin_conn, "PRJ9", None)
+    r = api.get("/api/v1/erp/projects/PRJ9", headers=PM)
+    assert r.status_code == 200
+    assert r.json()["name"] is None
+
+
+def test_search_by_plm_code(api, erp):
+    got = api.get("/api/v1/erp/projects?q=plm-0012", headers=PM).json()
+    assert [p["code"] for p in got["items"]] == ["PRJ1"]
+    assert got["total"] == 1
+
+
 def test_search_marks_projects_already_registered(api, erp):
     ours = create_project(api, "PRJ1", "A-Chip", source="ERP")
     got = api.get("/api/v1/erp/projects?q=PRJ1", headers=PM).json()["items"]

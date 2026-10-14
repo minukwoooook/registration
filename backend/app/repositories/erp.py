@@ -29,6 +29,7 @@ def _out(r) -> ErpProjectOut:
 _MATCH = (
     " WHERE UPPER(e.PROJECT_CODE) LIKE '%' || UPPER(:q) || '%'"
     " OR UPPER(e.PROJECT_NAME) LIKE '%' || UPPER(:q) || '%'"
+    " OR UPPER(e.PLM_CODE) LIKE '%' || UPPER(:q) || '%'"
 )
 
 

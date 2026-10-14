@@ -24,7 +24,7 @@ class ProjectStatus(StrEnum):
 
 class ErpProjectOut(CamelModel):
     code: str
-    name: str
+    name: str | None  # the company table has Projects without a name
     plm_code: str | None
     plm_name: str | None
     product_type: str | None
