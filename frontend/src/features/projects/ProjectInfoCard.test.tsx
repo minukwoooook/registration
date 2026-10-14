@@ -108,6 +108,16 @@ describe("ProjectInfoCard", () => {
     expect(within(dialog).getByText("(없음)")).toBeInTheDocument();
   });
 
+  it("says when no ERP row has our PLM code, instead of comparing", () => {
+    show({ ...CARD, source: "ERP", erpRowMissing: true });
+    expect(
+      screen.getByText(
+        "전사에서 PLM 코드를 찾을 수 없음 · 편집에서 전사 PLM 코드를 넣으면 비교합니다",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "비교·재동기화" })).not.toBeInTheDocument();
+  });
+
   it("marks Project 이름 as required in the edit dialog", async () => {
     show();
     await userEvent.click(screen.getByRole("button", { name: "편집" }));

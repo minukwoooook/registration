@@ -41,7 +41,7 @@ const tree = (
   </Routes>
 );
 
-const CHIP: ErpProject = { ...ERP, code: "PRJ1", name: "A-Chip" };
+const CHIP: ErpProject = { ...ERP, code: "PRJ1", name: "A-Chip", plmCode: "PLM-0012" };
 
 // Filters like the server: code, name or PLM code contains q, first `shown` of them, total of all
 // matches.
@@ -63,7 +63,7 @@ describe("ProjectNewPage (S3 신규 모드)", () => {
     base([CHIP, ERP]);
     renderAt(tree, "/projects/new");
     await userEvent.click(screen.getByLabelText("전사 Project 검색"));
-    expect(await screen.findByTitle("PRJ1 · A-Chip · PLM-0020")).toBeInTheDocument();
+    expect(await screen.findByTitle("PRJ1 · A-Chip · PLM-0012")).toBeInTheDocument();
     expect(screen.getByTitle("PRJ2 · B-Sensor · PLM-0020")).toBeInTheDocument();
     expect(screen.queryByText(/전체 \d+개 중/)).not.toBeInTheDocument();
   });
@@ -72,10 +72,10 @@ describe("ProjectNewPage (S3 신규 모드)", () => {
     base([CHIP, ERP]);
     renderAt(tree, "/projects/new");
     await userEvent.click(screen.getByLabelText("전사 Project 검색"));
-    await screen.findByTitle("PRJ1 · A-Chip · PLM-0020");
+    await screen.findByTitle("PRJ1 · A-Chip · PLM-0012");
     await userEvent.type(screen.getByLabelText("전사 Project 검색"), "sensor");
     await waitFor(() =>
-      expect(screen.queryByTitle("PRJ1 · A-Chip · PLM-0020")).not.toBeInTheDocument(),
+      expect(screen.queryByTitle("PRJ1 · A-Chip · PLM-0012")).not.toBeInTheDocument(),
     );
     expect(screen.getByTitle("PRJ2 · B-Sensor · PLM-0020")).toBeInTheDocument();
   });
@@ -171,8 +171,49 @@ describe("ProjectNewPage (S3 신규 모드)", () => {
     expect(await screen.findByTitle("PRJ9 · (이름 없음) · PLM-0999")).toBeInTheDocument();
     expect(screen.queryByText(/null/)).not.toBeInTheDocument();
     await waitFor(() =>
-      expect(screen.queryByTitle("PRJ1 · A-Chip · PLM-0020")).not.toBeInTheDocument(),
+      expect(screen.queryByTitle("PRJ1 · A-Chip · PLM-0012")).not.toBeInTheDocument(),
     );
+  });
+
+  // Bug from the company DB: PROJECT_CODE repeats for variants (PLM_CODE is unique). Keying the
+  // options by code left stale rows on screen: searching "uly" showed other projects, not the
+  // two the API returned.
+  it("shows exactly the searched rows when ERP codes repeat", async () => {
+    const row = (code: string, name: string, plmCode: string): ErpProject => ({
+      ...ERP,
+      code,
+      name,
+      plmCode,
+    });
+    base([
+      row("A1", "Alpha", "PLM-A1"),
+      row("A1", "Alpha-2", "PLM-A2"),
+      row("B1", "Beta", "PLM-B1"),
+      row("C1", "Uly", "PLM-C1"),
+      row("C1", "Gamma", "PLM-C2"),
+      row("D1", "Uly Two", "PLM-D1"),
+    ]);
+    renderAt(tree, "/projects/new");
+    await userEvent.click(screen.getByLabelText("전사 Project 검색"));
+    await screen.findByTitle("A1 · Alpha-2 · PLM-A2");
+    await userEvent.type(screen.getByLabelText("전사 Project 검색"), "uly");
+    // The visible rows (role="option" is antd's hidden a11y list, which holds only values).
+    const shown = () =>
+      [...document.querySelectorAll(".ant-select-item-option")].map((o) => o.textContent);
+    await waitFor(() => expect(shown()).toEqual(["C1 · Uly · PLM-C1", "D1 · Uly Two · PLM-D1"]));
+  });
+
+  it("fills the form from the chosen variant of a repeated code", async () => {
+    base([
+      { ...ERP, code: "C1", name: "Uly", plmCode: "PLM-C1", plmName: "Uly Line" },
+      { ...ERP, code: "C1", name: "Gamma", plmCode: "PLM-C2", plmName: "Gamma Line" },
+    ]);
+    renderAt(tree, "/projects/new");
+    await userEvent.click(screen.getByLabelText("전사 Project 검색"));
+    await userEvent.click(await screen.findByTitle("C1 · Gamma · PLM-C2"));
+    expect(screen.getByLabelText("Project 이름")).toHaveValue("Gamma");
+    expect(screen.getByLabelText("PLM 코드")).toHaveValue("PLM-C2");
+    expect(screen.getByLabelText("PLM 이름")).toHaveValue("Gamma Line");
   });
 
   it("leaves out the PLM code from the list when the ERP project has none", async () => {

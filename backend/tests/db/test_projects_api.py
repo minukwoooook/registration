@@ -9,7 +9,7 @@ BASE = "/api/v1/projects"
 
 @pytest.fixture
 def erp(admin_conn):
-    add_erp_project(admin_conn, "PRJ1", "A-Chip", plm_name="A-Chip Platform")
+    add_erp_project(admin_conn, "PRJ1", "A-Chip", plm_code="PLM-1", plm_name="A-Chip Platform")
     add_erp_project(admin_conn, "PRJ2", "B-Sensor", product_type="SENSOR")
 
 
@@ -124,7 +124,7 @@ def test_resync_rejects_unknown_fields(api, erp):
 
 def _nameless_erp_project(api, admin_conn):
     """An ERP Project whose company name is empty, registered under a name the PM typed."""
-    add_erp_project(admin_conn, "PRJ9", None)
+    add_erp_project(admin_conn, "PRJ9", None, plm_code="PLM-1")
     return create_project(
         api,
         "PRJ9",
@@ -154,6 +154,71 @@ def test_resync_refuses_an_empty_erp_name(api, admin_conn):
     assert _hub(api, p["id"])["name"] == "직접 입력한 이름"
 
 
+def _project_of_a_repeated_code(api, admin_conn):
+    """PRJ1 has two ERP rows (variants); ours was registered from the PLM-0013 one."""
+    add_erp_project(admin_conn, "PRJ1", "A-Chip", plm_code="PLM-0012", plm_name="A", boi_code="B-1")
+    add_erp_project(admin_conn, "PRJ1", "Uly", plm_code="PLM-0013", plm_name="U", boi_code="B-2")
+    return create_project(
+        api,
+        "PRJ1",
+        "Uly",
+        source="ERP",
+        productType="SOC",
+        plmCode="PLM-0013",
+        plmName="U",
+        boiCode="B-2",
+    )
+
+
+def test_hub_compares_with_the_erp_row_of_our_plm_code(api, admin_conn):
+    p = _project_of_a_repeated_code(api, admin_conn)
+    card = _hub(api, p["id"])
+    assert card["erpDiff"] == []  # the other variant's values are not a difference
+    assert card["erpRowMissing"] is False
+    with admin_conn.cursor() as cur:
+        cur.execute("UPDATE DEV_ERP_PROJECT SET BOI_CODE = 'B-3' WHERE PLM_CODE = 'PLM-0013'")
+    admin_conn.commit()
+    assert _hub(api, p["id"])["erpDiff"] == [{"field": "boiCode", "ours": "B-2", "erp": "B-3"}]
+    r = api.post(f"{BASE}/{p['id']}/resync", json={"fields": ["boiCode"]}, headers=PM)
+    assert r.status_code == 200
+    assert _hub(api, p["id"])["boiCode"] == "B-3"
+
+
+def test_plm_code_is_the_link_so_it_cannot_be_resynced(api, admin_conn):
+    p = _project_of_a_repeated_code(api, admin_conn)
+    r = api.post(f"{BASE}/{p['id']}/resync", json={"fields": ["plmCode"]}, headers=PM)
+    assert r.status_code == 400
+
+
+def test_hub_says_when_no_erp_row_has_our_plm_code(api, admin_conn):
+    p = _project_of_a_repeated_code(api, admin_conn)
+    api.patch(f"{BASE}/{p['id']}", json={"plmCode": "PLM-EDITED"}, headers=PM)
+    card = _hub(api, p["id"])
+    assert card["erpRowMissing"] is True
+    assert card["erpDiff"] == []
+    r = api.post(f"{BASE}/{p['id']}/resync", json={"fields": ["boiCode"]}, headers=PM)
+    assert r.status_code == 409
+
+
+def test_local_project_has_no_missing_erp_row(api):
+    p = create_project(api, "LOCAL-1", "로컬")
+    assert _hub(api, p["id"])["erpRowMissing"] is False
+
+
+def test_repeated_code_still_registers_and_relinks(api, admin_conn):
+    add_erp_project(admin_conn, "PRJ1", "A-Chip", plm_code="PLM-0012")
+    add_erp_project(admin_conn, "PRJ1", "Uly", plm_code="PLM-0013")
+    assert create_project(api, "PRJ1", "Uly", source="ERP")["source"] == "ERP"
+    local = create_project(api, "LOCAL-1", "로컬")
+    api.delete(f"{BASE}/{_id_of(api, 'PRJ1')}", headers=PM)
+    r = api.patch(f"{BASE}/{local['id']}/code", json={"code": "PRJ1"}, headers=PM)
+    assert r.json()["source"] == "ERP"
+
+
+def _id_of(api, code):
+    return api.get(f"{BASE}?q={code}", headers=PM).json()[0]["id"]
+
+
 def test_code_change_to_a_used_code_is_409_with_that_project(api, erp):
     taken = create_project(api, "PRJ1", "A-Chip", source="ERP")
     local = create_project(api, "LOCAL-1", "로컬")
@@ -168,6 +233,11 @@ def test_code_change_to_an_erp_code_links_the_project_and_is_recorded(api, admin
     assert r.status_code == 200
     card = _hub(api, local["id"])
     assert (card["code"], card["source"], card["name"]) == ("PRJ2", "ERP", "로컬")
+    # No PLM code yet, so no ERP row is linked until the PM enters it (ADR-0025).
+    assert (card["erpRowMissing"], card["erpDiff"]) == (True, [])
+    api.patch(f"{BASE}/{local['id']}", json={"plmCode": "PLM-PRJ2"}, headers=PM)
+    card = _hub(api, local["id"])
+    assert card["erpRowMissing"] is False
     assert {d["field"] for d in card["erpDiff"]} >= {"projectName"}
     api.patch(f"{BASE}/{local['id']}/code", json={"code": "LOCAL-2"}, headers=PM)
     assert _hub(api, local["id"])["source"] == "LOCAL"

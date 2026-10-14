@@ -66,19 +66,21 @@ def add_erp_project(
     name: str | None,
     *,
     product_type: str = "SOC",
-    plm_code: str = "PLM-1",
+    plm_code: str | None = None,
     plm_name: str = "Platform",
     boi_code: str = "B-1",
     milestones: list[tuple[str, str, str]] = (),
 ) -> None:
-    """A stub ERP Project with (revision, ms_code, 'YYYY-MM-DD') milestones."""
+    """A stub ERP Project row with (revision, ms_code, 'YYYY-MM-DD') milestones.
+
+    PLM_CODE is unique in the ERP table (PROJECT_CODE repeats), so it defaults to PLM-<code>."""
     with conn.cursor() as cur:
         cur.execute(
             "INSERT INTO DEV_ERP_PROJECT (PROJECT_CODE, PROJECT_NAME, PLM_CODE, PLM_NAME,"
             " PRODUCT_TYPE, BOI_CODE) VALUES (:c, :n, :pc, :pn, :pt, :b)",
             c=code,
             n=name,
-            pc=plm_code,
+            pc=plm_code or f"PLM-{code}",
             pn=plm_name,
             pt=product_type,
             b=boi_code,

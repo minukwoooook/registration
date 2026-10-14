@@ -51,7 +51,7 @@ erDiagram
 
 | 객체 | 주요 컬럼 |
 |---|---|
-| `V_ERP_PROJECT` | PROJECT_CODE, PROJECT_NAME, PLM_CODE, PLM_NAME, PRODUCT_TYPE, BOI_CODE. PROJECT_NAME은 비어 있을 수 있다(우리 `PROJECT.PROJECT_NAME`은 필수라 등록할 때 사용자가 입력한다). |
+| `V_ERP_PROJECT` | PROJECT_CODE, PROJECT_NAME, PLM_CODE, PLM_NAME, PRODUCT_TYPE, BOI_CODE. PROJECT_NAME은 비어 있을 수 있다(우리 `PROJECT.PROJECT_NAME`은 필수라 등록할 때 사용자가 입력한다). PROJECT_CODE는 중복될 수 있고(같은 Project의 변형) PLM_CODE가 유일하다. 우리 Project와 연결된 행은 `PROJECT.PLM_CODE`로 찾는다([ADR-0025](adr/0025-erp-row-by-plm-code.md)). |
 | `V_ERP_MILESTONE` | PROJECT_CODE, REVISION, MS_CODE, MS_DATE |
 | `V_HR_USER` | USER_ID, USER_NAME, EMAIL, TEAM_CODE, TEAM_NAME |
 | `PRODUCT_TYPE` | PRODUCT_TYPE_CODE, NAME (기존 테이블) |

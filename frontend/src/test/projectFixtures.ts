@@ -30,6 +30,7 @@ export const CARD: ProjectCard = {
   source: "ERP",
   status: "ONGOING",
   erpDiff: [],
+  erpRowMissing: false,
   teams: ["SOC_DEV"],
   aliases: [{ teamCode: "VERIFY", alias: "A칩" }],
   attrs: [{ key: "owner_div", label: "담당 사업부", value: "System LSI" }],

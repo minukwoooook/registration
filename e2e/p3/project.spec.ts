@@ -31,7 +31,7 @@ test("an ERP project shows 'differs from ERP' after the ERP changes; only chosen
   page,
 }) => {
   const app = await newProject(page);
-  await pickErp(app, "sensor", "PRJ2 · B-Sensor");
+  await pickErp(app, "sensor", "PRJ2 · B-Sensor · PLM-0020");
   await app.getByLabel("Project 이름").fill("B센서");
   await app.getByRole("button", { name: "저장" }).click();
   await expect(app.getByText("B센서", { exact: true })).toBeVisible();
@@ -56,6 +56,32 @@ test("an ERP project shows 'differs from ERP' after the ERP changes; only chosen
   await expect(again.getByText("B-80")).toBeVisible(); // BOI kept ours
   await expect(again.getByText("B센서", { exact: true })).toBeVisible(); // name kept ours
   await expect(again.getByText("전사 값과 다름")).toBeVisible();
+});
+
+// Company DB: PROJECT_CODE repeats for variants (PLM_CODE is unique). Options keyed by code
+// showed other projects than the ones the search returned (ADR-0025).
+test("searching a variant of a repeated ERP code shows just that row and fills from it", async ({
+  page,
+}) => {
+  await execute(
+    "INSERT INTO DEV_ERP_PROJECT (PROJECT_CODE, PROJECT_NAME, PLM_CODE, PLM_NAME, PRODUCT_TYPE)" +
+      " VALUES ('PRJ3', 'Uly', 'PLM-ULY', 'Uly Line', 'LSI')",
+  );
+  try {
+    const app = await newProject(page);
+    await app.getByLabel("전사 Project 검색").click();
+    await expect(
+      app.getByTitle("PRJ3 · C-LSI · PLM-0031", { exact: true }),
+    ).toBeVisible();
+    await app.getByLabel("전사 Project 검색").fill("uly");
+    const rows = app.locator(".ant-select-item-option");
+    await expect(rows).toHaveText(["PRJ3 · Uly · PLM-ULY"]);
+    await rows.first().click();
+    await expect(app.getByLabel("Project 이름")).toHaveValue("Uly");
+    await expect(app.getByLabel("PLM 이름")).toHaveValue("Uly Line");
+  } finally {
+    await execute("DELETE FROM DEV_ERP_PROJECT WHERE PLM_CODE = 'PLM-ULY'");
+  }
 });
 
 test("a LOCAL project cannot take a code in use, and a code change is recorded", async ({
@@ -99,7 +125,7 @@ test("Revision 'evt 1' is stored as EVT1 and shows its ERP milestones", async ({
   page,
 }) => {
   const app = await newProject(page);
-  await pickErp(app, "PRJ4", "PRJ4 · D-Chip");
+  await pickErp(app, "PRJ4", "PRJ4 · D-Chip · PLM-0044");
   await app.getByRole("button", { name: "저장" }).click();
   await expect(app.getByText("D-Chip", { exact: true })).toBeVisible();
 

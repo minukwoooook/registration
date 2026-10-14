@@ -157,6 +157,7 @@ class ProjectCard(CamelModel):
     source: ProjectSource
     status: ProjectStatus
     erp_diff: list[ErpDiff]
+    erp_row_missing: bool  # an ERP Project whose PLM code no ERP row has (ADR-0025)
     teams: list[str]
     aliases: list[AliasItem]
     attrs: list[ProjectAttrValue]

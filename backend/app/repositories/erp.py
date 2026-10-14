@@ -34,10 +34,11 @@ _MATCH = (
 
 
 def search(conn: oracledb.Connection, q: str) -> tuple[list[ErpProjectOut], int]:
-    """The first MAX_RESULTS matches by code, and how many match in all (empty q matches all)."""
+    """The first MAX_RESULTS matching rows by code and PLM code (a code repeats for variants, the
+    PLM code is unique), and how many match in all (empty q matches all)."""
     with conn.cursor() as cur:
         cur.execute(
-            f"{_SELECT}{_MATCH} ORDER BY e.PROJECT_CODE FETCH FIRST :n ROWS ONLY",
+            f"{_SELECT}{_MATCH} ORDER BY e.PROJECT_CODE, e.PLM_CODE FETCH FIRST :n ROWS ONLY",
             q=q,
             n=MAX_RESULTS,
         )
@@ -46,9 +47,18 @@ def search(conn: oracledb.Connection, q: str) -> tuple[list[ErpProjectOut], int]
         return items, cur.fetchone()[0]
 
 
-def get(conn: oracledb.Connection, code: str) -> ErpProjectOut | None:
+def exists(conn: oracledb.Connection, code: str) -> bool:
     with conn.cursor() as cur:
-        cur.execute(f"{_SELECT} WHERE e.PROJECT_CODE = :c", c=code)
+        cur.execute("SELECT COUNT(*) FROM R_V_ERP_PROJECT WHERE PROJECT_CODE = :c", c=code)
+        return cur.fetchone()[0] > 0
+
+
+def get_by_plm(conn: oracledb.Connection, plm_code: str | None) -> ErpProjectOut | None:
+    """The ERP row a Project of ours is linked to: the one with our PLM code (ADR-0025)."""
+    if not plm_code:
+        return None
+    with conn.cursor() as cur:
+        cur.execute(f"{_SELECT} WHERE e.PLM_CODE = :p", p=plm_code)
         row = cur.fetchone()
     return _out(row) if row else None
 

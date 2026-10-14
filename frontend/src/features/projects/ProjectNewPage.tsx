@@ -27,6 +27,9 @@ const EMPTY: Fields = {
 // The company table has Projects without a name; the PLM code shows why a PLM search matched.
 const erpLabel = (e: ErpProject) =>
   [e.code, e.name ?? "(이름 없음)", e.plmCode].filter(Boolean).join(" · ");
+// One option per ERP row: a code repeats for variants of a Project and the PLM code is unique
+// (ADR-0025). Keying by code left stale rows on screen.
+const rowKey = (e: ErpProject, i: number) => e.plmCode ?? `${e.code}#${i}`;
 
 // S3 신규 모드 (/projects/new): pick an ERP Project to fill the form (values stay editable),
 // or enter a LOCAL one. Saving opens the hub.
@@ -35,7 +38,7 @@ export function ProjectNewPage() {
   const lookups = useLookups();
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
-  const [picked, setPicked] = useState<ErpProject | null>(null);
+  const [picked, setPicked] = useState<{ key: string; row: ErpProject } | null>(null);
   const [local, setLocal] = useState(false);
   const [fields, setFields] = useState<Fields>(EMPTY);
   const [inUse, setInUse] = useState<string | null>(null);
@@ -66,9 +69,9 @@ export function ProjectNewPage() {
     },
   });
 
-  const choose = (code: string) => {
-    const e = items.find((x) => x.code === code) ?? null;
-    setPicked(e);
+  const choose = (key: string) => {
+    const e = items.find((x, i) => rowKey(x, i) === key) ?? null;
+    setPicked(e && { key, row: e });
     setLocal(false);
     setInUse(null);
     if (e) {
@@ -89,7 +92,7 @@ export function ProjectNewPage() {
     setFields({ ...EMPTY, code });
     setInUse(null);
   };
-  const alreadyRegistered = !local && picked?.registeredProjectId != null;
+  const alreadyRegistered = !local && picked?.row.registeredProjectId != null;
   const editing = local || picked != null;
 
   return (
@@ -106,7 +109,7 @@ export function ProjectNewPage() {
               showSearch
               filterOption={false}
               placeholder="코드, 이름, PLM 코드로 검색"
-              value={picked?.code}
+              value={picked?.key}
               open={open}
               onOpenChange={setOpen}
               onSearch={setQ}
@@ -137,8 +140,8 @@ export function ProjectNewPage() {
                   )}
                 </>
               )}
-              options={items.map((e) => ({
-                value: e.code,
+              options={items.map((e, i) => ({
+                value: rowKey(e, i),
                 label: erpLabel(e),
                 title: erpLabel(e),
               }))}
@@ -155,7 +158,9 @@ export function ProjectNewPage() {
           showIcon
           message="이 전사 Project는 이미 등록되어 있습니다"
           description={
-            <Link to={`/projects/${picked!.registeredProjectId}`}>이미 등록된 Project 열기</Link>
+            <Link to={`/projects/${picked!.row.registeredProjectId}`}>
+              이미 등록된 Project 열기
+            </Link>
           }
         />
       )}

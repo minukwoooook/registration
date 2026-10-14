@@ -157,23 +157,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/erp/projects/{code}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get One */
-        get: operations["get_one_api_v1_erp_projects__code__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/erp/projects/{code}/revisions": {
         parameters: {
             query?: never;
@@ -2820,6 +2803,8 @@ export interface components {
             status: components["schemas"]["ProjectStatus"];
             /** Erpdiff */
             erpDiff: components["schemas"]["ErpDiff"][];
+            /** Erprowmissing */
+            erpRowMissing: boolean;
             /** Teams */
             teams: string[];
             /** Aliases */
@@ -4037,39 +4022,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErpSearchOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_one_api_v1_erp_projects__code__get: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-user-id"?: string | null;
-            };
-            path: {
-                code: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErpProjectOut"];
                 };
             };
             /** @description Validation Error */

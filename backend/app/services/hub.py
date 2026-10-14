@@ -36,8 +36,9 @@ def _compare_view(p: ProjectRow) -> dict:
     }
 
 
-def erp_values(conn: oracledb.Connection, code: str) -> dict | None:
-    e = erp.get(conn, code)
+def erp_values(conn: oracledb.Connection, plm_code: str | None) -> dict | None:
+    """Compared values of the ERP row linked by our PLM code (ADR-0025)."""
+    e = erp.get_by_plm(conn, plm_code)
     if e is None:
         return None
     return {
@@ -63,7 +64,8 @@ def hub(conn: oracledb.Connection, project_id: int, viewer_team: str | None) -> 
     if p is None:
         raise ApiError(404, "NOT_FOUND", "Project가 없습니다")
     aliases = projects.aliases(conn, project_id)
-    diff = erp_diff(_compare_view(p), erp_values(conn, p.code)) if p.source == "ERP" else []
+    values = erp_values(conn, p.plm_code) if p.source == "ERP" else None
+    diff = erp_diff(_compare_view(p), values)
     card = ProjectCard(
         id=p.id,
         code=p.code,
@@ -76,6 +78,7 @@ def hub(conn: oracledb.Connection, project_id: int, viewer_team: str | None) -> 
         source=p.source,
         status=p.status,
         erp_diff=[ErpDiff(**d) for d in diff],
+        erp_row_missing=p.source == "ERP" and values is None,
         teams=projects.teams(conn, project_id),
         aliases=aliases,
         attrs=projects.attrs(conn, project_id),

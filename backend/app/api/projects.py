@@ -32,7 +32,6 @@ router = APIRouter(prefix="/projects")
 # Resync field → PROJECT column attribute.
 _FIELD_ATTR = {
     "projectName": "name",
-    "plmCode": "plm_code",
     "plmName": "plm_name",
     "productType": "product_type",
     "boiCode": "boi_code",
@@ -96,7 +95,7 @@ def create(
     conn: oracledb.Connection = Depends(get_conn),
     user: CurrentUser = Depends(current_user),
 ):
-    if body.source == "ERP" and erp.get(conn, body.code) is None:
+    if body.source == "ERP" and not erp.exists(conn, body.code):
         raise ApiError(
             400,
             "VALIDATION_FAILED",
@@ -156,9 +155,9 @@ def resync(
             "재동기화할 수 없는 필드입니다",
             [{"field": "fields", "reason": "UNKNOWN_FIELD", "detail": f} for f in bad],
         )
-    values = hub.erp_values(conn, p.code)
+    values = hub.erp_values(conn, p.plm_code)
     if values is None:
-        raise ApiError(409, "RULE_VIOLATION", "전사에 없는 Project입니다")
+        raise ApiError(409, "RULE_VIOLATION", "전사에서 이 Project의 PLM 코드를 찾을 수 없습니다")
     if "projectName" in body.fields and values["projectName"] is None:
         raise ApiError(409, "RULE_VIOLATION", "전사 Project 이름이 비어 있어 가져올 수 없습니다")
     for f in body.fields:
@@ -182,7 +181,7 @@ def change_code(
         raise _code_in_use(existing)
     projects.record_code_change(conn, project_id, p.code, body.code, user.user_id)
     p.code = body.code
-    p.source = "ERP" if erp.get(conn, body.code) else "LOCAL"
+    p.source = "ERP" if erp.exists(conn, body.code) else "LOCAL"
     projects.update(conn, p, user.user_id)
     return _out(p)
 

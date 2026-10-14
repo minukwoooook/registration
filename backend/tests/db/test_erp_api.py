@@ -64,17 +64,35 @@ def test_search_works_when_an_erp_name_is_null(api, erp, admin_conn):
     assert got["PRJ9"] is None
 
 
-def test_get_one_with_a_null_erp_name(api, admin_conn):
-    add_erp_project(admin_conn, "PRJ9", None)
-    r = api.get("/api/v1/erp/projects/PRJ9", headers=PM)
-    assert r.status_code == 200
-    assert r.json()["name"] is None
-
-
 def test_search_by_plm_code(api, erp):
     got = api.get("/api/v1/erp/projects?q=plm-0012", headers=PM).json()
     assert [p["code"] for p in got["items"]] == ["PRJ1"]
     assert got["total"] == 1
+
+
+def test_search_lists_each_row_of_a_repeated_code(api, erp, admin_conn):
+    # The company table repeats PROJECT_CODE for variants of one Project; PLM_CODE is unique.
+    add_erp_project(admin_conn, "PRJ1", "Uly", plm_code="PLM-0013")
+    got = api.get("/api/v1/erp/projects?q=prj1", headers=PM).json()
+    assert [(p["code"], p["plmCode"], p["name"]) for p in got["items"]] == [
+        ("PRJ1", "PLM-0012", "A-Chip"),
+        ("PRJ1", "PLM-0013", "Uly"),
+    ]
+    assert got["total"] == 2
+
+
+def test_name_search_returns_only_the_matching_row_of_a_repeated_code(api, erp, admin_conn):
+    add_erp_project(admin_conn, "PRJ1", "Uly", plm_code="PLM-0013")
+    got = api.get("/api/v1/erp/projects?q=uly", headers=PM).json()
+    assert [p["plmCode"] for p in got["items"]] == ["PLM-0013"]
+    assert got["total"] == 1
+
+
+def test_search_marks_every_row_of_a_registered_code(api, erp, admin_conn):
+    add_erp_project(admin_conn, "PRJ1", "Uly", plm_code="PLM-0013")
+    ours = create_project(api, "PRJ1", "A-Chip", source="ERP")
+    got = api.get("/api/v1/erp/projects?q=PRJ1", headers=PM).json()["items"]
+    assert [p["registeredProjectId"] for p in got] == [ours["id"], ours["id"]]
 
 
 def test_search_marks_projects_already_registered(api, erp):
@@ -83,9 +101,9 @@ def test_search_marks_projects_already_registered(api, erp):
     assert got[0]["registeredProjectId"] == ours["id"]
 
 
-def test_get_one_for_auto_fill(api, erp):
-    assert api.get("/api/v1/erp/projects/PRJ2", headers=PM).json()["name"] == "B-Sensor"
-    assert api.get("/api/v1/erp/projects/NOPE", headers=PM).status_code == 404
+def test_no_single_row_lookup_by_code(api, erp):
+    # A code can have several ERP rows, so there is no "the" row for a code (ADR-0025).
+    assert api.get("/api/v1/erp/projects/PRJ2", headers=PM).status_code == 404
 
 
 def test_revision_candidates_are_normalized_with_their_milestones(api, erp):

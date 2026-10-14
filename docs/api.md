@@ -69,12 +69,12 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 | 메서드 · 경로 | 용도 |
 |---|---|
 | `GET /projects?q=` | 우리 Project 검색(공통명·모든 Alias·코드, 최대 20건). 이름은 조회자 팀의 표시명이다. Project 선택 상자(쿼리 테스트의 샘플 Project 등)에 쓴다. |
-| `GET /erp/projects?q=` | 전사 검색(코드·이름·PLM 코드, 코드순 최대 20건) `{ items, total }`. 전사 이름이 비어 있으면 `name`은 null. `q`가 비어 있으면 전체에서 앞 20건. `total`은 조건에 맞는 전체 건수 |
-| `GET /erp/projects/{code}` · `GET /erp/projects/{code}/revisions` | 자동 채움, Revision 후보 |
+| `GET /erp/projects?q=` | 전사 검색(코드·이름·PLM 코드, 코드·PLM 코드순 최대 20건) `{ items, total }`. 항목은 전사 행 하나이고, 같은 코드의 행(변형)이 여러 건 나올 수 있다(PLM 코드로 구분). 전사 이름이 비어 있으면 `name`은 null. `q`가 비어 있으면 전체에서 앞 20건. `total`은 조건에 맞는 전체 건수 |
+| `GET /erp/projects/{code}/revisions` | Revision 후보 |
 | `POST /projects` | 생성. P Default System을 자동 등록한다. |
 | `DELETE /projects/{id}` | 삭제. 남은 Registration이 모두 요청자가 삭제할 수 있는 건이면 함께 지우고, 아니면 409 |
 | `PATCH /projects/{id}` | 메타데이터, 상태(진행/종료) |
-| `POST /projects/{id}/resync` | 전사 값 재동기화(`fields` 선택). 전사 이름이 비어 있는데 `projectName`을 고르면 409 `RULE_VIOLATION`(이름은 필수) |
+| `POST /projects/{id}/resync` | 전사 값 재동기화(`fields` 선택). 우리 PLM 코드와 같은 전사 행의 값으로 바꾼다. 그 행이 없거나, 전사 이름이 비어 있는데 `projectName`을 고르면 409 `RULE_VIOLATION`(이름은 필수) |
 | `PATCH /projects/{id}/code` | Project Code 변경(이력 기록). 다른 Project가 쓰는 코드면 409와 그 Project ID. 새 코드가 전사에 있으면 SOURCE가 ERP, 없으면 LOCAL이 된다. |
 | `PUT /projects/{id}/teams` · `PUT /projects/{id}/aliases` | 관련 팀, 팀별 과제명. **ADMIN만**(아니면 403). `POST /projects`는 관련 팀을 넣지 않는다(생성 직후 비어 있음). |
 | `POST /projects/{id}/revisions` | Revision 추가. PR Default System을 자동 등록하고, 그 Project의 모든 P Registration 상태를 다시 계산한다(기본 종료일이 바뀔 수 있음). |
@@ -178,7 +178,7 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 ```json
 { "project": { "id": 1, "code": "PRJ1", "name": "A-Chip", "displayName": "A칩", "productType": "SoC",
                "plmCode": "PLM-0012", "boiCode": "B-77", "source": "ERP", "status": "ONGOING",
-               "erpDiff": [ { "field": "plmName", "ours": "A-Chip Platform", "erp": "A-Chip Platform v2" } ],
+               "erpDiff": [ { "field": "plmName", "ours": "A-Chip Platform", "erp": "A-Chip Platform v2" } ], "erpRowMissing": false,
                "teams": ["SOC_DEV", "VERIFY"], "aliases": [ { "teamCode": "VERIFY", "alias": "A칩" } ] },
   "revisions": [ { "id": 5, "name": "EVT1", "mto": "2026-07-22",
                    "milestones": [ { "code": "ML2", "date": "2026-05-15" } ] } ],
@@ -197,6 +197,7 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
       "cells": { "4": { "registrationId": null, "recommend": [ { "kind": "SUCCESSOR_OF_REGISTERED", "predecessors": ["DVFS"] } ] },
                  "5": { "registrationId": null, "recommend": [ { "kind": "SUCCESSOR_OF_REGISTERED", "predecessors": ["DVFS"] } ] } } } ] }
 ```
+`project.erpRowMissing`은 ERP Project인데 우리 PLM 코드와 같은 전사 행이 없을 때 true다(그때 `erpDiff`는 빈 목록, ADR-0025).
 `project.closeSuggested`는 진행 중인 Project의 가장 늦은 MTO가 지났을 때 true다("종료 제안" 배지, Revision이 없거나 MTO가 빈 Revision이 있으면 false).
 추천 사유(`recommend`)는 객체 목록이다. `kind`는 `DEFAULT_SYSTEM`(Product Type의 기본 System), `ALARM_DUE`(`milestone` 코드, 그 Milestone 날짜 `milestoneDate`(`YYYY-MM-DD`, 알람 판정에 쓴 날짜: PR은 그 Revision, P는 가장 이른 Revision), `daysLeft`, 음수면 기한 지남), `SUCCESSOR_OF_REGISTERED`(`predecessors`는 근거가 된 등록된 선행 이름)다. 칸의 `daysLeft`는 알람이 도래한 미등록 칸과 INCOMPLETE 칸에 붙는다(여러 규칙이면 가장 작은 값).
 `revisionMatrix`의 행은 이 Project의 어느 Revision에 등록된 PR System이고, 다른 Revision의 추천 칸도 함께 담는다. 어느 Revision에도 등록되지 않은 추천 PR System은 `recommendedOnly`에 같은 모양으로 담는다. `predecessors`는 선행 System 이름, `defaultSystem`은 이 Project의 Product Type 기본 System인지다. `commonSystems`와 행 모두 System Group(`group`, 미분류면 `null`)과 설명(`description`, 없으면 `null`)을 담는다. 등록 표와 추천 카드로 나누는 것은 화면이 한다(spec.md → Project 허브).

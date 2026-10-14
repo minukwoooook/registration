@@ -25,7 +25,6 @@ import { TeamsAliasesDialog } from "./TeamsAliasesDialog";
 // Compared/resynced ERP fields (spec.md → Project 허브).
 const FIELD_LABEL: Record<string, string> = {
   projectName: "Project 이름",
-  plmCode: "PLM 코드",
   plmName: "PLM 이름",
   productType: "Product Type",
   boiCode: "BOI 코드",
@@ -123,6 +122,12 @@ export function ProjectInfoCard({ card, lookups, canManageTeams, onChanged, onDe
             </span>
           )}
           <span style={{ flexGrow: 1 }} />
+          {/* The ERP row is found by our PLM code (ADR-0025); without it nothing is compared. */}
+          {card.erpRowMissing && (
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              전사에서 PLM 코드를 찾을 수 없음 · 편집에서 전사 PLM 코드를 넣으면 비교합니다
+            </Typography.Text>
+          )}
           {card.erpDiff.length > 0 && (
             <>
               <span

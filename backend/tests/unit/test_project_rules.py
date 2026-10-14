@@ -51,4 +51,5 @@ def test_no_erp_record_means_nothing_to_compare():
 
 
 def test_compared_fields():
-    assert ERP_FIELDS == ("projectName", "plmCode", "plmName", "productType", "boiCode")
+    # The PLM code links our Project to its ERP row, so it is not compared (ADR-0025).
+    assert ERP_FIELDS == ("projectName", "plmName", "productType", "boiCode")
