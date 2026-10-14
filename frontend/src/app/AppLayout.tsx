@@ -4,7 +4,7 @@ import { useMe } from "../api/me";
 import { useRouteNotifier } from "./useRouteNotifier";
 
 const PM_MENU: MenuProps["items"] = [
-  { key: "/overview", label: "등록 현황" },
+  { key: "/overview", label: "Project System 현황" },
   { key: "/health", label: "시스템 현황" },
   { key: "/projects/new", label: "Project 추가" },
 ];

@@ -25,7 +25,7 @@ import type {
   SystemCandidate,
   ValuesPatch,
 } from "../../api/types";
-import { C, TITLE } from "../../app/theme";
+import { C, STATE, TITLE } from "../../app/theme";
 import { useLeaveGuard } from "../../app/useLeaveGuard";
 import { PredecessorBadges } from "../../components/PredecessorBadges";
 import { alarmText, reasonText } from "../../components/recommendText";
@@ -243,8 +243,8 @@ function RecommendCard({
             style={tag(
               r.kind === "ALARM_DUE"
                 ? {
-                    border: `1.5px solid ${(r.daysLeft ?? 0) < 0 ? C.required : C.warn}`,
-                    color: (r.daysLeft ?? 0) < 0 ? C.required : C.incText,
+                    border: `1.5px solid ${(r.daysLeft ?? 0) < 0 ? C.required : STATE.need.fg}`,
+                    color: (r.daysLeft ?? 0) < 0 ? C.required : STATE.need.fg,
                     fontWeight: 700,
                   }
                 : { border: `1px dashed ${C.primaryDashed}`, color: C.primary },
@@ -268,7 +268,7 @@ function RecommendCard({
                   <StatusBadge status={p.status} missingCount={p.missingCount ?? 0} />
                 ) : (
                   <span style={tag({ border: `1px dashed ${C.primaryDashed}`, color: C.primary })}>
-                    미등록
+                    추가 전
                   </span>
                 )}
                 {i < c.predecessors.length - 1 && " · "}
@@ -653,7 +653,7 @@ function PlanCheck({
             checked={!left.has(p.systemId)}
             onChange={() => onToggle(p.systemId)}
           >
-            <b>{p.systemName}</b> 미등록 · 함께 등록
+            <b>{p.systemName}</b> 추가 전 · 함께 등록
           </Checkbox>
         ))}
         {unavailable.map((u) => (

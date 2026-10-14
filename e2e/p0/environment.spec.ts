@@ -16,7 +16,9 @@ test("a PM sees their name and team and no ADMIN menu", async ({ page }) => {
   const app = page.frameLocator("#app");
   await expect(app.getByText("김하늘")).toBeVisible();
   await expect(app.getByText("SoC개발팀")).toBeVisible();
-  await expect(app.getByRole("menuitem", { name: "등록 현황" })).toBeVisible();
+  await expect(
+    app.getByRole("menuitem", { name: "Project System 현황" }),
+  ).toBeVisible();
   await expect(app.getByText("ADMIN ▾", { exact: true })).toHaveCount(0);
 });
 
@@ -48,7 +50,7 @@ test("a portal address opens that app path, and the address follows the app", as
   await expect.poll(async () => (await frame)!.url()).toMatch(/\/health\?x=1$/);
   await expect(page).toHaveURL(/\/dev-shell\/reg\/health\?x=1$/);
 
-  await app.getByRole("menuitem", { name: "등록 현황" }).click();
+  await app.getByRole("menuitem", { name: "Project System 현황" }).click();
   await expect(page).toHaveURL(/\/dev-shell\/reg\/overview$/);
   await page.reload(); // the address alone brings back the screen and the user
   await expect(page.frameLocator("#app").getByText("김하늘")).toBeVisible();

@@ -42,7 +42,8 @@ def test_returns_reference_data_to_a_pm(api, admin_conn):
         "DONE",
         "DEACTIVATED",
     ]
-    assert body["codes"]["REG_STATUS"][1] == {"code": "IN_PROGRESS", "name": "지원 중"}
+    assert body["codes"]["REG_STATUS"][1] == {"code": "IN_PROGRESS", "name": "입력 완료"}
+    assert body["codes"]["REG_STATUS"][2] == {"code": "DONE", "name": "지원 종료"}
     assert "MY" not in body["codes"]  # its only code is not in use
     assert [t["typeCode"] for t in body["subcatTypes"]] == ["USER_DEFINED"]
     assert body["subcatTypes"][0]["userDefined"] is True

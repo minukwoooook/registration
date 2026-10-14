@@ -121,7 +121,7 @@ test("registered Systems sit in Group → System tables; recommendations in thei
   await expect(rows.nth(1)).toContainText(group);
   await expect(rows.nth(1)).toContainText(base.name);
   await expect(rows.nth(1)).toContainText("기준 정보 연동");
-  await expect(rows.nth(1)).toContainText("지원 중");
+  await expect(rows.nth(1)).toContainText("입력 완료");
   await expect(rows.nth(2)).toContainText("미분류");
   await expect(rows.nth(2)).toContainText(loose.name);
 
@@ -198,7 +198,7 @@ test("a due alarm is a ! chip with a dated sentence in the hub and on S4", async
   );
   await request.post(CLOCK, { data: { date: "2026-11-10" } });
 
-  const sentence = "ML2(26-11-20)까지 등록 필요 · 10일 남음";
+  const sentence = "ML2(26-11-20)까지 추가 필요 · 10일 남음";
   const app = await open(page, `/projects/${prj.id}`);
   const rec = app
     .locator(".ant-card")

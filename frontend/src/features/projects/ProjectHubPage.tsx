@@ -69,7 +69,7 @@ export function ProjectHubPage() {
 
   return (
     <Space orientation="vertical" size={14} style={{ width: "100%" }}>
-      <Link to={overviewUrl()}>← 등록 현황</Link>
+      <Link to={overviewUrl()}>← Project System 현황</Link>
       <StepIndicator
         project
         revision={revisions.length > 0}

@@ -34,7 +34,7 @@ const dot: CSSProperties = {
 type Props = {
   status: string;
   missingCount?: number;
-  /** Hub chip: the System name, then the status unless it is 지원 중. */
+  /** Hub chip: the System name, then the status unless it is 입력 완료. */
   name?: string;
   chip?: boolean;
 };

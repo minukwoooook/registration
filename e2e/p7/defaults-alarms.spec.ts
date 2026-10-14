@@ -287,8 +287,8 @@ test("S1: alert chips and counts lead to the right screen; the hub returns to th
     app.getByRole("link", { name: `${prj.name} · ${bus.name} 입력 필요 1` }),
   ).toHaveAttribute("href", `/registrations/${busReg.id}`);
   const row = app.getByRole("row").filter({ hasText: prj.code });
-  await expect(row.getByLabel("곧 등록 필요 1", { exact: true })).toBeVisible();
-  await expect(row.getByLabel("추천 1", { exact: true })).toBeVisible();
+  await expect(row.getByLabel("추가 필요 1", { exact: true })).toBeVisible();
+  await expect(row.getByLabel("추가 추천 1", { exact: true })).toBeVisible();
   await expect(row.getByLabel("입력 필요 1", { exact: true })).toBeVisible();
 
   await due.click(); // → S4 with the System and Revision picked: the input step
@@ -297,7 +297,7 @@ test("S1: alert chips and counts lead to the right screen; the hub returns to th
   );
   await expect(app.getByText(perf.name).first()).toBeVisible();
 
-  // Filters, sort and scroll come back through the hub's [← 등록 현황]. Enough rows to scroll:
+  // Filters, sort and scroll come back through the hub's [← Project System 현황]. Enough rows to scroll:
   for (let i = 0; i < 15; i++) await project(request, pt.code);
   app = await open(page, "/overview?status=all&sort=registered&order=desc");
   const target = app.getByRole("row").filter({ hasText: prj.code });
@@ -308,7 +308,7 @@ test("S1: alert chips and counts lead to the right screen; the hub returns to th
   await expect(page.getByTestId("route")).toContainText(`scroll=${top}`);
   await target.dispatchEvent("click");
   await expect(page.getByTestId("route")).toContainText(`/projects/${prj.id}`);
-  await app.getByRole("link", { name: "← 등록 현황" }).click();
+  await app.getByRole("link", { name: "← Project System 현황" }).click();
   await expect(page.getByTestId("route")).toContainText("status=all");
   await expect(page.getByTestId("route")).toContainText("sort=registered");
   await expect(

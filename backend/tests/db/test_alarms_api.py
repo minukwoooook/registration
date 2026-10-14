@@ -148,6 +148,7 @@ def test_job_sends_the_smallest_reached_step_once_per_recipient(api, admin_conn,
         f"&system={perf['system']['id']}"
     )
     assert path in body
+    assert "상태: 추가 전" in body
     assert run_job(api, "2026-05-05") == 0  # NOTI_LOG keeps it to once
     assert run_job(api, "2026-05-06") == 0  # still the D-14 step
 
@@ -247,14 +248,17 @@ def test_project_name_is_the_recipients_team_alias(api, admin_conn, perf):
 
 def test_mail_shows_predecessor_status(api, admin_conn, perf):
     dvfs = publish_system(api, "DVFS", "PR", required())
+    trace = publish_system(api, "TRACE", "PR", required())
     api.put(
         f"{SYS}/{perf['system']['id']}/predecessors",
-        json={"systemIds": [dvfs["id"]]},
+        json={"systemIds": [dvfs["id"], trace["id"]]},
         headers=ADMIN,
     )
     register(api, dvfs["id"], perf["project"]["id"], perf["rev"]["id"])
     run_job(api, "2026-05-05")
-    assert "DVFS name: 입력 필요" in outbox(admin_conn)[0][2]
+    body = outbox(admin_conn)[0][2]
+    assert "DVFS name: 입력 필요" in body
+    assert "TRACE name: 추가 전" in body
 
 
 def test_deleting_the_project_drops_its_log(api, admin_conn, perf):

@@ -71,12 +71,12 @@ test("S1: the summary panel adds up the shown rows; tabs and [초기화] work", 
   const opt = await publish(request, "D9OPT", false);
   const prefix = unique("D9P");
   await projectWith(request, `${prefix}A`, req.id); // 입력 필요
-  await projectWith(request, `${prefix}B`, opt.id); // 지원 중
+  await projectWith(request, `${prefix}B`, opt.id); // 입력 완료
 
   const app = await open(page, `/overview?q=${prefix}`);
   const stats = app.getByRole("region", { name: "등록 요약" });
   await expect(stats).toContainText("Project2");
-  await expect(stats).toContainText("지원 중1");
+  await expect(stats).toContainText("입력 완료1");
   await expect(stats).toContainText("입력 필요1");
   await expect(app.getByText("Project 2개")).toBeVisible();
 
@@ -106,7 +106,7 @@ test("S6: a summary cell filters by its state; a cell opens the detail panel", a
   const app = await open(page, `/health?systemIds=${req.id},${opt.id}`);
   const legend = app.getByRole("list", { name: "범례" });
   await expect(legend).toContainText("지원 종료");
-  await expect(legend).toContainText("미등록");
+  await expect(legend).toContainText("추가 전");
 
   const need = app
     .getByRole("region", { name: "상태별 등록 건수" })

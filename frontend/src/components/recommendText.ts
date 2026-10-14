@@ -9,7 +9,7 @@ export function alarmText(r: Reason, revisionName?: string): string {
   const when = left === 0 ? "오늘" : left > 0 ? `${left}일 남음` : `${-left}일 지남`;
   const date = r.milestoneDate ? `(${r.milestoneDate.slice(2)})` : "";
   const where = revisionName ? `${revisionName} ` : "";
-  return `${where}${r.milestone}${date}까지 등록 필요 · ${when}`;
+  return `${where}${r.milestone}${date}까지 추가 필요 · ${when}`;
 }
 
 /** Why a System is recommended, short (S1 칩); S3·S4 write alarms with `alarmText`. */

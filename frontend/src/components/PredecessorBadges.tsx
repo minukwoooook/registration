@@ -3,7 +3,7 @@ import type { FormPredecessor } from "../api/types";
 import { C } from "../app/theme";
 import { StatusBadge } from "./StatusBadge";
 
-// "선행 TraceX [지원 중] DVFS [미등록]" in the S5 header and the S4 input step (spec.md → 선행
+// "선행 TraceX [입력 완료] DVFS [추가 전]" in the S5 header and the S4 input step (spec.md → 선행
 // System 순차 등록 4). A registered predecessor links to its input screen; "값 필요 N" marks one
 // whose status looks fine while this Registration still waits on its values.
 export function PredecessorBadges({
@@ -61,7 +61,7 @@ export function PredecessorBadges({
                 border: `1px dashed ${C.primaryDashed}`,
               }}
             >
-              미등록
+              추가 전
             </span>
           </span>
         ),

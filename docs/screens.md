@@ -9,7 +9,7 @@
 
 ## 전역 레이아웃
 
-- 포털의 좌측 사이드바 안에 iframe으로 들어간다. 그래서 우리 앱은 **상단 가로 메뉴**만 둔다: `등록 현황 · 시스템 현황 · Project 추가 · ADMIN ▾`, 오른쪽에 사용자 이름과 팀. `ADMIN ▾` 메뉴는 ADMIN에게만 보이고, PM이 ADMIN 라우트에 들어오면 권한 없음 화면을 보여준다.
+- 포털의 좌측 사이드바 안에 iframe으로 들어간다. 그래서 우리 앱은 **상단 가로 메뉴**만 둔다: `Project System 현황 · 시스템 현황 · Project 추가 · ADMIN ▾`, 오른쪽에 사용자 이름과 팀. `ADMIN ▾` 메뉴는 ADMIN에게만 보이고, PM이 ADMIN 라우트에 들어오면 권한 없음 화면을 보여준다.
 - ADMIN 하위 화면은 ADMIN ▾ 메뉴와 System 관리 화면 상단의 전환 버튼 `[System 목록 | 의존 그래프 | 기본 구성 | 기준 정보]` 양쪽에서 들어갈 수 있다.
 - PM 흐름 화면(허브, System 추가, 입력)에는 단계 표시 `①Project → ②Revision → ③System`을 둔다. 순서를 강제하지 않고 진행 상태만 보여준다.
 - 상단 바: 높이 70px 흰 바탕. 왼쪽에 메뉴(활성 메뉴는 파란 글자와 2px 밑줄), 오른쪽에 사용자 이니셜 원형 아바타 · 이름 · 팀. 포털이 제품 이름을 보여주므로 로고·브랜드 이름은 두지 않는다. 브레드크럼과 푸터도 두지 않는다.
@@ -20,7 +20,7 @@
 
 | ID | 라우트 | 화면 | 캔버스 시안 |
 |---|---|---|---|
-| S1 | `/overview?view=project\|system&team=mine&group=&system=&...` (`team`이 없으면 전체) | 등록 현황 | S1 등록 현황 (기본) · System 필터 · System 기준 보기 |
+| S1 | `/overview?view=project\|system&team=mine&group=&system=&...` (`team`이 없으면 전체) | Project System 현황 | S1 등록 현황 (기본) · System 필터 · System 기준 보기 |
 | S3 | `/projects/new` · `/projects/:pid` | Project 허브 (신규 모드와 상세 모드) | S3 Project 허브 |
 | S4 | `/projects/:pid/systems/new?revision=&system=&plan=&step=` | System 추가 + 저장 전 입력 단계 (메일 딥링크 대상) | S4 System 추가 |
 | S5 | `/registrations/:regId?focus=&item=` | 등록 입력 (`focus`=Input Key, `item`=Item 이름: 그 칸을 펼쳐 강조) | S5 등록 입력 |
@@ -40,7 +40,7 @@
 flowchart LR
     S1[S1 등록 현황] -- 행 --> S3[S3 허브]
     S1 -- "입력 필요 칩" --> S5[S5 입력]
-    S1 -- "곧 등록 필요 칩" --> S4
+    S1 -- "추가 필요 칩" --> S4
     S1 -- System 필터 값 비교 --> S12[S12 System 기준]
     S3 -- "+ 추가 / + System 추가" --> S4[S4 System 추가]
     S3 -- 등록된 칸 --> S5
@@ -62,25 +62,25 @@ flowchart LR
 ### S1 등록 현황
 - Project 기준 보기: Project 1줄 요약 표(펼침 없음). System 필터를 걸면 해당 System 상태 열이 추가된다.
 - System 기준 보기: System 행 + Project 상태 칩.
-- 제목 "등록 현황", 설명 "Project의 System 등록 상태와 진행 상황을 한눈에 확인하세요.", 오른쪽 [+ Project](primary).
-- 요약 패널(한 패널 4칸, 누르지 않는다): 지금 표에 보이는 행으로 센다. Project 기준 보기는 `Project 수 · 지원 중 · 입력 필요 · 곧 등록 필요`, System 기준 보기는 첫 칸이 `System 수`다. 나머지 세 칸은 행 개수(`counts`)의 합이다.
-- 알림 배너: 팀 필터를 따른다(전체면 "Project 알림", 내 팀이면 "내 팀 Project 알림"). 입력 필요·곧 등록 필요 건수와 알림 칩, [모두 보기]는 지금과 같다.
+- 제목 "Project System 현황", 설명(할 일 안내) "① Project에 쓸 System을 추가하고 → ② 각 System의 정보를 입력하세요. 입력 필요가 0이 되면 끝입니다.", 오른쪽 [+ Project](primary).
+- 요약 패널(한 패널 4칸, 누르지 않는다): 지금 표에 보이는 행으로 센다. Project 기준 보기는 `Project 수 · 입력 완료 · 입력 필요 · 추가 필요`, System 기준 보기는 첫 칸이 `System 수`다. 나머지 세 칸은 행 개수(`counts`)의 합이다.
+- 알림 배너: 팀 필터를 따른다(전체면 "Project 알림", 내 팀이면 "내 팀 Project 알림"). 입력 필요·추가 필요 건수와 알림 칩, [모두 보기]는 지금과 같다.
 - 데이터 패널: 밑줄 탭 [Project 기준 | System 기준]. 필터 행은 Project·별칭 검색, 팀(전체 팀(기본)/내 팀), System Group, System(Project 기준 보기만), 상태(진행 중(기본)/상태 전체), 오른쪽 [초기화](검색·필터·정렬을 기본값으로). 패널 아래쪽에 결과 수("Project N개" / "System N개").
 - 그룹 필터가 걸린 동안 탭 줄 오른쪽에 "<그룹> 그룹 System 기준"을 표시한다(Project 기준 보기의 개수가 그 그룹 System만 센 값이므로). 그룹을 바꿀 때 고른 System이 그 그룹에 없으면 System 필터를 해제한다.
 
 ### S3 Project 허브
 - 신규 모드(`/projects/new`): 전사 Project 검색 상자를 누르면 입력 전에도 전사 Project 앞 20개(코드순)가 보이고, 입력하면 그 내용으로 바로 다시 걸러진다. 보이는 것이 전체보다 적으면 목록 아래에 "전체 N개 중 20개 표시 · 코드나 이름을 입력해 좁히세요"를 보여준다. 불러오는 동안은 로딩 표시, 맞는 것이 없으면 목록 안에 "맞는 전사 Project가 없습니다"와 [직접 입력] 버튼을 보여준다. 누르면 목록 아래 "전사 목록에 없음 · 직접 입력"과 같이 직접 입력 폼을 열고, 검색어를 Project Code에 미리 채운다.
-- 상단: [← 등록 현황](목록 상태 복원), 단계 표시.
+- 상단: [← Project System 현황](목록 상태 복원), 단계 표시.
 - Project 정보 카드: 메타데이터, "전사 값과 다름" 배지와 [비교·재동기화], 관련 팀과 팀별 과제명(PM에게는 값만, [관리] 링크는 ADMIN에게만 보인다), [Project 삭제].
 - Revision 열 머리 메뉴: [이름 변경] [MTO 수정] [삭제].
 - 두 카드 위에 등록 순서대로 [+ Revision 추가] [+ System 추가]를 나란히 둔다(둘 다 primary). Revision이 있어야 Revision별 System을 등록할 수 있으므로 Revision 추가가 눈에 띄게 한다. System 추가는 하나뿐이다. Revision별 System 표가 비어 있으면, Revision이 없을 때는 "아직 Revision이 없습니다 · Revision별 System은 먼저 [+ Revision 추가]로 Revision을 추가한 뒤 등록하세요", 있을 때는 "Revision별로 등록된 System이 없습니다 · [+ System 추가]에서 추가하세요"를 보여준다.
 - 카드 순서: Project 공통 System 표 → Revision별 System 매트릭스 → 추천 System 카드(추천이 있을 때만).
   - 두 등록 표는 같은 모양: 열 `System Group | System | 상태…`. System 칸은 이름, 기본·선행 표시, 그 아래 설명 한 줄(줄임, 툴팁에 전체). 같은 Group 행은 Group 칸 하나로 묶는다(Group 순, 미분류 마지막, 그 안은 이름 순). 상태는 Registration Status 배지(공통 표의 "상태" 열 하나, 매트릭스는 Revision마다 열).
   - 매트릭스: 등록된 PR System만, 열 = Revision, 등록 안 된 칸은 회색 `+ 추가`(System·Revision을 미리 고른 S4). 카드 제목 옆 "등록 N", 오른쪽 [System 찾기]는 매트릭스만 거른다.
-  - 추천 System 카드: 제목 "추천 System · 아직 등록되지 않음 N". 열 `System Group | System | 대상 | 추천 사유`. 대상은 "Project 공통" 또는 Revision 이름만 쓴 점선 링크 칩(알람이면 앞에 `!`, 곧 등록 필요 굵은 주황 / 기한 지남 굵은 빨강 테두리, 툴팁에 사유), 누르면 미리 고른 S4. 추천 사유는 한 줄에 하나(알람은 대상마다 `EVT0 ML2(26-03-15)까지 등록 필요 · 212일 지남`).
+  - 추천 System 카드: 제목 "추천 System · 아직 등록되지 않음 N". 열 `System Group | System | 대상 | 추천 사유`. 대상은 "Project 공통" 또는 Revision 이름만 쓴 점선 링크 칩(알람이면 앞에 `!`, 추가 필요 굵은 주황 / 기한 지남 굵은 빨강 테두리, 툴팁에 사유), 누르면 미리 고른 S4. 추천 사유는 한 줄에 하나(알람은 대상마다 `EVT0 ML2(26-03-15)까지 추가 필요 · 212일 지남`).
 
 ### S4 System 추가
-- 추천 카드(추천 사유 표시, 알람은 `ML2(26-03-15)까지 등록 필요 · 14일 남음` 상세 문장), 전체 System 표(이름 검색, 이미 등록된 System은 흐리게, 비활성 등록은 "비활성" 표시와 [해제]), System Group 열(비어 있으면 "미분류"), [추천 | 전체 | 내가 담당] 전환, Scope 필터, System Group 필터.
+- 추천 카드(추천 사유 표시, 알람은 `ML2(26-03-15)까지 추가 필요 · 14일 남음` 상세 문장), 전체 System 표(이름 검색, 이미 등록된 System은 흐리게, 비활성 등록은 "비활성" 표시와 [해제]), System Group 열(비어 있으면 "미분류"), [추천 | 전체 | 내가 담당] 전환, Scope 필터, System Group 필터.
 - 오른쪽 등록 계획 패널: 선택한 System과 등록 단위 안내(Project 공통 / Revision별), Revision별이면 Revision 선택과 [+ 새 Revision 추가](대화상자, 전사 Revision 후보 또는 직접 입력, MTO 선택), 선행 확인 체크박스, 진행 순서, [다음].
 - 표의 Scope 열과 필터는 "Project 공통"/"Revision별"로 쓴다.
 - [다음]을 누르면 같은 S4 주소에서 입력 단계로 넘어간다. 진행 순서(`plan`, System ID 목록)와 현재 단계(`step`)는 URL 쿼리에 두어 새로고침해도 이어서 진행한다. 이미 저장한 단계는 Registration이 있는지로 판단한다.
@@ -100,7 +100,7 @@ flowchart LR
 - S4의 입력 단계도 같은 폼을 쓴다. 이때는 하위 단계 줄 `[TraceX(선행) ✓] → [Perf]`을 표시하고, 하단 버튼은 [이 System 제외] [나중에 입력] [저장하고 다음]이다.
 
 ### S12 System 기준 화면
-- 상단: [← 등록 현황], System 이름 · Scope · 설명 · 담당 · 현재 버전, 상태별 건수.
+- 상단: [← Project System 현황], System 이름 · Scope · 설명 · 담당 · 현재 버전, 상태별 건수.
 - 등록 목록 탭: 상태 필터, 전체(기본)/내 팀, "표시할 Input" 칩(브라우저에 기억), 체크 후 [선택 N건 비교]. 행을 누르면 S5.
 - 값 비교 탭: 비교 대상 칩(기준 표시, 누르면 기준 변경, ✕로 제외), [+ 비교 대상](이 System의 다른 등록 고르기), [차이만 보기], 다른 값·한쪽에만 있는 Item 수. 표는 Section 줄 → Item 줄 → Input 행이고 기준 열과 다른 칸을 강조한다.
 - 고른 등록과 기준은 URL(`regs=31,40&base=31`)에 둔다. S5 [다른 등록과 비교]는 `tab=compare&regs=<그 등록>`으로 연다.
@@ -119,7 +119,7 @@ flowchart LR
 
 ### S7 System 목록
 - 상단: System Group 필터(전체 / 그룹들 / 미분류).
-- 열: System Group(비어 있으면 "미분류"), System, Code, Scope, 담당, 버전 상태(Draft 여부 표시), 등록 수(진행/전체, 진행 = 입력 필요 + 지원 중), 기본 적용 Product Type, 상태 체크 사용 여부, 수정자·수정일.
+- 열: System Group(비어 있으면 "미분류"), System, Code, Scope, 담당, 버전 상태(Draft 여부 표시), 등록 수(진행/전체, 진행 = 입력 필요 + 입력 완료), 기본 적용 Product Type, 상태 체크 사용 여부, 수정자·수정일.
 - **새 System** 대화상자: System Group\*, 이름\*, System Code, Scope\*, 설명, 담당자(Knox ID) 순서로 둔다(기본 정보 탭의 사용 여부를 뺀 전부, `*`는 필수 표시). [저장]은 Group·이름·Code·Scope가 채워져야 켜진다. 담당자(Knox ID)는 기본 정보 탭과 같은 입력칸이다. System Group은 필수이고 자동완성 입력칸이다. 이미 쓰이는 그룹을 고르거나 새 이름을 입력한다. 후보는 대소문자를 무시한 부분 일치로 찾고, 대소문자를 무시하고 입력과 같은 그룹을 맨 위에, 나머지는 이름순으로 둔다. 새 이름이면 "새 그룹으로 저장됩니다"를, 기존 그룹과 대소문자만 다르면 "대소문자만 다른 기존 그룹 '<이름>'이 있습니다" 경고를 보여준다(저장은 막지 않는다). 이름을 입력하면 Code가 자동으로 채워지고, 사용자가 고칠 수 있다(spec.md "Key 자동 생성"). Code 칸 안내: "담당자가 View에서 `SYSTEM_CODE = '<code>'`로 이 System의 등록을 조회할 때 쓰는 이름입니다. 만든 뒤에는 바꿀 수 없습니다."
 
 ### S8 System 편집
@@ -134,7 +134,7 @@ flowchart LR
   | 기본 적용 · 알람 | 기본 적용 Product Type, 선행 누락 경고, [기존 진행 중 Project에 적용…](이 System만), Alarm Rule 표(Product Type, Milestone, D-N 칩, 다음 발송 예정 = 아직 보내지 않은 단계 중 가장 가까운 발송일과 그 Project/Revision·D-N) |
   | 상태 체크 | 사용 여부, 쿼리 편집기, 결과 규약, 샘플 등록으로 [테스트 실행], 최근 결과 요약 |
   | 버전 · 일괄 적용 | 버전 목록(Draft/발행/종료), 변경 요약, 일괄 적용 미리보기(현재 → 적용 후, 변화 사유, 대상 선택). 발행 직후 이 탭으로 이동 |
-  | PIVOT SQL | 기준 버전·Section 선택, "지원 중만" 옵션, 생성된 SQL과 [복사] |
+  | PIVOT SQL | 기준 버전·Section 선택, "입력 완료만" 옵션, 생성된 SQL과 [복사] |
 
 - **입력 정의 트리** ([ADR-0020](adr/0020-implicit-common-section-and-list-subcat.md))
   - Sub Category Section이 없으면 Section 줄을 보이지 않는다. 트리에는 공통 Section의 Input 목록과 [+ Input 추가]만 있다.
@@ -168,16 +168,16 @@ flowchart LR
 
 | 대상 | 표시 |
 |---|---|
-| Registration Status 배지 | 옅은 배경 + 점 + 상태명. 지원 중(파랑) · 입력 필요(청회색) · 완료(회색) · 비활성(연회색, 취소선) · 미완료 종료(황색) · 미등록 `+ 추가`(점선) · 곧 등록 필요 `D-N`(황색 테두리) · 기한 지남 `D+N`(적색 테두리) |
+| Registration Status 배지 | 옅은 배경 + 점 + 상태명. 입력 완료(파랑) · 입력 필요(주황) · 지원 종료(회색) · 비활성(연회색, 취소선) · 미완료 종료(황색) · 빈 칸 `+ 추가`(점선, 버튼만) · 추가 전(연회색, 선행 배지 등 버튼이 없는 곳) · 추가 필요 `D-N`(주황 테두리) · 기한 지남 `D+N`(적색 테두리) |
 | 값 출처 배지 | Link "○○에서 연결 · 읽기 전용"(파랑) · 기본값(보라) |
-| 추천 | 점선 칩 + 추천 사유. 사유 문구(spec.md → 추천 사유 문구): "기본 System" · "`<선행 이름>`(선행시스템) 등록됨" · 알람은 S3·S4에서 "`<Milestone>`(`<날짜>`)까지 등록 필요 · N일 남음/지남", S1 작은 칩에서 "알람 `<Milestone>` `D-N`". 허브(S3)에서는 등록 표와 섞지 않고 추천 System 카드에만 둔다 |
-| 히트맵 칸 | 옅은 배경 + 점 + 상태명. 오류(적색) · 경고(황색) · 입력 필요(청회색) · 정상(녹색) · 지원 종료(회색) · 비활성(연회색) · 미등록(연회색) |
+| 추천 | 점선 칩 + 추천 사유. 사유 문구(spec.md → 추천 사유 문구): "기본 System" · "`<선행 이름>`(선행시스템) 등록됨" · 알람은 S3·S4에서 "`<Milestone>`(`<날짜>`)까지 추가 필요 · N일 남음/지남", S1 작은 칩에서 "알람 `<Milestone>` `D-N`". 허브(S3)에서는 등록 표와 섞지 않고 추천 System 카드에만 둔다 |
+| 히트맵 칸 | 옅은 배경 + 점 + 상태명. 오류(적색) · 경고(황색) · 입력 필요(주황) · 정상(녹색) · 지원 종료(회색) · 비활성(연회색) · 추가 전(연회색) |
 
-색만으로 구분하지 않도록 배지와 칸에는 항상 상태명을 쓴다(허브·S1의 System 이름 칩은 지원 중일 때 이름만 쓴다). 같은 상태는 화면이 달라도 같은 색이다. 색 값은 [design/ui-guide.md](design/ui-guide.md) 4장의 토큰을 쓴다.
+색만으로 구분하지 않도록 배지와 칸에는 항상 상태명을 쓴다(허브·S1의 System 이름 칩은 입력 완료일 때 이름만 쓴다). 같은 상태는 화면이 달라도 같은 색이다. 색 값은 [design/ui-guide.md](design/ui-guide.md) 4장의 토큰을 쓴다.
 
 ### 디자인 적용 규칙 (가이드와 다르게 정한 점)
 
-- 상태 색: 샘플의 "진행 중/등록 완료/미완료"는 우리 Registration Status가 아니다. 상태명은 그대로 두고 색만 뜻에 맞춘다. IN_PROGRESS(지원 중)는 샘플 "진행 중" 파랑, INCOMPLETE(입력 필요)는 히트맵 "입력 필요" 청회색, DONE(완료)은 "지원 종료" 회색, DEACTIVATED는 "비활성" 연회색. 샘플의 황색은 경고·기한(곧 등록 필요, 미완료 종료, Draft 경고)에만 쓴다.
+- 상태 색: 샘플의 "진행 중/등록 완료/미완료"는 우리 Registration Status가 아니다. 상태명은 그대로 두고 색만 뜻에 맞춘다. IN_PROGRESS(입력 완료)는 샘플 "진행 중" 파랑, INCOMPLETE(입력 필요)는 PM 조치 주황(샘플에 없는 색, ui-guide → 2. 디자인 방향), DONE(지원 종료)은 "지원 종료" 회색, DEACTIVATED는 "비활성" 연회색. 주황은 PM이 할 일(입력 필요 채움, 추가 필요 테두리)에만, 샘플의 황색은 경고(미완료 종료, Draft 경고)에만 쓴다.
 - 히트맵 DONE은 "지원 종료"라고 쓴다(CONTEXT: 지원 기간 종료).
 - 글꼴: Inter와 Noto Sans KR을 앱에 넣어 배포한다(사내망에서 외부 글꼴을 받지 않는다). 코드·ID는 기존 IBM Plex Mono를 쓴다.
 - 요약 패널은 서버가 준 행으로 센 실제 수치만 쓴다. S1은 4칸, S6은 상태 수대로 6칸이다.

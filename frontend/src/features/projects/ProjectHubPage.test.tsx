@@ -117,7 +117,10 @@ describe("ProjectHubPage (S3 상세 모드)", () => {
   it("shows the steps, the project card and the Revision columns", async () => {
     show();
     expect(await screen.findByText("A칩")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "← 등록 현황" })).toHaveAttribute("href", "/overview");
+    expect(screen.getByRole("link", { name: "← Project System 현황" })).toHaveAttribute(
+      "href",
+      "/overview",
+    );
     const steps = screen.getAllByRole("listitem").map((s) => s.getAttribute("data-done"));
     expect(steps).toEqual(["true", "true", "false"]);
     expect(screen.getByText("EVT1")).toBeInTheDocument();
@@ -134,7 +137,7 @@ describe("ProjectHubPage (S3 상세 모드)", () => {
     expect(heads(common)).toEqual(["System Group", "System", "상태"]);
     expect(within(common).getByRole("cell", { name: "Infra" })).toBeInTheDocument();
     expect(within(common).getByText("Jira 프로젝트 연동")).toBeInTheDocument();
-    expect(within(common).getByRole("link", { name: "지원 중" })).toHaveAttribute(
+    expect(within(common).getByRole("link", { name: "입력 완료" })).toHaveAttribute(
       "href",
       "/registrations/20",
     );
@@ -186,7 +189,7 @@ describe("ProjectHubPage (S3 상세 모드)", () => {
     const perf = within(rec).getByRole("link", { name: "Perf EVT2 등록" });
     expect(perf).toHaveAttribute("href", "/projects/1/systems/new?revision=12&system=7");
     // the chip names the target only; the reason column says what the alarm means
-    const overdue = "EVT2 ML2(26-09-29)까지 등록 필요 · 3일 지남";
+    const overdue = "EVT2 ML2(26-09-29)까지 추가 필요 · 3일 지남";
     expect(perf).toHaveTextContent(/^!EVT2$/);
     expect(perf).toHaveAttribute("data-due", "overdue");
     expect(perf).toHaveAttribute("title", overdue);
@@ -208,7 +211,7 @@ describe("ProjectHubPage (S3 상세 모드)", () => {
   it("returns to the remembered overview list", async () => {
     sessionStorage.setItem("reg:overview", "/overview?team=all&scroll=300");
     show();
-    expect(await screen.findByRole("link", { name: "← 등록 현황" })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: "← Project System 현황" })).toHaveAttribute(
       "href",
       "/overview?team=all&scroll=300",
     );

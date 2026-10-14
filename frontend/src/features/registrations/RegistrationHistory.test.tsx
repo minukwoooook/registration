@@ -74,7 +74,7 @@ describe("RegistrationHistory", () => {
     );
     renderAt(<RegistrationHistory regId={1} />);
     expect(await screen.findByText("Jira Project Key: DV-A → DV-B")).toBeInTheDocument();
-    expect(screen.getByText("상태: 입력 필요 → 지원 중 (값 저장)")).toBeInTheDocument();
+    expect(screen.getByText("상태: 입력 필요 → 입력 완료 (값 저장)")).toBeInTheDocument();
     expect(screen.getAllByText("김하늘")).toHaveLength(2);
 
     await userEvent.click(screen.getByRole("button", { name: "더 보기" }));

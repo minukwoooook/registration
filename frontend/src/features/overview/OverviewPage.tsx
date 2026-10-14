@@ -7,7 +7,7 @@ import { apiFetch } from "../../api/client";
 import { useLookups } from "../../api/lookups";
 import type { Overview } from "../../api/types";
 import { rememberOverview } from "../../app/overviewReturn";
-import { C, linkButton } from "../../app/theme";
+import { STATE, linkButton } from "../../app/theme";
 import { PageHeader, Panel, StatPanel } from "../../components/Page";
 import { SystemGroupFilter } from "../systems/SystemGroupFilter";
 import { UNCLASSIFIED, inGroup } from "../systems/systemGroup";
@@ -189,8 +189,8 @@ export function OverviewPage() {
   return (
     <div ref={rootRef}>
       <PageHeader
-        title="등록 현황"
-        description="Project의 System 등록 상태와 진행 상황을 한눈에 확인하세요."
+        title="Project System 현황"
+        description="① Project에 쓸 System을 추가하고 → ② 각 System의 정보를 입력하세요. 입력 필요가 0이 되면 끝입니다."
         actions={
           <Link
             to="/projects/new"
@@ -211,27 +211,25 @@ export function OverviewPage() {
                 key: "first",
                 label: stats.first.label,
                 value: stats.first.value,
-                foot: `지금 조건에 맞는 ${stats.first.label}`,
               },
               {
                 key: "inProgress",
-                label: "지원 중",
+                label: "입력 완료",
                 value: stats.inProgress,
-                foot: "지원 기간 중인 등록",
               },
               {
                 key: "incomplete",
                 label: "입력 필요",
                 value: stats.incomplete,
-                foot: "필수 항목이 비어 있는 등록",
+                tone: stats.incomplete > 0 ? STATE.need.fg : undefined,
+                toneValue: true,
               },
               {
                 key: "dueSoon",
-                label: "곧 등록 필요",
+                label: "추가 필요",
                 value: stats.dueSoon,
-                tone: stats.dueSoon > 0 ? C.warn : undefined,
+                tone: stats.dueSoon > 0 ? STATE.need.fg : undefined,
                 toneValue: true,
-                foot: "알람 기한이 다가온 미등록",
               },
             ]}
           />

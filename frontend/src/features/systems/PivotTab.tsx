@@ -76,7 +76,7 @@ export function PivotTab({ systemId }: { systemId: number }) {
           style={{ width: 140 }}
         />
         <Checkbox checked={activeOnly} onChange={(e) => setActiveOnly(e.target.checked)}>
-          지원 중만
+          입력 완료만
         </Checkbox>
         <Button type="primary" size="small" disabled={!pivot.data} onClick={copy}>
           복사

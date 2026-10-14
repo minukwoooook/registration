@@ -117,7 +117,7 @@ describe("recommendRows", () => {
       ["EVT1", 12, -3],
     ]);
     // one line each; an alarm as a dated sentence naming its Revision, also on the target
-    const lines = ["EVT1 ML2(26-09-29)까지 등록 필요 · 3일 지남", "DVFS(선행시스템) 등록됨"];
+    const lines = ["EVT1 ML2(26-09-29)까지 추가 필요 · 3일 지남", "DVFS(선행시스템) 등록됨"];
     expect(perf.reasons).toEqual(lines);
     expect(perf.targets[0].reasons).toEqual(lines);
     // targets in Revision order; the same reason once

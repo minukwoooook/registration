@@ -185,7 +185,7 @@ export function HeatTable({ data, view, productType, onOpen }: Props) {
                       {cell ? (
                         <Cell cell={cell} row={row} column={c} onOpen={onOpen} />
                       ) : (
-                        <span aria-label={`${c.name}: 미등록`}>
+                        <span aria-label={`${c.name}: 추가 전`}>
                           <HeatBadge state={null} style={{ minWidth: 65 }} />
                         </span>
                       )}

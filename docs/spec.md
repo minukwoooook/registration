@@ -79,7 +79,7 @@
 - **PIVOT SQL 복사**: 해당 System의 가로형 조회 SQL을 만들어 준다. [ADR-0015](adr/0015-long-format-owner-views.md)
   - 기준 버전(기본: 최신 발행 버전)과 Section(기본: 공통)을 고르면, 그 버전·Section의 Input이 열이 된다. 행은 Registration마다 1행이고, Sub Category Section이면 `ITEM_NAME` 열이 붙고 Item마다 1행이다. 값이 하나도 없는 Registration도 빈 행으로 나온다.
   - 다중 값은 `VALUE_SEQ` 순서로 `, `로 잇는다(4000바이트를 넘으면 잘림).
-  - "지원 중만"을 켜면 `STATUS = 'IN_PROGRESS'`인 Registration만 나온다.
+  - "입력 완료만"을 켜면 `STATUS = 'IN_PROGRESS'`인 Registration만 나온다.
   - 열 이름은 Input Key를 큰따옴표로 감싼 소문자 식별자다(`"jira_key"`). 고정 열(`PROJECT_CODE` 등)이나 예약어와 겹치지 않게 하기 위해서다.
 - **기준 정보**: Sub Category 타입, Project 확장 속성, 팀별 과제명·관련 팀 일괄 관리, 코드를 다룬다.
   - Sub Category 타입: **User Defined**(`USER_DEFINED`, 목록 쿼리 없음)는 마이그레이션으로 제공하며, 이름만 바꿀 수 있고 삭제할 수 없다. 기준 정보 화면에서 새로 추가하는 타입은 모두 목록형이므로 목록 쿼리가 반드시 있어야 한다. Section이 쓰고 있는 타입은 삭제할 수 없다.
@@ -89,14 +89,16 @@
 
 ## 2. 등록 현황 페이지
 
-- **Project 기준 보기(기본)**: Project 1개를 1줄로 요약한다. 열은 Revision 수·최근 MTO, 등록 수, 지원 중, 입력 필요, 곧 등록 필요, 추천, 진행 막대이며 개수 열로 정렬할 수 있다. System이 수십 개여도 열로 펼치지 않는다.
-  - 추천 수는 추천 칸([System, Revision] 단위, P System은 Project 단위) 수이고 알람 추천도 포함한다. 곧 등록 필요는 그중 알람이 도래한(기한 지남 포함) 칸이다.
-  - 행을 클릭하면 Project 허브로 이동한다. 펼침 영역은 두지 않는다. 필터, 정렬, 스크롤 상태는 URL에 보관하고, 허브의 [← 등록 현황]으로 돌아오면 복원한다.
+- 화면 이름(메뉴·제목)은 **Project System 현황**이다. 제목 아래에 할 일을 한 줄로 안내한다: "① Project에 쓸 System을 추가하고 → ② 각 System의 정보를 입력하세요. 입력 필요가 0이 되면 끝입니다."
+
+- **Project 기준 보기(기본)**: Project 1개를 1줄로 요약한다. 열은 Revision 수·최근 MTO, 추가한 System(등록 수), 입력 완료, 입력 필요, 추가 필요, 추가 추천, 진행 막대이며 개수 열로 정렬할 수 있다. System이 수십 개여도 열로 펼치지 않는다.
+  - 추천 수는 추천 칸([System, Revision] 단위, P System은 Project 단위) 수이고 알람 추천도 포함한다. 추가 필요는 그중 알람이 도래한(기한 지남 포함) 칸이다.
+  - 행을 클릭하면 Project 허브로 이동한다. 펼침 영역은 두지 않는다. 필터, 정렬, 스크롤 상태는 URL에 보관하고, 허브의 [← Project System 현황]으로 돌아오면 복원한다.
   - System 필터를 적용하면 목록을 해당 System이 등록되었거나 추천되는 Project로 좁히고, **해당 System 상태 열**(PR System은 Revision별 칩)을 추가한다. [값 비교]를 누르면 System 기준 화면으로 간다.
-  - **System Group 필터**를 적용하면 목록과 개수 모두 그 그룹의 System만 대상으로 한다. 그룹 System이 등록되었거나 추천되는 Project만 남고, 등록 수·지원 중·입력 필요·곧 등록 필요·추천도 그 System들만 센다. System 필터를 함께 쓰면 두 조건을 모두 적용하고, System 필터의 선택지는 그 그룹의 System으로 좁힌다. 그룹을 바꿀 때 고른 System이 그 그룹에 없으면 System 필터를 해제한다. 미분류도 고를 수 있다. 개수 기준이 바뀌었음을 알 수 있도록 필터가 걸린 동안 표 위에 "<그룹> 그룹 System 기준"을 표시한다.
+  - **System Group 필터**를 적용하면 목록과 개수 모두 그 그룹의 System만 대상으로 한다. 그룹 System이 등록되었거나 추천되는 Project만 남고, 추가한 System·입력 완료·입력 필요·추가 필요·추가 추천도 그 System들만 센다. System 필터를 함께 쓰면 두 조건을 모두 적용하고, System 필터의 선택지는 그 그룹의 System으로 좁힌다. 그룹을 바꿀 때 고른 System이 그 그룹에 없으면 System 필터를 해제한다. 미분류도 고를 수 있다. 개수 기준이 바뀌었음을 알 수 있도록 필터가 걸린 동안 표 위에 "<그룹> 그룹 System 기준"을 표시한다.
 - **System 기준 보기(전환)**: 행은 System이고, 그 System이 지원하는 Project를 상태 칩으로 보여준다. System 이름을 누르면 System 기준 화면으로 간다. System Group 필터를 적용하면 그 그룹의 System 행만 보인다.
 - System Group 필터는 알림 줄에 적용하지 않는다(상태 필터와 검색어처럼).
-- 상단의 **알림 줄**: 목록과 같은 팀 필터를 따르는 진행 중 Project에서 입력 필요와 곧 등록 필요 건을 칩으로 보여준다. [전체]면 모든 진행 중 Project가 대상이고 이름은 "Project 알림", [내 팀]이면 내 팀이 Related Team인 진행 중 Project가 대상이고 이름은 "내 팀 Project 알림"이다. 입력 필요 칩을 누르면 입력 화면으로, 곧 등록 필요 칩을 누르면 System과 Revision이 미리 선택된 System 추가 화면으로 간다.
+- 상단의 **알림 줄**: 목록과 같은 팀 필터를 따르는 진행 중 Project에서 입력 필요와 추가 필요 건을 칩으로 보여준다. [전체]면 모든 진행 중 Project가 대상이고 이름은 "Project 알림", [내 팀]이면 내 팀이 Related Team인 진행 중 Project가 대상이고 이름은 "내 팀 Project 알림"이다. 입력 필요 칩을 누르면 입력 화면으로, 추가 필요 칩을 누르면 System과 Revision이 미리 선택된 System 추가 화면으로 간다.
 - 기본 필터는 "전체 + 진행 중 Project"이고, [내 팀]으로 내 팀이 Related Team인 Project만 볼 수 있다. Related Team은 ADMIN이 지정하기 전에는 비어 있으므로, 처음부터 모든 Project가 보이도록 전체를 기본으로 한다.
 - Project 이름은 조회자 팀의 Team Alias로 보여주고, 없으면 공통명을 쓴다. Project 검색은 공통명과 모든 Alias를 대상으로 한다.
 
@@ -105,7 +107,7 @@
 - 상단에 단계 표시 `①Project → ②Revision → ③System`가 있다. 순서를 강제하지 않고 진행 상태만 보여준다.
 - 신규 Project: 전사 목록에서 검색해 선택하면 값이 자동으로 채워지고 수정할 수 있다. 목록에 없으면 직접 입력한다(LOCAL). Related Team은 자동으로 정하지 않는다. 생성 직후에는 비어 있고, ADMIN이 매핑하면 그때부터 그 팀의 "내 팀" Project가 된다.
 - 전사 Project에서 가져온 값과 전사의 현재 값이 다르면 "전사 값과 다름"을 표시하고 [재동기화]를 제공한다. [ADR-0003](adr/0003-snapshot-erp-project.md)
-- 상단에 [← 등록 현황]을 둔다. 누르면 목록의 필터, 정렬, 스크롤이 복원된다.
+- 상단에 [← Project System 현황]을 둔다. 누르면 목록의 필터, 정렬, 스크롤이 복원된다.
 - 허브는 **등록된 System**과 **추천 System**을 다른 카드에 나눠 보여준다. 등록된 System 표(Project 공통, Revision별)에는 등록된 칸만 상태 배지로 보이고, 추천은 아래 "추천 System" 카드에만 보인다.
   - 두 등록 표는 같은 모양이다. 왼쪽 열은 System Group → System 순서이고, System 칸에는 이름 아래에 설명 한 줄(길면 줄임, 전체는 툴팁)과 기본·선행 표시를 둔다. 행은 Group 이름 순(미분류는 마지막), 그 안에서 System 이름 순이며, 같은 Group은 한 칸으로 묶는다.
 - **Project 공통 System**: 등록된 P System 표. 상태 열이 하나다. Revision이 없어도 추가할 수 있다.
@@ -115,13 +117,13 @@
   - 등록되지 않은 칸은 회색 `+ 추가`이고, 누르면 System과 Revision이 미리 선택된 채로 System 추가 화면이 열린다. 그 칸이 추천이어도 여기서는 추천으로 표시하지 않는다(추천 카드에 나온다).
 - **추천 System**: 아직 등록되지 않은 추천(P와 PR)을 System마다 한 행으로 모은 카드. 추천이 없으면 카드를 숨긴다.
   - 열: System Group, System(이름과 설명 한 줄), 대상, 추천 사유. 행 순서는 등록 표와 같다.
-  - 대상은 추천된 곳마다 링크 칩이다(P는 "Project 공통", PR은 Revision 이름). 칩에는 대상 이름만 쓴다. 알람이 도래한 대상은 칩 앞에 `!`를 붙이고 테두리로 구분한다(곧 등록 필요 굵은 주황, 기한 지남 굵은 빨강). 칩 툴팁에는 그 대상의 사유를 보여준다. 칩을 누르면 그 System(과 Revision)이 미리 선택된 System 추가 화면이 열린다.
+  - 대상은 추천된 곳마다 링크 칩이다(P는 "Project 공통", PR은 Revision 이름). 칩에는 대상 이름만 쓴다. 알람이 도래한 대상은 칩 앞에 `!`를 붙이고 테두리로 구분한다(추가 필요 굵은 주황, 기한 지남 굵은 빨강). 칩 툴팁에는 그 대상의 사유를 보여준다. 칩을 누르면 그 System(과 Revision)이 미리 선택된 System 추가 화면이 열린다.
   - 추천 사유는 한 줄에 하나씩 보여준다. 기본 System과 선행 사유는 대상들 사이에서 중복 없이 한 번, 알람 사유는 대상마다 한 줄이다. Alarm Rule은 ADMIN이 정하므로 PM이 규칙을 몰라도 읽히도록, 알람 사유는 어느 Milestone 전에 등록해야 하는지를 날짜와 함께 문장으로 쓴다.
 - **추천 사유 문구** (S1, S3, S4 공통)
   - 기본 System: `기본 System`
   - 선행: `<선행 이름>(선행시스템) 등록됨`(여러 선행이면 이름을 `, `로 잇는다)
-  - 알람, 상세(S3 추천 카드, S4 추천 카드): `[<Revision> ]<Milestone>(<날짜 YY-MM-DD>)까지 등록 필요 · N일 남음`(지났으면 `N일 지남`, 당일이면 `오늘`). 예: `EVT0 ML2(26-03-15)까지 등록 필요 · 212일 지남`. 날짜는 알람 판정에 쓴 Milestone 날짜다(PR은 그 Revision, P는 가장 이른 Revision의 Milestone, '6. Milestone 알람'). Revision 이름은 S3에서 PR 대상일 때만 붙인다(S4는 화면에서 Revision을 고르므로 붙이지 않는다).
-  - 알람, 축약(S1 등록 현황의 작은 칩): `알람 <Milestone> D-N`(지났으면 `D+N`). S1은 "곧 등록 필요" 열과 함께 보이므로 축약형을 쓴다.
+  - 알람, 상세(S3 추천 카드, S4 추천 카드): `[<Revision> ]<Milestone>(<날짜 YY-MM-DD>)까지 추가 필요 · N일 남음`(지났으면 `N일 지남`, 당일이면 `오늘`). 예: `EVT0 ML2(26-03-15)까지 추가 필요 · 212일 지남`. 날짜는 알람 판정에 쓴 Milestone 날짜다(PR은 그 Revision, P는 가장 이른 Revision의 Milestone, '6. Milestone 알람'). Revision 이름은 S3에서 PR 대상일 때만 붙인다(S4는 화면에서 Revision을 고르므로 붙이지 않는다).
+  - 알람, 축약(S1 등록 현황의 작은 칩): `알람 <Milestone> D-N`(지났으면 `D+N`). S1은 "추가 필요" 열과 함께 보이므로 축약형을 쓴다.
 - Revision 이름은 전사 목록을 먼저 보여주고, 없으면 직접 입력한다. 저장할 때 대문자로 바꾸고 공백을 없앤다('evt 1' → 'EVT1'). 전사 Milestone과 맞출 때는 전사 쪽 이름도 같은 방식으로 정규화한다.
 - Project Code 변경(LOCAL Project를 전사 코드로 다시 연결)은 이력을 남긴다. 그 코드를 이미 다른 Project가 쓰고 있으면 막고, 그 Project로 가는 링크를 보여준다. System 담당자에게 따로 알리지는 않는다.
   - 새 코드가 전사에 있으면 SOURCE를 ERP로 바꾸고, 우리 값은 덮어쓰지 않는다. 다른 값은 "전사 값과 다름"으로 보이고 [재동기화]로 맞춘다. 전사에 없는 코드로 바꾸면 LOCAL이 된다.
@@ -129,7 +131,7 @@
 - Revision 이름은 바꿀 수 있고 이력을 남긴다.
 - Revision과 Project는 남은 Registration이 모두 요청자가 삭제할 수 있는 건(아래 '삭제' 규칙)일 때만 삭제할 수 있다. 확인을 받은 뒤 그 Registration들과 함께 지운다. 하나라도 삭제할 수 없는 건이 있으면 막는다. Revision을 지우면 그 Project의 P Registration을 다시 계산한다.
 - Project Status(진행/종료): 가장 늦은 MTO가 지나면 "종료 제안" 배지를 보여주고, 전환은 수동으로 한다.
-  - 종료는 **표시·필터용**이다. Registration의 상태와 Health Check에는 영향을 주지 않으므로, 종료된 Project에 지원 중인 Registration이 남을 수 있다.
+  - 종료는 **표시·필터용**이다. Registration의 상태와 Health Check에는 영향을 주지 않으므로, 종료된 Project에 입력 완료(IN_PROGRESS)인 Registration이 남을 수 있다.
   - 종료된 Project에는 알람 메일을 보내지 않고 추천도 하지 않는다.
 - Related Team과 Team Alias를 보여준다. 편집([관리])은 ADMIN만 할 수 있다(위 '사용자와 권한'의 예외).
 
@@ -173,7 +175,7 @@
 
 한 System의 모든 Registration을 모아 보고, 여러 Project의 값을 비교하는 화면이다.
 
-- 상단에 System 이름, Scope, 설명, 담당자, 최신 발행 버전과 상태별 건수(지원 중, 입력 필요, 완료)를 보여준다.
+- 상단에 System 이름, Scope, 설명, 담당자, 최신 발행 버전과 상태별 건수(입력 완료, 입력 필요, 지원 종료)를 보여준다.
 - **등록 목록 탭**: 행은 이 System의 Registration 전체다. 열은 상태, 버전, 지원 기간과 **사용자가 고른 Input 열**이다. 고른 열은 브라우저에 기억한다.
   - 고를 수 있는 열은 최신 발행 버전의 공통 Section Input과, Sub Category Section마다 한 열이다. Sub Category Section 열은 그 Registration의 Item 목록으로 요약한다.
   - 필터: 상태(전체 또는 한 상태), 전체(기본)/내 팀(등록 현황과 같이 Project 관련 팀 기준).
@@ -194,11 +196,11 @@
   |---|---|---|
   | 오류 | IN_PROGRESS이고 Health Check 결과가 FAIL | 적색 |
   | 경고 | IN_PROGRESS이고 결과가 WARN | 황색 |
-  | 입력 필요 | INCOMPLETE | 청회색 |
+  | 입력 필요 | INCOMPLETE | 주황 |
   | 정상 | IN_PROGRESS이고 결과가 OK, 또는 **Health Check 쿼리가 없음**(툴팁에 "체크 없음") | 녹색 |
   | 지원 종료 | DONE (지원 기간 종료) | 회색 |
   | 비활성 | DEACTIVATED | 연회색 |
-  | 미등록 | Registration 없음 | 연회색 |
+  | 추가 전 | Registration 없음 | 연회색 |
 
 - 칸 우선순위: `오류 > 경고 > 입력 필요 > 정상 > 지원 종료 > 비활성`. Project 단위 보기에서 PR System 칸은 그 Project의 Revision 중 가장 우선순위가 높은 상태를 표시한다.
 - [Project 단위 | Revision 단위] 전환을 제공한다. Revision 단위에서는 행이 Project·Revision이고, P System 칸은 Project의 첫 행에만 표시한다.
@@ -228,7 +230,7 @@
   - Milestone이 지나면 메일은 더 보내지 않는다. 미등록이면 추천에는 계속 남기고 "D+N"(기한 지남)으로 표시한다.
 - 수신자는 Project 생성자, 해당 Project에 System을 등록한 이력이 있는 사람, System Owner다. Registration이 이미 있으면 그 Registration을 만든 사람도 포함한다.
 - 알람 대상은 **미등록이거나 INCOMPLETE인** System이다. Registration이 IN_PROGRESS, DONE, DEACTIVATED 중 하나가 되면 그 System의 알람을 멈춘다.
-- 화면 표시: 미등록 건은 "곧 등록 필요"(추천, 알림 칩 → System 추가 화면)로, INCOMPLETE 건은 "입력 필요" 칩에 D-N을 덧붙여(→ 입력 화면) 보여준다. 한 건이 두 칩으로 중복되지 않는다.
+- 화면 표시: 미등록 건은 "추가 필요"(추천, 알림 칩 → System 추가 화면)로, INCOMPLETE 건은 "입력 필요" 칩에 D-N을 덧붙여(→ 입력 화면) 보여준다. 한 건이 두 칩으로 중복되지 않는다.
 - 메일에는 선행 System의 상태와 딥링크를 넣는다. 미등록이면 `/projects/{id}/systems/new?revision={rev}&system={sid}`(P System이면 `revision` 생략), INCOMPLETE이면 `/registrations/{regId}`다. 제목과 본문의 Project 이름은 수신자 팀의 Alias를 쓴다.
 - `NOTI_LOG`의 UK(규칙, Project, Revision, 일수, 수신자)로 중복 발송을 막는다. P System은 Revision을 NULL로 기록해, 기준 Revision이 바뀌어도 같은 단계는 한 번만 보낸다.
 

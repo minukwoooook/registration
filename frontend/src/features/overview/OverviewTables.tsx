@@ -1,4 +1,4 @@
-import { Table, Typography } from "antd";
+import { Table, Tooltip, Typography } from "antd";
 import type { CSSProperties, ReactNode } from "react";
 import { Link } from "react-router";
 import type { OverviewCell, OverviewRow, OverviewSystemRow } from "../../api/types";
@@ -39,8 +39,8 @@ const COUNT_LOOK: Record<string, CSSProperties> = {
   incomplete: { background: STATE.need.bg, color: STATE.need.fg },
   dueSoon: {
     background: "#fff",
-    color: STATE.attention.fg,
-    border: `1px solid ${STATE.attention.fg}`,
+    color: STATE.need.fg,
+    border: `1px solid ${STATE.need.fg}`,
     fontWeight: 600,
   },
   recommended: { background: "#fff", color: C.primary, border: `1px dashed ${C.primaryDashed}` },
@@ -58,27 +58,32 @@ function Count({ n, kind, label }: { n: number; kind: string; label: string }) {
 function Progress({ counts }: { counts: OverviewRow["counts"] }) {
   const total = Math.max(counts.registered + counts.dueSoon, 1);
   const parts = [
-    { n: counts.inProgress, color: "#7896c8", label: "지원 중" },
-    { n: counts.incomplete, color: "#aab5ca", label: "입력 필요" },
-    { n: counts.dueSoon, color: "#d6b57a", label: "곧 등록 필요" },
+    { n: counts.inProgress, color: "#7896c8", label: "입력 완료" },
+    { n: counts.incomplete, color: "#e0a27a", label: "입력 필요" },
+    { n: counts.dueSoon, color: "#f0cdb5", label: "추가 필요" },
   ];
+  const texts = parts.map((p) => `${p.label} ${p.n}`);
   return (
-    <div
-      role="img"
-      aria-label={`진행: ${parts.map((p) => `${p.label} ${p.n}`).join(", ")}`}
-      style={{
-        display: "flex",
-        width: 85,
-        height: 4,
-        borderRadius: 9,
-        overflow: "hidden",
-        background: "#edf0f5",
-      }}
-    >
-      {parts.map((p) => (
-        <span key={p.label} style={{ width: `${(p.n / total) * 100}%`, background: p.color }} />
-      ))}
-    </div>
+    <Tooltip title={texts.join(" · ")} styles={{ root: { maxWidth: "none" } }}>
+      {/* Padding widens the 4px bar's hover target. */}
+      <div style={{ padding: "6px 0", width: 85 }}>
+        <div
+          role="img"
+          aria-label={`진행: ${texts.join(", ")}`}
+          style={{
+            display: "flex",
+            height: 4,
+            borderRadius: 9,
+            overflow: "hidden",
+            background: "#edf0f5",
+          }}
+        >
+          {parts.map((p) => (
+            <span key={p.label} style={{ width: `${(p.n / total) * 100}%`, background: p.color }} />
+          ))}
+        </div>
+      </div>
+    </Tooltip>
   );
 }
 
@@ -140,11 +145,11 @@ type ProjectTableProps = {
 };
 
 const COUNT_COLUMNS: { key: SortKey; title: string; kind: string }[] = [
-  { key: "registered", title: "등록", kind: "" },
-  { key: "inProgress", title: "지원 중", kind: "inProgress" },
+  { key: "registered", title: "추가한 System", kind: "" },
+  { key: "inProgress", title: "입력 완료", kind: "inProgress" },
   { key: "incomplete", title: "입력 필요", kind: "incomplete" },
-  { key: "dueSoon", title: "곧 등록 필요", kind: "dueSoon" },
-  { key: "recommended", title: "추천", kind: "recommended" },
+  { key: "dueSoon", title: "추가 필요", kind: "dueSoon" },
+  { key: "recommended", title: "추가 추천", kind: "recommended" },
 ];
 
 // S1 Project 기준 보기 (canvas F1, F1b): one row per Project, count columns sortable. A row opens
@@ -239,12 +244,12 @@ export function ProjectTable({
 
 function summary(c: OverviewSystemRow["counts"]): string {
   return [
-    ["지원", c.inProgress],
-    ["입력", c.incomplete],
-    ["완료", c.done],
+    ["입력 완료", c.inProgress],
+    ["입력 필요", c.incomplete],
+    ["지원 종료", c.done],
     ["비활성", c.deactivated],
-    ["임박", c.dueSoon],
-    ["추천", c.recommended],
+    ["추가 필요", c.dueSoon],
+    ["추가 추천", c.recommended],
   ]
     .filter(([, n]) => n)
     .map(([label, n]) => `${label} ${n}`)

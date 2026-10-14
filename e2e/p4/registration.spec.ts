@@ -104,7 +104,7 @@ test.afterEach(async ({ request }) => {
   await request.post(CLOCK, { data: { date: null } });
 });
 
-test("hub + 추가 → S4 → save: two required fields missing is 입력 필요 2, filled is 지원 중", async ({
+test("hub + 추가 → S4 → save: two required fields missing is 입력 필요 2, filled is 입력 완료", async ({
   page,
   request,
 }) => {
@@ -130,7 +130,7 @@ test("hub + 추가 → S4 → save: two required fields missing is 입력 필요
     .getByRole("button")
     .filter({ hasText: /^저장$/ })
     .click();
-  await expect(header(app).getByText("지원 중")).toBeVisible();
+  await expect(header(app).getByText("입력 완료")).toBeVisible();
 
   const hist = await query<[string, string, string, string]>(
     "SELECT EVENT_TYPE, FROM_VALUE, TO_VALUE, REASON FROM R_REG_EVENT_HIST" +
@@ -145,7 +145,7 @@ test("hub + 추가 → S4 → save: two required fields missing is 입력 필요
   ]);
 });
 
-test("a System whose required fields all have defaults is 지원 중 as soon as it is added", async ({
+test("a System whose required fields all have defaults is 입력 완료 as soon as it is added", async ({
   page,
   request,
 }) => {
@@ -175,7 +175,7 @@ test("a System whose required fields all have defaults is 지원 중 as soon as 
   await app.getByRole("button", { name: "저장하고 등록" }).click();
 
   await regIdFromRoute(page);
-  await expect(header(app).getByText("지원 중")).toBeVisible();
+  await expect(header(app).getByText("입력 완료")).toBeVisible();
   await expect(app.getByLabel(/담당/)).toHaveValue("pm01");
 });
 
@@ -205,7 +205,7 @@ test("MIN_ITEMS=1 with no Item is 입력 필요 1; a removed Item added back get
   await app.getByText("CPU", { exact: true }).click(); // open the card
   await app.getByLabel(/Spec/).fill("/cpu");
   await saveButton.click();
-  await expect(header(app).getByText("지원 중")).toBeVisible();
+  await expect(header(app).getByText("입력 완료")).toBeVisible();
 
   await app.getByRole("button", { name: "CPU 삭제", exact: true }).click();
   await saveButton.click();
@@ -215,12 +215,12 @@ test("MIN_ITEMS=1 with no Item is 입력 필요 1; a removed Item added back get
   await app.getByLabel("모듈별 Item 이름").fill("CPU");
   await app.getByRole("button", { name: "Item 추가" }).click();
   await saveButton.click();
-  await expect(header(app).getByText("지원 중")).toBeVisible();
+  await expect(header(app).getByText("입력 완료")).toBeVisible();
   await app.getByText("CPU", { exact: true }).click();
   await expect(app.getByLabel(/Spec/)).toHaveValue("/cpu");
 });
 
-test("past the MTO the default end has passed (완료 · 미완료 종료); fixing the MTO recomputes PR and P", async ({
+test("past the MTO the default end has passed (지원 종료 · 미완료 종료); fixing the MTO recomputes PR and P", async ({
   page,
   request,
 }) => {
@@ -233,7 +233,9 @@ test("past the MTO the default end has passed (완료 · 미완료 종료); fixi
   await register(request, p.id, prj.id);
 
   let app = await open(page, `/registrations/${prReg.id}`);
-  await expect(header(app).getByText("완료", { exact: true })).toBeVisible();
+  await expect(
+    header(app).getByText("지원 종료", { exact: true }),
+  ).toBeVisible();
   await expect(header(app).getByText("미완료 종료")).toBeVisible();
   await expect(app.getByText("비우면 MTO 2026-10-01")).toBeVisible();
 

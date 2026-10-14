@@ -330,7 +330,7 @@ test("a PM cannot delete a registration with typed values but an ADMIN can; hist
   let app = await open(page, `/registrations/${reg.id}`);
   await app.getByRole("button", { name: "변경 이력" }).click();
   await expect(app.getByText("등록 생성: 직접 추가")).toBeVisible();
-  await expect(app.getByText("상태: (없음) → 지원 중 (생성)")).toBeVisible();
+  await expect(app.getByText("상태: (없음) → 입력 완료 (생성)")).toBeVisible();
   await expect(app.getByText("Item 추가: Core")).toBeVisible();
   await expect(app.getByText("Jira Key: (없음) → DV-A")).toBeVisible();
   await expect(app.getByText("메모 · Core: (없음) → n1")).toBeVisible();

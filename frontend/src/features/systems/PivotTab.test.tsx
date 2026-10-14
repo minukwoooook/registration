@@ -44,12 +44,12 @@ describe("PivotTab (S8 PIVOT SQL)", () => {
     expect(seen.at(-1)?.get("activeOnly")).toBe("true");
   });
 
-  it("changes Section and the 지원 중만 option", async () => {
+  it("changes Section and the 입력 완료만 option", async () => {
     const seen: URLSearchParams[] = [];
     mock(seen);
     renderAt(<PivotTab systemId={1} />);
     await screen.findByText("SELECT * -- common true");
-    await userEvent.click(screen.getByRole("checkbox", { name: "지원 중만" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "입력 완료만" }));
     expect(await screen.findByText("SELECT * -- common false")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("combobox", { name: "Section" }));
     await userEvent.click(await screen.findByTitle("Block"));

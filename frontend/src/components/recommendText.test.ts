@@ -11,13 +11,13 @@ describe("alarmText", () => {
   });
 
   it("says which Milestone to register before, with its date and the days left or past", () => {
-    expect(alarmText(alarm(14))).toBe("ML2(26-03-15)까지 등록 필요 · 14일 남음");
-    expect(alarmText(alarm(-212))).toBe("ML2(26-03-15)까지 등록 필요 · 212일 지남");
-    expect(alarmText(alarm(0))).toBe("ML2(26-03-15)까지 등록 필요 · 오늘");
+    expect(alarmText(alarm(14))).toBe("ML2(26-03-15)까지 추가 필요 · 14일 남음");
+    expect(alarmText(alarm(-212))).toBe("ML2(26-03-15)까지 추가 필요 · 212일 지남");
+    expect(alarmText(alarm(0))).toBe("ML2(26-03-15)까지 추가 필요 · 오늘");
   });
 
   it("names the Revision when given", () => {
-    expect(alarmText(alarm(-212), "EVT0")).toBe("EVT0 ML2(26-03-15)까지 등록 필요 · 212일 지남");
+    expect(alarmText(alarm(-212), "EVT0")).toBe("EVT0 ML2(26-03-15)까지 추가 필요 · 212일 지남");
   });
 });
 

@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -88,6 +88,14 @@ describe("OverviewPage (S1 등록 현황)", () => {
   it("defaults to every team's ongoing Projects in the Project view", async () => {
     show();
     expect(await screen.findByText("A칩")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Project System 현황" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "① Project에 쓸 System을 추가하고 → ② 각 System의 정보를 입력하세요. 입력 필요가 0이 되면 끝입니다.",
+      ),
+    ).toBeInTheDocument();
     expect(last().get("view")).toBe("project");
     expect(last().get("team")).toBe("all");
     expect(last().get("status")).toBe("ongoing");
@@ -163,9 +171,14 @@ describe("OverviewPage (S1 등록 현황)", () => {
     await screen.findByText("A칩");
     const stats = screen.getByRole("region", { name: "등록 요약" });
     expect(stats).toHaveTextContent("Project1");
-    expect(stats).toHaveTextContent("지원 중1");
+    expect(stats).toHaveTextContent("입력 완료1");
     expect(stats).toHaveTextContent("입력 필요1");
-    expect(stats).toHaveTextContent("곧 등록 필요0");
+    expect(stats).toHaveTextContent("추가 필요0");
+    expect(stats).not.toHaveTextContent("곧 추가 필요");
+    // a PM action above zero stands out in orange
+    expect(within(stats).getByText("입력 필요")).toHaveStyle({ color: "#a85524" });
+    expect(within(stats).getByText("추가 필요")).not.toHaveStyle({ color: "#a85524" });
+    expect(stats).not.toHaveTextContent("지원 기간 중인 등록");
     await userEvent.click(screen.getByRole("tab", { name: "System 기준" }));
     await waitFor(() => expect(router.state.location.search).toContain("view=system"));
     await waitFor(() =>

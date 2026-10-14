@@ -97,11 +97,12 @@ Checkbox Input을 체크할 때 실행하는 검증 동작(예: Jira에서 Admin
 
 **Registration (등록)**:
 특정 System을 특정 Project(Scope가 PR이면 Project와 Revision)에 지원하기로 하고 필요한 Input 값을 담은 단위.
+PM 화면에서는 Registration을 만드는 일을 **System 추가**, Input 값을 채우는 일을 **정보 입력**이라 부르고, Registration이 없는 곳은 "추가 전"으로 표시한다(빈 칸에 `+ 추가` 버튼이 있으면 버튼만 둔다).
 _Avoid_: 신청, Subscription
 
 **Registration Status**:
-Registration의 상태. INCOMPLETE(필수 입력 누락), IN_PROGRESS(지원 중), DONE(지원 기간 종료), DEACTIVATED(수동 비활성) 중 하나다.
-_Avoid_: Submit, Active, Done을 "준비 완료"의 뜻으로 쓰는 것
+Registration의 상태. INCOMPLETE(필수 입력 누락), IN_PROGRESS(지원 중), DONE(지원 기간 종료), DEACTIVATED(수동 비활성) 중 하나다. 화면 표시명은 INCOMPLETE "입력 필요", IN_PROGRESS "입력 완료", DONE "지원 종료", DEACTIVATED "비활성"이다.
+_Avoid_: Submit, Active, Done을 "준비 완료"의 뜻으로 쓰는 것, IN_PROGRESS를 "지원 중"·DONE을 "완료"로 표시하는 것
 
 **Support Period (지원 기간)**:
 Registration의 지원 시작일과 종료일. 비어 있으면 MTO 규칙을 따른다.

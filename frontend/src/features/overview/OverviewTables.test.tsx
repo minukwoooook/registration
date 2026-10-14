@@ -38,17 +38,30 @@ describe("ProjectTable", () => {
         onOpen={onOpen}
       />,
     );
+    expect(screen.getByRole("columnheader", { name: "추가한 System" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "추가 필요" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "추가 추천" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "입력 완료" })).toBeInTheDocument();
     const row = screen.getByText("A칩").closest("tr")!;
     expect(within(row).getByText("PRJ1")).toBeInTheDocument();
     expect(within(row).getByText("SoC")).toBeInTheDocument();
     expect(within(row).getByText("2 · 26-07-22")).toBeInTheDocument();
-    expect(within(row).getByLabelText("지원 중 6")).toBeInTheDocument();
+    expect(within(row).getByLabelText("입력 완료 6")).toBeInTheDocument();
     expect(within(row).getByLabelText("입력 필요 2")).toBeInTheDocument();
-    expect(within(row).getByLabelText("곧 등록 필요 1")).toBeInTheDocument();
-    expect(within(row).getByLabelText("추천 2")).toBeInTheDocument();
-    expect(
-      within(row).getByRole("img", { name: "진행: 지원 중 6, 입력 필요 2, 곧 등록 필요 1" }),
-    ).toBeInTheDocument();
+    expect(within(row).getByLabelText("추가 필요 1")).toBeInTheDocument();
+    // both PM actions in orange: 입력 필요 filled, 추가 필요 outlined
+    expect(within(row).getByLabelText("입력 필요 2")).toHaveStyle({ color: "#a85524" });
+    expect(within(row).getByLabelText("추가 필요 1")).toHaveStyle({
+      border: "1px solid #a85524",
+    });
+    expect(within(row).getByLabelText("추가 추천 2")).toBeInTheDocument();
+    const bar = within(row).getByRole("img", {
+      name: "진행: 입력 완료 6, 입력 필요 2, 추가 필요 1",
+    });
+    await userEvent.hover(bar);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "입력 완료 6 · 입력 필요 2 · 추가 필요 1",
+    );
     const empty = screen.getByText("D커스텀").closest("tr")!;
     expect(within(empty).getByText("0 · ─")).toBeInTheDocument();
     await userEvent.click(row);
@@ -160,7 +173,9 @@ describe("SystemTable", () => {
     );
     expect(within(row).getByText("Revision별")).toBeInTheDocument();
     expect(within(row).getByText("이준서")).toBeInTheDocument();
-    expect(within(row).getByText("지원 1 · 입력 1 · 임박 1 · 추천 1")).toBeInTheDocument();
+    expect(
+      within(row).getByText("입력 완료 1 · 입력 필요 1 · 추가 필요 1 · 추가 추천 1"),
+    ).toBeInTheDocument();
     expect(within(row).getByRole("link", { name: /A칩\/EVT0/ })).toHaveAttribute(
       "href",
       "/registrations/33",

@@ -163,6 +163,7 @@ describe("SystemViewPage (S12) header and 등록 목록", () => {
   it("shows the System, its current version and counts per status", async () => {
     renderAt(tree, "/systems/3");
     expect(await screen.findByRole("heading", { name: "DVFS" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "← Project System 현황" })).toBeInTheDocument();
     expect(
       screen.getByText("전압/주파수 스펙 관리 · 담당 김OO, 윤OO · 현재 v3"),
     ).toBeInTheDocument();

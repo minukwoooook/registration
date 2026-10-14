@@ -19,10 +19,10 @@ from app.services.recommendations import ProjectView, World
 from app.services.registrations import display_name
 
 _STATUS_TEXT = {
-    None: "미등록",
+    None: "추가 전",
     "INCOMPLETE": "입력 필요",
-    "IN_PROGRESS": "지원 중",
-    "DONE": "완료",
+    "IN_PROGRESS": "입력 완료",
+    "DONE": "지원 종료",
     "DEACTIVATED": "비활성",
 }
 
@@ -166,7 +166,7 @@ def _body(conn, world, view, rule, rev, reg, n, left, ms, link, team) -> tuple[s
     s = world.systems[rule.system_id]
     where = _label(conn, view, rev, team)
     subject = f"[등록 알림] {where} · {s.system_name} {rule.milestone} D-{n}"
-    state = "미등록" if reg is None else f"입력 필요 {reg.missing_count}건"
+    state = "추가 전" if reg is None else f"입력 필요 {reg.missing_count}건"
     lines = [
         f"{where}의 {s.system_name} 등록을 확인해 주세요.",
         f"Milestone {rule.milestone}: {ms.isoformat()} ({left}일 남음)",

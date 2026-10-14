@@ -18,7 +18,7 @@ export const C = {
   bg: "#f7f8fa",
   headBg: "#fafbfc",
   chipBg: "#f2f4f8",
-  // attention (amber): Draft warnings, 곧 등록 필요, 미완료 종료
+  // attention (amber): Draft warnings, 미완료 종료
   incBg: "#fcf3e5",
   incLine: "#e8cf9f",
   incText: "#876635",
@@ -36,14 +36,15 @@ export const C = {
 
 /** One look per status, the same on every screen (screens.md → 공통 표시 규칙). */
 export const STATE = {
-  progress: { bg: "#edf3fd", fg: "#577bb8" }, // IN_PROGRESS 지원 중
-  need: { bg: "#eef1f8", fg: "#7d8ba7" }, // INCOMPLETE 입력 필요
+  progress: { bg: "#edf3fd", fg: "#577bb8" }, // IN_PROGRESS 입력 완료
+  // PM action (ui-guide → 2. 디자인 방향): INCOMPLETE 입력 필요 filled, 추가 필요 outlined
+  need: { bg: "#fdf0e8", fg: "#a85524" },
   end: { bg: "#f0f2f5", fg: "#939baa" }, // DONE 지원 종료 / 완료
-  off: { bg: "#f8f9fb", fg: "#b5bbc5" }, // DEACTIVATED, 미등록
+  off: { bg: "#f8f9fb", fg: "#b5bbc5" }, // DEACTIVATED, 추가 전
   ok: { bg: "#eef5f0", fg: "#608672" },
   error: { bg: "#fbeff0", fg: "#b2676b" },
   warn: { bg: "#fff5e5", fg: "#ae8b4a" },
-  attention: { bg: "#fcf3e5", fg: "#b28a45" }, // 미완료 종료, 곧 등록 필요
+  attention: { bg: "#fcf3e5", fg: "#b28a45" }, // 미완료 종료
 } as const;
 
 /** A router link drawn as a small button, so no button nests in a link. */

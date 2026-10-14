@@ -38,9 +38,9 @@ describe("AlertBar (Project 알림)", () => {
     expect(screen.getByText("내 팀 Project 알림")).toBeInTheDocument();
   });
 
-  it("counts each kind and links 곧 등록 필요 to S4, 입력 필요 to S5", () => {
+  it("counts each kind and links 추가 필요 to S4, 입력 필요 to S5", () => {
     renderAt(<AlertBar alerts={[due(7, 14), incomplete]} team="all" />);
-    expect(screen.getByText("곧 등록 필요").nextSibling).toHaveTextContent("1");
+    expect(screen.getByText("추가 필요").nextSibling).toHaveTextContent("1");
     expect(screen.getByText("입력 필요").nextSibling).toHaveTextContent("1");
     expect(screen.getByRole("link", { name: "A칩/EVT1 · S7 D-14" })).toHaveAttribute(
       "href",
@@ -50,6 +50,18 @@ describe("AlertBar (Project 알림)", () => {
       "href",
       "/registrations/31",
     );
+  });
+
+  it("shows both PM actions in the same orange: 입력 필요 filled, 추가 필요 outlined", () => {
+    renderAt(<AlertBar alerts={[due(7, 14), incomplete]} team="all" />);
+    expect(screen.getByText("입력 필요")).toHaveStyle({ color: "#a85524", background: "#fdf0e8" });
+    expect(screen.getByText("추가 필요")).toHaveStyle({
+      color: "#a85524",
+      border: "1px solid #a85524",
+    });
+    expect(screen.getByRole("link", { name: "A칩/EVT1 · S7 D-14" })).toHaveStyle({
+      color: "#a85524",
+    });
   });
 
   it("links a P System without a Revision", () => {

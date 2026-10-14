@@ -25,9 +25,9 @@ describe("PredecessorBadges", () => {
       "href",
       "/registrations/20",
     );
-    expect(screen.getByText("지원 중")).toBeInTheDocument();
+    expect(screen.getByText("입력 완료")).toBeInTheDocument();
     expect(screen.getByText("DVFS")).toBeInTheDocument();
-    expect(screen.getByText("미등록")).toBeInTheDocument();
+    expect(screen.getByText("추가 전")).toBeInTheDocument();
   });
 
   it("adds 값 필요 N to a predecessor this registration still waits on", () => {

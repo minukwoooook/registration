@@ -152,10 +152,13 @@ describe("SystemAddPage (S4)", () => {
     const cards = await screen.findByRole("region", { name: "추천 System" });
     const card = within(cards).getByRole("button", { name: /Perf/ });
     // the alarm as a dated sentence; the Revision is already chosen on this screen
-    expect(card).toHaveTextContent("ML2(26-05-15)까지 등록 필요 · 14일 남음");
+    expect(card).toHaveTextContent("ML2(26-05-15)까지 추가 필요 · 14일 남음");
     expect(card).not.toHaveTextContent("알람 ML2");
+    expect(within(card).getByText("ML2(26-05-15)까지 추가 필요 · 14일 남음")).toHaveStyle({
+      color: "#a85524",
+    });
     expect(card).toHaveTextContent("성능 측정 자동화 · 이준서");
-    expect(card).toHaveTextContent("선행DVFS입력 필요 1 · TraceX미등록"); // gaps are CSS
+    expect(card).toHaveTextContent("선행DVFS입력 필요 1 · TraceX추가 전"); // gaps are CSS
     expect(screen.getByTitle("추천 1")).toBeInTheDocument();
     // the table shows predecessors too
     const row = screen.getByRole("radio", { name: "Perf 선택" }).closest("tr")!;
@@ -180,7 +183,7 @@ describe("SystemAddPage (S4)", () => {
   it("lists Systems with description and owners, and dims the ones already registered", async () => {
     show("/projects/1/systems/new");
     const jira = (await screen.findByText("Jira")).closest("tr")!;
-    expect(within(jira).getByText("지원 중")).toBeInTheDocument();
+    expect(within(jira).getByText("입력 완료")).toBeInTheDocument();
     expect(within(jira).queryByRole("radio")).not.toBeInTheDocument();
     const bus = screen.getByText("Bus Config").closest("tr")!;
     expect(within(bus).getByText("Bus 설정")).toBeInTheDocument();
@@ -375,7 +378,7 @@ describe("SystemAddPage (S4)", () => {
     const jira = (await screen.findByText("Jira")).closest("tr")!;
     expect(within(jira).getByText("비활성")).toBeInTheDocument();
     await userEvent.click(within(jira).getByRole("button", { name: "Jira 해제" }));
-    expect(await within(jira).findByText("지원 중")).toBeInTheDocument();
+    expect(await within(jira).findByText("입력 완료")).toBeInTheDocument();
   });
 
   it("runs query options of the input step against the latest version", async () => {
@@ -485,7 +488,7 @@ describe("SystemAddPage (S4) · registration plan", () => {
     await userEvent.click(await screen.findByRole("radio", { name: "Bus Config 선택" }));
     const plan = screen.getByRole("region", { name: "등록 계획" });
     expect(await within(plan).findByRole("checkbox", { name: /Zeta/ })).toBeChecked();
-    expect(within(plan).getByRole("checkbox", { name: /Alpha/ })).toBeChecked();
+    expect(within(plan).getByRole("checkbox", { name: "Alpha 추가 전 · 함께 등록" })).toBeChecked();
     expect(
       within(plan).getByText("Yotta: 발행된 버전이 없어 함께 등록할 수 없습니다"),
     ).toBeInTheDocument();

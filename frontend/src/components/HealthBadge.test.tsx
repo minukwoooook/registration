@@ -18,7 +18,7 @@ describe("HeatSquare", () => {
 
   it("is the faint dot when nothing is registered", () => {
     render(<HeatSquare state={null} />);
-    expect(screen.getByLabelText("미등록")).toBeInTheDocument();
+    expect(screen.getByLabelText("추가 전")).toBeInTheDocument();
   });
 });
 
@@ -29,8 +29,16 @@ describe("HeatBadge", () => {
     expect(badge.closest("[data-heat]")).toHaveStyle({ background: STATE.end.bg });
   });
 
-  it("writes 미등록 when nothing is registered", () => {
+  it("shows 입력 필요 in the PM action orange", () => {
+    render(<HeatBadge state="INCOMPLETE" />);
+    expect(screen.getByText("입력 필요").closest("[data-heat]")).toHaveStyle({
+      background: "#fdf0e8",
+      color: "#a85524",
+    });
+  });
+
+  it("writes 추가 전 when nothing is registered", () => {
     render(<HeatBadge state={null} />);
-    expect(screen.getByText("미등록")).toBeInTheDocument();
+    expect(screen.getByText("추가 전")).toBeInTheDocument();
   });
 });

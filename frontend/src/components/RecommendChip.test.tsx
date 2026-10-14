@@ -46,6 +46,21 @@ describe("RecommendChip", () => {
     expect(screen.getByRole("link")).toHaveAttribute("data-due", "overdue");
   });
 
+  it("outlines a 추가 필요 alarm in the PM action orange", () => {
+    renderAt(
+      <RecommendChip
+        name="Perf"
+        reasons={[{ kind: "ALARM_DUE", milestone: "ML2", daysLeft: 5, predecessors: [] }]}
+        daysLeft={5}
+        to="/x"
+      />,
+    );
+    expect(screen.getByRole("link")).toHaveStyle({
+      color: "#a85524",
+      border: "1.5px solid #a85524",
+    });
+  });
+
   it("as a target chip with a label, shows only the name (! when due) and the tip on hover", () => {
     renderAt(
       <>
@@ -59,7 +74,7 @@ describe("RecommendChip", () => {
         <RecommendChip
           name="EVT1"
           label="PowerSim EVT1 등록"
-          tip="EVT1 ML2(26-09-29)까지 등록 필요 · 3일 지남"
+          tip="EVT1 ML2(26-09-29)까지 추가 필요 · 3일 지남"
           reasons={[{ kind: "ALARM_DUE", milestone: "ML2", daysLeft: -3, predecessors: [] }]}
           daysLeft={-3}
           to="/b"
@@ -72,6 +87,6 @@ describe("RecommendChip", () => {
     const due = screen.getByRole("link", { name: "PowerSim EVT1 등록" });
     expect(due).toHaveTextContent(/^!EVT1$/);
     expect(due).toHaveAttribute("data-due", "overdue");
-    expect(due).toHaveAttribute("title", "EVT1 ML2(26-09-29)까지 등록 필요 · 3일 지남");
+    expect(due).toHaveAttribute("title", "EVT1 ML2(26-09-29)까지 추가 필요 · 3일 지남");
   });
 });

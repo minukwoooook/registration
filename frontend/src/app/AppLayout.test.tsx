@@ -40,7 +40,7 @@ describe("AppLayout", () => {
     renderLayout();
     expect(await screen.findByText("김하늘")).toBeInTheDocument();
     expect(screen.getByText("SoC개발팀")).toBeInTheDocument();
-    expect(screen.getByText("등록 현황")).toBeInTheDocument();
+    expect(screen.getByText("Project System 현황")).toBeInTheDocument();
     expect(screen.getByText("시스템 현황")).toBeInTheDocument();
     expect(screen.getByText("Project 추가")).toBeInTheDocument();
     expect(screen.queryByText("ADMIN ▾")).not.toBeInTheDocument();

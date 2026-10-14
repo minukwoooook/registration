@@ -136,7 +136,8 @@ describe("HealthPage (S6 시스템 현황)", () => {
       within(legend)
         .getAllByRole("listitem")
         .map((li) => li.textContent),
-    ).toEqual(["오류", "경고", "입력 필요", "정상", "지원 종료", "비활성", "미등록"]);
+    ).toEqual(["오류", "경고", "입력 필요", "정상", "지원 종료", "비활성", "추가 전"]);
+    expect(within(legend).getByText("입력 필요").closest("li")).toHaveStyle({ color: "#a85524" });
     expect(
       screen.getByText(/칸 우선순위: 오류 > 경고 > 입력 필요 > 정상 > 지원 종료 > 비활성/),
     ).toBeInTheDocument();

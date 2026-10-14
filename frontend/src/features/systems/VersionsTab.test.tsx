@@ -138,7 +138,7 @@ describe("VersionsTab (S8 버전 · 일괄 적용)", () => {
     expect(within(b).getByText("a 누락 해소")).toBeInTheDocument();
     const c = screen.getByText("C칩/EVT0").closest("tr")!;
     expect(within(c).getByRole("checkbox")).not.toBeChecked();
-    expect(within(c).getByText("기본 제외 (완료)")).toBeInTheDocument();
+    expect(within(c).getByText("기본 제외 (지원 종료)")).toBeInTheDocument();
 
     expect(screen.getByTestId("kpi-selected")).toHaveTextContent("2");
     expect(screen.getByTestId("kpi-incomplete")).toHaveTextContent("1");

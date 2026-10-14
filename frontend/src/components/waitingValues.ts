@@ -1,7 +1,7 @@
 import type { FormSection, LinkIssue } from "../api/types";
 
 /** Per predecessor System: the required Link cells its Registration leaves without a value
- * (spec.md → 선행 배지의 "값 필요"). Unregistered predecessors already show 미등록. */
+ * (spec.md → 선행 배지의 "값 필요"). Unregistered predecessors already show 추가 전. */
 export function waitingValues(
   sections: FormSection[],
   issues: LinkIssue[],

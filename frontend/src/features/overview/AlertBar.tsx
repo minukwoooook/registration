@@ -25,8 +25,8 @@ const chip = (look: CSSProperties): CSSProperties => ({
 });
 const DUE = chip({
   background: "#fff",
-  border: `1px solid ${STATE.attention.fg}`,
-  color: STATE.attention.fg,
+  border: `1px solid ${STATE.need.fg}`,
+  color: STATE.need.fg,
   fontWeight: 600,
 });
 const OVERDUE = chip({
@@ -51,7 +51,7 @@ function text(a: OverviewAlert): string {
 }
 
 // The alert bar follows the team filter: "Project 알림" or "내 팀 Project 알림" (spec.md → 등록 현황
-// 페이지, canvas F1). 입력 필요 → S5, 곧 등록 필요 → S4 with the System and Revision picked.
+// 페이지, canvas F1). 입력 필요 → S5, 추가 필요 → S4 with the System and Revision picked.
 // One case never shows as both.
 export function AlertBar({ alerts, team }: { alerts: OverviewAlert[]; team: "mine" | "all" }) {
   const [all, setAll] = useState(false);
@@ -68,11 +68,11 @@ export function AlertBar({ alerts, team }: { alerts: OverviewAlert[]; team: "min
         <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
           <span
             style={pill({
-              border: `1px solid ${STATE.attention.fg}`,
-              color: STATE.attention.fg,
+              border: `1px solid ${STATE.need.fg}`,
+              color: STATE.need.fg,
             })}
           >
-            곧 등록 필요
+            추가 필요
           </span>
           <b style={{ fontSize: 13 }}>{count("DUE_SOON")}</b>
         </span>

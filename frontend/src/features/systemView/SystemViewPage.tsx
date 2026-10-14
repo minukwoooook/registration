@@ -489,7 +489,7 @@ export function SystemViewPage() {
   return (
     <Space orientation="vertical" size={12} style={{ width: "100%" }}>
       <div style={{ display: "flex", gap: 8, fontSize: 12 }}>
-        <Link to={overviewUrl()}>← 등록 현황</Link>
+        <Link to={overviewUrl()}>← Project System 현황</Link>
         <span style={{ color: C.muted }}>/ System 기준</span>
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>

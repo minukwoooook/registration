@@ -88,10 +88,10 @@ describe("HeatTable (S6 히트맵)", () => {
     expect(within(row).getByRole("link", { name: "A칩" })).toHaveAttribute("href", "/projects/10");
     expect(within(row).getByLabelText("DVFS: 오류")).toBeInTheDocument();
     expect(within(row).getByLabelText("JIRA: 정상")).toBeInTheDocument();
-    expect(within(row).getByLabelText("BusCfg: 미등록")).toBeInTheDocument();
+    expect(within(row).getByLabelText("BusCfg: 추가 전")).toBeInTheDocument();
     // the state is written in the cell, not shown by colour alone
     expect(within(row).getByLabelText("DVFS: 오류")).toHaveTextContent("오류");
-    expect(within(row).getByLabelText("BusCfg: 미등록")).toHaveTextContent("미등록");
+    expect(within(row).getByLabelText("BusCfg: 추가 전")).toHaveTextContent("추가 전");
   });
 
   it("writes 공통 in the P cells of a Project's later Revision rows", () => {

@@ -30,7 +30,7 @@ const FOOT: Record<HeatState, string> = {
 const TONE: Partial<Record<HeatState, string>> = {
   ERROR: "#b75b60",
   WARNING: "#b28a45",
-  INCOMPLETE: "#7382a1",
+  INCOMPLETE: "#a85524",
   OK: "#56836d",
 };
 
@@ -236,7 +236,7 @@ export function HealthPage() {
                 <span>{`Project ${projects}개 · System ${heat.columns.length}개`}</span>
                 <span>
                   Project 열 고정 · 보이는 Project 중 아무도 안 쓰는 System 열은 숨김 · PR 칸 =
-                  Revision 중 가장 나쁜 상태 · 정상에는 체크 쿼리 없는 지원 중 포함
+                  Revision 중 가장 나쁜 상태 · 정상에는 체크 쿼리 없는 입력 완료 포함
                 </span>
               </>
             }
@@ -269,7 +269,7 @@ function Legend() {
     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline" }}>
       <ul aria-label="범례" className="reg-legend">
         {STATES.map((s) => item(s, s, HEAT_LABEL[s]))}
-        {item("NONE", null, "미등록")}
+        {item("NONE", null, "추가 전")}
       </ul>
       <Typography.Text type="secondary" style={{ fontSize: 11, padding: "0 23px 17px" }}>
         칸 우선순위: 오류 &gt; 경고 &gt; 입력 필요 &gt; 정상 &gt; 지원 종료 &gt; 비활성
