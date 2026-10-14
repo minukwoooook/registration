@@ -1,4 +1,4 @@
-import { ReloadOutlined, SearchOutlined } from "@ant-design/icons";
+import { SearchOutlined } from "@ant-design/icons";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Input, Select, Spin, Typography } from "antd";
 import { useEffect, useRef } from "react";
@@ -118,18 +118,6 @@ export function OverviewPage() {
   const ptype = (code: string) =>
     lookups.data?.productTypes.find((p) => p.code === code)?.name ?? code;
 
-  // [초기화]: everything but the view back to its default.
-  const reset = () =>
-    update({
-      team: null,
-      status: null,
-      group: null,
-      system: null,
-      q: null,
-      sort: null,
-      order: null,
-    });
-
   const filters = (
     <>
       <Input
@@ -179,9 +167,6 @@ export function OverviewPage() {
           { value: "all", label: "상태 전체" },
         ]}
       />
-      <button type="button" className="reg-reset" onClick={reset}>
-        <ReloadOutlined /> 초기화
-      </button>
     </>
   );
 

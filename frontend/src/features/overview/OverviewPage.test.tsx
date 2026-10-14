@@ -193,15 +193,10 @@ describe("OverviewPage (S1 등록 현황)", () => {
     expect(screen.getByText("Project 1개")).toBeInTheDocument();
   });
 
-  it("[초기화] puts search, filters and sort back to their defaults", async () => {
-    const router = show(
-      "/overview?team=mine&status=all&group=Tools&system=4&q=%EC%B9%A9&sort=incomplete&order=desc",
-    );
+  it("has no [초기화] in the filter row (screens.md → S1)", async () => {
+    show();
     await screen.findByText("A칩");
-    await userEvent.click(screen.getByRole("button", { name: /초기화/ }));
-    await waitFor(() => expect(router.state.location.search).toBe(""));
-    await waitFor(() => expect(last().get("team")).toBe("all"));
-    expect(screen.getByLabelText("Project · 별칭 검색")).toHaveValue("");
+    expect(screen.queryByRole("button", { name: /초기화/ })).not.toBeInTheDocument();
   });
 
   it("opens the hub from a row and remembers the list address", async () => {

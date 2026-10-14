@@ -153,20 +153,10 @@ describe("HealthPage (S6 시스템 현황)", () => {
     await waitFor(() => expect(last().get("state")).toBe("ERROR"));
   });
 
-  it("[초기화] puts the filters back to their defaults but keeps the view", async () => {
-    const { router } = show(
-      "/health?view=revision&team=mine&status=all&state=ERROR&projectIds=10&systemIds=3&group=Power",
-    );
+  it("has no [초기화] in the filter row (screens.md → S6)", async () => {
+    show();
     await screen.findByLabelText("DVFS: 오류");
-    await userEvent.click(screen.getByRole("button", { name: /초기화/ }));
-    await waitFor(() => expect(router.state.location.search).toBe("?view=revision"));
-    await waitFor(() =>
-      expect(Object.fromEntries(last())).toEqual({
-        view: "revision",
-        team: "all",
-        status: "ongoing",
-      }),
-    );
+    expect(screen.queryByRole("button", { name: /초기화/ })).not.toBeInTheDocument();
   });
 
   it("filters by a state card and by the toggles, kept in the URL", async () => {

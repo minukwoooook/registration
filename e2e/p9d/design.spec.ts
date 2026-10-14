@@ -15,7 +15,7 @@ import {
 } from "../helpers/api";
 import { shell } from "../helpers/shell";
 
-// P9d 통합 테스트: S1 요약 패널 · 탭 · [초기화], S6 요약 칸 필터 · 상세 패널 · 범례.
+// P9d 통합 테스트: S1 요약 패널 · 탭, S6 요약 칸 필터 · 상세 패널 · 범례.
 
 const PM = { "X-User-Id": "pm01" };
 
@@ -63,7 +63,7 @@ async function projectWith(
   return { id, name: `${code} 칩` };
 }
 
-test("S1: the summary panel adds up the shown rows; tabs and [초기화] work", async ({
+test("S1: the summary panel adds up the shown rows; tabs work", async ({
   page,
   request,
 }) => {
@@ -88,8 +88,6 @@ test("S1: the summary panel adds up the shown rows; tabs and [초기화] work", 
   await expect(stats).toContainText(/^System\d+/);
 
   await app.getByRole("tab", { name: "Project 기준" }).click();
-  await app.getByRole("button", { name: /초기화/ }).click();
-  await expect(app.getByLabel("Project · 별칭 검색")).toHaveValue("");
   await expect(app.getByText(`${prefix}A 칩`, { exact: true })).toBeVisible();
 });
 

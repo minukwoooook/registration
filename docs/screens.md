@@ -65,7 +65,7 @@ flowchart LR
 - 제목 "Project System 현황", 설명(할 일 안내) "① Project에 쓸 System을 추가하고 → ② 각 System의 정보를 입력하세요. 입력 필요가 0이 되면 끝입니다.", 오른쪽 [+ Project](primary).
 - 요약 패널(한 패널 4칸, 누르지 않는다): 지금 표에 보이는 행으로 센다. Project 기준 보기는 `Project 수 · 입력 완료 · 입력 필요 · 추가 필요`, System 기준 보기는 첫 칸이 `System 수`다. 나머지 세 칸은 행 개수(`counts`)의 합이다.
 - 알림 배너: 팀 필터를 따른다(전체면 "Project 알림", 내 팀이면 "내 팀 Project 알림"). 입력 필요·추가 필요 건수와 알림 칩, [모두 보기]는 지금과 같다.
-- 데이터 패널: 밑줄 탭 [Project 기준 | System 기준]. 필터 행은 Project·별칭 검색, 팀(전체 팀(기본)/내 팀), System Group, System(Project 기준 보기만), 상태(진행 중(기본)/상태 전체), 오른쪽 [초기화](검색·필터·정렬을 기본값으로). 패널 아래쪽에 결과 수("Project N개" / "System N개").
+- 데이터 패널: 밑줄 탭 [Project 기준 | System 기준]. 필터 행은 Project·별칭 검색, 팀(전체 팀(기본)/내 팀), System Group, System(Project 기준 보기만), 상태(진행 중(기본)/상태 전체). [초기화]는 두지 않는다. 패널 아래쪽에 결과 수("Project N개" / "System N개").
 - 그룹 필터가 걸린 동안 탭 줄 오른쪽에 "<그룹> 그룹 System 기준"을 표시한다(Project 기준 보기의 개수가 그 그룹 System만 센 값이므로). 그룹을 바꿀 때 고른 System이 그 그룹에 없으면 System 필터를 해제한다.
 
 ### S3 Project 허브
@@ -111,7 +111,7 @@ flowchart LR
 - 제목 "시스템 현황", 설명 "Project별 System 상태를 비교하고, 확인이 필요한 항목을 빠르게 찾아보세요.", 오른쪽 [지금 체크](primary)와 그 아래 마지막 체크 시각("체크 MM-DD HH:MM · 매시간"), 진행 중이면 "체크 중 n/m".
 - 요약 패널(한 패널 6칸): 상태별 등록 건수 `오류 · 경고 · 입력 필요 · 정상 · 지원 종료 · 비활성`. 칸을 누르면 그 상태로 필터하고(선택된 칸은 옅은 파랑 배경), 다시 누르면 해제한다.
 - 오류·경고가 있으면 붉은 알림 배너 "오류 N건과 경고 M건이 있습니다."와 오른쪽 [오류 보기 →](오류가 없으면 [경고 보기 →]: 그 상태 필터).
-- 데이터 패널: 밑줄 탭 [Project 단위 | Revision 단위]. 필터 행은 Project, 팀(전체 팀(기본)/내 팀), 상태(진행 중(기본)/전체), System Group, System, 오른쪽 [초기화]. 그 아래 범례(7가지 상태와 칸 우선순위), 표, 하단 결과 수("Project N개 · System M개")와 안내 문구. System 필터의 선택지는 고른 그룹의 System으로 좁히고, 그룹을 바꿀 때 그룹 밖 System 선택은 해제한다. 그룹 필터가 걸리면 그 그룹 System 칸이 없는 행은 숨긴다.
+- 데이터 패널: 밑줄 탭 [Project 단위 | Revision 단위]. 필터 행은 Project, 팀(전체 팀(기본)/내 팀), 상태(진행 중(기본)/전체), System Group, System([초기화]는 두지 않는다). 그 아래 범례(7가지 상태와 칸 우선순위), 표, 하단 결과 수("Project N개 · System M개")와 안내 문구. System 필터의 선택지는 고른 그룹의 System으로 좁히고, 그룹을 바꿀 때 그룹 밖 System 선택은 해제한다. 그룹 필터가 걸리면 그 그룹 System 칸이 없는 행은 숨긴다.
 - 표: 행 Project(고정 열, Project 이름 · Product Type, Revision 단위면 Revision 태그), 2단 머리(위 "Project 공통 (P)" / "Revision별 (PR)" 묶음, 아래 System 이름과 Scope), 칸은 점과 상태명을 쓴 작은 버튼(최소 폭 65px). 넘치면 패널 안에서 가로 스크롤한다. Revision 단위에서 P System 칸은 Project의 첫 행에만 표시하고 나머지 행은 "공통"이라고 쓴다.
 - 칸을 누르면 오른쪽 상세 패널(폭 410px): System 이름, Project · Revision, Registration별 상태 · 마지막 체크 · [체크 이력] [입력 화면] [다시 체크].
 

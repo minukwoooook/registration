@@ -238,16 +238,6 @@ button.reg-stat[aria-pressed="true"] {
   max-width: 320px;
   min-width: 200px;
 }
-.reg-reset {
-  margin-left: auto;
-  border: 0;
-  background: transparent;
-  font: inherit;
-  font-size: 12px;
-  color: #8a93a3;
-  padding: 8px;
-  cursor: pointer;
-}
 .reg-panel-bottom {
   display: flex;
   justify-content: space-between;

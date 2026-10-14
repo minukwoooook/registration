@@ -1,4 +1,4 @@
-import { InfoCircleOutlined, ReloadOutlined } from "@ant-design/icons";
+import { InfoCircleOutlined } from "@ant-design/icons";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, Select, Spin, Typography } from "antd";
 import { useEffect, useState, type ReactNode } from "react";
@@ -71,17 +71,6 @@ export function HealthPage() {
       },
       { replace: true },
     );
-  // [초기화]: everything but the view back to its default.
-  const reset = () =>
-    update({
-      team: null,
-      status: null,
-      state: null,
-      projectIds: null,
-      systemIds: null,
-      group: null,
-    });
-
   const ptype = (code: string) =>
     lookups.data?.productTypes.find((p) => p.code === code)?.name ?? code;
   const allSystems = lookups.data?.systems ?? [];
@@ -162,9 +151,6 @@ export function HealthPage() {
           .filter((s) => inGroup(s.group, group))
           .map((s) => ({ value: s.systemId, label: s.name }))}
       />
-      <button type="button" className="reg-reset" onClick={reset}>
-        <ReloadOutlined /> 초기화
-      </button>
     </>
   );
 
