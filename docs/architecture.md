@@ -1,5 +1,17 @@
 # Architecture
 
+## 목차
+
+| 절 | 언제 읽는가 |
+|---|---|
+| [구성](#구성) | 전체 구성도 |
+| [Frontend](#frontend) | 앱 구조, 포털 iframe |
+| [Backend 모듈](#backend-모듈) | 모듈 책임, 새 모듈의 자리 |
+| [배치 작업 (Airflow → Backend)](#배치-작업-airflow--backend) | `/internal/jobs/*` 4종, 주기 |
+| [연동 가정](#연동-가정) | 외부 시스템에 대해 가정한 것 |
+| [개발·검증 환경](#개발검증-환경) | 로컬과 회사 환경의 차이, 이관 |
+
+
 ## 구성
 
 ```mermaid

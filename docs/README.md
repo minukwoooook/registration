@@ -1,17 +1,22 @@
 # 문서 색인
 
-| 문서 | 내용 |
-|---|---|
-| [../CONTEXT.md](../CONTEXT.md) | 도메인 용어집 |
-| [architecture.md](architecture.md) | 시스템 구성, Backend 모듈, 배치, 외부 연동 |
-| [spec.md](spec.md) | 기능 명세와 비즈니스 규칙 |
-| [erd.md](erd.md) | 테이블, 관계, System 담당자에게 제공하는 View |
-| [ui/screens.md](ui/screens.md) | 화면 목록, 라우트, 화면별 구성과 동작 |
-| [ui/style.md](ui/style.md) | 시각 규칙(글꼴, 크기, 상태 표시, 컴포넌트, 반응형). 색 값은 `frontend/src/app/theme.ts` |
-| [api.md](api.md) | API 규약, 엔드포인트, 주요 요청·응답 예시 |
-| [implementation-plan.md](implementation-plan.md) | 진행 방식, 단계 완료 기준, 테스트 전략, 남은 단계(P10~P11), 결정 D1~D10. 끝난 단계(P0~P9d)의 계획은 [plan/](plan/) |
-| [progress.md](progress.md) | 현황 표와 열린 항목. 단계별 기록은 [progress/](progress/) |
-| [adr/](adr/) | 되돌리기 어려운 설계 결정 기록 |
+작업에 맞는 문서만 연다. 큰 문서(spec, api, erd)는 상단 목차에서 절을 찾아 그 절만 읽는다. 영역별 규칙은 [../CLAUDE.md](../CLAUDE.md)와 각 디렉터리의 `CLAUDE.md`(`backend/`, `frontend/`, `db/`, `e2e/`, `docs/`)에 있다.
+
+| 문서 | 내용 | 언제 읽는가 |
+|---|---|---|
+| [../CONTEXT.md](../CONTEXT.md) | 도메인 용어집 | 용어·상태 이름이 헷갈릴 때, 새 문구를 쓰기 전 |
+| [progress.md](progress.md) | 현황 표와 열린 항목 | 작업을 시작할 때 (이것만) |
+| [implementation-plan.md](implementation-plan.md) | 진행 방식, 단계 완료 기준, 테스트 전략, 남은 단계 P10~P11, 결정 D1~D10 | 단계를 시작·마무리할 때, 테스트 방식을 정할 때 |
+| [spec.md](spec.md) | 기능 명세(페이지별)와 비즈니스 규칙 | 기능 동작·업무 규칙을 바꿀 때 (목차에서 절만) |
+| [erd.md](erd.md) | 테이블, 관계, 담당자 View | SQL, 마이그레이션, 테이블·컬럼을 건드릴 때 |
+| [api.md](api.md) | API 규약, 엔드포인트, 요청·응답 예시 | 엔드포인트나 응답 모양을 건드릴 때 |
+| [architecture.md](architecture.md) | 시스템 구성, Backend 모듈, 배치, 외부 연동, 개발·검증 환경 | 새 모듈·배치·연동을 만들 때, 환경 차이를 확인할 때 |
+| [ui/screens.md](ui/screens.md) | 라우트, 화면 간 이동, S1~S12 화면별 동작 | 화면을 만들거나 고칠 때 (해당 화면 절만) |
+| [ui/style.md](ui/style.md) | 시각 규칙(글꼴, 상태 표시, 컴포넌트, 반응형). 색 값은 `frontend/src/app/theme.ts` | 화면 모양을 만지거나 새 컴포넌트를 만들 때 |
+| [adr/README.md](adr/README.md) | 설계 결정 25개의 한 줄 요약과 태그 | 결정의 이유가 궁금할 때, 결정을 뒤집기 전 |
+| [progress/](progress/) | 단계별 진행 기록(`PN-*.md`)과 날짜별 메모(`notes.md`) | 그 단계의 일이 어떻게 달라졌는지 알아야 할 때만 |
+| [plan/](plan/) | 끝난 단계(P0~P9d)의 계획과 통합 테스트 시나리오 | 그 단계의 시나리오를 다시 돌리거나 고칠 때만 |
+| `db-guide.html` | 개발자용 DB 한눈에 보기 | **사람 전용. agent는 읽지 않는다**(`.claude/settings.json`에서 막음). 원본은 [erd.md](erd.md) |
 
 ## 미결 사항
 

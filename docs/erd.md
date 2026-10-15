@@ -5,6 +5,23 @@
 - 이 문서의 객체 이름은 논리 이름이다. DB의 물리 이름은 앞에 `R_`를 붙인다(테이블, View, 제약조건, 인덱스 모두. 예: `CODE` → `R_CODE`, `V_REG_VALUE` → `R_V_REG_VALUE`). 회사 기존 테이블(`PRODUCT_TYPE`, 메일 발송 테이블)과 로컬 전용 `DEV_*`는 붙이지 않는다. [ADR-0021](adr/0021-r-prefix-for-db-objects.md)
 - 코드 값은 CHECK 제약 대신 `CODE` 테이블로 관리한다. 구조화된 값은 JSON 대신 EAV 행으로 저장한다. [ADR-0006](adr/0006-eav-over-json.md)
 
+## 목차
+
+| 절 | 언제 읽는가 |
+|---|---|
+| [관계도 (핵심)](#관계도-핵심) | 테이블 사이의 큰 그림 |
+| [1. 공통 / 확장 기반](#1-공통--확장-기반) | `CODE`, 확장 속성 등 공통 테이블 |
+| [2. 외부 참조 (읽기 전용, 가정한 이름)](#2-외부-참조-읽기-전용-가정한-이름) | 전사 Project·인사·Milestone `V_` View |
+| [3. Project](#3-project) | Project, Revision, 팀 매핑 |
+| [4. System 정의 (버전 관리 대상이 아님)](#4-system-정의-버전-관리-대상이-아님) | System, Group, 선후행 |
+| [5. System 정의 (버전 관리 대상)](#5-system-정의-버전-관리-대상) | Section·Input 정의, 속성, 옵션, 버전 |
+| [6. Registration](#6-registration) | Registration, 값, 이력 |
+| [7. 운영](#7-운영) | 알람, Health Check, 작업 테이블 |
+| [8. System 담당자 제공 View](#8-system-담당자-제공-view) | `V_REG_SUMMARY`, `V_REG_VALUE` |
+
+DB 규칙(19c, 30자, `R_`)의 소유자는 [db/CLAUDE.md](../db/CLAUDE.md)다.
+
+
 ## 관계도 (핵심)
 
 ```mermaid

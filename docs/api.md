@@ -1,6 +1,15 @@
 # API
 
-기능 규칙은 [spec.md](spec.md), 화면은 [screens.md](screens.md)를 따른다.
+기능 규칙은 [spec.md](spec.md), 화면은 [ui/screens.md](ui/screens.md)를 따른다.
+
+## 목차
+
+| 절 | 언제 읽는가 |
+|---|---|
+| [규약](#규약) | 요청·응답 형식, 인증 헤더, 오류 응답과 코드, 페이징 |
+| [엔드포인트](#엔드포인트) | 경로 목록(공통, 화면 단위 조회, Project·Revision, Registration, 실행, 시스템 현황, ADMIN, 내부) |
+| [주요 요청 · 응답 예시](#주요-요청--응답-예시) | 특정 엔드포인트의 필드 모양(`GET /overview`, `/projects/{id}/hub`, `/registrations/{id}/form`, `PATCH …/values`, `/health/heatmap`, `/systems/{id}/compare`, `PUT /admin/systems/{id}/draft` 등). 헤딩의 엔드포인트 이름으로 찾는다 |
+
 
 ## 규약
 

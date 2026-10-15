@@ -1,0 +1,35 @@
+# ADR 색인
+
+되돌리기 어려운 설계 결정의 기록이다. 규칙 자체는 [spec.md](../spec.md)·[db/CLAUDE.md](../../db/CLAUDE.md)가 소유하고, ADR은 **왜 그렇게 정했는가**를 적는다. 관련 태그로 고르고, 필요한 ADR만 연다.
+
+태그: `db` · `api` · `backend` · `ui` · `batch` · `integration`(외부 연동) · `domain`(업무 규칙)
+
+| # | 결정 | 태그 |
+|---|---|---|
+| [0001](0001-python-oracledb-without-orm.md) | ORM 없이 python-oracledb로 직접 SQL 작성 | backend, db |
+| [0002](0002-iframe-and-separate-backend.md) | 포털 iframe 삽입 + 별도 FastAPI 서비스 + 인증 어댑터 (사용자 ID 전달 방식은 [0022](0022-portal-integration-contract.md)가 확정) | integration, backend |
+| [0003](0003-snapshot-erp-project.md) | 전사 Project는 스냅샷으로 복사하고, 차이를 표시해 재동기화 | db, integration |
+| [0004](0004-airflow-calls-backend.md) | 배치는 Airflow가 Backend 내부 API(`/internal/jobs/*`)를 호출 | batch, api |
+| [0005](0005-admin-query-execution-policy.md) | ADMIN Query는 서비스 계정으로 실행하되 단일 실행기에서 제한 | backend, db |
+| [0006](0006-eav-over-json.md) | 구조화된 값은 JSON이 아니라 EAV 행으로 저장 | db |
+| [0007](0007-system-level-scope-and-sections.md) | Scope는 System 단위로 고정, Sub Category는 Section 단위로 한 단계만 ([0020](0020-implicit-common-section-and-list-subcat.md)이 Section 구성을 보완) | domain, db |
+| [0008](0008-input-definition-versioning.md) | Input 정의 버전 관리: 논리 ID와 버전별 정의를 분리 | domain, db |
+| [0009](0009-stored-status-single-engine.md) | Registration Status는 저장하고, 판정은 Python 함수 한 곳에서 | domain, backend |
+| [0010](0010-materialize-link-values.md) | Link 값도 `REG_VALUE`에 실제 값으로 저장 | domain, db |
+| [0011](0011-predecessor-warn-and-sequential-flow.md) | 선행 System은 차단 대신 경고하고 순차 등록 흐름으로 안내 | domain, ui |
+| [0012](0012-default-value-counts-as-filled.md) | 기본값은 어떤 경로로 채워졌든 입력 완료로 인정 | domain |
+| [0013](0013-history-scope.md) | 이력은 Input 값 변경과 Registration 이벤트로 한정 | domain, db |
+| [0014](0014-checkbox-actions-sql-and-plugins.md) | Checkbox Action은 SQL Action과 코드 플러그인을 함께 지원 | backend, domain |
+| [0015](0015-long-format-owner-views.md) | System 담당자 View는 세로형, PIVOT SQL은 복사 기능으로 | db, integration |
+| [0016](0016-open-edit-with-history.md) | 수정 권한은 열어 두고 이력으로 추적 | domain |
+| [0017](0017-changed-fields-last-write-wins.md) | 값 저장은 변경된 칸만 보내고, 잠금 없이 마지막 저장이 이긴다 | api |
+| [0018](0018-screen-level-read-apis.md) | 조회 API는 화면 단위, 쓰기 API는 자원 단위 | api |
+| [0019](0019-local-container-env-21c-xe.md) | 로컬 검증은 21c XE 컨테이너, 19c 호환 규칙 준수 | db |
+| [0020](0020-implicit-common-section-and-list-subcat.md) | 공통 Section은 항상 1개, 목록형 Sub Category Section은 타입별 1개, User Defined만 목록 쿼리 없이 | domain, ui |
+| [0021](0021-r-prefix-for-db-objects.md) | 우리가 만드는 DB 객체 이름에는 모두 `R_` 접두어 | db |
+| [0022](0022-portal-integration-contract.md) | 포털 연동 계약: 경로 전달, 사용자 ID, 경로 알림 | integration, ui |
+| [0023](0023-python-310-runtime.md) | Backend는 Python 3.10에서 돌아가게 만든다 | backend |
+| [0024](0024-owner-knox-id-free-input.md) | System Owner는 Knox ID를 입력한 그대로 저장 | domain |
+| [0025](0025-erp-row-by-plm-code.md) | 우리 Project는 `PROJECT_CODE` 단위, 연결된 전사 행은 `PLM_CODE`로 찾는다 | db, integration |
+
+[0009](0009-stored-status-single-engine.md)는 "상태는 저장하지 않고 View로 계산"하던 초기 결정을 대체했다.
