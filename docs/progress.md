@@ -2,6 +2,7 @@
 
 [implementation-plan.md](implementation-plan.md)의 단계별 진행 상황이다. 계획은 그 문서에, **실제로 된 일**은 단계별 파일에 적는다. 작업 전에는 이 파일(현황 표와 열린 항목)만 읽고, 단계 기록은 필요할 때 연다.
 
+- 새 기능은 만들기 전에 단계로 등록한다. 계획 파일 [plan/](plan/)`PN-<이름>.md`를 쓰고, [implementation-plan.md](implementation-plan.md)에 올린 뒤, 아래 표에 상태 `진행 중`인 행을 추가하고 계획 파일을 링크한다. 진행 중에는 [progress/](progress/)`PN-*.md`에 한 일과 남은 일을 그때그때 적는다. 다른 세션은 `진행 중` 행에서 이어간다.
 - 단계를 마치면(완료 기준 통과 + 사용자 확인) 아래 표의 상태를 `완료`로 바꾸고, 완료 커밋에 `pN-done` 태그를 단다(로컬 태그, push 하지 않음).
 - 단계 기록은 [progress/](progress/)에 한 단계당 한 파일(`PN-<이름>.md`)로 둔다. 단계마다 **문서와 달라진 점**(문서는 이미 고쳤고 여기에는 요약만), **남은 일**(다음 단계로 넘긴 것), **다음 단계 전에 정할 것**을 남긴다.
 - 단계에 속하지 않는 날짜별 작업(R_ 접두어, 포털 연동 확정, DB snapshot, Python 3.10 전환 등)은 [progress/notes.md](progress/notes.md).
