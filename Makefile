@@ -24,7 +24,7 @@ db-snapshot:
 test: test-unit test-db test-frontend
 
 test-unit:
-	$(PYTEST) tests/unit ../db/tools/tests
+	$(PYTEST) tests/unit ../db/tools/tests ../scripts/tests
 
 # Needs the oracle service (make up); uses the REG_TEST schema (D9).
 test-db:
@@ -38,7 +38,8 @@ e2e:
 
 lint:
 	uv run --project backend python db/tools/check_rules.py db/migrations db/dev db/company
-	cd backend && uv run ruff check . ../db/tools
+	uv run --project backend python scripts/check_md_links.py
+	cd backend && uv run ruff check . ../db/tools ../scripts
 	cd frontend && npm run lint
 	$(MAKE) check-api
 
