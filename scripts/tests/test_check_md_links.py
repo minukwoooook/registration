@@ -55,3 +55,7 @@ def test_duplicate_headings_get_numbered_anchors(tmp_path):
 def test_slug_matches_github_style():
     assert slug("4-1. System 기준 화면") == "4-1-system-기준-화면"
     assert slug("`/admin/*` 규약 (v2)") == "admin-규약-v2"
+
+
+def test_slug_keeps_one_hyphen_per_space_like_github():
+    assert slug("선행 Input 연결 (Link / Prefill)") == "선행-input-연결-link--prefill"

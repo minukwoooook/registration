@@ -12,7 +12,7 @@ def slug(heading: str) -> str:
     """GitHub-style anchor: lowercase, drop punctuation, spaces to hyphens."""
     text = re.sub(r"[`*_~]", "", heading.strip().lower())
     text = re.sub(r"[^\w\s-]", "", text)
-    return re.sub(r"\s+", "-", text.strip())
+    return re.sub(r"\s", "-", text.strip())
 
 
 def body_lines(path: Path):

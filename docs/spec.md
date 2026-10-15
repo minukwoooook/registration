@@ -2,6 +2,35 @@
 
 용어는 [CONTEXT.md](../CONTEXT.md)를 따른다.
 
+## 목차
+
+이 문서는 크다. 전부 읽지 말고, 아래에서 일에 맞는 절을 찾아 그 절만 읽는다(절 이름으로 검색하면 된다). 다른 문서와 코드 주석은 "spec.md → 절 이름"으로 이 절들을 가리킨다.
+
+| 절 | 언제 읽는가 |
+|---|---|
+| [사용자와 권한](#사용자와-권한) | PM/ADMIN 구분, 접근 제한, 팀 필터를 건드릴 때 |
+| [1. 시스템 관리 (ADMIN) 페이지](#1-시스템-관리-admin-페이지) | System 정의·버전·입력 정의 편집, 기본 구성, 기준 정보(ADMIN 화면의 기능) |
+| [2. 등록 현황 페이지](#2-등록-현황-페이지) | S1 목록·요약·필터의 기능 |
+| [3. Project 허브 (Project와 Revision 추가)](#3-project-허브-project와-revision-추가) | Project·Revision 생성·편집·삭제, 전사 Project 동기화, 추천 System |
+| [4. System 추가·입력 페이지](#4-system-추가입력-페이지) | Registration 생성(선행 확인, 순차 등록), 입력 폼, 값 불러오기, 변경 이력 |
+| [4-1. System 기준 화면](#4-1-system-기준-화면) | 한 System의 등록 목록과 값 비교 |
+| [5. 시스템 현황 (Health Check) 페이지](#5-시스템-현황-health-check-페이지) | 상태 체크 실행·판정·히트맵 |
+| [6. Milestone 알람](#6-milestone-알람) | 알람 규칙, 발송, 중복 방지 |
+| [비즈니스 규칙](#비즈니스-규칙) | 아래 8개 절. 화면과 무관하게 적용되는 판정 규칙 |
+
+비즈니스 규칙 절:
+
+| 절 | 언제 읽는가 |
+|---|---|
+| [Registration Status](#registration-status) | 상태 판정, 입력 필요 개수, 상태 재계산 트리거 ([ADR-0009](adr/0009-stored-status-single-engine.md)) |
+| [선행 Input 연결 (Link / Prefill)](#선행-input-연결-link--prefill) | 선행 값 연결, 동기화, 막힌 Link ([ADR-0010](adr/0010-materialize-link-values.md)) |
+| [값의 출처와 기본값](#값의-출처와-기본값) | 기본값 채우기, 값 출처 배지 ([ADR-0012](adr/0012-default-value-counts-as-filled.md)) |
+| [Registration 생성 경로 (`ORIGIN`)](#registration-생성-경로-origin) | Registration이 만들어지는 경로와 ORIGIN 값 |
+| [추천 (Recommendation)](#추천-recommendation) | 기본 System·선행·알람 추천과 사유 문구 |
+| [ADMIN Query 바인드 변수](#admin-query-바인드-변수) | ADMIN이 쓰는 SQL의 바인드, 실행 제한 ([ADR-0005](adr/0005-admin-query-execution-policy.md)) |
+| [저장과 동시 편집](#저장과-동시-편집) | 값 저장 방식, 마지막 저장 우선 ([ADR-0017](adr/0017-changed-fields-last-write-wins.md)) |
+| [결과 규약](#결과-규약) | 쿼리 결과 컬럼 규약(옵션, 기본값, Action, Health Check) |
+
 ## 사용자와 권한
 
 - 사용자는 포털 SSO에서 전달받은 ID로 식별한다. 소속 팀(조직도 기준, 1인 1팀)은 인사 테이블에서 조회한다.
