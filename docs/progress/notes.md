@@ -1,0 +1,129 @@
+# 진행 기록: 날짜별 메모
+
+단계에 속하지 않는 날짜별 작업 기록이다(P9 이후 P10 전까지). 단계별 기록은 같은 폴더의 `PN-*.md`.
+
+## DB 객체 `R_` 접두어 (P10 전, 2026-10-06)
+
+회사 DB가 공유 스키마라서 우리가 만드는 테이블·View·제약조건·인덱스 이름을 모두 `R_`로 시작하게 바꿨다. [ADR-0021](../adr/0021-r-prefix-for-db-objects.md)
+
+**결과**: 빈 스키마에서 `make db-reset`(두 번), `make lint`, `make test`(Backend 단위 337 · DB 통합 418 · Frontend 347), `make e2e`(P0~P9 52)가 통과했다. 앱 스키마에서 접두어가 없는 객체는 로컬 전용 `DEV_*`와 외부 테이블 `PRODUCT_TYPE`뿐이다.
+
+**문서와 달라진 점**
+- 문서는 논리 이름을 그대로 쓰고, 물리 이름 규칙만 erd.md·architecture.md·CLAUDE.md에 적었다.
+- D3에 따라 V001~V011을 직접 고쳤다(추가 마이그레이션 없음).
+- `make lint`의 DB 규칙 검사가 `db/migrations`에서 접두어 없는 객체 이름(테이블, View, 인덱스, 이름 붙인 제약조건)을 막는다.
+
+**남은 일**
+- 회사 DB에서 `V_` View(`R_V_ERP_*`, `R_V_HR_USER`)를 실제 테이블 위에 다시 정의할 때 새 이름을 쓴다(P10 이관 문서).
+
+## 포털 연동 확정 (P10 전, 2026-10-06)
+
+포털 구조가 확인되어 미결 사항 중 사용자 ID 전달, iframe 높이와 주소 반영, 딥링크를 확정했다. [ADR-0022](../adr/0022-portal-integration-contract.md)
+
+**결과**: `make db-reset`(두 번), `make lint`, `make test`(Backend 단위 337 · DB 통합 418 · Frontend 349), `make e2e`(P0~P9 54)가 통과했다.
+
+**문서와 달라진 점** (사용자 결정, ADR-0002·README·architecture·api·implementation-plan·CLAUDE.md에 반영)
+- 포털 `/common/v3/reg/<앱 경로>?<쿼리>` → iframe `<앱 경로>?<쿼리>&userId=`. 포털이 접두 경로를 떼고, 받은 `userId`는 지우고 SSO 결과로 덮어쓴다. 앱은 접두 경로를 모른다(별도 호스트).
+- 앱은 라우트가 바뀔 때마다 `reg:route`를 `VITE_PORTAL_ORIGIN`(없으면 같은 origin)으로 보내고, 포털은 `replaceState`만 한다. 부모 → iframe 메시지는 없다.
+- 메일 딥링크는 `MAIL_LINK_BASE` + 앱 경로(인코딩 안 함). 로컬 `http://localhost:5173/dev-shell/reg`.
+- 쿼리 스트링·헤더 위조 위험은 지금은 받아들인다.
+
+**구현 메모**
+- `initUserIdFromUrl()`이 `userId`를 읽고 주소에서 지운다. 브라우저 라우터는 만들 때 주소를 읽으므로 `createRouter()`로 바꿔 그 뒤에 만든다.
+- dev-shell은 `/dev-shell/reg/<앱 경로>`를 받는다(Vite 미들웨어가 dev-shell 페이지를 돌려줌). 사용자는 `sessionStorage`, 처음 한 번은 `?devUser=`(양쪽 주소에서 지움). E2E는 `e2e/helpers/shell.ts`의 `shell(user, path)`를 쓴다.
+
+**남은 일**
+- 포털 팀에 ADR-0022의 "포털이 지킬 것"을 전달한다(특히 `userId` 덮어쓰기).
+- 이관 문서에 `VITE_PORTAL_ORIGIN`, `MAIL_LINK_BASE` 값을 넣는다(P10).
+
+## 화면 확인 피드백 (P10 전, 2026-10-06)
+
+사용자가 화면을 직접 써 보며 준 피드백 다섯 건을 반영했다.
+
+**결과**: `make db-reset`(두 번), `make lint`, `make test`(Backend 단위 337 · DB 통합 421 · Frontend 355), `make e2e`(P0~P9 54)가 통과했다.
+
+**구현 메모**
+- P7 E2E "a default added later…"가 전체 실행에서만 실패했다. 기본 구성 탭의 체크박스는 저장 응답 뒤에 체크되는데 Playwright `check()`는 클릭 직후 상태를 본다. `click()` 뒤 `toBeChecked()`로 기다리게 고쳤다.
+
+**문서와 달라진 점** (spec.md·api.md·screens.md·ADR-0020)
+- S8 속성 패널: Dropdown·Button의 정적 옵션 목록은 옵션 쿼리와 같은 자리("옵션 출처" 바로 아래, 기본값 속성 앞)에 둔다.
+- `default_source`의 이름을 "기본값 방식" → "기본값 출처"로 바꾸고(V012), 무엇을 넣는지 안내를 붙였다.
+- Input이 하나도 없는 System도 발행할 수 있다(`EMPTY_DEFINITION` 삭제). 등록 자체가 의미인 System으로, 생성하면 바로 IN_PROGRESS이고 담당자는 `V_REG_SUMMARY`로 등록 여부를 본다. DB 구조 변경은 없다. PM 화면과 S8 미리보기는 "입력 항목이 없는 System입니다. 등록만으로 완료됩니다."를 보여준다.
+- System Code: 영문 대문자로 시작하는 대문자·숫자·`_` 30자 이내로 정했다(서버 400 검사). S7 새 System 대화상자는 이름 → Code → Scope 순서이고, 이름에서 Code를 자동으로 만든다(`BUS_CONFIG`, 겹치면 `_2`). 사용자가 Code를 고치면 더 따라가지 않는다. Code 칸에는 담당자 View에서 쓰는 용도를 안내한다.
+- S3 허브: [+ Revision 추가]를 표 머리 마지막 열에서 두 카드 위로 옮겨 [+ System 추가] 왼쪽에 둔다(둘 다 primary, 등록 순서대로). 표의 빈 마지막 열은 없앴다. 표가 비었을 때 Revision이 없으면 Revision 추가를 먼저 안내한다.
+- `InputsTab.test.tsx`의 "warns before removing an Input a successor links to"가 전체 실행 부하에서 가끔 실패했다(새 확인 대화상자가 나타나기 전 `ant-zoom-appear-prepare` 단계에서는 `pointer-events: none`이고, 부하가 크면 이 단계가 1초를 넘는다). 클릭을 `waitFor`(최대 5초)로 다시 시도하게 고쳤다.
+
+## 로컬 DB snapshot (2026-10-07)
+
+화면에서 직접 입력한 데이터를 `make db-reset` 뒤에도 되살릴 수 있게, 현재 로컬 DB를 파일로 저장·복원하는 명령을 추가했다.
+
+| 명령 | 하는 일 |
+|---|---|
+| `make db-reset` | 기존과 같다. 스키마를 비우고 마이그레이션, `db/dev` stub, 기본 seed만 적용한다. snapshot은 적용하지 않는다. |
+| `make db-snapshot` | 현재 로컬 DB(`REG`)의 데이터를 읽기만 해서 `db/dev/snapshot/snapshot.sql`로 저장한다(호스트 `uv`로 실행). |
+| `make db-load-snapshot` | `db-reset`과 같은 초기화 뒤 snapshot을 적용한다. **앱 스키마를 비우므로 그 뒤에 입력한 데이터는 사라진다.** |
+
+**구현 메모**
+- snapshot은 `db/dev/seed/`가 아닌 `db/dev/snapshot/`에 둔다. 적용기가 자동으로 읽는 경로(`stub/`, `seed/`)가 아니라서 `db-init`·`db-reset`에는 영향이 없다.
+- `snapshot.sql`은 `SCHEMA_VERSION`·`DEV_SCRIPT_LOG`를 뺀 모든 테이블(`DEV_*`, `PRODUCT_TYPE` 포함)을 자식부터 `DELETE`한 뒤 부모부터 `INSERT`한다. 앞선 seed의 행은 snapshot이 대체한다. identity 컬럼은 `START WITH LIMIT VALUE`로 맞춰 새 행이 기존 ID와 겹치지 않는다.
+- `migrate.py reset --dev --snapshot`(`migrate.reset(..., snapshot=True)`)와 `db/tools/export_snapshot.py`로 구현했다.
+- DB 테스트(`REG_TEST`)는 snapshot을 쓰지 않는다. 테스트는 기존처럼 `reset(dev=True)`만 한다.
+- 테스트: `backend/tests/db/test_export_snapshot_db.py`(export → 재로드 시 행 수·특수 문자·CLOB·identity 복원), `test_migrate_db.py`(reset은 snapshot을 안 읽고, `snapshot=True`는 읽는다).
+
+**남은 일**
+- E2E는 `db-reset` 기준이다. snapshot을 깐 상태에서는 E2E를 돌려 보지 않았다.
+
+## 팀 필터 · 팀 매핑 · 막힌 Link 안내 · 돌아가기 링크 (2026-10-08 ~ 10-12)
+
+문서 변경(`50f28a8`)의 다섯 항목을 구현했다. 항목마다 커밋했다.
+
+**결과**: `make lint`, Backend 단위 339 · DB 통합 428(아래 남은 일의 1건 실패, 1건 제외) · Frontend 375, `make e2e`(55)가 통과했다.
+
+**문서와 달라진 점** (사용자 결정, api.md에 반영)
+- 막힌 Link 바로 가기의 S4 링크에 선행 System ID가 필요한데, 폼 응답에서 알 방법이 없었다(System 이름은 유일하지 않음). `linkIssues` 항목에 `predecessorSystemId`를 `predecessorRegistrationId` 옆에 더했다.
+
+**구현 메모**
+- 팀 필터: `/overview`, `/health/heatmap`, `/systems/{id}/registrations`의 `team` 기본값이 `all`이다. 화면은 `team=mine`일 때만 URL에 넣는다. S1 알림 줄은 목록과 같은 팀 필터를 따르고(상태 필터·검색은 적용 안 함), 이름이 "Project 알림"/"내 팀 Project 알림"으로 바뀐다.
+- 팀 매핑: `POST /projects`는 관련 팀을 넣지 않는다. `PUT /projects/{id}/teams`·`/aliases`는 `require_admin`(403). 허브의 [관리]는 ADMIN에게만 보인다(`ProjectInfoCard`의 `canManageTeams`). 이미 있는 Project의 관련 팀(예전에 자동으로 들어간 생성자 팀)은 데이터 마이그레이션 없이 그대로 두고 ADMIN이 S11에서 정리한다. DB 테스트는 `helpers.set_teams`(ADMIN)로 팀을 명시한다.
+- 막힌 Link: `InputForm`의 `linkExits`(S5만, S4 입력 단계에는 없음)와 `focus`. S5 `?focus=&item=`는 그 Item 카드를 펼치고 스크롤해 2초간 강조하며, 첫 저장 뒤에는 쓰지 않는다. 공통 Section Input의 `item`은 무시한다. S5에서 다른 S5로 가므로 `RegistrationPage`는 `regId`마다 새로 마운트한다. "값 필요 N"은 `components/waitingValues.ts`(필수 Link Input 중 선행 Registration이 있는 칸만 센다).
+- Draft 경고: `draft_validator.draft_warnings`(순수 함수, `SourceInput.required` 추가). Draft 조회·저장과 발행 응답의 `warnings`. 지금 S8은 발행 전 확인 단계가 없어 발행 결과 대화상자에 경고를 보여준다. 속성 패널 경고는 저장 전 편집 상태로 바로 계산한다.
+- 돌아가기 링크: S5에 [← <Project 이름>](허브)을 더했다. 나머지 화면은 이미 정해진 부모로 가고 있었다.
+
+**남은 일**
+- E2E의 global setup은 로컬 `REG` 스키마를 초기화한다. 손으로 넣은 데이터가 있으면 `make db-snapshot` 뒤에 돌리고 `make db-load-snapshot`으로 되살린다.
+
+## DB 테스트 두 건 · 타임아웃으로 끊긴 연결 (2026-10-12)
+
+앞 절의 남은 일 중 DB 테스트 두 건을 원인대로 고쳤다.
+
+**결과**: `make lint`, Backend 단위 339, DB 통합 433(전체 실행 2회 연속 통과).
+
+**원인**
+- snapshot 테스트: `app.db`가 import될 때 `oracledb.defaults.fetch_lobs = False`를 프로세스 전체에 건다. 테스트는 드라이버 기본값(LOB 객체)을 가정하고 `.read()`를 불렀다. 그 조회에 `fetch_lobs=False`를 명시했다.
+- 타임아웃 segfault: 쿼리가 `call_timeout`을 넘기면 thin 드라이버는 서버에 break를 보내고 응답을 **같은 시간만큼** 기다린다. DB가 바빠 그 안에 응답이 없으면 드라이버가 연결을 끊는다(`DPY-4011`, "socket timed out while recovering from previous socket timeout"). 그 뒤 실행기가 `finally`에서 `call_timeout`을 되돌리면, oracledb 26.0.1(현재 최신)의 `set_call_timeout`이 `None`이 된 transport를 None 검사 없이 써서 프로세스가 죽는다. 운영에서도 바쁠 때 5초를 넘긴 ADMIN Query 하나가 uvicorn worker를 죽일 수 있었다. `timeout_ms=1`이면 매번 재현된다.
+
+**문서와 달라진 점** (사용자 결정, api.md·spec.md)
+- 타임아웃으로 연결이 끊기면 Action `ERROR`·Health Check FAIL·빈 기본값으로 바꾸지 않고 요청 전체를 422 `QUERY_REJECTED`(`TIMEOUT`)로 끝낸다. 전체 Health Check 작업은 FAILED로 끝나고 남은 대상은 확인하지 않는다.
+
+**구현 메모**
+- 실행기는 오류 뒤 연결이 끊겼으면(`is_healthy()`가 거짓) `QueryConnectionLost`를 낸다. 응답은 `QueryRejected`와 같은 422지만 하위 클래스가 아니라서 `except QueryRejected`로 이어 가는 호출자가 잡지 않는다. `call_timeout`은 살아 있는 연결에서만 되돌린다.
+- 오류 뒤 연결이 끊겼으면 원인을 가리지 않고 타임아웃으로 본다. 쿼리 도중 네트워크가 끊긴 경우도 같은 응답이 된다(테스트로 재현하기 어려워 구분하지 않았다).
+- `get_conn`과 job runner는 끊긴 연결에서 rollback하지 않는다(서버가 이미 롤백했고, 하면 `DPY-1001`이 원래 오류를 덮는다). job runner는 새 연결을 받아 FAILED를 기록한다.
+- "연결이 살아남는" 테스트는 `admin_conn` 대신 자기 연결을 쓰고 타임아웃을 2초로 늘렸다. 한가한 DB는 break에 수 ms 안에 응답한다. 끊기는 경우는 `timeout_ms=1`로 테스트한다(50/50 재현).
+
+## Python 3.10 전환 · API 타입 검사 (2026-10-13)
+
+회사 Backend 런타임이 Python 3.10이고 패키지를 pip로 설치해서, Backend를 3.10에 맞췄다. [ADR-0023](../adr/0023-python-310-runtime.md)
+
+**결과**: `make lint`, Backend 단위 358 · DB 통합 454 · Frontend 397(모두 3.10 venv·컨테이너)이 통과했다. 깨끗한 3.10 venv에 `pip install -r backend/requirements.txt`로 설치해 앱 import를 확인했다. `make db-reset`과 `make e2e`는 돌리지 않았다(사용자 판단, 로컬 데이터는 `make db-snapshot`으로 저장).
+
+**문서와 달라진 점** (architecture.md, ADR-0023, implementation-plan.md D5, CLAUDE.md)
+- Python 3.10 호환 규칙: 3.11 이후 기능을 쓰지 않는다. ruff `target-version = "py310"`, `requires-python >=3.10`, `backend/.python-version`, `python:3.10-slim`.
+- 회사 설치용 `backend/requirements.txt`를 `make requirements`로 `uv.lock`에서 만든다(런타임 의존성만, 해시 없음). 의존성을 바꾸면 다시 만든다.
+- `make lint`가 `make check-api`를 돌린다. 다시 생성한 타입이 커밋된 `frontend/src/api/schema.d.ts`와 다르면 실패한다.
+
+**구현 메모**
+- 3.11 이후 기능은 `enum.StrEnum`(4개 파일)과 `datetime.UTC`(`app/clock.py`)뿐이었다. 3.10으로 compile하면 문법 오류는 없었다.
+- `app.compat.StrEnum`은 `str, Enum`에 `__str__`이 값을 돌려주게 한 것이다. 그냥 `(str, Enum)`이면 3.10에서 `str(X.A)`가 `'X.A'`가 된다. `make gen-api` 결과가 그대로라서 API 명세의 enum 값도 같다.
+- `uv.lock`을 3.10으로 다시 풀면서 `websockets`가 3.10에서는 16.1.1이 된다(17.x는 3.11 이상).
+- 기존 코드 중 `ruff format --check`에서 걸리는 파일 5개(`tests/db/test_heatmap_api.py` 등)는 3.12 기준에서도 같았고 손대지 않았다. `make lint`에는 format 검사가 없다.

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Progress
 
-Implementation follows `docs/implementation-plan.md` stage by stage (P0 environment, then P1–P10, and P11 Airflow integration in the company environment). Which stages are done, what changed from the docs, and what is left are recorded in `docs/progress.md`; read it before starting work. When a stage is finished and the user confirms it, update that file and tag the commit `pN-done`.
+Implementation follows `docs/implementation-plan.md` stage by stage (P0 environment, then P1–P10, and P11 Airflow integration in the company environment). `docs/progress.md` holds the status table and the open items; read only that before starting work. Per-stage history is in `docs/progress/PN-*.md` and finished stage plans are in `docs/plan/PN-*.md`; open one only when you need it. When a stage is finished and the user confirms it, update the status table, add the stage file, and tag the commit `pN-done`.
 
 The docs are written in Korean. Domain terms stay in English (Project, Revision, System, Registration, Input, Item, …). Use the exact terms defined in `CONTEXT.md`, and avoid the words it lists under `_Avoid_` (e.g. never call a System Version a "Revision", and never say "Submit" or "Active" for a Registration Status).
 
