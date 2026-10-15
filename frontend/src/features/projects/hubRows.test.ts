@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Hub } from "../../api/types";
 import { CARD } from "../../test/projectFixtures";
-import { groupSpans, recommendRows, sortByGroup } from "./hubRows";
+import { groupSpans, remainingWork, sortByGroup } from "./hubRows";
 
 const row = (name: string, group: string | null) => ({ systemId: 0, name, group });
 
@@ -27,53 +27,81 @@ describe("groupSpans", () => {
 
 const NO_LINKS = { predecessors: [], defaultSystem: false };
 
-const HUB: Hub = {
+const ALARM = (daysLeft: number, milestone = "ML2") => ({
+  kind: "ALARM_DUE" as const,
+  milestone,
+  milestoneDate: "2026-09-29",
+  daysLeft,
+  predecessors: [],
+});
+
+// Needs input: Jira (P), Zed + Alpha (Group 없음) in EVT1, Perf in EVT0. Needs adding: alarms only.
+const WORK: Hub = {
   project: CARD,
   revisions: [
     { id: 11, name: "EVT0", mto: null, milestones: [] },
     { id: 12, name: "EVT1", mto: null, milestones: [] },
   ],
   commonSystems: [
-    { systemId: 4, name: "Jira", group: "Infra", registrationId: 20, status: "IN_PROGRESS" },
+    {
+      systemId: 4,
+      name: "Jira",
+      group: "Infra",
+      registrationId: 20,
+      status: "INCOMPLETE",
+      missingCount: 2,
+    },
+    { systemId: 5, name: "Done", group: "Infra", registrationId: 21, status: "IN_PROGRESS" },
     {
       systemId: 9,
       name: "LibMgr",
       group: null,
-      description: "라이브러리",
       registrationId: null,
       recommend: [{ kind: "DEFAULT_SYSTEM", predecessors: [] }],
+    },
+    {
+      systemId: 8,
+      name: "Wiki",
+      group: "Infra",
+      registrationId: null,
+      daysLeft: 5,
+      recommend: [ALARM(5, "ML1"), ALARM(20, "ML3")],
     },
   ],
   revisionMatrix: [
     {
       systemId: 7,
-      name: "Perf",
-      group: "Power",
+      name: "Zed",
+      group: null,
       ...NO_LINKS,
       cells: {
-        "11": { registrationId: 33, status: "IN_PROGRESS" },
-        "12": {
+        "11": { registrationId: 40, status: "IN_PROGRESS" },
+        "12": { registrationId: 41, status: "INCOMPLETE", missingCount: 1 },
+      },
+    },
+    {
+      systemId: 6,
+      name: "Alpha",
+      group: null,
+      ...NO_LINKS,
+      cells: {
+        "12": { registrationId: 42, status: "INCOMPLETE", missingCount: 3 },
+        "11": {
           registrationId: null,
           daysLeft: -3,
-          recommend: [
-            {
-              kind: "ALARM_DUE",
-              milestone: "ML2",
-              milestoneDate: "2026-09-29",
-              daysLeft: -3,
-              predecessors: [],
-            },
-            { kind: "SUCCESSOR_OF_REGISTERED", predecessors: ["DVFS"] },
-          ],
+          recommend: [ALARM(-3), { kind: "SUCCESSOR_OF_REGISTERED", predecessors: ["DVFS"] }],
         },
       },
     },
     {
       systemId: 3,
-      name: "DVFS",
+      name: "Perf",
       group: "Power",
       ...NO_LINKS,
-      cells: { "11": { registrationId: 30, status: "IN_PROGRESS" } },
+      cells: {
+        "11": { registrationId: 43, status: "INCOMPLETE", missingCount: 4 },
+        "12": { registrationId: 44, status: "DEACTIVATED" },
+      },
     },
   ],
   recommendedOnly: [
@@ -83,10 +111,7 @@ const HUB: Hub = {
       group: "Power",
       ...NO_LINKS,
       cells: {
-        "12": {
-          registrationId: null,
-          recommend: [{ kind: "SUCCESSOR_OF_REGISTERED", predecessors: ["DVFS"] }],
-        },
+        "12": { registrationId: null, daysLeft: 0, recommend: [ALARM(0, "ML4")] },
         "11": {
           registrationId: null,
           recommend: [{ kind: "SUCCESSOR_OF_REGISTERED", predecessors: ["DVFS"] }],
@@ -96,38 +121,41 @@ const HUB: Hub = {
   ],
 };
 
-describe("recommendRows", () => {
-  it("gathers unregistered recommendations, one row per System", () => {
-    const rows = recommendRows(HUB);
-    expect(rows.map((r) => r.name)).toEqual(["LibMgr", "Perf", "PowerSim"]);
-    const [lib, perf, sim] = rows;
-    expect(lib).toMatchObject({ group: null, description: "라이브러리" });
-    expect(lib.targets).toEqual([
-      {
-        label: "Project 공통",
-        revisionId: null,
-        daysLeft: undefined,
-        recommend: HUB.commonSystems[1].recommend,
-        reasons: ["기본 System"],
-      },
+describe("remainingWork", () => {
+  it("lists every 입력 필요 Registration: Project 공통, then by Revision, then Group and name", () => {
+    const { needInput } = remainingWork(WORK);
+    expect(
+      needInput.map((i) => [i.name, i.revisionName, i.missingCount, i.registrationId]),
+    ).toEqual([
+      ["Jira", null, 2, 20],
+      ["Perf", "EVT0", 4, 43],
+      ["Alpha", "EVT1", 3, 42],
+      ["Zed", "EVT1", 1, 41],
     ]);
-    expect(lib.reasons).toEqual(["기본 System"]);
-    // only the unregistered EVT1 cell, with its due alarm
-    expect(perf.targets.map((t) => [t.label, t.revisionId, t.daysLeft])).toEqual([
-      ["EVT1", 12, -3],
-    ]);
-    // one line each; an alarm as a dated sentence naming its Revision, also on the target
-    const lines = ["EVT1 ML2(26-09-29)까지 추가 필요 · 3일 지남", "DVFS(선행시스템) 등록됨"];
-    expect(perf.reasons).toEqual(lines);
-    expect(perf.targets[0].reasons).toEqual(lines);
-    // targets in Revision order; the same reason once
-    expect(sim.targets.map((t) => t.label)).toEqual(["EVT0", "EVT1"]);
-    expect(sim.reasons).toEqual(["DVFS(선행시스템) 등록됨"]);
   });
 
-  it("is empty when nothing is recommended", () => {
+  it("lists the due alarms of unregistered cells only, naming the target, most urgent reason first", () => {
+    const { needAdd } = remainingWork(WORK);
     expect(
-      recommendRows({ ...HUB, commonSystems: [], revisionMatrix: [], recommendedOnly: [] }),
-    ).toEqual([]);
+      needAdd.map((a) => [a.name, a.target, a.revisionId, a.reason, a.daysLeft, a.systemId]),
+    ).toEqual([
+      ["Wiki", "Project 공통", null, "ML1(26-09-29)까지 추가 필요 · 5일 남음", 5, 8],
+      ["Alpha", "EVT0", 11, "ML2(26-09-29)까지 추가 필요 · 3일 지남", -3, 6],
+      ["PowerSim", "EVT1", 12, "ML4(26-09-29)까지 추가 필요 · 오늘", 0, 11],
+    ]);
+  });
+
+  it("leaves out recommendations without an alarm, registered cells and a Registration in both lists", () => {
+    const { needInput, needAdd } = remainingWork(WORK);
+    expect(needAdd.map((a) => a.name)).not.toContain("LibMgr");
+    expect(needInput.map((i) => i.name)).not.toContain("Done");
+    expect(needInput.map((i) => i.name)).not.toContain("PowerSim");
+    expect(needAdd.map((a) => a.name)).not.toContain("Jira");
+  });
+
+  it("is empty when nothing is left", () => {
+    expect(
+      remainingWork({ ...WORK, commonSystems: [], revisionMatrix: [], recommendedOnly: [] }),
+    ).toEqual({ needInput: [], needAdd: [] });
   });
 });

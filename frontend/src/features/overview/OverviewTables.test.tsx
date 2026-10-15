@@ -40,7 +40,8 @@ describe("ProjectTable", () => {
     );
     expect(screen.getByRole("columnheader", { name: "추가한 System" })).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "추가 필요" })).toBeInTheDocument();
-    expect(screen.getByRole("columnheader", { name: "추가 추천" })).toBeInTheDocument();
+    // 알람 없는 추천은 이 화면에서 세지 않는다 (spec.md → 등록 현황)
+    expect(screen.queryByRole("columnheader", { name: "추가 추천" })).not.toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "입력 완료" })).toBeInTheDocument();
     const row = screen.getByText("A칩").closest("tr")!;
     expect(within(row).getByText("PRJ1")).toBeInTheDocument();
@@ -54,7 +55,7 @@ describe("ProjectTable", () => {
     expect(within(row).getByLabelText("추가 필요 1")).toHaveStyle({
       border: "1px solid #a85524",
     });
-    expect(within(row).getByLabelText("추가 추천 2")).toBeInTheDocument();
+    expect(within(row).queryByLabelText("추가 추천 2")).not.toBeInTheDocument();
     const bar = within(row).getByRole("img", {
       name: "진행: 입력 완료 6, 입력 필요 2, 추가 필요 1",
     });
@@ -173,9 +174,7 @@ describe("SystemTable", () => {
     );
     expect(within(row).getByText("Revision별")).toBeInTheDocument();
     expect(within(row).getByText("이준서")).toBeInTheDocument();
-    expect(
-      within(row).getByText("입력 완료 1 · 입력 필요 1 · 추가 필요 1 · 추가 추천 1"),
-    ).toBeInTheDocument();
+    expect(within(row).getByText("입력 완료 1 · 입력 필요 1 · 추가 필요 1")).toBeInTheDocument();
     expect(within(row).getByRole("link", { name: /A칩\/EVT0/ })).toHaveAttribute(
       "href",
       "/registrations/33",

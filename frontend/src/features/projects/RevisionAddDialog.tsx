@@ -4,7 +4,7 @@ import { useState } from "react";
 import { apiFetch } from "../../api/client";
 import type { Revision, RevisionCandidate } from "../../api/types";
 
-// [+ Revision 추가] (S3 hub, and the S4 등록 계획 panel): an ERP Revision not added yet, or a
+// [+ Revision 추가] (S3 hub, and the S4 선택한 System panel): an ERP Revision not added yet, or a
 // name typed by hand (stored upper case, without spaces), and an optional MTO.
 export function RevisionAddDialog({
   projectId,

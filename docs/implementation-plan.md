@@ -30,7 +30,8 @@ flowchart LR
     P9a --> P9b[P9b 허브 화면 정리]
     P9b --> P9c[P9c System 편집 정리]
     P9c --> P9d[P9d 디자인 적용]
-    P9d --> P10
+    P9d --> P9e[P9e UX 직관성 개선]
+    P9e --> P10
     P10 --> P11[P11 배치 연동 · Airflow]
 ```
 
@@ -77,7 +78,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 
 ---
 
-## 완료된 단계 (P0~P9d)
+## 완료된 단계 (P0~P9e)
 
 단계별 계획·통합 테스트 시나리오는 한 단계당 한 파일이다. 필요한 단계만 연다.
 
@@ -99,6 +100,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 | P9b. 허브 화면 정리 | [plan/P9b-hub-cleanup.md](plan/P9b-hub-cleanup.md) |
 | P9c. System 편집 정리 | [plan/P9c-system-edit.md](plan/P9c-system-edit.md) |
 | P9d. 디자인 적용 | [plan/P9d-design.md](plan/P9d-design.md) |
+| P9e. UX 직관성 개선 | [plan/P9e-ux-clarity.md](plan/P9e-ux-clarity.md) |
 
 ## P10. 이관 준비 · 전체 회귀
 

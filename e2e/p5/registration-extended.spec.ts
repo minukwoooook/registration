@@ -379,7 +379,7 @@ test("a Revision별 System on a Project without Revisions: add the Revision from
     app.getByRole("row").filter({ hasText: sys.name }).getByText("Revision별"),
   ).toBeVisible();
   await app.getByRole("radio", { name: `${sys.name} 선택` }).check();
-  const plan = app.getByRole("region", { name: "등록 계획" });
+  const plan = app.getByRole("region", { name: "선택한 System" });
   await expect(plan.getByText("Revision마다 따로 등록합니다")).toBeVisible();
   await expect(
     plan.getByText("이 Project에는 아직 Revision이 없습니다"),
@@ -387,7 +387,7 @@ test("a Revision별 System on a Project without Revisions: add the Revision from
   await plan.getByRole("button", { name: "+ 새 Revision 추가" }).click();
   await app.getByLabel("Revision 이름").fill("evt 0");
   await app.getByRole("button", { name: "추가", exact: true }).click();
-  await plan.getByRole("button", { name: "다음" }).click();
+  await plan.getByRole("button", { name: "정보 입력으로 →" }).click();
   await expect(app.getByText(/\/ EVT0$/)).toBeVisible();
   await app.getByRole("button", { name: "저장하고 등록" }).click();
   await expect(page.getByTestId("route")).toHaveText(/^\/registrations\/\d+/);

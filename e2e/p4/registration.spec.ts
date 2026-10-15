@@ -168,8 +168,8 @@ test("a System whose required fields all have defaults is 입력 완료 as soon 
   await app.getByLabel("System 이름 검색").fill(sys.name);
   await app.getByRole("radio", { name: `${sys.name} 선택` }).check();
   await app
-    .getByRole("region", { name: "등록 계획" })
-    .getByRole("button", { name: "다음" })
+    .getByRole("region", { name: "선택한 System" })
+    .getByRole("button", { name: "정보 입력으로 →" })
     .click();
   await expect(app.getByText("기본값")).toBeVisible();
   await app.getByRole("button", { name: "저장하고 등록" }).click();
@@ -248,7 +248,10 @@ test("past the MTO the default end has passed (지원 종료 · 미완료 종료
   await dialog.getByRole("button", { name: "저장" }).click();
   await expect(dialog).toBeHidden();
   await expect(app.getByText("미완료 종료")).toHaveCount(0);
-  await expect(app.locator('[data-status="INCOMPLETE"]')).toHaveCount(2); // PR cell and P chip
+  // 입력 필요 is a 입력하기 button in the tables since P9e (the panel's links are named per System)
+  await expect(
+    app.getByRole("link", { name: "입력하기 · 필수 1 ›" }),
+  ).toHaveCount(2); // PR cell and P row
 });
 
 test("two sessions saving different cells of one Registration keep both values", async ({
@@ -274,9 +277,7 @@ test("two sessions saving different cells of one Registration keep both values",
     .getByRole("button")
     .filter({ hasText: /^저장$/ })
     .click();
-  await expect(
-    app1.getByRole("button").filter({ hasText: /^저장$/ }),
-  ).toBeDisabled();
+  await expect(app1.getByRole("button", { name: "저장됨 ✓" })).toBeDisabled();
   await app2
     .getByRole("button")
     .filter({ hasText: /^저장$/ })

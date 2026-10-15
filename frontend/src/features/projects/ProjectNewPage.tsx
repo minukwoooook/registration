@@ -5,7 +5,6 @@ import { Link, useNavigate } from "react-router";
 import { ApiError, apiFetch } from "../../api/client";
 import { useLookups } from "../../api/lookups";
 import type { ErpProject, ErpSearch, ProjectOut } from "../../api/types";
-import { StepIndicator } from "../../components/StepIndicator";
 
 type Fields = {
   code: string;
@@ -97,7 +96,6 @@ export function ProjectNewPage() {
 
   return (
     <Space orientation="vertical" size="large" style={{ width: "100%", maxWidth: 720 }}>
-      <StepIndicator project={false} revision={false} system={false} />
       <Typography.Title level={4} style={{ margin: 0 }}>
         Project 추가
       </Typography.Title>

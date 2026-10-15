@@ -209,7 +209,7 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 `project.erpRowMissing`은 ERP Project인데 우리 PLM 코드와 같은 전사 행이 없을 때 true다(그때 `erpDiff`는 빈 목록, ADR-0025).
 `project.closeSuggested`는 진행 중인 Project의 가장 늦은 MTO가 지났을 때 true다("종료 제안" 배지, Revision이 없거나 MTO가 빈 Revision이 있으면 false).
 추천 사유(`recommend`)는 객체 목록이다. `kind`는 `DEFAULT_SYSTEM`(Product Type의 기본 System), `ALARM_DUE`(`milestone` 코드, 그 Milestone 날짜 `milestoneDate`(`YYYY-MM-DD`, 알람 판정에 쓴 날짜: PR은 그 Revision, P는 가장 이른 Revision), `daysLeft`, 음수면 기한 지남), `SUCCESSOR_OF_REGISTERED`(`predecessors`는 근거가 된 등록된 선행 이름)다. 칸의 `daysLeft`는 알람이 도래한 미등록 칸과 INCOMPLETE 칸에 붙는다(여러 규칙이면 가장 작은 값).
-`revisionMatrix`의 행은 이 Project의 어느 Revision에 등록된 PR System이고, 다른 Revision의 추천 칸도 함께 담는다. 어느 Revision에도 등록되지 않은 추천 PR System은 `recommendedOnly`에 같은 모양으로 담는다. `predecessors`는 선행 System 이름, `defaultSystem`은 이 Project의 Product Type 기본 System인지다. `commonSystems`와 행 모두 System Group(`group`, 미분류면 `null`)과 설명(`description`, 없으면 `null`)을 담는다. 등록 표와 추천 카드로 나누는 것은 화면이 한다(spec.md → Project 허브).
+`revisionMatrix`의 행은 이 Project의 어느 Revision에 등록된 PR System이고, 다른 Revision의 추천 칸도 함께 담는다. 어느 Revision에도 등록되지 않은 추천 PR System은 `recommendedOnly`에 같은 모양으로 담는다. `predecessors`는 선행 System 이름, `defaultSystem`은 이 Project의 Product Type 기본 System인지다. `commonSystems`와 행 모두 System Group(`group`, 미분류면 `null`)과 설명(`description`, 없으면 `null`)을 담는다. 등록 표와 남은 일 패널(입력 필요·추가 필요)로 나누는 것은 화면이 한다(spec.md → Project 허브).
 
 ### `GET /registrations/{id}/form`
 ```json

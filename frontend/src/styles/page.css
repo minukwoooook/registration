@@ -346,6 +346,40 @@ button.reg-stat[aria-pressed="true"] {
   }
 }
 
+/* S3: 입력 필요 buttons and the other status cells read as pressable (screens.md → S3). */
+.reg-need-btn {
+  cursor: pointer;
+  transition: filter 0.12s;
+}
+.reg-need-btn:hover {
+  filter: brightness(0.86);
+}
+.reg-status-link:hover [data-status] {
+  text-decoration: underline;
+}
+.reg-status-link:hover::after {
+  content: " ›";
+}
+.reg-fold {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.reg-work-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--reg-line-soft, #edf0f4);
+}
+
 @media (max-width: 520px) {
   .reg-user {
     display: none;

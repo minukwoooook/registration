@@ -137,7 +137,21 @@ describe("InputForm", () => {
     expect(onDirtyChange).toHaveBeenLastCalledWith(true);
     await userEvent.type(memo, "{backspace}");
     expect(onDirtyChange).toHaveBeenLastCalledWith(false);
-    expect(screen.getByRole("button", { name: "저장" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "저장됨 ✓" })).toBeDisabled();
+  });
+
+  it("shows 저장됨 ✓ instead of a dead 저장 while nothing has changed, 저장 once it has", async () => {
+    show();
+    expect(screen.getByRole("button", { name: "저장됨 ✓" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "저장" })).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText(/메모/), "x");
+    expect(screen.getByRole("button", { name: "저장" })).toBeEnabled();
+  });
+
+  it("keeps the custom label when saving without changes is allowed (S4)", () => {
+    show(FORM, { saveUnchanged: true, saveLabel: "저장하고 등록" });
+    expect(screen.getByRole("button", { name: "저장하고 등록" })).toBeEnabled();
+    expect(screen.queryByText("저장됨 ✓")).not.toBeInTheDocument();
   });
 
   it("adds a User Defined Item and saves its values with it", async () => {

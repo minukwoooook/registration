@@ -288,7 +288,8 @@ test("S1: alert chips and counts lead to the right screen; the hub returns to th
   ).toHaveAttribute("href", `/registrations/${busReg.id}`);
   const row = app.getByRole("row").filter({ hasText: prj.code });
   await expect(row.getByLabel("추가 필요 1", { exact: true })).toBeVisible();
-  await expect(row.getByLabel("추가 추천 1", { exact: true })).toBeVisible();
+  // P9e: 알람 없는 추천은 S1에서 세지 않는다 (열 자체가 없다)
+  await expect(row.getByLabel(/추가 추천/)).toHaveCount(0);
   await expect(row.getByLabel("입력 필요 1", { exact: true })).toBeVisible();
 
   await due.click(); // → S4 with the System and Revision picked: the input step
@@ -344,7 +345,8 @@ test("a closed Project gets no recommendation and no alarm", async ({
 
   const hub = await open(page, `/projects/${prj.id}`);
   await expect(hub.getByText("EVT1", { exact: true })).toBeVisible();
-  await expect(hub.getByText("추천 System · 아직 등록되지 않음")).toHaveCount(
-    0,
-  );
+  // no alarm in the 남은 일 panel either (P9e: the hub has no recommendation card)
+  const panel = hub.getByRole("region", { name: "남은 일" });
+  await expect(panel).toBeVisible();
+  await expect(panel.getByText(/추가 필요/)).toHaveCount(0);
 });

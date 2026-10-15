@@ -11,7 +11,7 @@
 | [사용자와 권한](#사용자와-권한) | PM/ADMIN 구분, 접근 제한, 팀 필터를 건드릴 때 |
 | [1. 시스템 관리 (ADMIN) 페이지](#1-시스템-관리-admin-페이지) | System 정의·버전·입력 정의 편집, 기본 구성, 기준 정보(ADMIN 화면의 기능) |
 | [2. 등록 현황 페이지](#2-등록-현황-페이지) | S1 목록·요약·필터의 기능 |
-| [3. Project 허브 (Project와 Revision 추가)](#3-project-허브-project와-revision-추가) | Project·Revision 생성·편집·삭제, 전사 Project 동기화, 추천 System |
+| [3. Project 허브 (Project와 Revision 추가)](#3-project-허브-project와-revision-추가) | Project·Revision 생성·편집·삭제, 전사 Project 동기화, 남은 일 패널(입력 필요·추가 필요) |
 | [4. System 추가·입력 페이지](#4-system-추가입력-페이지) | Registration 생성(선행 확인, 순차 등록), 입력 폼, 값 불러오기, 변경 이력 |
 | [4-1. System 기준 화면](#4-1-system-기준-화면) | 한 System의 등록 목록과 값 비교 |
 | [5. 시스템 현황 (Health Check) 페이지](#5-시스템-현황-health-check-페이지) | 상태 체크 실행·판정·히트맵 |
@@ -118,13 +118,13 @@
 
 ## 2. 등록 현황 페이지
 
-- 화면 이름(메뉴·제목)은 **Project System 현황**이다. 제목 아래에 할 일을 한 줄로 안내한다: "① Project에 쓸 System을 추가하고 → ② 각 System의 정보를 입력하세요. 입력 필요가 0이 되면 끝입니다."
+- 화면 이름(메뉴·제목)은 **Project System 현황**이다. 제목 아래에 사용법을 한 줄로 안내한다: "Project를 눌러 System을 추가하고 정보를 입력하세요. 입력 필요 건수는 아래 표에서 확인할 수 있습니다." 순서나 완료를 정하지 않는다(PM이 여럿이고 각자 필요한 System만 등록할 수 있다).
 
-- **Project 기준 보기(기본)**: Project 1개를 1줄로 요약한다. 열은 Revision 수·최근 MTO, 추가한 System(등록 수), 입력 완료, 입력 필요, 추가 필요, 추가 추천, 진행 막대이며 개수 열로 정렬할 수 있다. System이 수십 개여도 열로 펼치지 않는다.
-  - 추천 수는 추천 칸([System, Revision] 단위, P System은 Project 단위) 수이고 알람 추천도 포함한다. 추가 필요는 그중 알람이 도래한(기한 지남 포함) 칸이다.
+- **Project 기준 보기(기본)**: Project 1개를 1줄로 요약한다. 열은 Revision 수·최근 MTO, 추가한 System(등록 수), 입력 완료, 입력 필요, 추가 필요, 진행 막대이며 개수 열로 정렬할 수 있다. System이 수십 개여도 열로 펼치지 않는다.
+  - 추가 필요는 알람이 도래한(기한 지남 포함) 미등록 칸([System, Revision] 단위, P System은 Project 단위)의 수다. 알람이 없는 추천(기본 System, 선행 등록됨)은 이 화면에서 세지 않고 System 추가 화면의 [추천]에서만 본다.
   - 행을 클릭하면 Project 허브로 이동한다. 펼침 영역은 두지 않는다. 필터, 정렬, 스크롤 상태는 URL에 보관하고, 허브의 [← Project System 현황]으로 돌아오면 복원한다.
   - System 필터를 적용하면 목록을 해당 System이 등록되었거나 추천되는 Project로 좁히고, **해당 System 상태 열**(PR System은 Revision별 칩)을 추가한다. [값 비교]를 누르면 System 기준 화면으로 간다.
-  - **System Group 필터**를 적용하면 목록과 개수 모두 그 그룹의 System만 대상으로 한다. 그룹 System이 등록되었거나 추천되는 Project만 남고, 추가한 System·입력 완료·입력 필요·추가 필요·추가 추천도 그 System들만 센다. System 필터를 함께 쓰면 두 조건을 모두 적용하고, System 필터의 선택지는 그 그룹의 System으로 좁힌다. 그룹을 바꿀 때 고른 System이 그 그룹에 없으면 System 필터를 해제한다. 미분류도 고를 수 있다. 개수 기준이 바뀌었음을 알 수 있도록 필터가 걸린 동안 표 위에 "<그룹> 그룹 System 기준"을 표시한다.
+  - **System Group 필터**를 적용하면 목록과 개수 모두 그 그룹의 System만 대상으로 한다. 그룹 System이 등록되었거나 추천되는 Project만 남고, 추가한 System·입력 완료·입력 필요·추가 필요도 그 System들만 센다. System 필터를 함께 쓰면 두 조건을 모두 적용하고, System 필터의 선택지는 그 그룹의 System으로 좁힌다. 그룹을 바꿀 때 고른 System이 그 그룹에 없으면 System 필터를 해제한다. 미분류도 고를 수 있다. 개수 기준이 바뀌었음을 알 수 있도록 필터가 걸린 동안 표 위에 "<그룹> 그룹 System 기준"을 표시한다.
 - **System 기준 보기(전환)**: 행은 System이고, 그 System이 지원하는 Project를 상태 칩으로 보여준다. System 이름을 누르면 System 기준 화면으로 간다. System Group 필터를 적용하면 그 그룹의 System 행만 보인다.
 - System Group 필터는 알림 줄에 적용하지 않는다(상태 필터와 검색어처럼).
 - 상단의 **알림 줄**: 목록과 같은 팀 필터를 따르는 진행 중 Project에서 입력 필요와 추가 필요 건을 칩으로 보여준다. [전체]면 모든 진행 중 Project가 대상이고 이름은 "Project 알림", [내 팀]이면 내 팀이 Related Team인 진행 중 Project가 대상이고 이름은 "내 팀 Project 알림"이다. 입력 필요 칩을 누르면 입력 화면으로, 추가 필요 칩을 누르면 System과 Revision이 미리 선택된 System 추가 화면으로 간다.
@@ -133,25 +133,24 @@
 
 ## 3. Project 허브 (Project와 Revision 추가)
 
-- 상단에 단계 표시 `①Project → ②Revision → ③System`가 있다. 순서를 강제하지 않고 진행 상태만 보여준다.
 - 신규 Project: 전사 목록에서 검색해 선택하면 값이 자동으로 채워지고 수정할 수 있다. 목록에 없으면 직접 입력한다(LOCAL). Related Team은 자동으로 정하지 않는다. 생성 직후에는 비어 있고, ADMIN이 매핑하면 그때부터 그 팀의 "내 팀" Project가 된다.
 - 전사 Project에서 가져온 값과 전사의 현재 값이 다르면 "전사 값과 다름"을 표시하고 [재동기화]를 제공한다. [ADR-0003](adr/0003-snapshot-erp-project.md)
 - 상단에 [← Project System 현황]을 둔다. 누르면 목록의 필터, 정렬, 스크롤이 복원된다.
-- 허브는 **등록된 System**과 **추천 System**을 다른 카드에 나눠 보여준다. 등록된 System 표(Project 공통, Revision별)에는 등록된 칸만 상태 배지로 보이고, 추천은 아래 "추천 System" 카드에만 보인다.
+- 허브 맨 위에는 **남은 일 패널**이 있고, 그 아래에 **등록된 System** 표(Project 공통, Revision별)가 있다. 표에는 등록된 칸만 상태 배지로 보인다. 허브에는 추천 System 카드가 없다. 알람이 도래한 추천(추가 필요)만 남은 일 패널에 나오고, 나머지 추천은 System 추가 화면의 [추천]에서 본다.
   - 두 등록 표는 같은 모양이다. 왼쪽 열은 System Group → System 순서이고, System 칸에는 이름 아래에 설명 한 줄(길면 줄임, 전체는 툴팁)과 기본·선행 표시를 둔다. 행은 Group 이름 순(미분류는 마지막), 그 안에서 System 이름 순이며, 같은 Group은 한 칸으로 묶는다.
 - **Project 공통 System**: 등록된 P System 표. 상태 열이 하나다. Revision이 없어도 추가할 수 있다.
 - [+ System 추가]는 허브에 **하나만** 둔다. PM이 System의 Scope를 몰라도 되도록, System 추가 화면은 Scope와 상관없이 전체 System을 보여준다.
 - **Revision별 System**: 행은 System, 열은 Revision(열 머리에 MTO와 전사 Milestone)인 매트릭스다.
   - 행은 **어느 Revision에든 등록된 PR System**만 보여준다. 나머지 System은 [+ System 추가]에서 찾는다.
-  - 등록되지 않은 칸은 회색 `+ 추가`이고, 누르면 System과 Revision이 미리 선택된 채로 System 추가 화면이 열린다. 그 칸이 추천이어도 여기서는 추천으로 표시하지 않는다(추천 카드에 나온다).
-- **추천 System**: 아직 등록되지 않은 추천(P와 PR)을 System마다 한 행으로 모은 카드. 추천이 없으면 카드를 숨긴다.
-  - 열: System Group, System(이름과 설명 한 줄), 대상, 추천 사유. 행 순서는 등록 표와 같다.
-  - 대상은 추천된 곳마다 링크 칩이다(P는 "Project 공통", PR은 Revision 이름). 칩에는 대상 이름만 쓴다. 알람이 도래한 대상은 칩 앞에 `!`를 붙이고 테두리로 구분한다(추가 필요 굵은 주황, 기한 지남 굵은 빨강). 칩 툴팁에는 그 대상의 사유를 보여준다. 칩을 누르면 그 System(과 Revision)이 미리 선택된 System 추가 화면이 열린다.
-  - 추천 사유는 한 줄에 하나씩 보여준다. 기본 System과 선행 사유는 대상들 사이에서 중복 없이 한 번, 알람 사유는 대상마다 한 줄이다. Alarm Rule은 ADMIN이 정하므로 PM이 규칙을 몰라도 읽히도록, 알람 사유는 어느 Milestone 전에 등록해야 하는지를 날짜와 함께 문장으로 쓴다.
+  - 등록되지 않은 칸은 회색 `+ 추가`이고, 누르면 System과 Revision이 미리 선택된 채로 System 추가 화면이 열린다. 그 칸이 추천이어도 여기서는 추천으로 표시하지 않는다.
+- **남은 일 패널**: 이 Project에 남은 일을 현황으로 나열한다. PM이 여럿이고 각자 필요한 System만 등록할 수 있으므로 순서를 정하거나 완료를 선언하지 않는다. 위에서부터 입력 필요, 추가 필요 순이다.
+  - **입력 필요**: 이 Project의 INCOMPLETE Registration(Project 공통과 Revision별 모두)을 한 줄에 하나씩, 남은 필수 개수와 입력 화면으로 가는 [입력하기]와 함께 보여준다. 없으면 "입력이 필요한 System이 없습니다" 한 줄만 쓴다.
+  - **추가 필요**: 알람이 도래한(기한 지남 포함) 미등록 칸을 대상(Project 공통 또는 Revision)마다 한 줄씩 보여준다. P System, Revision에 등록된 PR System, 어느 Revision에도 등록되지 않은 PR System의 알람 칸을 모두 센다(`commonSystems`, `revisionMatrix`, `recommendedOnly`의 `ALARM_DUE`). 없으면 섹션 전체를 숨긴다. 알람 사유는 어느 Milestone 전에 등록해야 하는지를 날짜와 함께 문장으로 쓴다(Alarm Rule은 ADMIN이 정하므로 PM이 규칙을 몰라도 읽히도록 한다). [추가하기]는 그 System(과 Revision)이 미리 선택된 System 추가 화면을 연다.
+  - 섹션은 접을 수 있고, 항목이 8개를 넘으면 접힌 채 시작한다. 집계(입력 필요 N, 추가 필요 M)는 접어도 보인다. 한 건이 입력 필요와 추가 필요에 중복되지 않는다(등록된 건은 입력 필요, 미등록 건은 추가 필요).
 - **추천 사유 문구** (S1, S3, S4 공통)
   - 기본 System: `기본 System`
   - 선행: `<선행 이름>(선행시스템) 등록됨`(여러 선행이면 이름을 `, `로 잇는다)
-  - 알람, 상세(S3 추천 카드, S4 추천 카드): `[<Revision> ]<Milestone>(<날짜 YY-MM-DD>)까지 추가 필요 · N일 남음`(지났으면 `N일 지남`, 당일이면 `오늘`). 예: `EVT0 ML2(26-03-15)까지 추가 필요 · 212일 지남`. 날짜는 알람 판정에 쓴 Milestone 날짜다(PR은 그 Revision, P는 가장 이른 Revision의 Milestone, '6. Milestone 알람'). Revision 이름은 S3에서 PR 대상일 때만 붙인다(S4는 화면에서 Revision을 고르므로 붙이지 않는다).
+  - 알람, 상세(S3 남은 일 패널, S4 추천 카드): `[<Revision> ]<Milestone>(<날짜 YY-MM-DD>)까지 추가 필요 · N일 남음`(지났으면 `N일 지남`, 당일이면 `오늘`). 예: `EVT0 ML2(26-03-15)까지 추가 필요 · 212일 지남`. 날짜는 알람 판정에 쓴 Milestone 날짜다(PR은 그 Revision, P는 가장 이른 Revision의 Milestone, '6. Milestone 알람'). Revision 이름은 S3에서 PR 대상일 때만 붙인다(S4는 화면에서 Revision을 고르므로 붙이지 않는다).
   - 알람, 축약(S1 등록 현황의 작은 칩): `알람 <Milestone> D-N`(지났으면 `D+N`). S1은 "추가 필요" 열과 함께 보이므로 축약형을 쓴다.
 - Revision 이름은 전사 목록을 먼저 보여주고, 없으면 직접 입력한다. 저장할 때 대문자로 바꾸고 공백을 없앤다('evt 1' → 'EVT1'). 전사 Milestone과 맞출 때는 전사 쪽 이름도 같은 방식으로 정규화한다.
 - Project Code 변경(LOCAL Project를 전사 코드로 다시 연결)은 이력을 남긴다. 그 코드를 이미 다른 Project가 쓰고 있으면 막고, 그 Project로 가는 링크를 보여준다. System 담당자에게 따로 알리지는 않는다.
@@ -167,10 +166,10 @@
 
 ## 4. System 추가·입력 페이지
 
-- 상단에 허브와 같은 단계 표시를 둔다. 메일 딥링크는 이 페이지로 연결된다.
+- 메일 딥링크는 이 페이지로 연결된다.
 - **System 선택**: 추천 System은 카드로(추천 사유 표시, 알람 사유는 3장 "추천 사유 문구"의 상세 문장), 전체 System은 표로 보여준다. [추천 | 전체 | 내가 담당] 전환과 Scope 필터, System Group 필터가 있다. 전체 표에는 System Group 열을 둔다.
   - 검색은 **System 이름**만 대상으로 한다. 이미 등록된 System은 흐리게 표시한다.
-  - 오른쪽 **등록 계획 패널**에는 선택한 System, 선행 확인, 진행 순서를 보여준다.
+  - 오른쪽 **선택한 System 패널**에는 선택한 System, 선행 확인, 진행 순서를 보여준다.
   - Scope는 화면에서 `P`/`PR` 대신 **Project 공통**/**Revision별**로 쓴다. System을 고르면 패널이 등록 단위를 안내한다("Project 전체에 한 번 등록합니다" / "Revision마다 따로 등록합니다"). Project 공통 System이면 Revision 칸을 보이지 않는다.
   - Revision별 System을 고를 때 Revision이 없거나 원하는 Revision이 없으면, 패널의 [+ 새 Revision 추가]로 그 자리에서 만든다(허브의 Revision 추가와 같은 규칙과 API). 만든 Revision이 바로 선택된다.
 - **입력 폼**: Section별로 구성한다. Sub Category Section은 **Item마다 카드(아코디언)**로 보여주고, 카드를 접으면 값 요약과 상태를 표시한다.
@@ -357,7 +356,7 @@
 
 - DEACTIVATED인 Registration은 **등록됨**으로 본다. 그 System은 다시 추천하지 않고, System 추가 화면에서는 "비활성"으로 흐리게 표시하며 [해제]를 제공한다.
 
-추천은 등록 현황의 추천 수, 허브의 추천 행, System 추가 화면의 추천 카드에 쓰인다. 시스템 현황 히트맵에는 표시하지 않는다.
+추천은 허브의 남은 일 패널(알람이 도래한 추천만)과 System 추가 화면의 추천 카드에 쓰인다. 등록 현황에는 추천 수를 보이지 않고 추가 필요(알람이 도래한 추천)만 센다. 시스템 현황 히트맵에는 표시하지 않는다.
 
 ### ADMIN Query 바인드 변수
 

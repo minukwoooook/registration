@@ -121,8 +121,8 @@ describe("ProjectHubPage (S3 상세 모드)", () => {
       "href",
       "/overview",
     );
-    const steps = screen.getAllByRole("listitem").map((s) => s.getAttribute("data-done"));
-    expect(steps).toEqual(["true", "true", "false"]);
+    // no step indicator: the order is not a sequence (screens.md → 전역 레이아웃)
+    expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
     expect(screen.getByText("EVT1")).toBeInTheDocument();
     expect(screen.getByText("Project 공통 System")).toBeInTheDocument();
     expect(screen.getByText("등록된 공통 System이 없습니다")).toBeInTheDocument();
@@ -146,7 +146,7 @@ describe("ProjectHubPage (S3 상세 모드)", () => {
     const matrix = card("Revision별 System");
     expect(heads(matrix).slice(0, 2)).toEqual(["System Group", "System"]);
     expect(within(matrix).getByRole("cell", { name: "Power" })).toHaveAttribute("rowspan", "2");
-    expect(within(matrix).getByRole("link", { name: /입력 필요 2/ })).toHaveAttribute(
+    expect(within(matrix).getByRole("link", { name: "입력하기 · 필수 2 ›" })).toHaveAttribute(
       "href",
       "/registrations/30",
     );
@@ -167,40 +167,49 @@ describe("ProjectHubPage (S3 상세 모드)", () => {
       "href",
       "/projects/1/systems/new",
     );
-    const steps = screen.getAllByRole("listitem").map((s) => s.getAttribute("data-done"));
-    expect(steps).toEqual(["true", "true", "true"]);
-    expect(screen.getByText("Revision (2)")).toBeInTheDocument();
-    expect(screen.getByText("System (3)")).toBeInTheDocument();
 
     await userEvent.type(screen.getByLabelText("System 찾기"), "zz");
     expect(within(matrix).queryByText("DVFS")).not.toBeInTheDocument();
   });
 
-  it("gathers recommendations in their own card, one row per System with its targets", async () => {
+  it("has no recommendation card: only a due alarm shows, in the 남은 일 panel", async () => {
     show(MIXED);
     await screen.findByText("Jira");
-    const rec = card("추천 System · 아직 등록되지 않음");
-    expect(within(rec).getByText("3")).toBeInTheDocument();
-    expect(heads(rec)).toEqual(["System Group", "System", "대상", "추천 사유"]);
-    expect(within(rec).getByRole("link", { name: "LibMgr Project 공통 등록" })).toHaveAttribute(
-      "href",
-      "/projects/1/systems/new?system=9",
+    expect(screen.queryByText(/추천 System/)).not.toBeInTheDocument();
+    // recommendations without an alarm (기본 System, 선행 등록됨) are not on the hub
+    expect(screen.queryByText("기본 System")).not.toBeInTheDocument();
+    expect(screen.queryByText("DVFS(선행시스템) 등록됨")).not.toBeInTheDocument();
+    expect(screen.queryByText("LibMgr")).not.toBeInTheDocument();
+    const panel = screen.getByRole("region", { name: "남은 일" });
+    expect(within(panel).getByRole("group", { name: "남은 일 집계" })).toHaveTextContent(
+      "입력 필요1추가 필요1",
     );
-    const perf = within(rec).getByRole("link", { name: "Perf EVT2 등록" });
-    expect(perf).toHaveAttribute("href", "/projects/1/systems/new?revision=12&system=7");
-    // the chip names the target only; the reason column says what the alarm means
-    const overdue = "EVT2 ML2(26-09-29)까지 추가 필요 · 3일 지남";
-    expect(perf).toHaveTextContent(/^!EVT2$/);
-    expect(perf).toHaveAttribute("data-due", "overdue");
-    expect(perf).toHaveAttribute("title", overdue);
-    expect(within(rec).getByText(overdue)).toBeInTheDocument();
-    expect(within(rec).getByRole("link", { name: "PowerSim EVT1 등록" })).toHaveAttribute(
+    // the alarm sentence names no Revision: the target says it
+    expect(within(panel).getByText("ML2(26-09-29)까지 추가 필요 · 3일 지남")).toBeInTheDocument();
+    expect(within(panel).getByRole("link", { name: "Perf EVT2 추가하기" })).toHaveAttribute(
       "href",
-      "/projects/1/systems/new?revision=11&system=11",
+      "/projects/1/systems/new?revision=12&system=7",
     );
-    expect(within(rec).getByText("DVFS(선행시스템) 등록됨")).toBeInTheDocument();
-    expect(within(rec).getByText("기본 System")).toBeInTheDocument();
-    expect(within(rec).getByRole("cell", { name: "미분류" })).toBeInTheDocument();
+    expect(within(panel).getByRole("link", { name: "DVFS EVT1 입력하기" })).toHaveAttribute(
+      "href",
+      "/registrations/30",
+    );
+  });
+
+  it("puts the 남은 일 panel right under the Project card, above the add buttons and tables", async () => {
+    show(MIXED);
+    const panel = await screen.findByRole("region", { name: "남은 일" });
+    const before = (a: Element, b: Element) =>
+      a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(before(screen.getByText("A칩"), panel)).toBeTruthy();
+    expect(before(panel, screen.getByRole("button", { name: "+ Revision 추가" }))).toBeTruthy();
+    expect(before(panel, card("Project 공통 System"))).toBeTruthy();
+  });
+
+  it("says nothing needs input on a Project with no registrations", async () => {
+    show();
+    const panel = await screen.findByRole("region", { name: "남은 일" });
+    expect(within(panel).getByText("입력이 필요한 System이 없습니다")).toBeInTheDocument();
   });
 
   it("offers 관리 of teams and aliases to an ADMIN only", async () => {
@@ -257,11 +266,31 @@ describe("ProjectHubPage (S3 상세 모드)", () => {
     await waitFor(() => expect(hubCalls).toBe(2));
   });
 
-  it("marks the Revision step open when there is no Revision", async () => {
+  it("says in one line under each card what its Systems are", async () => {
     show({ ...HUB, revisions: [] });
     await screen.findByText("A칩");
-    const steps = screen.getAllByRole("listitem").map((s) => s.getAttribute("data-done"));
-    expect(steps).toEqual(["true", "false", "false"]);
+    expect(
+      screen.getByText("Revision과 관계없이 Project에 한 번 등록하는 System"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "EVT0, EVT1처럼 개발 차수마다 등록하는 System. Revision이 없으면 먼저 [+ Revision 추가]로 만드세요",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("draws 입력 필요 in the table as a hoverable button; other statuses stay badges that hint on hover", async () => {
+    show(MIXED);
+    await screen.findByText("Jira");
+    const button = screen.getByText("입력하기 · 필수 2 ›");
+    expect(button).toHaveStyle({ color: "#fff" });
+    expect(button).toHaveClass("reg-need-btn");
+    // the other statuses stay badges, marked so CSS underlines them and adds › on hover
+    const done = within(card("Project 공통 System")).getByRole("link", { name: "입력 완료" });
+    expect(done).toHaveClass("reg-status-link");
+    expect(done).not.toHaveTextContent("입력하기");
+    // no legend line: the panel's section titles explain the button
+    expect(screen.queryByText(/^입력하기:/)).not.toBeInTheDocument();
   });
 
   it("shows a notice for a missing project", async () => {

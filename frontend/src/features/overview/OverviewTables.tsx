@@ -6,7 +6,7 @@ import { C, STATE } from "../../app/theme";
 import { RecommendChip } from "../../components/RecommendChip";
 import { StatusBadge } from "../../components/StatusBadge";
 
-export type SortKey = "registered" | "inProgress" | "incomplete" | "dueSoon" | "recommended";
+export type SortKey = "registered" | "inProgress" | "incomplete" | "dueSoon";
 export type Sort = { key: SortKey; order: "asc" | "desc" } | null;
 
 const SCOPE_LABEL: Record<string, string> = { P: "Project 공통", PR: "Revision별" };
@@ -43,7 +43,6 @@ const COUNT_LOOK: Record<string, CSSProperties> = {
     border: `1px solid ${STATE.need.fg}`,
     fontWeight: 600,
   },
-  recommended: { background: "#fff", color: C.primary, border: `1px dashed ${C.primaryDashed}` },
 };
 
 function Count({ n, kind, label }: { n: number; kind: string; label: string }) {
@@ -149,7 +148,6 @@ const COUNT_COLUMNS: { key: SortKey; title: string; kind: string }[] = [
   { key: "inProgress", title: "입력 완료", kind: "inProgress" },
   { key: "incomplete", title: "입력 필요", kind: "incomplete" },
   { key: "dueSoon", title: "추가 필요", kind: "dueSoon" },
-  { key: "recommended", title: "추가 추천", kind: "recommended" },
 ];
 
 // S1 Project 기준 보기 (canvas F1, F1b): one row per Project, count columns sortable. A row opens
@@ -249,7 +247,6 @@ function summary(c: OverviewSystemRow["counts"]): string {
     ["지원 종료", c.done],
     ["비활성", c.deactivated],
     ["추가 필요", c.dueSoon],
-    ["추가 추천", c.recommended],
   ]
     .filter(([, n]) => n)
     .map(([label, n]) => `${label} ${n}`)

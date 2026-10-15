@@ -16,7 +16,8 @@ import {
 import { execute } from "../helpers/db";
 import { shell } from "../helpers/shell";
 
-// P9b 통합 테스트: 허브(S3)의 등록 표(System Group → System → 상태)와 추천 System 카드.
+// P9b 통합 테스트: 허브(S3)의 등록 표(System Group → System → 상태). P9e에서 허브의 추천 System
+// 카드를 없앴다: 알람이 도래한 추천은 남은 일 패널에, 나머지 추천은 S4 [추천]에만 나온다.
 
 const PM = { "X-User-Id": "pm01" };
 const ADMIN = { "X-User-Id": "adm01" };
@@ -66,7 +67,7 @@ const register = (
     itemsAdded: [],
   });
 
-test("registered Systems sit in Group → System tables; recommendations in their own card", async ({
+test("registered Systems sit in Group → System tables; the hub shows no recommendation card", async ({
   page,
   request,
 }) => {
@@ -125,20 +126,16 @@ test("registered Systems sit in Group → System tables; recommendations in thei
   await expect(rows.nth(2)).toContainText("미분류");
   await expect(rows.nth(2)).toContainText(loose.name);
 
-  // the successor is only recommended: not in the Revision별 table, in the card for both
+  // the successor is only recommended: not in the Revision별 table, and no card lists it
   const matrix = card("Revision별 System");
   await expect(matrix.getByText(succ.name)).toHaveCount(0);
-  const rec = card("추천 System · 아직 등록되지 않음");
-  await expect(
-    rec.getByRole("link", { name: `${succ.name} EVT1 등록` }),
-  ).toBeVisible();
-  await expect(rec.getByText(`${base.name}(선행시스템) 등록됨`)).toBeVisible();
-  await rec.getByRole("link", { name: `${succ.name} EVT0 등록` }).click();
-  await expect(page).toHaveURL(
-    new RegExp(`systems/new\\?revision=${evt0.id}&system=${succ.id}`),
+  await expect(app.getByText("추천 System · 아직 등록되지 않음")).toHaveCount(
+    0,
   );
+  await expect(app.getByText(`${base.name}(선행시스템) 등록됨`)).toHaveCount(0);
+  await expect(app.getByText(succ.name)).toHaveCount(0);
 
-  // registered in EVT0: a row in the Revision별 table, EVT1 a grey + 추가, the card keeps EVT1
+  // registered in EVT0: a row in the Revision별 table, EVT1 a grey + 추가
   await register(request, succ.id, prj.id, evt0.id);
   app = await open(page, `/projects/${prj.id}`);
   await expect(card("Revision별 System").getByText(succ.name)).toBeVisible();
@@ -150,16 +147,12 @@ test("registered Systems sit in Group → System tables; recommendations in thei
     "href",
     `/projects/${prj.id}/systems/new?revision=${evt1.id}&system=${succ.id}`,
   );
-  const after = card("추천 System · 아직 등록되지 않음");
-  await expect(
-    after.getByRole("link", { name: `${succ.name} EVT1 등록` }),
-  ).toBeVisible();
-  await expect(
-    after.getByRole("link", { name: `${succ.name} EVT0 등록` }),
-  ).toHaveCount(0);
+  await expect(app.getByText("추천 System · 아직 등록되지 않음")).toHaveCount(
+    0,
+  );
 });
 
-test("a due alarm is a ! chip with a dated sentence in the hub and on S4", async ({
+test("a due alarm is a dated sentence in the 남은 일 panel and on S4", async ({
   page,
   request,
 }) => {
@@ -200,13 +193,21 @@ test("a due alarm is a ! chip with a dated sentence in the hub and on S4", async
 
   const sentence = "ML2(26-11-20)까지 추가 필요 · 10일 남음";
   const app = await open(page, `/projects/${prj.id}`);
-  const rec = app
-    .locator(".ant-card")
-    .filter({ hasText: "추천 System · 아직 등록되지 않음" });
-  const chip = rec.getByRole("link", { name: `${perf.name} EVT1 등록` });
-  await expect(chip).toHaveText("!EVT1");
-  await expect(chip).toHaveAttribute("data-due", "soon");
-  await expect(rec.getByText(`EVT1 ${sentence}`)).toBeVisible();
+  // the panel names the target in its own chip, so the sentence has no Revision in it
+  const panel = app.getByRole("region", { name: "남은 일" });
+  await expect(panel.getByText(sentence, { exact: true })).toHaveAttribute(
+    "data-due",
+    "soon",
+  );
+  await expect(
+    panel.getByRole("link", { name: `${perf.name} EVT1 추가하기` }),
+  ).toHaveAttribute(
+    "href",
+    `/projects/${prj.id}/systems/new?revision=${evt1.id}&system=${perf.id}`,
+  );
+  await expect(app.getByText("추천 System · 아직 등록되지 않음")).toHaveCount(
+    0,
+  );
 
   // S4 for that Revision: the same sentence, without the Revision name
   const s4 = await open(

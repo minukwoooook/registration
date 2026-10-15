@@ -13,8 +13,8 @@ import {
   Typography,
   message,
 } from "antd";
-import { useMemo, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { ApiError, apiFetch, type ErrorField } from "../../api/client";
 import { useLookups } from "../../api/lookups";
 import type {
@@ -31,7 +31,6 @@ import { useLeaveGuard } from "../../app/useLeaveGuard";
 import { PredecessorBadges } from "../../components/PredecessorBadges";
 import { waitingValues } from "../../components/waitingValues";
 import { StatusBadge } from "../../components/StatusBadge";
-import { StepIndicator } from "../../components/StepIndicator";
 import { CopyDialog } from "./CopyDialog";
 import { InputForm } from "./InputForm";
 import { RegistrationHistory } from "./RegistrationHistory";
@@ -45,13 +44,21 @@ export function RegistrationPage() {
   return <RegistrationScreen key={regId} regId={regId} />;
 }
 
+// What a save left behind (screens.md → S5 저장 결과 배너). S4 hands it over when its last step
+// creates the Registration.
+type Saved = { status: string; missingCount: number };
+
 function RegistrationScreen({ regId }: { regId: number }) {
   const [params] = useSearchParams();
+  const arrived = (useLocation().state as { saved?: Saved } | null)?.saved;
+  const [saved, setSaved] = useState<Saved | undefined>(arrived);
   // `?focus=` highlights a cell when the page opens; a save ends it.
   const [focus, setFocus] = useState(() => {
     const inputKey = params.get("focus");
     return inputKey ? { inputKey, item: params.get("item") } : undefined;
   });
+  // [첫 빈 칸으로 이동] re-mounts the form on the focused cell; it is only offered while clean.
+  const [jumps, setJumps] = useState(0);
   const qc = useQueryClient();
   const navigate = useNavigate();
   const lookups = useLookups();
@@ -64,6 +71,14 @@ function RegistrationScreen({ regId }: { regId: number }) {
   const [errors, setErrors] = useState<ErrorField[]>([]);
   const [cleared, setCleared] = useState<Invalidated[]>([]);
   const [dirty, setDirty] = useState(false);
+  const onDirtyChange = useCallback((d: boolean) => {
+    setDirty(d);
+    if (d) setSaved(undefined);
+  }, []);
+  // The hand-over is shown once: a reload must not bring the banner back.
+  useEffect(() => {
+    if (arrived) navigate(location.pathname + location.search, { replace: true });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once, on arrival
   const [view, setView] = useState<"form" | "history">("form");
   const [copying, setCopying] = useState(false);
   const [copy, setCopy] = useState<{ preview: CopyPreview; n: number }>();
@@ -100,6 +115,7 @@ function RegistrationScreen({ regId }: { regId: number }) {
       setCleared(r.invalidated);
       setCopy(undefined);
       setFocus(undefined);
+      setSaved({ status: r.status, missingCount: r.missingCount });
       if (r.warnings.length) {
         message.warning(`옵션에 없는 기본값 ${r.warnings.length}건을 채우지 않았습니다`);
       }
@@ -165,7 +181,6 @@ function RegistrationScreen({ regId }: { regId: number }) {
     <Space orientation="vertical" size={12} style={{ width: "100%" }}>
       {/* A fixed parent, not where the PM came from (screens.md → 공통). */}
       <Link to={`/projects/${reg.project.id}`}>← {reg.project.displayName}</Link>
-      <StepIndicator project revision={reg.revision != null || reg.system.scope === "P"} system />
       <div
         data-testid="reg-header"
         style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}
@@ -245,11 +260,22 @@ function RegistrationScreen({ regId }: { regId: number }) {
             .join(", ")}`}
         />
       )}
+      {view === "form" && saved && !dirty && (
+        <SavedBanner
+          saved={saved}
+          firstMissing={form.data.missing.find((m) => m.inputKey != null)}
+          onJump={(m) => {
+            setFocus({ inputKey: m.inputKey!, item: m.item ?? null });
+            setJumps((n) => n + 1);
+          }}
+          onBack={() => navigate(`/projects/${reg.project.id}`)}
+        />
+      )}
       {view === "history" ? (
         <RegistrationHistory regId={regId} />
       ) : (
         <InputForm
-          key={`${form.dataUpdatedAt}-${copy?.n ?? 0}`}
+          key={`${form.dataUpdatedAt}-${copy?.n ?? 0}-${jumps}`}
           form={form.data}
           subcatTypes={lookups.data.subcatTypes}
           saving={save.isPending}
@@ -258,7 +284,7 @@ function RegistrationScreen({ regId }: { regId: number }) {
           copy={copy?.preview}
           linkExits={{ projectId: reg.project.id, revisionId: reg.revision?.id ?? null }}
           focus={focus}
-          onDirtyChange={setDirty}
+          onDirtyChange={onDirtyChange}
           onSave={(patch) => save.mutate(patch)}
         />
       )}
@@ -274,6 +300,47 @@ function RegistrationScreen({ regId }: { regId: number }) {
         />
       )}
     </Space>
+  );
+}
+
+// The result of a save, for this Registration only. It never points at another System: whether
+// that is the PM's next job is not for the screen to say (screens.md → 공통).
+function SavedBanner({
+  saved,
+  firstMissing,
+  onJump,
+  onBack,
+}: {
+  saved: Saved;
+  firstMissing?: FormData["missing"][number];
+  onJump: (m: FormData["missing"][number]) => void;
+  onBack: () => void;
+}) {
+  const complete = saved.status === "IN_PROGRESS";
+  const left = saved.status === "INCOMPLETE";
+  return (
+    <Alert
+      type={complete ? "success" : "info"}
+      title={
+        complete
+          ? "✓ 저장했습니다 · 입력 완료 상태입니다"
+          : left
+            ? `저장했습니다 · 필수 항목 ${saved.missingCount}개가 남았습니다`
+            : "저장했습니다"
+      }
+      action={
+        <Space>
+          {left && firstMissing && (
+            <Button size="small" onClick={() => onJump(firstMissing)}>
+              첫 빈 칸으로 이동
+            </Button>
+          )}
+          <Button size="small" onClick={onBack}>
+            Project로 돌아가기
+          </Button>
+        </Space>
+      }
+    />
   );
 }
 

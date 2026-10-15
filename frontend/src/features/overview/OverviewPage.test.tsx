@@ -93,7 +93,7 @@ describe("OverviewPage (S1 등록 현황)", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        "① Project에 쓸 System을 추가하고 → ② 각 System의 정보를 입력하세요. 입력 필요가 0이 되면 끝입니다.",
+        "Project를 눌러 System을 추가하고 정보를 입력하세요. 입력 필요 건수는 아래 표에서 확인할 수 있습니다.",
       ),
     ).toBeInTheDocument();
     expect(last().get("view")).toBe("project");

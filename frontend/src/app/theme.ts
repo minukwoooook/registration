@@ -1,7 +1,7 @@
 import type { ThemeConfig } from "antd";
 
 // Design tokens from docs/ui/style.md. The one place colours live: components use `C`
-// for custom pieces (badges, chips, stepper), `STATE` for status colours, and antd reads `theme`.
+// for custom pieces (badges, chips), `STATE` for status colours, and antd reads `theme`.
 export const C = {
   primary: "#315baf",
   primaryHover: "#244a95",
@@ -59,6 +59,20 @@ export const linkButton = (primary = false) => ({
   background: primary ? C.primary : "#fff",
   color: primary ? "#fff" : C.textSub,
 });
+
+/** 입력 필요 as a button (S3 등록 표, 남은 일 패널): filled in the PM-action orange. */
+export const needButton = {
+  display: "inline-flex",
+  alignItems: "center",
+  height: 26,
+  padding: "0 10px",
+  borderRadius: 6,
+  fontSize: 12,
+  fontWeight: 600,
+  whiteSpace: "nowrap",
+  background: STATE.need.fg,
+  color: "#fff",
+} as const;
 
 /** The page title of screens that keep their own title row (S3–S5, S7–S12). */
 export const TITLE = { margin: 0, fontSize: 24, fontWeight: 650, letterSpacing: -0.8 } as const;

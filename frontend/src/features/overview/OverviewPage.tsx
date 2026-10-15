@@ -15,7 +15,7 @@ import { AlertBar } from "./AlertBar";
 import { overviewStats } from "./overviewStats";
 import { ProjectTable, SystemTable, type Sort, type SortKey } from "./OverviewTables";
 
-const SORT_KEYS: SortKey[] = ["registered", "inProgress", "incomplete", "dueSoon", "recommended"];
+const SORT_KEYS: SortKey[] = ["registered", "inProgress", "incomplete", "dueSoon"];
 
 // S1 등록 현황 (/overview, canvas F1 · F1b · F2). Filters, sort and scroll live in the URL; the
 // hub's [← 등록 현황] comes back to the last address (app/overviewReturn).
@@ -175,7 +175,7 @@ export function OverviewPage() {
     <div ref={rootRef}>
       <PageHeader
         title="Project System 현황"
-        description="① Project에 쓸 System을 추가하고 → ② 각 System의 정보를 입력하세요. 입력 필요가 0이 되면 끝입니다."
+        description="Project를 눌러 System을 추가하고 정보를 입력하세요. 입력 필요 건수는 아래 표에서 확인할 수 있습니다."
         actions={
           <Link
             to="/projects/new"

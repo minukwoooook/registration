@@ -30,7 +30,6 @@ import { useLeaveGuard } from "../../app/useLeaveGuard";
 import { PredecessorBadges } from "../../components/PredecessorBadges";
 import { alarmText, reasonText } from "../../components/recommendText";
 import { StatusBadge } from "../../components/StatusBadge";
-import { StepIndicator } from "../../components/StepIndicator";
 import { RevisionAddDialog } from "../projects/RevisionAddDialog";
 import { SystemGroupFilter } from "../systems/SystemGroupFilter";
 import { groupMatches, inGroup } from "../systems/systemGroup";
@@ -47,7 +46,7 @@ const where = (hub: Hub, revision: number | null, withCode = true) => {
 };
 
 // S4 System 추가 (/projects/:pid/systems/new?revision=&system=&plan=&step=), canvas "S4 System
-// 추가": the System table and the 등록 계획 panel, then [다음] opens the input step (no
+// 추가": the System table and the 선택한 System panel, then [정보 입력으로 →] opens the input step (no
 // Registration yet), whose save creates it and opens S5. With missing predecessors the plan
 // (System IDs, predecessors first) and the current step live in the URL, so a reload resumes
 // (spec.md → 선행 System 순차 등록). [추천] shows the recommended Systems as cards above the table.
@@ -87,7 +86,6 @@ export function SystemAddPage() {
   return (
     <Space orientation="vertical" size={14} style={{ width: "100%" }}>
       <Link to={`/projects/${pid}`}>← {hub.data.project.displayName}</Link>
-      <StepIndicator project revision={hub.data.revisions.length > 0} system={false} />
       {plan && inputStep && (
         <PlanSteps
           steps={plan.map((id) => ({
@@ -112,7 +110,11 @@ export function SystemAddPage() {
               step,
             )
           }
-          onDone={(regId) => (last ? navigate(`/registrations/${regId}`) : goPlan(plan!, step + 1))}
+          onDone={(regId, saved) =>
+            last
+              ? navigate(`/registrations/${regId}`, { state: { saved } })
+              : goPlan(plan!, step + 1)
+          }
         />
       ) : (
         <Picker
@@ -364,6 +366,13 @@ function Picker({
           onChange={(e) => setQ(e.target.value)}
         />
       </div>
+      <Typography.Text
+        type="secondary"
+        style={{ display: "block", fontSize: 12, margin: "6px 0 14px" }}
+      >
+        등록할 System을 고르세요. Revision별 System은 Revision도 고릅니다. [정보 입력으로]를 누르면
+        입력 화면이 열리고, 저장해야 등록됩니다.
+      </Typography.Text>
       <div style={{ display: "flex", gap: 16, alignItems: "flex-start" }}>
         <Space orientation="vertical" size={12} style={{ flexGrow: 1, minWidth: 0 }}>
           <Space>
@@ -508,22 +517,21 @@ function Picker({
         <Card
           size="small"
           role="region"
-          aria-label="등록 계획"
+          aria-label="선택한 System"
           style={{ width: 320, flexShrink: 0 }}
           styles={{ body: { padding: 18 } }}
         >
           <Space orientation="vertical" size={12} style={{ width: "100%" }}>
             <Typography.Title level={2} style={{ margin: 0, fontSize: 15 }}>
-              등록 계획
+              선택한 System
             </Typography.Title>
             <div>
-              <div className="reg-label">선택한 System</div>
               {pick ? (
-                <div style={{ marginTop: 4 }}>
+                <div>
                   <b>{pick.name}</b> → {where(hub, pick.scope === "PR" ? planRev : null, false)}
                 </div>
               ) : (
-                <Typography.Text type="secondary">표에서 System을 고르세요</Typography.Text>
+                <Typography.Text type="secondary">왼쪽 표에서 System을 고르세요</Typography.Text>
               )}
             </div>
             {pick && (
@@ -553,11 +561,6 @@ function Picker({
                       title: r.name,
                     }))}
                   />
-                )}
-                {needsRev && hub.revisions.length > 0 && (
-                  <Typography.Text style={{ color: C.incText, fontSize: 12 }}>
-                    Revision을 고르세요
-                  </Typography.Text>
                 )}
                 <Button
                   type="link"
@@ -611,8 +614,17 @@ function Picker({
                 )
               }
             >
-              다음
+              정보 입력으로 →
             </Button>
+            {(!pick || needsRev) && (
+              <Typography.Text style={{ color: C.incText, fontSize: 12 }}>
+                {!pick
+                  ? "System을 고르세요"
+                  : hub.revisions.length === 0
+                    ? "Revision을 먼저 추가하세요"
+                    : "Revision을 고르세요"}
+              </Typography.Text>
+            )}
           </Space>
         </Card>
       </div>
@@ -625,7 +637,7 @@ const UNAVAILABLE: Record<string, string> = {
   NOT_IN_USE: "사용 중지되어 함께 등록할 수 없습니다",
 };
 
-/** 선행 확인 and 진행 순서 of the 등록 계획 panel. */
+/** 선행 확인 and 진행 순서 of the 선택한 System panel. */
 function PlanCheck({
   predecessors,
   unavailable,
@@ -707,18 +719,19 @@ function InputStep({
   predecessorStep: boolean;
   onBack: () => void;
   onExclude: () => void;
-  /** After the Registration is created: the next step, or its S5. */
-  onDone: (regId: number) => void;
+  /** After the Registration is created: the next step, or its S5 (which shows `saved`). */
+  onDone: (regId: number, saved: { status: string; missingCount: number }) => void;
 }) {
   const lookups = useLookups();
   const qc = useQueryClient();
   const [errors, setErrors] = useState<ErrorField[]>([]);
   const [dirty, setDirty] = useState(false);
-  const [created, setCreated] = useState<number | null>(null);
+  const [created, setCreated] = useState<CreateResult | null>(null);
   useLeaveGuard(dirty && created == null);
   // Move on once the guard is released (a navigate in the same tick would still be blocked).
   useEffect(() => {
-    if (created != null) onDone(created);
+    if (created != null)
+      onDone(created.id, { status: created.status, missingCount: created.missingCount });
   }, [created]); // eslint-disable-line react-hooks/exhaustive-deps -- once per creation
   const form = useQuery({
     queryKey: ["new-form", system.systemId, projectId, revisionId],
@@ -747,7 +760,7 @@ function InputStep({
       if (r.invalidated.length)
         message.warning(`확인에 실패한 체크 ${r.invalidated.length}건을 해제하고 등록했습니다`);
       qc.invalidateQueries({ queryKey: ["system-candidates"] });
-      setCreated(r.id);
+      setCreated(r);
     },
     onError: (e) => {
       if (e instanceof ApiError && e.fields.length) setErrors(e.fields);
@@ -766,6 +779,9 @@ function InputStep({
         <span style={{ flexGrow: 1 }} />
         <Button onClick={onBack}>← System 선택</Button>
       </div>
+      <Typography.Text style={{ color: C.incText, fontSize: 12 }}>
+        아직 저장 전입니다. 저장해야 등록됩니다
+      </Typography.Text>
       <InputForm
         form={form.data}
         subcatTypes={lookups.data.subcatTypes}

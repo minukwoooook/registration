@@ -1,5 +1,5 @@
 import type { Hub, Reason } from "../../api/types";
-import { alarmText, reasonText } from "../../components/recommendText";
+import { alarmText } from "../../components/recommendText";
 
 /** What the hub tables need of a System row (spec.md → Project 허브). */
 export type SystemRow = {
@@ -9,27 +9,7 @@ export type SystemRow = {
   description?: string | null;
 };
 
-/** Where a System is recommended: Project 공통 (revisionId null) or one Revision. */
-export type Target = {
-  label: string;
-  revisionId: number | null;
-  daysLeft?: number | null;
-  recommend?: Reason[] | null;
-  /** This target's reasons, one line each (spec.md → 추천 사유 문구). */
-  reasons: string[];
-};
-
 type Cell = { daysLeft?: number | null; recommend?: Reason[] | null };
-
-function target(label: string, revisionId: number | null, c: Cell): Target {
-  const revision = revisionId != null ? label : undefined;
-  const reasons = (c.recommend ?? []).map((r) =>
-    r.kind === "ALARM_DUE" ? alarmText(r, revision) : reasonText(r),
-  );
-  return { label, revisionId, daysLeft: c.daysLeft, recommend: c.recommend, reasons };
-}
-
-export type RecommendRow = SystemRow & { targets: Target[]; reasons: string[] };
 
 const byName = (a: string, b: string) => a.localeCompare(b);
 
@@ -57,34 +37,104 @@ export function groupSpans(rows: SystemRow[]): number[] {
   return spans;
 }
 
-/** The unregistered recommendations of the hub, one row per System, targets in Revision order. */
-export function recommendRows(hub: Hub): RecommendRow[] {
-  const rows: RecommendRow[] = [];
-  const add = (s: SystemRow, targets: Target[]) => {
-    if (!targets.length) return;
-    const reasons = [...new Set(targets.flatMap((t) => t.reasons))];
-    rows.push({
-      systemId: s.systemId,
-      name: s.name,
-      group: s.group ?? null,
-      description: s.description ?? null,
-      targets,
-      reasons,
+/** One 입력 필요 Registration of the 남은 일 패널 (screens.md → S3). */
+export type NeedInput = {
+  registrationId: number;
+  systemId: number;
+  name: string;
+  group: string | null;
+  /** null: a Project 공통 System. */
+  revisionName: string | null;
+  missingCount: number;
+};
+
+/** One 추가 필요 target of the 남은 일 패널: an unregistered cell whose alarm is due. */
+export type NeedAdd = {
+  systemId: number;
+  name: string;
+  group: string | null;
+  revisionId: number | null;
+  /** "Project 공통" or the Revision name. */
+  target: string;
+  /** The alarm sentence without the Revision (the target says it). */
+  reason: string;
+  daysLeft: number;
+};
+
+// Project 공통 first, then Revision order, then Group (미분류 last) and System name.
+function inWorkOrder<T extends { name: string; group: string | null }>(
+  items: { place: number; item: T }[],
+): T[] {
+  return [...items]
+    .sort((a, b) => {
+      if (a.place !== b.place) return a.place - b.place;
+      const [ga, gb] = [a.item.group, b.item.group];
+      if (ga !== gb) return ga == null ? 1 : gb == null ? -1 : byName(ga, gb);
+      return byName(a.item.name, b.item.name);
+    })
+    .map((x) => x.item);
+}
+
+/**
+ * What is left on a Project (screens.md → S3 남은 일 패널): the 입력 필요 Registrations and the
+ * unregistered cells whose alarm is due (추가 필요, overdue included). Recommendations without an
+ * alarm are not listed.
+ */
+export function remainingWork(hub: Hub): { needInput: NeedInput[]; needAdd: NeedAdd[] } {
+  const placeOf = new Map(hub.revisions.map((r, i) => [r.id, i]));
+  const input: { place: number; item: NeedInput }[] = [];
+  const add: { place: number; item: NeedAdd }[] = [];
+
+  const collect = (
+    s: SystemRow,
+    revision: { id: number; name: string } | null,
+    c: Cell & {
+      registrationId: number | null;
+      status?: string | null;
+      missingCount?: number | null;
+    },
+  ) => {
+    const place = revision ? (placeOf.get(revision.id) ?? 0) : -1;
+    const group = s.group ?? null;
+    if (c.registrationId != null) {
+      if (c.status !== "INCOMPLETE") return;
+      input.push({
+        place,
+        item: {
+          registrationId: c.registrationId,
+          systemId: s.systemId,
+          name: s.name,
+          group,
+          revisionName: revision?.name ?? null,
+          missingCount: c.missingCount ?? 0,
+        },
+      });
+      return;
+    }
+    const due = (c.recommend ?? [])
+      .filter((r) => r.kind === "ALARM_DUE")
+      .sort((a, b) => (a.daysLeft ?? 0) - (b.daysLeft ?? 0))[0];
+    if (!due) return;
+    add.push({
+      place,
+      item: {
+        systemId: s.systemId,
+        name: s.name,
+        group,
+        revisionId: revision?.id ?? null,
+        target: revision?.name ?? "Project 공통",
+        reason: alarmText(due),
+        daysLeft: due.daysLeft ?? 0,
+      },
     });
   };
-  for (const s of hub.commonSystems) {
-    if (s.registrationId == null && s.recommend?.length) {
-      add(s, [target("Project 공통", null, s)]);
-    }
-  }
+
+  for (const s of hub.commonSystems) collect(s, null, s);
   for (const s of [...hub.revisionMatrix, ...hub.recommendedOnly]) {
-    const targets: Target[] = [];
     for (const r of hub.revisions) {
       const c = s.cells[String(r.id)];
-      if (c && c.registrationId == null && c.recommend?.length)
-        targets.push(target(r.name, r.id, c));
+      if (c) collect(s, r, c);
     }
-    add(s, targets);
   }
-  return rows;
+  return { needInput: inWorkOrder(input), needAdd: inWorkOrder(add) };
 }

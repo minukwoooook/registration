@@ -212,14 +212,14 @@ test("adding B registers Z and A first, resumes after a reload, and B shows the 
     `/projects/${c.pid}/systems/new?revision=${c.evt1}`,
   );
   await app.getByRole("radio", { name: `${c.b.name} 선택` }).check();
-  const plan = app.getByRole("region", { name: "등록 계획" });
+  const plan = app.getByRole("region", { name: "선택한 System" });
   await expect(
     plan.getByRole("checkbox", { name: new RegExp(c.z.name) }),
   ).toBeChecked();
   await expect(
     plan.getByRole("checkbox", { name: new RegExp(c.a.name) }),
   ).toBeChecked();
-  await plan.getByRole("button", { name: "다음" }).click();
+  await plan.getByRole("button", { name: "정보 입력으로 →" }).click();
 
   await expect(app.getByRole("heading", { name: c.z.name })).toBeVisible();
   await app.getByLabel(/Z 경로/).fill("/z/one");

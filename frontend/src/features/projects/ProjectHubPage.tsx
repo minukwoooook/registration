@@ -7,13 +7,12 @@ import { useLookups } from "../../api/lookups";
 import { useMe } from "../../api/me";
 import type { Hub, HubMatrixRow } from "../../api/types";
 import { overviewUrl } from "../../app/overviewReturn";
-import { C, linkButton } from "../../app/theme";
-import { RecommendChip } from "../../components/RecommendChip";
+import { C, linkButton, needButton } from "../../app/theme";
 import { StatusBadge } from "../../components/StatusBadge";
-import { StepIndicator } from "../../components/StepIndicator";
 import { HubSystemTable } from "./HubSystemTable";
-import { recommendRows } from "./hubRows";
+import { remainingWork } from "./hubRows";
 import { ProjectInfoCard } from "./ProjectInfoCard";
+import { RemainingWork } from "./RemainingWork";
 import { RevisionAddDialog } from "./RevisionAddDialog";
 import { RevisionHeaders } from "./RevisionHeaders";
 
@@ -30,15 +29,48 @@ const addCell = {
   color: C.faint,
 };
 
+// A registered cell links to its input screen. 입력 필요 is drawn as a button, not a badge, so it
+// reads as something to press (screens.md → S3); the other statuses stay quiet badges.
+function StatusLink({
+  registrationId,
+  status,
+  missingCount,
+}: {
+  registrationId: number;
+  status: string;
+  missingCount: number;
+}) {
+  return (
+    <Link
+      to={`/registrations/${registrationId}`}
+      className={status === "INCOMPLETE" ? undefined : "reg-status-link"}
+    >
+      {status === "INCOMPLETE" ? (
+        <span className="reg-need-btn" style={needButton}>
+          {missingCount > 0 ? `입력하기 · 필수 ${missingCount} ›` : "입력하기 ›"}
+        </span>
+      ) : (
+        <StatusBadge status={status} missingCount={missingCount} />
+      )}
+    </Link>
+  );
+}
+
+const note = (text: string) => (
+  <Typography.Text type="secondary" style={{ display: "block", fontSize: 12, marginBottom: 10 }}>
+    {text}
+  </Typography.Text>
+);
+
 const count = (text: string | number) => (
   <Typography.Text type="secondary" style={{ fontWeight: 400 }}>
     {text}
   </Typography.Text>
 );
 
-// S3 Project 허브, 상세 모드 (/projects/:pid): the registered Project 공통 and Revision별 Systems
-// in tables of the same shape (System Group → System → status), then the recommendations in a
-// card of their own (spec.md → Project 허브).
+// S3 Project 허브, 상세 모드 (/projects/:pid): the 남은 일 panel (입력 필요, 추가 필요), then the
+// registered Project 공통 and Revision별 Systems in tables of the same shape (System Group →
+// System → status). There is no recommendation card (spec.md → Project 허브).
 export function ProjectHubPage() {
   const pid = Number(useParams().pid);
   const navigate = useNavigate();
@@ -60,23 +92,15 @@ export function ProjectHubPage() {
   const { project, revisions, commonSystems, revisionMatrix } = hub.data;
   const addPath = `/projects/${project.id}/systems/new`;
   const registeredCommon = commonSystems.filter((s) => s.registrationId != null);
-  const systemCount = registeredCommon.length + revisionMatrix.length;
   const found = (r: HubMatrixRow) => r.name.toLowerCase().includes(q.trim().toLowerCase());
   const registered = revisionMatrix
     .flatMap((r) => Object.values(r.cells))
     .filter((c) => c.registrationId != null).length;
-  const recommended = recommendRows(hub.data);
+  const { needInput, needAdd } = remainingWork(hub.data);
 
   return (
     <Space orientation="vertical" size={14} style={{ width: "100%" }}>
       <Link to={overviewUrl()}>← Project System 현황</Link>
-      <StepIndicator
-        project
-        revision={revisions.length > 0}
-        system={systemCount > 0}
-        revisionCount={revisions.length}
-        systemCount={systemCount}
-      />
       <ProjectInfoCard
         card={project}
         lookups={lookups.data}
@@ -84,6 +108,7 @@ export function ProjectHubPage() {
         onChanged={reload}
         onDeleted={() => navigate("/overview")}
       />
+      <RemainingWork needInput={needInput} needAdd={needAdd} addPath={addPath} />
       {/* In registration order: Revision별 Systems need a Revision first (screens.md → S3). */}
       <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
         <Button
@@ -111,14 +136,17 @@ export function ProjectHubPage() {
         />
       )}
       <Card size="small" title="Project 공통 System">
+        {note("Revision과 관계없이 Project에 한 번 등록하는 System")}
         <HubSystemTable
           rows={registeredCommon}
           columns={[{ key: "status", title: "상태" }]}
           empty="등록된 공통 System이 없습니다"
           renderCell={(s) => (
-            <Link to={`/registrations/${s.registrationId}`}>
-              <StatusBadge status={s.status!} missingCount={s.missingCount ?? 0} />
-            </Link>
+            <StatusLink
+              registrationId={s.registrationId!}
+              status={s.status!}
+              missingCount={s.missingCount ?? 0}
+            />
           )}
         />
       </Card>
@@ -140,6 +168,9 @@ export function ProjectHubPage() {
           />
         }
       >
+        {note(
+          "EVT0, EVT1처럼 개발 차수마다 등록하는 System. Revision이 없으면 먼저 [+ Revision 추가]로 만드세요",
+        )}
         <RevisionHeaders
           revisions={revisions}
           onChanged={reload}
@@ -148,9 +179,11 @@ export function ProjectHubPage() {
             const cell = row.cells[String(r.id)];
             if (cell?.registrationId != null) {
               return (
-                <Link to={`/registrations/${cell.registrationId}`}>
-                  <StatusBadge status={cell.status!} missingCount={cell.missingCount ?? 0} />
-                </Link>
+                <StatusLink
+                  registrationId={cell.registrationId}
+                  status={cell.status!}
+                  missingCount={cell.missingCount ?? 0}
+                />
               );
             }
             return (
@@ -165,50 +198,6 @@ export function ProjectHubPage() {
           }}
         />
       </Card>
-      {recommended.length > 0 && (
-        <Card
-          size="small"
-          title={
-            <Space>
-              추천 System · 아직 등록되지 않음
-              {count(recommended.length)}
-            </Space>
-          }
-        >
-          <HubSystemTable
-            rows={recommended}
-            columns={[
-              { key: "targets", title: "대상" },
-              { key: "reasons", title: "추천 사유" },
-            ]}
-            empty={null}
-            renderCell={(row, col) =>
-              col === "targets" ? (
-                <Space wrap size={6}>
-                  {row.targets.map((t) => (
-                    <RecommendChip
-                      key={t.revisionId ?? 0}
-                      name={t.label}
-                      label={`${row.name} ${t.label} 등록`}
-                      tip={t.reasons.join("\n")}
-                      reasons={t.recommend ?? []}
-                      daysLeft={t.daysLeft}
-                      to={`${addPath}?${t.revisionId != null ? `revision=${t.revisionId}&` : ""}system=${row.systemId}`}
-                    />
-                  ))}
-                </Space>
-              ) : (
-                // one reason per line (spec.md → Project 허브)
-                <div>
-                  {row.reasons.map((x) => (
-                    <div key={x}>{x}</div>
-                  ))}
-                </div>
-              )
-            }
-          />
-        </Card>
-      )}
     </Space>
   );
 }

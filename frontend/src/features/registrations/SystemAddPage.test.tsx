@@ -166,7 +166,7 @@ describe("SystemAddPage (S4)", () => {
 
     await userEvent.click(card);
     expect(card).toHaveAttribute("aria-pressed", "true");
-    const panel = screen.getByRole("region", { name: "등록 계획" });
+    const panel = screen.getByRole("region", { name: "선택한 System" });
     expect(within(panel).getByText("Perf")).toBeInTheDocument();
 
     await userEvent.click(screen.getByTitle(/^전체 \d/));
@@ -267,16 +267,42 @@ describe("SystemAddPage (S4)", () => {
     expect(await screen.findByText("입력 화면")).toBeInTheDocument();
   });
 
+  it("says how the page works under the title, and that saving is what registers", async () => {
+    show("/projects/1/systems/new");
+    expect(
+      await screen.findByText(
+        "등록할 System을 고르세요. Revision별 System은 Revision도 고릅니다. [정보 입력으로]를 누르면 입력 화면이 열리고, 저장해야 등록됩니다.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("tells an empty panel what to do and why the button is off", async () => {
+    show("/projects/1/systems/new");
+    await screen.findByRole("radio", { name: "Bus Config 선택" });
+    const plan = screen.getByRole("region", { name: "선택한 System" });
+    expect(within(plan).getByText("왼쪽 표에서 System을 고르세요")).toBeInTheDocument();
+    expect(within(plan).getByRole("button", { name: "정보 입력으로 →" })).toBeDisabled();
+    expect(within(plan).getByText("System을 고르세요")).toBeInTheDocument();
+  });
+
+  it("drops the reason once a System and its Revision are chosen", async () => {
+    show("/projects/1/systems/new?revision=5");
+    await userEvent.click(await screen.findByRole("radio", { name: "Bus Config 선택" }));
+    const plan = screen.getByRole("region", { name: "선택한 System" });
+    expect(within(plan).getByRole("button", { name: "정보 입력으로 →" })).toBeEnabled();
+    expect(within(plan).queryByText(/을 고르세요|먼저 추가/)).not.toBeInTheDocument();
+  });
+
   it("plans the pick in the side panel and asks a PR System for its Revision", async () => {
     const router = show("/projects/1/systems/new");
     await userEvent.click(await screen.findByRole("radio", { name: "Bus Config 선택" }));
-    const plan = screen.getByRole("region", { name: "등록 계획" });
+    const plan = screen.getByRole("region", { name: "선택한 System" });
     expect(within(plan).getByText("Bus Config")).toBeInTheDocument();
     expect(within(plan).getByText("Revision을 고르세요")).toBeInTheDocument();
-    expect(within(plan).getByRole("button", { name: "다음" })).toBeDisabled();
+    expect(within(plan).getByRole("button", { name: "정보 입력으로 →" })).toBeDisabled();
     await userEvent.click(within(plan).getByLabelText("Revision"));
     await userEvent.click(await screen.findByTitle("EVT2"));
-    await userEvent.click(within(plan).getByRole("button", { name: "다음" }));
+    await userEvent.click(within(plan).getByRole("button", { name: "정보 입력으로 →" }));
     expect(router.state.location.search).toBe("?system=3&revision=6");
   });
 
@@ -305,7 +331,7 @@ describe("SystemAddPage (S4)", () => {
       within(screen.getByText("LibMgr").closest("tr")!).getByText("Project 공통"),
     ).toBeInTheDocument();
 
-    const plan = screen.getByRole("region", { name: "등록 계획" });
+    const plan = screen.getByRole("region", { name: "선택한 System" });
     await userEvent.click(screen.getByRole("radio", { name: "LibMgr 선택" }));
     expect(within(plan).getByText("Project 전체에 한 번 등록합니다")).toBeInTheDocument();
     expect(within(plan).queryByLabelText("Revision")).not.toBeInTheDocument();
@@ -340,15 +366,18 @@ describe("SystemAddPage (S4)", () => {
       </QueryClientProvider>,
     );
     await userEvent.click(await screen.findByRole("radio", { name: "Bus Config 선택" }));
-    const plan = screen.getByRole("region", { name: "등록 계획" });
+    const plan = screen.getByRole("region", { name: "선택한 System" });
     expect(within(plan).getByText("이 Project에는 아직 Revision이 없습니다")).toBeInTheDocument();
+    expect(within(plan).getByText("Revision을 먼저 추가하세요")).toBeInTheDocument();
     await userEvent.click(within(plan).getByRole("button", { name: "+ 새 Revision 추가" }));
     const dialog = await screen.findByRole("dialog"); // the only one; ids collide under test
     await userEvent.click(within(dialog).getByRole("radio", { name: "직접 입력" }));
     await userEvent.type(within(dialog).getByLabelText("Revision 이름"), "evt0");
     await userEvent.click(within(dialog).getByRole("button", { name: "추가" }));
-    await waitFor(() => expect(within(plan).getByRole("button", { name: "다음" })).toBeEnabled());
-    await userEvent.click(within(plan).getByRole("button", { name: "다음" }));
+    await waitFor(() =>
+      expect(within(plan).getByRole("button", { name: "정보 입력으로 →" })).toBeEnabled(),
+    );
+    await userEvent.click(within(plan).getByRole("button", { name: "정보 입력으로 →" }));
     expect(router.state.location.search).toBe("?system=3&revision=7");
   });
 
@@ -429,9 +458,9 @@ describe("SystemAddPage (S4)", () => {
   it("takes the Revision from the hub cell into the plan", async () => {
     show("/projects/1/systems/new?revision=5");
     await userEvent.click(await screen.findByRole("radio", { name: "Bus Config 선택" }));
-    const plan = screen.getByRole("region", { name: "등록 계획" });
+    const plan = screen.getByRole("region", { name: "선택한 System" });
     expect(within(plan).getByText(/A칩 \/ EVT1/)).toBeInTheDocument();
-    expect(within(plan).getByRole("button", { name: "다음" })).toBeEnabled();
+    expect(within(plan).getByRole("button", { name: "정보 입력으로 →" })).toBeEnabled();
   });
 });
 
@@ -486,7 +515,7 @@ describe("SystemAddPage (S4) · registration plan", () => {
   it("asks to register the missing predecessors too and lists the order", async () => {
     const router = showPlan("/projects/1/systems/new?revision=5");
     await userEvent.click(await screen.findByRole("radio", { name: "Bus Config 선택" }));
-    const plan = screen.getByRole("region", { name: "등록 계획" });
+    const plan = screen.getByRole("region", { name: "선택한 System" });
     expect(await within(plan).findByRole("checkbox", { name: /Zeta/ })).toBeChecked();
     expect(within(plan).getByRole("checkbox", { name: "Alpha 추가 전 · 함께 등록" })).toBeChecked();
     expect(
@@ -500,7 +529,7 @@ describe("SystemAddPage (S4) · registration plan", () => {
     ).toEqual(["1Zeta (선행)", "2Alpha (선행)", "3Bus Config"]);
     await userEvent.click(within(plan).getByRole("checkbox", { name: /Zeta/ }));
     expect(within(order).getAllByRole("listitem")).toHaveLength(2);
-    await userEvent.click(within(plan).getByRole("button", { name: "다음" }));
+    await userEvent.click(within(plan).getByRole("button", { name: "정보 입력으로 →" }));
     expect(router.state.location.search).toBe("?system=3&revision=5&plan=10%2C3&step=0");
   });
 
@@ -540,6 +569,15 @@ describe("SystemAddPage (S4) · registration plan", () => {
     await userEvent.click(screen.getByRole("button", { name: "저장하고 등록" }));
     expect(await screen.findByText("입력 화면")).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/registrations/93");
+    // S5 opens with the save-result banner (screens.md → S5).
+    expect(router.state.location.state).toEqual({
+      saved: { status: "INCOMPLETE", missingCount: 1 },
+    });
+  });
+
+  it("says on the input step that nothing is registered until it is saved", async () => {
+    showPlan("/projects/1/systems/new?system=3&revision=5&plan=11,10,3&step=0");
+    expect(await screen.findByText("아직 저장 전입니다. 저장해야 등록됩니다")).toBeInTheDocument();
   });
 
   it("drops an excluded System from the plan without registering it", async () => {

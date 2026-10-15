@@ -27,6 +27,7 @@
 | P9b 허브 화면 정리 | 완료 | 2026-10-13 | `p9b-done` |
 | P9c System 편집 정리 | 완료 | 2026-10-13 | `p9c-done` |
 | P9d 디자인 적용 | 완료 | 2026-10-13 | `p9d-done` |
+| P9e UX 직관성 개선 | 완료 | 2026-10-15 | `p9e-done` |
 | P10 이관 준비 | 대기 | | |
 | P11 배치 연동 (Airflow) | 대기 | | |
 
@@ -45,9 +46,15 @@ P10(이관 준비) 이전에 정리해 둔 것이다. 각 항목의 출처는 �
 - 포털 팀에 [ADR-0022](adr/0022-portal-integration-contract.md)의 "포털이 지킬 것"을 전달한다(특히 `userId` 덮어쓰기) ([notes.md](progress/notes.md) 「포털 연동 확정」).
 
 **확인하지 못한 것**
-- 820px 폭과 S3·S4·S5 화면은 눈으로 확인하지 않았다 ([P9d](progress/P9d-design.md)).
+- S4(System 추가)는 820px에서 표 열이 줄바꿈되고 390px에서 표와 오른쪽 패널이 깨진다. 표와 패널이 가로로 나란한 고정 구조(패널 폭 320px)가 원인이고 이 단계 이전부터 있던 문제다 ([P9e](progress/P9e-ux-clarity.md)).
+- P9e에서 사용자 피드백 4가지를 고쳤지만 실제 사용자가 풀렸다고 보는지는 아직 모른다. 같은 사용자에게 다시 보여 주고 막히는 곳을 확인한다 ([P9e](progress/P9e-ux-clarity.md)).
 - E2E는 `db-reset` 기준이다. snapshot을 깐 상태에서는 돌려 보지 않았다 ([notes.md](progress/notes.md) 「로컬 DB snapshot」).
 - E2E가 한 번씩 실패하고 원인을 조사하지 않았다: P0 "an ADMIN sees the ADMIN menu"(iframe 5초), P8 상태 체크 탭 대기 조건, P3 "a team's alias …". 다시 나오면 해당 대기 조건을 본다.
+
+**P9e에서 남긴 정리** ([P9e](progress/P9e-ux-clarity.md))
+- 백엔드 응답의 `counts.recommended`를 화면이 더 이상 쓰지 않는다. 지울 때는 Backend 테스트와 함께 정한다.
+- S1 System Group 필터가 "그룹 System이 등록되었거나 추천되는 Project"를 남기는 규칙을 "추가 필요" 기준으로 좁힐지 정한다(추천 열이 없어졌다).
+- S1 System 기준 보기의 Project 칩에 알람 없는 추천 칩이 남아 있다. 허브처럼 알람만 남길지 정한다.
 
 **알려진 한계 (설계상 남겨 둠)**
 - Link 동기화로 바뀐 값을 `:in_*`로 참조하는 기본값 쿼리는 다시 채우지 않는다 ([P6](progress/P6-link-prefill.md), [P9](progress/P9-bulk-apply.md)).

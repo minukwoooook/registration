@@ -54,7 +54,10 @@ const FORM: Form = {
   ],
 };
 
-function show(form: Form = FORM, path = "/registrations/1") {
+function show(
+  form: Form = FORM,
+  path: string | { pathname: string; state: unknown } = "/registrations/1",
+) {
   server.use(
     http.get(`${API}/lookups`, () => HttpResponse.json(LOOKUPS)),
     http.get(`${API}/registrations/1/form`, () => HttpResponse.json(form)),
@@ -87,6 +90,81 @@ describe("RegistrationPage → S12", () => {
     expect(await screen.findByText("System 기준")).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/systems/3");
     expect(router.state.location.search).toBe("?tab=compare&regs=1");
+  });
+});
+
+const patchSaved = (result: { status: string; missingCount: number }) =>
+  server.use(
+    http.patch(`${API}/registrations/1/values`, () =>
+      HttpResponse.json({ ...SAVED, ...result, invalidated: [] }),
+    ),
+  );
+
+describe("RegistrationPage (S5) · 저장 결과", () => {
+  it("tells a complete save in place, without moving the PM anywhere", async () => {
+    const router = show();
+    patchSaved({ status: "IN_PROGRESS", missingCount: 0 });
+    await userEvent.type(await screen.findByLabelText(/Jira/), "DV-A");
+    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(await screen.findByText("✓ 저장했습니다 · 입력 완료 상태입니다")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/registrations/1");
+    expect(screen.getByRole("button", { name: "저장됨 ✓" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "첫 빈 칸으로 이동" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Project로 돌아가기" }));
+    expect(await screen.findByText("허브")).toBeInTheDocument();
+  });
+
+  it("tells how many required cells are left and jumps to the first empty one", async () => {
+    Element.prototype.scrollIntoView = () => {};
+    show();
+    patchSaved({ status: "INCOMPLETE", missingCount: 2 });
+    await userEvent.type(await screen.findByLabelText(/Jira/), "x");
+    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(
+      await screen.findByText("저장했습니다 · 필수 항목 2개가 남았습니다"),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "첫 빈 칸으로 이동" }));
+    await waitFor(() =>
+      expect(screen.getByLabelText(/Jira/).closest("[data-input]")).toHaveAttribute(
+        "data-focused",
+        "true",
+      ),
+    );
+  });
+
+  it("only says 저장했습니다 for a status that is neither 입력 필요 nor 입력 완료", async () => {
+    show();
+    patchSaved({ status: "DEACTIVATED", missingCount: 1 });
+    await userEvent.type(await screen.findByLabelText(/Jira/), "x");
+    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(await screen.findByText("저장했습니다")).toBeInTheDocument();
+    expect(screen.queryByText(/필수 항목/)).not.toBeInTheDocument();
+  });
+
+  it("drops the banner as soon as the form is edited again", async () => {
+    show();
+    patchSaved({ status: "IN_PROGRESS", missingCount: 0 });
+    await userEvent.type(await screen.findByLabelText(/Jira/), "DV-A");
+    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    await screen.findByText("✓ 저장했습니다 · 입력 완료 상태입니다");
+    await userEvent.type(screen.getByLabelText(/Jira/), "1");
+    expect(screen.queryByText("✓ 저장했습니다 · 입력 완료 상태입니다")).not.toBeInTheDocument();
+  });
+
+  it("shows the banner once on arrival from the last System 추가 step", async () => {
+    show(FORM, {
+      pathname: "/registrations/1",
+      state: { saved: { status: "INCOMPLETE", missingCount: 1 } },
+    });
+    expect(
+      await screen.findByText("저장했습니다 · 필수 항목 1개가 남았습니다"),
+    ).toBeInTheDocument();
+  });
+
+  it("shows no banner on a plain visit", async () => {
+    show();
+    await screen.findByLabelText(/Jira/);
+    expect(screen.queryByText(/저장했습니다/)).not.toBeInTheDocument();
   });
 });
 

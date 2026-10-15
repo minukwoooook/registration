@@ -293,7 +293,7 @@ export function InputForm({
             loading={saving}
             onClick={save}
           >
-            {saveLabel}
+            {dirty || saveUnchanged ? saveLabel : "저장됨 ✓"}
           </Button>
         </div>
       )}
