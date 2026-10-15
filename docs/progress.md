@@ -547,7 +547,7 @@
 **결과**: `make lint`, Backend 단위 358 · DB 통합 461, Frontend 445, `make e2e`(P0~P9c 62 + P9d 2 = 64)를 돌렸다. 전체 E2E 첫 실행에서 2건이 실패했다: P9d S1 시나리오는 테스트의 locator가 알림 칩과 행 두 곳에 걸려서(테스트 수정), P3 "a team's alias …"는 팀 선택 뒤 과제명 칸이 안 나와서였다. 고친 뒤 P3·P9d만 다시 돌려 6건 모두 통과했고, P3 실패는 다시 나오지 않아 원인은 조사하지 않았다. E2E가 로컬 `REG`를 비우므로 실행 전 `make db-snapshot`, 실행 뒤 `make db-load-snapshot`으로 되돌렸다.
 
 **문서와 달라진 점** (사용자 결정, screens·spec·README·implementation-plan에 반영)
-- 시각 디자인 기준을 캔버스 시안에서 [design/ui-guide.md](design/ui-guide.md)와 샘플 HTML(`docs/design/`)로 바꿨다. 가이드와 다르게 정한 점은 screens.md "디자인 적용 규칙"에 있다.
+- 시각 디자인 기준을 캔버스 시안에서 샘플 디자인 가이드로 바꿨다. 이 가이드는 이후 [ui/style.md](ui/style.md)로 통합했고(샘플 HTML과 `docs/design/`은 삭제), 가이드와 다르게 정한 점도 style.md 본문에 흡수했다.
 - 상태명은 그대로 두고 색만 뜻에 맞췄다: 지원 중 파랑, 입력 필요 청회색, 완료 회색, 비활성 연회색. 황색은 기한·경고에만 쓴다. 히트맵 DONE은 "지원 종료"로 쓴다.
 - 상단 바에 로고·브레드크럼·푸터를 두지 않는다(포털 안 iframe).
 - S1: 요약 4칸(보이는 행의 합, 서버 변경 없음), 밑줄 탭, 필터 행. 팀 전환은 Select. ([초기화]는 2026-10-14에 제거, 아래 참고)

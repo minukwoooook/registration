@@ -8,7 +8,7 @@
 - 각 단계는 DB · Backend · Frontend를 함께 만드는 **세로 조각**이다. 단계가 끝나면 docker compose로 전체를 띄워 통합 테스트를 통과해야 다음 단계로 넘어간다.
 - 단계마다 마이그레이션 파일을 하나 이상 추가한다(`V00N__<단계>.sql`). 앞 단계의 테이블은 뒤 단계에서 필요한 만큼만 확장한다.
 - 설계 문서와 다르게 구현해야 하는 것이 생기면 먼저 문서를 고친다. 되돌리기 어려운 결정이면 ADR을 추가한다.
-- 각 단계의 화면은 [screens.md](screens.md)가 가리키는 캔버스 시안 보드(PM 최종안, ADMIN 페이지)를 기준으로 구현한다. 시안에 없는 부분은 같은 톤으로 만든다. P9d부터 색·글꼴·크기·배지 모양은 [design/ui-guide.md](design/ui-guide.md)를 따른다. 뒤 단계 기능이 들어갈 자리(추천 카드, [다른 등록에서 불러오기] 등)는 그 단계에서 채운다.
+- 각 단계의 화면은 [ui/screens.md](ui/screens.md)를 기준으로 구현하고, 색·글꼴·크기·배지 모양은 [ui/style.md](ui/style.md)를 따른다. 뒤 단계 기능이 들어갈 자리(추천 카드, [다른 등록에서 불러오기] 등)는 그 단계에서 채운다.
 - 아래 **결정 필요** 항목(D1~D10)은 표시한 단계를 시작하기 전에 정한다.
 
 ```mermaid
@@ -544,7 +544,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 
 ## P9d. 디자인 적용
 
-**목표**: 화면의 색·글꼴·크기·여백과 S1·S6의 페이지 구성을 [design/ui-guide.md](design/ui-guide.md)와 샘플 HTML에 맞춘다(screens.md → 전역 레이아웃, S1, S6, 공통 표시 규칙, 디자인 적용 규칙). 업무 규칙, API, URL 상태, 권한은 바꾸지 않는다. Backend·DB 변경이 없으므로 마이그레이션은 추가하지 않는다.
+**목표**: 화면의 색·글꼴·크기·여백과 S1·S6의 페이지 구성을 [ui/style.md](ui/style.md)에 맞춘다(ui/screens.md → 전역 레이아웃, S1, S6, 공통 표시 규칙). 업무 규칙, API, URL 상태, 권한은 바꾸지 않는다. Backend·DB 변경이 없으므로 마이그레이션은 추가하지 않는다.
 
 **Frontend**
 - 글꼴: `@fontsource/inter`, `@fontsource/noto-sans-kr`을 넣고 IBM Plex Sans KR을 뺀다. 코드·ID는 IBM Plex Mono 그대로. 기본 글자 14px.

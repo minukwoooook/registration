@@ -1,10 +1,10 @@
 import { ConfigProvider } from "antd";
 import type { CSSProperties, ReactNode } from "react";
 
-// Filters, search and alerts use 12px (ui-guide §3.2).
+// Filters, search and alerts use 12px (ui/style.md → 글꼴과 크기).
 const SMALL = { token: { fontSize: 12 } };
 
-// Page building blocks from docs/design/ui-guide.md §5–6. Sizes and responsive rules live in
+// Page building blocks from docs/ui/style.md → 레이아웃·컴포넌트. Sizes and responsive rules live in
 // styles/page.css (`reg-*` classes).
 
 type PageHeaderProps = { title: ReactNode; description?: ReactNode; actions?: ReactNode };

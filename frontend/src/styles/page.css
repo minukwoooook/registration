@@ -1,4 +1,4 @@
-/* Page layout and building blocks: docs/design/ui-guide.md §5–6, §9 (components/Page.tsx). */
+/* Page layout and building blocks: docs/ui/style.md → 레이아웃·컴포넌트·반응형 (components/Page.tsx). */
 
 .reg-main {
   max-width: 1360px;
@@ -262,7 +262,7 @@ button.reg-stat[aria-pressed="true"] {
   font-family: "IBM Plex Mono", monospace;
 }
 
-/* Heatmap cell button (ui-guide §8.2 `.cell:hover`) */
+/* Heatmap cell button (ui/style.md → 히트맵) */
 .reg-heat-cell {
   padding: 0;
   border: 0;

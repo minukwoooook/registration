@@ -15,7 +15,7 @@ type Props = {
   onOpen: (row: HeatmapRow, column: Column) => void;
 };
 
-// ui-guide §8.2 `.heat-table`
+// ui/style.md → 히트맵
 const line = "1px solid #edf0f4";
 const th: CSSProperties = {
   padding: "12px 10px",

@@ -1,4 +1,4 @@
-/* Bundled fonts (the company network may not reach a font CDN). docs/design/ui-guide.md §3 */
+/* Bundled fonts (the company network may not reach a font CDN). docs/ui/style.md → 글꼴과 크기 */
 @import "@fontsource/inter/400.css";
 @import "@fontsource/inter/500.css";
 @import "@fontsource/inter/600.css";
@@ -43,7 +43,7 @@ a:focus-visible {
   outline-offset: 3px;
 }
 
-/* Table header: small, quiet (ui-guide §7.2). */
+/* Table header: small, quiet (ui/style.md → 표). */
 .ant-table-wrapper .ant-table-thead > tr > th {
   font-size: 11px;
   font-weight: 500;

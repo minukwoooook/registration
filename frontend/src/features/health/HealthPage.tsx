@@ -26,7 +26,7 @@ const FOOT: Record<HeatState, string> = {
   DONE: "지원 기간 종료",
   DEACTIVATED: "수동 비활성",
 };
-// Label colours of the summary (ui-guide §4.3 요약·범례 글자).
+// Label colours of the summary (ui/style.md → 상태 표시, `STATE`).
 const TONE: Partial<Record<HeatState, string>> = {
   ERROR: "#b75b60",
   WARNING: "#b28a45",

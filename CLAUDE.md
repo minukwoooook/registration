@@ -15,7 +15,8 @@ The docs are written in Korean. Domain terms stay in English (Project, Revision,
 | What a term means | `CONTEXT.md` |
 | Business rules (status, Link/Prefill, defaults, recommendation, bind variables, concurrency) | `docs/spec.md` → "비즈니스 규칙" |
 | Tables, columns, owner views (`V_REG_*`) | `docs/erd.md` |
-| Routes and screens (S1…S11) | `docs/screens.md` |
+| Routes and screens (S1…S12) | `docs/ui/screens.md` |
+| Visual rules (type, status look, components); colour values are in `frontend/src/app/theme.ts` | `docs/ui/style.md` |
 | API conventions, endpoints, error codes | `docs/api.md` |
 | Backend modules, batch jobs, local vs. company environment | `docs/architecture.md` |
 | Build order, per-stage integration tests, open decisions D1–D10 | `docs/implementation-plan.md` |

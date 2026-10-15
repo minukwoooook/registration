@@ -1,6 +1,6 @@
 import type { ThemeConfig } from "antd";
 
-// Design tokens from docs/design/ui-guide.md §4. The one place colours live: components use `C`
+// Design tokens from docs/ui/style.md. The one place colours live: components use `C`
 // for custom pieces (badges, chips, stepper), `STATE` for status colours, and antd reads `theme`.
 export const C = {
   primary: "#315baf",
@@ -37,7 +37,7 @@ export const C = {
 /** One look per status, the same on every screen (screens.md → 공통 표시 규칙). */
 export const STATE = {
   progress: { bg: "#edf3fd", fg: "#577bb8" }, // IN_PROGRESS 입력 완료
-  // PM action (ui-guide → 2. 디자인 방향): INCOMPLETE 입력 필요 filled, 추가 필요 outlined
+  // PM action (ui/style.md → 디자인 방향): INCOMPLETE 입력 필요 filled, 추가 필요 outlined
   need: { bg: "#fdf0e8", fg: "#a85524" },
   end: { bg: "#f0f2f5", fg: "#939baa" }, // DONE 지원 종료 / 완료
   off: { bg: "#f8f9fb", fg: "#b5bbc5" }, // DEACTIVATED, 추가 전

@@ -54,7 +54,7 @@ const dot: CSSProperties = {
   flex: "none",
 };
 
-/** A heatmap state as dot + name on its pale background (ui-guide §8.2 `.cell`). */
+/** A heatmap state as dot + name on its pale background (ui/style.md → 히트맵). */
 export function HeatBadge({ state, style }: { state: HeatState | null; style?: CSSProperties }) {
   const { bg, fg } = look(state);
   return (
