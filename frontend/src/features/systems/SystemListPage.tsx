@@ -21,6 +21,7 @@ const pill = (style: React.CSSProperties) => ({
   borderRadius: 10,
   fontSize: 12,
   fontWeight: 500,
+  whiteSpace: "nowrap",
   ...style,
 });
 
@@ -69,6 +70,7 @@ export function SystemListPage() {
         loading={systems.isPending}
         dataSource={shown}
         pagination={false}
+        scroll={{ x: "max-content" }}
         columns={[
           {
             title: "System Group",

@@ -52,12 +52,15 @@ function Editor({ systemId, data, onSaved }: EditorProps) {
   const errors = save.isError ? (describeRejection(save.error) ?? [save.error.message]) : null;
 
   return (
-    <div style={{ display: "flex", gap: 14, alignItems: "flex-start" }}>
-      <Card style={{ flexGrow: 1 }} styles={{ body: { padding: "14px 16px" } }}>
+    <div className="reg-side-layout">
+      <Card styles={{ body: { padding: "14px 16px" } }}>
         <Space orientation="vertical" size={10} style={{ width: "100%" }}>
-          <Space>
-            <Typography.Text strong>상태 체크 쿼리</Typography.Text>
+          <div className="reg-card-head">
+            <Typography.Text strong className="reg-nowrap">
+              상태 체크 쿼리
+            </Typography.Text>
             <Radio.Group
+              className="reg-nowrap"
               optionType="button"
               buttonStyle="solid"
               value={use}
@@ -70,7 +73,7 @@ function Editor({ systemId, data, onSaved }: EditorProps) {
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
               사용 안 함이면 시스템 현황에서 "정상(체크 없음)"
             </Typography.Text>
-          </Space>
+          </div>
           <QueryEditor
             purpose="HEALTH"
             value={sql}
@@ -96,7 +99,7 @@ function Editor({ systemId, data, onSaved }: EditorProps) {
 function Recent({ systemId, data }: { systemId: number; data: HealthQuery }) {
   const { recent, items } = data;
   return (
-    <Card style={{ width: 360, flexShrink: 0 }} styles={{ body: { padding: "14px 16px" } }}>
+    <Card styles={{ body: { padding: "14px 16px" } }}>
       <Space orientation="vertical" size={8} style={{ width: "100%" }}>
         <Typography.Text strong>최근 결과</Typography.Text>
         <Space size={14}>

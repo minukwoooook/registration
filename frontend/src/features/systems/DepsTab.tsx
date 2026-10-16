@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, Card, Select, Space, Table, Tag, Typography } from "antd";
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { Link } from "react-router";
 import { ApiError, apiFetch } from "../../api/client";
 import type { Dependents, PredecessorList, SystemInfo, VersionDefinition } from "../../api/types";
@@ -87,12 +87,12 @@ export function DepsTab({ system }: { system: SystemInfo }) {
   const refs = dependents.data?.references ?? [];
 
   return (
-    <div style={{ display: "flex", gap: 14, alignItems: "flex-start" }}>
-      <Space orientation="vertical" size={12} style={{ flexGrow: 1, minWidth: 0 }}>
+    <div className="reg-side-layout" style={{ "--reg-side": "340px" } as CSSProperties}>
+      <Space orientation="vertical" size={12} style={{ minWidth: 0 }}>
         <Card size="small" role="region" aria-label="선행 System">
           <Space orientation="vertical" size={10} style={{ width: "100%" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <b>선행 System</b>
+            <div className="reg-card-head">
+              <b className="reg-nowrap">선행 System</b>
               <Typography.Text type="secondary">
                 이 System을 등록하기 전에 필요한 System
               </Typography.Text>
@@ -147,8 +147,8 @@ export function DepsTab({ system }: { system: SystemInfo }) {
         </Card>
         <Card size="small" role="region" aria-label="Input 연결">
           <Space orientation="vertical" size={10} style={{ width: "100%" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <b>Input 연결</b>
+            <div className="reg-card-head">
+              <b className="reg-nowrap">Input 연결</b>
               <Typography.Text type="secondary">
                 {`선행 System의 값을 이 System Input에 재사용 · ${
                   system.draftVersionId != null ? "Draft" : `발행 v${system.latestVersionNo ?? "-"}`
@@ -190,12 +190,7 @@ export function DepsTab({ system }: { system: SystemInfo }) {
           </Space>
         </Card>
       </Space>
-      <Card
-        size="small"
-        role="region"
-        aria-label="이 System을 참조하는 후행"
-        style={{ width: 340, flexShrink: 0 }}
-      >
+      <Card size="small" role="region" aria-label="이 System을 참조하는 후행">
         <Space orientation="vertical" size={10} style={{ width: "100%" }}>
           <b>이 System을 참조하는 후행</b>
           {(dependents.data?.successors ?? []).length === 0 && (

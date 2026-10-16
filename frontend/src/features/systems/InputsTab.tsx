@@ -1,5 +1,5 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Card, Col, Form, Input, Modal, Row, Segmented, Select, Space, Spin, Tag } from "antd";
+import { Card, Form, Input, Modal, Segmented, Select, Space, Spin, Tag } from "antd";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { ApiError, apiFetch, type ErrorField } from "../../api/client";
@@ -402,8 +402,8 @@ function Editor(p: EditorProps) {
         onDiscard={() => discard.mutate()}
         onPublish={() => publish.mutate()}
       />
-      <Row gutter={16}>
-        <Col span={6}>
+      <div className="reg-def-editor">
+        <div>
           <Card size="small" title="Section / Input">
             <DefinitionTree
               state={state}
@@ -437,17 +437,8 @@ function Editor(p: EditorProps) {
               }}
             />
           </Card>
-        </Col>
-        <Col span={10}>
-          <Card size="small" title="PM 화면 미리보기">
-            <PreviewPane
-              state={state}
-              querySqlById={p.querySqlById}
-              subcatTypes={p.lookups.subcatTypes}
-            />
-          </Card>
-        </Col>
-        <Col span={8}>
+        </div>
+        <div>
           <Card size="small" title="속성">
             <PropertyPanel
               section={selectedSection}
@@ -483,8 +474,17 @@ function Editor(p: EditorProps) {
               }}
             />
           </Card>
-        </Col>
-      </Row>
+        </div>
+        <div className="reg-def-preview">
+          <Card size="small" title="PM 화면 미리보기">
+            <PreviewPane
+              state={state}
+              querySqlById={p.querySqlById}
+              subcatTypes={p.lookups.subcatTypes}
+            />
+          </Card>
+        </div>
+      </div>
       {addingSection && (
         <AddGroupDialog
           lookups={p.lookups}

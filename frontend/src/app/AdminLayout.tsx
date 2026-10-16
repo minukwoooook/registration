@@ -44,13 +44,13 @@ export function AdminLayout() {
   const current = SCREENS.find((s) => pathname.startsWith(s.value))?.value;
   return (
     <Space orientation="vertical" size={12} style={{ width: "100%" }}>
-      <div data-admin-header style={{ display: "flex", alignItems: "center", gap: 12 }}>
+      <div data-admin-header className="reg-card-head" style={{ gap: 12 }}>
         <Typography.Title level={1} style={TITLE}>
           System 관리
         </Typography.Title>
         <Segmented options={SCREENS} value={current} onChange={(v) => navigate(v)} />
         <span style={{ flexGrow: 1 }} />
-        <div ref={setSlot} style={{ display: "flex", gap: 8, alignItems: "center" }} />
+        <div ref={setSlot} className="reg-card-head" />
       </div>
       <ToolbarSlot.Provider value={slot}>
         <Outlet />

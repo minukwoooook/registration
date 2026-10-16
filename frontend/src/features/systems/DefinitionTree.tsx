@@ -76,8 +76,10 @@ export function DefinitionTree(props: Props) {
               )
             }
           >
-            <Typography.Text strong>{s.name}</Typography.Text>
-            <Tag>{s.subcatType ?? "공통 Section"}</Tag>
+            <Typography.Text strong title={s.name} style={CUT}>
+              {s.name}
+            </Typography.Text>
+            <Tag style={KEEP}>{s.subcatType ?? "공통 Section"}</Tag>
           </Node>
           <div style={{ paddingLeft: 16 }}>
             <Inputs section={s} props={props} />
@@ -92,14 +94,31 @@ export function DefinitionTree(props: Props) {
 function Inputs({ section, props }: { section: ESection; props: Props }) {
   return section.inputs.map((i) => (
     <Node key={i.uid} uid={i.uid} nodeKey={i.inputKey} props={props}>
-      <Typography.Text>{i.label}</Typography.Text>
-      <Typography.Text type="secondary" style={{ fontSize: 12, whiteSpace: "nowrap" }}>
+      <Typography.Text title={i.label} style={CUT}>
+        {i.label}
+      </Typography.Text>
+      <Typography.Text
+        type="secondary"
+        title={i.inputKey}
+        style={{ ...CUT, fontSize: 12, flexShrink: 4 }}
+      >
         {i.inputKey}
       </Typography.Text>
-      <Tag variant="filled">{i.type}</Tag>
+      <Tag variant="filled" style={KEEP}>
+        {i.type}
+      </Tag>
     </Node>
   ));
 }
+
+// One line per node: names give way first and end in …; tags and buttons keep their size.
+const CUT: CSSProperties = {
+  minWidth: 0,
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  whiteSpace: "nowrap",
+};
+const KEEP: CSSProperties = { flexShrink: 0, whiteSpace: "nowrap", marginInlineEnd: 0 };
 
 function Node({
   uid,
@@ -127,12 +146,16 @@ function Node({
   };
   return (
     <div data-node style={style} onClick={() => props.onSelect(uid)}>
-      <Space size={4} style={{ flex: 1, minWidth: 0 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 4, flex: 1, minWidth: 0 }}>
         {children}
-        {props.errorKeys.has(nodeKey) && <Tag color="error">오류</Tag>}
-      </Space>
+        {props.errorKeys.has(nodeKey) && (
+          <Tag color="error" style={KEEP}>
+            오류
+          </Tag>
+        )}
+      </div>
       {!props.readOnly && (
-        <span onClick={(e) => e.stopPropagation()}>
+        <span style={KEEP} onClick={(e) => e.stopPropagation()}>
           {extra}
           <Button
             size="small"

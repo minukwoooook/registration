@@ -57,6 +57,12 @@ function show(data: HealthQuery = DATA, puts: unknown[] = []) {
 }
 
 describe("HealthTab (S8 상태 체크)", () => {
+  it("keeps the title on one line; a narrow header row wraps instead (style.md → 반응형)", async () => {
+    show();
+    const title = (await screen.findByText("상태 체크 쿼리")).closest(".reg-nowrap");
+    expect(title?.parentElement).toHaveClass("reg-card-head");
+  });
+
   it("shows the query, whether it is used, and the latest results worst first", async () => {
     show();
     expect(await screen.findByLabelText("SQL")).toHaveValue(SQL);

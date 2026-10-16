@@ -293,6 +293,44 @@ button.reg-stat[aria-pressed="true"] {
   align-items: center;
 }
 
+/* Text that must not break per character: titles, Segmented (style.md → 반응형) */
+.reg-nowrap {
+  white-space: nowrap;
+}
+/* Card header row: title, note and controls; wraps as a whole when narrow */
+.reg-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+/* Main card + fixed side card (S8 선후행 · 상태 체크); one column at 850px and below */
+.reg-side-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--reg-side, 360px);
+  gap: 14px;
+  align-items: start;
+}
+
+/* S8 입력 정의: tree | properties | preview, folding as it narrows (style.md → 반응형) */
+.reg-def-editor {
+  display: grid;
+  grid-template-columns: minmax(300px, 1.2fr) minmax(300px, 1.2fr) minmax(0, 1.3fr);
+  gap: 16px;
+  align-items: start;
+}
+.reg-def-editor > * {
+  min-width: 0;
+}
+@media (max-width: 1199px) {
+  .reg-def-editor {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  }
+  .reg-def-preview {
+    grid-column: 1 / -1;
+  }
+}
+
 @media (min-width: 1500px) {
   .reg-main {
     padding-top: 50px;
@@ -343,6 +381,10 @@ button.reg-stat[aria-pressed="true"] {
   }
   .reg-legend {
     gap: 12px;
+  }
+  .reg-def-editor,
+  .reg-side-layout {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

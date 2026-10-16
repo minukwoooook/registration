@@ -48,6 +48,13 @@ describe("SystemListPage (S7)", () => {
     );
   });
 
+  it("keeps cells on one line and scrolls inside the panel when narrow (style.md → 반응형)", async () => {
+    server.use(http.get(`${API}/admin/systems`, () => HttpResponse.json([sys({})])));
+    renderAt(tree, "/admin/systems");
+    await screen.findByText("Bus Config");
+    expect(screen.getByRole("table")).toHaveStyle({ width: "max-content" });
+  });
+
   it("lists systems with scope, owners and version state", async () => {
     server.use(
       http.get(`${API}/admin/systems`, () =>

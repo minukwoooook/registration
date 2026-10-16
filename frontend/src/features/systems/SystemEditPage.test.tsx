@@ -46,6 +46,12 @@ function setup(path: string) {
 }
 
 describe("SystemEditPage (S8)", () => {
+  it("a narrow header wraps as a whole instead of squeezing the System name (style.md → 반응형)", async () => {
+    setup("/admin/systems/1");
+    const title = await screen.findByRole("heading", { name: "Bus Config" });
+    expect(title.parentElement).toHaveClass("reg-card-head");
+  });
+
   it("shows the system header and the tabs, starting on basic info", async () => {
     setup("/admin/systems/1");
     expect(await screen.findByText("Bus Config")).toBeInTheDocument();

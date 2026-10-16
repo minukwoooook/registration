@@ -240,6 +240,17 @@ describe("InputsTab (S8 입력 정의)", () => {
     expect(onChanged).toHaveBeenCalled();
   });
 
+  it("lays out tree, properties, then preview (screens.md → S8 3단 편집기)", async () => {
+    base({ draft: null });
+    renderTab(system());
+    const tree = await screen.findByText("Section / Input");
+    const titles = [tree, screen.getByText("속성"), screen.getByText("PM 화면 미리보기")];
+    for (let i = 1; i < titles.length; i++)
+      expect(titles[i - 1].compareDocumentPosition(titles[i])).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+  });
+
   it("adds an input to the common Section, its key suggested from the label", async () => {
     base({ draft: COMMON_ONLY });
     let body: unknown;

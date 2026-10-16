@@ -55,6 +55,8 @@ describe("AdminLayout", () => {
     const title = await screen.findByRole("heading", { name: "System 관리" });
     const row = title.closest("[data-admin-header]") as HTMLElement;
     expect(within(row).getByRole("button", { name: "+ System" })).toBeInTheDocument();
+    // Narrow: the row wraps as a whole instead of squeezing the title (style.md → 반응형).
+    expect(row).toHaveClass("reg-card-head");
   });
 
   it("has no switch buttons inside a System (S8 has its own header)", async () => {

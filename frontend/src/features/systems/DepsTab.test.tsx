@@ -105,6 +105,15 @@ function show(preds = [SYSTEMS[1]]) {
 }
 
 describe("DepsTab (S8 선후행 · 연결)", () => {
+  it("keeps card titles on one line; a narrow header row wraps instead (style.md → 반응형)", async () => {
+    show();
+    for (const name of ["선행 System", "Input 연결"]) {
+      const title = within(await screen.findByRole("region", { name })).getByText(name);
+      expect(title).toHaveClass("reg-nowrap");
+      expect(title.parentElement).toHaveClass("reg-card-head");
+    }
+  });
+
   it("shows the predecessors, the Input links of the Draft and who refers to this System", async () => {
     show();
     const preds = await screen.findByRole("region", { name: "선행 System" });

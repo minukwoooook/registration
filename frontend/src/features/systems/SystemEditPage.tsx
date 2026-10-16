@@ -74,7 +74,7 @@ export function SystemEditPage() {
       <Link to="/admin/systems" style={{ fontSize: 12 }}>
         ← System 목록
       </Link>
-      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+      <div className="reg-card-head" style={{ gap: 10 }}>
         <Typography.Title level={1} style={TITLE}>
           {s.systemName}
         </Typography.Title>

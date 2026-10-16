@@ -52,6 +52,12 @@ describe("DefinitionTree", () => {
     expect(within(blk as HTMLElement).getByText("BLOCK")).toBeInTheDocument();
   });
 
+  it("keeps the full label and key as a title, since a narrow tree cuts them with …", () => {
+    setup();
+    for (const name of ["Jira Key", "jira_key", "Block별"])
+      expect(screen.getByTitle(name)).toHaveTextContent(name);
+  });
+
   it("selects an item on click", async () => {
     const p = setup();
     await userEvent.click(screen.getByText("Jira Key"));
