@@ -64,7 +64,7 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 |---|---|
 | `GET /overview?view=project\|system&team=mine\|all&status=ongoing\|all&system=&systemGroup=&q=` | S1 등록 현황. `team` 기본값은 `all`. `systemGroup`은 그룹 이름이고, 미분류는 `__NONE__`이다 |
 | `GET /projects/{id}/hub` | S3 허브 |
-| `GET /projects/{id}/system-candidates?revisionId=` | S4 System 선택: 발행된 System(사용 중이거나 이미 등록됨)마다 Code, 이름, 설명, Scope, System Group(`group`, 미분류면 `null`), 담당자 이름, 이 Project(PR은 그 Revision)의 등록 ID·상태, 내가 담당 여부, 추천 사유(`recommend`, 허브와 같은 객체 목록)와 `daysLeft`, 선행(`predecessors: [ { systemId, name, registrationId, status, missingCount } ]`, 이 Project·Revision 기준). `revisionId`가 없으면 PR System의 추천은 모든 Revision의 사유를 합치고 `daysLeft`는 가장 작은 값이다. |
+| `GET /projects/{id}/system-candidates?revisionId=` | S4 System 선택: 발행된 System(사용 중이거나 이미 등록됨)마다 Code, 이름, 설명, Scope, System Group(`group`, 미분류면 `null`), 담당자 이름, 이 Project(PR은 그 Revision)의 등록 ID·상태, 비활성이면 비활성화한 사용자 표시명과 시각(`deactivatedBy`, `deactivatedAt`, 아니면 `null`), 내가 담당 여부, 추천 사유(`recommend`, 허브와 같은 객체 목록)와 `daysLeft`, 선행(`predecessors: [ { systemId, name, registrationId, status, missingCount } ]`, 이 Project·Revision 기준). `revisionId`가 없으면 PR System의 추천은 모든 Revision의 사유를 합치고 `daysLeft`는 가장 작은 값이다. |
 | `POST /registration-plans` | S4 등록 계획(누락된 선행 System을 순서대로, 아래 예시) |
 | `GET /registrations/{id}/form` | S5 입력 |
 | `GET /systems/{id}/new-form?projectId=&revisionId=` | S4 입력 단계(Registration 생성 전 폼과 기본값 미리보기) |
@@ -94,8 +94,8 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 | 메서드 · 경로 | 용도 |
 |---|---|
 | `POST /registrations` | 생성(`changes`로 초기 값 포함 가능). Link·Prefill과 기본값을 채우고 상태를 계산하며, 이미 있는 후행에 Link를 동기화한다. 선택 항목 `origin`은 `MANUAL`(기본) 또는 `PREDECESSOR`(등록 계획의 선행 단계)다. |
-| `PATCH /registrations/{id}/values` | **변경된 칸만** 저장. 검증, Link 동기화, 상태 재계산 |
-| `PATCH /registrations/{id}` | 지원 기간(상태 재계산) |
+| `PATCH /registrations/{id}/values` | **변경된 칸만** 저장. 검증, Link 동기화, 상태 재계산. 비활성인 건은 409 `RULE_VIOLATION` |
+| `PATCH /registrations/{id}` | 지원 기간(상태 재계산). 비활성인 건은 409 `RULE_VIOLATION` |
 | `POST /registrations/{id}/deactivate` · `POST /registrations/{id}/reactivate` | 비활성, 해제. 응답 `{ status, missingCount }`. 이미 비활성인 건의 비활성화, 비활성이 아닌 건의 해제는 409. Link로 연결된 후행 Registration도 다시 계산한다(P6). |
 | `DELETE /registrations/{id}` | 삭제(204). PM은 사용자 입력이 없는 건만, ADMIN은 언제나(아니면 409). `?dryRun=true`는 `{ deletable, successors: [ { registrationId, systemName, projectDisplayName, revisionName } ] }`(후행 목록은 P6부터). Link로 연결된 후행을 다시 계산한다. |
 | `GET /registrations/{id}/copy-sources` · `POST /registrations/{id}/copy-preview` | 값 불러오기 대상(같은 System의 다른 Registration), 미리보기(아래 예시). 적용은 values PATCH, 출처 `COPY` |
@@ -216,6 +216,7 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 { "versionId": 12,
   "registration": { "id": 31, "systemId": 3, "versionId": 12, "versionNo": 2, "projectId": 1, "revisionId": 5,
                     "status": "INCOMPLETE", "missingCount": 3, "origin": "MANUAL",
+                    "deactivatedBy": null, "deactivatedAt": null,
                     "supportStart": null, "supportEnd": null, "supportEndDefault": "2026-07-22" },
   "predecessors": [ { "systemId": 1, "name": "JIRA", "registrationId": 20, "status": "IN_PROGRESS" } ],
   "sections": [

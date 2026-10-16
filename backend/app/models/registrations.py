@@ -113,6 +113,8 @@ class RegistrationHeader(CamelModel):
     status: str
     missing_count: int
     origin: str
+    deactivated_by: str | None = None  # name of who deactivated it; None unless DEACTIVATED
+    deactivated_at: datetime | None = None
     support_start: date | None
     support_end: date | None
     support_end_default: date | None
@@ -332,6 +334,8 @@ class SystemCandidate(CamelModel):
     owner_names: list[str]
     registration_id: int | None
     status: str | None
+    deactivated_by: str | None = None  # name of who deactivated it; None unless DEACTIVATED
+    deactivated_at: datetime | None = None
     mine: bool  # the viewer is a System Owner
     recommend: list[ReasonOut] = []
     days_left: int | None = None

@@ -3080,6 +3080,10 @@ export interface components {
             missingCount: number;
             /** Origin */
             origin: string;
+            /** Deactivatedby */
+            deactivatedBy?: string | null;
+            /** Deactivatedat */
+            deactivatedAt?: string | null;
             /** Supportstart */
             supportStart: string | null;
             /** Supportend */
@@ -3376,6 +3380,10 @@ export interface components {
             registrationId: number | null;
             /** Status */
             status: string | null;
+            /** Deactivatedby */
+            deactivatedBy?: string | null;
+            /** Deactivatedat */
+            deactivatedAt?: string | null;
             /** Mine */
             mine: boolean;
             /**

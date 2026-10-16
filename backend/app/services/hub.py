@@ -23,7 +23,7 @@ from app.models.registrations import (
 )
 from app.repositories import erp, projects, revisions
 from app.repositories.projects import ProjectRow
-from app.services import recommendations
+from app.services import recommendations, registrations
 
 
 def _compare_view(p: ProjectRow) -> dict:
@@ -180,6 +180,7 @@ def system_candidates(
     def rev_of(system_id: int) -> int | None:
         return None if world.systems[system_id].scope == "P" else revision_id
 
+    off = registrations.deactivations(conn, [(b.id, b.status) for b in view.regs.values()])
     out = []
     for s in world.systems.values():
         key = (s.id, rev_of(s.id))
@@ -215,6 +216,8 @@ def system_candidates(
                 owner_names=[o.name for o in s.owners],
                 registration_id=b.id if b else None,
                 status=b.status if b else None,
+                deactivated_by=off[b.id][0] if b and b.id in off else None,
+                deactivated_at=off[b.id][1] if b and b.id in off else None,
                 mine=any(o.user_id == viewer for o in s.owners),
                 recommend=recommendations.reasons_out(reasons),
                 days_left=left,

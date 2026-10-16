@@ -471,7 +471,7 @@ def create(conn, body: RegistrationIn, user: CurrentUser, origin: str = "MANUAL"
 
 
 def save_values(conn, reg_id: int, body: ValuesPatch, user: CurrentUser) -> SaveOut:
-    reg = reg_or_404(conn, reg_id)
+    reg = editable_or_409(conn, reg_id)
     ctx = reg_context(conn, reg)
     warnings: list[Warning] = []
     invalidated: list[Invalidated] = []
@@ -727,7 +727,7 @@ def _rerun_actions(
 
 
 def set_support_period(conn, reg_id: int, body: SupportPeriodPatch, user: CurrentUser) -> SaveOut:
-    reg = reg_or_404(conn, reg_id)
+    reg = editable_or_409(conn, reg_id)
     changes = body.model_dump(exclude_unset=True)
     start = changes.get("support_start", reg.support_start)
     end = changes.get("support_end", reg.support_end)
@@ -761,6 +761,22 @@ def reg_or_404(conn, reg_id: int) -> RegRow:
     reg = repo.get(conn, reg_id)
     if reg is None:
         raise ApiError(404, "NOT_FOUND", "Registration이 없습니다")
+    return reg
+
+
+def deactivations(conn, regs: list[tuple[int, str]]) -> dict[int, tuple[str, datetime]]:
+    """Reg ID -> (user name, time) of who deactivated each DEACTIVATED (reg ID, status) pair."""
+    found = repo.last_deactivations(conn, [i for i, status in regs if status == "DEACTIVATED"])
+    names = users.names(conn, [by for by, _ in found.values()])
+    return {i: (names.get(by, by), at) for i, (by, at) in found.items()}
+
+
+def editable_or_409(conn, reg_id: int) -> RegRow:
+    """A user edit (values, Items, support period) needs a Registration that is not DEACTIVATED
+    (spec → 비활성화 / 해제)."""
+    reg = reg_or_404(conn, reg_id)
+    if reg.status == "DEACTIVATED":
+        raise ApiError(409, "RULE_VIOLATION", "비활성인 등록은 수정할 수 없습니다")
     return reg
 
 
@@ -868,6 +884,7 @@ def form(conn, reg_id: int, user: CurrentUser) -> FormOut:
     ctx = reg_context(conn, reg)
     state = load_state(conn, reg_id, ctx)
     result = _evaluate(conn, reg.status, reg.support_end, ctx, state)
+    off_by, off_at = deactivations(conn, [(reg.id, reg.status)]).get(reg.id, (None, None))
     header = RegistrationHeader(
         id=reg.id,
         system=SystemRef(
@@ -887,6 +904,8 @@ def form(conn, reg_id: int, user: CurrentUser) -> FormOut:
         status=reg.status,
         missing_count=reg.missing_count,
         origin=reg.origin,
+        deactivated_by=off_by,
+        deactivated_at=off_at,
         support_start=reg.support_start,
         support_end=reg.support_end,
         support_end_default=result.default_end,

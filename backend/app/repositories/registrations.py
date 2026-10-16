@@ -314,6 +314,25 @@ def add_event(
         )
 
 
+def last_deactivations(
+    conn: oracledb.Connection, reg_ids: list[int]
+) -> dict[int, tuple[str, datetime]]:
+    """Reg ID -> (user ID, time) of the latest manual DEACTIVATE (to 'Y') event."""
+    if not reg_ids:
+        return {}
+    binds = {f"r{i}": r for i, r in enumerate(reg_ids)}
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT REG_ID, CHANGED_BY, CHANGED_AT FROM ("
+            " SELECT REG_ID, CHANGED_BY, CHANGED_AT,"
+            " ROW_NUMBER() OVER (PARTITION BY REG_ID ORDER BY HIST_ID DESC) RN"
+            " FROM R_REG_EVENT_HIST WHERE EVENT_TYPE = 'DEACTIVATE' AND TO_VALUE = 'Y'"
+            f" AND REG_ID IN ({', '.join(':' + k for k in binds)})) WHERE RN = 1",
+            binds,
+        )
+        return {reg_id: (by, at) for reg_id, by, at in cur.fetchall()}
+
+
 # --- history ---------------------------------------------------------------------------------
 
 

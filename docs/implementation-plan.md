@@ -31,7 +31,8 @@ flowchart LR
     P9b --> P9c[P9c System 편집 정리]
     P9c --> P9d[P9d 디자인 적용]
     P9d --> P9e[P9e UX 직관성 개선]
-    P9e --> P10
+    P9e --> P9f[P9f 자동 등록 연결 · 비활성 입력 차단]
+    P9f --> P10
     P10 --> P11[P11 배치 연동 · Airflow]
 ```
 
@@ -101,6 +102,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 | P9c. System 편집 정리 | [plan/P9c-system-edit.md](plan/P9c-system-edit.md) |
 | P9d. 디자인 적용 | [plan/P9d-design.md](plan/P9d-design.md) |
 | P9e. UX 직관성 개선 | [plan/P9e-ux-clarity.md](plan/P9e-ux-clarity.md) |
+| P9f. 자동 등록 연결 · 비활성 입력 차단 | [plan/P9f-default-system-registration.md](plan/P9f-default-system-registration.md) |
 
 ## P10. 이관 준비 · 전체 회귀
 

@@ -66,10 +66,48 @@ def test_deactivate_and_reactivate_record_events_and_recompute(api, admin_conn, 
     ]
 
 
-def test_a_deactivated_registration_can_still_be_edited(api, reg):
+def test_a_deactivated_registration_cannot_be_edited_until_reactivated(api, reg):
     api.post(f"{REG}/{reg}/deactivate", headers=PM)
+    msg = "비활성인 등록은 수정할 수 없습니다"
+
+    r = api.patch(
+        f"{REG}/{reg}/values",
+        json={"changes": [change("jira_key", ["A"])]},
+        headers=PM,
+    )
+    assert (r.status_code, r.json()["code"], r.json()["message"]) == (
+        409,
+        "RULE_VIOLATION",
+        msg,
+    )
+    r = api.patch(f"{REG}/{reg}", json={"supportStart": "2026-11-01"}, headers=PM)
+    assert (r.status_code, r.json()["message"]) == (409, msg)
+
+    api.post(f"{REG}/{reg}/reactivate", headers=PM)
     out = _save(api, reg, change("jira_key", ["A"]))
-    assert (out["status"], out["missingCount"]) == ("DEACTIVATED", 0)
+    assert (out["status"], out["missingCount"]) == ("IN_PROGRESS", 0)
+
+
+def test_who_and_when_it_was_deactivated_is_shown_until_it_is_reactivated(api, reg):
+    def seen():
+        head = api.get(f"{REG}/{reg}/form", headers=PM).json()["registration"]
+        q = f"revisionId={head['revision']['id']}"
+        cands = api.get(
+            f"/api/v1/projects/{head['project']['id']}/system-candidates?{q}", headers=PM
+        )
+        cand = next(c for c in cands.json() if c["registrationId"] == reg)
+        return (head["deactivatedBy"], head["deactivatedAt"]), (
+            cand["deactivatedBy"],
+            cand["deactivatedAt"],
+        )
+
+    assert seen() == ((None, None), (None, None))
+    api.post(f"{REG}/{reg}/deactivate", headers=PM)
+    (form_by, form_at), (cand_by, cand_at) = seen()
+    assert (form_by, cand_by) == ("name-pm01", "name-pm01")
+    assert form_at is not None and cand_at == form_at
+    api.post(f"{REG}/{reg}/reactivate", headers=PM)
+    assert seen() == ((None, None), (None, None))
 
 
 # --- delete ----------------------------------------------------------------------------------
