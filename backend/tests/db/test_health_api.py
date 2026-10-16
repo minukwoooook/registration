@@ -46,7 +46,6 @@ def test_a_new_system_has_no_health_query(api):
         "use": False,
         "recent": {"ok": 0, "warn": 0, "fail": 0, "lastCheckedAt": None},
         "items": [],
-        "samples": [],
     }
 
 
@@ -123,6 +122,19 @@ def test_health_query_of_a_p_system_cannot_use_revision(api):
     s = create_system(api, "HC1", "P")
     r = put_health(api, s["id"], "SELECT 'OK' STATUS, :revision MESSAGE FROM DUAL")
     assert r.status_code == 422
+
+
+def test_the_example_query_cannot_be_saved_or_tested_until_its_table_is_filled_in(api):
+    s = create_system(api, "HC1", "P")
+    sql = "SELECT STATUS, MESSAGE\nFROM <your_status_table>\nWHERE PROJECT = :project_code"
+    rejected = [{"reason": "TEMPLATE_PLACEHOLDER", "detail": "<YOUR_STATUS_TABLE>"}]
+    for use in (True, False):
+        r = put_health(api, s["id"], sql, use=use)
+        assert (r.status_code, r.json()["fields"]) == (422, rejected), use
+    p = create_project(api)
+    body = {"purpose": "HEALTH", "sqlText": sql, "systemId": s["id"], "sampleProjectId": p["id"]}
+    r = api.post(f"{V1}/admin/queries/test", json=body, headers=ADMIN)
+    assert (r.status_code, r.json()["fields"]) == (422, rejected)
 
 
 def test_changing_scope_to_p_is_blocked_by_a_revision_bind(api):
@@ -308,7 +320,7 @@ def test_the_job_checks_every_target(api, admin_conn):
     assert len(mails(admin_conn)) == 1
 
 
-def test_the_tab_shows_recent_results_worst_first_and_sample_registrations(api, admin_conn):
+def test_the_tab_shows_recent_results_worst_first(api, admin_conn):
     s, bad = setup_reg(api, admin_conn)
     p = _a1[0][0]
     evt1 = add_revision(api, p, "EVT1")
@@ -316,7 +328,7 @@ def test_the_tab_shows_recent_results_worst_first_and_sample_registrations(api, 
         api, s["id"], p, evt1["id"], changes=[{"inputKey": "spec_path", "values": ["good"]}]
     )["id"]
     evt2 = add_revision(api, p, "EVT2")
-    unchecked = register(api, s["id"], p, evt2["id"])["id"]
+    register(api, s["id"], p, evt2["id"])  # not checked yet: not in items
     run(api, good)
     run(api, bad)
     run(api, bad)
@@ -330,11 +342,7 @@ def test_the_tab_shows_recent_results_worst_first_and_sample_registrations(api, 
         (bad, "A one/EVT0", "FAIL", "A1/EVT0:bad", 2),
         (good, "A one/EVT1", "OK", "A1/EVT1:good", 0),
     ]
-    assert [(x["registrationId"], x["label"]) for x in body["samples"]] == [
-        (bad, "A one/EVT0"),
-        (good, "A one/EVT1"),
-        (unchecked, "A one/EVT2"),
-    ]
+    assert "samples" not in body
 
 
 def test_the_job_needs_the_token(api):
@@ -402,26 +410,120 @@ def test_purge_history_drops_results_and_jobs_older_than_90_days(api, admin_conn
         clock.set_fixed(None)
 
 
-def test_query_test_with_a_sample_registration_judges_without_saving(api, admin_conn):
-    _, reg_id = setup_reg(api, admin_conn)
-    r = api.post(
+def health_test(api, system_id: int | None, sql: str = SPEC_SQL, **body):
+    return api.post(
         f"{V1}/admin/queries/test",
-        json={"purpose": "HEALTH", "sqlText": SPEC_SQL, "sampleRegId": reg_id},
+        json={"purpose": "HEALTH", "sqlText": sql, "systemId": system_id, **body},
         headers=ADMIN,
+    )
+
+
+def test_query_test_binds_the_sample_project_and_the_values_given_without_saving(api, admin_conn):
+    s, reg_id = setup_reg(api, admin_conn)
+    project_id, revision_id = _a1[0]
+    r = health_test(
+        api,
+        s["id"],
+        sampleProjectId=project_id,
+        sampleRevisionId=revision_id,
+        binds={"in_spec_path": "bad"},
     )
     assert r.status_code == 200, r.json()
     assert r.json()["rows"] == [["FAIL", "A1/EVT0:bad"]]
     assert r.json()["health"] == {"status": "FAIL", "message": "A1/EVT0:bad"}
     assert latest(admin_conn, reg_id) is None
-    bad = api.post(
-        f"{V1}/admin/queries/test",
-        json={"purpose": "HEALTH", "sqlText": "SELECT 'OK' STATUS, :in_nope MESSAGE FROM DUAL",
-              "sampleRegId": reg_id},
-        headers=ADMIN,
-    )  # fmt: skip
-    assert bad.status_code == 422
-    missing = {"purpose": "HEALTH", "sqlText": SPEC_SQL, "sampleRegId": 999999}
-    assert api.post(f"{V1}/admin/queries/test", json=missing, headers=ADMIN).status_code == 404
+
+
+def test_query_test_runs_on_a_project_without_this_systems_registration(api, admin_conn):
+    s = publish_system(api, "HC1", "PR", section("common", text_input("spec_path")))
+    p = create_project(api, "A1", "A one")
+    evt0 = add_revision(api, p["id"], "EVT0")
+    r = health_test(api, s["id"], sampleProjectId=p["id"], sampleRevisionId=evt0["id"])
+    assert r.status_code == 200, r.json()
+    assert r.json()["health"] == {"status": "OK", "message": "A1/EVT0:"}
+
+
+def test_query_test_checks_the_binds_against_the_system(api):
+    s = publish_system(api, "HC1", "P", section("common", text_input("spec_path")))
+    for bad in (":revision", ":in_nope", ":item_name"):
+        r = health_test(api, s["id"], f"SELECT 'OK' STATUS, {bad} MESSAGE FROM DUAL")
+        assert r.status_code == 422, bad
+        assert r.json()["fields"] == [{"reason": "BIND_NOT_ALLOWED", "detail": bad[1:]}]
+    assert health_test(api, None).status_code == 400
+    assert health_test(api, 999999).status_code == 404
+
+
+# --- GET /admin/systems/{id}/health-query/binds ----------------------------------------------
+
+
+def binds_of(api, system_id: int, query: str = ""):
+    return api.get(f"{V1}/admin/systems/{system_id}/health-query/binds{query}", headers=ADMIN)
+
+
+def test_binds_without_a_sample_name_what_the_query_may_use(api):
+    multi = {
+        "inputKey": "tags",
+        "type": "BUTTON",
+        "label": "Tags",
+        "attrs": [
+            {"key": "option_source", "values": ["STATIC"]},
+            {"key": "multi_yn", "values": ["Y"]},
+        ],
+        "options": [{"value": "a", "label": "a"}],
+    }
+    s = publish_system(
+        api,
+        "HC1",
+        "PR",
+        section("common", text_input("spec_path", label="Spec 경로"), multi),
+        item_section("blk", text_input("blk_path")),
+    )
+    r = binds_of(api, s["id"])
+    assert r.status_code == 200, r.json()
+    assert r.json() == {
+        "registrationId": None,
+        "binds": [
+            {"name": "project_code", "label": "Project 코드", "value": None, "editable": False},
+            {"name": "revision", "label": "Revision", "value": None, "editable": False},
+            {"name": "in_spec_path", "label": "Spec 경로", "value": None, "editable": True},
+        ],
+    }
+    p = publish_system(api, "HC2", "P", section("common", text_input("note")))
+    assert [b["name"] for b in binds_of(api, p["id"]).json()["binds"]] == [
+        "project_code",
+        "in_note",
+    ]
+
+
+def test_binds_of_a_sample_fill_its_codes_and_this_systems_saved_values(api, admin_conn):
+    s, reg_id = setup_reg(api, admin_conn, spec="saved")
+    project_id, revision_id = _a1[0]
+    got = binds_of(api, s["id"], f"?projectId={project_id}&revisionId={revision_id}").json()
+    assert got["registrationId"] == reg_id
+    assert [(b["name"], b["value"]) for b in got["binds"]] == [
+        ("project_code", "A1"),
+        ("revision", "EVT0"),
+        ("in_spec_path", "saved"),
+    ]
+    evt1 = add_revision(api, project_id, "EVT1")
+    got = binds_of(api, s["id"], f"?projectId={project_id}&revisionId={evt1['id']}").json()
+    assert got["registrationId"] is None
+    assert [(b["name"], b["value"]) for b in got["binds"]] == [
+        ("project_code", "A1"),
+        ("revision", "EVT1"),
+        ("in_spec_path", None),
+    ]
+
+
+def test_binds_of_a_missing_sample_are_rejected(api, admin_conn):
+    s, _ = setup_reg(api, admin_conn)
+    other = create_project(api, "B1", "B one")
+    evt = add_revision(api, other["id"], "EVT0")
+    project_id, _ = _a1[0]
+    assert binds_of(api, s["id"], "?projectId=999999").status_code == 404
+    bad = binds_of(api, s["id"], f"?projectId={project_id}&revisionId={evt['id']}")
+    assert bad.status_code == 400
+    assert binds_of(api, 999999).status_code == 404
 
 
 def test_deleting_a_registration_drops_its_results(api, admin_conn):

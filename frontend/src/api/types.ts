@@ -90,6 +90,8 @@ export type AlarmRule = S["AlarmRuleOut"];
 
 // Health Check (P8): S8 상태 체크 tab, S6 히트맵, the job runner
 export type HealthQuery = S["HealthQueryOut"];
+export type HealthBinds = S["HealthBindsOut"];
+export type HealthBind = S["HealthBind"];
 export type HealthItem = S["HealthItem"];
 export type CheckResult = S["CheckOut"];
 export type HealthHistory = S["HealthHistoryOut"];

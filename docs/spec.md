@@ -242,8 +242,11 @@
   - 여러 행이면 가장 나쁜 상태(FAIL > WARN > OK)를 쓰고, 그 상태인 행들의 `MESSAGE`를 " / "로 잇는다.
   - `STATUS`가 OK/WARN/FAIL이 아니면 FAIL과 "체크 쿼리 실행 실패: 알 수 없는 STATUS …"다.
 - 바인드 변수는 `:project_code`, `:revision`(PR System만), 공통 Section의 단일 값 Input `:in_<key>`(저장된 값)만 쓸 수 있다. Health Check는 Registration 단위라 `:item_name`과 Item Section의 `:in_*`는 쓸 수 없다(저장할 때 막는다). 참조한 칸이 비어 있으면 NULL로 실행한다.
+- S8에서 [사용]으로 바꿀 때 SQL이 비어 있으면 예제 쿼리(`FROM <YOUR_STATUS_TABLE>`, PR System이면 `:revision` 조건 포함)를 넣는다. 예제의 `<YOUR_STATUS_TABLE>`이 남은 쿼리는 저장과 테스트를 막는다(422 `QUERY_REJECTED`, `TEMPLATE_PLACEHOLDER`). 그대로 두면 정기 체크마다 오류로 FAIL이 되기 때문이다.
 - 한 건 즉시 체크(히트맵·체크 이력에서 누구나)도 배치와 결과 저장·연속 횟수·메일이 같다. 대상이 아니면 실행하지 않는다.
-- S8 [테스트 실행]은 샘플 Registration의 값으로 실행해 판정만 보여주고 결과를 저장하지 않는다.
+- S8 [테스트 실행]은 판정만 보여주고 결과를 저장하지 않는다. 이 System의 등록이 아직 없어도 테스트할 수 있다.
+  - 샘플은 Project(PR System이면 Revision까지)로 고르고, 필수다. 어느 System이든 등록이 1건 이상 있는 Project만 고를 수 있다.
+  - `:project_code`·`:revision`은 샘플의 값이다. `:in_<key>`는 그 Project(·Revision)에 이 System의 Registration이 있으면 저장된 값으로 미리 채우고, 없으면 비운다. ADMIN이 테스트용으로 고칠 수 있고 저장하지 않는다. 빈 값은 NULL이다.
 - 결과는 최신값(`HEALTH_LATEST`)과 이력(`HEALTH_HIST`, 90일)으로 저장한다.
 - FAIL이 **연속 2회** 나면 System Owner에게 메일을 보낸다. 연속 횟수가 정확히 2가 되는 순간에만 보내고, 3회째부터는 보내지 않는다. OK나 WARN이 한 번이라도 나오면 연속 횟수를 0으로 되돌린다.
   - 메일: 제목 `[상태 체크 오류] <Project>/<Revision> · <System 이름>`, 본문에 메시지, 연속 횟수, 마지막 체크 시각, 입력 화면 바로가기.

@@ -63,7 +63,7 @@ export function SystemEditPage() {
     },
     { key: "deps", label: "선후행 · 연결", children: <DepsTab system={s} /> },
     { key: "defaults", label: "기본 적용 · 알람", children: <DefaultsTab system={s} /> },
-    { key: "health", label: "상태 체크", children: <HealthTab systemId={sid} /> },
+    { key: "health", label: "상태 체크", children: <HealthTab systemId={sid} scope={s.scope} /> },
     { key: "versions", label: "버전 · 일괄 적용", children: <VersionsTab systemId={sid} /> },
     { key: "pivot", label: "PIVOT SQL", children: <PivotTab systemId={sid} /> },
   ];

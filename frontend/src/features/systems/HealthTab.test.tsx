@@ -31,10 +31,16 @@ const DATA: HealthQuery = {
       checkedAt: "2026-10-05T14:00:00",
     },
   ],
-  samples: [{ registrationId: 31, label: "A칩/EVT1" }],
 };
 
-function show(data: HealthQuery = DATA, puts: unknown[] = []) {
+const EMPTY: HealthQuery = {
+  sqlText: null,
+  use: false,
+  recent: { ok: 0, warn: 0, fail: 0, lastCheckedAt: null },
+  items: [],
+};
+
+function show(data: HealthQuery = DATA, puts: unknown[] = [], scope: "P" | "PR" = "PR") {
   server.use(
     http.get(`${API}/admin/systems/1/health-query`, () => HttpResponse.json(data)),
     http.put(`${API}/admin/systems/1/health-query`, async ({ request }) => {
@@ -53,7 +59,7 @@ function show(data: HealthQuery = DATA, puts: unknown[] = []) {
       return HttpResponse.json({ ...data, ...body });
     }),
   );
-  renderAt(<HealthTab systemId={1} />);
+  renderAt(<HealthTab systemId={1} scope={scope} />);
 }
 
 describe("HealthTab (S8 상태 체크)", () => {
@@ -79,6 +85,23 @@ describe("HealthTab (S8 상태 체크)", () => {
       "/health?team=all&systemIds=1",
     );
     expect(screen.getByText("FAIL 연속 2회 시 담당자에게 메일")).toBeInTheDocument();
+  });
+
+  it("shows the binds of this System's check query", async () => {
+    server.use(
+      http.get(`${API}/admin/systems/1/health-query/binds`, () =>
+        HttpResponse.json({
+          registrationId: null,
+          binds: [
+            { name: "project_code", label: "Project 코드", value: null, editable: false },
+            { name: "in_spec", label: "Spec 경로", value: null, editable: true },
+          ],
+        }),
+      ),
+    );
+    show();
+    expect(await screen.findByText(":in_spec")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "테스트 실행" })).toBeDisabled();
   });
 
   it("saves the edited query and the use flag", async () => {
@@ -116,13 +139,54 @@ describe("HealthTab (S8 상태 체크)", () => {
   });
 
   it("says when nothing was checked yet", async () => {
-    show({
-      sqlText: null,
-      use: false,
-      recent: { ok: 0, warn: 0, fail: 0, lastCheckedAt: null },
-      items: [],
-      samples: [],
-    });
+    show(EMPTY);
     expect(await screen.findByText("아직 체크 결과가 없습니다")).toBeInTheDocument();
+  });
+
+  it("turning it on with no query writes the example, which cannot be saved as is", async () => {
+    show(EMPTY);
+    const sql = await screen.findByLabelText("SQL");
+    await userEvent.click(screen.getByText("사용", { exact: true }));
+    expect(sql).toHaveValue(
+      "SELECT STATUS, MESSAGE\nFROM <YOUR_STATUS_TABLE>\nWHERE PROJECT = :project_code AND REVISION = :revision",
+    );
+    expect(screen.getByRole("button", { name: "저장" })).toBeDisabled();
+    expect(
+      screen.getByText("예제의 <YOUR_STATUS_TABLE>을 실제 테이블로 바꾸세요"),
+    ).toBeInTheDocument();
+    // Untouched, turning it off again takes the example back out.
+    await userEvent.click(screen.getByText("사용 안 함"));
+    expect(sql).toHaveValue("");
+    expect(screen.getByRole("button", { name: "저장" })).toBeEnabled();
+  });
+
+  it("the example of a P System has no :revision, and an edited one stays", async () => {
+    show(EMPTY, [], "P");
+    const sql = await screen.findByLabelText("SQL");
+    await userEvent.click(screen.getByText("사용", { exact: true }));
+    expect(sql).toHaveValue(
+      "SELECT STATUS, MESSAGE\nFROM <YOUR_STATUS_TABLE>\nWHERE PROJECT = :project_code",
+    );
+    await userEvent.type(sql, " AND 1 = 1");
+    await userEvent.click(screen.getByText("사용 안 함"));
+    expect(sql).toHaveValue(
+      "SELECT STATUS, MESSAGE\nFROM <YOUR_STATUS_TABLE>\nWHERE PROJECT = :project_code AND 1 = 1",
+    );
+  });
+
+  it("turning it on keeps a query already written", async () => {
+    show({ ...DATA, use: false });
+    await userEvent.click(await screen.findByText("사용", { exact: true }));
+    expect(screen.getByLabelText("SQL")).toHaveValue(SQL);
+  });
+
+  it("cannot pick a sample or test while 사용 안 함 is chosen", async () => {
+    show({ ...DATA, use: false });
+    expect(await screen.findByText("사용으로 바꾸면 테스트할 수 있습니다")).toBeInTheDocument();
+    expect(screen.getByLabelText("샘플 Project")).toBeDisabled();
+    expect(screen.getByRole("button", { name: "테스트 실행" })).toBeDisabled();
+    await userEvent.click(screen.getByText("사용", { exact: true }));
+    expect(screen.getByLabelText("샘플 Project")).toBeEnabled();
+    expect(screen.queryByText("사용으로 바꾸면 테스트할 수 있습니다")).not.toBeInTheDocument();
   });
 });

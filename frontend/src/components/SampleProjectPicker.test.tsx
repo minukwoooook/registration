@@ -49,4 +49,40 @@ describe("SampleProjectPicker", () => {
     await userEvent.click(await screen.findByTitle(rev.name));
     expect(onChange).toHaveBeenLastCalledWith({ projectId: 1, revisionId: rev.id });
   });
+
+  it("lists the first Projects as soon as the box opens, before any term", async () => {
+    const urls: string[] = [];
+    server.use(
+      http.get(`${API}/projects`, ({ request }) => {
+        urls.push(request.url);
+        return HttpResponse.json([{ id: 1, code: "PRJ1", displayName: "A칩" }]);
+      }),
+    );
+    renderAt(<Harness onChange={() => {}} />);
+    await userEvent.click(screen.getByLabelText("샘플 Project"));
+    expect(await screen.findByTitle("PRJ1 · A칩")).toBeInTheDocument();
+    expect(new URL(urls.at(-1)!).searchParams.get("q")).toBe("");
+  });
+
+  it("can search only Projects with a Registration and leave out the Revision", async () => {
+    const urls: string[] = [];
+    server.use(
+      http.get(`${API}/projects`, ({ request }) => {
+        urls.push(request.url);
+        return HttpResponse.json([{ id: 1, code: "PRJ1", displayName: "A칩" }]);
+      }),
+    );
+    renderAt(
+      <SampleProjectPicker
+        value={{ projectId: null, revisionId: null }}
+        onChange={() => {}}
+        registeredOnly
+        withRevision={false}
+      />,
+    );
+    expect(screen.queryByLabelText("샘플 Revision")).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("샘플 Project"), "A");
+    expect(await screen.findByTitle("PRJ1 · A칩")).toBeInTheDocument();
+    expect(new URL(urls.at(-1)!).searchParams.get("registered")).toBe("true");
+  });
 });

@@ -228,9 +228,18 @@ def list_all(conn: oracledb.Connection) -> list[ProjectRow]:
 # --- search ----------------------------------------------------------------------------------
 
 
-def search(conn: oracledb.Connection, q: str, viewer_team: str | None) -> list[tuple]:
-    """(id, code, name, display name, product type, status) matching code, name or any alias."""
+def search(
+    conn: oracledb.Connection, q: str, viewer_team: str | None, registered: bool = False
+) -> list[tuple]:
+    """(id, code, name, display name, product type, status) matching code, name or any alias
+    (an empty `q` matches all); `registered` keeps only Projects with a Registration of any
+    System."""
     pattern = "%" + q.upper().translate(_ESCAPE) + "%"
+    only_registered = (
+        " AND EXISTS (SELECT 1 FROM R_REGISTRATION g WHERE g.PROJECT_ID = p.PROJECT_ID)"
+        if registered
+        else ""
+    )
     with conn.cursor() as cur:
         cur.execute(
             "SELECT p.PROJECT_ID, p.PROJECT_CODE, p.PROJECT_NAME,"
@@ -238,11 +247,12 @@ def search(conn: oracledb.Connection, q: str, viewer_team: str | None) -> list[t
             "       WHERE a.PROJECT_ID = p.PROJECT_ID AND a.TEAM_CODE = :team), p.PROJECT_NAME),"
             " p.PRODUCT_TYPE_CODE, p.STATUS"
             " FROM R_PROJECT p"
-            " WHERE UPPER(p.PROJECT_CODE) LIKE :pat ESCAPE '\\'"
+            " WHERE (UPPER(p.PROJECT_CODE) LIKE :pat ESCAPE '\\'"
             "    OR UPPER(p.PROJECT_NAME) LIKE :pat ESCAPE '\\'"
             "    OR EXISTS (SELECT 1 FROM R_PROJECT_ALIAS a WHERE a.PROJECT_ID = p.PROJECT_ID"
-            "                AND UPPER(a.ALIAS_NAME) LIKE :pat ESCAPE '\\')"
-            " ORDER BY p.PROJECT_CODE FETCH FIRST :n ROWS ONLY",
+            "                AND UPPER(a.ALIAS_NAME) LIKE :pat ESCAPE '\\'))"
+            + only_registered
+            + " ORDER BY p.PROJECT_CODE FETCH FIRST :n ROWS ONLY",
             team=viewer_team,
             pat=pattern,
             n=MAX_RESULTS,

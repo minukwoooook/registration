@@ -19,7 +19,7 @@ from app.models.admin import (
     QueryTestOut,
 )
 from app.repositories import admin_queries as repo
-from app.repositories import projects, revisions, versioning
+from app.repositories import systems, versioning
 from app.services import health
 from app.services import versioning as versioning_service
 
@@ -69,23 +69,23 @@ def test_query(
     user: CurrentUser = Depends(current_user),
 ):
     binds = {**body.binds, "user_id": user.user_id}
-    if body.sample_project_id is not None:
-        p = projects.get(conn, body.sample_project_id)
-        if p is None:
-            raise ApiError(404, "NOT_FOUND", "샘플 Project가 없습니다")
+    p, r = health.sample(conn, body.sample_project_id, body.sample_revision_id)
+    if p:
         binds["project_code"] = p.code
-    if body.sample_revision_id is not None:
-        r = revisions.get(conn, body.sample_revision_id)
-        if r is None or r.project_id != body.sample_project_id:
+    if r:
+        binds["revision"] = r.name
+    if body.purpose == QueryPurpose.HEALTH:
+        if body.system_id is None:
             raise ApiError(
                 400,
                 "VALIDATION_FAILED",
-                "샘플 Revision이 샘플 Project에 없습니다",
-                [{"field": "sampleRevisionId", "reason": "NOT_IN_PROJECT"}],
+                "상태 체크 쿼리 테스트에는 System이 필요합니다",
+                [{"field": "systemId", "reason": "REQUIRED"}],
             )
-        binds["revision"] = r.name
-    if body.sample_reg_id is not None and body.purpose == QueryPurpose.HEALTH:
-        binds.update(health.sample_binds(conn, body.sample_reg_id, body.sql_text))
+        system = systems.get(conn, body.system_id)
+        if system is None:
+            raise ApiError(404, "NOT_FOUND", "System이 없습니다")
+        health.check_sql(conn, system, body.sql_text)
     result = query_executor.execute(conn, body.sql_text, body.purpose, binds)
     out = QueryTestOut(columns=result.columns, rows=result.rows, truncated=result.truncated)
     if body.purpose == QueryPurpose.HEALTH:

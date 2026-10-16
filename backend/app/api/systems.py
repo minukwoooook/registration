@@ -1,12 +1,12 @@
 """/admin/systems: basic info and owners (not versioned, saved at once)."""
 
 import oracledb
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Query, Response
 
 from app.api.errors import ApiError
 from app.auth.adapter import CurrentUser, current_user
 from app.db import get_conn
-from app.models.health import HealthQueryOut, HealthQueryPut
+from app.models.health import HealthBindsOut, HealthQueryOut, HealthQueryPut
 from app.models.systems import OwnersPut, SystemIn, SystemOut, SystemPatch
 from app.repositories import admin_queries, registrations
 from app.repositories import health as health_repo
@@ -97,6 +97,16 @@ def get_health_query(
 ):
     system_or_404(conn, system_id)
     return health.get_query(conn, system_id, user.team_code)
+
+
+@router.get("/{system_id}/health-query/binds", response_model=HealthBindsOut)
+def get_health_binds(
+    system_id: int,
+    project_id: int | None = Query(default=None, alias="projectId"),
+    revision_id: int | None = Query(default=None, alias="revisionId"),
+    conn: oracledb.Connection = Depends(get_conn),
+):
+    return health.bind_rows(conn, system_or_404(conn, system_id), project_id, revision_id)
 
 
 @router.put("/{system_id}/health-query", response_model=HealthQueryOut)

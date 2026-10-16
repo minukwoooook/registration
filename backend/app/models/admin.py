@@ -43,8 +43,8 @@ class QueryTestIn(CamelModel):
     sql_text: str = Field(min_length=1)
     sample_project_id: int | None = None
     sample_revision_id: int | None = None
-    # HEALTH: bind a sample Registration's Project, Revision and common values instead (P8)
-    sample_reg_id: int | None = None
+    # HEALTH: the System whose check query this is; its binds are checked (P9j)
+    system_id: int | None = None
     # :item_name and :in_<key> values, e.g. what the S8 preview has entered (P5).
     binds: dict[str, str | None] = {}
 

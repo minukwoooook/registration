@@ -35,7 +35,8 @@ flowchart LR
     P9f --> P9g[P9g ADMIN 개인 단위 판정]
     P9g --> P9h[P9h S7·S8 반응형 정리]
     P9h --> P9i[P9i S4 820px 정리]
-    P9i --> P10
+    P9i --> P9j[P9j 상태 체크 테스트 실행 개선]
+    P9j --> P10
     P10 --> P11[P11 배치 연동 · Airflow]
 ```
 
@@ -109,6 +110,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 | P9g. ADMIN 개인 단위 판정 | [plan/P9g-admin-by-user.md](plan/P9g-admin-by-user.md) |
 | P9h. S7·S8 반응형 정리 | [plan/P9h-admin-responsive.md](plan/P9h-admin-responsive.md) |
 | P9i. S4 820px 정리 | [plan/P9i-s4-responsive.md](plan/P9i-s4-responsive.md) |
+| P9j. 상태 체크 테스트 실행 개선 | [plan/P9j-health-test.md](plan/P9j-health-test.md) |
 
 ## P10. 이관 준비 · 전체 회귀
 

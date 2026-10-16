@@ -14,22 +14,25 @@ from app.engine.project_rules import display_name
 from app.engine.query_executor import QueryPurpose, QueryRejected
 from app.models.health import (
     CheckOut,
+    HealthBind,
+    HealthBindsOut,
     HealthHistoryOut,
     HealthItem,
     HealthQueryOut,
     HealthQueryPut,
     HistoryEntry,
     PurgeOut,
-    SampleReg,
 )
-from app.models.systems import Definition, SystemOut
-from app.repositories import admin_queries, projects, systems, users, versioning
+from app.models.systems import Definition, Scope, SystemOut
+from app.repositories import admin_queries, projects, revisions, systems, users, versioning
 from app.repositories import health as repo
 from app.repositories import job_runner as job_runs
+from app.repositories import registrations as reg_repo
 from app.repositories.health import Target
 from app.services import registrations
 
 JOB_USER = "health-check"  # who stored a result (no user runs the query, spec → :user_id)
+TEMPLATE_TABLE = "<YOUR_STATUS_TABLE>"  # the table in S8's example query, to be replaced
 
 
 def _latest_definition(conn, system_id: int) -> Definition | None:
@@ -41,6 +44,9 @@ def _latest_definition(conn, system_id: int) -> Definition | None:
 
 def check_sql(conn, system: SystemOut, sql: str) -> None:
     """422 unless `sql` fits a Health Check query of the System."""
+    if TEMPLATE_TABLE in sql.upper():
+        # S8's example query is not runnable until its table is filled in.
+        raise QueryRejected([("TEMPLATE_PLACEHOLDER", TEMPLATE_TABLE)])
     binds = query_executor.validate(sql, QueryPurpose.HEALTH)
     bad = health_bind_violations(binds, _latest_definition(conn, system.id), system.scope)
     if bad:
@@ -65,7 +71,7 @@ RECENT_ITEMS = 10
 
 
 def get_query(conn, system_id: int, viewer_team: str | None) -> HealthQueryOut:
-    """The S8 상태 체크 tab: the query, latest results (worst first) and sample Registrations."""
+    """The S8 상태 체크 tab: the query and latest results (worst first)."""
     q = repo.check_query(conn, system_id)
     aliases = projects.all_aliases(conn)
     regs = repo.in_progress(conn, system_id)
@@ -91,7 +97,6 @@ def get_query(conn, system_id: int, viewer_team: str | None) -> HealthQueryOut:
         use=q.use,
         recent=repo.recent(conn, system_id),
         items=items,
-        samples=[SampleReg(registration_id=r.reg_id, label=label(r)) for r in regs],
     )
 
 
@@ -207,11 +212,48 @@ def run_all(
     return len(found)
 
 
-def sample_binds(conn, reg_id: int, sql: str) -> dict:
-    """Binds of a sample Registration for [테스트 실행]; 422 unless `sql` fits its System."""
-    binds, ctx = _binds(conn, reg_id)
-    check_sql(conn, ctx.system, sql)
-    return binds
+def sample(
+    conn, project_id: int | None, revision_id: int | None
+) -> tuple[projects.ProjectRow | None, revisions.RevisionRow | None]:
+    """The sample Project and Revision of a query test (404 / 400 when they do not match)."""
+    p = projects.get(conn, project_id) if project_id is not None else None
+    if project_id is not None and p is None:
+        raise ApiError(404, "NOT_FOUND", "샘플 Project가 없습니다")
+    r = revisions.get(conn, revision_id) if revision_id is not None else None
+    if revision_id is not None and (r is None or r.project_id != project_id):
+        raise ApiError(
+            400,
+            "VALIDATION_FAILED",
+            "샘플 Revision이 샘플 Project에 없습니다",
+            [{"field": "sampleRevisionId", "reason": "NOT_IN_PROJECT"}],
+        )
+    return p, r
+
+
+def bind_rows(
+    conn, system: SystemOut, project_id: int | None, revision_id: int | None
+) -> HealthBindsOut:
+    """The binds the check query may use and the sample's values (S8 바인드 표): codes of the
+    sample, and the values saved on this System's Registration there, if any."""
+    p, r = sample(conn, project_id, revision_id)
+    reg_id = reg_repo.find(conn, system.id, p.id, r.id if r else None) if p else None
+    saved = _binds(conn, reg_id)[0] if reg_id else {}
+    rows = [
+        HealthBind(name="project_code", label="Project 코드", value=p and p.code, editable=False)
+    ]
+    if system.scope != Scope.P:
+        rows.append(
+            HealthBind(name="revision", label="Revision", value=r and r.name, editable=False)
+        )
+    defn = _latest_definition(conn, system.id)
+    for section in defn.sections if defn else []:
+        for inp in section.inputs if section.subcat_type is None else []:
+            name = f"in_{inp.input_key}"
+            if not health_bind_violations([name], defn, system.scope):
+                rows.append(
+                    HealthBind(name=name, label=inp.label, value=saved.get(name), editable=True)
+                )
+    return HealthBindsOut(registration_id=reg_id, binds=rows)
 
 
 # --- history ---------------------------------------------------------------------------------

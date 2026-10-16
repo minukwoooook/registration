@@ -76,16 +76,15 @@ def _out(p: ProjectRow) -> ProjectOut:
 @router.get("", response_model=list[ProjectSummary])
 def search(
     q: str = "",
+    registered: bool = False,
     conn: oracledb.Connection = Depends(get_conn),
     user: CurrentUser = Depends(current_user),
 ):
-    if not q.strip():
-        return []
     return [
         ProjectSummary(
             id=r[0], code=r[1], name=r[2], display_name=r[3], product_type=r[4], status=r[5]
         )
-        for r in projects.search(conn, q.strip(), user.team_code)
+        for r in projects.search(conn, q.strip(), user.team_code, registered)
     ]
 
 

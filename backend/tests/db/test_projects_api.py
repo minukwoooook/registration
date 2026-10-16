@@ -2,7 +2,17 @@
 
 import pytest
 
-from tests.db.helpers import ADMIN, PM, add_erp_project, add_user, create_project
+from tests.db.helpers import (
+    ADMIN,
+    PM,
+    add_erp_project,
+    add_user,
+    create_project,
+    publish_system,
+    register,
+    section,
+    text_input,
+)
 
 BASE = "/api/v1/projects"
 
@@ -312,7 +322,29 @@ def test_search_matches_code_common_name_and_any_alias(api, admin_conn):
             "status": "ONGOING",
         }
     ]
-    assert api.get(f"{BASE}?q=", headers=PM).json() == []
+
+
+def test_search_registered_keeps_only_projects_with_a_registration(api):
+    s = publish_system(api, "SYS1", "P", section("common", text_input("note")))
+    used = create_project(api, "PRJ1", "One")
+    create_project(api, "PRJ2", "Two")
+    register(api, s["id"], used["id"])
+    got = api.get(f"{BASE}?q=prj&registered=true", headers=PM).json()
+    assert [x["id"] for x in got] == [used["id"]]
+    assert len(api.get(f"{BASE}?q=prj", headers=PM).json()) == 2
+
+
+def test_search_without_a_term_lists_the_first_projects_by_code(api):
+    s = publish_system(api, "SYS1", "P", section("common", text_input("note")))
+    b = create_project(api, "PRJ2", "Two")
+    a = create_project(api, "PRJ1", "One")
+    create_project(api, "PRJ3", "Three")
+    register(api, s["id"], b["id"])
+    got = api.get(f"{BASE}?q=", headers=PM).json()
+    assert [x["code"] for x in got] == ["PRJ1", "PRJ2", "PRJ3"]
+    got = api.get(f"{BASE}?registered=true", headers=PM).json()
+    assert [x["id"] for x in got] == [b["id"]]
+    assert a["id"] not in [x["id"] for x in got]
 
 
 def test_delete_removes_the_project_with_its_revisions_teams_and_aliases(api, admin_conn):

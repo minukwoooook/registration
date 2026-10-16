@@ -13,6 +13,7 @@ describe("rejectionMessages", () => {
         { reason: "TIMEOUT", detail: "5000 ms" },
         { reason: "SQL_ERROR", detail: "ORA-00942: table or view does not exist" },
         { reason: "MULTIPLE_STATEMENTS", detail: null },
+        { reason: "TEMPLATE_PLACEHOLDER", detail: "<YOUR_STATUS_TABLE>" },
       ]),
     ).toEqual([
       "SELECT 또는 WITH 문만 쓸 수 있습니다",
@@ -22,6 +23,7 @@ describe("rejectionMessages", () => {
       "5초 안에 끝나지 않았습니다",
       "SQL 오류: ORA-00942: table or view does not exist",
       "문장은 하나만 쓸 수 있습니다",
+      "예제의 <YOUR_STATUS_TABLE>을 실제 테이블로 바꾸세요",
     ]);
   });
 

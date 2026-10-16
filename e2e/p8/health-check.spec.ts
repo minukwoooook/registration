@@ -125,13 +125,25 @@ test("S8 → health-check: two FAILs in a row mail the Owner once; an OK resets 
   expect(reg.status).toBe("IN_PROGRESS");
 
   const app = await open(page, `/admin/systems/${dvfs.id}?tab=health`, "adm01");
+  // Turning it on with no query writes an example that cannot be saved as is.
+  await app.getByText("사용", { exact: true }).click();
+  await expect(app.getByLabel("SQL")).toHaveValue(/FROM <YOUR_STATUS_TABLE>/);
+  await expect(app.getByRole("button", { name: "저장" })).toBeDisabled();
   await app.getByLabel("SQL").fill(SPEC_SQL);
-  await app.getByLabel("샘플 등록").click();
-  await app.getByTitle(`${prj.name}/EVT0`).click();
-  await app.getByRole("button", { name: "테스트 실행" }).click();
+  const run = app.getByRole("button", { name: "테스트 실행" });
+  await expect(run).toBeDisabled(); // the sample is required
+  await app.getByLabel("샘플 Project").fill(prj.code);
+  await app.getByTitle(`${prj.code} · ${prj.name}`).click();
+  await app.getByLabel("샘플 Revision").click();
+  await app.getByTitle("EVT0", { exact: true }).click();
+  // This System's Registration there fills :in_k with its saved value.
+  await expect(app.getByLabel(":in_k 값")).toHaveValue("bad");
+  await expect(app.getByTestId("sql-preview")).toContainText(
+    `'spec 없음: ' || '${prj.code}' MESSAGE FROM DUAL WHERE 'bad' = 'bad'`,
+  );
+  await run.click();
   await expect(app.getByTestId("verdict")).toHaveText("FAIL");
   expect(await latest(reg.id)).toBeNull(); // a test run stores nothing
-  await app.getByText("사용", { exact: true }).click();
   await app.getByRole("button", { name: "저장" }).click();
   await expect(
     app.getByRole("radio", { name: "사용", exact: true }),

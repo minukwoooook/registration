@@ -966,6 +966,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/systems/{system_id}/health-query/binds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Health Binds */
+        get: operations["get_health_binds_api_v1_admin_systems__system_id__health_query_binds_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/systems/{system_id}/draft": {
         parameters: {
             query?: never;
@@ -2125,6 +2142,27 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /**
+         * HealthBind
+         * @description A bind the check query may use, with the sample's value (S8 바인드 표).
+         */
+        HealthBind: {
+            /** Name */
+            name: string;
+            /** Label */
+            label: string;
+            /** Value */
+            value: string | null;
+            /** Editable */
+            editable: boolean;
+        };
+        /** HealthBindsOut */
+        HealthBindsOut: {
+            /** Registrationid */
+            registrationId: number | null;
+            /** Binds */
+            binds: components["schemas"]["HealthBind"][];
+        };
         /** HealthHistoryOut */
         HealthHistoryOut: {
             /** Entries */
@@ -2169,8 +2207,6 @@ export interface components {
             recent: components["schemas"]["HealthRecent"];
             /** Items */
             items: components["schemas"]["HealthItem"][];
-            /** Samples */
-            samples: components["schemas"]["SampleReg"][];
         };
         /** HealthQueryPut */
         HealthQueryPut: {
@@ -3001,8 +3037,8 @@ export interface components {
             sampleProjectId?: number | null;
             /** Samplerevisionid */
             sampleRevisionId?: number | null;
-            /** Sampleregid */
-            sampleRegId?: number | null;
+            /** Systemid */
+            systemId?: number | null;
             /**
              * Binds
              * @default {}
@@ -3218,13 +3254,6 @@ export interface components {
              *     }
              */
             formValues: components["schemas"]["FormValues"];
-        };
-        /** SampleReg */
-        SampleReg: {
-            /** Registrationid */
-            registrationId: number;
-            /** Label */
-            label: string;
         };
         /** SaveOut */
         SaveOut: {
@@ -4080,6 +4109,7 @@ export interface operations {
         parameters: {
             query?: {
                 q?: string;
+                registered?: boolean;
             };
             header?: {
                 "x-user-id"?: string | null;
@@ -6139,6 +6169,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthQueryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_health_binds_api_v1_admin_systems__system_id__health_query_binds_get: {
+        parameters: {
+            query?: {
+                projectId?: number | null;
+                revisionId?: number | null;
+            };
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path: {
+                system_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthBindsOut"];
                 };
             };
             /** @description Validation Error */

@@ -11,9 +11,17 @@ import { C } from "../../app/theme";
 
 const time = (at: string | null | undefined) => (at ? at.slice(0, 16).replace("T", " ") : "");
 
+type Scope = "P" | "PR";
+// The example written when the check is turned on with no query; the server refuses to save it
+// while the table is still the placeholder (spec → 시스템 현황 (Health Check) 페이지).
+const TEMPLATE_TABLE = "<YOUR_STATUS_TABLE>";
+const example = (scope: Scope) =>
+  `SELECT STATUS, MESSAGE\nFROM ${TEMPLATE_TABLE}\nWHERE PROJECT = :project_code` +
+  (scope === "PR" ? " AND REVISION = :revision" : "");
+
 // S8 → 상태 체크 (canvas A7). The query is not versioned: saved at once and used from the next
 // check (spec → 시스템 현황 (Health Check) 페이지).
-export function HealthTab({ systemId }: { systemId: number }) {
+export function HealthTab({ systemId, scope }: { systemId: number; scope: Scope }) {
   const key = ["admin", "health-query", systemId];
   const qc = useQueryClient();
   const data = useQuery({
@@ -25,6 +33,7 @@ export function HealthTab({ systemId }: { systemId: number }) {
     <Editor
       key={data.data.sqlText ?? ""}
       systemId={systemId}
+      scope={scope}
       data={data.data}
       onSaved={(next) => {
         qc.setQueryData(key, next);
@@ -35,11 +44,22 @@ export function HealthTab({ systemId }: { systemId: number }) {
   );
 }
 
-type EditorProps = { systemId: number; data: HealthQuery; onSaved: (next: HealthQuery) => void };
+type EditorProps = {
+  systemId: number;
+  scope: Scope;
+  data: HealthQuery;
+  onSaved: (next: HealthQuery) => void;
+};
 
-function Editor({ systemId, data, onSaved }: EditorProps) {
+function Editor({ systemId, scope, data, onSaved }: EditorProps) {
   const [sql, setSql] = useState(data.sqlText ?? "");
   const [use, setUse] = useState(data.use);
+  const choose = (next: boolean) => {
+    setUse(next);
+    if (next && !sql.trim()) setSql(example(scope));
+    if (!next && sql === example(scope)) setSql("");
+  };
+  const unfilled = sql.toUpperCase().includes(TEMPLATE_TABLE);
   const save = useMutation({
     meta: { silent: true },
     mutationFn: () =>
@@ -64,7 +84,7 @@ function Editor({ systemId, data, onSaved }: EditorProps) {
               optionType="button"
               buttonStyle="solid"
               value={use}
-              onChange={(e) => setUse(e.target.value)}
+              onChange={(e) => choose(e.target.value)}
               options={[
                 { value: true, label: "사용" },
                 { value: false, label: "사용 안 함" },
@@ -79,15 +99,27 @@ function Editor({ systemId, data, onSaved }: EditorProps) {
             value={sql}
             onChange={setSql}
             errors={errors}
-            samples={data.samples}
+            healthSystemId={systemId}
+            testOff={use ? undefined : "사용으로 바꾸면 테스트할 수 있습니다"}
           />
-          <Space>
-            <Button type="primary" onClick={() => save.mutate()} loading={save.isPending}>
+          <Space wrap>
+            <Button
+              type="primary"
+              onClick={() => save.mutate()}
+              loading={save.isPending}
+              disabled={unfilled}
+            >
               저장
             </Button>
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              쿼리는 System 단위 설정(버전 관리 대상 아님) · 저장하면 다음 체크부터 적용
-            </Typography.Text>
+            {unfilled ? (
+              <Typography.Text type="warning" style={{ fontSize: 12 }}>
+                예제의 {TEMPLATE_TABLE}을 실제 테이블로 바꾸세요
+              </Typography.Text>
+            ) : (
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                쿼리는 System 단위 설정(버전 관리 대상 아님) · 저장하면 다음 체크부터 적용
+              </Typography.Text>
+            )}
           </Space>
         </Space>
       </Card>

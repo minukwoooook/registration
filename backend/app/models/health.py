@@ -32,17 +32,25 @@ class HealthItem(CamelModel):
     checked_at: datetime
 
 
-class SampleReg(CamelModel):
-    registration_id: int
-    label: str
-
-
 class HealthQueryOut(CamelModel):
     sql_text: str | None
     use: bool
     recent: HealthRecent
     items: list[HealthItem]  # worst first, at most 10
-    samples: list[SampleReg]  # IN_PROGRESS Registrations for [테스트 실행]
+
+
+class HealthBind(CamelModel):
+    """A bind the check query may use, with the sample's value (S8 바인드 표)."""
+
+    name: str  # without the colon, e.g. in_spec_path
+    label: str
+    value: str | None
+    editable: bool  # in_*: the ADMIN may change it for the test run
+
+
+class HealthBindsOut(CamelModel):
+    registration_id: int | None  # this System's Registration on the sample, if any
+    binds: list[HealthBind]
 
 
 class CheckOut(CamelModel):
