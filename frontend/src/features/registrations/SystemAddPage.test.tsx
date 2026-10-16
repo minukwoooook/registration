@@ -180,6 +180,14 @@ describe("SystemAddPage (S4)", () => {
     expect(screen.getByTitle("추천 0")).toBeInTheDocument();
   });
 
+  it("at 820px keeps cells on one line: the table scrolls, header rows wrap (style.md → 반응형)", async () => {
+    show("/projects/1/systems/new");
+    await screen.findByText("Jira");
+    expect(screen.getByRole("table")).toHaveStyle({ width: "max-content" });
+    for (const name of ["System 추가", "전체 System"])
+      expect(screen.getByRole("heading", { name }).parentElement).toHaveClass("reg-card-head");
+  });
+
   it("lists Systems with description and owners, and dims the ones already registered", async () => {
     show("/projects/1/systems/new");
     const jira = (await screen.findByText("Jira")).closest("tr")!;

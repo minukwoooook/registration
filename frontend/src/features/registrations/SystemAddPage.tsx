@@ -383,7 +383,7 @@ function Picker({
 
   return (
     <>
-      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+      <div className="reg-card-head" style={{ gap: 12 }}>
         <Typography.Title level={1} style={TITLE}>
           System 추가
         </Typography.Title>
@@ -448,8 +448,8 @@ function Picker({
               ))}
             </div>
           )}
-          <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-            <Typography.Title level={2} style={{ margin: 0, fontSize: 14 }}>
+          <div className="reg-card-head">
+            <Typography.Title level={2} className="reg-nowrap" style={{ margin: 0, fontSize: 14 }}>
               전체 System
             </Typography.Title>
             <Typography.Text type="secondary">
@@ -463,6 +463,7 @@ function Picker({
             size="small"
             bordered={false}
             pagination={false}
+            scroll={{ x: "max-content" }}
             dataSource={[...rows].sort((a, b) => a.name.localeCompare(b.name))}
             onRow={(c) => ({ style: c.registrationId ? { opacity: 0.5 } : undefined })}
             columns={[
@@ -488,8 +489,14 @@ function Picker({
               {
                 title: "설명",
                 key: "description",
+                // The one column that may wrap: a long description stays within this width.
                 render: (_, c) => (
-                  <Typography.Text type="secondary">{c.description ?? "─"}</Typography.Text>
+                  <Typography.Text
+                    type="secondary"
+                    style={{ display: "block", maxWidth: 220, whiteSpace: "normal" }}
+                  >
+                    {c.description ?? "─"}
+                  </Typography.Text>
                 ),
               },
               { title: "담당", key: "owners", render: (_, c) => c.ownerNames.join(", ") || "─" },
@@ -512,6 +519,7 @@ function Picker({
                       background: C.chipBg,
                       fontSize: 11,
                       fontWeight: 600,
+                      whiteSpace: "nowrap",
                     }}
                   >
                     {SCOPE_LABEL[c.scope]}
