@@ -381,33 +381,180 @@ describe("SystemAddPage (S4)", () => {
     expect(router.state.location.search).toBe("?system=3&revision=7");
   });
 
-  it("marks a deactivated registration and reactivates it with 해제", async () => {
-    let reactivated = false;
-    const deactivated = { ...CANDIDATES[1], status: "DEACTIVATED" };
-    server.use(
-      http.get(`${API}/lookups`, () => HttpResponse.json(LOOKUPS)),
-      http.get(`${API}/projects/1/hub`, () => HttpResponse.json(HUB)),
-      http.get(`${API}/projects/1/system-candidates`, () =>
-        HttpResponse.json(reactivated ? CANDIDATES : [CANDIDATES[0], deactivated]),
-      ),
-      http.post(`${API}/registrations/20/reactivate`, () => {
-        reactivated = true;
-        return HttpResponse.json({ status: "IN_PROGRESS", missingCount: 0 });
-      }),
-    );
-    const router = createMemoryRouter(
-      [{ path: "/projects/:pid/systems/new", element: <SystemAddPage /> }],
-      { initialEntries: ["/projects/1/systems/new"] },
-    );
-    render(
-      <QueryClientProvider client={newQueryClient()}>
-        <RouterProvider router={router} />
-      </QueryClientProvider>,
-    );
-    const jira = (await screen.findByText("Jira")).closest("tr")!;
-    expect(within(jira).getByText("비활성")).toBeInTheDocument();
-    await userEvent.click(within(jira).getByRole("button", { name: "Jira 해제" }));
-    expect(await within(jira).findByText("입력 완료")).toBeInTheDocument();
+  describe("a System that is already registered", () => {
+    const DEACTIVATED: SystemCandidate = {
+      ...CANDIDATES[1],
+      status: "DEACTIVATED",
+      deactivatedBy: "김하늘",
+      deactivatedAt: "2026-10-10T01:00:00",
+    };
+    // Bus Config (PR) is registered only in EVT3 (id 7), as an auto-registered Default System
+    const BUS_IN_EVT3: SystemCandidate = {
+      ...CANDIDATES[0],
+      registrationId: 55,
+      status: "INCOMPLETE",
+    };
+    const BUS_OFF_IN_EVT3: SystemCandidate = {
+      ...BUS_IN_EVT3,
+      status: "DEACTIVATED",
+      deactivatedBy: "김하늘",
+      deactivatedAt: "2026-10-10T01:00:00",
+    };
+
+    // `byRevision` answers system-candidates?revisionId= (the mock otherwise ignores it).
+    function showByRevision(
+      byRevision: (revisionId: string | null) => SystemCandidate[] | Promise<SystemCandidate[]>,
+      hub: Hub = HUB,
+      path = "/projects/1/systems/new",
+    ) {
+      const reactivated: number[] = [];
+      server.use(
+        http.get(`${API}/lookups`, () => HttpResponse.json(LOOKUPS)),
+        http.get(`${API}/projects/1/hub`, () => HttpResponse.json(hub)),
+        http.get(`${API}/projects/1/system-candidates`, async ({ request }) =>
+          HttpResponse.json(await byRevision(new URL(request.url).searchParams.get("revisionId"))),
+        ),
+        http.post(`${API}/registrations/:id/reactivate`, ({ params }) => {
+          reactivated.push(Number(params.id));
+          return HttpResponse.json({ status: "IN_PROGRESS", missingCount: 0 });
+        }),
+        targetOnly,
+      );
+      const router = createMemoryRouter(
+        [
+          { path: "/projects/:pid/systems/new", element: <SystemAddPage /> },
+          { path: "/registrations/:regId", element: <p>입력 화면</p> },
+        ],
+        { initialEntries: [path] },
+      );
+      render(
+        <QueryClientProvider client={newQueryClient()}>
+          <RouterProvider router={router} />
+        </QueryClientProvider>,
+      );
+      return { router, reactivated };
+    }
+
+    const confirm = async (name: string) =>
+      waitFor(
+        async () => {
+          await userEvent.click(screen.getAllByRole("button", { name }).at(-1)!);
+        },
+        { timeout: 5000 },
+      );
+
+    it("asks who deactivated it before 해제, then reactivates and opens its S5", async () => {
+      const { router, reactivated } = showByRevision(() => [CANDIDATES[0], DEACTIVATED]);
+      const jira = (await screen.findByText("Jira")).closest("tr")!;
+      expect(within(jira).getByText("비활성")).toBeInTheDocument();
+      await userEvent.click(within(jira).getByRole("button", { name: "Jira 해제" }));
+      expect(
+        await screen.findByText(
+          "Jira: 김하늘님이 2026-10-10에 비활성화했습니다. 해제하고 입력할까요?",
+        ),
+      ).toBeInTheDocument();
+      expect(reactivated).toEqual([]); // nothing happens before the answer
+      await confirm("해제하고 입력");
+      expect(await screen.findByText("입력 화면")).toBeInTheDocument();
+      expect(reactivated).toEqual([20]);
+      expect(router.state.location.pathname).toBe("/registrations/20");
+    });
+
+    it("does nothing when the 해제 question is cancelled", async () => {
+      const { router, reactivated } = showByRevision(() => [CANDIDATES[0], DEACTIVATED]);
+      const jira = (await screen.findByText("Jira")).closest("tr")!;
+      await userEvent.click(within(jira).getByRole("button", { name: "Jira 해제" }));
+      await screen.findByText(/해제하고 입력할까요/);
+      await confirm("취소");
+      // the closing animation never ends in jsdom, so the question stays in the DOM: check effects
+      await new Promise((r) => setTimeout(r, 300));
+      expect(reactivated).toEqual([]);
+      expect(router.state.location.pathname).toBe("/projects/1/systems/new");
+    });
+
+    it("sends 정보 입력으로 to the Registration a new Revision already got from a Default System", async () => {
+      const created = { id: 7, name: "EVT3", mto: null, milestones: [] };
+      let added = false;
+      const { router } = showByRevision((rev) =>
+        rev === "7" ? [BUS_IN_EVT3, CANDIDATES[1]] : CANDIDATES,
+      );
+      server.use(
+        http.get(`${API}/projects/1/hub`, () =>
+          HttpResponse.json({
+            ...HUB,
+            revisions: added ? [...HUB.revisions, created] : HUB.revisions,
+          }),
+        ),
+        http.get(`${API}/erp/projects/:code/revisions`, () => HttpResponse.json([])),
+        http.post(`${API}/projects/1/revisions`, () => {
+          added = true;
+          return HttpResponse.json(created, { status: 201 });
+        }),
+      );
+      await userEvent.click(await screen.findByRole("radio", { name: "Bus Config 선택" }));
+      const plan = screen.getByRole("region", { name: "선택한 System" });
+      await userEvent.click(within(plan).getByRole("button", { name: "+ 새 Revision 추가" }));
+      const dialog = await screen.findByRole("dialog");
+      await userEvent.click(within(dialog).getByRole("radio", { name: "직접 입력" }));
+      await userEvent.type(within(dialog).getByLabelText("Revision 이름"), "evt3");
+      await userEvent.click(within(dialog).getByRole("button", { name: "추가" }));
+      const next = within(plan).getByRole("button", { name: "정보 입력으로 →" });
+      await waitFor(() => expect(next).toBeEnabled());
+      await userEvent.click(next);
+      expect(await screen.findByText("입력 화면")).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe("/registrations/55");
+      expect(router.state.location.state).toEqual({ autoRegistered: true });
+    });
+
+    it("keeps 정보 입력으로 off while the picked Revision's registrations are being fetched", async () => {
+      let release!: (c: SystemCandidate[]) => void;
+      const gate = new Promise<SystemCandidate[]>((r) => (release = r));
+      showByRevision((rev) => (rev === "6" ? gate : CANDIDATES));
+      await userEvent.click(await screen.findByRole("radio", { name: "Bus Config 선택" }));
+      const plan = screen.getByRole("region", { name: "선택한 System" });
+      await userEvent.click(within(plan).getByLabelText("Revision"));
+      await userEvent.click(await screen.findByTitle("EVT2"));
+      expect(within(plan).getByRole("button", { name: "정보 입력으로 →" })).toBeDisabled();
+      release([CANDIDATES[0], CANDIDATES[1]]);
+      await waitFor(() =>
+        expect(within(plan).getByRole("button", { name: "정보 입력으로 →" })).toBeEnabled(),
+      );
+    });
+
+    it("also opens the Registration of a Revision picked from the list", async () => {
+      const { router } = showByRevision((rev) => (rev === "6" ? [BUS_IN_EVT3] : CANDIDATES));
+      await userEvent.click(await screen.findByRole("radio", { name: "Bus Config 선택" }));
+      const plan = screen.getByRole("region", { name: "선택한 System" });
+      await userEvent.click(within(plan).getByLabelText("Revision"));
+      await userEvent.click(await screen.findByTitle("EVT2"));
+      const next = within(plan).getByRole("button", { name: "정보 입력으로 →" });
+      await waitFor(() => expect(next).toBeEnabled());
+      await userEvent.click(next);
+      expect(await screen.findByText("입력 화면")).toBeInTheDocument();
+      expect(router.state.location.pathname).toBe("/registrations/55");
+    });
+
+    it("blocks 정보 입력으로 for a deactivated one and offers the same 해제 question", async () => {
+      const { router, reactivated } = showByRevision((rev) =>
+        rev === "6" ? [BUS_OFF_IN_EVT3] : CANDIDATES,
+      );
+      await userEvent.click(await screen.findByRole("radio", { name: "Bus Config 선택" }));
+      const plan = screen.getByRole("region", { name: "선택한 System" });
+      await userEvent.click(within(plan).getByLabelText("Revision"));
+      await userEvent.click(await screen.findByTitle("EVT2"));
+      expect(await within(plan).findByText("이 Revision에서는 비활성입니다")).toBeInTheDocument();
+      expect(within(plan).getByRole("button", { name: "정보 입력으로 →" })).toBeDisabled();
+      await userEvent.click(within(plan).getByRole("button", { name: "해제" }));
+      expect(
+        await screen.findByText(
+          "Bus Config: 김하늘님이 2026-10-10에 비활성화했습니다. 해제하고 입력할까요?",
+        ),
+      ).toBeInTheDocument();
+      await confirm("해제하고 입력");
+      expect(await screen.findByText("입력 화면")).toBeInTheDocument();
+      expect(reactivated).toEqual([55]);
+      expect(router.state.location.pathname).toBe("/registrations/55");
+    });
   });
 
   it("runs query options of the input step against the latest version", async () => {

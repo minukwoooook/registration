@@ -6,6 +6,7 @@ import {
   Input,
   Radio,
   Segmented,
+  Modal,
   Select,
   Space,
   Spin,
@@ -343,12 +344,42 @@ function Picker({
   };
   const predecessors = plan.data?.steps.slice(0, -1) ?? [];
   const order = (plan.data?.steps ?? []).filter((s) => !left.has(s.systemId));
+  // The picked PR System in the picked Revision: a new Revision already holds its Default Systems,
+  // and the table above only knows the Revision in the URL.
+  const inRevision = useQuery({
+    queryKey: ["system-candidates", hub.project.id, planRev],
+    enabled: pick?.scope === "PR" && planRev != null,
+    queryFn: () =>
+      apiFetch<SystemCandidate[]>(
+        `/projects/${hub.project.id}/system-candidates?revisionId=${planRev}`,
+      ),
+  });
+  const checking = pick?.scope === "PR" && planRev != null && inRevision.isFetching;
+  const existing =
+    pick?.scope === "PR"
+      ? inRevision.data?.find((c) => c.systemId === pick.systemId && c.registrationId != null)
+      : undefined;
+  const existingOff = existing?.status === "DEACTIVATED";
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const reactivate = useMutation({
     mutationFn: (regId: number) =>
       apiFetch(`/registrations/${regId}/reactivate`, { method: "POST" }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["system-candidates"] }),
+    onSuccess: (_, regId) => {
+      qc.invalidateQueries({ queryKey: ["system-candidates"] });
+      navigate(`/registrations/${regId}`);
+    },
   });
+  const askReactivate = (c: SystemCandidate) =>
+    Modal.confirm({
+      title: "비활성을 해제할까요?",
+      content: `${c.name}: ${c.deactivatedBy ? `${c.deactivatedBy}님이 ` : ""}${
+        c.deactivatedAt ? `${c.deactivatedAt.slice(0, 10)}에 ` : ""
+      }비활성화했습니다. 해제하고 입력할까요?`,
+      okText: "해제하고 입력",
+      cancelText: "취소",
+      onOk: () => reactivate.mutateAsync(c.registrationId!),
+    });
 
   return (
     <>
@@ -501,7 +532,7 @@ function Picker({
                         <Button
                           size="small"
                           aria-label={`${c.name} 해제`}
-                          onClick={() => reactivate.mutate(c.registrationId!)}
+                          onClick={() => askReactivate(c)}
                         >
                           해제
                         </Button>
@@ -582,6 +613,7 @@ function Picker({
                   setAddingRev(false);
                   setPlanRev(created.id);
                   qc.invalidateQueries({ queryKey: ["hub", hub.project.id] });
+                  qc.invalidateQueries({ queryKey: ["system-candidates"] });
                 }}
               />
             )}
@@ -604,18 +636,34 @@ function Picker({
             <Button
               type="primary"
               block
-              disabled={!pick || needsRev || !plan.data}
-              onClick={() =>
-                pick &&
+              disabled={!pick || needsRev || checking || existingOff || (!existing && !plan.data)}
+              onClick={() => {
+                if (!pick) return;
+                if (existing) {
+                  navigate(`/registrations/${existing.registrationId}`, {
+                    state: { autoRegistered: true },
+                  });
+                  return;
+                }
                 onNext(
                   pick.systemId,
                   pick.scope === "PR" ? planRev : null,
                   order.map((s) => s.systemId),
-                )
-              }
+                );
+              }}
             >
               정보 입력으로 →
             </Button>
+            {existingOff && existing && (
+              <Space size={8}>
+                <Typography.Text style={{ color: C.incText, fontSize: 12 }}>
+                  이 Revision에서는 비활성입니다
+                </Typography.Text>
+                <Button size="small" onClick={() => askReactivate(existing)}>
+                  해제
+                </Button>
+              </Space>
+            )}
             {(!pick || needsRev) && (
               <Typography.Text style={{ color: C.incText, fontSize: 12 }}>
                 {!pick

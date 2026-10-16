@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Alert,
   Button,
+  ConfigProvider,
   Dropdown,
   Input,
   Modal,
@@ -50,8 +51,11 @@ type Saved = { status: string; missingCount: number };
 
 function RegistrationScreen({ regId }: { regId: number }) {
   const [params] = useSearchParams();
-  const arrived = (useLocation().state as { saved?: Saved } | null)?.saved;
+  const here = useLocation();
+  const handOver = here.state as { saved?: Saved; autoRegistered?: boolean } | null;
+  const arrived = handOver?.saved;
   const [saved, setSaved] = useState<Saved | undefined>(arrived);
+  const [autoRegistered] = useState(handOver?.autoRegistered === true);
   // `?focus=` highlights a cell when the page opens; a save ends it.
   const [focus, setFocus] = useState(() => {
     const inputKey = params.get("focus");
@@ -77,7 +81,7 @@ function RegistrationScreen({ regId }: { regId: number }) {
   }, []);
   // The hand-over is shown once: a reload must not bring the banner back.
   useEffect(() => {
-    if (arrived) navigate(location.pathname + location.search, { replace: true });
+    if (handOver) navigate(here.pathname + here.search, { replace: true });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once, on arrival
   const [view, setView] = useState<"form" | "history">("form");
   const [copying, setCopying] = useState(false);
@@ -200,7 +204,10 @@ function RegistrationScreen({ regId }: { regId: number }) {
         />
         <span style={{ flexGrow: 1 }} />
         <Tooltip title={dirty ? "저장하지 않은 변경을 먼저 저장하세요" : undefined}>
-          <Button disabled={dirty || view !== "form"} onClick={() => setCopying(true)}>
+          <Button
+            disabled={dirty || view !== "form" || deactivated}
+            onClick={() => setCopying(true)}
+          >
             다른 등록에서 불러오기
           </Button>
         </Tooltip>
@@ -245,7 +252,35 @@ function RegistrationScreen({ regId }: { regId: number }) {
           <Button aria-label="더보기">⋯</Button>
         </Dropdown>
       </div>
-      <SupportPeriod key={`${reg.supportStart}-${reg.supportEnd}`} reg={reg} onSaved={refresh} />
+      {autoRegistered && reg.origin === "DEFAULT_SYS" && (
+        <Alert type="info" showIcon title="이 System은 기본 System으로 자동 등록되었습니다" />
+      )}
+      {deactivated && (
+        <Alert
+          type="warning"
+          showIcon
+          title="비활성 상태입니다"
+          description={
+            reg.deactivatedBy || reg.deactivatedAt
+              ? `${reg.deactivatedBy ? `${reg.deactivatedBy}님이 ` : ""}${
+                  reg.deactivatedAt ? `${reg.deactivatedAt.slice(0, 10)}에 ` : ""
+                }비활성화했습니다`
+              : undefined
+          }
+          action={
+            <Button
+              size="small"
+              loading={setActive.isPending}
+              onClick={() => setActive.mutate(true)}
+            >
+              비활성 해제
+            </Button>
+          }
+        />
+      )}
+      <ConfigProvider componentDisabled={deactivated}>
+        <SupportPeriod key={`${reg.supportStart}-${reg.supportEnd}`} reg={reg} onSaved={refresh} />
+      </ConfigProvider>
       {cleared.length > 0 && (
         <Alert
           type="warning"
@@ -274,19 +309,21 @@ function RegistrationScreen({ regId }: { regId: number }) {
       {view === "history" ? (
         <RegistrationHistory regId={regId} />
       ) : (
-        <InputForm
-          key={`${form.dataUpdatedAt}-${copy?.n ?? 0}-${jumps}`}
-          form={form.data}
-          subcatTypes={lookups.data.subcatTypes}
-          saving={save.isPending}
-          errors={errors}
-          runtime={runtime}
-          copy={copy?.preview}
-          linkExits={{ projectId: reg.project.id, revisionId: reg.revision?.id ?? null }}
-          focus={focus}
-          onDirtyChange={onDirtyChange}
-          onSave={(patch) => save.mutate(patch)}
-        />
+        <ConfigProvider componentDisabled={deactivated}>
+          <InputForm
+            key={`${form.dataUpdatedAt}-${copy?.n ?? 0}-${jumps}`}
+            form={form.data}
+            subcatTypes={lookups.data.subcatTypes}
+            saving={save.isPending}
+            errors={errors}
+            runtime={runtime}
+            copy={copy?.preview}
+            linkExits={{ projectId: reg.project.id, revisionId: reg.revision?.id ?? null }}
+            focus={focus}
+            onDirtyChange={onDirtyChange}
+            onSave={(patch) => save.mutate(patch)}
+          />
+        </ConfigProvider>
       )}
       {copying && (
         <CopyDialog

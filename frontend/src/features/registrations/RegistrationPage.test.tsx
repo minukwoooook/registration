@@ -168,6 +168,67 @@ describe("RegistrationPage (S5) · 저장 결과", () => {
   });
 });
 
+describe("RegistrationPage (S5) · 자동 등록 안내", () => {
+  const DEFAULT_SYS: Form = {
+    ...FORM,
+    registration: { ...FORM.registration!, origin: "DEFAULT_SYS" },
+  };
+  const NOTE = "이 System은 기본 System으로 자동 등록되었습니다";
+
+  it("tells that a Default System registered it when System 추가 sends the PM here", async () => {
+    show(DEFAULT_SYS, { pathname: "/registrations/1", state: { autoRegistered: true } });
+    expect(await screen.findByText(NOTE)).toBeInTheDocument();
+  });
+
+  it("says nothing for a Registration the PM made, or on a plain visit", async () => {
+    show(FORM, { pathname: "/registrations/1", state: { autoRegistered: true } });
+    await screen.findByLabelText(/Jira/);
+    expect(screen.queryByText(NOTE)).not.toBeInTheDocument();
+  });
+
+  it("says nothing on a plain visit to an auto-registered one", async () => {
+    show(DEFAULT_SYS);
+    await screen.findByLabelText(/Jira/);
+    expect(screen.queryByText(NOTE)).not.toBeInTheDocument();
+  });
+});
+
+describe("RegistrationPage (S5) · 비활성", () => {
+  const OFF: Form = {
+    ...FORM,
+    registration: {
+      ...FORM.registration!,
+      status: "DEACTIVATED",
+      deactivatedBy: "김하늘",
+      deactivatedAt: "2026-10-10T01:00:00",
+    },
+  };
+
+  it("shows who deactivated it and locks the form until 비활성 해제", async () => {
+    show(OFF);
+    server.use(
+      http.post(`${API}/registrations/1/reactivate`, () => {
+        server.use(http.get(`${API}/registrations/1/form`, () => HttpResponse.json(FORM)));
+        return HttpResponse.json({ status: "INCOMPLETE", missingCount: 1 });
+      }),
+    );
+    expect(await screen.findByText("비활성 상태입니다")).toBeInTheDocument();
+    expect(screen.getByText("김하늘님이 2026-10-10에 비활성화했습니다")).toBeInTheDocument();
+    expect(screen.getByLabelText(/Jira/)).toBeDisabled();
+    expect(screen.getByRole("button", { name: "저장됨 ✓" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "다른 등록에서 불러오기" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "비활성 해제" }));
+    await waitFor(() => expect(screen.getByLabelText(/Jira/)).toBeEnabled());
+    expect(screen.queryByText("비활성 상태입니다")).not.toBeInTheDocument();
+  });
+
+  it("keeps an active Registration editable", async () => {
+    show();
+    expect(await screen.findByLabelText(/Jira/)).toBeEnabled();
+    expect(screen.queryByText("비활성 상태입니다")).not.toBeInTheDocument();
+  });
+});
+
 const PERM_FORM: Form = {
   ...FORM,
   sections: [
@@ -257,7 +318,7 @@ describe("RegistrationPage (S5) · P5", () => {
   it("offers 비활성 해제 when deactivated", async () => {
     show({ ...FORM, registration: { ...FORM.registration!, status: "DEACTIVATED" } });
     await userEvent.click(await screen.findByRole("button", { name: "더보기" }));
-    expect(await screen.findByText("비활성 해제")).toBeInTheDocument();
+    expect(await screen.findByRole("menuitem", { name: "비활성 해제" })).toBeInTheDocument();
   });
 
   it("deletes after confirming and goes back to the hub", async () => {
