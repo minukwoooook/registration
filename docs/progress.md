@@ -29,7 +29,7 @@
 | P9c System 편집 정리 | 완료 | 2026-10-13 | `p9c-done` |
 | P9d 디자인 적용 | 완료 | 2026-10-13 | `p9d-done` |
 | P9e UX 직관성 개선 | 완료 | 2026-10-15 | `p9e-done` |
-| P9f 자동 등록 연결 · 비활성 입력 차단 | 진행 중 | | [plan](plan/P9f-default-system-registration.md) |
+| P9f 자동 등록 연결 · 비활성 입력 차단 | 완료 | 2026-10-16 | `p9f-done` |
 | P10 이관 준비 | 대기 | | |
 | P11 배치 연동 (Airflow) | 대기 | | |
 
