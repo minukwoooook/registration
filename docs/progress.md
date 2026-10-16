@@ -32,6 +32,7 @@
 | P9f 자동 등록 연결 · 비활성 입력 차단 | 완료 | 2026-10-16 | `p9f-done` |
 | P9g ADMIN 개인 단위 판정 | 완료 | 2026-10-16 | `p9g-done` |
 | P9h S7·S8 반응형 정리 | 완료 | 2026-10-16 | `p9h-done` |
+| P9i S4 820px 정리 | 완료 | 2026-10-16 | `p9i-done` |
 | P10 이관 준비 | 대기 | | |
 | P11 배치 연동 (Airflow) | 대기 | | |
 
@@ -50,7 +51,6 @@ P10(이관 준비) 이전에 정리해 둔 것이다. 각 항목의 출처는 �
 - 포털 팀에 [ADR-0022](adr/0022-portal-integration-contract.md)의 "포털이 지킬 것"을 전달한다(특히 `userId` 덮어쓰기) ([notes.md](progress/notes.md) 「포털 연동 확정」).
 
 **확인하지 못한 것**
-- S4(System 추가)는 820px에서 표 열이 줄바꿈되고 390px에서 표와 오른쪽 패널이 깨진다. 표와 패널이 가로로 나란한 고정 구조(패널 폭 320px)가 원인이고 이 단계 이전부터 있던 문제다 ([P9e](progress/P9e-ux-clarity.md)).
 - P9e에서 사용자 피드백 4가지를 고쳤지만 실제 사용자가 풀렸다고 보는지는 아직 모른다. 같은 사용자에게 다시 보여 주고 막히는 곳을 확인한다 ([P9e](progress/P9e-ux-clarity.md)).
 - E2E는 `db-reset` 기준이다. snapshot을 깐 상태에서는 돌려 보지 않았다 ([notes.md](progress/notes.md) 「로컬 DB snapshot」).
 - E2E가 한 번씩 실패하고 원인을 조사하지 않았다: P0 "an ADMIN sees the ADMIN menu"(iframe 5초), P8 상태 체크 탭 대기 조건, P3 "a team's alias …". 다시 나오면 해당 대기 조건을 본다.
