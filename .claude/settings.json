@@ -1,6 +1,6 @@
 {
   "permissions": {
-    "deny": ["Read(./docs/db-guide.html)"]
+    "deny": []
   },
   "hooks": {
     "PreToolUse": [

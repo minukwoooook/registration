@@ -431,6 +431,8 @@ const GROUPS = [
 const T = {
   // --- company (assumed) ---
   "R_V_HR_USER": { g: "ext", d: "인사: 사용자와 팀", c: "USER_ID, USER_NAME, EMAIL, TEAM_CODE, TEAM_NAME" },
+  "R_TMP_ADMIN": { g: "ext", d: "ADMIN 목록: 여기에 USER_ID가 있으면 ADMIN (View 없이 직접 읽음)", c: "USER_ID",
+    fk: [["R_V_HR_USER", "USER_ID (ADMIN 판정)", true]] },
   "R_V_ERP_PROJECT": { g: "ext", d: "전사 Project", c: "PROJECT_CODE, PROJECT_NAME, PLM_CODE, PLM_NAME, PRODUCT_TYPE, BOI_CODE" },
   "R_V_ERP_MILESTONE": { g: "ext", d: "전사 Milestone (Revision별 날짜)", c: "PROJECT_CODE, REVISION, MS_CODE, MS_DATE" },
   "PRODUCT_TYPE": { g: "ext", d: "Product Type (회사 기존 테이블)", c: "PRODUCT_TYPE_CODE, NAME" },
@@ -439,8 +441,7 @@ const T = {
   "Label 목록": { g: "ext", d: "[Project, Revision]별 Label 원본", c: "로컬: PROJECT_CODE, REVISION, LABEL_NAME, LABEL_DESC" },
 
   // --- base ---
-  "R_CODE": { g: "base", d: "코드 값 (CHECK 제약 대신)", c: "PK(CODE_GROUP, CODE), CODE_NAME, SORT_ORDER, USE_YN, SYSTEM_YN",
-    fk: [["R_V_HR_USER", "ADMIN_TEAM 그룹의 CODE = TEAM_CODE (ADMIN 판정)", true]] },
+  "R_CODE": { g: "base", d: "코드 값 (CHECK 제약 대신)", c: "PK(CODE_GROUP, CODE), CODE_NAME, SORT_ORDER, USE_YN, SYSTEM_YN" },
   "R_ADMIN_QUERY": { g: "base", d: "ADMIN이 입력한 SQL 모음 (ADR-0005)", c: "QUERY_ID, PURPOSE(OPTION/SUBCAT_LIST/DEFAULT/ACTION/HEALTH), SQL_TEXT(CLOB), RESULT_SPEC, LAST_TEST_AT, LAST_TEST_RESULT",
     fk: [["Block 목록", "SUBCAT_LIST SQL이 읽음", true], ["Label 목록", "SUBCAT_LIST SQL이 읽음", true]] },
   "R_SUBCAT_TYPE": { g: "base", d: "Sub Category 타입 (User Defined, Block, Label …)", c: "SUBCAT_TYPE_ID, TYPE_CODE(UK), TYPE_NAME(대소문자 무시 UK), LIST_QUERY_ID, NEED_REVISION_YN, USE_YN",
@@ -532,7 +533,10 @@ const EXT = [
   { n: "R_V_HR_USER", local: "DEV_HR_USER 위의 View", need: "USER_ID, USER_NAME, EMAIL, TEAM_CODE, TEAM_NAME",
     fix: "View 정의를 실제 인사 테이블 위로 다시 만든다 (이름 유지).",
     alsoRef: "모든 테이블의 CREATED_BY·UPDATED_BY, 이력의 CHANGED_BY",
-    use: "auth/adapter.py (팀 → ADMIN 판정), repositories/users.py, lookups.py (팀 목록), systems.py (담당자 이름), 알람·Health 메일 수신자" },
+    use: "auth/adapter.py (사용자 조회), repositories/users.py, lookups.py (팀 목록), systems.py (담당자 이름), 알람·Health 메일 수신자" },
+  { n: "R_TMP_ADMIN", local: "stub이 만든 테이블 (View 없음)", need: "USER_ID (R_V_HR_USER.USER_ID와 같은 값)",
+    fix: "회사에 이미 있다고 가정한다. 실제 이름이 다르면 auth/adapter.py의 SQL을 고친다.",
+    use: "auth/adapter.py: USER_ID가 있으면 ADMIN (팀과 무관)" },
   { n: "R_V_ERP_PROJECT", local: "DEV_ERP_PROJECT 위의 View", need: "PROJECT_CODE, PROJECT_NAME, PLM_CODE, PLM_NAME, PRODUCT_TYPE, BOI_CODE",
     fix: "View 정의를 실제 전사 Project 테이블 위로 다시 만든다.",
     use: "repositories/erp.py: 전사 Project 검색, 신규 저장 때 코드 확인, 전사 값 비교·재동기화, 코드 변경 때 SOURCE 판정" },

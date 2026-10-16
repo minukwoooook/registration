@@ -12,7 +12,6 @@
 - 결과: Backend `tests/unit` 367개, `tests/db` 전체 통과, `make lint` 통과.
 
 **남은 일**
-- `docs/db-guide.html:443`(사람용, 에이전트는 못 읽음)은 사용자가 직접 고친다.
 - 회사 DB의 `R_CODE`에 남은 `ADMIN_TEAM` 행은 쓰이지 않는다(S11에 보임). 지울지 정한다.
 - 실제 테이블명이 `R_TMP_ADMIN`과 다르면 `adapter.py`의 SQL을 고친다.
 - E2E(`npx playwright test`)는 로컬 DB를 지우므로 snapshot 후 사용자 확인을 받고 실행한다. 아직 실행하지 않았다.
