@@ -11,7 +11,7 @@ from tests.db.helpers import add_user, make_settings
 @pytest.fixture
 def client(admin_conn):
     add_user(admin_conn, "pm01", "SOC_DEV")
-    add_user(admin_conn, "adm01", "DESIGN_SYS", admin_team=True)
+    add_user(admin_conn, "adm01", "DESIGN_SYS", admin=True)
     app = FastAPI(lifespan=lifespan(make_settings()))
     install_error_handlers(app)
 

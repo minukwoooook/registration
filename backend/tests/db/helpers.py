@@ -160,19 +160,13 @@ def add_product_types(conn, *codes: str) -> None:
     conn.commit()
 
 
-def add_user(conn, user_id: str, team_code: str, *, admin_team: bool = False) -> None:
+def add_user(conn, user_id: str, team_code: str, *, admin: bool = False) -> None:
     with conn.cursor() as cur:
         cur.execute(
             "INSERT INTO DEV_HR_USER (USER_ID, USER_NAME, EMAIL, TEAM_CODE, TEAM_NAME)"
             " VALUES (:1, :2, :3, :4, :5)",
             [user_id, f"name-{user_id}", f"{user_id}@example.com", team_code, f"team-{team_code}"],
         )
-        if admin_team:
-            cur.execute(
-                "MERGE INTO R_CODE c USING (SELECT :1 AS CODE FROM DUAL) s"
-                " ON (c.CODE_GROUP = 'ADMIN_TEAM' AND c.CODE = s.CODE)"
-                " WHEN NOT MATCHED THEN INSERT (CODE_GROUP, CODE, CODE_NAME)"
-                " VALUES ('ADMIN_TEAM', s.CODE, s.CODE)",
-                [team_code],
-            )
+        if admin:
+            cur.execute("INSERT INTO R_TMP_ADMIN (USER_ID) VALUES (:1)", [user_id])
     conn.commit()

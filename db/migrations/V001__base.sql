@@ -21,5 +21,3 @@ CREATE TABLE R_CODE (
   UPDATED_AT  TIMESTAMP     DEFAULT SYSTIMESTAMP NOT NULL,
   CONSTRAINT R_PK_CODE PRIMARY KEY (CODE_GROUP, CODE)
 );
--- ADMIN_TEAM: our department's team codes (users in these teams are ADMIN).
--- Values differ per environment, so they are loaded by seed locally and by hand in the company DB.

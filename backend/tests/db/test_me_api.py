@@ -1,4 +1,4 @@
-"""GET /api/v1/me through the auth adapter (X-User-Id → V_HR_USER → ADMIN_TEAM)."""
+"""GET /api/v1/me through the auth adapter (X-User-Id → V_HR_USER → R_TMP_ADMIN)."""
 
 import pytest
 from fastapi.testclient import TestClient
@@ -10,7 +10,8 @@ from tests.db.helpers import add_user, make_settings
 @pytest.fixture
 def client(admin_conn):
     add_user(admin_conn, "pm01", "SOC_DEV")
-    add_user(admin_conn, "adm01", "DESIGN_SYS", admin_team=True)
+    add_user(admin_conn, "adm01", "DESIGN_SYS", admin=True)
+    add_user(admin_conn, "mate01", "DESIGN_SYS")
     with TestClient(create_app(make_settings())) as c:
         yield c
 
@@ -27,9 +28,14 @@ def test_pm_is_not_admin(client):
     }
 
 
-def test_user_in_admin_team_is_admin(client):
+def test_user_in_admin_table_is_admin(client):
     r = client.get("/api/v1/me", headers={"X-User-Id": "adm01"})
     assert r.json()["isAdmin"] is True
+
+
+def test_teammate_of_an_admin_is_not_admin(client):
+    r = client.get("/api/v1/me", headers={"X-User-Id": "mate01"})
+    assert r.json()["isAdmin"] is False
 
 
 def test_missing_header_is_401(client):
@@ -44,12 +50,19 @@ def test_unknown_user_is_401(client):
     assert r.json()["code"] == "UNAUTHENTICATED"
 
 
-def test_unused_admin_team_code_does_not_grant_admin(admin_conn, client):
+def test_removing_the_admin_row_revokes_admin(admin_conn, client):
     with admin_conn.cursor() as cur:
-        cur.execute("UPDATE R_CODE SET USE_YN = 'N' WHERE CODE_GROUP = 'ADMIN_TEAM'")
+        cur.execute("DELETE FROM R_TMP_ADMIN WHERE USER_ID = 'adm01'")
     admin_conn.commit()
     r = client.get("/api/v1/me", headers={"X-User-Id": "adm01"})
     assert r.json()["isAdmin"] is False
+
+
+def test_admin_row_without_an_hr_user_is_401(admin_conn, client):
+    with admin_conn.cursor() as cur:
+        cur.execute("INSERT INTO R_TMP_ADMIN (USER_ID) VALUES ('ghost')")
+    admin_conn.commit()
+    assert client.get("/api/v1/me", headers={"X-User-Id": "ghost"}).status_code == 401
 
 
 def test_healthz_needs_no_user(client):

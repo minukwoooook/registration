@@ -2,7 +2,7 @@
 -- (docs/README.md "미결 사항"). Lets the app run in the company environment before the real
 -- tables are known. Not applied locally (db/dev/stub plays this role there).
 --
--- Apply once by hand after db/migrations (the ADMIN_TEAM example at the end needs R_CODE).
+-- Apply once by hand after db/migrations.
 --
 -- Switching to the real tables later:
 --   1. Redefine R_V_HR_USER, R_V_ERP_PROJECT, R_V_ERP_MILESTONE over the real tables
@@ -95,9 +95,9 @@ CREATE OR REPLACE VIEW R_V_ERP_MILESTONE AS
 -- INSERT INTO R_EXT_HR_USER (USER_ID, USER_NAME, EMAIL, TEAM_CODE, TEAM_NAME)
 --   VALUES ('<portal user id>', '<name>', '<email>', '<team code>', '<team name>');
 --
--- -- Teams listed here are ADMIN (code group ADMIN_TEAM, CODE = R_EXT_HR_USER.TEAM_CODE).
--- INSERT INTO R_CODE (CODE_GROUP, CODE, CODE_NAME, SORT_ORDER)
---   VALUES ('ADMIN_TEAM', '<team code>', '<team name>', 1);
+-- -- Users listed in R_TMP_ADMIN are ADMIN (USER_ID = R_EXT_HR_USER.USER_ID). The table is assumed
+-- -- to exist already in the company DB, so it is not created here.
+-- INSERT INTO R_TMP_ADMIN (USER_ID) VALUES ('<portal user id>');
 --
 -- INSERT INTO PRODUCT_TYPE (PRODUCT_TYPE_CODE, NAME) VALUES ('SOC', 'SoC');
 --

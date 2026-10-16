@@ -10,7 +10,7 @@
 Project에 System을 등록하고 값을 입력하는 사람. 부서 밖 사람일 수 있으며, 포털에 로그인한 사용자라면 누구나 PM 화면을 쓸 수 있다.
 
 **ADMIN**:
-System을 개발·운영하는 우리 부서원. ADMIN 권한을 가지며, ADMIN 페이지에서 System을 정의한다. 부서 소속 여부는 인사 테이블의 팀으로 판별한다.
+System을 개발·운영하는 우리 부서원. ADMIN 권한을 가지며, ADMIN 페이지에서 System을 정의한다. ADMIN 여부는 팀이 아니라 ADMIN 목록 테이블(`R_TMP_ADMIN`)에 사용자 ID가 있는지로 판별한다.
 
 **ADMIN 페이지**:
 ADMIN만 접근할 수 있는 System 관리 화면(System 목록·편집, 의존 그래프, 기본 구성, 기준 정보).

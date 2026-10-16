@@ -49,7 +49,7 @@ def api(admin_conn):
     from tests.db.helpers import add_user, make_settings
 
     add_user(admin_conn, "pm01", "SOC_DEV")
-    add_user(admin_conn, "adm01", "DESIGN_SYS", admin_team=True)
+    add_user(admin_conn, "adm01", "DESIGN_SYS", admin=True)
     with TestClient(create_app(make_settings())) as client:
         yield client
 

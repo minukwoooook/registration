@@ -52,7 +52,7 @@ flowchart LR
 
 | 모듈 | 책임 |
 |---|---|
-| **auth adapter** | `X-User-Id` 헤더에서 사용자 ID를 꺼내 `V_HR_USER`로 팀을 조회하고, 팀이 `ADMIN_TEAM` 코드에 있으면 ADMIN으로 판별한다. `/admin/*`은 ADMIN만 호출할 수 있다. ID는 포털이 iframe src 쿼리로 넘긴 값이고 위조 위험은 받아들였다([ADR-0022](adr/0022-portal-integration-contract.md)). 서명된 토큰으로 바뀌면 이 모듈만 바꾼다. |
+| **auth adapter** | `X-User-Id` 헤더에서 사용자 ID를 꺼내 `V_HR_USER`로 사용자를 조회하고(없으면 401), 사용자 ID가 `R_TMP_ADMIN` 테이블에 있으면 ADMIN으로 판별한다(팀과 무관, 이름은 가정). `/admin/*`은 ADMIN만 호출할 수 있다. ID는 포털이 iframe src 쿼리로 넘긴 값이고 위조 위험은 받아들였다([ADR-0022](adr/0022-portal-integration-contract.md)). 서명된 토큰으로 바뀌면 이 모듈만 바꾼다. |
 | **screen queries** | 화면 단위 조회 API의 조합과 계산(추천, 칸 우선순위, 표시명). [ADR-0018](adr/0018-screen-level-read-apis.md) |
 | **repositories** | 테이블 단위 SQL. 결과는 Pydantic 모델로 변환한다. |
 | **query executor** | ADMIN Query를 실행하는 유일한 경로. SELECT/WITH만 허용하고, 바인드 변수는 화이트리스트 방식, 타임아웃 5초, 최대 1000행으로 제한한다. [ADR-0005](adr/0005-admin-query-execution-policy.md) |
@@ -118,7 +118,7 @@ flowchart LR
 
 #### 실제 테이블 확정 전: 가정 테이블로 먼저 띄우기
 
-외부 테이블의 실제 이름이 정해지기 전에도 회사 환경에서 동작을 확인할 수 있도록, 마이그레이션 다음에 `db/company/001_assumed_external.sql`을 한 번 직접 적용한다. 이 파일은 가정 테이블과 그 위의 `V_` View를 만든다. 초기 데이터(사용자, `ADMIN_TEAM`, Product Type) INSERT 예시는 파일 끝에 주석으로 있다.
+외부 테이블의 실제 이름이 정해지기 전에도 회사 환경에서 동작을 확인할 수 있도록, 마이그레이션 다음에 `db/company/001_assumed_external.sql`을 한 번 직접 적용한다. 이 파일은 가정 테이블과 그 위의 `V_` View를 만든다. 초기 데이터(사용자, Product Type) INSERT 예시는 파일 끝에 주석으로 있다. ADMIN 목록 `R_TMP_ADMIN`은 회사에 이미 있다고 보고 이 파일이 만들지 않으며, 앱이 View 없이 직접 읽는다(INSERT 예시만 있다).
 
 | 외부 데이터 | 가정 테이블 | 앱이 읽는 곳 | 실제 테이블로 바꿀 때 |
 |---|---|---|---|
