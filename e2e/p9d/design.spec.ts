@@ -10,6 +10,7 @@ import {
   API,
   commonSection,
   createSystem,
+  projectBody,
   textInput,
   unique,
 } from "../helpers/api";
@@ -45,7 +46,7 @@ async function projectWith(
 ) {
   const res = await r.post(`${API}/projects`, {
     headers: PM,
-    data: { code, name: `${code} 칩`, source: "LOCAL" },
+    data: projectBody(code, `${code} 칩`),
   });
   expect(res.ok()).toBeTruthy();
   const { id } = (await res.json()) as { id: number };

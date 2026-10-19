@@ -10,6 +10,7 @@ import {
   API,
   commonSection,
   createSystem,
+  projectBody,
   textInput,
   unique,
 } from "../helpers/api";
@@ -56,11 +57,12 @@ async function newProject(
   ...revisions: [string, string | null][]
 ) {
   const code = unique("P4-");
-  const { id } = await pm<{ id: number }>(r, "post", "/projects", {
-    code,
-    name: code,
-    source: "LOCAL",
-  });
+  const { id } = await pm<{ id: number }>(
+    r,
+    "post",
+    "/projects",
+    projectBody(code, code),
+  );
   const revs: number[] = [];
   for (const [name, mto] of revisions)
     revs.push(

@@ -50,6 +50,7 @@ class ProjectRowOut(CamelModel):
     project_id: int
     code: str
     display_name: str
+    plm_name: str | None
     product_type: str | None
     revision_count: int
     latest_mto: date | None

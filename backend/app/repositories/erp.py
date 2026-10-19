@@ -11,7 +11,7 @@ MAX_RESULTS = 20
 _SELECT = (
     "SELECT e.PROJECT_CODE, e.PROJECT_NAME, e.PLM_CODE, e.PLM_NAME, e.PRODUCT_TYPE,"
     " e.PLM_PROJECT_CODE, p.PROJECT_ID"
-    " FROM R_V_ERP_PROJECT e LEFT JOIN R_PROJECT p ON p.PROJECT_CODE = e.PROJECT_CODE"
+    " FROM R_V_ERP_PROJECT e LEFT JOIN R_PROJECT p ON p.PLM_CODE = e.PLM_CODE"
 )
 
 
@@ -27,8 +27,9 @@ def _out(r) -> ErpProjectOut:
     )
 
 
+# Not PROJECT_CODE: ours may differ from the company's (P9m).
 _MATCH = (
-    " WHERE UPPER(e.PROJECT_CODE) LIKE '%' || UPPER(:q) || '%'"
+    " WHERE UPPER(e.PLM_NAME) LIKE '%' || UPPER(:q) || '%'"
     " OR UPPER(e.PROJECT_NAME) LIKE '%' || UPPER(:q) || '%'"
     " OR UPPER(e.PLM_CODE) LIKE '%' || UPPER(:q) || '%'"
     " OR UPPER(e.PLM_PROJECT_CODE) LIKE '%' || UPPER(:q) || '%'"
@@ -49,9 +50,10 @@ def search(conn: oracledb.Connection, q: str) -> tuple[list[ErpProjectOut], int]
         return items, cur.fetchone()[0]
 
 
-def exists(conn: oracledb.Connection, code: str) -> bool:
+def exists(conn: oracledb.Connection, plm_code: str) -> bool:
+    """Whether an ERP row has this PLM code: what makes a Project of ours ERP (ADR-0027)."""
     with conn.cursor() as cur:
-        cur.execute("SELECT COUNT(*) FROM R_V_ERP_PROJECT WHERE PROJECT_CODE = :c", c=code)
+        cur.execute("SELECT COUNT(*) FROM R_V_ERP_PROJECT WHERE PLM_CODE = :p", p=plm_code)
         return cur.fetchone()[0] > 0
 
 

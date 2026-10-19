@@ -56,10 +56,10 @@ class ProjectIn(CamelModel):
     code: str = Field(min_length=1, max_length=50)
     name: str = Field(min_length=1, max_length=200)
     source: ProjectSource
-    product_type: str | None = Field(default=None, max_length=50)
-    plm_code: str | None = Field(default=None, max_length=50)
-    plm_name: str | None = Field(default=None, max_length=200)
-    plm_project_code: str | None = Field(default=None, max_length=50)
+    product_type: str = Field(min_length=1, max_length=50)
+    plm_code: str = Field(min_length=1, max_length=50)
+    plm_name: str = Field(min_length=1, max_length=200)
+    plm_project_code: str = Field(min_length=1, max_length=50)
 
 
 class ProjectPatch(CamelModel):

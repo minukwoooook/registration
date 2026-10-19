@@ -10,6 +10,7 @@ import {
   API,
   commonSection,
   createSystem,
+  projectBody,
   textInput,
   unique,
 } from "../helpers/api";
@@ -59,12 +60,12 @@ async function setup(r: APIRequestContext) {
     { c: ptCode, s: systemId },
   );
   const code = unique("P9FPRJ");
-  const { id: projectId } = await pm<{ id: number }>(r, "post", "/projects", {
-    code,
-    name: `${code} 칩`,
-    source: "LOCAL",
-    productType: ptCode,
-  });
+  const { id: projectId } = await pm<{ id: number }>(
+    r,
+    "post",
+    "/projects",
+    projectBody(code, `${code} 칩`, { productType: ptCode }),
+  );
   return { systemId, systemName: `${sysCode} 이름`, projectId };
 }
 

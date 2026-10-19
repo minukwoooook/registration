@@ -5,7 +5,11 @@ from typing import Any
 
 # Fields compared with (and resynced from) the ERP Project.
 # The PLM code links our Project to its ERP row, so it is never a difference (ADR-0025).
-ERP_FIELDS = ("projectName", "plmName", "productType", "plmProjectCode")
+# The NickName (projectName) is ours (ADR-0027).
+ERP_FIELDS = ("plmName", "productType", "plmProjectCode")
+
+# Fields an ERP Project takes from its ERP row; the PM fills them only where the row is empty.
+LOCKED_FIELDS = ("productType", "plmName", "plmProjectCode", "plmCode")
 
 
 def normalize_revision(name: str) -> str:
@@ -19,6 +23,19 @@ def normalize_revision(name: str) -> str:
 def display_name(project_name: str, aliases: dict[str, str], viewer_team: str | None) -> str:
     """The viewer team's Team Alias, else the common Project name."""
     return aliases.get(viewer_team or "", project_name)
+
+
+def locked_changes(
+    current: dict[str, Any], new: dict[str, Any], erp: dict[str, Any] | None
+) -> list[str]:
+    """Fields in `new` that change a value the linked ERP row has. No row: nothing is locked."""
+    if erp is None:
+        return []
+    return [
+        f
+        for f in LOCKED_FIELDS
+        if f in new and new[f] != current.get(f) and erp.get(f) not in (None, "")
+    ]
 
 
 def erp_diff(ours: dict[str, Any], erp: dict[str, Any] | None) -> list[dict[str, Any]]:

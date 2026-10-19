@@ -48,18 +48,27 @@ describe("ProjectInfoCard", () => {
     expect(screen.queryByText("종료 제안")).not.toBeInTheDocument();
   });
 
-  it("shows the project with its display name, common name and attributes", () => {
+  it("shows the project with its PLM name, NickName and attributes", () => {
     show();
-    expect(screen.getByText("A칩")).toBeInTheDocument();
-    expect(screen.getByText("공통명 A-Chip")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "A-Chip Platform" })).toBeInTheDocument();
+    expect(screen.getByText("A-Chip")).toBeInTheDocument();
+    expect(screen.queryByText(/공통명/)).not.toBeInTheDocument();
     expect(screen.getByText("SoC")).toBeInTheDocument();
     expect(screen.getByText("System LSI")).toBeInTheDocument();
     expect(screen.getByText("진행 중")).toBeInTheDocument();
-    expect(screen.getByText("PLM-0012")).toBeInTheDocument();
+    expect(screen.getByText("PLM-0012").parentElement).toHaveTextContent(
+      "PLM Functional Project Code",
+    );
     expect(screen.getByText("PPC-0012").parentElement).toHaveTextContent("PLM Project Code");
     expect(screen.getByText(/관련 팀: SoC개발팀/)).toBeInTheDocument();
     expect(screen.getByText(/팀별 과제명: 검증팀 → A칩/)).toBeInTheDocument();
     expect(screen.queryByText(/전사 값과 다름/)).not.toBeInTheDocument();
+  });
+
+  it("falls back to the display name when there is no PLM name", () => {
+    show({ ...CARD, plmName: null });
+    expect(screen.getByRole("heading", { name: "A칩" })).toBeInTheDocument();
+    expect(screen.queryByText("A-Chip")).not.toBeInTheDocument();
   });
 
   it("shows teams and aliases without 관리 to a PM (ADMIN maps them)", () => {
@@ -88,52 +97,73 @@ describe("ProjectInfoCard", () => {
     await userEvent.click(screen.getByRole("button", { name: "비교·재동기화" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("v2")).toBeInTheDocument();
-    await userEvent.click(within(dialog).getByRole("checkbox", { name: "PLM 이름" }));
+    await userEvent.click(within(dialog).getByRole("checkbox", { name: "PLM Project Name" }));
     await userEvent.click(within(dialog).getByRole("button", { name: "재동기화" }));
     await waitFor(() => expect(seen.body).toEqual({ fields: ["plmName"] }));
     expect(onChanged).toHaveBeenCalled();
-  });
-
-  it("does not offer to resync an empty ERP name (the name is required)", async () => {
-    show({
-      ...CARD,
-      erpDiff: [
-        { field: "projectName", ours: "A-Chip", erp: null },
-        { field: "plmProjectCode", ours: "PPC-0012", erp: "PPC-0013" },
-      ],
-    });
-    await userEvent.click(screen.getByRole("button", { name: "비교·재동기화" }));
-    const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByRole("checkbox", { name: "Project 이름" })).toBeDisabled();
-    expect(within(dialog).getByRole("checkbox", { name: "PLM Project Code" })).toBeEnabled();
-    expect(within(dialog).getByText("(없음)")).toBeInTheDocument();
   });
 
   it("says when no ERP row has our PLM code, instead of comparing", () => {
     show({ ...CARD, source: "ERP", erpRowMissing: true });
     expect(
       screen.getByText(
-        "전사에서 PLM 코드를 찾을 수 없음 · 편집에서 전사 PLM 코드를 넣으면 비교합니다",
+        "전사에서 PLM Functional Project Code를 찾을 수 없음 · 편집에서 고치면 비교합니다",
       ),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "비교·재동기화" })).not.toBeInTheDocument();
   });
 
-  it("marks Project 이름 as required in the edit dialog", async () => {
-    show();
+  const EDIT_LABELS = [
+    "Product Type",
+    "PLM Project Name",
+    "PLM Project Code",
+    "Project NickName",
+    "PLM Functional Project Code",
+  ];
+  const LOCKED = EDIT_LABELS.filter((l) => l !== "Project NickName");
+
+  async function openEdit(card: ProjectCard = CARD) {
+    show(card);
     await userEvent.click(screen.getByRole("button", { name: "편집" }));
-    const dialog = await screen.findByRole("dialog");
+    return screen.findByRole("dialog");
+  }
+
+  it("lists the edit fields in form order with Project NickName required", async () => {
+    const dialog = await openEdit();
+    const labels = [...dialog.querySelectorAll("label")].map((l) => l.textContent);
+    expect(labels.slice(0, 5)).toEqual(EDIT_LABELS);
     const required = [...dialog.querySelectorAll("label.ant-form-item-required")];
-    expect(required.map((l) => l.textContent)).toEqual(["Project 이름"]);
+    expect(required.map((l) => l.textContent)).toEqual(["Project NickName"]);
+  });
+
+  it("locks the ERP values of a linked ERP project", async () => {
+    const dialog = await openEdit();
+    for (const l of LOCKED) expect(within(dialog).getByLabelText(l)).toBeDisabled();
+    expect(within(dialog).getByLabelText("Project NickName")).toBeEnabled();
+  });
+
+  it("unlocks a value the ERP row lacks", async () => {
+    const dialog = await openEdit({
+      ...CARD,
+      erpDiff: [{ field: "plmProjectCode", ours: "PPC-0012", erp: null }],
+    });
+    expect(within(dialog).getByLabelText("PLM Project Code")).toBeEnabled();
+    expect(within(dialog).getByLabelText("PLM Project Name")).toBeDisabled();
+  });
+
+  it.each([
+    ["an ERP project whose row is missing", { ...CARD, erpRowMissing: true }],
+    ["a LOCAL project", { ...CARD, source: "LOCAL" as const }],
+  ])("unlocks everything for %s", async (_, card) => {
+    const dialog = await openEdit(card);
+    for (const l of EDIT_LABELS) expect(within(dialog).getByLabelText(l)).toBeEnabled();
   });
 
   it("edits values and extension attributes", async () => {
     const seen = capture("patch", "/projects/1");
-    show();
-    await userEvent.click(screen.getByRole("button", { name: "편집" }));
-    const dialog = await screen.findByRole("dialog");
-    await userEvent.clear(within(dialog).getByLabelText("Project 이름"));
-    await userEvent.type(within(dialog).getByLabelText("Project 이름"), "A-Chip 2");
+    const dialog = await openEdit({ ...CARD, source: "LOCAL" });
+    await userEvent.clear(within(dialog).getByLabelText("Project NickName"));
+    await userEvent.type(within(dialog).getByLabelText("Project NickName"), "A-Chip 2");
     await userEvent.clear(within(dialog).getByLabelText("PLM Project Code"));
     await userEvent.type(within(dialog).getByLabelText("PLM Project Code"), "PPC-0099");
     await userEvent.clear(within(dialog).getByLabelText("담당 사업부"));
@@ -148,6 +178,15 @@ describe("ProjectInfoCard", () => {
         attrs: { owner_div: null },
       }),
     );
+  });
+
+  it("does not say a code change links to the ERP", async () => {
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "Project 메뉴" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "코드 변경" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("변경 이력이 남습니다.")).toBeInTheDocument();
+    expect(within(dialog).queryByText(/전사/)).not.toBeInTheDocument();
   });
 
   it("links to the project already using a new code", async () => {

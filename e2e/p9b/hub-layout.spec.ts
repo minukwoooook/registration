@@ -10,6 +10,7 @@ import {
   API,
   commonSection,
   createSystem,
+  projectBody,
   textInput,
   unique,
 } from "../helpers/api";
@@ -89,11 +90,11 @@ test("registered Systems sit in Group → System tables; the hub shows no recomm
     systemIds: [base.id],
   });
   const code = unique("HUBP");
-  const prj = await pm<{ id: number }>(request, "/projects", {
-    code,
-    name: `${code} 칩`,
-    source: "LOCAL",
-  });
+  const prj = await pm<{ id: number }>(
+    request,
+    "/projects",
+    projectBody(code, `${code} 칩`),
+  );
   const evt0 = await pm<{ id: number }>(
     request,
     `/projects/${prj.id}/revisions`,
@@ -164,7 +165,8 @@ test("a due alarm is a dated sentence in the 남은 일 panel and on S4", async 
   );
   const code = unique("HUBA");
   await execute(
-    "INSERT INTO DEV_ERP_PROJECT (PROJECT_CODE, PROJECT_NAME, PRODUCT_TYPE) VALUES (:c, :n, :t)",
+    "INSERT INTO DEV_ERP_PROJECT (PROJECT_CODE, PROJECT_NAME, PRODUCT_TYPE, PLM_CODE)" +
+      " VALUES (:c, :n, :t, 'PLM-' || :c)",
     { c: code, n: `${code} 칩`, t: pt },
   );
   await execute(
@@ -178,12 +180,11 @@ test("a due alarm is a dated sentence in the 남은 일 panel and on S4", async 
     milestone: "ML2",
     days: [14],
   });
-  const prj = await pm<{ id: number }>(request, "/projects", {
-    code,
-    name: `${code} 칩`,
-    source: "ERP",
-    productType: pt,
-  });
+  const prj = await pm<{ id: number }>(
+    request,
+    "/projects",
+    projectBody(code, `${code} 칩`, { source: "ERP", productType: pt }),
+  );
   const evt1 = await pm<{ id: number }>(
     request,
     `/projects/${prj.id}/revisions`,

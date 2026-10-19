@@ -18,6 +18,7 @@ def test_hub_shows_the_project_and_its_revisions_with_erp_milestones(api, admin_
         admin_conn,
         "PRJ1",
         "A-Chip",
+        plm_code="PLM-1",
         plm_name="A-Chip Platform",
         milestones=[
             ("Evt 1", "ML2", "2026-05-15"),

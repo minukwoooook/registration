@@ -23,7 +23,20 @@ def erp(admin_conn):
     add_erp_project(admin_conn, "PRJ2", "B-Sensor", product_type="SENSOR")
 
 
-def test_search_by_code_or_name(api, erp):
+def _register_prj1(api, code="PRJ1"):
+    """Ours from the PLM-0012 row of the fixture."""
+    return create_project(
+        api,
+        code,
+        "A-Chip",
+        source="ERP",
+        plmCode="PLM-0012",
+        plmName="A-Chip Platform",
+        plmProjectCode="PPC-77",
+    )
+
+
+def test_search_by_nickname(api, erp):
     got = api.get("/api/v1/erp/projects?q=chip", headers=PM).json()["items"]
     assert [p["code"] for p in got] == ["PRJ1"]
     assert got[0] == {
@@ -35,8 +48,19 @@ def test_search_by_code_or_name(api, erp):
         "plmProjectCode": "PPC-77",
         "registeredProjectId": None,
     }
-    got = api.get("/api/v1/erp/projects?q=prj2", headers=PM).json()["items"]
+    got = api.get("/api/v1/erp/projects?q=b-sens", headers=PM).json()["items"]
     assert [p["code"] for p in got] == ["PRJ2"]
+
+
+def test_search_by_plm_name(api, erp):
+    got = api.get("/api/v1/erp/projects?q=chip platform", headers=PM).json()
+    assert [p["code"] for p in got["items"]] == ["PRJ1"]
+
+
+def test_search_does_not_match_the_project_code(api, erp):
+    # Our Project Code may differ from the company's, so it is not a search target (P9m).
+    got = api.get("/api/v1/erp/projects?q=prj1", headers=PM).json()
+    assert (got["items"], got["total"]) == ([], 0)
 
 
 def test_empty_search_lists_the_first_projects_by_code(api, erp):
@@ -79,7 +103,7 @@ def test_search_by_plm_project_code(api, erp):
 def test_search_lists_each_row_of_a_repeated_code(api, erp, admin_conn):
     # The company table repeats PROJECT_CODE for variants of one Project; PLM_CODE is unique.
     add_erp_project(admin_conn, "PRJ1", "Uly", plm_code="PLM-0013")
-    got = api.get("/api/v1/erp/projects?q=prj1", headers=PM).json()
+    got = api.get("/api/v1/erp/projects?q=plm-001", headers=PM).json()
     assert [(p["code"], p["plmCode"], p["name"]) for p in got["items"]] == [
         ("PRJ1", "PLM-0012", "A-Chip"),
         ("PRJ1", "PLM-0013", "Uly"),
@@ -94,16 +118,17 @@ def test_name_search_returns_only_the_matching_row_of_a_repeated_code(api, erp, 
     assert got["total"] == 1
 
 
-def test_search_marks_every_row_of_a_registered_code(api, erp, admin_conn):
+def test_search_marks_only_the_row_of_our_plm_code(api, erp, admin_conn):
+    # A variant is registered as its own Project (ADR-0027).
     add_erp_project(admin_conn, "PRJ1", "Uly", plm_code="PLM-0013")
-    ours = create_project(api, "PRJ1", "A-Chip", source="ERP")
-    got = api.get("/api/v1/erp/projects?q=PRJ1", headers=PM).json()["items"]
-    assert [p["registeredProjectId"] for p in got] == [ours["id"], ours["id"]]
+    ours = _register_prj1(api)
+    got = api.get("/api/v1/erp/projects?q=plm-001", headers=PM).json()["items"]
+    assert [p["registeredProjectId"] for p in got] == [ours["id"], None]
 
 
-def test_search_marks_projects_already_registered(api, erp):
-    ours = create_project(api, "PRJ1", "A-Chip", source="ERP")
-    got = api.get("/api/v1/erp/projects?q=PRJ1", headers=PM).json()["items"]
+def test_search_marks_projects_already_registered_whatever_our_code(api, erp):
+    ours = _register_prj1(api, "MY-PRJ1")
+    got = api.get("/api/v1/erp/projects?q=chip", headers=PM).json()["items"]
     assert got[0]["registeredProjectId"] == ours["id"]
 
 
@@ -134,7 +159,7 @@ def test_revision_candidates_are_normalized_with_their_milestones(api, erp):
 
 
 def test_revision_candidates_say_which_are_already_added(api, erp):
-    p = create_project(api, "PRJ1", "A-Chip", source="ERP")
+    p = _register_prj1(api)
     api.post(f"/api/v1/projects/{p['id']}/revisions", json={"name": "evt 1"}, headers=PM)
     got = api.get("/api/v1/erp/projects/PRJ1/revisions", headers=PM).json()
     assert [(c["name"], c["added"]) for c in got] == [("EVT0", False), ("EVT1", True)]

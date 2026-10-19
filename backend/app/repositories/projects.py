@@ -44,6 +44,13 @@ def id_by_code(conn: oracledb.Connection, code: str) -> int | None:
     return row[0] if row else None
 
 
+def id_by_plm_code(conn: oracledb.Connection, plm_code: str) -> int | None:
+    with conn.cursor() as cur:
+        cur.execute("SELECT PROJECT_ID FROM R_PROJECT WHERE PLM_CODE = :p", p=plm_code)
+        row = cur.fetchone()
+    return row[0] if row else None
+
+
 def insert(conn: oracledb.Connection, p: ProjectIn, user_id: str) -> int:
     with conn.cursor() as cur:
         new_id = cur.var(int)

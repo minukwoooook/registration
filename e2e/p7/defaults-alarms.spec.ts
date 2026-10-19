@@ -10,6 +10,7 @@ import {
   API,
   commonSection,
   createSystem,
+  projectBody,
   textInput,
   unique,
 } from "../helpers/api";
@@ -75,7 +76,8 @@ async function productType(prefix: string) {
 async function erpProject(pt: string, ml2: string) {
   const code = unique("P7E");
   await execute(
-    "INSERT INTO DEV_ERP_PROJECT (PROJECT_CODE, PROJECT_NAME, PRODUCT_TYPE) VALUES (:c, :n, :t)",
+    "INSERT INTO DEV_ERP_PROJECT (PROJECT_CODE, PROJECT_NAME, PRODUCT_TYPE, PLM_CODE)" +
+      " VALUES (:c, :n, :t, 'PLM-' || :c)",
     { c: code, n: `${code} 칩`, t: pt },
   );
   await execute(
@@ -93,12 +95,12 @@ async function project(
 ) {
   const code = erp?.code ?? unique("P7-");
   const name = erp?.name ?? code;
-  const p = await pm<{ id: number }>(r, "post", "/projects", {
-    code,
-    name,
-    source: erp ? "ERP" : "LOCAL",
-    productType,
-  });
+  const p = await pm<{ id: number }>(
+    r,
+    "post",
+    "/projects",
+    projectBody(code, name, { source: erp ? "ERP" : "LOCAL", productType }),
+  );
   return { id: p.id, code, name };
 }
 

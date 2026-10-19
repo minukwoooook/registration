@@ -10,6 +10,7 @@ import {
   API,
   commonSection,
   createSystem,
+  projectBody,
   textInput,
   unique,
 } from "../helpers/api";
@@ -76,11 +77,12 @@ async function publish(
 
 async function project(r: APIRequestContext, ...revisions: [string, string | null][]) {
   const code = unique("P9-");
-  const p = await pm<{ id: number }>(r, "post", "/projects", {
-    code,
-    name: `${code} 칩`,
-    source: "LOCAL",
-  });
+  const p = await pm<{ id: number }>(
+    r,
+    "post",
+    "/projects",
+    projectBody(code, `${code} 칩`),
+  );
   const revs = [];
   for (const [name, mto] of revisions)
     revs.push(

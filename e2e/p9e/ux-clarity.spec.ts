@@ -10,6 +10,7 @@ import {
   API,
   commonSection,
   createSystem,
+  projectBody,
   textInput,
   unique,
 } from "../helpers/api";
@@ -62,11 +63,11 @@ async function publish(
 
 async function localProject(r: APIRequestContext) {
   const code = unique("UXP");
-  const { id } = await pm<{ id: number }>(r, "/projects", {
-    code,
-    name: `${code} 칩`,
-    source: "LOCAL",
-  });
+  const { id } = await pm<{ id: number }>(
+    r,
+    "/projects",
+    projectBody(code, `${code} 칩`),
+  );
   return { id, code, name: `${code} 칩` };
 }
 
@@ -181,7 +182,8 @@ test("S3: the 남은 일 panel counts 입력 필요 first and 추가 필요 next
   );
   const code = unique("UXE");
   await execute(
-    "INSERT INTO DEV_ERP_PROJECT (PROJECT_CODE, PROJECT_NAME, PRODUCT_TYPE) VALUES (:c, :n, :t)",
+    "INSERT INTO DEV_ERP_PROJECT (PROJECT_CODE, PROJECT_NAME, PRODUCT_TYPE, PLM_CODE)" +
+      " VALUES (:c, :n, :t, 'PLM-' || :c)",
     { c: code, n: `${code} 칩`, t: pt },
   );
   await execute(
@@ -196,12 +198,11 @@ test("S3: the 남은 일 panel counts 입력 필요 first and 추가 필요 next
     days: [14],
   });
   const bus = await publish(request, "UXBUS", "P", ["a"]);
-  const prj = await pm<{ id: number }>(request, "/projects", {
-    code,
-    name: `${code} 칩`,
-    source: "ERP",
-    productType: pt,
-  });
+  const prj = await pm<{ id: number }>(
+    request,
+    "/projects",
+    projectBody(code, `${code} 칩`, { source: "ERP", productType: pt }),
+  );
   const evt1 = await pm<{ id: number }>(
     request,
     `/projects/${prj.id}/revisions`,

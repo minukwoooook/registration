@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, Response
 from app.api.errors import ApiError
 from app.auth.adapter import CurrentUser, current_user, require_admin
 from app.db import get_conn
-from app.engine.project_rules import ERP_FIELDS
+from app.engine.project_rules import ERP_FIELDS, locked_changes
 from app.models.projects import (
     AliasesPut,
     CodePatch,
@@ -31,7 +31,6 @@ router = APIRouter(prefix="/projects")
 
 # Resync field → PROJECT column attribute.
 _FIELD_ATTR = {
-    "projectName": "name",
     "plmName": "plm_name",
     "productType": "product_type",
     "plmProjectCode": "plm_project_code",
@@ -69,6 +68,29 @@ def _code_in_use(existing_id: int) -> ApiError:
     )
 
 
+def _check_plm_code_free(conn: oracledb.Connection, plm_code: str, project_id: int | None) -> None:
+    """An ERP row is registered once (ADR-0027)."""
+    existing = projects.id_by_plm_code(conn, plm_code)
+    if existing is not None and existing != project_id:
+        raise ApiError(
+            409,
+            "RULE_VIOLATION",
+            "이미 다른 Project가 쓰는 PLM Functional Project Code입니다",
+            [{"field": "plmCode", "reason": "IN_USE", "detail": str(existing)}],
+        )
+
+
+def _check_locked(current: dict, new: dict, erp_values: dict | None) -> None:
+    locked = locked_changes(current, new, erp_values)
+    if locked:
+        raise ApiError(
+            400,
+            "VALIDATION_FAILED",
+            "전사 값은 고칠 수 없습니다",
+            [{"field": f, "reason": "ERP_LOCKED", "detail": erp_values[f]} for f in locked],
+        )
+
+
 def _out(p: ProjectRow) -> ProjectOut:
     return ProjectOut(id=p.id, code=p.code, name=p.name, source=p.source, status=p.status)
 
@@ -94,16 +116,22 @@ def create(
     conn: oracledb.Connection = Depends(get_conn),
     user: CurrentUser = Depends(current_user),
 ):
-    if body.source == "ERP" and not erp.exists(conn, body.code):
-        raise ApiError(
-            400,
-            "VALIDATION_FAILED",
-            "전사에 없는 Project Code입니다",
-            [{"field": "code", "reason": "NOT_IN_ERP", "detail": body.code}],
-        )
+    values = hub.erp_values(conn, body.plm_code)
+    if body.source == "ERP":
+        if values is None:
+            raise ApiError(
+                400,
+                "VALIDATION_FAILED",
+                "전사에 없는 PLM Functional Project Code입니다",
+                [{"field": "plmCode", "reason": "NOT_IN_ERP", "detail": body.plm_code}],
+            )
+        _check_locked(values, body.model_dump(by_alias=True), values)
+    elif values is not None:
+        body.source = "ERP"  # typed in by hand, but it is a company Project (ADR-0027)
     existing = projects.id_by_code(conn, body.code)
     if existing is not None:
         raise _code_in_use(existing)
+    _check_plm_code_free(conn, body.plm_code, None)
     project_id = projects.insert(conn, body, user.user_id)  # Related Teams: ADMIN maps them later
     defaults.register_for_project(conn, project_id, user)
     return _out(project_or_404(conn, project_id))
@@ -117,12 +145,21 @@ def update(
     user: CurrentUser = Depends(current_user),
 ):
     p = project_or_404(conn, project_id)
+    if p.source == "ERP":
+        values = hub.erp_values(conn, p.plm_code)
+        _check_locked(
+            hub.compare_view(p), body.model_dump(exclude_unset=True, by_alias=True), values
+        )
     changes = body.model_dump(exclude_unset=True)
     attrs = changes.pop("attrs", None)
+    if changes.get("plm_code") and changes["plm_code"] != p.plm_code:
+        _check_plm_code_free(conn, changes["plm_code"], project_id)
     for field, value in changes.items():
         if field == "name" and value is None:
             continue
         setattr(p, field, value)
+    if p.source == "LOCAL" and p.plm_code and erp.exists(conn, p.plm_code):
+        p.source = "ERP"  # linked to a company row now; our values stay (ADR-0027)
     if attrs:
         known = {d.attr_key for d in project_attr_defs.list_all(conn)}
         unknown = [k for k in attrs if k not in known]
@@ -157,8 +194,6 @@ def resync(
     values = hub.erp_values(conn, p.plm_code)
     if values is None:
         raise ApiError(409, "RULE_VIOLATION", "전사에서 이 Project의 PLM 코드를 찾을 수 없습니다")
-    if "projectName" in body.fields and values["projectName"] is None:
-        raise ApiError(409, "RULE_VIOLATION", "전사 Project 이름이 비어 있어 가져올 수 없습니다")
     for f in body.fields:
         setattr(p, _FIELD_ATTR[f], values[f])
     projects.update(conn, p, user.user_id)
@@ -179,8 +214,7 @@ def change_code(
     if existing is not None:
         raise _code_in_use(existing)
     projects.record_code_change(conn, project_id, p.code, body.code, user.user_id)
-    p.code = body.code
-    p.source = "ERP" if erp.exists(conn, body.code) else "LOCAL"
+    p.code = body.code  # the source stays: ERP-ness is the PLM code (ADR-0027)
     projects.update(conn, p, user.user_id)
     return _out(p)
 

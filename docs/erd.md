@@ -68,7 +68,7 @@ erDiagram
 
 | 객체 | 주요 컬럼 |
 |---|---|
-| `V_ERP_PROJECT` | PROJECT_CODE, PROJECT_NAME, PLM_CODE, PLM_NAME, PRODUCT_TYPE, PLM_PROJECT_CODE. PROJECT_NAME은 비어 있을 수 있다(우리 `PROJECT.PROJECT_NAME`은 필수라 등록할 때 사용자가 입력한다). PROJECT_CODE는 중복될 수 있고(같은 Project의 변형) PLM_CODE가 유일하다. 우리 Project와 연결된 행은 `PROJECT.PLM_CODE`로 찾는다([ADR-0025](adr/0025-erp-row-by-plm-code.md)). |
+| `V_ERP_PROJECT` | PROJECT_CODE, PROJECT_NAME, PLM_CODE, PLM_NAME, PRODUCT_TYPE, PLM_PROJECT_CODE. PROJECT_NAME은 비어 있을 수 있다(우리 `PROJECT.PROJECT_NAME`은 필수라 등록할 때 사용자가 입력한다). PROJECT_CODE는 중복될 수 있고(같은 Project의 변형) PLM_CODE가 유일하다. 우리 Project와 연결된 행은 `PROJECT.PLM_CODE`로 찾는다([ADR-0025](adr/0025-erp-row-by-plm-code.md), [ADR-0027](adr/0027-erp-link-by-plm-code-free-project-code.md)). |
 | `V_ERP_MILESTONE` | PROJECT_CODE, REVISION, MS_CODE, MS_DATE |
 | `V_HR_USER` | USER_ID, USER_NAME, EMAIL, TEAM_CODE, TEAM_NAME |
 | `PRODUCT_TYPE` | PRODUCT_TYPE_CODE, NAME (기존 테이블) |
@@ -80,7 +80,7 @@ Block과 Label 목록은 `SUBCAT_TYPE.LIST_QUERY_ID`의 ADMIN Query로 조회한
 
 | 테이블 | 컬럼 | 비고 |
 |---|---|---|
-| `PROJECT` | PROJECT_ID, PROJECT_CODE(UK), PROJECT_NAME, PRODUCT_TYPE_CODE, PLM_CODE, PLM_NAME, PLM_PROJECT_CODE([ADR-0026](adr/0026-plm-project-code-replaces-boi.md)), SOURCE(ERP/LOCAL), STATUS(ONGOING/CLOSED) | 전사 값은 PROJECT_CODE로 비교해 차이를 표시한다. |
+| `PROJECT` | PROJECT_ID, PROJECT_CODE(UK), PROJECT_NAME, PRODUCT_TYPE_CODE, PLM_CODE(UK, NULL 여러 개 허용), PLM_NAME, PLM_PROJECT_CODE([ADR-0026](adr/0026-plm-project-code-replaces-boi.md)), SOURCE(ERP/LOCAL), STATUS(ONGOING/CLOSED) | 화면 이름: PROJECT_NAME = Project NickName, PLM_NAME = PLM Project Name, PLM_CODE = PLM Functional Project Code. 연결된 전사 행은 PLM_CODE로 찾고 그 행과 비교해 차이를 표시한다. 등록 여부와 ERP 여부도 PLM_CODE로 판단한다. Milestone은 PROJECT_CODE로 찾는다([ADR-0027](adr/0027-erp-link-by-plm-code-free-project-code.md)). |
 | `PROJECT_ATTR_DEF` | ATTR_KEY, LABEL, SORT_ORDER, USE_YN | 메타데이터 확장 항목의 정의 |
 | `PROJECT_ATTR` | PROJECT_ID, ATTR_KEY, ATTR_VALUE | |
 | `PROJECT_CODE_HIST` | PROJECT_ID, OLD_CODE, NEW_CODE, CHANGED_BY, CHANGED_AT | |

@@ -24,10 +24,19 @@ import { TeamsAliasesDialog } from "./TeamsAliasesDialog";
 
 // Compared/resynced ERP fields (spec.md → Project 허브).
 const FIELD_LABEL: Record<string, string> = {
-  projectName: "Project 이름",
-  plmName: "PLM 이름",
+  plmName: "PLM Project Name",
   productType: "Product Type",
   plmProjectCode: "PLM Project Code",
+};
+
+type ErpField = "productType" | "plmName" | "plmProjectCode" | "plmCode";
+
+// A linked ERP Project takes these from its ERP row, so they are locked where the row has a value
+// (ADR-0027). The row's value is ours unless erpDiff says otherwise; the PLM code is the link.
+const lockedInEdit = (card: ProjectCard, f: ErpField) => {
+  if (card.source !== "ERP" || card.erpRowMissing) return false;
+  const d = card.erpDiff.find((x) => x.field === f);
+  return d ? d.erp != null : !!card[f];
 };
 
 type Props = {
@@ -92,12 +101,16 @@ export function ProjectInfoCard({ card, lookups, canManageTeams, onChanged, onDe
     <Card size="small" styles={{ body: { padding: "16px 20px" } }}>
       <Space orientation="vertical" size={8} style={{ width: "100%" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-          <Typography.Title level={1} style={TITLE}>
-            {card.displayName}
-          </Typography.Title>
-          {card.displayName !== card.name && (
-            <Typography.Text type="secondary">공통명 {card.name}</Typography.Text>
-          )}
+          <div>
+            <Typography.Title level={1} style={TITLE}>
+              {card.plmName ?? card.displayName}
+            </Typography.Title>
+            {card.plmName && (
+              <Typography.Text type="secondary" style={{ fontSize: 13 }}>
+                {card.name}
+              </Typography.Text>
+            )}
+          </div>
           <span className="mono" style={{ color: C.muted }}>
             {card.code}
           </span>
@@ -125,7 +138,7 @@ export function ProjectInfoCard({ card, lookups, canManageTeams, onChanged, onDe
           {/* The ERP row is found by our PLM code (ADR-0025); without it nothing is compared. */}
           {card.erpRowMissing && (
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              전사에서 PLM 코드를 찾을 수 없음 · 편집에서 전사 PLM 코드를 넣으면 비교합니다
+              전사에서 PLM Functional Project Code를 찾을 수 없음 · 편집에서 고치면 비교합니다
             </Typography.Text>
           )}
           {card.erpDiff.length > 0 && (
@@ -174,10 +187,8 @@ export function ProjectInfoCard({ card, lookups, canManageTeams, onChanged, onDe
           </Dropdown>
         </div>
         <div style={{ display: "flex", gap: 18, flexWrap: "wrap", fontSize: 12, color: C.muted }}>
-          <span>
-            PLM {strong(card.plmCode)} {card.plmName}
-          </span>
           <span>PLM Project Code {strong(card.plmProjectCode)}</span>
+          <span>PLM Functional Project Code {strong(card.plmCode)}</span>
           <span>
             관련 팀: {card.teams.map(teamName).join(", ") || "없음"} {manage}
           </span>
@@ -259,8 +270,6 @@ function ResyncDialog({ card, onDone, onCancel }: DialogProps) {
             render: (_, d) => (
               <Checkbox
                 aria-label={FIELD_LABEL[d.field] ?? d.field}
-                // The name is required, so an empty ERP name cannot replace ours.
-                disabled={d.field === "projectName" && d.erp == null}
                 checked={fields.includes(d.field)}
                 onChange={(e) =>
                   setFields((fs) =>
@@ -313,29 +322,21 @@ function EditDialog({ card, lookups, onDone, onCancel }: DialogProps & { lookups
       onCancel={onCancel}
     >
       <Form layout="vertical">
-        <Form.Item label="Project 이름" htmlFor="e-name" required>
-          <Input id="e-name" value={v.name} onChange={(e) => set({ name: e.target.value })} />
-        </Form.Item>
         <Form.Item label="Product Type" htmlFor="e-ptype">
           <Select
             id="e-ptype"
             allowClear
+            disabled={lockedInEdit(card, "productType")}
             value={v.productType ?? undefined}
             onChange={(x) => set({ productType: x ?? null })}
             options={lookups.productTypes.map((t) => ({ value: t.code, label: t.name }))}
           />
         </Form.Item>
-        <Form.Item label="PLM 코드" htmlFor="e-plm-code">
-          <Input
-            id="e-plm-code"
-            value={v.plmCode ?? ""}
-            onChange={(e) => set({ plmCode: e.target.value || null })}
-          />
-        </Form.Item>
-        <Form.Item label="PLM 이름" htmlFor="e-plm-name">
+        <Form.Item label="PLM Project Name" htmlFor="e-plm-name">
           <Input
             id="e-plm-name"
             value={v.plmName ?? ""}
+            disabled={lockedInEdit(card, "plmName")}
             onChange={(e) => set({ plmName: e.target.value || null })}
           />
         </Form.Item>
@@ -343,7 +344,19 @@ function EditDialog({ card, lookups, onDone, onCancel }: DialogProps & { lookups
           <Input
             id="e-plm-project-code"
             value={v.plmProjectCode ?? ""}
+            disabled={lockedInEdit(card, "plmProjectCode")}
             onChange={(e) => set({ plmProjectCode: e.target.value || null })}
+          />
+        </Form.Item>
+        <Form.Item label="Project NickName" htmlFor="e-name" required>
+          <Input id="e-name" value={v.name} onChange={(e) => set({ name: e.target.value })} />
+        </Form.Item>
+        <Form.Item label="PLM Functional Project Code" htmlFor="e-plm-code">
+          <Input
+            id="e-plm-code"
+            value={v.plmCode ?? ""}
+            disabled={lockedInEdit(card, "plmCode")}
+            onChange={(e) => set({ plmCode: e.target.value || null })}
           />
         </Form.Item>
         {card.attrs.map((a) => (
@@ -382,10 +395,7 @@ function CodeDialog({ card, onDone, onCancel }: DialogProps) {
       onOk={() => change.mutate()}
       onCancel={onCancel}
     >
-      <Typography.Paragraph type="secondary">
-        전사에 있는 코드로 바꾸면 전사 Project와 연결되고, 값은 그대로 둔 채 차이를 보여줍니다. 변경
-        이력이 남습니다.
-      </Typography.Paragraph>
+      <Typography.Paragraph type="secondary">변경 이력이 남습니다.</Typography.Paragraph>
       <Form layout="vertical">
         <Form.Item label="새 Project Code" htmlFor="new-code">
           <Input id="new-code" value={code} onChange={(e) => setCode(e.target.value)} />

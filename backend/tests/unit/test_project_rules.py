@@ -2,7 +2,13 @@
 
 import pytest
 
-from app.engine.project_rules import ERP_FIELDS, display_name, erp_diff, normalize_revision
+from app.engine.project_rules import (
+    ERP_FIELDS,
+    display_name,
+    erp_diff,
+    locked_changes,
+    normalize_revision,
+)
 
 
 @pytest.mark.parametrize(
@@ -52,4 +58,24 @@ def test_no_erp_record_means_nothing_to_compare():
 
 def test_compared_fields():
     # The PLM code links our Project to its ERP row, so it is not compared (ADR-0025).
-    assert ERP_FIELDS == ("projectName", "plmName", "productType", "plmProjectCode")
+    # The NickName is ours, not the company's (ADR-0027).
+    assert ERP_FIELDS == ("plmName", "productType", "plmProjectCode")
+
+
+def test_changing_a_value_the_erp_row_has_is_locked():
+    new = {"plmName": "mine", "plmCode": "PLM-9", "projectName": "은하"}
+    assert locked_changes(OURS, new, dict(OURS)) == ["plmName", "plmCode"]
+
+
+def test_unchanged_values_are_not_locked_even_when_the_erp_row_moved_on():
+    erp = {**OURS, "plmName": "A-Chip Platform v2"}
+    assert locked_changes(OURS, {"plmName": "A-Chip Platform"}, erp) == []
+
+
+def test_a_value_empty_in_the_erp_row_can_be_typed():
+    erp = {**OURS, "plmProjectCode": None, "productType": ""}
+    assert locked_changes(OURS, {"plmProjectCode": "PPC-1", "productType": "SENSOR"}, erp) == []
+
+
+def test_nothing_is_locked_without_a_linked_erp_row():
+    assert locked_changes(OURS, {"plmCode": "PLM-FIXED", "plmName": "x"}, None) == []

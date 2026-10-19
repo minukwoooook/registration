@@ -11,6 +11,7 @@ import {
   commonSection,
   createSystem,
   ensureBlockType,
+  projectBody,
   unique,
 } from "../helpers/api";
 import { shell } from "../helpers/shell";
@@ -79,11 +80,11 @@ test("Inputs are added without making a Section, and the PM form shows them", as
   await publish(app);
 
   const code = unique("P4B-");
-  const prj = await pmPost<{ id: number }>(request, "/projects", {
-    code,
-    name: code,
-    source: "LOCAL",
-  });
+  const prj = await pmPost<{ id: number }>(
+    request,
+    "/projects",
+    projectBody(code, code),
+  );
   const reg = await pmPost<{ id: number }>(request, "/registrations", {
     systemId: s.id,
     projectId: prj.id,

@@ -9,6 +9,7 @@ const ROW: OverviewRow = {
   projectId: 1,
   code: "PRJ1",
   displayName: "A칩",
+  plmName: "A-Chip Platform",
   productType: "SOC",
   revisionCount: 2,
   latestMto: "2026-07-22",
@@ -19,6 +20,7 @@ const EMPTY: OverviewRow = {
   projectId: 4,
   code: "PRJ4",
   displayName: "D커스텀",
+  plmName: null,
   productType: null,
   revisionCount: 0,
   latestMto: null,
@@ -43,8 +45,12 @@ describe("ProjectTable", () => {
     // 알람 없는 추천은 이 화면에서 세지 않는다 (spec.md → 등록 현황)
     expect(screen.queryByRole("columnheader", { name: "추가 추천" })).not.toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "입력 완료" })).toBeInTheDocument();
-    const row = screen.getByText("A칩").closest("tr")!;
-    expect(within(row).getByText("PRJ1")).toBeInTheDocument();
+    // The PLM name above the display name (alias or NickName); no code (P9m).
+    const row = screen.getByText("A-Chip Platform").closest("tr")!;
+    expect(within(row).getByText("A칩")).toHaveClass("reg-sub");
+    expect(within(row).queryByText("PRJ1")).not.toBeInTheDocument();
+    const noPlm = screen.getByText("D커스텀").closest("tr")!;
+    expect(noPlm.querySelector(".reg-sub")).toBeNull();
     expect(within(row).getByText("SoC")).toBeInTheDocument();
     expect(within(row).getByText("2 · 26-07-22")).toBeInTheDocument();
     expect(within(row).getByLabelText("입력 완료 6")).toBeInTheDocument();

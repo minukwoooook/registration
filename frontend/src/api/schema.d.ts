@@ -2861,13 +2861,13 @@ export interface components {
             name: string;
             source: components["schemas"]["ProjectSource"];
             /** Producttype */
-            productType?: string | null;
+            productType: string;
             /** Plmcode */
-            plmCode?: string | null;
+            plmCode: string;
             /** Plmname */
-            plmName?: string | null;
+            plmName: string;
             /** Plmprojectcode */
-            plmProjectCode?: string | null;
+            plmProjectCode: string;
         };
         /** ProjectOption */
         ProjectOption: {
@@ -2922,6 +2922,8 @@ export interface components {
             code: string;
             /** Displayname */
             displayName: string;
+            /** Plmname */
+            plmName: string | null;
             /** Producttype */
             productType: string | null;
             /** Revisioncount */

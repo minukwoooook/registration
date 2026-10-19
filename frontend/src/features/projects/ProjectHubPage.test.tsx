@@ -116,7 +116,7 @@ const heads = (el: HTMLElement) =>
 describe("ProjectHubPage (S3 상세 모드)", () => {
   it("shows the steps, the project card and the Revision columns", async () => {
     show();
-    expect(await screen.findByText("A칩")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "A-Chip Platform" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "← Project System 현황" })).toHaveAttribute(
       "href",
       "/overview",
@@ -201,7 +201,7 @@ describe("ProjectHubPage (S3 상세 모드)", () => {
     const panel = await screen.findByRole("region", { name: "남은 일" });
     const before = (a: Element, b: Element) =>
       a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING;
-    expect(before(screen.getByText("A칩"), panel)).toBeTruthy();
+    expect(before(screen.getByRole("heading", { name: "A-Chip Platform" }), panel)).toBeTruthy();
     expect(before(panel, screen.getByRole("button", { name: "+ Revision 추가" }))).toBeTruthy();
     expect(before(panel, card("Project 공통 System"))).toBeTruthy();
   });
@@ -268,7 +268,7 @@ describe("ProjectHubPage (S3 상세 모드)", () => {
 
   it("says in one line under each card what its Systems are", async () => {
     show({ ...HUB, revisions: [] });
-    await screen.findByText("A칩");
+    await screen.findByRole("heading", { name: "A-Chip Platform" });
     expect(
       screen.getByText("Revision과 관계없이 Project에 한 번 등록하는 System"),
     ).toBeInTheDocument();

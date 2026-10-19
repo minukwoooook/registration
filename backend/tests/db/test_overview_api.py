@@ -84,6 +84,7 @@ def test_my_team_rows(api, world):
     assert [r["code"] for r in out["rows"]] == ["PRA"]
     row = out["rows"][0]
     assert row["displayName"] == "A-Chip"
+    assert row["plmName"] == "Platform"
     assert row["productType"] == "SOC"
     assert (row["revisionCount"], row["latestMto"]) == (2, "2026-07-22")
     assert row["counts"] == {
@@ -101,12 +102,14 @@ def test_team_and_status_filters(api, world):
     assert [r["code"] for r in overview(api, team="mine", status="all")["rows"]] == ["PRA"]
 
 
-def test_search_matches_code_name_and_any_alias(api, world):
+def test_search_matches_code_names_and_any_alias(api, world):
     api.put(
         f"/api/v1/projects/{world['b']['id']}/aliases",
         json={"aliases": [{"teamCode": "VERIFY", "alias": "비센서"}]},
         headers=ADMIN,
     )
+    api.patch(f"/api/v1/projects/{world['b']['id']}", json={"plmName": "B 플랫폼"}, headers=PM)
+    assert [r["code"] for r in overview(api, team="all", q="b 플랫")["rows"]] == ["PRB"]
     assert [r["code"] for r in overview(api, team="all", q="센서")["rows"]] == ["PRB"]
     assert [r["code"] for r in overview(api, team="all", q="pra")["rows"]] == ["PRA"]
     assert [r["code"] for r in overview(api, team="all", q="chip")["rows"]] == ["PRA"]

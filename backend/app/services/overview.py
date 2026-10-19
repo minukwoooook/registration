@@ -106,7 +106,7 @@ def _alerts(targets: list[_Project]) -> list[Alert]:
 
 def _matches(view: ProjectView, aliases: dict[str, str], q: str) -> bool:
     q = q.strip().upper()
-    names = [view.project.code, view.project.name, *aliases.values()]
+    names = [view.project.code, view.project.name, view.project.plm_name or "", *aliases.values()]
     return not q or any(q in n.upper() for n in names)
 
 
@@ -119,6 +119,7 @@ def _project_row(p: _Project, system_id: int | None, shown: set[int]) -> Project
         project_id=p.view.project.id,
         code=p.view.project.code,
         display_name=p.shown,
+        plm_name=p.view.project.plm_name,
         product_type=p.view.project.product_type,
         revision_count=len(p.view.revisions),
         latest_mto=max(mtos) if mtos else None,

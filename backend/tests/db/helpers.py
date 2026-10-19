@@ -96,7 +96,14 @@ def add_erp_project(
 def create_project(
     api, code: str = "PRJ9", name: str = "Nine", *, source: str = "LOCAL", headers=PM, **fields
 ) -> dict:
-    body = {"code": code, "name": name, "source": source, **fields}
+    """All six fields are required; ERP defaults match `add_erp_project`'s row for `code`."""
+    defaults = {
+        "productType": "SOC",
+        "plmCode": f"PLM-{code}" if source == "ERP" else f"LPLM-{code}",
+        "plmName": "Platform",
+        "plmProjectCode": "PPC-1",
+    }
+    body = {"code": code, "name": name, "source": source, **defaults, **fields}
     r = api.post("/api/v1/projects", json=body, headers=headers)
     assert r.status_code == 201, r.json()
     return r.json()

@@ -13,6 +13,7 @@ const project = (projectId: number, c: ReturnType<typeof counts>) => ({
   projectId,
   code: `P${projectId}`,
   displayName: `P${projectId}`,
+  plmName: null,
   productType: null,
   revisionCount: 0,
   latestMto: null,

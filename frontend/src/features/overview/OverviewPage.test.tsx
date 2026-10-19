@@ -18,6 +18,7 @@ const DATA: Overview = {
       projectId: 1,
       code: "PRJ1",
       displayName: "A칩",
+      plmName: null,
       productType: "SOC",
       revisionCount: 2,
       latestMto: "2026-07-22",

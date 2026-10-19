@@ -26,9 +26,8 @@ from app.repositories.projects import ProjectRow
 from app.services import recommendations, registrations
 
 
-def _compare_view(p: ProjectRow) -> dict:
+def compare_view(p: ProjectRow) -> dict:
     return {
-        "projectName": p.name,
         "plmCode": p.plm_code,
         "plmName": p.plm_name,
         "productType": p.product_type,
@@ -42,7 +41,6 @@ def erp_values(conn: oracledb.Connection, plm_code: str | None) -> dict | None:
     if e is None:
         return None
     return {
-        "projectName": e.name,
         "plmCode": e.plm_code,
         "plmName": e.plm_name,
         "productType": e.product_type,
@@ -65,7 +63,7 @@ def hub(conn: oracledb.Connection, project_id: int, viewer_team: str | None) -> 
         raise ApiError(404, "NOT_FOUND", "Project가 없습니다")
     aliases = projects.aliases(conn, project_id)
     values = erp_values(conn, p.plm_code) if p.source == "ERP" else None
-    diff = erp_diff(_compare_view(p), values)
+    diff = erp_diff(compare_view(p), values)
     card = ProjectCard(
         id=p.id,
         code=p.code,

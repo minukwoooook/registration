@@ -32,7 +32,7 @@
 | 요약 라벨 · 숫자 · 보조 | 12px · 29px(600) · 11px | |
 | 필터 · 검색 · 알림 | 12px | 400 |
 | 표 헤더 · 표 본문 | 11px(500) · 12px | |
-| Project 이름 · ID | 13px(550) · 10px(mono) | |
+| Project 이름 · 보조 이름 | 13px(550) · 11px | |
 | Registration 상태 배지 | 11px | 점 + 상태명 |
 | 히트맵 상태 배지 | 10px | 점 + 상태명 |
 | 폼 라벨 | 12px | 600 |
@@ -92,7 +92,7 @@
 
 **표**
 - `width: 100%; border-collapse: collapse; white-space: nowrap`. 헤더는 작고 옅은 글자, 행 사이에 얇은 선(네모 격자 금지).
-- Project 이름과 ID는 두 줄(이름 13px, ID 10px mono). Registration 상태 배지는 padding `4px 8px`, radius 5px, 점 5px, gap 6px. 진행률은 트랙 85×4px, 채도 낮은 파랑.
+- Project 칸은 두 줄(PLM Project Name 13px, 그 아래 표시명 11px. 내용은 [screens.md](screens.md) S1). Registration 상태 배지는 padding `4px 8px`, radius 5px, 점 5px, gap 6px. 진행률은 트랙 85×4px, 채도 낮은 파랑.
 - 빈 결과는 패널 안 가운데에 안내(padding 50px). 하단 결과 수는 11px.
 - 열과 기능(정렬, URL 상태, 스크롤 복원)은 화면 설명을 따른다.
 

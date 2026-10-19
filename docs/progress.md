@@ -36,6 +36,7 @@
 | P9j 상태 체크 테스트 실행 개선 | 완료 | 2026-10-16 | `p9j-done` |
 | P9k 상태 체크 예제 컬럼 자리 표시 | 완료 | 2026-10-19 | `p9k-done` |
 | P9l BOI 코드 → PLM Project Code | 완료 | 2026-10-19 | `p9l-done` |
+| P9m Project 추가 폼 PLM 기준 | 완료 | 2026-10-19 | `p9m-done` |
 | P10 이관 준비 | 대기 | | |
 | P11 배치 연동 (Airflow) | 대기 | | |
 
@@ -49,6 +50,7 @@ P10(이관 준비) 이전에 정리해 둔 것이다. 각 항목의 출처는 �
 - 회사 DB에 `V013`을 적용한 뒤 기존 System의 `SYSTEM_GROUP`을 ADMIN이 DB에서 채운다 ([P9a](progress/P9a-system-group.md)).
 - 회사 DB에 `V014` 적용 ([P9c](progress/P9c-system-edit.md)).
 - 회사 DB에 `V016` 적용, 회사의 `R_V_ERP_PROJECT`를 BOI_CODE 대신 PLM_PROJECT_CODE로 다시 정의 ([P9l](progress/P9l-plm-project-code.md)).
+- 회사 DB에 `V017` 적용 전 `R_PROJECT.PLM_CODE` 중복 점검·정리(`db/company/003_plm_code_duplicates.sql`) ([P9m](progress/P9m-plm-first-project-form.md)).
 - 실제 Jira 연결 확인(`jira_project_admin` 플러그인, `JIRA_BASE_URL`, `at.sec` PAT)은 회사 환경에서 한다 ([P5](progress/P5-registration-extensions.md)).
 
 **외부 전달**

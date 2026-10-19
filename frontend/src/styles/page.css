@@ -248,18 +248,16 @@ button.reg-stat[aria-pressed="true"] {
   font-size: 11px;
 }
 
-/* Name cell: name above a small code */
+/* Name cell: a name, and in S1 the display name below the PLM name (.reg-sub) */
 .reg-name {
   color: #303948;
   font-size: 13px;
   font-weight: 550;
 }
-.reg-code {
-  font-size: 10px;
+.reg-sub {
+  font-size: 11px;
   color: #99a1af;
-  margin-top: 5px;
-  letter-spacing: 0.4px;
-  font-family: "IBM Plex Mono", monospace;
+  margin-top: 4px;
 }
 
 /* Heatmap cell button (ui/style.md → 히트맵) */

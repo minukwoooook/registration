@@ -11,6 +11,7 @@ import {
   commonSection,
   createQuery,
   createSystem,
+  projectBody,
   textInput,
   unique,
 } from "../helpers/api";
@@ -44,11 +45,12 @@ async function publishSystem(r: APIRequestContext, ...sections: unknown[]) {
 /** A Project with Revision EVT1 and these Blocks in the local Block list stub. */
 async function newProject(r: APIRequestContext, blocks: string[] = []) {
   const code = unique("P5-");
-  const { id } = await pm<{ id: number }>(r, "post", "/projects", {
-    code,
-    name: code,
-    source: "LOCAL",
-  });
+  const { id } = await pm<{ id: number }>(
+    r,
+    "post",
+    "/projects",
+    projectBody(code, code),
+  );
   const rev = await pm<{ id: number }>(r, "post", `/projects/${id}/revisions`, {
     name: "EVT1",
   });
@@ -365,11 +367,12 @@ test("a Revision별 System on a Project without Revisions: add the Revision from
     commonSection(textInput("memo", "메모")),
   );
   const code = unique("P5R-");
-  const { id } = await pm<{ id: number }>(request, "post", "/projects", {
-    code,
-    name: code,
-    source: "LOCAL",
-  });
+  const { id } = await pm<{ id: number }>(
+    request,
+    "post",
+    "/projects",
+    projectBody(code, code),
+  );
 
   const app = await open(page, `/projects/${id}`);
   await expect(app.getByRole("link", { name: "+ System 추가" })).toHaveCount(1);

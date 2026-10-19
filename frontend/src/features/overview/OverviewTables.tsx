@@ -187,10 +187,10 @@ export function ProjectTable({
           render: (_, r) => (
             <div>
               <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
-                <span className="reg-name">{r.displayName}</span>
+                <span className="reg-name">{r.plmName ?? r.displayName}</span>
                 {r.productType && <span style={chipTag}>{productType(r.productType)}</span>}
               </span>
-              <div className="reg-code">{r.code}</div>
+              {r.plmName && <div className="reg-sub">{r.displayName}</div>}
             </div>
           ),
         },

@@ -129,11 +129,15 @@
 - System Group 필터는 알림 줄에 적용하지 않는다(상태 필터와 검색어처럼).
 - 상단의 **알림 줄**: 목록과 같은 팀 필터를 따르는 진행 중 Project에서 입력 필요와 추가 필요 건을 칩으로 보여준다. [전체]면 모든 진행 중 Project가 대상이고 이름은 "Project 알림", [내 팀]이면 내 팀이 Related Team인 진행 중 Project가 대상이고 이름은 "내 팀 Project 알림"이다. 입력 필요 칩을 누르면 입력 화면으로, 추가 필요 칩을 누르면 System과 Revision이 미리 선택된 System 추가 화면으로 간다.
 - 기본 필터는 "전체 + 진행 중 Project"이고, [내 팀]으로 내 팀이 Related Team인 Project만 볼 수 있다. Related Team은 ADMIN이 지정하기 전에는 비어 있으므로, 처음부터 모든 Project가 보이도록 전체를 기본으로 한다.
-- Project 이름은 조회자 팀의 Team Alias로 보여주고, 없으면 공통명을 쓴다. Project 검색은 공통명과 모든 Alias를 대상으로 한다.
+- Project 칸은 두 줄이다. 큰 글씨는 PLM Project Name(비어 있으면 아래 표시명)이고, 그 아래 작은 글씨는 표시명(조회자 팀의 Team Alias, 없으면 Project NickName)이다. Project Code는 쓰지 않는다. Project 검색은 Project Code, PLM Project Name, Project NickName, 모든 Alias를 대상으로 한다.
 
 ## 3. Project 허브 (Project와 Revision 추가)
 
-- 신규 Project: 전사 목록에서 검색해 선택하면 값이 자동으로 채워지고 수정할 수 있다. 목록에 없으면 직접 입력한다(LOCAL). Related Team은 자동으로 정하지 않는다. 생성 직후에는 비어 있고, ADMIN이 매핑하면 그때부터 그 팀의 "내 팀" Project가 된다.
+- 신규 Project: 전사 목록에서 검색해 선택하면 값이 자동으로 채워진다. 목록에 없으면 직접 입력한다(LOCAL). [ADR-0027](adr/0027-erp-link-by-plm-code-free-project-code.md)
+  - 입력 항목(순서대로)은 Product Type, PLM Project Name, PLM Project Code, Project NickName, Project Code, PLM Functional Project Code이고 ERP·LOCAL 모두 6개 필수다.
+  - 전사 행을 고르면 Product Type, PLM Project Name, PLM Project Code, PLM Functional Project Code는 전사 값으로 고정되고(그 칸의 전사 값이 비어 있으면 입력한다), Project NickName과 Project Code는 고칠 수 있다.
+  - 전사 행이 이미 등록되었는지는 PLM Functional Project Code로 판단한다. 같은 PLM Functional Project Code는 두 Project가 쓸 수 없다. 같은 Project Code의 변형은 각각 등록할 수 있다(Project Code는 다르게).
+  - Milestone·Revision 후보·알람은 우리 Project Code로 전사 데이터를 찾는다. Project Code를 전사와 다르게 고치면 그 Project에는 전사 Milestone이 없다. Related Team은 자동으로 정하지 않는다. 생성 직후에는 비어 있고, ADMIN이 매핑하면 그때부터 그 팀의 "내 팀" Project가 된다.
 - 전사 Project에서 가져온 값과 전사의 현재 값이 다르면 "전사 값과 다름"을 표시하고 [재동기화]를 제공한다. [ADR-0003](adr/0003-snapshot-erp-project.md)
 - 상단에 [← Project System 현황]을 둔다. 누르면 목록의 필터, 정렬, 스크롤이 복원된다.
 - 허브 맨 위에는 **남은 일 패널**이 있고, 그 아래에 **등록된 System** 표(Project 공통, Revision별)가 있다. 표에는 등록된 칸만 상태 배지로 보인다. 허브에는 추천 System 카드가 없다. 알람이 도래한 추천(추가 필요)만 남은 일 패널에 나오고, 나머지 추천은 System 추가 화면의 [추천]에서 본다.
@@ -153,10 +157,10 @@
   - 알람, 상세(S3 남은 일 패널, S4 추천 카드): `[<Revision> ]<Milestone>(<날짜 YY-MM-DD>)까지 추가 필요 · N일 남음`(지났으면 `N일 지남`, 당일이면 `오늘`). 예: `EVT0 ML2(26-03-15)까지 추가 필요 · 212일 지남`. 날짜는 알람 판정에 쓴 Milestone 날짜다(PR은 그 Revision, P는 가장 이른 Revision의 Milestone, '6. Milestone 알람'). Revision 이름은 S3에서 PR 대상일 때만 붙인다(S4는 화면에서 Revision을 고르므로 붙이지 않는다).
   - 알람, 축약(S1 등록 현황의 작은 칩): `알람 <Milestone> D-N`(지났으면 `D+N`). S1은 "추가 필요" 열과 함께 보이므로 축약형을 쓴다.
 - Revision 이름은 전사 목록을 먼저 보여주고, 없으면 직접 입력한다. 저장할 때 대문자로 바꾸고 공백을 없앤다('evt 1' → 'EVT1'). 전사 Milestone과 맞출 때는 전사 쪽 이름도 같은 방식으로 정규화한다.
-- Project Code 변경(LOCAL Project를 전사 코드로 다시 연결)은 이력을 남긴다. 그 코드를 이미 다른 Project가 쓰고 있으면 막고, 그 Project로 가는 링크를 보여준다. System 담당자에게 따로 알리지는 않는다.
-  - 새 코드가 전사에 있으면 SOURCE를 ERP로 바꾸고, 우리 값은 덮어쓰지 않는다. 다른 값은 "전사 값과 다름"으로 보이고 [재동기화]로 맞춘다. 비교할 전사 행은 우리 PLM 코드로 찾으므로, PLM 코드가 비어 있으면 PM이 편집에서 그 변형의 PLM 코드를 넣어야 비교가 시작된다. 전사에 없는 코드로 바꾸면 LOCAL이 된다.
-  - 전사 값과 비교·재동기화하는 필드는 Project 이름, PLM 이름, Product Type, PLM Project Code다.
-  - 전사 Table에는 같은 PROJECT_CODE의 행(같은 Project의 변형)이 여러 개 있을 수 있고 PLM_CODE가 유일하다. 우리 Project는 코드 단위이고, 비교·재동기화는 우리 PLM 코드와 같은 PLM_CODE의 전사 행과만 한다. PLM 코드는 연결 키라 비교하지 않는다. 그 행이 없으면(PLM 코드를 비웠거나 고쳤을 때) 비교하지 않고 "전사에서 PLM 코드를 찾을 수 없음"을 안내한다. [ADR-0025](adr/0025-erp-row-by-plm-code.md)
+- Project Code 변경은 코드와 이력만 바꾸고 SOURCE는 바꾸지 않는다. 그 코드를 이미 다른 Project가 쓰고 있으면 막고, 그 Project로 가는 링크를 보여준다. System 담당자에게 따로 알리지는 않는다.
+- 연결된 전사 행은 우리 PLM Functional Project Code와 같은 PLM_CODE의 행이다(전사 Table에는 같은 PROJECT_CODE의 변형 행이 여러 개 있을 수 있고 PLM_CODE가 유일하다). 비교·재동기화는 그 행과만 한다. PLM Functional Project Code는 연결 키라 비교하지 않는다. 그 행이 없으면 비교하지 않고 "전사에서 PLM Functional Project Code를 찾을 수 없음"을 안내한다. [ADR-0025](adr/0025-erp-row-by-plm-code.md)
+  - 전사 값과 비교·재동기화하는 필드는 PLM Project Name, Product Type, PLM Project Code다. Project NickName과 Project Code는 우리 값이라 비교하지 않는다.
+  - 편집: ERP Project의 Product Type, PLM Project Name, PLM Project Code, PLM Functional Project Code는 연결된 전사 행에 값이 있으면 고칠 수 없고 [재동기화]로만 바뀐다. 전사 행을 찾지 못하면 모두 고칠 수 있다(PLM Functional Project Code를 고쳐 다시 연결한다). LOCAL은 모두 고칠 수 있고, PLM Functional Project Code를 전사에 있는 값으로 바꾸면 ERP가 된다(우리 값은 덮어쓰지 않고 차이는 "전사 값과 다름"으로 보인다). [ADR-0027](adr/0027-erp-link-by-plm-code-free-project-code.md)
 - Revision 이름은 바꿀 수 있고 이력을 남긴다.
 - Revision과 Project는 남은 Registration이 모두 요청자가 삭제할 수 있는 건(아래 '삭제' 규칙)일 때만 삭제할 수 있다. 확인을 받은 뒤 그 Registration들과 함께 지운다. 하나라도 삭제할 수 없는 건이 있으면 막는다. Revision을 지우면 그 Project의 P Registration을 다시 계산한다.
 - Project Status(진행/종료): 가장 늦은 MTO가 지나면 "종료 제안" 배지를 보여주고, 전환은 수동으로 한다.

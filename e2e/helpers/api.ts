@@ -28,6 +28,23 @@ export const admin = {
 
 export const unique = (prefix: string) => `${prefix}${Date.now() % 1_000_000}`;
 
+/** A POST /projects body: all six fields are required (P9m). An ERP row a test inserts for
+ *  `code` must carry PLM_CODE `PLM-<code>`; its empty PLM values take the ones here. */
+export const projectBody = (
+  code: string,
+  name: string,
+  extra: { source?: "LOCAL" | "ERP"; productType?: string } = {},
+) => ({
+  code,
+  name,
+  source: "LOCAL",
+  productType: "SOC",
+  plmCode: `PLM-${code}`,
+  plmName: `${name} PLM`,
+  plmProjectCode: `PPC-${code}`,
+  ...extra,
+});
+
 export async function createQuery(
   r: APIRequestContext,
   purpose: string,

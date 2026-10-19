@@ -78,13 +78,13 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 | 메서드 · 경로 | 용도 |
 |---|---|
 | `GET /projects?q=&registered=` | 우리 Project 검색(공통명·모든 Alias·코드, 최대 20건). 이름은 조회자 팀의 표시명이다. Project 선택 상자(쿼리 테스트의 샘플 Project 등)에 쓴다. `q`가 비어 있으면 코드순 앞 20건(상자를 열면 바로 보이는 목록). `registered=true`이면 어느 System이든 Registration이 1건 이상 있는 Project만 준다(상태 체크 테스트의 샘플 Project). |
-| `GET /erp/projects?q=` | 전사 검색(코드·이름·PLM 코드·PLM Project Code, 코드·PLM 코드순 최대 20건) `{ items, total }`. 항목은 전사 행 하나이고, 같은 코드의 행(변형)이 여러 건 나올 수 있다(PLM 코드로 구분). 전사 이름이 비어 있으면 `name`은 null. `q`가 비어 있으면 전체에서 앞 20건. `total`은 조건에 맞는 전체 건수 |
+| `GET /erp/projects?q=` | 전사 검색(PLM 이름·PLM Project Code·이름·PLM 코드, 코드·PLM 코드순 최대 20건) `{ items, total }`. 코드로는 찾지 않는다. 항목은 전사 행 하나이고, 같은 코드의 행(변형)이 여러 건 나올 수 있다(PLM 코드로 구분). `registeredProjectId`는 같은 PLM 코드로 등록된 우리 Project다. 전사 이름이 비어 있으면 `name`은 null. `q`가 비어 있으면 전체에서 앞 20건. `total`은 조건에 맞는 전체 건수 |
 | `GET /erp/projects/{code}/revisions` | Revision 후보 |
-| `POST /projects` | 생성. P Default System을 자동 등록한다. |
+| `POST /projects` | 생성. `code`·`name`·`productType`·`plmCode`·`plmName`·`plmProjectCode` 모두 필수. `source: ERP`이면 `plmCode`가 전사에 있어야 하고(아니면 400 `VALIDATION_FAILED`, reason `NOT_IN_ERP`), `productType`·`plmName`·`plmProjectCode`는 그 전사 행에 값이 있으면 같아야 한다(아니면 400 `VALIDATION_FAILED`, 필드마다 reason `ERP_LOCKED`). 코드나 PLM 코드를 다른 Project가 쓰면 409 `IN_USE`(`field`가 `code` 또는 `plmCode`, `detail`은 그 Project ID). P Default System을 자동 등록한다. |
 | `DELETE /projects/{id}` | 삭제. 남은 Registration이 모두 요청자가 삭제할 수 있는 건이면 함께 지우고, 아니면 409 |
-| `PATCH /projects/{id}` | 메타데이터, 상태(진행/종료) |
-| `POST /projects/{id}/resync` | 전사 값 재동기화(`fields` 선택). 우리 PLM 코드와 같은 전사 행의 값으로 바꾼다. 그 행이 없거나, 전사 이름이 비어 있는데 `projectName`을 고르면 409 `RULE_VIOLATION`(이름은 필수) |
-| `PATCH /projects/{id}/code` | Project Code 변경(이력 기록). 다른 Project가 쓰는 코드면 409와 그 Project ID. 새 코드가 전사에 있으면 SOURCE가 ERP, 없으면 LOCAL이 된다. |
+| `PATCH /projects/{id}` | 메타데이터, 상태(진행/종료). ERP Project의 `productType`·`plmName`·`plmProjectCode`·`plmCode`는 연결된 전사 행에 값이 있으면 바꿀 수 없다(400 `VALIDATION_FAILED`, 필드마다 reason `ERP_LOCKED`). 연결된 전사 행이 없으면 모두 바꿀 수 있다. LOCAL의 `plmCode`를 전사에 있는 값으로 바꾸면 SOURCE가 ERP가 된다. PLM 코드를 다른 Project가 쓰면 409 `IN_USE`(`field: plmCode`) |
+| `POST /projects/{id}/resync` | 전사 값 재동기화(`fields`: `plmName`·`productType`·`plmProjectCode` 중 선택). 우리 PLM 코드와 같은 전사 행의 값으로 바꾼다. 그 행이 없으면 409 `RULE_VIOLATION` |
+| `PATCH /projects/{id}/code` | Project Code 변경(이력 기록). 다른 Project가 쓰는 코드면 409와 그 Project ID. SOURCE는 바뀌지 않는다([ADR-0027](adr/0027-erp-link-by-plm-code-free-project-code.md)). |
 | `PUT /projects/{id}/teams` · `PUT /projects/{id}/aliases` | 관련 팀, 팀별 과제명. **ADMIN만**(아니면 403). `POST /projects`는 관련 팀을 넣지 않는다(생성 직후 비어 있음). |
 | `POST /projects/{id}/revisions` | Revision 추가. PR Default System을 자동 등록하고, 그 Project의 모든 P Registration 상태를 다시 계산한다(기본 종료일이 바뀔 수 있음). |
 | `DELETE /revisions/{rid}` | 삭제. 조건은 Project 삭제와 같다. P Registration 상태를 다시 계산한다. |
@@ -164,12 +164,12 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
       "label": "A칩/EVT1 · Perf", "daysLeft": 14, "target": { "screen": "S4" } },
     { "kind": "INCOMPLETE", "registrationId": 31, "label": "A칩 · BusCfg", "missingCount": 2, "daysLeft": 7, "target": { "screen": "S5" } } ],
   "rows": [
-    { "projectId": 1, "code": "PRJ1", "displayName": "A칩", "productType": "SoC",
+    { "projectId": 1, "code": "PRJ1", "displayName": "A칩", "plmName": "A-Chip Platform", "productType": "SoC",
       "revisionCount": 2, "latestMto": "2026-07-22",
       "counts": { "registered": 9, "inProgress": 6, "incomplete": 2, "dueSoon": 1, "recommended": 2 } } ],
   "systemColumn": null }
 ```
-`system=` 필터가 있으면 행을 그 System이 등록되었거나 추천된 Project로 좁히고, 각 행에 `systemColumn: { "cells": [ { "revisionId": 4, "revisionName": "EVT0", "status": "IN_PROGRESS", "registrationId": 30 }, { "revisionId": 6, "revisionName": "EVT2", "status": null, "registrationId": null, "recommend": [ … ], "daysLeft": null } ] }`가 붙는다(P System이면 칸 하나, `revisionId`·`revisionName`은 `null`). `displayName`은 조회자 팀의 Alias, 없으면 공통명이다. `DUE_SOON`은 알람이 도래한 미등록 건(P System이면 `revisionId`는 `null`), `INCOMPLETE`는 입력 필요 건이며 알람이 도래했으면 `daysLeft`가 붙는다. 알림 줄(`alerts`)은 목록과 같은 `team` 필터를 따르는 진행 중 Project가 대상이다(`all`이면 모든 진행 중 Project, `mine`이면 조회자 팀이 Related Team인 것). `status`·`systemGroup` 필터와 검색어는 알림 줄에 적용하지 않는다. `systemGroup` 필터가 있으면 행을 그 그룹 System이 등록되었거나 추천된 Project로 좁히고, `counts`도 그 그룹 System의 칸만 센다(`system=`과 함께 쓰면 둘 다 적용). `counts.registered`는 Registration 수(모든 상태), `inProgress`·`incomplete`는 그 상태의 수, `recommended`·`dueSoon`은 spec.md "등록 현황 페이지"의 정의를 따른다.
+`system=` 필터가 있으면 행을 그 System이 등록되었거나 추천된 Project로 좁히고, 각 행에 `systemColumn: { "cells": [ { "revisionId": 4, "revisionName": "EVT0", "status": "IN_PROGRESS", "registrationId": 30 }, { "revisionId": 6, "revisionName": "EVT2", "status": null, "registrationId": null, "recommend": [ … ], "daysLeft": null } ] }`가 붙는다(P System이면 칸 하나, `revisionId`·`revisionName`은 `null`). `displayName`은 조회자 팀의 Alias, 없으면 Project NickName이다. `plmName`은 PLM Project Name(없으면 null)이다. 검색어 `q`는 Project Code, PLM Project Name, Project NickName, 모든 Alias를 대상으로 한다. `DUE_SOON`은 알람이 도래한 미등록 건(P System이면 `revisionId`는 `null`), `INCOMPLETE`는 입력 필요 건이며 알람이 도래했으면 `daysLeft`가 붙는다. 알림 줄(`alerts`)은 목록과 같은 `team` 필터를 따르는 진행 중 Project가 대상이다(`all`이면 모든 진행 중 Project, `mine`이면 조회자 팀이 Related Team인 것). `status`·`systemGroup` 필터와 검색어는 알림 줄에 적용하지 않는다. `systemGroup` 필터가 있으면 행을 그 그룹 System이 등록되었거나 추천된 Project로 좁히고, `counts`도 그 그룹 System의 칸만 센다(`system=`과 함께 쓰면 둘 다 적용). `counts.registered`는 Registration 수(모든 상태), `inProgress`·`incomplete`는 그 상태의 수, `recommended`·`dueSoon`은 spec.md "등록 현황 페이지"의 정의를 따른다.
 
 `view=system`이면 `rows` 대신 `systemRows`를 돌려준다. 행은 보이는 Project(같은 `team`·`status`·`q` 필터)에 등록되었거나 추천된 System이고, `systemGroup`이 있으면 그 그룹의 System만이다.
 ```json
@@ -187,7 +187,7 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 ### `GET /projects/{id}/hub`
 ```json
 { "project": { "id": 1, "code": "PRJ1", "name": "A-Chip", "displayName": "A칩", "productType": "SoC",
-               "plmCode": "PLM-0012", "plmProjectCode": "PPC-77", "source": "ERP", "status": "ONGOING",
+               "plmCode": "PLM-0012", "plmName": "A-Chip Platform", "plmProjectCode": "PPC-77", "source": "ERP", "status": "ONGOING",
                "erpDiff": [ { "field": "plmName", "ours": "A-Chip Platform", "erp": "A-Chip Platform v2" } ], "erpRowMissing": false,
                "teams": ["SOC_DEV", "VERIFY"], "aliases": [ { "teamCode": "VERIFY", "alias": "A칩" } ] },
   "revisions": [ { "id": 5, "name": "EVT1", "mto": "2026-07-22",

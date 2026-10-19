@@ -10,6 +10,7 @@ import {
   API,
   commonSection,
   createSystem,
+  projectBody,
   unique,
 } from "../helpers/api";
 import { query } from "../helpers/db";
@@ -106,11 +107,12 @@ async function chain(r: APIRequestContext) {
     input("b_path", "B 경로", link(a.code, "a_path")),
   );
   const code = unique("P6-");
-  const prj = await ok<{ id: number }>(r, "post", "/projects", {
-    code,
-    name: code,
-    source: "LOCAL",
-  });
+  const prj = await ok<{ id: number }>(
+    r,
+    "post",
+    "/projects",
+    projectBody(code, code),
+  );
   const evt1 = await ok<{ id: number }>(
     r,
     "post",

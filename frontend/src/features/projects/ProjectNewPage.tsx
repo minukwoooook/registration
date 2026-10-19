@@ -23,15 +23,22 @@ const EMPTY: Fields = {
   plmProjectCode: null,
 };
 
-// The company table has Projects without a name; the PLM codes show why a PLM search matched.
+// The searched values, in this order; the company table has rows without some of them.
 const erpLabel = (e: ErpProject) =>
-  [e.code, e.name ?? "(이름 없음)", e.plmCode, e.plmProjectCode].filter(Boolean).join(" · ");
+  [e.plmName, e.plmProjectCode, e.name, e.plmCode].filter(Boolean).join(" · ");
+const SEARCHED =
+  "PLM Project Name, PLM Project Code, Project NickName, PLM Functional Project Code";
+const IN_USE_MESSAGE: Record<string, string> = {
+  code: "이미 다른 Project가 쓰는 Project Code입니다",
+  plmCode: "이미 등록된 PLM Functional Project Code입니다",
+};
 // One option per ERP row: a code repeats for variants of a Project and the PLM code is unique
 // (ADR-0025). Keying by code left stale rows on screen.
 const rowKey = (e: ErpProject, i: number) => e.plmCode ?? `${e.code}#${i}`;
 
-// S3 신규 모드 (/projects/new): pick an ERP Project to fill the form (values stay editable),
-// or enter a LOCAL one. Saving opens the hub.
+// S3 신규 모드 (/projects/new): pick an ERP Project to fill the form (its PLM values are locked
+// unless the row lacks them; NickName and code stay editable), or enter a LOCAL one. All six are
+// required. Saving opens the hub.
 export function ProjectNewPage() {
   const navigate = useNavigate();
   const lookups = useLookups();
@@ -40,7 +47,7 @@ export function ProjectNewPage() {
   const [picked, setPicked] = useState<{ key: string; row: ErpProject } | null>(null);
   const [local, setLocal] = useState(false);
   const [fields, setFields] = useState<Fields>(EMPTY);
-  const [inUse, setInUse] = useState<string | null>(null);
+  const [inUse, setInUse] = useState<{ field: string; id: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // Empty q lists the first ERP Projects, so the box shows something before typing.
@@ -63,7 +70,7 @@ export function ProjectNewPage() {
     onSuccess: (p) => navigate(`/projects/${p.id}`),
     onError: (e) => {
       const f = e instanceof ApiError ? e.fields.find((x) => x.reason === "IN_USE") : undefined;
-      setInUse(f?.detail ?? null);
+      setInUse(f ? { field: f.field ?? "code", id: f.detail ?? "" } : null);
       if (!f) setError(e.message);
     },
   });
@@ -93,6 +100,10 @@ export function ProjectNewPage() {
   };
   const alreadyRegistered = !local && picked?.row.registeredProjectId != null;
   const editing = local || picked != null;
+  // An ERP value is locked where the chosen row has one.
+  const locked = (k: "productType" | "plmName" | "plmProjectCode" | "plmCode") =>
+    !local && !!picked?.row[k];
+  const complete = Object.values(fields).every((v) => !!v?.trim());
 
   return (
     <Space orientation="vertical" size="large" style={{ width: "100%", maxWidth: 720 }}>
@@ -106,7 +117,7 @@ export function ProjectNewPage() {
               id="erp-search"
               showSearch
               filterOption={false}
-              placeholder="코드, 이름, PLM 코드, PLM Project Code로 검색"
+              placeholder={`${SEARCHED}로 검색`}
               value={picked?.key}
               open={open}
               onOpenChange={setOpen}
@@ -132,8 +143,7 @@ export function ProjectNewPage() {
                       type="secondary"
                       style={{ display: "block", padding: "4px 12px", fontSize: 12 }}
                     >
-                      전체 {total}개 중 {items.length}개 표시 · 코드, 이름, PLM 코드, PLM Project
-                      Code를 입력해 좁히세요
+                      전체 {total}개 중 {items.length}개 표시 · {SEARCHED}를 입력해 좁히세요
                     </Typography.Text>
                   )}
                 </>
@@ -163,12 +173,16 @@ export function ProjectNewPage() {
         />
       )}
       {editing && (
-        <Card size="small" title={local ? "직접 입력 (LOCAL)" : "전사 값 (고칠 수 있음)"}>
+        <Card
+          size="small"
+          title={local ? "직접 입력 (LOCAL)" : "전사 값 (NickName과 Project Code만 고칠 수 있음)"}
+        >
           <Form layout="vertical">
-            <Form.Item label="Product Type" htmlFor="p-ptype">
+            <Form.Item label="Product Type" htmlFor="p-ptype" required>
               <Select
                 id="p-ptype"
                 allowClear
+                disabled={locked("productType")}
                 value={fields.productType ?? undefined}
                 onChange={(v) => set({ productType: v ?? null })}
                 options={(lookups.data?.productTypes ?? []).map((t) => ({
@@ -177,40 +191,42 @@ export function ProjectNewPage() {
                 }))}
               />
             </Form.Item>
-            <Form.Item label="Project Code" htmlFor="p-code" required>
+            <Form.Item label="PLM Project Name" htmlFor="p-plm-name" required>
               <Input
-                id="p-code"
-                value={fields.code}
-                disabled={!local}
-                onChange={(e) => set({ code: e.target.value })}
+                id="p-plm-name"
+                value={fields.plmName ?? ""}
+                disabled={locked("plmName")}
+                onChange={(e) => set({ plmName: e.target.value || null })}
               />
             </Form.Item>
-            <Form.Item label="Project 이름" htmlFor="p-name" required>
+            <Form.Item label="PLM Project Code" htmlFor="p-plm-project-code" required>
+              <Input
+                id="p-plm-project-code"
+                value={fields.plmProjectCode ?? ""}
+                disabled={locked("plmProjectCode")}
+                onChange={(e) => set({ plmProjectCode: e.target.value || null })}
+              />
+            </Form.Item>
+            <Form.Item label="Project NickName" htmlFor="p-name" required>
               <Input
                 id="p-name"
                 value={fields.name}
                 onChange={(e) => set({ name: e.target.value })}
               />
             </Form.Item>
-            <Form.Item label="PLM 코드" htmlFor="p-plm-code">
+            <Form.Item label="Project Code" htmlFor="p-code" required>
+              <Input
+                id="p-code"
+                value={fields.code}
+                onChange={(e) => set({ code: e.target.value })}
+              />
+            </Form.Item>
+            <Form.Item label="PLM Functional Project Code" htmlFor="p-plm-code" required>
               <Input
                 id="p-plm-code"
                 value={fields.plmCode ?? ""}
+                disabled={locked("plmCode")}
                 onChange={(e) => set({ plmCode: e.target.value || null })}
-              />
-            </Form.Item>
-            <Form.Item label="PLM 이름" htmlFor="p-plm-name">
-              <Input
-                id="p-plm-name"
-                value={fields.plmName ?? ""}
-                onChange={(e) => set({ plmName: e.target.value || null })}
-              />
-            </Form.Item>
-            <Form.Item label="PLM Project Code" htmlFor="p-plm-project-code">
-              <Input
-                id="p-plm-project-code"
-                value={fields.plmProjectCode ?? ""}
-                onChange={(e) => set({ plmProjectCode: e.target.value || null })}
               />
             </Form.Item>
           </Form>
@@ -219,15 +235,15 @@ export function ProjectNewPage() {
               type="error"
               showIcon
               style={{ marginBottom: 12 }}
-              message="이미 다른 Project가 쓰는 코드입니다"
-              description={<Link to={`/projects/${inUse}`}>그 Project 열기</Link>}
+              message={IN_USE_MESSAGE[inUse.field] ?? IN_USE_MESSAGE.code}
+              description={<Link to={`/projects/${inUse.id}`}>그 Project 열기</Link>}
             />
           )}
           {error && <Alert type="error" showIcon style={{ marginBottom: 12 }} message={error} />}
           <Button
             type="primary"
             loading={save.isPending}
-            disabled={alreadyRegistered || !fields.code.trim() || !fields.name.trim()}
+            disabled={alreadyRegistered || !complete}
             onClick={() => {
               setError(null);
               save.mutate();
