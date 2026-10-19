@@ -242,7 +242,8 @@
   - 여러 행이면 가장 나쁜 상태(FAIL > WARN > OK)를 쓰고, 그 상태인 행들의 `MESSAGE`를 " / "로 잇는다.
   - `STATUS`가 OK/WARN/FAIL이 아니면 FAIL과 "체크 쿼리 실행 실패: 알 수 없는 STATUS …"다.
 - 바인드 변수는 `:project_code`, `:revision`(PR System만), 공통 Section의 단일 값 Input `:in_<key>`(저장된 값)만 쓸 수 있다. Health Check는 Registration 단위라 `:item_name`과 Item Section의 `:in_*`는 쓸 수 없다(저장할 때 막는다). 참조한 칸이 비어 있으면 NULL로 실행한다.
-- S8에서 [사용]으로 바꿀 때 SQL이 비어 있으면 예제 쿼리(`FROM <YOUR_STATUS_TABLE>`, PR System이면 `:revision` 조건 포함)를 넣는다. 예제의 `<YOUR_STATUS_TABLE>`이 남은 쿼리는 저장과 테스트를 막는다(422 `QUERY_REJECTED`, `TEMPLATE_PLACEHOLDER`). 그대로 두면 정기 체크마다 오류로 FAIL이 되기 때문이다.
+- S8에서 [사용]으로 바꿀 때 SQL이 비어 있으면 예제 쿼리(`SELECT <STATUS_COLUMN> AS STATUS, <MESSAGE_COLUMN> AS MESSAGE FROM <YOUR_STATUS_TABLE> WHERE PROJECT = :project_code`, PR System이면 `AND REVISION = :revision` 포함)를 넣는다. 자리 표시 `<STATUS_COLUMN>`·`<MESSAGE_COLUMN>`·`<YOUR_STATUS_TABLE>` 중 하나라도 남은 쿼리는 저장과 테스트를 막는다(422 `QUERY_REJECTED`, 남은 문구마다 `TEMPLATE_PLACEHOLDER`). 그대로 두면 정기 체크마다 오류로 FAIL이 되기 때문이다.
+  - 상태 테이블의 컬럼 이름과 값은 별칭과 식으로 맞춘다. 예: `CASE WHEN RESULT = 'success' THEN 'OK' ELSE 'FAIL' END AS STATUS`. STATUS 값은 대소문자를 가리지 않는다.
 - 한 건 즉시 체크(히트맵·체크 이력에서 누구나)도 배치와 결과 저장·연속 횟수·메일이 같다. 대상이 아니면 실행하지 않는다.
 - S8 [테스트 실행]은 판정만 보여주고 결과를 저장하지 않는다. 이 System의 등록이 아직 없어도 테스트할 수 있다.
   - 샘플은 Project(PR System이면 Revision까지)로 고르고, 필수다. 어느 System이든 등록이 1건 이상 있는 Project만 고를 수 있다.

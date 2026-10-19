@@ -32,7 +32,8 @@ from app.repositories.health import Target
 from app.services import registrations
 
 JOB_USER = "health-check"  # who stored a result (no user runs the query, spec → :user_id)
-TEMPLATE_TABLE = "<YOUR_STATUS_TABLE>"  # the table in S8's example query, to be replaced
+# The placeholders in S8's example query, to be replaced before it can run.
+TEMPLATE_PLACEHOLDERS = ("<STATUS_COLUMN>", "<MESSAGE_COLUMN>", "<YOUR_STATUS_TABLE>")
 
 
 def _latest_definition(conn, system_id: int) -> Definition | None:
@@ -44,9 +45,9 @@ def _latest_definition(conn, system_id: int) -> Definition | None:
 
 def check_sql(conn, system: SystemOut, sql: str) -> None:
     """422 unless `sql` fits a Health Check query of the System."""
-    if TEMPLATE_TABLE in sql.upper():
-        # S8's example query is not runnable until its table is filled in.
-        raise QueryRejected([("TEMPLATE_PLACEHOLDER", TEMPLATE_TABLE)])
+    left = [p for p in TEMPLATE_PLACEHOLDERS if p in sql.upper()]
+    if left:
+        raise QueryRejected([("TEMPLATE_PLACEHOLDER", p) for p in left])
     binds = query_executor.validate(sql, QueryPurpose.HEALTH)
     bad = health_bind_violations(binds, _latest_definition(conn, system.id), system.scope)
     if bad:

@@ -127,7 +127,9 @@ test("S8 → health-check: two FAILs in a row mail the Owner once; an OK resets 
   const app = await open(page, `/admin/systems/${dvfs.id}?tab=health`, "adm01");
   // Turning it on with no query writes an example that cannot be saved as is.
   await app.getByText("사용", { exact: true }).click();
-  await expect(app.getByLabel("SQL")).toHaveValue(/FROM <YOUR_STATUS_TABLE>/);
+  await expect(app.getByLabel("SQL")).toHaveValue(
+    /<STATUS_COLUMN> AS STATUS, <MESSAGE_COLUMN> AS MESSAGE\nFROM <YOUR_STATUS_TABLE>/,
+  );
   await expect(app.getByRole("button", { name: "저장" })).toBeDisabled();
   await app.getByLabel("SQL").fill(SPEC_SQL);
   const run = app.getByRole("button", { name: "테스트 실행" });

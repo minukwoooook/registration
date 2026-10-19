@@ -124,10 +124,16 @@ def test_health_query_of_a_p_system_cannot_use_revision(api):
     assert r.status_code == 422
 
 
-def test_the_example_query_cannot_be_saved_or_tested_until_its_table_is_filled_in(api):
+def test_the_example_query_cannot_be_saved_or_tested_until_its_placeholders_are_filled_in(api):
     s = create_system(api, "HC1", "P")
-    sql = "SELECT STATUS, MESSAGE\nFROM <your_status_table>\nWHERE PROJECT = :project_code"
-    rejected = [{"reason": "TEMPLATE_PLACEHOLDER", "detail": "<YOUR_STATUS_TABLE>"}]
+    sql = (
+        "SELECT <status_column> AS STATUS, <MESSAGE_COLUMN> AS MESSAGE\n"
+        "FROM <your_status_table>\nWHERE PROJECT = :project_code"
+    )
+    rejected = [
+        {"reason": "TEMPLATE_PLACEHOLDER", "detail": d}
+        for d in ("<STATUS_COLUMN>", "<MESSAGE_COLUMN>", "<YOUR_STATUS_TABLE>")
+    ]
     for use in (True, False):
         r = put_health(api, s["id"], sql, use=use)
         assert (r.status_code, r.json()["fields"]) == (422, rejected), use
@@ -135,6 +141,10 @@ def test_the_example_query_cannot_be_saved_or_tested_until_its_table_is_filled_i
     body = {"purpose": "HEALTH", "sqlText": sql, "systemId": s["id"], "sampleProjectId": p["id"]}
     r = api.post(f"{V1}/admin/queries/test", json=body, headers=ADMIN)
     assert (r.status_code, r.json()["fields"]) == (422, rejected)
+    # Only the placeholders left are named.
+    body["sqlText"] = sql.replace("<status_column>", "RESULT").replace("<your_status_table>", "T")
+    r = api.post(f"{V1}/admin/queries/test", json=body, headers=ADMIN)
+    assert (r.status_code, r.json()["fields"]) == (422, [rejected[1]])
 
 
 def test_changing_scope_to_p_is_blocked_by_a_revision_bind(api):
@@ -237,6 +247,27 @@ def test_run_one_binds_the_registration_and_stores_the_result(api, admin_conn):
     assert body["checkedAt"]
     assert latest(admin_conn, reg_id) == ("OK", "A1/EVT0:good", 0)
     assert hist_count(admin_conn, reg_id) == 1
+
+
+def test_a_status_table_with_its_own_columns_and_words_is_mapped_by_aliases(api, admin_conn):
+    # A status table whose columns are not STATUS/MESSAGE and whose words are success/fail.
+    sql = (
+        "WITH RUN_LOG AS (SELECT :project_code PRJ,"
+        " CASE WHEN :in_spec_path = 'bad' THEN 'fail' ELSE 'success' END RESULT,"
+        " 'log ' || :in_spec_path LOG_MSG FROM DUAL)"
+        " SELECT CASE WHEN RESULT = 'success' THEN 'ok' ELSE 'FAIL' END AS STATUS,"
+        " LOG_MSG AS MESSAGE FROM RUN_LOG WHERE PRJ = :project_code"
+    )
+    _, reg_id = setup_reg(api, admin_conn, sql, spec="good")
+    r = run(api, reg_id).json()
+    assert (r["status"], r["message"]) == ("OK", "log good")  # 'ok' in any case is OK
+    api.patch(
+        f"{V1}/registrations/{reg_id}/values",
+        json={"changes": [{"inputKey": "spec_path", "values": ["bad"]}]},
+        headers=PM,
+    )
+    r = run(api, reg_id).json()
+    assert (r["status"], r["message"]) == ("FAIL", "log bad")
 
 
 def test_two_fails_in_a_row_mail_the_owner_once(api, admin_conn):

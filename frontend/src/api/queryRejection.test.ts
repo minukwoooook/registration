@@ -23,7 +23,7 @@ describe("rejectionMessages", () => {
       "5초 안에 끝나지 않았습니다",
       "SQL 오류: ORA-00942: table or view does not exist",
       "문장은 하나만 쓸 수 있습니다",
-      "예제의 <YOUR_STATUS_TABLE>을 실제 테이블로 바꾸세요",
+      "예제에서 바꿀 곳: <YOUR_STATUS_TABLE>",
     ]);
   });
 

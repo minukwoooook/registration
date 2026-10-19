@@ -36,7 +36,8 @@ flowchart LR
     P9g --> P9h[P9h S7·S8 반응형 정리]
     P9h --> P9i[P9i S4 820px 정리]
     P9i --> P9j[P9j 상태 체크 테스트 실행 개선]
-    P9j --> P10
+    P9j --> P9k[P9k 상태 체크 예제 컬럼 자리 표시]
+    P9k --> P10
     P10 --> P11[P11 배치 연동 · Airflow]
 ```
 
@@ -111,6 +112,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 | P9h. S7·S8 반응형 정리 | [plan/P9h-admin-responsive.md](plan/P9h-admin-responsive.md) |
 | P9i. S4 820px 정리 | [plan/P9i-s4-responsive.md](plan/P9i-s4-responsive.md) |
 | P9j. 상태 체크 테스트 실행 개선 | [plan/P9j-health-test.md](plan/P9j-health-test.md) |
+| P9k. 상태 체크 예제 컬럼 자리 표시 | [plan/P9k-health-example.md](plan/P9k-health-example.md) |
 
 ## P10. 이관 준비 · 전체 회귀
 

@@ -148,11 +148,11 @@ describe("HealthTab (S8 상태 체크)", () => {
     const sql = await screen.findByLabelText("SQL");
     await userEvent.click(screen.getByText("사용", { exact: true }));
     expect(sql).toHaveValue(
-      "SELECT STATUS, MESSAGE\nFROM <YOUR_STATUS_TABLE>\nWHERE PROJECT = :project_code AND REVISION = :revision",
+      "SELECT <STATUS_COLUMN> AS STATUS, <MESSAGE_COLUMN> AS MESSAGE\nFROM <YOUR_STATUS_TABLE>\nWHERE PROJECT = :project_code AND REVISION = :revision",
     );
     expect(screen.getByRole("button", { name: "저장" })).toBeDisabled();
     expect(
-      screen.getByText("예제의 <YOUR_STATUS_TABLE>을 실제 테이블로 바꾸세요"),
+      screen.getByText("예제에서 바꿀 곳: <STATUS_COLUMN>, <MESSAGE_COLUMN>, <YOUR_STATUS_TABLE>"),
     ).toBeInTheDocument();
     // Untouched, turning it off again takes the example back out.
     await userEvent.click(screen.getByText("사용 안 함"));
@@ -164,14 +164,27 @@ describe("HealthTab (S8 상태 체크)", () => {
     show(EMPTY, [], "P");
     const sql = await screen.findByLabelText("SQL");
     await userEvent.click(screen.getByText("사용", { exact: true }));
-    expect(sql).toHaveValue(
-      "SELECT STATUS, MESSAGE\nFROM <YOUR_STATUS_TABLE>\nWHERE PROJECT = :project_code",
-    );
+    const p =
+      "SELECT <STATUS_COLUMN> AS STATUS, <MESSAGE_COLUMN> AS MESSAGE\nFROM <YOUR_STATUS_TABLE>\nWHERE PROJECT = :project_code";
+    expect(sql).toHaveValue(p);
     await userEvent.type(sql, " AND 1 = 1");
     await userEvent.click(screen.getByText("사용 안 함"));
-    expect(sql).toHaveValue(
-      "SELECT STATUS, MESSAGE\nFROM <YOUR_STATUS_TABLE>\nWHERE PROJECT = :project_code AND 1 = 1",
-    );
+    expect(sql).toHaveValue(`${p} AND 1 = 1`);
+  });
+
+  it("names only the placeholders still left in the example", async () => {
+    show(EMPTY, [], "P");
+    const sql = await screen.findByLabelText("SQL");
+    await userEvent.click(screen.getByText("사용", { exact: true }));
+    await userEvent.clear(sql);
+    await userEvent.click(sql);
+    await userEvent.paste("SELECT RESULT AS STATUS, <message_column> AS MESSAGE FROM RUN_LOG");
+    expect(screen.getByText("예제에서 바꿀 곳: <MESSAGE_COLUMN>")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "저장" })).toBeDisabled();
+    await userEvent.clear(sql);
+    await userEvent.paste("SELECT RESULT AS STATUS, LOG_MSG AS MESSAGE FROM RUN_LOG");
+    expect(screen.queryByText(/예제에서 바꿀 곳/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "저장" })).toBeEnabled();
   });
 
   it("turning it on keeps a query already written", async () => {

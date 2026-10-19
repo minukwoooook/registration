@@ -13,10 +13,11 @@ const time = (at: string | null | undefined) => (at ? at.slice(0, 16).replace("T
 
 type Scope = "P" | "PR";
 // The example written when the check is turned on with no query; the server refuses to save it
-// while the table is still the placeholder (spec → 시스템 현황 (Health Check) 페이지).
-const TEMPLATE_TABLE = "<YOUR_STATUS_TABLE>";
+// while any placeholder is left (spec → 시스템 현황 (Health Check) 페이지).
+const PLACEHOLDERS = ["<STATUS_COLUMN>", "<MESSAGE_COLUMN>", "<YOUR_STATUS_TABLE>"];
 const example = (scope: Scope) =>
-  `SELECT STATUS, MESSAGE\nFROM ${TEMPLATE_TABLE}\nWHERE PROJECT = :project_code` +
+  "SELECT <STATUS_COLUMN> AS STATUS, <MESSAGE_COLUMN> AS MESSAGE\n" +
+  "FROM <YOUR_STATUS_TABLE>\nWHERE PROJECT = :project_code" +
   (scope === "PR" ? " AND REVISION = :revision" : "");
 
 // S8 → 상태 체크 (canvas A7). The query is not versioned: saved at once and used from the next
@@ -59,7 +60,7 @@ function Editor({ systemId, scope, data, onSaved }: EditorProps) {
     if (next && !sql.trim()) setSql(example(scope));
     if (!next && sql === example(scope)) setSql("");
   };
-  const unfilled = sql.toUpperCase().includes(TEMPLATE_TABLE);
+  const left = PLACEHOLDERS.filter((p) => sql.toUpperCase().includes(p));
   const save = useMutation({
     meta: { silent: true },
     mutationFn: () =>
@@ -107,13 +108,13 @@ function Editor({ systemId, scope, data, onSaved }: EditorProps) {
               type="primary"
               onClick={() => save.mutate()}
               loading={save.isPending}
-              disabled={unfilled}
+              disabled={left.length > 0}
             >
               저장
             </Button>
-            {unfilled ? (
+            {left.length > 0 ? (
               <Typography.Text type="warning" style={{ fontSize: 12 }}>
-                예제의 {TEMPLATE_TABLE}을 실제 테이블로 바꾸세요
+                예제에서 바꿀 곳: {left.join(", ")}
               </Typography.Text>
             ) : (
               <Typography.Text type="secondary" style={{ fontSize: 12 }}>

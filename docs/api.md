@@ -43,7 +43,7 @@
 
 `fields`의 형식은 두 가지다. Input 값 검증은 위 예처럼 `{ inputKey, item, reason }`이다. 요청 본문 자체의 형식 오류(필드 누락, 타입 불일치)는 `{ field, reason }`이며, `field`는 camelCase 경로(예: `changes.0.values`)다.
 
-`QUERY_REJECTED`의 `fields`는 `{ reason, detail }` 목록이다. `reason`은 `NOT_SELECT`(SELECT/WITH가 아님), `MULTIPLE_STATEMENTS`, `FORBIDDEN_KEYWORD`(DML·DDL·PL/SQL 키워드), `BIND_NOT_ALLOWED`(화이트리스트 밖이거나 용도·문맥상 금지된 바인드), `MISSING_COLUMN`(용도별 결과 컬럼 누락), `TEMPLATE_PLACEHOLDER`(Health Check 예제 쿼리의 `<YOUR_STATUS_TABLE>`이 남음, `detail`은 그 문구), `TIMEOUT`, `SQL_ERROR`(실행 중 Oracle 오류이면 `detail`에 ORA 메시지, 닫히지 않은 따옴표·주석이면 실행 전에 거부) 중 하나다. `detail`은 해당 키워드·바인드·컬럼 이름이다. 타임아웃이 나면 드라이버가 서버에 중단을 요청하고 응답을 같은 시간만큼 기다리는데, 그 안에 응답이 없으면 드라이버가 연결을 끊는다. 이때는 요청의 트랜잭션이 사라졌으므로 Action `ERROR`·Health Check FAIL·빈 기본값으로 바꾸지 않고 **요청 전체를 422 `QUERY_REJECTED`(`TIMEOUT`)로 끝낸다**(앞서 한 변경은 저장되지 않는다).
+`QUERY_REJECTED`의 `fields`는 `{ reason, detail }` 목록이다. `reason`은 `NOT_SELECT`(SELECT/WITH가 아님), `MULTIPLE_STATEMENTS`, `FORBIDDEN_KEYWORD`(DML·DDL·PL/SQL 키워드), `BIND_NOT_ALLOWED`(화이트리스트 밖이거나 용도·문맥상 금지된 바인드), `MISSING_COLUMN`(용도별 결과 컬럼 누락), `TEMPLATE_PLACEHOLDER`(Health Check 예제 쿼리의 자리 표시 `<STATUS_COLUMN>`·`<MESSAGE_COLUMN>`·`<YOUR_STATUS_TABLE>`이 남음, 남은 문구마다 한 항목이고 `detail`은 그 문구), `TIMEOUT`, `SQL_ERROR`(실행 중 Oracle 오류이면 `detail`에 ORA 메시지, 닫히지 않은 따옴표·주석이면 실행 전에 거부) 중 하나다. `detail`은 해당 키워드·바인드·컬럼 이름이다. 타임아웃이 나면 드라이버가 서버에 중단을 요청하고 응답을 같은 시간만큼 기다리는데, 그 안에 응답이 없으면 드라이버가 연결을 끊는다. 이때는 요청의 트랜잭션이 사라졌으므로 Action `ERROR`·Health Check FAIL·빈 기본값으로 바꾸지 않고 **요청 전체를 422 `QUERY_REJECTED`(`TIMEOUT`)로 끝낸다**(앞서 한 변경은 저장되지 않는다).
 
 필수 누락은 오류가 아니다. 저장이 성공하고, 응답에 다시 계산한 `status`와 `missingCount`가 담긴다.
 
