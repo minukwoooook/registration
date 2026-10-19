@@ -34,7 +34,7 @@ _FIELD_ATTR = {
     "projectName": "name",
     "plmName": "plm_name",
     "productType": "product_type",
-    "boiCode": "boi_code",
+    "plmProjectCode": "plm_project_code",
 }
 
 

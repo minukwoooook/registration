@@ -26,7 +26,7 @@ export const CARD: ProjectCard = {
   productType: "SOC",
   plmCode: "PLM-0012",
   plmName: "A-Chip Platform",
-  boiCode: "B-77",
+  plmProjectCode: "PPC-0012",
   source: "ERP",
   status: "ONGOING",
   erpDiff: [],

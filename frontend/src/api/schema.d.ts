@@ -1928,8 +1928,8 @@ export interface components {
             plmName: string | null;
             /** Producttype */
             productType: string | null;
-            /** Boicode */
-            boiCode: string | null;
+            /** Plmprojectcode */
+            plmProjectCode: string | null;
             /** Registeredprojectid */
             registeredProjectId?: number | null;
         };
@@ -2833,8 +2833,8 @@ export interface components {
             plmCode: string | null;
             /** Plmname */
             plmName: string | null;
-            /** Boicode */
-            boiCode: string | null;
+            /** Plmprojectcode */
+            plmProjectCode: string | null;
             source: components["schemas"]["ProjectSource"];
             status: components["schemas"]["ProjectStatus"];
             /** Erpdiff */
@@ -2866,8 +2866,8 @@ export interface components {
             plmCode?: string | null;
             /** Plmname */
             plmName?: string | null;
-            /** Boicode */
-            boiCode?: string | null;
+            /** Plmprojectcode */
+            plmProjectCode?: string | null;
         };
         /** ProjectOption */
         ProjectOption: {
@@ -2897,8 +2897,8 @@ export interface components {
             plmCode?: string | null;
             /** Plmname */
             plmName?: string | null;
-            /** Boicode */
-            boiCode?: string | null;
+            /** Plmprojectcode */
+            plmProjectCode?: string | null;
             status?: components["schemas"]["ProjectStatus"] | null;
             /** Attrs */
             attrs?: {

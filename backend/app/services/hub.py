@@ -32,7 +32,7 @@ def _compare_view(p: ProjectRow) -> dict:
         "plmCode": p.plm_code,
         "plmName": p.plm_name,
         "productType": p.product_type,
-        "boiCode": p.boi_code,
+        "plmProjectCode": p.plm_project_code,
     }
 
 
@@ -46,7 +46,7 @@ def erp_values(conn: oracledb.Connection, plm_code: str | None) -> dict | None:
         "plmCode": e.plm_code,
         "plmName": e.plm_name,
         "productType": e.product_type,
-        "boiCode": e.boi_code,
+        "plmProjectCode": e.plm_project_code,
     }
 
 
@@ -74,7 +74,7 @@ def hub(conn: oracledb.Connection, project_id: int, viewer_team: str | None) -> 
         product_type=p.product_type,
         plm_code=p.plm_code,
         plm_name=p.plm_name,
-        boi_code=p.boi_code,
+        plm_project_code=p.plm_project_code,
         source=p.source,
         status=p.status,
         erp_diff=[ErpDiff(**d) for d in diff],

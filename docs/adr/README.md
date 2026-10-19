@@ -31,5 +31,6 @@
 | [0023](0023-python-310-runtime.md) | Backend는 Python 3.10에서 돌아가게 만든다 | backend |
 | [0024](0024-owner-knox-id-free-input.md) | System Owner는 Knox ID를 입력한 그대로 저장 | domain |
 | [0025](0025-erp-row-by-plm-code.md) | 우리 Project는 `PROJECT_CODE` 단위, 연결된 전사 행은 `PLM_CODE`로 찾는다 | db, integration |
+| [0026](0026-plm-project-code-replaces-boi.md) | `PROJECT.BOI_CODE`를 지우고 `PLM_PROJECT_CODE`를 둔다 | db, integration |
 
 [0009](0009-stored-status-single-engine.md)는 "상태는 저장하지 않고 View로 계산"하던 초기 결정을 대체했다.

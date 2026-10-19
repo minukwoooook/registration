@@ -12,7 +12,7 @@ type Fields = {
   productType: string | null;
   plmCode: string | null;
   plmName: string | null;
-  boiCode: string | null;
+  plmProjectCode: string | null;
 };
 const EMPTY: Fields = {
   code: "",
@@ -20,12 +20,12 @@ const EMPTY: Fields = {
   productType: null,
   plmCode: null,
   plmName: null,
-  boiCode: null,
+  plmProjectCode: null,
 };
 
-// The company table has Projects without a name; the PLM code shows why a PLM search matched.
+// The company table has Projects without a name; the PLM codes show why a PLM search matched.
 const erpLabel = (e: ErpProject) =>
-  [e.code, e.name ?? "(이름 없음)", e.plmCode].filter(Boolean).join(" · ");
+  [e.code, e.name ?? "(이름 없음)", e.plmCode, e.plmProjectCode].filter(Boolean).join(" · ");
 // One option per ERP row: a code repeats for variants of a Project and the PLM code is unique
 // (ADR-0025). Keying by code left stale rows on screen.
 const rowKey = (e: ErpProject, i: number) => e.plmCode ?? `${e.code}#${i}`;
@@ -80,7 +80,7 @@ export function ProjectNewPage() {
         productType: e.productType,
         plmCode: e.plmCode,
         plmName: e.plmName,
-        boiCode: e.boiCode,
+        plmProjectCode: e.plmProjectCode,
       });
     }
   };
@@ -106,7 +106,7 @@ export function ProjectNewPage() {
               id="erp-search"
               showSearch
               filterOption={false}
-              placeholder="코드, 이름, PLM 코드로 검색"
+              placeholder="코드, 이름, PLM 코드, PLM Project Code로 검색"
               value={picked?.key}
               open={open}
               onOpenChange={setOpen}
@@ -132,8 +132,8 @@ export function ProjectNewPage() {
                       type="secondary"
                       style={{ display: "block", padding: "4px 12px", fontSize: 12 }}
                     >
-                      전체 {total}개 중 {items.length}개 표시 · 코드, 이름, PLM 코드를 입력해
-                      좁히세요
+                      전체 {total}개 중 {items.length}개 표시 · 코드, 이름, PLM 코드, PLM Project
+                      Code를 입력해 좁히세요
                     </Typography.Text>
                   )}
                 </>
@@ -206,11 +206,11 @@ export function ProjectNewPage() {
                 onChange={(e) => set({ plmName: e.target.value || null })}
               />
             </Form.Item>
-            <Form.Item label="BOI 코드" htmlFor="p-boi">
+            <Form.Item label="PLM Project Code" htmlFor="p-plm-project-code">
               <Input
-                id="p-boi"
-                value={fields.boiCode ?? ""}
-                onChange={(e) => set({ boiCode: e.target.value || null })}
+                id="p-plm-project-code"
+                value={fields.plmProjectCode ?? ""}
+                onChange={(e) => set({ plmProjectCode: e.target.value || null })}
               />
             </Form.Item>
           </Form>

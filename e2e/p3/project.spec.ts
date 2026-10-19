@@ -31,14 +31,14 @@ test("an ERP project shows 'differs from ERP' after the ERP changes; only chosen
   page,
 }) => {
   const app = await newProject(page);
-  await pickErp(app, "sensor", "PRJ2 · B-Sensor · PLM-0020");
+  await pickErp(app, "sensor", "PRJ2 · B-Sensor · PLM-0020 · PPC-0020");
   await app.getByLabel("Project 이름").fill("B센서");
   await app.getByRole("button", { name: "저장" }).click();
   await expect(app.getByText("B센서", { exact: true })).toBeVisible();
   await expect(app.getByText("전사 값과 다름")).toBeVisible(); // the name we changed
 
   await execute(
-    "UPDATE DEV_ERP_PROJECT SET PLM_NAME = 'B-Sensor Line v2', BOI_CODE = 'B-81'" +
+    "UPDATE DEV_ERP_PROJECT SET PLM_NAME = 'B-Sensor Line v2', PLM_PROJECT_CODE = 'PPC-0021'" +
       " WHERE PROJECT_CODE = 'PRJ2'",
   );
   await page.reload();
@@ -53,7 +53,7 @@ test("an ERP project shows 'differs from ERP' after the ERP changes; only chosen
   await expect(dialog).toBeHidden();
 
   await expect(again.getByText("B-Sensor Line v2")).toBeVisible(); // resynced
-  await expect(again.getByText("B-80")).toBeVisible(); // BOI kept ours
+  await expect(again.getByText("PPC-0020")).toBeVisible(); // PLM Project Code kept ours
   await expect(again.getByText("B센서", { exact: true })).toBeVisible(); // name kept ours
   await expect(again.getByText("전사 값과 다름")).toBeVisible();
 });
@@ -71,7 +71,7 @@ test("searching a variant of a repeated ERP code shows just that row and fills f
     const app = await newProject(page);
     await app.getByLabel("전사 Project 검색").click();
     await expect(
-      app.getByTitle("PRJ3 · C-LSI · PLM-0031", { exact: true }),
+      app.getByTitle("PRJ3 · C-LSI · PLM-0031 · PPC-0031", { exact: true }),
     ).toBeVisible();
     await app.getByLabel("전사 Project 검색").fill("uly");
     const rows = app.locator(".ant-select-item-option");
@@ -91,7 +91,9 @@ test("a LOCAL project cannot take a code in use, and a code change is recorded",
   await app
     .getByRole("button", { name: "전사 목록에 없음 · 직접 입력" })
     .click();
-  await app.getByLabel("Project Code").fill(`LOCAL-${Date.now() % 100000}`);
+  await app
+    .getByLabel("Project Code", { exact: true }) // not "PLM Project Code"
+    .fill(`LOCAL-${Date.now() % 100000}`);
   await app.getByLabel("Project 이름").fill("로컬 과제");
   await app.getByRole("button", { name: "저장" }).click();
   await expect(app.getByText("로컬 과제", { exact: true })).toBeVisible();
@@ -125,7 +127,7 @@ test("Revision 'evt 1' is stored as EVT1 and shows its ERP milestones", async ({
   page,
 }) => {
   const app = await newProject(page);
-  await pickErp(app, "PRJ4", "PRJ4 · D-Chip · PLM-0044");
+  await pickErp(app, "PRJ4", "PRJ4 · D-Chip · PLM-0044 · PPC-0044");
   await app.getByRole("button", { name: "저장" }).click();
   await expect(app.getByText("D-Chip", { exact: true })).toBeVisible();
 

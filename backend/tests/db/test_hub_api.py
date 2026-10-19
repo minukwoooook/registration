@@ -33,7 +33,7 @@ def test_hub_shows_the_project_and_its_revisions_with_erp_milestones(api, admin_
         productType="SOC",
         plmCode="PLM-1",
         plmName="A-Chip Platform",
-        boiCode="B-1",
+        plmProjectCode="PPC-1",
     )
     api.post(
         f"/api/v1/projects/{p['id']}/revisions",

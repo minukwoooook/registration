@@ -5,7 +5,7 @@ from typing import Any
 
 # Fields compared with (and resynced from) the ERP Project.
 # The PLM code links our Project to its ERP row, so it is never a difference (ADR-0025).
-ERP_FIELDS = ("projectName", "plmName", "productType", "boiCode")
+ERP_FIELDS = ("projectName", "plmName", "productType", "plmProjectCode")
 
 
 def normalize_revision(name: str) -> str:

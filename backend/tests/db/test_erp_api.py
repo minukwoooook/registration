@@ -13,7 +13,7 @@ def erp(admin_conn):
         "A-Chip",
         plm_code="PLM-0012",
         plm_name="A-Chip Platform",
-        boi_code="B-77",
+        plm_project_code="PPC-77",
         milestones=[
             ("EVT0", "ML1", "2026-02-01"),
             ("Evt 1", "ML2", "2026-05-15"),
@@ -32,7 +32,7 @@ def test_search_by_code_or_name(api, erp):
         "plmCode": "PLM-0012",
         "plmName": "A-Chip Platform",
         "productType": "SOC",
-        "boiCode": "B-77",
+        "plmProjectCode": "PPC-77",
         "registeredProjectId": None,
     }
     got = api.get("/api/v1/erp/projects?q=prj2", headers=PM).json()["items"]
@@ -66,6 +66,12 @@ def test_search_works_when_an_erp_name_is_null(api, erp, admin_conn):
 
 def test_search_by_plm_code(api, erp):
     got = api.get("/api/v1/erp/projects?q=plm-0012", headers=PM).json()
+    assert [p["code"] for p in got["items"]] == ["PRJ1"]
+    assert got["total"] == 1
+
+
+def test_search_by_plm_project_code(api, erp):
+    got = api.get("/api/v1/erp/projects?q=ppc-77", headers=PM).json()
     assert [p["code"] for p in got["items"]] == ["PRJ1"]
     assert got["total"] == 1
 

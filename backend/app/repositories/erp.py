@@ -9,8 +9,9 @@ from app.models.projects import ErpProjectOut
 MAX_RESULTS = 20
 
 _SELECT = (
-    "SELECT e.PROJECT_CODE, e.PROJECT_NAME, e.PLM_CODE, e.PLM_NAME, e.PRODUCT_TYPE, e.BOI_CODE,"
-    " p.PROJECT_ID FROM R_V_ERP_PROJECT e LEFT JOIN R_PROJECT p ON p.PROJECT_CODE = e.PROJECT_CODE"
+    "SELECT e.PROJECT_CODE, e.PROJECT_NAME, e.PLM_CODE, e.PLM_NAME, e.PRODUCT_TYPE,"
+    " e.PLM_PROJECT_CODE, p.PROJECT_ID"
+    " FROM R_V_ERP_PROJECT e LEFT JOIN R_PROJECT p ON p.PROJECT_CODE = e.PROJECT_CODE"
 )
 
 
@@ -21,7 +22,7 @@ def _out(r) -> ErpProjectOut:
         plm_code=r[2],
         plm_name=r[3],
         product_type=r[4],
-        boi_code=r[5],
+        plm_project_code=r[5],
         registered_project_id=r[6],
     )
 
@@ -30,6 +31,7 @@ _MATCH = (
     " WHERE UPPER(e.PROJECT_CODE) LIKE '%' || UPPER(:q) || '%'"
     " OR UPPER(e.PROJECT_NAME) LIKE '%' || UPPER(:q) || '%'"
     " OR UPPER(e.PLM_CODE) LIKE '%' || UPPER(:q) || '%'"
+    " OR UPPER(e.PLM_PROJECT_CODE) LIKE '%' || UPPER(:q) || '%'"
 )
 
 

@@ -30,7 +30,7 @@ OURS = {
     "plmCode": "PLM-0012",
     "plmName": "A-Chip Platform",
     "productType": "SOC",
-    "boiCode": "B-77",
+    "plmProjectCode": "PPC-77",
 }
 
 
@@ -39,10 +39,10 @@ def test_no_difference_when_the_values_match():
 
 
 def test_lists_each_field_that_differs():
-    erp = {**OURS, "plmName": "A-Chip Platform v2", "boiCode": None}
+    erp = {**OURS, "plmName": "A-Chip Platform v2", "plmProjectCode": None}
     assert erp_diff(OURS, erp) == [
         {"field": "plmName", "ours": "A-Chip Platform", "erp": "A-Chip Platform v2"},
-        {"field": "boiCode", "ours": "B-77", "erp": None},
+        {"field": "plmProjectCode", "ours": "PPC-77", "erp": None},
     ]
 
 
@@ -52,4 +52,4 @@ def test_no_erp_record_means_nothing_to_compare():
 
 def test_compared_fields():
     # The PLM code links our Project to its ERP row, so it is not compared (ADR-0025).
-    assert ERP_FIELDS == ("projectName", "plmName", "productType", "boiCode")
+    assert ERP_FIELDS == ("projectName", "plmName", "productType", "plmProjectCode")

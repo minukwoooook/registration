@@ -36,7 +36,7 @@ def test_pm_creates_an_erp_project_with_no_related_team(api, erp):
         productType="SOC",
         plmCode="PLM-1",
         plmName="A-Chip Platform",
-        boiCode="B-1",
+        plmProjectCode="PPC-1",
     )
     assert p["source"] == "ERP"
     assert p["status"] == "ONGOING"
@@ -75,14 +75,14 @@ def test_patch_values_status_and_extension_attributes(api):
         headers=PM,
         json={
             "name": "새 이름",
-            "boiCode": "B-9",
+            "plmProjectCode": "PPC-9",
             "status": "CLOSED",
             "attrs": {"owner_div": "System LSI"},
         },
     )
     assert r.status_code == 200
     card = _hub(api, p["id"])
-    assert (card["name"], card["boiCode"], card["status"]) == ("새 이름", "B-9", "CLOSED")
+    assert (card["name"], card["plmProjectCode"], card["status"]) == ("새 이름", "PPC-9", "CLOSED")
     assert card["attrs"] == [{"key": "owner_div", "label": "담당 사업부", "value": "System LSI"}]
     api.patch(f"{BASE}/{p['id']}", json={"attrs": {"owner_div": None}}, headers=PM)
     assert _hub(api, p["id"])["attrs"] == [
@@ -106,24 +106,24 @@ def test_erp_changes_show_as_a_diff_and_only_chosen_fields_resync(api, admin_con
         productType="SOC",
         plmCode="PLM-1",
         plmName="A-Chip Platform",
-        boiCode="B-1",
+        plmProjectCode="PPC-1",
     )
     assert _hub(api, p["id"])["erpDiff"] == []
     with admin_conn.cursor() as cur:
         cur.execute(
-            "UPDATE DEV_ERP_PROJECT SET PLM_NAME = 'v2', BOI_CODE = 'B-2'"
+            "UPDATE DEV_ERP_PROJECT SET PLM_NAME = 'v2', PLM_PROJECT_CODE = 'PPC-2'"
             " WHERE PROJECT_CODE = 'PRJ1'"
         )
     admin_conn.commit()
     assert _hub(api, p["id"])["erpDiff"] == [
         {"field": "plmName", "ours": "A-Chip Platform", "erp": "v2"},
-        {"field": "boiCode", "ours": "B-1", "erp": "B-2"},
+        {"field": "plmProjectCode", "ours": "PPC-1", "erp": "PPC-2"},
     ]
     r = api.post(f"{BASE}/{p['id']}/resync", json={"fields": ["plmName"]}, headers=PM)
     assert r.status_code == 200
     card = _hub(api, p["id"])
     assert card["plmName"] == "v2"
-    assert card["erpDiff"] == [{"field": "boiCode", "ours": "B-1", "erp": "B-2"}]
+    assert card["erpDiff"] == [{"field": "plmProjectCode", "ours": "PPC-1", "erp": "PPC-2"}]
 
 
 def test_resync_rejects_unknown_fields(api, erp):
@@ -143,7 +143,7 @@ def _nameless_erp_project(api, admin_conn):
         productType="SOC",
         plmCode="PLM-1",
         plmName="Platform",
-        boiCode="B-1",
+        plmProjectCode="PPC-1",
     )
 
 
@@ -166,8 +166,12 @@ def test_resync_refuses_an_empty_erp_name(api, admin_conn):
 
 def _project_of_a_repeated_code(api, admin_conn):
     """PRJ1 has two ERP rows (variants); ours was registered from the PLM-0013 one."""
-    add_erp_project(admin_conn, "PRJ1", "A-Chip", plm_code="PLM-0012", plm_name="A", boi_code="B-1")
-    add_erp_project(admin_conn, "PRJ1", "Uly", plm_code="PLM-0013", plm_name="U", boi_code="B-2")
+    add_erp_project(
+        admin_conn, "PRJ1", "A-Chip", plm_code="PLM-0012", plm_name="A", plm_project_code="PPC-1"
+    )
+    add_erp_project(
+        admin_conn, "PRJ1", "Uly", plm_code="PLM-0013", plm_name="U", plm_project_code="PPC-2"
+    )
     return create_project(
         api,
         "PRJ1",
@@ -176,7 +180,7 @@ def _project_of_a_repeated_code(api, admin_conn):
         productType="SOC",
         plmCode="PLM-0013",
         plmName="U",
-        boiCode="B-2",
+        plmProjectCode="PPC-2",
     )
 
 
@@ -186,12 +190,16 @@ def test_hub_compares_with_the_erp_row_of_our_plm_code(api, admin_conn):
     assert card["erpDiff"] == []  # the other variant's values are not a difference
     assert card["erpRowMissing"] is False
     with admin_conn.cursor() as cur:
-        cur.execute("UPDATE DEV_ERP_PROJECT SET BOI_CODE = 'B-3' WHERE PLM_CODE = 'PLM-0013'")
+        cur.execute(
+            "UPDATE DEV_ERP_PROJECT SET PLM_PROJECT_CODE = 'PPC-3' WHERE PLM_CODE = 'PLM-0013'"
+        )
     admin_conn.commit()
-    assert _hub(api, p["id"])["erpDiff"] == [{"field": "boiCode", "ours": "B-2", "erp": "B-3"}]
-    r = api.post(f"{BASE}/{p['id']}/resync", json={"fields": ["boiCode"]}, headers=PM)
+    assert _hub(api, p["id"])["erpDiff"] == [
+        {"field": "plmProjectCode", "ours": "PPC-2", "erp": "PPC-3"}
+    ]
+    r = api.post(f"{BASE}/{p['id']}/resync", json={"fields": ["plmProjectCode"]}, headers=PM)
     assert r.status_code == 200
-    assert _hub(api, p["id"])["boiCode"] == "B-3"
+    assert _hub(api, p["id"])["plmProjectCode"] == "PPC-3"
 
 
 def test_plm_code_is_the_link_so_it_cannot_be_resynced(api, admin_conn):
@@ -206,7 +214,7 @@ def test_hub_says_when_no_erp_row_has_our_plm_code(api, admin_conn):
     card = _hub(api, p["id"])
     assert card["erpRowMissing"] is True
     assert card["erpDiff"] == []
-    r = api.post(f"{BASE}/{p['id']}/resync", json={"fields": ["boiCode"]}, headers=PM)
+    r = api.post(f"{BASE}/{p['id']}/resync", json={"fields": ["plmProjectCode"]}, headers=PM)
     assert r.status_code == 409
 
 

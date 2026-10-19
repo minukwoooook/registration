@@ -56,6 +56,7 @@ describe("ProjectInfoCard", () => {
     expect(screen.getByText("System LSI")).toBeInTheDocument();
     expect(screen.getByText("진행 중")).toBeInTheDocument();
     expect(screen.getByText("PLM-0012")).toBeInTheDocument();
+    expect(screen.getByText("PPC-0012").parentElement).toHaveTextContent("PLM Project Code");
     expect(screen.getByText(/관련 팀: SoC개발팀/)).toBeInTheDocument();
     expect(screen.getByText(/팀별 과제명: 검증팀 → A칩/)).toBeInTheDocument();
     expect(screen.queryByText(/전사 값과 다름/)).not.toBeInTheDocument();
@@ -80,7 +81,7 @@ describe("ProjectInfoCard", () => {
       ...CARD,
       erpDiff: [
         { field: "plmName", ours: "A-Chip Platform", erp: "v2" },
-        { field: "boiCode", ours: "B-77", erp: "B-78" },
+        { field: "plmProjectCode", ours: "PPC-0012", erp: "PPC-0013" },
       ],
     });
     expect(screen.getByText("전사 값과 다름 2")).toBeInTheDocument();
@@ -98,13 +99,13 @@ describe("ProjectInfoCard", () => {
       ...CARD,
       erpDiff: [
         { field: "projectName", ours: "A-Chip", erp: null },
-        { field: "boiCode", ours: "B-77", erp: "B-78" },
+        { field: "plmProjectCode", ours: "PPC-0012", erp: "PPC-0013" },
       ],
     });
     await userEvent.click(screen.getByRole("button", { name: "비교·재동기화" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByRole("checkbox", { name: "Project 이름" })).toBeDisabled();
-    expect(within(dialog).getByRole("checkbox", { name: "BOI 코드" })).toBeEnabled();
+    expect(within(dialog).getByRole("checkbox", { name: "PLM Project Code" })).toBeEnabled();
     expect(within(dialog).getByText("(없음)")).toBeInTheDocument();
   });
 
@@ -133,6 +134,8 @@ describe("ProjectInfoCard", () => {
     const dialog = await screen.findByRole("dialog");
     await userEvent.clear(within(dialog).getByLabelText("Project 이름"));
     await userEvent.type(within(dialog).getByLabelText("Project 이름"), "A-Chip 2");
+    await userEvent.clear(within(dialog).getByLabelText("PLM Project Code"));
+    await userEvent.type(within(dialog).getByLabelText("PLM Project Code"), "PPC-0099");
     await userEvent.clear(within(dialog).getByLabelText("담당 사업부"));
     await userEvent.click(within(dialog).getByRole("button", { name: "저장" }));
     await waitFor(() =>
@@ -141,7 +144,7 @@ describe("ProjectInfoCard", () => {
         productType: "SOC",
         plmCode: "PLM-0012",
         plmName: "A-Chip Platform",
-        boiCode: "B-77",
+        plmProjectCode: "PPC-0099",
         attrs: { owner_div: null },
       }),
     );

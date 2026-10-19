@@ -18,15 +18,15 @@ class ProjectRow:
     product_type: str | None
     plm_code: str | None
     plm_name: str | None
-    boi_code: str | None
+    plm_project_code: str | None
     source: str
     status: str
     created_by: str | None = None
 
 
 _COLS = (
-    "PROJECT_ID, PROJECT_CODE, PROJECT_NAME, PRODUCT_TYPE_CODE, PLM_CODE, PLM_NAME, BOI_CODE,"
-    " SOURCE, STATUS, CREATED_BY"
+    "PROJECT_ID, PROJECT_CODE, PROJECT_NAME, PRODUCT_TYPE_CODE, PLM_CODE, PLM_NAME,"
+    " PLM_PROJECT_CODE, SOURCE, STATUS, CREATED_BY"
 )
 
 
@@ -49,15 +49,15 @@ def insert(conn: oracledb.Connection, p: ProjectIn, user_id: str) -> int:
         new_id = cur.var(int)
         cur.execute(
             "INSERT INTO R_PROJECT (PROJECT_CODE, PROJECT_NAME, PRODUCT_TYPE_CODE, PLM_CODE,"
-            " PLM_NAME, BOI_CODE, SOURCE, CREATED_BY, UPDATED_BY)"
-            " VALUES (:code, :name, :pt, :pc, :pn, :boi, :src, :u, :u)"
+            " PLM_NAME, PLM_PROJECT_CODE, SOURCE, CREATED_BY, UPDATED_BY)"
+            " VALUES (:code, :name, :pt, :pc, :pn, :ppc, :src, :u, :u)"
             " RETURNING PROJECT_ID INTO :new_id",
             code=p.code,
             name=p.name,
             pt=p.product_type,
             pc=p.plm_code,
             pn=p.plm_name,
-            boi=p.boi_code,
+            ppc=p.plm_project_code,
             src=p.source,
             u=user_id,
             new_id=new_id,
@@ -69,7 +69,8 @@ def update(conn: oracledb.Connection, p: ProjectRow, user_id: str) -> None:
     with conn.cursor() as cur:
         cur.execute(
             "UPDATE R_PROJECT SET PROJECT_CODE = :code, PROJECT_NAME = :name,"
-            " PRODUCT_TYPE_CODE = :pt, PLM_CODE = :pc, PLM_NAME = :pn, BOI_CODE = :boi,"
+            " PRODUCT_TYPE_CODE = :pt, PLM_CODE = :pc, PLM_NAME = :pn,"
+            " PLM_PROJECT_CODE = :ppc,"
             " SOURCE = :src, STATUS = :st, UPDATED_BY = :u, UPDATED_AT = SYSTIMESTAMP"
             " WHERE PROJECT_ID = :id",
             code=p.code,
@@ -77,7 +78,7 @@ def update(conn: oracledb.Connection, p: ProjectRow, user_id: str) -> None:
             pt=p.product_type,
             pc=p.plm_code,
             pn=p.plm_name,
-            boi=p.boi_code,
+            ppc=p.plm_project_code,
             src=p.source,
             st=p.status,
             u=user_id,

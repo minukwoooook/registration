@@ -35,6 +35,7 @@
 | P9i S4 820px 정리 | 완료 | 2026-10-16 | `p9i-done` |
 | P9j 상태 체크 테스트 실행 개선 | 완료 | 2026-10-16 | `p9j-done` |
 | P9k 상태 체크 예제 컬럼 자리 표시 | 완료 | 2026-10-19 | `p9k-done` |
+| P9l BOI 코드 → PLM Project Code | 완료 | 2026-10-19 | `p9l-done` |
 | P10 이관 준비 | 대기 | | |
 | P11 배치 연동 (Airflow) | 대기 | | |
 
@@ -47,6 +48,7 @@ P10(이관 준비) 이전에 정리해 둔 것이다. 각 항목의 출처는 �
 - `VITE_PORTAL_ORIGIN`, `MAIL_LINK_BASE` 값 ([notes.md](progress/notes.md) 「포털 연동 확정」).
 - 회사 DB에 `V013`을 적용한 뒤 기존 System의 `SYSTEM_GROUP`을 ADMIN이 DB에서 채운다 ([P9a](progress/P9a-system-group.md)).
 - 회사 DB에 `V014` 적용 ([P9c](progress/P9c-system-edit.md)).
+- 회사 DB에 `V016` 적용, 회사의 `R_V_ERP_PROJECT`를 BOI_CODE 대신 PLM_PROJECT_CODE로 다시 정의 ([P9l](progress/P9l-plm-project-code.md)).
 - 실제 Jira 연결 확인(`jira_project_admin` 플러그인, `JIRA_BASE_URL`, `at.sec` PAT)은 회사 환경에서 한다 ([P5](progress/P5-registration-extensions.md)).
 
 **외부 전달**
@@ -55,7 +57,7 @@ P10(이관 준비) 이전에 정리해 둔 것이다. 각 항목의 출처는 �
 **확인하지 못한 것**
 - P9e에서 사용자 피드백 4가지를 고쳤지만 실제 사용자가 풀렸다고 보는지는 아직 모른다. 같은 사용자에게 다시 보여 주고 막히는 곳을 확인한다 ([P9e](progress/P9e-ux-clarity.md)).
 - E2E는 `db-reset` 기준이다. snapshot을 깐 상태에서는 돌려 보지 않았다 ([notes.md](progress/notes.md) 「로컬 DB snapshot」).
-- E2E가 한 번씩 실패하고 원인을 조사하지 않았다: P0 "an ADMIN sees the ADMIN menu"(iframe 5초), P8 상태 체크 탭 대기 조건, P3 "a team's alias …". 다시 나오면 해당 대기 조건을 본다.
+- E2E가 한 번씩 실패하고 원인을 조사하지 않았다: P0 "an ADMIN sees the ADMIN menu"(iframe 5초), P8 상태 체크 탭 대기 조건, P3 "a team's alias …", P4 "a regex mismatch and a value over 4000 bytes …"(P9l 전체 실행에서 실패, 단독 재실행은 통과). 다시 나오면 해당 대기 조건을 본다.
 
 **P9e에서 남긴 정리** ([P9e](progress/P9e-ux-clarity.md))
 - 백엔드 응답의 `counts.recommended`를 화면이 더 이상 쓰지 않는다. 지울 때는 Backend 테스트와 함께 정한다.

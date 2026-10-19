@@ -28,7 +28,7 @@ class ErpProjectOut(CamelModel):
     plm_code: str | None
     plm_name: str | None
     product_type: str | None
-    boi_code: str | None
+    plm_project_code: str | None
     registered_project_id: int | None = None
 
 
@@ -59,7 +59,7 @@ class ProjectIn(CamelModel):
     product_type: str | None = Field(default=None, max_length=50)
     plm_code: str | None = Field(default=None, max_length=50)
     plm_name: str | None = Field(default=None, max_length=200)
-    boi_code: str | None = Field(default=None, max_length=50)
+    plm_project_code: str | None = Field(default=None, max_length=50)
 
 
 class ProjectPatch(CamelModel):
@@ -67,7 +67,7 @@ class ProjectPatch(CamelModel):
     product_type: str | None = Field(default=None, max_length=50)
     plm_code: str | None = Field(default=None, max_length=50)
     plm_name: str | None = Field(default=None, max_length=200)
-    boi_code: str | None = Field(default=None, max_length=50)
+    plm_project_code: str | None = Field(default=None, max_length=50)
     status: ProjectStatus | None = None
     attrs: dict[str, str | None] | None = None  # None value clears the attribute
 
@@ -153,7 +153,7 @@ class ProjectCard(CamelModel):
     product_type: str | None
     plm_code: str | None
     plm_name: str | None
-    boi_code: str | None
+    plm_project_code: str | None
     source: ProjectSource
     status: ProjectStatus
     erp_diff: list[ErpDiff]

@@ -27,7 +27,7 @@ const FIELD_LABEL: Record<string, string> = {
   projectName: "Project 이름",
   plmName: "PLM 이름",
   productType: "Product Type",
-  boiCode: "BOI 코드",
+  plmProjectCode: "PLM Project Code",
 };
 
 type Props = {
@@ -177,7 +177,7 @@ export function ProjectInfoCard({ card, lookups, canManageTeams, onChanged, onDe
           <span>
             PLM {strong(card.plmCode)} {card.plmName}
           </span>
-          <span>BOI {strong(card.boiCode)}</span>
+          <span>PLM Project Code {strong(card.plmProjectCode)}</span>
           <span>
             관련 팀: {card.teams.map(teamName).join(", ") || "없음"} {manage}
           </span>
@@ -285,7 +285,7 @@ function EditDialog({ card, lookups, onDone, onCancel }: DialogProps & { lookups
     productType: card.productType,
     plmCode: card.plmCode,
     plmName: card.plmName,
-    boiCode: card.boiCode,
+    plmProjectCode: card.plmProjectCode,
   });
   const [attrs, setAttrs] = useState<Record<string, string>>(
     Object.fromEntries(card.attrs.map((a) => [a.key, a.value ?? ""])),
@@ -339,11 +339,11 @@ function EditDialog({ card, lookups, onDone, onCancel }: DialogProps & { lookups
             onChange={(e) => set({ plmName: e.target.value || null })}
           />
         </Form.Item>
-        <Form.Item label="BOI 코드" htmlFor="e-boi">
+        <Form.Item label="PLM Project Code" htmlFor="e-plm-project-code">
           <Input
-            id="e-boi"
-            value={v.boiCode ?? ""}
-            onChange={(e) => set({ boiCode: e.target.value || null })}
+            id="e-plm-project-code"
+            value={v.plmProjectCode ?? ""}
+            onChange={(e) => set({ plmProjectCode: e.target.value || null })}
           />
         </Form.Item>
         {card.attrs.map((a) => (
