@@ -52,7 +52,7 @@ P10(이관 준비) 이전에 정리해 둔 것이다. 각 항목의 출처는 �
 - 회사 DB에 `V014` 적용 ([P9c](progress/P9c-system-edit.md)).
 - 회사 DB에 `V016` 적용, 회사의 `R_V_ERP_PROJECT`를 BOI_CODE 대신 PLM_PROJECT_CODE로 다시 정의 ([P9l](progress/P9l-plm-project-code.md)).
 - 회사 DB에 `V017` 적용 전 `R_PROJECT.PLM_CODE` 중복 점검·정리(`db/company/003_plm_code_duplicates.sql`) ([P9m](progress/P9m-plm-first-project-form.md)).
-- 회사 DB에 `V018` 적용, 회사의 `R_V_ERP_PROJECT`에 PRA 컬럼을 `PRA_DATE`로 추가(`db/company/004_pra_date.sql`). 기존 Project는 PRA가 NULL이라 MTO로 DONE이던 Registration이 다음 재계산에서 IN_PROGRESS로 돌아간다. 적용 전에 기존 Project의 PRA를 채울지 정한다. `V_REG_SUMMARY`의 `MTO_DATE`가 `PRA_DATE`로 바뀐 것을 System 담당자에게 알린다 ([P9n](progress/P9n-project-pra-date.md)).
+- 회사 DB에 `V018` 적용, 회사의 `R_V_ERP_PROJECT`에 PRA 컬럼을 `PRA_DATE`로 추가(`db/company/004_pra_date.sql`). 기존 Project의 PRA는 채우지 않는다(사용자 결정, 2026-10-19). 그래서 MTO로 DONE이던 Registration이 다음 재계산에서 IN_PROGRESS로 돌아가고, PM이 허브에서 PRA를 입력하거나 재동기화하면 다시 계산된다. `V_REG_SUMMARY`의 `MTO_DATE`가 `PRA_DATE`로 바뀐 것을 System 담당자에게 알린다 ([P9n](progress/P9n-project-pra-date.md)).
 - 실제 Jira 연결 확인(`jira_project_admin` 플러그인, `JIRA_BASE_URL`, `at.sec` PAT)은 회사 환경에서 한다 ([P5](progress/P5-registration-extensions.md)).
 
 **외부 전달**

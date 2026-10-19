@@ -18,4 +18,4 @@
 ## 남은 일
 
 - 없음. 사용자 확인으로 단계 완료(2026-10-19, `p9n-done`).
-- 이관(P10): 회사 DB `V018`·`company/004_pra_date.sql` 적용 전에 기존 Project의 PRA를 채울지 정한다([progress.md](../progress.md) 열린 항목).
+- 이관(P10): 회사 DB `V018`·`company/004_pra_date.sql` 적용한다. 기존 Project의 PRA는 채우지 않는다(사용자 결정, 2026-10-19, [progress.md](../progress.md) 열린 항목).

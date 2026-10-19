@@ -17,6 +17,6 @@
 
 ## Consequences
 
-- 기존 Project는 PRA가 NULL이라, MTO로 DONE이던 Registration이 다음 재계산에서 IN_PROGRESS로 돌아간다. 회사 DB 적용 전에 기존 Project의 PRA를 채울지 정한다.
+- 기존 Project는 PRA가 NULL이라, MTO로 DONE이던 Registration이 다음 재계산에서 IN_PROGRESS로 돌아간다. 이관 때 채우지 않기로 했다(사용자 결정, 2026-10-19). PM이 허브에서 PRA를 입력하거나 전사 값으로 재동기화하면 다시 계산된다.
 - `V_REG_SUMMARY`의 `MTO_DATE` 열이 `PRA_DATE`로 바뀐다. 담당자 쿼리가 영향을 받는다.
 - 전사 View의 PRA 컬럼 이름(`PRA_DATE`)은 가정이다.

@@ -26,4 +26,4 @@
 - E2E: MTO를 쓰는 spec을 고치고 PRA 시나리오(필수, 전사 값 미리 채움, 허브에서 PRA 변경 → 기본 종료일 변경)를 더한다. 로컬 DB를 초기화하므로 snapshot을 뜨고 사용자 확인 후 돌린다.
 - Playwright MCP로 S3, 허브 카드, Revision 대화상자·열 머리, S1 열, S5 지원 기간 "PRA 미정"을 1440 / 1100 / 820px로 본다.
 
-**이관**: 회사 DB에 `V018`과 `company/004_pra_date.sql`을 적용한다. 기존 Project는 PRA가 NULL이므로 MTO로 DONE이던 Registration이 다음 재계산에서 IN_PROGRESS로 돌아간다. 적용 전에 기존 Project의 PRA를 채울지 정한다. `V_REG_SUMMARY`에서 `MTO_DATE`가 빠지므로 담당자 쿼리를 확인한다.
+**이관**: 회사 DB에 `V018`과 `company/004_pra_date.sql`을 적용한다. 기존 Project는 PRA가 NULL이므로 MTO로 DONE이던 Registration이 다음 재계산에서 IN_PROGRESS로 돌아간다. 기존 Project의 PRA는 채우지 않는다(사용자 결정, 2026-10-19). `V_REG_SUMMARY`에서 `MTO_DATE`가 빠지므로 담당자 쿼리를 확인한다.
