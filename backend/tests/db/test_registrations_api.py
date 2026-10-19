@@ -46,8 +46,8 @@ def dropdown(key, options, *, default=None, required=False):
 
 @pytest.fixture
 def project(api):
-    p = create_project(api, "PRJ7", "Seven")
-    rev = add_revision(api, p["id"], "EVT1", "2026-12-31")
+    p = create_project(api, "PRJ7", "Seven", praDate="2026-12-31")
+    rev = add_revision(api, p["id"], "EVT1")
     return {"id": p["id"], "rev": rev["id"]}
 
 

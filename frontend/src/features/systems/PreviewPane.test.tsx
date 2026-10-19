@@ -45,7 +45,7 @@ const SQL = { 88: "SELECT :in_jira_key VALUE, 'x' LABEL FROM DUAL" };
 const SUBCATS: SubcatType[] = [];
 const HUB: Hub = {
   project: { ...CARD, id: 1 },
-  revisions: [{ id: 5, name: "EVT1", mto: null, milestones: [] }],
+  revisions: [{ id: 5, name: "EVT1", milestones: [] }],
   commonSystems: [],
   revisionMatrix: [],
   recommendedOnly: [],

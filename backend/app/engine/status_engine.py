@@ -31,8 +31,7 @@ class RegFacts:
     scope: str  # P / PR
     deactivated: bool
     support_end: date | None
-    revision_mto: date | None  # PR: its Revision's MTO
-    project_mtos: list[date | None]  # P: MTO of every Revision of the Project
+    pra_date: date | None  # the Project's PRA Date: the default end for P and PR (ADR-0028)
     sections: list[SectionFacts]  # of the version the Registration follows
     items: dict[str, list[str]]  # section key -> active Item names
     filled: set[tuple[str, str | None]] = field(default_factory=set)  # (input key, item name)
@@ -56,18 +55,6 @@ class StatusResult:
     missing: list[Missing]
     default_end: date | None
     effective_end: date | None
-
-
-def default_support_end(
-    scope: str, revision_mto: date | None, project_mtos: list[date | None]
-) -> date | None:
-    """PR: the Revision's MTO. P: the latest MTO, unless there is no Revision or any MTO is
-    undecided. None means no end (MTO 미정)."""
-    if scope == "PR":
-        return revision_mto
-    if not project_mtos or any(m is None for m in project_mtos):
-        return None
-    return max(project_mtos)
 
 
 def _cell_missing(facts: RegFacts, s: SectionFacts, i: InputFacts, item: str | None):
@@ -103,7 +90,7 @@ def _missing(facts: RegFacts) -> tuple[list[Missing], int]:
 
 def compute_status(facts: RegFacts, today: date) -> StatusResult:
     missing, count = _missing(facts)
-    default_end = default_support_end(facts.scope, facts.revision_mto, facts.project_mtos)
+    default_end = facts.pra_date  # None: PRA 미정, no end
     effective_end = facts.support_end or default_end
     if facts.deactivated:
         status = "DEACTIVATED"

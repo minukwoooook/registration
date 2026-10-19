@@ -15,6 +15,8 @@ const REASON: Record<string, string> = {
   PRED_DEACTIVATE: "선행 비활성",
   PRED_REACTIVATE: "선행 해제",
   PRED_DELETE: "선행 삭제",
+  PRA_CHANGE: "PRA Date 변경",
+  // Before P9n the Revision MTO was the default end; old history keeps these (ADR-0028).
   MTO_CHANGE: "MTO 변경",
   REVISION_ADD: "Revision 추가",
   REVISION_DELETE: "Revision 삭제",

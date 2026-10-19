@@ -1,13 +1,18 @@
 """/projects: create, edit, resync, code change, teams, aliases, search, delete."""
 
+from datetime import date
+
 import pytest
 
+from app import clock
 from tests.db.helpers import (
     ADMIN,
     PM,
     add_erp_project,
+    add_revision,
     add_user,
     create_project,
+    events,
     publish_system,
     register,
     section,
@@ -54,11 +59,12 @@ def _body(code, name="x", source="LOCAL", **fields):
         "plmCode": f"LPLM-{code}",
         "plmName": "Platform",
         "plmProjectCode": "PPC-1",
+        "praDate": "2026-12-01",
         **fields,
     }
 
 
-def test_new_project_needs_all_six_fields(api):
+def test_new_project_needs_all_seven_fields(api):
     r = api.post(BASE, json={"code": "L1", "name": "x", "source": "LOCAL"}, headers=PM)
     assert r.status_code == 400
     assert {f["field"] for f in r.json()["fields"]} == {
@@ -66,6 +72,7 @@ def test_new_project_needs_all_six_fields(api):
         "plmCode",
         "plmName",
         "plmProjectCode",
+        "praDate",
     }
     r = api.post(BASE, json=_body("L1", plmName=""), headers=PM)
     assert r.status_code == 400
@@ -220,6 +227,58 @@ def test_erp_changes_show_as_a_diff_and_only_chosen_fields_resync(api, admin_con
     card = _hub(api, p["id"])
     assert card["plmName"] == "v2"
     assert card["erpDiff"] == [{"field": "plmProjectCode", "ours": "PPC-1", "erp": "PPC-2"}]
+
+
+def test_pra_date_is_stored_and_may_differ_from_the_erp_row(api, admin_conn):
+    add_erp_project(admin_conn, "PRJ5", "E", pra_date="2026-12-15")
+    p = create_project(api, "PRJ5", "E", source="ERP", praDate="2027-01-31")
+    card = _hub(api, p["id"])
+    assert card["praDate"] == "2027-01-31"  # a default the PM may change, never locked
+    assert card["erpDiff"] == [{"field": "praDate", "ours": "2027-01-31", "erp": "2026-12-15"}]
+    r = api.post(f"{BASE}/{p['id']}/resync", json={"fields": ["praDate"]}, headers=PM)
+    assert r.status_code == 200
+    card = _hub(api, p["id"])
+    assert (card["praDate"], card["erpDiff"]) == ("2026-12-15", [])
+
+
+def test_an_empty_erp_pra_date_is_not_a_difference(api, admin_conn):
+    add_erp_project(admin_conn, "PRJ5", "E", pra_date=None)
+    p = create_project(api, "PRJ5", "E", source="ERP", praDate="2027-01-31")
+    assert _hub(api, p["id"])["erpDiff"] == []
+
+
+def test_pra_date_cannot_be_cleared(api):
+    p = create_project(api)
+    r = api.patch(f"{BASE}/{p['id']}", json={"praDate": None}, headers=PM)
+    assert r.status_code == 400
+    assert _hub(api, p["id"])["praDate"] == "2099-12-31"
+
+
+def test_pra_date_change_recomputes_every_registration_of_the_project(api, admin_conn):
+    clock.set_fixed(date(2026, 10, 10))
+    try:
+        pr_sys = publish_system(api, "PRS", "PR", section("common", text_input("a")))
+        p_sys = publish_system(api, "PS", "P", section("common", text_input("a")))
+        p = create_project(api, praDate="2026-12-31")
+        rev = add_revision(api, p["id"], "EVT0")
+        pr = register(api, pr_sys["id"], p["id"], rev["id"])
+        pp = register(api, p_sys["id"], p["id"])
+        assert (pr["status"], pp["status"]) == ("IN_PROGRESS", "IN_PROGRESS")
+
+        r = api.patch(f"{BASE}/{p['id']}", json={"praDate": "2026-10-01"}, headers=PM)
+        assert r.status_code == 200
+        for reg in (pr, pp):
+            assert events(admin_conn, reg["id"])[-1] == (
+                "STATUS",
+                "IN_PROGRESS",
+                "DONE",
+                "PRA_CHANGE",
+            )
+        # A patch that leaves the PRA Date alone records nothing.
+        api.patch(f"{BASE}/{p['id']}", json={"name": "Nine 2"}, headers=PM)
+        assert events(admin_conn, pp["id"])[-1][3] == "PRA_CHANGE"
+    finally:
+        clock.set_fixed(None)
 
 
 def test_resync_rejects_unknown_fields_and_the_nickname(api, erp):

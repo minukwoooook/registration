@@ -69,13 +69,13 @@ def _point(conn, reg_id: int, version_id: int) -> None:
 
 @pytest.fixture
 def project(api):
-    p = create_project(api, "PRJ1", "One")
-    evt0 = add_revision(api, p["id"], "EVT0", "2027-06-30")
-    evt1 = add_revision(api, p["id"], "EVT1", "2027-12-31")
+    p = create_project(api, "PRJ1", "One", praDate="2027-06-30")
+    evt0 = add_revision(api, p["id"], "EVT0")
+    evt1 = add_revision(api, p["id"], "EVT1")
     return {"id": p["id"], "evt0": evt0["id"], "evt1": evt1["id"]}
 
 
-def test_summary_effective_end_follows_mto_or_support_end(api, admin_conn, project):
+def test_summary_effective_end_follows_pra_date_or_support_end(api, admin_conn, project):
     pr = publish_system(api, "PRSYS", "PR", section("common", text_input("a")))
     p_sys = publish_system(api, "PSYS", "P", section("common", text_input("a")))
     r0 = register(api, pr["id"], project["id"], project["evt0"])
@@ -93,21 +93,24 @@ def test_summary_effective_end_follows_mto_or_support_end(api, admin_conn, proje
     assert pr_rows[0]["STATUS"] == "IN_PROGRESS"
     assert pr_rows[0]["ORIGIN"] == "MANUAL"
     assert pr_rows[0]["CREATED_BY"] == "pm01"
-    assert str(pr_rows[0]["MTO_DATE"])[:10] == "2027-06-30"
+    assert str(pr_rows[0]["PRA_DATE"])[:10] == "2027-06-30"
+    assert "MTO_DATE" not in pr_rows[0]
     assert pr_rows[0]["HEALTH_STATUS"] is None
 
     (p_row,) = _summary(admin_conn, "PSYS")
     assert p_row["REVISION_NAME"] is None
-    assert str(p_row["SUPPORT_END_EFF"])[:10] == "2027-12-31"  # the latest MTO
+    assert str(p_row["SUPPORT_END_EFF"])[:10] == "2027-06-30"  # the PRA Date
     assert r0["status"] == "IN_PROGRESS"
 
 
-def test_summary_p_system_without_end_when_a_revision_has_no_mto(api, admin_conn, project):
+def test_summary_has_no_end_when_the_pra_date_is_empty(api, admin_conn, project):
     p_sys = publish_system(api, "PSYS", "P", section("common", text_input("a")))
     register(api, p_sys["id"], project["id"])
-    add_revision(api, project["id"], "EVT2", None)
+    with admin_conn.cursor() as cur:  # a Project made before P9n
+        cur.execute("UPDATE R_PROJECT SET PRA_DATE = NULL WHERE PROJECT_ID = :p", p=project["id"])
+    admin_conn.commit()
     (row,) = _summary(admin_conn, "PSYS")
-    assert row["SUPPORT_END_EFF"] is None
+    assert (row["PRA_DATE"], row["SUPPORT_END_EFF"]) == (None, None)
 
 
 def test_summary_shows_the_latest_health_result(api, admin_conn, project):

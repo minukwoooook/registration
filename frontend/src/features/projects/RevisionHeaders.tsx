@@ -1,6 +1,6 @@
 import { MoreOutlined } from "@ant-design/icons";
 import { useMutation } from "@tanstack/react-query";
-import { Button, Checkbox, Dropdown, Form, Input, Modal } from "antd";
+import { Button, Dropdown, Form, Input, Modal } from "antd";
 import { useState, type ReactNode } from "react";
 import { apiFetch } from "../../api/client";
 import type { HubMatrixRow, Revision } from "../../api/types";
@@ -14,15 +14,13 @@ type Props = {
   rows?: HubMatrixRow[];
   renderCell?: (row: HubMatrixRow, revision: Revision) => ReactNode;
 };
-type Editing = { kind: "rename" | "mto"; revision: Revision } | null;
-
 const monthDay = (iso: string | null | undefined) => (iso ? iso.slice(5) : "");
-const short = (iso: string) => iso.slice(2);
 
-// The S3 System × Revision table. Column headers show name, MTO and ERP milestones with the
-// header menu ([이름 변경] [MTO 수정] [삭제]). Revisions are added from the hub's top button.
+// The S3 System × Revision table. Column headers show name and ERP milestones with the header
+// menu ([이름 변경] [삭제]). Revisions are added from the hub's top button. The default support
+// end is the Project's PRA Date, so a Revision has no date of its own (ADR-0028).
 export function RevisionHeaders({ revisions, onChanged, rows = [], renderCell }: Props) {
-  const [editing, setEditing] = useState<Editing>(null);
+  const [editing, setEditing] = useState<Revision | null>(null);
   const done = () => {
     setEditing(null);
     onChanged();
@@ -62,13 +60,9 @@ export function RevisionHeaders({ revisions, onChanged, rows = [], renderCell }:
                   menu={{
                     items: [
                       { key: "rename", label: "이름 변경" },
-                      { key: "mto", label: "MTO 수정" },
                       { key: "delete", label: "삭제", danger: true },
                     ],
-                    onClick: ({ key }) =>
-                      key === "delete"
-                        ? confirmDelete(r)
-                        : setEditing({ kind: key as "rename" | "mto", revision: r }),
+                    onClick: ({ key }) => (key === "delete" ? confirmDelete(r) : setEditing(r)),
                   }}
                 >
                   <Button
@@ -79,21 +73,17 @@ export function RevisionHeaders({ revisions, onChanged, rows = [], renderCell }:
                   />
                 </Dropdown>
               </div>
-              <div style={{ fontWeight: 400, color: r.mto ? C.muted : C.warn }}>
-                {[
-                  r.mto ? `MTO ${short(r.mto)}` : "MTO 미정",
-                  ...r.milestones.map((m) => `${m.code} ${monthDay(m.date)}`),
-                ].join(" · ")}
-              </div>
+              {r.milestones.length > 0 && (
+                <div style={{ fontWeight: 400, color: C.muted }}>
+                  {r.milestones.map((m) => `${m.code} ${monthDay(m.date)}`).join(" · ")}
+                </div>
+              )}
             </div>
           ),
         }))}
       />
-      {editing?.kind === "rename" && (
-        <RenameDialog revision={editing.revision} onDone={done} onCancel={() => setEditing(null)} />
-      )}
-      {editing?.kind === "mto" && (
-        <MtoDialog revision={editing.revision} onDone={done} onCancel={() => setEditing(null)} />
+      {editing && (
+        <RenameDialog revision={editing} onDone={done} onCancel={() => setEditing(null)} />
       )}
     </>
   );
@@ -127,53 +117,6 @@ function RenameDialog({
         <Form.Item label="Revision 이름" htmlFor="rename-rev" extra="변경 이력이 남습니다">
           <Input id="rename-rev" value={name} onChange={(e) => setName(e.target.value)} />
         </Form.Item>
-      </Form>
-    </Modal>
-  );
-}
-
-function MtoDialog({
-  revision,
-  onDone,
-  onCancel,
-}: {
-  revision: Revision;
-  onDone: () => void;
-  onCancel: () => void;
-}) {
-  const [mto, setMto] = useState(revision.mto ?? "");
-  const [undecided, setUndecided] = useState(!revision.mto);
-  const save = useMutation({
-    mutationFn: () =>
-      apiFetch(`/revisions/${revision.id}`, {
-        method: "PATCH",
-        body: { mto: undecided ? null : mto },
-      }),
-    onSuccess: onDone,
-  });
-  return (
-    <Modal
-      open
-      title={`${revision.name} MTO 수정`}
-      okText="저장"
-      cancelText="취소"
-      okButtonProps={{ disabled: !undecided && !mto, loading: save.isPending }}
-      onOk={() => save.mutate()}
-      onCancel={onCancel}
-    >
-      <Form layout="vertical">
-        <Form.Item label="MTO" htmlFor="mto-date">
-          <Input
-            id="mto-date"
-            type="date"
-            value={mto}
-            disabled={undecided}
-            onChange={(e) => setMto(e.target.value)}
-          />
-        </Form.Item>
-        <Checkbox checked={undecided} onChange={(e) => setUndecided(e.target.checked)}>
-          MTO 미정
-        </Checkbox>
       </Form>
     </Modal>
   );

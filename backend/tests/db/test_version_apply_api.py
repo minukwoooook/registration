@@ -122,7 +122,7 @@ def setup(api):
     """System S (v1) with three Registrations: IN_PROGRESS, INCOMPLETE, DONE."""
     s = publish_system(api, "S", "PR", V1)
     p = create_project(api, "PRJ1", "One")
-    revs = [add_revision(api, p["id"], n, "2027-12-31") for n in ("EVT0", "EVT1", "EVT2")]
+    revs = [add_revision(api, p["id"], n) for n in ("EVT0", "EVT1", "EVT2")]
     regs = [register(api, s["id"], p["id"], r["id"]) for r in revs]
     save(api, regs[0]["id"], cell("a", ["x"]), cell("old", ["keep"]))
     save(api, regs[2]["id"], cell("a", ["z"]))

@@ -25,8 +25,9 @@ _Avoid_: 과제(공통명으로만 사용), Program
 Project 안의 개발 차수(EVT0, EVT1 …). Project 안에서만 의미가 있으며 [Project, Revision]이 전체 구분 단위다.
 _Avoid_: Version, Phase
 
-**MTO**:
-[Project, Revision]마다 우리 쪽에서 입력하는 일정으로, 전사 Milestone과는 별개다. 지원 기간의 기본 종료일이 된다.
+**PRA Date**:
+Project마다 하나인 일정으로, 지원 기간의 기본 종료일이 된다. 전사 Project의 값을 기본으로 보여주고 우리 쪽에서 고칠 수 있다. 전사 Milestone 알람 규칙과는 무관하다.
+_Avoid_: MTO(P9n에서 폐지된 Revision별 일정)
 
 **Milestone**:
 전사 DB에서 [Project, Revision] 단위로 조회하는 개발 일정 지점(ML1, ML2 …). 체계는 Product Type마다 다르다.
@@ -108,7 +109,7 @@ Registration의 상태. INCOMPLETE(필수 입력 누락), IN_PROGRESS(지원 중
 _Avoid_: Submit, Active, Done을 "준비 완료"의 뜻으로 쓰는 것, IN_PROGRESS를 "지원 중"·DONE을 "완료"로 표시하는 것
 
 **Support Period (지원 기간)**:
-Registration의 지원 시작일과 종료일. 비어 있으면 MTO 규칙을 따른다.
+Registration의 지원 시작일과 종료일. 종료일이 비어 있으면 Project의 PRA Date가 기본 종료일이다.
 
 **Health Check (상태 체크)**:
 System Owner가 등록한 쿼리로, IN_PROGRESS인 Registration이 실제로 정상 지원되고 있는지 판정하는 것.

@@ -13,8 +13,8 @@ import { SystemAddPage } from "./SystemAddPage";
 const HUB: Hub = {
   project: { ...CARD, id: 1 },
   revisions: [
-    { id: 5, name: "EVT1", mto: null, milestones: [] },
-    { id: 6, name: "EVT2", mto: null, milestones: [] },
+    { id: 5, name: "EVT1", milestones: [] },
+    { id: 6, name: "EVT2", milestones: [] },
   ],
   commonSystems: [],
   revisionMatrix: [],
@@ -350,7 +350,7 @@ describe("SystemAddPage (S4)", () => {
 
   it("adds a missing Revision from the plan panel and picks it", async () => {
     let added = false;
-    const created = { id: 7, name: "EVT0", mto: null, milestones: [] };
+    const created = { id: 7, name: "EVT0", milestones: [] };
     server.use(
       http.get(`${API}/lookups`, () => HttpResponse.json(LOOKUPS)),
       http.get(`${API}/projects/1/hub`, () =>
@@ -481,7 +481,7 @@ describe("SystemAddPage (S4)", () => {
     });
 
     it("sends 정보 입력으로 to the Registration a new Revision already got from a Default System", async () => {
-      const created = { id: 7, name: "EVT3", mto: null, milestones: [] };
+      const created = { id: 7, name: "EVT3", milestones: [] };
       let added = false;
       const { router } = showByRevision((rev) =>
         rev === "7" ? [BUS_IN_EVT3, CANDIDATES[1]] : CANDIDATES,

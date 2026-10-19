@@ -43,7 +43,7 @@ const LIST = {
   ],
   rows: [
     row(31, "A칩", "EVT1", { status: "INCOMPLETE", missingCount: 1, versionNo: 2 }),
-    row(40, "B센서", "EVT0"),
+    row(40, "B센서", "EVT0", { supportEnd: null, supportEndDefault: false }),
     row(52, "C-LSI", "EVT1", {
       supportStart: "2026-04-01",
       supportEnd: "2026-08-30",
@@ -180,7 +180,9 @@ describe("SystemViewPage (S12) header and 등록 목록", () => {
     const a = (await screen.findByText("A칩 / EVT1")).closest("tr")!;
     expect(within(a).getByText("입력 필요 1")).toBeInTheDocument();
     expect(within(a).getByText("v2")).toBeInTheDocument();
-    expect(within(a).getByText("~ 26-07-22 (MTO)")).toBeInTheDocument();
+    expect(within(a).getByText("~ 26-07-22 (PRA)")).toBeInTheDocument();
+    const b = screen.getByText("B센서 / EVT0").closest("tr")!;
+    expect(within(b).getByText("~ PRA 미정")).toBeInTheDocument();
     const c = screen.getByText("C-LSI / EVT1").closest("tr")!;
     expect(within(c).getByText("26-04-01 ~ 26-08-30")).toBeInTheDocument();
     // the first three columns by default

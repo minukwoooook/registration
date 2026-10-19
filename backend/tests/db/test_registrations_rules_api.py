@@ -1,4 +1,4 @@
-"""Registration rules reaching other screens: recompute triggers from Revisions, delete rules,
+"""Registration rules reaching other screens: the PRA Date as default end, delete rules,
 System locks, S4 candidates, hub cells (P4)."""
 
 from datetime import date
@@ -43,32 +43,22 @@ def _status(api, reg_id):
 # --- recompute triggers ----------------------------------------------------------------------
 
 
-def test_mto_change_recomputes_that_revisions_pr_and_the_projects_p_registrations(
-    api, admin_conn, systems
-):
-    p = create_project(api)
-    rev = add_revision(api, p["id"], "EVT0", "2026-12-31")
+def test_the_pra_date_ends_pr_and_p_registrations_alike(api, systems):
+    p = create_project(api, praDate="2026-10-01")
+    rev = add_revision(api, p["id"], "EVT0")
     pr = register(api, systems["pr"]["id"], p["id"], rev["id"])
     pp = register(api, systems["p"]["id"], p["id"])
-    assert (pr["status"], pp["status"]) == ("IN_PROGRESS", "IN_PROGRESS")
-
-    api.patch(f"/api/v1/revisions/{rev['id']}", json={"mto": "2026-10-01"}, headers=PM)
-    assert (_status(api, pr["id"]), _status(api, pp["id"])) == ("DONE", "DONE")
-    assert events(admin_conn, pr["id"])[-1] == ("STATUS", "IN_PROGRESS", "DONE", "MTO_CHANGE")
-    assert events(admin_conn, pp["id"])[-1] == ("STATUS", "IN_PROGRESS", "DONE", "MTO_CHANGE")
+    assert (pr["status"], pp["status"]) == ("DONE", "DONE")
 
 
-def test_adding_a_revision_without_mto_reopens_a_p_registration(api, admin_conn, systems):
-    p = create_project(api)
-    add_revision(api, p["id"], "EVT0", "2026-10-01")
+def test_adding_or_deleting_a_revision_leaves_the_p_registration_alone(api, admin_conn, systems):
+    p = create_project(api, praDate="2026-10-01")
     pp = register(api, systems["p"]["id"], p["id"])
-    assert pp["status"] == "DONE"
-    rev = add_revision(api, p["id"], "EVT1")  # MTO 미정 → no end
-    assert _status(api, pp["id"]) == "IN_PROGRESS"
-    assert events(admin_conn, pp["id"])[-1] == ("STATUS", "DONE", "IN_PROGRESS", "REVISION_ADD")
+    before = events(admin_conn, pp["id"])
+    rev = add_revision(api, p["id"], "EVT1")
     api.delete(f"/api/v1/revisions/{rev['id']}", headers=PM)
     assert _status(api, pp["id"]) == "DONE"
-    assert events(admin_conn, pp["id"])[-1] == ("STATUS", "IN_PROGRESS", "DONE", "REVISION_DELETE")
+    assert events(admin_conn, pp["id"]) == before
 
 
 # --- delete rules ----------------------------------------------------------------------------

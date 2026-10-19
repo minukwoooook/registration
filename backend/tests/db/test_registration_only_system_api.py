@@ -25,7 +25,7 @@ def _as_owner(sql: str) -> list[tuple]:
 def test_registering_a_system_without_inputs(api):
     s = publish_system(api, "SUPPORT", "PR", section("common"))
     p = create_project(api, "PRJ1", "One")
-    evt0 = add_revision(api, p["id"], "EVT0", "2027-06-30")
+    evt0 = add_revision(api, p["id"], "EVT0")
 
     r = register(api, s["id"], p["id"], evt0["id"])
     assert (r["status"], r["missingCount"]) == ("IN_PROGRESS", 0)

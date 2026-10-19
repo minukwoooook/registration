@@ -61,7 +61,7 @@ describe("QueryEditor", () => {
       http.get(`${API}/projects/7/hub`, () =>
         HttpResponse.json({
           project: {},
-          revisions: [{ id: 71, name: "EVT1", mto: null, milestones: [] }],
+          revisions: [{ id: 71, name: "EVT1", milestones: [] }],
         }),
       ),
       http.post(`${API}/admin/queries/test`, async ({ request }) => {

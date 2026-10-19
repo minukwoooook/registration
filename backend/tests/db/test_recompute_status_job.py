@@ -38,11 +38,10 @@ def _status(admin_conn, reg_id: int) -> str:
 def test_moving_today_past_the_support_end_makes_registrations_done(api, admin_conn):
     clock.set_fixed(date(2027, 1, 10))
     s = publish_system(api, "S", "PR", section("common", text_input("a")))
-    p = create_project(api, "PRJ1", "One")
-    early = add_revision(api, p["id"], "EVT0", "2027-02-28")
-    late = add_revision(api, p["id"], "EVT1", "2027-12-31")
-    r0 = register(api, s["id"], p["id"], early["id"])
-    r1 = register(api, s["id"], p["id"], late["id"])
+    early = create_project(api, "PRJ1", "One", praDate="2027-02-28")
+    late = create_project(api, "PRJ2", "Two", praDate="2027-12-31")
+    r0 = register(api, s["id"], early["id"], add_revision(api, early["id"], "EVT0")["id"])
+    r1 = register(api, s["id"], late["id"], add_revision(api, late["id"], "EVT0")["id"])
     assert r0["status"] == r1["status"] == "IN_PROGRESS"
 
     clock.set_fixed(date(2027, 3, 1))
@@ -65,8 +64,7 @@ def test_moving_today_past_the_support_end_makes_registrations_done(api, admin_c
 def test_recompute_keeps_deactivated_registrations(api, admin_conn):
     clock.set_fixed(date(2027, 1, 10))
     s = publish_system(api, "S", "P", section("common", text_input("a")))
-    p = create_project(api, "PRJ1", "One")
-    add_revision(api, p["id"], "EVT0", "2027-02-28")
+    p = create_project(api, "PRJ1", "One", praDate="2027-02-28")
     reg = register(api, s["id"], p["id"])
     api.post(f"/api/v1/registrations/{reg['id']}/deactivate", headers=PM)
     clock.set_fixed(date(2027, 3, 1))

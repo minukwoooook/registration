@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
@@ -38,9 +38,19 @@ const capture = (method: "patch" | "post" | "put", path: string) => {
 };
 
 describe("ProjectInfoCard", () => {
-  it("suggests closing once the latest MTO has passed (switching stays manual)", () => {
+  it("suggests closing once the PRA Date has passed (switching stays manual)", () => {
     show({ ...CARD, closeSuggested: true });
-    expect(screen.getByText("종료 제안")).toHaveAttribute("title", "가장 늦은 MTO가 지났습니다");
+    expect(screen.getByText("종료 제안")).toHaveAttribute("title", "PRA Date가 지났습니다");
+  });
+
+  it("shows the PRA Date", () => {
+    show();
+    expect(screen.getByText("2026-12-15").parentElement).toHaveTextContent("PRA Date");
+  });
+
+  it("says PRA 미정 when the project has no PRA Date", () => {
+    show({ ...CARD, praDate: null });
+    expect(screen.getByText("PRA 미정")).toBeInTheDocument();
   });
 
   it("shows no close suggestion otherwise", () => {
@@ -103,6 +113,13 @@ describe("ProjectInfoCard", () => {
     expect(onChanged).toHaveBeenCalled();
   });
 
+  it("names a PRA Date difference in the comparison", async () => {
+    show({ ...CARD, erpDiff: [{ field: "praDate", ours: "2026-12-15", erp: "2027-01-31" }] });
+    await userEvent.click(screen.getByRole("button", { name: "비교·재동기화" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("checkbox", { name: "PRA Date" })).toBeInTheDocument();
+  });
+
   it("says when no ERP row has our PLM code, instead of comparing", () => {
     show({ ...CARD, source: "ERP", erpRowMissing: true });
     expect(
@@ -119,8 +136,9 @@ describe("ProjectInfoCard", () => {
     "PLM Project Code",
     "Project NickName",
     "PLM Functional Project Code",
+    "PRA Date",
   ];
-  const LOCKED = EDIT_LABELS.filter((l) => l !== "Project NickName");
+  const LOCKED = EDIT_LABELS.filter((l) => l !== "Project NickName" && l !== "PRA Date");
 
   async function openEdit(card: ProjectCard = CARD) {
     show(card);
@@ -128,18 +146,30 @@ describe("ProjectInfoCard", () => {
     return screen.findByRole("dialog");
   }
 
-  it("lists the edit fields in form order with Project NickName required", async () => {
+  it("lists the edit fields in form order with Project NickName and PRA Date required", async () => {
     const dialog = await openEdit();
     const labels = [...dialog.querySelectorAll("label")].map((l) => l.textContent);
-    expect(labels.slice(0, 5)).toEqual(EDIT_LABELS);
+    expect(labels.slice(0, 6)).toEqual(EDIT_LABELS);
     const required = [...dialog.querySelectorAll("label.ant-form-item-required")];
-    expect(required.map((l) => l.textContent)).toEqual(["Project NickName"]);
+    expect(required.map((l) => l.textContent)).toEqual(["Project NickName", "PRA Date"]);
   });
 
-  it("locks the ERP values of a linked ERP project", async () => {
+  it("locks the ERP values of a linked ERP project, but never the PRA Date", async () => {
     const dialog = await openEdit();
     for (const l of LOCKED) expect(within(dialog).getByLabelText(l)).toBeDisabled();
     expect(within(dialog).getByLabelText("Project NickName")).toBeEnabled();
+    expect(within(dialog).getByLabelText("PRA Date")).toBeEnabled();
+  });
+
+  it("cannot save without a PRA Date and sends a changed one", async () => {
+    const seen = capture("patch", "/projects/1");
+    const dialog = await openEdit({ ...CARD, praDate: null });
+    expect(within(dialog).getByRole("button", { name: "저장" })).toBeDisabled();
+    fireEvent.change(within(dialog).getByLabelText("PRA Date"), {
+      target: { value: "2027-02-28" },
+    });
+    await userEvent.click(within(dialog).getByRole("button", { name: "저장" }));
+    await waitFor(() => expect(seen.body).toMatchObject({ praDate: "2027-02-28" }));
   });
 
   it("unlocks a value the ERP row lacks", async () => {
@@ -175,6 +205,7 @@ describe("ProjectInfoCard", () => {
         plmCode: "PLM-0012",
         plmName: "A-Chip Platform",
         plmProjectCode: "PPC-0099",
+        praDate: "2026-12-15",
         attrs: { owner_div: null },
       }),
     );

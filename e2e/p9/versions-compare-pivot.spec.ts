@@ -75,22 +75,17 @@ async function publish(
   return { id, code, name: `${code} 이름` };
 }
 
-async function project(r: APIRequestContext, ...revisions: [string, string | null][]) {
+async function project(r: APIRequestContext, revisions: string[], praDate?: string) {
   const code = unique("P9-");
   const p = await pm<{ id: number }>(
     r,
     "post",
     "/projects",
-    projectBody(code, `${code} 칩`),
+    projectBody(code, `${code} 칩`, praDate ? { praDate } : {}),
   );
   const revs = [];
-  for (const [name, mto] of revisions)
-    revs.push(
-      await pm<{ id: number }>(r, "post", `/projects/${p.id}/revisions`, {
-        name,
-        mto,
-      }),
-    );
+  for (const name of revisions)
+    revs.push(await pm<{ id: number }>(r, "post", `/projects/${p.id}/revisions`, { name }));
   return { id: p.id, code, name: `${code} 칩`, revs: revs.map((x) => x.id) };
 }
 
@@ -131,7 +126,7 @@ test("publish v2 → bulk apply preview → apply: defaults filled, dropped valu
     "PR",
     commonSection(required("a", "A 값"), textInput("old", "옛 값")),
   );
-  const prj = await project(request, ["EVT0", null], ["EVT1", null]);
+  const prj = await project(request, ["EVT0", "EVT1"]);
   const r0 = await register(request, s.id, prj.id, prj.revs[0], [
     cell("a", ["x"]),
     cell("old", ["keep"]),
@@ -210,7 +205,7 @@ test("S12: compare three Projects' values — differences marked, a missing Item
     ["J-A", ["CPU"]],
     ["J-C", ["CPU", "NPU"]],
   ] as const) {
-    const prj = await project(request, ["EVT0", null]);
+    const prj = await project(request, ["EVT0"]);
     await register(
       request,
       s.id,
@@ -256,7 +251,7 @@ test("the copied PIVOT SQL gives one wide row per Registration to the owner acco
     "PR",
     commonSection(textInput("jira", "Jira Key"), textInput("path", "경로")),
   );
-  const prj = await project(request, ["EVT0", null], ["EVT1", null]);
+  const prj = await project(request, ["EVT0", "EVT1"]);
   await register(request, s.id, prj.id, prj.revs[0], [
     cell("jira", ["J-1"]),
     cell("path", ["/p"]),
@@ -283,7 +278,7 @@ test("moving today past the support end and running recompute-status makes it DO
   await request.post(CLOCK, { data: { date: "2027-01-10" } });
   try {
     const s = await publish(request, "E2EDONE", "PR", commonSection(textInput("a", "A")));
-    const prj = await project(request, ["EVT0", "2027-02-28"]);
+    const prj = await project(request, ["EVT0"], "2027-02-28");
     const reg = await register(request, s.id, prj.id, prj.revs[0]);
     expect(reg.status).toBe("IN_PROGRESS");
 

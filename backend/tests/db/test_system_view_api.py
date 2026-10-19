@@ -43,12 +43,12 @@ def cell(key, values, item=None):
 @pytest.fixture
 def setup(api):
     s = publish_system(api, "DVFS", "PR", *V1)
-    mine = create_project(api, "PRJ1", "Mine")
+    mine = create_project(api, "PRJ1", "Mine", praDate="2027-06-30")
     set_teams(api, mine["id"], "SOC_DEV")  # pm01's team
-    other = create_project(api, "PRJ2", "Other", headers=ADMIN)
-    m0 = add_revision(api, mine["id"], "EVT0", "2027-06-30")
-    m1 = add_revision(api, mine["id"], "EVT1", "2027-12-31")
-    o0 = add_revision(api, other["id"], "EVT0", "2027-09-30")
+    other = create_project(api, "PRJ2", "Other", headers=ADMIN, praDate="2027-09-30")
+    m0 = add_revision(api, mine["id"], "EVT0")
+    m1 = add_revision(api, mine["id"], "EVT1")
+    o0 = add_revision(api, other["id"], "EVT0")
     a = register(api, s["id"], mine["id"], m0["id"])["id"]
     b = register(api, s["id"], mine["id"], m1["id"])["id"]
     c = register(api, s["id"], other["id"], o0["id"])["id"]

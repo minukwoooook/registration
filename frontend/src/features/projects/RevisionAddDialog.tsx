@@ -5,7 +5,7 @@ import { apiFetch } from "../../api/client";
 import type { Revision, RevisionCandidate } from "../../api/types";
 
 // [+ Revision 추가] (S3 hub, and the S4 선택한 System panel): an ERP Revision not added yet, or a
-// name typed by hand (stored upper case, without spaces), and an optional MTO.
+// name typed by hand (stored upper case, without spaces).
 export function RevisionAddDialog({
   projectId,
   projectCode,
@@ -29,12 +29,11 @@ export function RevisionAddDialog({
   const MANUAL = "__manual__";
   const [choice, setChoice] = useState<string>(fromErp ? "" : MANUAL);
   const [name, setName] = useState("");
-  const [mto, setMto] = useState("");
   const add = useMutation({
     mutationFn: () =>
       apiFetch<Revision>(`/projects/${projectId}/revisions`, {
         method: "POST",
-        body: { name: choice === MANUAL ? name : choice, mto: mto || null },
+        body: { name: choice === MANUAL ? name : choice },
       }),
     onSuccess: (created) => onDone(created),
   });
@@ -76,9 +75,6 @@ export function RevisionAddDialog({
             <Input id="rev-name" value={name} onChange={(e) => setName(e.target.value)} />
           </Form.Item>
         )}
-        <Form.Item label="MTO" htmlFor="rev-mto" extra="비워 두면 MTO 미정">
-          <Input id="rev-mto" type="date" value={mto} onChange={(e) => setMto(e.target.value)} />
-        </Form.Item>
       </Form>
     </Modal>
   );

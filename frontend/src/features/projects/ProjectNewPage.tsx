@@ -13,6 +13,7 @@ type Fields = {
   plmCode: string | null;
   plmName: string | null;
   plmProjectCode: string | null;
+  praDate: string | null;
 };
 const EMPTY: Fields = {
   code: "",
@@ -21,6 +22,7 @@ const EMPTY: Fields = {
   plmCode: null,
   plmName: null,
   plmProjectCode: null,
+  praDate: null,
 };
 
 // The searched values, in this order; the company table has rows without some of them.
@@ -37,8 +39,9 @@ const IN_USE_MESSAGE: Record<string, string> = {
 const rowKey = (e: ErpProject, i: number) => e.plmCode ?? `${e.code}#${i}`;
 
 // S3 신규 모드 (/projects/new): pick an ERP Project to fill the form (its PLM values are locked
-// unless the row lacks them; NickName and code stay editable), or enter a LOCAL one. All six are
-// required. Saving opens the hub.
+// unless the row lacks them; NickName and code stay editable), or enter a LOCAL one. All seven
+// are required. The PRA Date starts from the ERP row's and is never locked (ADR-0028). Saving
+// opens the hub.
 export function ProjectNewPage() {
   const navigate = useNavigate();
   const lookups = useLookups();
@@ -88,6 +91,7 @@ export function ProjectNewPage() {
         plmCode: e.plmCode,
         plmName: e.plmName,
         plmProjectCode: e.plmProjectCode,
+        praDate: e.praDate ?? null,
       });
     }
   };
@@ -175,7 +179,11 @@ export function ProjectNewPage() {
       {editing && (
         <Card
           size="small"
-          title={local ? "직접 입력 (LOCAL)" : "전사 값 (NickName과 Project Code만 고칠 수 있음)"}
+          title={
+            local
+              ? "직접 입력 (LOCAL)"
+              : "전사 값 (Project NickName, Project Code, PRA Date는 고칠 수 있음)"
+          }
         >
           <Form layout="vertical">
             <Form.Item label="Product Type" htmlFor="p-ptype" required>
@@ -227,6 +235,20 @@ export function ProjectNewPage() {
                 value={fields.plmCode ?? ""}
                 disabled={locked("plmCode")}
                 onChange={(e) => set({ plmCode: e.target.value || null })}
+              />
+            </Form.Item>
+            <Form.Item
+              label="PRA Date"
+              htmlFor="p-pra-date"
+              required
+              extra="지원 기간의 기본 종료일입니다"
+            >
+              <Input
+                id="p-pra-date"
+                type="date"
+                style={{ width: 180 }}
+                value={fields.praDate ?? ""}
+                onChange={(e) => set({ praDate: e.target.value || null })}
               />
             </Form.Item>
           </Form>

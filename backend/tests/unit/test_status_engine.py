@@ -10,28 +10,10 @@ from app.engine.status_engine import (
     RegFacts,
     SectionFacts,
     compute_status,
-    default_support_end,
 )
 
 TODAY = date(2026, 9, 30)
 D = date
-
-
-# --- default support end (MTO rules) ---------------------------------------------------------
-
-
-@pytest.mark.parametrize(
-    ("scope", "revision_mto", "project_mtos", "expected"),
-    [
-        ("PR", D(2026, 7, 22), [], D(2026, 7, 22)),  # PR: its Revision's MTO
-        ("PR", None, [D(2026, 1, 1)], None),  # PR: MTO 미정 → no end
-        ("P", None, [D(2026, 4, 30), D(2026, 7, 22)], D(2026, 7, 22)),  # P: latest MTO
-        ("P", None, [], None),  # P: no Revision → no end
-        ("P", None, [D(2026, 7, 22), None], None),  # P: one Revision MTO 미정 → no end
-    ],
-)
-def test_default_support_end(scope, revision_mto, project_mtos, expected):
-    assert default_support_end(scope, revision_mto, project_mtos) == expected
 
 
 # --- status ----------------------------------------------------------------------------------
@@ -56,8 +38,7 @@ BASE = RegFacts(
     scope="PR",
     deactivated=False,
     support_end=None,
-    revision_mto=None,
-    project_mtos=[],
+    pra_date=None,
     sections=[COMMON],
     items={},
     filled=set(),
@@ -136,16 +117,19 @@ def test_the_end_day_itself_is_still_supported():
     assert r.status == "IN_PROGRESS"
 
 
-def test_done_by_the_mto_default_when_no_end_is_set():
-    r = compute_status(facts(revision_mto=D(2026, 9, 29), filled={("a", None), ("b", None)}), TODAY)
+@pytest.mark.parametrize("scope", ["PR", "P"])
+def test_done_by_the_pra_default_when_no_end_is_set(scope):
+    r = compute_status(
+        facts(scope=scope, pra_date=D(2026, 9, 29), filled={("a", None), ("b", None)}), TODAY
+    )
     assert (r.status, r.effective_end, r.default_end) == ("DONE", D(2026, 9, 29), D(2026, 9, 29))
 
 
-def test_explicit_end_wins_over_the_mto_default():
+def test_explicit_end_wins_over_the_pra_default():
     r = compute_status(
         facts(
             support_end=D(2026, 12, 31),
-            revision_mto=D(2026, 9, 1),
+            pra_date=D(2026, 9, 1),
             filled={("a", None), ("b", None)},
         ),
         TODAY,
@@ -154,23 +138,18 @@ def test_explicit_end_wins_over_the_mto_default():
 
 
 def test_done_even_when_incomplete_and_the_count_is_kept():
-    r = compute_status(facts(revision_mto=D(2026, 1, 1)), TODAY)  # "미완료 종료"
+    r = compute_status(facts(pra_date=D(2026, 1, 1)), TODAY)  # "미완료 종료"
     assert (r.status, r.missing_count) == ("DONE", 2)
 
 
-def test_mto_undecided_never_ends():
-    r = compute_status(facts(scope="P", project_mtos=[D(2020, 1, 1), None]), TODAY)
-    assert r.status == "INCOMPLETE"
-    assert r.effective_end is None
-
-
-def test_p_system_without_revisions_never_ends():
-    r = compute_status(facts(scope="P", project_mtos=[], filled={("a", None), ("b", None)}), TODAY)
-    assert r.status == "IN_PROGRESS"
+@pytest.mark.parametrize("scope", ["PR", "P"])
+def test_pra_undecided_never_ends(scope):
+    r = compute_status(facts(scope=scope, pra_date=None, filled={("a", None), ("b", None)}), TODAY)
+    assert (r.status, r.default_end, r.effective_end) == ("IN_PROGRESS", None, None)
 
 
 def test_deactivated_wins_over_everything():
-    r = compute_status(facts(deactivated=True, revision_mto=D(2026, 1, 1)), TODAY)
+    r = compute_status(facts(deactivated=True, pra_date=D(2026, 1, 1)), TODAY)
     assert (r.status, r.missing_count) == ("DEACTIVATED", 2)
 
 

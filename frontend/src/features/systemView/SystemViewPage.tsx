@@ -35,9 +35,9 @@ import { STATUS_TEXT } from "../../components/statusText";
 const yy = (d: string) => d.slice(2);
 
 function period(r: ListRow) {
-  const end = r.supportEnd ? yy(r.supportEnd) : "MTO 미정";
+  const end = r.supportEnd ? yy(r.supportEnd) : "PRA 미정";
   const start = r.supportStart ? `${yy(r.supportStart)} ` : "";
-  return `${start}~ ${end}${r.supportEndDefault ? " (MTO)" : ""}`;
+  return `${start}~ ${end}${r.supportEndDefault ? " (PRA)" : ""}`;
 }
 
 const regLabel = (r: { projectDisplayName: string; revisionName?: string | null }) =>

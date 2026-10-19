@@ -114,7 +114,6 @@ def _project_row(p: _Project, system_id: int | None, shown: set[int]) -> Project
     """Counts take only the cells of `shown` Systems (all of them, or the System Group's)."""
     statuses = [b.status for (sid, _), b in p.view.regs.items() if sid in shown]
     recs = [left for (sid, _), (_, left) in p.recs.items() if sid in shown]
-    mtos = [r.mto for r in p.view.revisions if r.mto]
     return ProjectRowOut(
         project_id=p.view.project.id,
         code=p.view.project.code,
@@ -122,7 +121,7 @@ def _project_row(p: _Project, system_id: int | None, shown: set[int]) -> Project
         plm_name=p.view.project.plm_name,
         product_type=p.view.project.product_type,
         revision_count=len(p.view.revisions),
-        latest_mto=max(mtos) if mtos else None,
+        pra_date=p.view.project.pra_date,
         counts=Counts(
             registered=len(statuses),
             in_progress=statuses.count("IN_PROGRESS"),

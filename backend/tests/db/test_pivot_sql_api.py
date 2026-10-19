@@ -54,8 +54,8 @@ def system(api):
         section("blk", text_input("spec"), subcat="USER_DEFINED", name="Parts"),
     )
     p = create_project(api, "PRJ1", "One")
-    evt0 = add_revision(api, p["id"], "EVT0", "2027-06-30")
-    evt1 = add_revision(api, p["id"], "EVT1", "2027-12-31")
+    evt0 = add_revision(api, p["id"], "EVT0")
+    evt1 = add_revision(api, p["id"], "EVT1")
     r0 = register(api, s["id"], p["id"], evt0["id"])
     register(api, s["id"], p["id"], evt1["id"])  # no values: still a row
     r = api.patch(

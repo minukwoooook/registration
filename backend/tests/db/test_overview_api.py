@@ -35,7 +35,7 @@ def _setup(admin_conn):
 
 @pytest.fixture
 def world(api, admin_conn):
-    """A-Chip (pm01's team, SoC, EVT0 MTO 03-10, EVT1 MTO 07-22 with ML2 05-11):
+    """A-Chip (pm01's team, SoC, PRA 07-22, EVT0, EVT1 with ML2 05-11):
     JIRA (P) IN_PROGRESS, BUS (P) INCOMPLETE, PERF (PR, rule ML2 [14]) unregistered.
     B-Sensor (pm02's team): JIRA IN_PROGRESS."""
     add_erp_project(admin_conn, "PRA", "A-Chip", milestones=[("EVT1", "ML2", "2026-05-11")])
@@ -48,10 +48,12 @@ def world(api, admin_conn):
         headers=ADMIN,
     )
     assert r.status_code == 201
-    a = create_project(api, "PRA", "A-Chip", source="ERP", productType="SOC")
+    a = create_project(
+        api, "PRA", "A-Chip", source="ERP", productType="SOC", praDate="2026-07-22"
+    )
     set_teams(api, a["id"], "SOC_DEV")
-    evt0 = add_revision(api, a["id"], "EVT0", "2026-03-10")
-    evt1 = add_revision(api, a["id"], "EVT1", "2026-07-22")
+    evt0 = add_revision(api, a["id"], "EVT0")
+    evt1 = add_revision(api, a["id"], "EVT1")
     register(api, jira["id"], a["id"])
     bus_reg = register(api, bus["id"], a["id"])
     b = create_project(api, "PRB", "B-Sensor", headers=PM2)
@@ -86,7 +88,7 @@ def test_my_team_rows(api, world):
     assert row["displayName"] == "A-Chip"
     assert row["plmName"] == "Platform"
     assert row["productType"] == "SOC"
-    assert (row["revisionCount"], row["latestMto"]) == (2, "2026-07-22")
+    assert (row["revisionCount"], row["praDate"]) == (2, "2026-07-22")
     assert row["counts"] == {
         "registered": 2,
         "inProgress": 1,

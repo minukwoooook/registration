@@ -248,13 +248,12 @@ def test_merge_nothing():
 
 
 @pytest.mark.parametrize(
-    ("mtos", "expected"),
+    ("pra", "expected"),
     [
-        ([d(-1), d(-10)], True),  # the latest MTO has passed
-        ([d(-1), d(0)], False),  # the latest is today
-        ([d(-1), None], False),  # an MTO not set yet
-        ([], False),  # no Revision
+        (d(-1), True),  # the PRA Date has passed
+        (d(0), False),  # it is today
+        (None, False),  # PRA 미정
     ],
 )
-def test_close_suggested(mtos, expected):
-    assert close_suggested(mtos, TODAY) is expected
+def test_close_suggested(pra, expected):
+    assert close_suggested(pra, TODAY) is expected

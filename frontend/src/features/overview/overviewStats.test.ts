@@ -16,7 +16,7 @@ const project = (projectId: number, c: ReturnType<typeof counts>) => ({
   plmName: null,
   productType: null,
   revisionCount: 0,
-  latestMto: null,
+  praDate: null,
   counts: c,
 });
 const system = (systemId: number, inProgress: number, incomplete: number, dueSoon: number) => ({

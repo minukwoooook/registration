@@ -195,9 +195,9 @@ export function ProjectTable({
           ),
         },
         {
-          title: "Revision · 최근 MTO",
+          title: "Revision 수 · PRA Date",
           key: "revisions",
-          render: (_, r) => `${r.revisionCount} · ${r.latestMto ? r.latestMto.slice(2) : "─"}`,
+          render: (_, r) => `${r.revisionCount} · ${r.praDate ? r.praDate.slice(2) : "PRA 미정"}`,
         },
         ...COUNT_COLUMNS.map((c) => ({
           title: c.title,

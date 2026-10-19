@@ -53,7 +53,7 @@ class ProjectRowOut(CamelModel):
     plm_name: str | None
     product_type: str | None
     revision_count: int
-    latest_mto: date | None
+    pra_date: date | None
     counts: Counts
     system_column: SystemColumn | None = None
 

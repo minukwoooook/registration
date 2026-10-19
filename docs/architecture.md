@@ -68,7 +68,7 @@ flowchart LR
 
 | 작업 | 주기 | 내용 |
 |---|---|---|
-| `recompute-status` | 매일 00:10 (KST) | 모든 Registration의 상태를 다시 계산한다. 날짜가 지나 DONE이 된 건, MTO 변경, 전사 데이터 변경을 반영한다. |
+| `recompute-status` | 매일 00:10 (KST) | 모든 Registration의 상태를 다시 계산한다. 날짜가 지나 DONE이 된 건과 전사 데이터 변경을 반영한다. |
 | `milestone-alarm` | 매일 08:00 (KST) | Alarm Rule과 전사 Milestone을 대조해 대상에게 메일을 INSERT한다. `NOTI_LOG`로 중복을 막는다. |
 | `health-check` | 매시간 | IN_PROGRESS이면서 Health Check 쿼리가 있는 System의 Registration을 체크한다. |
 | `purge-history` | 매일 | 90일이 지난 `HEALTH_HIST`와 `JOB_RUN`을 삭제한다. |

@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { Route, Routes, useLocation } from "react-router";
@@ -27,6 +27,7 @@ const ERP: ErpProject = {
   plmName: "B-Sensor Line",
   productType: "SENSOR",
   plmProjectCode: "PPC-0020",
+  praDate: "2026-11-30",
   registeredProjectId: null,
 };
 
@@ -62,6 +63,7 @@ const LABELS = [
   "Project NickName",
   "Project Code",
   "PLM Functional Project Code",
+  "PRA Date",
 ];
 
 // Filters like the server: PLM name, PLM Project Code, name or PLM code contains q (not the
@@ -157,6 +159,13 @@ describe("ProjectNewPage (S3 신규 모드)", () => {
     await userEvent.type(screen.getByLabelText("Project NickName"), "B센서");
     await userEvent.clear(screen.getByLabelText("Project Code"));
     await userEvent.type(screen.getByLabelText("Project Code"), "PRJ2-B");
+    expect(
+      screen.getByText("전사 값 (Project NickName, Project Code, PRA Date는 고칠 수 있음)"),
+    ).toBeInTheDocument();
+    // The ERP PRA Date is a default the PM may change (ADR-0028).
+    expect(screen.getByLabelText("PRA Date")).toBeEnabled();
+    expect(screen.getByLabelText("PRA Date")).toHaveValue("2026-11-30");
+    fireEvent.change(screen.getByLabelText("PRA Date"), { target: { value: "2026-12-15" } });
     await userEvent.click(screen.getByRole("button", { name: "저장" }));
     await waitFor(() =>
       expect(sent.body).toEqual({
@@ -167,26 +176,33 @@ describe("ProjectNewPage (S3 신규 모드)", () => {
         plmCode: "PLM-0020",
         plmName: "B-Sensor Line",
         plmProjectCode: "PPC-0020",
+        praDate: "2026-12-15",
       }),
     );
     expect(await screen.findByText("at /projects/5")).toBeInTheDocument();
   });
 
-  it("lets the PM type what the ERP project lacks, and saves only when all six are filled", async () => {
-    base([{ ...ERP, name: null, plmProjectCode: null }]);
+  it("lets the PM type what the ERP project lacks, and saves only when all seven are filled", async () => {
+    base([{ ...ERP, name: null, plmProjectCode: null, praDate: null }]);
     const sent = capturePost(7);
     renderAt(tree, "/projects/new");
     await userEvent.click(screen.getByLabelText("전사 Project 검색"));
     await userEvent.click(await screen.findByTitle("B-Sensor Line · PLM-0020"));
     expect(screen.getByLabelText("PLM Project Code")).toBeEnabled();
     expect(screen.getByLabelText("Project NickName")).toHaveValue("");
+    expect(screen.getByLabelText("PRA Date")).toHaveValue("");
     expect(screen.getByRole("button", { name: "저장" })).toBeDisabled();
     await userEvent.type(screen.getByLabelText("PLM Project Code"), "PPC-NEW");
-    expect(screen.getByRole("button", { name: "저장" })).toBeDisabled();
     await userEvent.type(screen.getByLabelText("Project NickName"), "새 이름");
+    expect(screen.getByRole("button", { name: "저장" })).toBeDisabled(); // PRA Date is required
+    fireEvent.change(screen.getByLabelText("PRA Date"), { target: { value: "2027-01-31" } });
     await userEvent.click(screen.getByRole("button", { name: "저장" }));
     await waitFor(() =>
-      expect(sent.body).toMatchObject({ name: "새 이름", plmProjectCode: "PPC-NEW" }),
+      expect(sent.body).toMatchObject({
+        name: "새 이름",
+        plmProjectCode: "PPC-NEW",
+        praDate: "2027-01-31",
+      }),
     );
   });
 
@@ -202,7 +218,7 @@ describe("ProjectNewPage (S3 신규 모드)", () => {
     expect(screen.getByRole("button", { name: "저장" })).toBeDisabled();
   });
 
-  it("creates a LOCAL project once all six fields are typed", async () => {
+  it("creates a LOCAL project once all seven fields are typed", async () => {
     base([]);
     const sent = capturePost(6);
     renderAt(tree, "/projects/new");
@@ -213,8 +229,9 @@ describe("ProjectNewPage (S3 신규 모드)", () => {
     await userEvent.type(screen.getByLabelText("PLM Project Code"), "PPC-L1");
     await userEvent.type(screen.getByLabelText("Project NickName"), "로컬 과제");
     await userEvent.type(screen.getByLabelText("Project Code"), "LOCAL-1");
-    expect(screen.getByRole("button", { name: "저장" })).toBeDisabled();
     await userEvent.type(screen.getByLabelText("PLM Functional Project Code"), "PLM-L1");
+    expect(screen.getByRole("button", { name: "저장" })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("PRA Date"), { target: { value: "2027-03-31" } });
     await userEvent.click(screen.getByRole("button", { name: "저장" }));
     await waitFor(() =>
       expect(sent.body).toEqual({
@@ -225,6 +242,7 @@ describe("ProjectNewPage (S3 신규 모드)", () => {
         plmCode: "PLM-L1",
         plmName: "Local Line",
         plmProjectCode: "PPC-L1",
+        praDate: "2027-03-31",
       }),
     );
   });
@@ -290,7 +308,7 @@ describe("ProjectNewPage (S3 신규 모드)", () => {
     expect(screen.getByLabelText("PLM Project Name")).toHaveValue("Gamma Line");
   });
 
-  it("marks all six fields as required, in order", async () => {
+  it("marks all seven fields as required, in order", async () => {
     base([]);
     renderAt(tree, "/projects/new");
     await userEvent.click(screen.getByRole("button", { name: "전사 목록에 없음 · 직접 입력" }));

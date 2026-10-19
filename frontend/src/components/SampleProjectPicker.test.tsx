@@ -11,7 +11,7 @@ import { SampleProjectPicker, type Sample } from "./SampleProjectPicker";
 
 const HUB: Hub = {
   project: { ...CARD, id: 1 },
-  revisions: [{ id: 5, name: "EVT1", mto: null, milestones: [] }],
+  revisions: [{ id: 5, name: "EVT1", milestones: [] }],
   commonSystems: [],
   revisionMatrix: [],
   recommendedOnly: [],

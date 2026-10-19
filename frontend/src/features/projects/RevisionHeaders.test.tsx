@@ -11,13 +11,12 @@ const REVS: Revision[] = [
   {
     id: 11,
     name: "EVT1",
-    mto: "2026-07-22",
     milestones: [
       { code: "ML1", date: "2026-04-01" },
       { code: "ML2", date: "2026-05-15" },
     ],
   },
-  { id: 12, name: "PROTO", mto: null, milestones: [] },
+  { id: 12, name: "PROTO", milestones: [] },
 ];
 
 function show(onChanged = vi.fn()) {
@@ -30,14 +29,13 @@ async function openMenu(name: string) {
 }
 
 describe("RevisionHeaders", () => {
-  it("shows each Revision with its MTO and ERP milestones", () => {
+  it("shows each Revision with its ERP milestones and no MTO (ADR-0028)", () => {
     show();
     const evt1 = screen.getByText("EVT1").closest("[data-revision]")!;
-    expect(
-      within(evt1 as HTMLElement).getByText("MTO 26-07-22 · ML1 04-01 · ML2 05-15"),
-    ).toBeInTheDocument();
+    expect(within(evt1 as HTMLElement).getByText("ML1 04-01 · ML2 05-15")).toBeInTheDocument();
     const proto = screen.getByText("PROTO").closest("[data-revision]")!;
-    expect(within(proto as HTMLElement).getByText("MTO 미정")).toBeInTheDocument();
+    expect(proto.textContent).toBe("PROTO");
+    expect(screen.queryByText(/MTO/)).toBeNull();
   });
 
   it("is the header row of the System × Revision table, after System Group and System", () => {
@@ -103,21 +101,11 @@ describe("RevisionHeaders", () => {
     await waitFor(() => expect(body).toEqual({ name: "proto 1" }));
   });
 
-  it("changes and clears the MTO", async () => {
-    const bodies: unknown[] = [];
-    server.use(
-      http.patch(`${API}/revisions/11`, async ({ request }) => {
-        bodies.push(await request.json());
-        return HttpResponse.json({});
-      }),
-    );
+  it("has only rename and delete in the header menu", async () => {
     show();
     await openMenu("EVT1");
-    await userEvent.click(await screen.findByText("MTO 수정"));
-    const dialog = await screen.findByRole("dialog");
-    await userEvent.click(within(dialog).getByRole("checkbox", { name: "MTO 미정" }));
-    await userEvent.click(within(dialog).getByRole("button", { name: "저장" }));
-    await waitFor(() => expect(bodies).toEqual([{ mto: null }]));
+    const items = await screen.findAllByRole("menuitem");
+    expect(items.map((i) => i.textContent)).toEqual(["이름 변경", "삭제"]);
   });
 
   it("deletes after confirmation", async () => {

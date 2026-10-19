@@ -1930,6 +1930,8 @@ export interface components {
             productType: string | null;
             /** Plmprojectcode */
             plmProjectCode: string | null;
+            /** Pradate */
+            praDate?: string | null;
             /** Registeredprojectid */
             registeredProjectId?: number | null;
         };
@@ -2835,6 +2837,8 @@ export interface components {
             plmName: string | null;
             /** Plmprojectcode */
             plmProjectCode: string | null;
+            /** Pradate */
+            praDate: string | null;
             source: components["schemas"]["ProjectSource"];
             status: components["schemas"]["ProjectStatus"];
             /** Erpdiff */
@@ -2868,6 +2872,11 @@ export interface components {
             plmName: string;
             /** Plmprojectcode */
             plmProjectCode: string;
+            /**
+             * Pradate
+             * Format: date
+             */
+            praDate: string;
         };
         /** ProjectOption */
         ProjectOption: {
@@ -2899,6 +2908,8 @@ export interface components {
             plmName?: string | null;
             /** Plmprojectcode */
             plmProjectCode?: string | null;
+            /** Pradate */
+            praDate?: string | null;
             status?: components["schemas"]["ProjectStatus"] | null;
             /** Attrs */
             attrs?: {
@@ -2928,8 +2939,8 @@ export interface components {
             productType: string | null;
             /** Revisioncount */
             revisionCount: number;
-            /** Latestmto */
-            latestMto: string | null;
+            /** Pradate */
+            praDate: string | null;
             counts: components["schemas"]["Counts"];
             systemColumn?: components["schemas"]["SystemColumn"] | null;
         };
@@ -3209,8 +3220,6 @@ export interface components {
         RevisionIn: {
             /** Name */
             name: string;
-            /** Mto */
-            mto?: string | null;
         };
         /** RevisionOut */
         RevisionOut: {
@@ -3218,8 +3227,6 @@ export interface components {
             id: number;
             /** Name */
             name: string;
-            /** Mto */
-            mto: string | null;
             /**
              * Milestones
              * @default []
@@ -3230,8 +3237,6 @@ export interface components {
         RevisionPatch: {
             /** Name */
             name?: string | null;
-            /** Mto */
-            mto?: string | null;
         };
         /** RuntimeIn */
         RuntimeIn: {

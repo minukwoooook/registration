@@ -5,8 +5,9 @@ from typing import Any
 
 # Fields compared with (and resynced from) the ERP Project.
 # The PLM code links our Project to its ERP row, so it is never a difference (ADR-0025).
-# The NickName (projectName) is ours (ADR-0027).
-ERP_FIELDS = ("plmName", "productType", "plmProjectCode")
+# The NickName (projectName) is ours (ADR-0027). The PRA Date is a default the PM may change
+# and is compared only when the ERP row has one (ADR-0028).
+ERP_FIELDS = ("plmName", "productType", "plmProjectCode", "praDate")
 
 # Fields an ERP Project takes from its ERP row; the PM fills them only where the row is empty.
 LOCKED_FIELDS = ("productType", "plmName", "plmProjectCode", "plmCode")
@@ -44,5 +45,5 @@ def erp_diff(ours: dict[str, Any], erp: dict[str, Any] | None) -> list[dict[str,
     return [
         {"field": f, "ours": ours.get(f), "erp": erp.get(f)}
         for f in ERP_FIELDS
-        if ours.get(f) != erp.get(f)
+        if ours.get(f) != erp.get(f) and not (f == "praDate" and erp.get(f) is None)
     ]

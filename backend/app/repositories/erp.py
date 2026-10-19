@@ -10,7 +10,7 @@ MAX_RESULTS = 20
 
 _SELECT = (
     "SELECT e.PROJECT_CODE, e.PROJECT_NAME, e.PLM_CODE, e.PLM_NAME, e.PRODUCT_TYPE,"
-    " e.PLM_PROJECT_CODE, p.PROJECT_ID"
+    " e.PLM_PROJECT_CODE, p.PROJECT_ID, e.PRA_DATE"
     " FROM R_V_ERP_PROJECT e LEFT JOIN R_PROJECT p ON p.PLM_CODE = e.PLM_CODE"
 )
 
@@ -24,6 +24,7 @@ def _out(r) -> ErpProjectOut:
         product_type=r[4],
         plm_project_code=r[5],
         registered_project_id=r[6],
+        pra_date=r[7].date() if r[7] else None,
     )
 
 

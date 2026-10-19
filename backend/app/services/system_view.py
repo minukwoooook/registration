@@ -7,7 +7,6 @@ from app.api.errors import ApiError
 from app.auth.adapter import CurrentUser
 from app.engine.compare import RegValues, RowDef, compare
 from app.engine.project_rules import display_name
-from app.engine.status_engine import default_support_end
 from app.models.system_view import (
     CompareCellOut,
     CompareColumn,
@@ -125,9 +124,7 @@ def registration_list(
         if status and reg.status != status:
             continue
         r = loader.load(reg)
-        mtos = [x.mto for x in revisions.list_for(conn, reg.project_id)]
-        rev_mto = revisions.get(conn, reg.revision_id).mto if reg.revision_id else None
-        default_end = default_support_end(system.scope, rev_mto, mtos)
+        default_end = projects.get(conn, reg.project_id).pra_date  # ADR-0028
         values = {
             c.key: r.items.get(c.key, [])
             if c.kind == "SECTION"

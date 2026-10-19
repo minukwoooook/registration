@@ -1,5 +1,7 @@
 """Screen queries for Projects: the S3 hub and ERP Revision candidates (ADR-0018)."""
 
+from datetime import date
+
 import oracledb
 
 from app import clock
@@ -32,6 +34,7 @@ def compare_view(p: ProjectRow) -> dict:
         "plmName": p.plm_name,
         "productType": p.product_type,
         "plmProjectCode": p.plm_project_code,
+        "praDate": p.pra_date,
     }
 
 
@@ -45,7 +48,13 @@ def erp_values(conn: oracledb.Connection, plm_code: str | None) -> dict | None:
         "plmName": e.plm_name,
         "productType": e.product_type,
         "plmProjectCode": e.plm_project_code,
+        "praDate": e.pra_date,
     }
+
+
+def _text(d: dict) -> dict:
+    """ErpDiff carries text: a PRA Date difference goes out as 'YYYY-MM-DD'."""
+    return {k: v.isoformat() if isinstance(v, date) else v for k, v in d.items()}
 
 
 def milestones_by_revision(conn: oracledb.Connection, code: str) -> dict[str, list]:
@@ -73,24 +82,22 @@ def hub(conn: oracledb.Connection, project_id: int, viewer_team: str | None) -> 
         plm_code=p.plm_code,
         plm_name=p.plm_name,
         plm_project_code=p.plm_project_code,
+        pra_date=p.pra_date,
         source=p.source,
         status=p.status,
-        erp_diff=[ErpDiff(**d) for d in diff],
+        erp_diff=[ErpDiff(**_text(d)) for d in diff],
         erp_row_missing=p.source == "ERP" and values is None,
         teams=projects.teams(conn, project_id),
         aliases=aliases,
         attrs=projects.attrs(conn, project_id),
     )
     ms = milestones_by_revision(conn, p.code)
-    rev_rows = revisions.list_for(conn, project_id)
     revs = [
-        RevisionOut(id=r.id, name=r.name, mto=r.mto, milestones=ms.get(r.name, [None, []])[1])
-        for r in rev_rows
+        RevisionOut(id=r.id, name=r.name, milestones=ms.get(r.name, [None, []])[1])
+        for r in revisions.list_for(conn, project_id)
     ]
     today = clock.today()
-    card.close_suggested = p.status == "ONGOING" and close_suggested(
-        [r.mto for r in rev_rows], today
-    )
+    card.close_suggested = p.status == "ONGOING" and close_suggested(p.pra_date, today)
     common, matrix, only = _cells(conn, project_id, today)
     return HubOut(
         project=card,

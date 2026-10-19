@@ -545,7 +545,7 @@ describe("RegistrationPage (S5)", () => {
     );
     expect(screen.getByText("입력 필요 1")).toBeInTheDocument();
     expect(screen.getByText("v2")).toBeInTheDocument();
-    expect(screen.getByText("비우면 MTO 2026-12-31")).toBeInTheDocument();
+    expect(screen.getByText("비우면 PRA Date 2026-12-31")).toBeInTheDocument();
   });
 
   it("goes back to its Project's hub, wherever it was opened from", async () => {
@@ -554,9 +554,9 @@ describe("RegistrationPage (S5)", () => {
     expect(router.state.location.pathname).toBe("/projects/7");
   });
 
-  it("says MTO 미정 when there is no default end", async () => {
+  it("says PRA 미정 when there is no default end", async () => {
     show({ ...FORM, registration: { ...FORM.registration!, supportEndDefault: null } });
-    expect(await screen.findByText("비우면 종료일 없음 (MTO 미정)")).toBeInTheDocument();
+    expect(await screen.findByText("비우면 종료일 없음 (PRA 미정)")).toBeInTheDocument();
   });
 
   it("saves changed values and shows the new status", async () => {

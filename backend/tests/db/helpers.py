@@ -69,6 +69,7 @@ def add_erp_project(
     plm_code: str | None = None,
     plm_name: str = "Platform",
     plm_project_code: str = "PPC-1",
+    pra_date: str | None = None,
     milestones: list[tuple[str, str, str]] = (),
 ) -> None:
     """A stub ERP Project row with (revision, ms_code, 'YYYY-MM-DD') milestones.
@@ -77,13 +78,15 @@ def add_erp_project(
     with conn.cursor() as cur:
         cur.execute(
             "INSERT INTO DEV_ERP_PROJECT (PROJECT_CODE, PROJECT_NAME, PLM_CODE, PLM_NAME,"
-            " PRODUCT_TYPE, PLM_PROJECT_CODE) VALUES (:c, :n, :pc, :pn, :pt, :ppc)",
+            " PRODUCT_TYPE, PLM_PROJECT_CODE, PRA_DATE)"
+            " VALUES (:c, :n, :pc, :pn, :pt, :ppc, TO_DATE(:pra, 'YYYY-MM-DD'))",
             c=code,
             n=name,
             pc=plm_code or f"PLM-{code}",
             pn=plm_name,
             pt=product_type,
             ppc=plm_project_code,
+            pra=pra_date,
         )
         cur.executemany(
             "INSERT INTO DEV_ERP_MILESTONE (PROJECT_CODE, REVISION, MS_CODE, MS_DATE)"
@@ -96,12 +99,14 @@ def add_erp_project(
 def create_project(
     api, code: str = "PRJ9", name: str = "Nine", *, source: str = "LOCAL", headers=PM, **fields
 ) -> dict:
-    """All six fields are required; ERP defaults match `add_erp_project`'s row for `code`."""
+    """All seven fields are required; ERP defaults match `add_erp_project`'s row for `code`.
+    The PRA Date defaults far ahead so Registrations do not end by it."""
     defaults = {
         "productType": "SOC",
         "plmCode": f"PLM-{code}" if source == "ERP" else f"LPLM-{code}",
         "plmName": "Platform",
         "plmProjectCode": "PPC-1",
+        "praDate": "2099-12-31",
     }
     body = {"code": code, "name": name, "source": source, **defaults, **fields}
     r = api.post("/api/v1/projects", json=body, headers=headers)
@@ -127,10 +132,8 @@ def publish_system(api, code: str, scope: str, *sections, group: str = "Core") -
     return api.get(f"/api/v1/admin/systems/{s['id']}", headers=ADMIN).json()
 
 
-def add_revision(api, project_id: int, name: str, mto: str | None = None) -> dict:
-    r = api.post(
-        f"/api/v1/projects/{project_id}/revisions", json={"name": name, "mto": mto}, headers=PM
-    )
+def add_revision(api, project_id: int, name: str) -> dict:
+    r = api.post(f"/api/v1/projects/{project_id}/revisions", json={"name": name}, headers=PM)
     assert r.status_code == 201, r.json()
     return r.json()
 

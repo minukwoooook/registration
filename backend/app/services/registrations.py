@@ -281,8 +281,7 @@ def _evaluate(conn, reg_status: str | None, support_end, ctx: Ctx, state: State)
         scope=ctx.system.scope,
         deactivated=reg_status == "DEACTIVATED",
         support_end=support_end,
-        revision_mto=ctx.revision.mto if ctx.revision else None,
-        project_mtos=[r.mto for r in revisions.list_for(conn, ctx.project.id)],
+        pra_date=ctx.project.pra_date,
         sections=[
             SectionFacts(
                 s.section_key,
@@ -386,14 +385,9 @@ def recompute_daily(conn) -> int:
     return changed
 
 
-def recompute_for_project(
-    conn, project_id: int, reason: str, user_id: str, *, revision_id: int | None = None
-) -> None:
-    """P Registrations of the Project, plus (if given) the PR Registrations of one Revision."""
-    ids = repo.ids_where(conn, "PROJECT_ID = :p AND REVISION_ID IS NULL", p=project_id)
-    if revision_id is not None:
-        ids += repo.ids_where(conn, "REVISION_ID = :r", r=revision_id)
-    recompute_all(conn, ids, reason, user_id)
+def recompute_for_project(conn, project_id: int, reason: str, user_id: str) -> None:
+    """Every Registration of the Project: its PRA Date is their default end (ADR-0028)."""
+    recompute_all(conn, repo.ids_where(conn, "PROJECT_ID = :p", p=project_id), reason, user_id)
 
 
 # --- create / save ---------------------------------------------------------------------------

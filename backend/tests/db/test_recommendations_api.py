@@ -61,9 +61,11 @@ def world(api, admin_conn):
         headers=ADMIN,
     )
     assert r.status_code == 201
-    p = create_project(api, "PRA", "A-Chip", source="ERP", productType="SOC")
-    evt0 = add_revision(api, p["id"], "EVT0", "2026-03-10")
-    evt1 = add_revision(api, p["id"], "EVT1", "2026-07-22")
+    p = create_project(
+        api, "PRA", "A-Chip", source="ERP", productType="SOC", praDate="2026-07-22"
+    )
+    evt0 = add_revision(api, p["id"], "EVT0")
+    evt1 = add_revision(api, p["id"], "EVT1")
     api.put(f"{SYS}/{s['LIB']['id']}/default-ptypes", json={"productTypes": ["SOC"]}, headers=ADMIN)
     jira = register(api, s["JIRA"]["id"], p["id"])
     dvfs = register(api, s["DVFS"]["id"], p["id"], evt0["id"])
@@ -151,7 +153,7 @@ def test_closed_project_has_no_recommendation(api, world):
     assert out["recommendedOnly"] == []
 
 
-def test_close_suggested_after_the_latest_mto(api, world):
+def test_close_suggested_after_the_pra_date(api, world):
     assert hub(api, world["p"]["id"])["project"]["closeSuggested"] is False
     clock.set_fixed(date(2026, 7, 23))
     assert hub(api, world["p"]["id"])["project"]["closeSuggested"] is True

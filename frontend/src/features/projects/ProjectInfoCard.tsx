@@ -27,6 +27,7 @@ const FIELD_LABEL: Record<string, string> = {
   plmName: "PLM Project Name",
   productType: "Product Type",
   plmProjectCode: "PLM Project Code",
+  praDate: "PRA Date",
 };
 
 type ErpField = "productType" | "plmName" | "plmProjectCode" | "plmCode";
@@ -119,7 +120,7 @@ export function ProjectInfoCard({ card, lookups, canManageTeams, onChanged, onDe
           <Pill closed={closed} />
           {card.closeSuggested && (
             <span
-              title="가장 늦은 MTO가 지났습니다"
+              title="PRA Date가 지났습니다"
               style={{
                 display: "inline-flex",
                 alignItems: "center",
@@ -189,6 +190,11 @@ export function ProjectInfoCard({ card, lookups, canManageTeams, onChanged, onDe
         <div style={{ display: "flex", gap: 18, flexWrap: "wrap", fontSize: 12, color: C.muted }}>
           <span>PLM Project Code {strong(card.plmProjectCode)}</span>
           <span>PLM Functional Project Code {strong(card.plmCode)}</span>
+          {/* The default support end of every Registration (ADR-0028). */}
+          <span>
+            PRA Date{" "}
+            {card.praDate ? strong(card.praDate) : <b style={{ color: C.warn }}>PRA 미정</b>}
+          </span>
           <span>
             관련 팀: {card.teams.map(teamName).join(", ") || "없음"} {manage}
           </span>
@@ -295,6 +301,7 @@ function EditDialog({ card, lookups, onDone, onCancel }: DialogProps & { lookups
     plmCode: card.plmCode,
     plmName: card.plmName,
     plmProjectCode: card.plmProjectCode,
+    praDate: card.praDate,
   });
   const [attrs, setAttrs] = useState<Record<string, string>>(
     Object.fromEntries(card.attrs.map((a) => [a.key, a.value ?? ""])),
@@ -317,7 +324,7 @@ function EditDialog({ card, lookups, onDone, onCancel }: DialogProps & { lookups
       title="Project 정보 수정"
       okText="저장"
       cancelText="취소"
-      okButtonProps={{ loading: save.isPending, disabled: !v.name.trim() }}
+      okButtonProps={{ loading: save.isPending, disabled: !v.name.trim() || !v.praDate }}
       onOk={() => save.mutate()}
       onCancel={onCancel}
     >
@@ -357,6 +364,20 @@ function EditDialog({ card, lookups, onDone, onCancel }: DialogProps & { lookups
             value={v.plmCode ?? ""}
             disabled={lockedInEdit(card, "plmCode")}
             onChange={(e) => set({ plmCode: e.target.value || null })}
+          />
+        </Form.Item>
+        <Form.Item
+          label="PRA Date"
+          htmlFor="e-pra-date"
+          required
+          extra="지원 기간의 기본 종료일입니다"
+        >
+          <Input
+            id="e-pra-date"
+            type="date"
+            style={{ width: 180 }}
+            value={v.praDate ?? ""}
+            onChange={(e) => set({ praDate: e.target.value || null })}
           />
         </Form.Item>
         {card.attrs.map((a) => (

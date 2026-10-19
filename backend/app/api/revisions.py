@@ -1,4 +1,5 @@
-"""Revisions: add, rename (history), MTO, delete. Names are normalized ('evt 1' → 'EVT1')."""
+"""Revisions: add, rename (history), delete. Names are normalized ('evt 1' → 'EVT1').
+A Revision does not move any default support end: that is the Project's PRA Date (ADR-0028)."""
 
 import oracledb
 from fastapi import APIRouter, Depends, Response
@@ -34,7 +35,7 @@ def _taken() -> ApiError:
 
 
 def _out(r: RevisionRow) -> RevisionOut:
-    return RevisionOut(id=r.id, name=r.name, mto=r.mto)
+    return RevisionOut(id=r.id, name=r.name)
 
 
 def _revision_or_404(conn: oracledb.Connection, revision_id: int) -> RevisionRow:
@@ -54,11 +55,9 @@ def add(
     project_or_404(conn, project_id)
     name = _name(body.name)
     try:
-        rid = revisions.insert(conn, project_id, name, body.mto, user.user_id)
+        rid = revisions.insert(conn, project_id, name, user.user_id)
     except oracledb.IntegrityError:
         raise _taken() from None
-    # A new Revision can move the default end of the Project's P Registrations.
-    registrations.recompute_for_project(conn, project_id, "REVISION_ADD", user.user_id)
     defaults.register_for_revision(conn, project_id, rid, user)
     return _out(_revision_or_404(conn, rid))
 
@@ -77,17 +76,10 @@ def update(
         if new_name != r.name:
             revisions.record_rename(conn, r.id, r.name, new_name, user.user_id)
             r.name = new_name
-    mto_changed = "mto" in changes and body.mto != r.mto
-    if "mto" in changes:
-        r.mto = body.mto
     try:
         revisions.update(conn, r, user.user_id)
     except oracledb.IntegrityError:
         raise _taken() from None
-    if mto_changed:
-        registrations.recompute_for_project(
-            conn, r.project_id, "MTO_CHANGE", user.user_id, revision_id=r.id
-        )
     return _out(r)
 
 
@@ -99,11 +91,10 @@ def delete(
     user: CurrentUser = Depends(current_user),
 ):
     """Deletes the Revision with its PR Registrations, only if the requester may delete them."""
-    r = _revision_or_404(conn, revision_id)
+    _revision_or_404(conn, revision_id)
     plan = registrations.dry_run(conn, "g.REVISION_ID = :r", user, r=revision_id)
     if dryRun:
         return plan
     registrations.delete_with(conn, plan, user.user_id)
     revisions.delete(conn, revision_id)
-    registrations.recompute_for_project(conn, r.project_id, "REVISION_DELETE", user.user_id)
     return Response(status_code=204)

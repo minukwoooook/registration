@@ -120,7 +120,7 @@
 
 - 화면 이름(메뉴·제목)은 **Project System 현황**이다. 제목 아래에 사용법을 한 줄로 안내한다: "Project를 눌러 System을 추가하고 정보를 입력하세요. 입력 필요 건수는 아래 표에서 확인할 수 있습니다." 순서나 완료를 정하지 않는다(PM이 여럿이고 각자 필요한 System만 등록할 수 있다).
 
-- **Project 기준 보기(기본)**: Project 1개를 1줄로 요약한다. 열은 Revision 수·최근 MTO, 추가한 System(등록 수), 입력 완료, 입력 필요, 추가 필요, 진행 막대이며 개수 열로 정렬할 수 있다. System이 수십 개여도 열로 펼치지 않는다.
+- **Project 기준 보기(기본)**: Project 1개를 1줄로 요약한다. 열은 Revision 수·PRA Date, 추가한 System(등록 수), 입력 완료, 입력 필요, 추가 필요, 진행 막대이며 개수 열로 정렬할 수 있다. System이 수십 개여도 열로 펼치지 않는다.
   - 추가 필요는 알람이 도래한(기한 지남 포함) 미등록 칸([System, Revision] 단위, P System은 Project 단위)의 수다. 알람이 없는 추천(기본 System, 선행 등록됨)은 이 화면에서 세지 않고 System 추가 화면의 [추천]에서만 본다.
   - 행을 클릭하면 Project 허브로 이동한다. 펼침 영역은 두지 않는다. 필터, 정렬, 스크롤 상태는 URL에 보관하고, 허브의 [← Project System 현황]으로 돌아오면 복원한다.
   - System 필터를 적용하면 목록을 해당 System이 등록되었거나 추천되는 Project로 좁히고, **해당 System 상태 열**(PR System은 Revision별 칩)을 추가한다. [값 비교]를 누르면 System 기준 화면으로 간다.
@@ -134,7 +134,8 @@
 ## 3. Project 허브 (Project와 Revision 추가)
 
 - 신규 Project: 전사 목록에서 검색해 선택하면 값이 자동으로 채워진다. 목록에 없으면 직접 입력한다(LOCAL). [ADR-0027](adr/0027-erp-link-by-plm-code-free-project-code.md)
-  - 입력 항목(순서대로)은 Product Type, PLM Project Name, PLM Project Code, Project NickName, Project Code, PLM Functional Project Code이고 ERP·LOCAL 모두 6개 필수다.
+  - 입력 항목(순서대로)은 Product Type, PLM Project Name, PLM Project Code, Project NickName, Project Code, PLM Functional Project Code, PRA Date(달력)이고 ERP·LOCAL 모두 7개 필수다.
+  - PRA Date는 지원 기간의 기본 종료일이다(4장 '지원 기간'). 전사 행을 고르면 그 행의 PRA로 미리 채우고 고칠 수 있다(잠그지 않는다). 전사 값이 비어 있으면 빈 달력이고 입력해야 저장된다. [ADR-0028](adr/0028-support-end-by-project-pra-date.md)
   - 전사 행을 고르면 Product Type, PLM Project Name, PLM Project Code, PLM Functional Project Code는 전사 값으로 고정되고(그 칸의 전사 값이 비어 있으면 입력한다), Project NickName과 Project Code는 고칠 수 있다.
   - 전사 행이 이미 등록되었는지는 PLM Functional Project Code로 판단한다. 같은 PLM Functional Project Code는 두 Project가 쓸 수 없다. 같은 Project Code의 변형은 각각 등록할 수 있다(Project Code는 다르게).
   - Milestone·Revision 후보·알람은 우리 Project Code로 전사 데이터를 찾는다. Project Code를 전사와 다르게 고치면 그 Project에는 전사 Milestone이 없다. Related Team은 자동으로 정하지 않는다. 생성 직후에는 비어 있고, ADMIN이 매핑하면 그때부터 그 팀의 "내 팀" Project가 된다.
@@ -144,7 +145,7 @@
   - 두 등록 표는 같은 모양이다. 왼쪽 열은 System Group → System 순서이고, System 칸에는 이름 아래에 설명 한 줄(길면 줄임, 전체는 툴팁)과 기본·선행 표시를 둔다. 행은 Group 이름 순(미분류는 마지막), 그 안에서 System 이름 순이며, 같은 Group은 한 칸으로 묶는다.
 - **Project 공통 System**: 등록된 P System 표. 상태 열이 하나다. Revision이 없어도 추가할 수 있다.
 - [+ System 추가]는 허브에 **하나만** 둔다. PM이 System의 Scope를 몰라도 되도록, System 추가 화면은 Scope와 상관없이 전체 System을 보여준다.
-- **Revision별 System**: 행은 System, 열은 Revision(열 머리에 MTO와 전사 Milestone)인 매트릭스다.
+- **Revision별 System**: 행은 System, 열은 Revision(열 머리에 전사 Milestone)인 매트릭스다.
   - 행은 **어느 Revision에든 등록된 PR System**만 보여준다. 나머지 System은 [+ System 추가]에서 찾는다.
   - 등록되지 않은 칸은 회색 `+ 추가`이고, 누르면 System과 Revision이 미리 선택된 채로 System 추가 화면이 열린다. 그 칸이 추천이어도 여기서는 추천으로 표시하지 않는다.
 - **남은 일 패널**: 이 Project에 남은 일을 현황으로 나열한다. PM이 여럿이고 각자 필요한 System만 등록할 수 있으므로 순서를 정하거나 완료를 선언하지 않는다. 위에서부터 입력 필요, 추가 필요 순이다.
@@ -159,11 +160,11 @@
 - Revision 이름은 전사 목록을 먼저 보여주고, 없으면 직접 입력한다. 저장할 때 대문자로 바꾸고 공백을 없앤다('evt 1' → 'EVT1'). 전사 Milestone과 맞출 때는 전사 쪽 이름도 같은 방식으로 정규화한다.
 - Project Code 변경은 코드와 이력만 바꾸고 SOURCE는 바꾸지 않는다. 그 코드를 이미 다른 Project가 쓰고 있으면 막고, 그 Project로 가는 링크를 보여준다. System 담당자에게 따로 알리지는 않는다.
 - 연결된 전사 행은 우리 PLM Functional Project Code와 같은 PLM_CODE의 행이다(전사 Table에는 같은 PROJECT_CODE의 변형 행이 여러 개 있을 수 있고 PLM_CODE가 유일하다). 비교·재동기화는 그 행과만 한다. PLM Functional Project Code는 연결 키라 비교하지 않는다. 그 행이 없으면 비교하지 않고 "전사에서 PLM Functional Project Code를 찾을 수 없음"을 안내한다. [ADR-0025](adr/0025-erp-row-by-plm-code.md)
-  - 전사 값과 비교·재동기화하는 필드는 PLM Project Name, Product Type, PLM Project Code다. Project NickName과 Project Code는 우리 값이라 비교하지 않는다.
+  - 전사 값과 비교·재동기화하는 필드는 PLM Project Name, Product Type, PLM Project Code, PRA Date다. PRA Date는 편집에서도 늘 고칠 수 있고 필수다(비울 수 없다). 전사 PRA가 비어 있으면 PRA Date는 비교하지 않는다. Project NickName과 Project Code는 우리 값이라 비교하지 않는다.
   - 편집: ERP Project의 Product Type, PLM Project Name, PLM Project Code, PLM Functional Project Code는 연결된 전사 행에 값이 있으면 고칠 수 없고 [재동기화]로만 바뀐다. 전사 행을 찾지 못하면 모두 고칠 수 있다(PLM Functional Project Code를 고쳐 다시 연결한다). LOCAL은 모두 고칠 수 있고, PLM Functional Project Code를 전사에 있는 값으로 바꾸면 ERP가 된다(우리 값은 덮어쓰지 않고 차이는 "전사 값과 다름"으로 보인다). [ADR-0027](adr/0027-erp-link-by-plm-code-free-project-code.md)
 - Revision 이름은 바꿀 수 있고 이력을 남긴다.
-- Revision과 Project는 남은 Registration이 모두 요청자가 삭제할 수 있는 건(아래 '삭제' 규칙)일 때만 삭제할 수 있다. 확인을 받은 뒤 그 Registration들과 함께 지운다. 하나라도 삭제할 수 없는 건이 있으면 막는다. Revision을 지우면 그 Project의 P Registration을 다시 계산한다.
-- Project Status(진행/종료): 가장 늦은 MTO가 지나면 "종료 제안" 배지를 보여주고, 전환은 수동으로 한다.
+- Revision과 Project는 남은 Registration이 모두 요청자가 삭제할 수 있는 건(아래 '삭제' 규칙)일 때만 삭제할 수 있다. 확인을 받은 뒤 그 Registration들과 함께 지운다. 하나라도 삭제할 수 없는 건이 있으면 막는다.
+- Project Status(진행/종료): PRA Date가 지나면 "종료 제안" 배지를 보여주고, 전환은 수동으로 한다.
   - 종료는 **표시·필터용**이다. Registration의 상태와 Health Check에는 영향을 주지 않으므로, 종료된 Project에 입력 완료(IN_PROGRESS)인 Registration이 남을 수 있다.
   - 종료된 Project에는 알람 메일을 보내지 않고 추천도 하지 않는다.
 - Related Team과 Team Alias를 보여준다. 편집([관리])은 ADMIN만 할 수 있다(위 '사용자와 권한'의 예외).
@@ -198,8 +199,7 @@
 - **지원 기간**: 시작일과 종료일 모두 선택 입력이다.
   - 비워 두면 NULL로 저장하고, 화면에는 계산된 기본값을 표시한다.
   - 시작일은 정보용이며 상태와 Health Check에 영향을 주지 않는다. 둘 다 입력하면 시작일 ≤ 종료일이어야 한다.
-  - PR System의 기본 종료일은 해당 Revision의 MTO다. MTO가 비어 있으면 기본 종료일은 없음(무기한)이고 "MTO 미정"으로 표시한다.
-  - P System의 기본 종료일은 가장 늦은 Revision의 MTO다. Revision이 하나도 없거나 MTO가 비어 있는 Revision이 하나라도 있으면 기본 종료일은 **없음(무기한)**이고, 화면에는 "MTO 미정"으로 표시한다. 이 동안에는 DONE이 되지 않는다.
+  - 기본 종료일은 Scope(Project 공통, Revision별)와 상관없이 그 Project의 PRA Date다. PRA Date가 비어 있으면(P9n 이전에 만든 Project) 기본 종료일은 **없음(무기한)**이고 "PRA 미정"으로 표시한다. 이 동안에는 DONE이 되지 않는다. [ADR-0028](adr/0028-support-end-by-project-pra-date.md)
 - **변경 이력 탭**: 값 변경 이력과 Registration 이벤트(생성, 상태, 버전, 비활성화, 지원 기간, Item 추가·삭제)를 보여준다.
 - **비활성화 / 해제**를 할 수 있다. 이미 비활성인 건을 다시 비활성화하거나, 비활성이 아닌 건을 해제할 수는 없다. 비활성인 Registration은 값, Item, 지원 기간을 고칠 수 없다(409 `RULE_VIOLATION`, "비활성인 등록은 수정할 수 없습니다"). 고치려면 먼저 해제한다. 선행이 바뀌어 일어나는 Link 값 동기화, 버전 일괄 적용, 삭제는 비활성이어도 그대로 일어난다.
 - **삭제**: PM은 사용자 입력(`USER`, `COPY` 값)이 하나도 없는 Registration만, ADMIN은 언제나 삭제할 수 있다. 값, Item, 값 이력, 이벤트 이력을 함께 지운다. 이 Registration의 값을 Link로 받던 후행은 연결 끊김이 되므로, 삭제 전에 영향받는 후행 목록을 보여주고 확인을 받는다.
@@ -303,11 +303,12 @@
   | Link 값 동기화 | 값이 갱신된 후행 Registration | `LINK_CHANGE` |
   | 선행 비활성화 · 해제 | Link로 연결된 후행 Registration | `PRED_DEACTIVATE` · `PRED_REACTIVATE` |
   | 선행 삭제 | Link로 연결된 후행 Registration | `PRED_DELETE` |
-  | MTO 변경 | 해당 Revision의 PR Registration과 그 Project의 모든 P Registration | `MTO_CHANGE` |
-  | Revision 추가 · 삭제 | 그 Project의 모든 P Registration | `REVISION_ADD` · `REVISION_DELETE` |
+  | PRA Date 변경(편집, 재동기화) | 그 Project의 모든 Registration | `PRA_CHANGE` |
   | 지원 기간 변경 | 해당 Registration | `SUPPORT_PERIOD` |
   | 비활성화 · 해제 | 해당 Registration | `MANUAL` |
   | 일일 배치 | 모든 Registration | `DATE` |
+
+  P9n 이전 이력에는 `MTO_CHANGE`, `REVISION_ADD`, `REVISION_DELETE`가 남아 있을 수 있다(Revision MTO가 기본 종료일이던 때의 트리거).
 
 - 상태가 IN_PROGRESS이더라도 필수 값이 비면 INCOMPLETE로 돌아간다. DONE은 필수 값이 비어도 DONE을 유지한다.
 

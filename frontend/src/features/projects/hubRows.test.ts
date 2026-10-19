@@ -39,8 +39,8 @@ const ALARM = (daysLeft: number, milestone = "ML2") => ({
 const WORK: Hub = {
   project: CARD,
   revisions: [
-    { id: 11, name: "EVT0", mto: null, milestones: [] },
-    { id: 12, name: "EVT1", mto: null, milestones: [] },
+    { id: 11, name: "EVT0", milestones: [] },
+    { id: 12, name: "EVT1", milestones: [] },
   ],
   commonSystems: [
     {

@@ -12,7 +12,7 @@ const ROW: OverviewRow = {
   plmName: "A-Chip Platform",
   productType: "SOC",
   revisionCount: 2,
-  latestMto: "2026-07-22",
+  praDate: "2026-07-22",
   counts: { registered: 9, inProgress: 6, incomplete: 2, dueSoon: 1, recommended: 2 },
 };
 const EMPTY: OverviewRow = {
@@ -23,7 +23,7 @@ const EMPTY: OverviewRow = {
   plmName: null,
   productType: null,
   revisionCount: 0,
-  latestMto: null,
+  praDate: null,
   counts: { registered: 1, inProgress: 0, incomplete: 0, dueSoon: 0, recommended: 0 },
 };
 const ptype = (code: string) => (code === "SOC" ? "SoC" : code);
@@ -52,6 +52,9 @@ describe("ProjectTable", () => {
     const noPlm = screen.getByText("D커스텀").closest("tr")!;
     expect(noPlm.querySelector(".reg-sub")).toBeNull();
     expect(within(row).getByText("SoC")).toBeInTheDocument();
+    expect(
+      screen.getByRole("columnheader", { name: "Revision 수 · PRA Date" }),
+    ).toBeInTheDocument();
     expect(within(row).getByText("2 · 26-07-22")).toBeInTheDocument();
     expect(within(row).getByLabelText("입력 완료 6")).toBeInTheDocument();
     expect(within(row).getByLabelText("입력 필요 2")).toBeInTheDocument();
@@ -70,7 +73,7 @@ describe("ProjectTable", () => {
       "입력 완료 6 · 입력 필요 2 · 추가 필요 1",
     );
     const empty = screen.getByText("D커스텀").closest("tr")!;
-    expect(within(empty).getByText("0 · ─")).toBeInTheDocument();
+    expect(within(empty).getByText("0 · PRA 미정")).toBeInTheDocument();
     await userEvent.click(row);
     expect(onOpen).toHaveBeenCalledWith(1);
   });

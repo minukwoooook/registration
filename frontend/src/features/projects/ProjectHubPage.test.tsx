@@ -12,7 +12,7 @@ import { ProjectHubPage } from "./ProjectHubPage";
 
 const HUB: Hub = {
   project: CARD,
-  revisions: [{ id: 11, name: "EVT1", mto: "2026-07-22", milestones: [] }],
+  revisions: [{ id: 11, name: "EVT1", milestones: [] }],
   commonSystems: [],
   revisionMatrix: [],
   recommendedOnly: [],
@@ -22,8 +22,8 @@ const HUB: Hub = {
 const MIXED: Hub = {
   ...HUB,
   revisions: [
-    { id: 11, name: "EVT1", mto: null, milestones: [] },
-    { id: 12, name: "EVT2", mto: null, milestones: [] },
+    { id: 11, name: "EVT1", milestones: [] },
+    { id: 12, name: "EVT2", milestones: [] },
   ],
   commonSystems: [
     {
@@ -241,7 +241,7 @@ describe("ProjectHubPage (S3 상세 모드)", () => {
       ),
       http.post(`${API}/projects/1/revisions`, async ({ request }) => {
         body = await request.json();
-        return HttpResponse.json({ id: 13, name: "EVT0", mto: null }, { status: 201 });
+        return HttpResponse.json({ id: 13, name: "EVT0", milestones: [] }, { status: 201 });
       }),
     );
     renderAt(
@@ -262,7 +262,7 @@ describe("ProjectHubPage (S3 상세 모드)", () => {
     const dialog = await screen.findByRole("dialog");
     await userEvent.click(await within(dialog).findByRole("radio", { name: /EVT0/ }));
     await userEvent.click(within(dialog).getByRole("button", { name: "추가" }));
-    await waitFor(() => expect(body).toEqual({ name: "EVT0", mto: null }));
+    await waitFor(() => expect(body).toEqual({ name: "EVT0" }));
     await waitFor(() => expect(hubCalls).toBe(2));
   });
 

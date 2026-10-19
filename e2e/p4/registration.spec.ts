@@ -54,22 +54,22 @@ async function publishSystem(
 
 async function newProject(
   r: APIRequestContext,
-  ...revisions: [string, string | null][]
+  revisions: string[] = [],
+  praDate?: string,
 ) {
   const code = unique("P4-");
   const { id } = await pm<{ id: number }>(
     r,
     "post",
     "/projects",
-    projectBody(code, code),
+    projectBody(code, code, praDate ? { praDate } : {}),
   );
   const revs: number[] = [];
-  for (const [name, mto] of revisions)
+  for (const name of revisions)
     revs.push(
       (
         await pm<{ id: number }>(r, "post", `/projects/${id}/revisions`, {
           name,
-          mto,
         })
       ).id,
     );
@@ -115,7 +115,7 @@ test("hub + 추가 → S4 → save: two required fields missing is 입력 필요
     "PR",
     commonSection(required("a", "A 값"), required("b", "B 값")),
   );
-  const prj = await newProject(request, ["EVT1", null], ["EVT2", null]);
+  const prj = await newProject(request, ["EVT1", "EVT2"]);
   await register(request, sys.id, prj.id, prj.revs[0]); // gives the System a matrix row
 
   const app = await open(page, `/projects/${prj.id}`);
@@ -222,7 +222,7 @@ test("MIN_ITEMS=1 with no Item is 입력 필요 1; a removed Item added back get
   await expect(app.getByLabel(/Spec/)).toHaveValue("/cpu");
 });
 
-test("past the MTO the default end has passed (지원 종료 · 미완료 종료); fixing the MTO recomputes PR and P", async ({
+test("past the PRA Date the default end has passed (지원 종료 · 미완료 종료); a new PRA Date in the hub recomputes PR and P", async ({
   page,
   request,
 }) => {
@@ -230,7 +230,7 @@ test("past the MTO the default end has passed (지원 종료 · 미완료 종료
   const section = commonSection(required("a", "A 값"));
   const pr = await publishSystem(request, "PR", section);
   const p = await publishSystem(request, "P", section);
-  const prj = await newProject(request, ["EVT1", "2026-10-01"]);
+  const prj = await newProject(request, ["EVT1"], "2026-10-01");
   const prReg = await register(request, pr.id, prj.id, prj.revs[0]);
   await register(request, p.id, prj.id);
 
@@ -239,14 +239,13 @@ test("past the MTO the default end has passed (지원 종료 · 미완료 종료
     header(app).getByText("지원 종료", { exact: true }),
   ).toBeVisible();
   await expect(header(app).getByText("미완료 종료")).toBeVisible();
-  await expect(app.getByText("비우면 MTO 2026-10-01")).toBeVisible();
+  await expect(app.getByText("비우면 PRA Date 2026-10-01")).toBeVisible();
 
   app = await open(page, `/projects/${prj.id}`);
   await expect(app.getByText("미완료 종료")).toHaveCount(2); // PR cell and P chip
-  await app.getByRole("button", { name: "EVT1 메뉴" }).click();
-  await app.getByText("MTO 수정").click();
+  await app.getByRole("button", { name: "편집" }).click();
   const dialog = app.getByRole("dialog");
-  await dialog.getByLabel("MTO", { exact: true }).fill("2026-12-31");
+  await dialog.getByLabel("PRA Date").fill("2026-12-31");
   await dialog.getByRole("button", { name: "저장" }).click();
   await expect(dialog).toBeHidden();
   await expect(app.getByText("미완료 종료")).toHaveCount(0);

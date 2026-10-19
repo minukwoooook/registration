@@ -36,11 +36,7 @@ def test_hub_shows_the_project_and_its_revisions_with_erp_milestones(api, admin_
         plmName="A-Chip Platform",
         plmProjectCode="PPC-1",
     )
-    api.post(
-        f"/api/v1/projects/{p['id']}/revisions",
-        json={"name": "evt 1", "mto": "2026-07-22"},
-        headers=PM,
-    )
+    api.post(f"/api/v1/projects/{p['id']}/revisions", json={"name": "evt 1"}, headers=PM)
     api.post(f"/api/v1/projects/{p['id']}/revisions", json={"name": "PROTO"}, headers=PM)
 
     hub = api.get(f"/api/v1/projects/{p['id']}/hub", headers=PM).json()
@@ -52,14 +48,18 @@ def test_hub_shows_the_project_and_its_revisions_with_erp_milestones(api, admin_
         "SOC",
         "ERP",
     )
-    assert [(r["name"], r["mto"], r["milestones"]) for r in hub["revisions"]] == [
-        (
-            "EVT1",
-            "2026-07-22",
-            [{"code": "ML1", "date": "2026-04-01"}, {"code": "ML2", "date": "2026-05-15"}],
-        ),
-        ("PROTO", None, []),
-    ]
+    assert card["praDate"] == "2099-12-31"
+    assert hub["revisions"] == [
+        {
+            "id": hub["revisions"][0]["id"],
+            "name": "EVT1",
+            "milestones": [
+                {"code": "ML1", "date": "2026-04-01"},
+                {"code": "ML2", "date": "2026-05-15"},
+            ],
+        },
+        {"id": hub["revisions"][1]["id"], "name": "PROTO", "milestones": []},
+    ]  # no MTO any more (ADR-0028)
     assert (hub["commonSystems"], hub["revisionMatrix"], hub["recommendedOnly"]) == ([], [], [])
 
 

@@ -28,12 +28,17 @@ export const admin = {
 
 export const unique = (prefix: string) => `${prefix}${Date.now() % 1_000_000}`;
 
-/** A POST /projects body: all six fields are required (P9m). An ERP row a test inserts for
- *  `code` must carry PLM_CODE `PLM-<code>`; its empty PLM values take the ones here. */
+/** A POST /projects body: all seven fields are required (P9m, P9n). An ERP row a test inserts
+ *  for `code` must carry PLM_CODE `PLM-<code>`; its empty PLM values take the ones here. The
+ *  PRA Date (the default support end) is far ahead unless a test sets it. */
 export const projectBody = (
   code: string,
   name: string,
-  extra: { source?: "LOCAL" | "ERP"; productType?: string } = {},
+  extra: {
+    source?: "LOCAL" | "ERP";
+    productType?: string;
+    praDate?: string;
+  } = {},
 ) => ({
   code,
   name,
@@ -42,6 +47,7 @@ export const projectBody = (
   plmCode: `PLM-${code}`,
   plmName: `${name} PLM`,
   plmProjectCode: `PPC-${code}`,
+  praDate: "2099-12-31",
   ...extra,
 });
 

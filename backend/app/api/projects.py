@@ -34,6 +34,7 @@ _FIELD_ATTR = {
     "plmName": "plm_name",
     "productType": "product_type",
     "plmProjectCode": "plm_project_code",
+    "praDate": "pra_date",
 }
 
 
@@ -151,6 +152,14 @@ def update(
             hub.compare_view(p), body.model_dump(exclude_unset=True, by_alias=True), values
         )
     changes = body.model_dump(exclude_unset=True)
+    if "pra_date" in changes and changes["pra_date"] is None:
+        raise ApiError(
+            400,
+            "VALIDATION_FAILED",
+            "PRA Date를 입력하세요",
+            [{"field": "praDate", "reason": "REQUIRED"}],
+        )
+    old_pra = p.pra_date
     attrs = changes.pop("attrs", None)
     if changes.get("plm_code") and changes["plm_code"] != p.plm_code:
         _check_plm_code_free(conn, changes["plm_code"], project_id)
@@ -172,7 +181,14 @@ def update(
             )
         projects.set_attrs(conn, project_id, attrs, user.user_id)
     projects.update(conn, p, user.user_id)
+    _recompute_if_pra_changed(conn, p, old_pra, user)
     return _out(p)
+
+
+def _recompute_if_pra_changed(conn, p: ProjectRow, old_pra, user: CurrentUser) -> None:
+    """The PRA Date is the default support end of every Registration of the Project."""
+    if p.pra_date != old_pra:
+        registrations.recompute_for_project(conn, p.id, "PRA_CHANGE", user.user_id)
 
 
 @router.post("/{project_id}/resync", response_model=ProjectOut)
@@ -194,9 +210,13 @@ def resync(
     values = hub.erp_values(conn, p.plm_code)
     if values is None:
         raise ApiError(409, "RULE_VIOLATION", "전사에서 이 Project의 PLM 코드를 찾을 수 없습니다")
+    old_pra = p.pra_date
     for f in body.fields:
+        if f == "praDate" and values[f] is None:
+            continue  # the PRA Date is required; an empty ERP value is not a difference
         setattr(p, _FIELD_ATTR[f], values[f])
     projects.update(conn, p, user.user_id)
+    _recompute_if_pra_changed(conn, p, old_pra, user)
     return _out(p)
 
 

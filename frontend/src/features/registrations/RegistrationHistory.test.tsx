@@ -82,4 +82,20 @@ describe("RegistrationHistory", () => {
     expect(screen.getByText("Spec · CPU: (없음) → /cpu (불러오기)")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "더 보기" })).not.toBeInTheDocument();
   });
+
+  it("names a status change by a PRA Date change", async () => {
+    const event = PAGE1.entries[1];
+    server.use(
+      http.get(`${API}/registrations/1/history`, () =>
+        HttpResponse.json({
+          entries: [{ ...event, fromValue: "IN_PROGRESS", toValue: "DONE", reason: "PRA_CHANGE" }],
+          nextCursor: null,
+        }),
+      ),
+    );
+    renderAt(<RegistrationHistory regId={1} />);
+    expect(
+      await screen.findByText("상태: 입력 완료 → 지원 종료 (PRA Date 변경)"),
+    ).toBeInTheDocument();
+  });
 });

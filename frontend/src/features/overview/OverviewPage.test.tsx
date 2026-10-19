@@ -21,7 +21,7 @@ const DATA: Overview = {
       plmName: null,
       productType: "SOC",
       revisionCount: 2,
-      latestMto: "2026-07-22",
+      praDate: "2026-07-22",
       counts: { registered: 2, inProgress: 1, incomplete: 1, dueSoon: 0, recommended: 0 },
     },
   ],

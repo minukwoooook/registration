@@ -413,8 +413,8 @@ function SupportPeriod({ reg, onSaved }: { reg: RegistrationHeader; onSaved: () 
       />
       <Typography.Text type="secondary">
         {reg.supportEndDefault
-          ? `비우면 MTO ${reg.supportEndDefault}`
-          : "비우면 종료일 없음 (MTO 미정)"}
+          ? `비우면 PRA Date ${reg.supportEndDefault}`
+          : "비우면 종료일 없음 (PRA 미정)"}
       </Typography.Text>
       {changed && (
         <Button size="small" loading={save.isPending} onClick={() => save.mutate()}>

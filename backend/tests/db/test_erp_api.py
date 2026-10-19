@@ -14,6 +14,7 @@ def erp(admin_conn):
         plm_code="PLM-0012",
         plm_name="A-Chip Platform",
         plm_project_code="PPC-77",
+        pra_date="2026-12-15",
         milestones=[
             ("EVT0", "ML1", "2026-02-01"),
             ("Evt 1", "ML2", "2026-05-15"),
@@ -46,10 +47,11 @@ def test_search_by_nickname(api, erp):
         "plmName": "A-Chip Platform",
         "productType": "SOC",
         "plmProjectCode": "PPC-77",
+        "praDate": "2026-12-15",  # the PRA Date the new Project form starts from
         "registeredProjectId": None,
     }
     got = api.get("/api/v1/erp/projects?q=b-sens", headers=PM).json()["items"]
-    assert [p["code"] for p in got] == ["PRJ2"]
+    assert [(p["code"], p["praDate"]) for p in got] == [("PRJ2", None)]
 
 
 def test_search_by_plm_name(api, erp):

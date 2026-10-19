@@ -1,7 +1,6 @@
-"""PROJECT_REVISION and REVISION_NAME_HIST."""
+"""PROJECT_REVISION and REVISION_NAME_HIST. MTO_DATE is no longer read or written (ADR-0028)."""
 
 from dataclasses import dataclass
-from datetime import date
 
 import oracledb
 
@@ -11,17 +10,16 @@ class RevisionRow:
     id: int
     project_id: int
     name: str
-    mto: date | None
 
 
 def _row(r) -> RevisionRow:
-    return RevisionRow(id=r[0], project_id=r[1], name=r[2], mto=r[3].date() if r[3] else None)
+    return RevisionRow(id=r[0], project_id=r[1], name=r[2])
 
 
 def list_for(conn: oracledb.Connection, project_id: int) -> list[RevisionRow]:
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT REVISION_ID, PROJECT_ID, REVISION_NAME, MTO_DATE FROM R_PROJECT_REVISION"
+            "SELECT REVISION_ID, PROJECT_ID, REVISION_NAME FROM R_PROJECT_REVISION"
             " WHERE PROJECT_ID = :p ORDER BY SORT_ORDER, REVISION_ID",
             p=project_id,
         )
@@ -32,7 +30,7 @@ def list_all(conn: oracledb.Connection) -> list[RevisionRow]:
     """Every Revision, in each Project's order."""
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT REVISION_ID, PROJECT_ID, REVISION_NAME, MTO_DATE FROM R_PROJECT_REVISION"
+            "SELECT REVISION_ID, PROJECT_ID, REVISION_NAME FROM R_PROJECT_REVISION"
             " ORDER BY PROJECT_ID, SORT_ORDER, REVISION_ID"
         )
         return [_row(r) for r in cur.fetchall()]
@@ -41,7 +39,7 @@ def list_all(conn: oracledb.Connection) -> list[RevisionRow]:
 def get(conn: oracledb.Connection, revision_id: int) -> RevisionRow | None:
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT REVISION_ID, PROJECT_ID, REVISION_NAME, MTO_DATE FROM R_PROJECT_REVISION"
+            "SELECT REVISION_ID, PROJECT_ID, REVISION_NAME FROM R_PROJECT_REVISION"
             " WHERE REVISION_ID = :r",
             r=revision_id,
         )
@@ -49,9 +47,7 @@ def get(conn: oracledb.Connection, revision_id: int) -> RevisionRow | None:
     return _row(row) if row else None
 
 
-def insert(
-    conn: oracledb.Connection, project_id: int, name: str, mto: date | None, user_id: str
-) -> int:
+def insert(conn: oracledb.Connection, project_id: int, name: str, user_id: str) -> int:
     with conn.cursor() as cur:
         cur.execute(
             "SELECT NVL(MAX(SORT_ORDER), 0) + 1 FROM R_PROJECT_REVISION WHERE PROJECT_ID = :p",
@@ -60,12 +56,11 @@ def insert(
         (order,) = cur.fetchone()
         new_id = cur.var(int)
         cur.execute(
-            "INSERT INTO R_PROJECT_REVISION (PROJECT_ID, REVISION_NAME, MTO_DATE, SORT_ORDER,"
-            " CREATED_BY, UPDATED_BY) VALUES (:p, :n, :m, :o, :u, :u)"
+            "INSERT INTO R_PROJECT_REVISION (PROJECT_ID, REVISION_NAME, SORT_ORDER,"
+            " CREATED_BY, UPDATED_BY) VALUES (:p, :n, :o, :u, :u)"
             " RETURNING REVISION_ID INTO :new_id",
             p=project_id,
             n=name,
-            m=mto,
             o=order,
             u=user_id,
             new_id=new_id,
@@ -76,10 +71,9 @@ def insert(
 def update(conn: oracledb.Connection, r: RevisionRow, user_id: str) -> None:
     with conn.cursor() as cur:
         cur.execute(
-            "UPDATE R_PROJECT_REVISION SET REVISION_NAME = :n, MTO_DATE = :m, UPDATED_BY = :u,"
+            "UPDATE R_PROJECT_REVISION SET REVISION_NAME = :n, UPDATED_BY = :u,"
             " UPDATED_AT = SYSTIMESTAMP WHERE REVISION_ID = :r",
             n=r.name,
-            m=r.mto,
             u=user_id,
             r=r.id,
         )

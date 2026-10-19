@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
@@ -12,10 +12,7 @@ describe("RevisionAddDialog", () => {
     server.use(
       http.post(`${API}/projects/1/revisions`, async ({ request }) => {
         body = await request.json();
-        return HttpResponse.json(
-          { id: 9, name: "EVT0", mto: "2026-12-31", milestones: [] },
-          { status: 201 },
-        );
+        return HttpResponse.json({ id: 9, name: "EVT0", milestones: [] }, { status: 201 });
       }),
     );
     const onDone = vi.fn();
@@ -29,12 +26,12 @@ describe("RevisionAddDialog", () => {
       />,
     );
     await userEvent.type(screen.getByLabelText("Revision 이름"), "evt 0");
-    fireEvent.change(screen.getByLabelText("MTO"), { target: { value: "2026-12-31" } });
+    expect(screen.queryByLabelText("MTO")).toBeNull(); // the PRA Date is per Project (ADR-0028)
     await userEvent.click(screen.getByRole("button", { name: "추가" }));
     await waitFor(() =>
       expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ id: 9, name: "EVT0" })),
     );
-    expect(body).toEqual({ name: "evt 0", mto: "2026-12-31" });
+    expect(body).toEqual({ name: "evt 0" });
   });
 
   it("offers the ERP Revisions not added yet", async () => {

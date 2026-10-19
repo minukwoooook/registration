@@ -68,7 +68,7 @@ erDiagram
 
 | 객체 | 주요 컬럼 |
 |---|---|
-| `V_ERP_PROJECT` | PROJECT_CODE, PROJECT_NAME, PLM_CODE, PLM_NAME, PRODUCT_TYPE, PLM_PROJECT_CODE. PROJECT_NAME은 비어 있을 수 있다(우리 `PROJECT.PROJECT_NAME`은 필수라 등록할 때 사용자가 입력한다). PROJECT_CODE는 중복될 수 있고(같은 Project의 변형) PLM_CODE가 유일하다. 우리 Project와 연결된 행은 `PROJECT.PLM_CODE`로 찾는다([ADR-0025](adr/0025-erp-row-by-plm-code.md), [ADR-0027](adr/0027-erp-link-by-plm-code-free-project-code.md)). |
+| `V_ERP_PROJECT` | PROJECT_CODE, PROJECT_NAME, PLM_CODE, PLM_NAME, PRODUCT_TYPE, PLM_PROJECT_CODE, PRA_DATE(비어 있을 수 있음, 이름은 가정 [ADR-0028](adr/0028-support-end-by-project-pra-date.md)). PROJECT_NAME은 비어 있을 수 있다(우리 `PROJECT.PROJECT_NAME`은 필수라 등록할 때 사용자가 입력한다). PROJECT_CODE는 중복될 수 있고(같은 Project의 변형) PLM_CODE가 유일하다. 우리 Project와 연결된 행은 `PROJECT.PLM_CODE`로 찾는다([ADR-0025](adr/0025-erp-row-by-plm-code.md), [ADR-0027](adr/0027-erp-link-by-plm-code-free-project-code.md)). |
 | `V_ERP_MILESTONE` | PROJECT_CODE, REVISION, MS_CODE, MS_DATE |
 | `V_HR_USER` | USER_ID, USER_NAME, EMAIL, TEAM_CODE, TEAM_NAME |
 | `PRODUCT_TYPE` | PRODUCT_TYPE_CODE, NAME (기존 테이블) |
@@ -80,12 +80,12 @@ Block과 Label 목록은 `SUBCAT_TYPE.LIST_QUERY_ID`의 ADMIN Query로 조회한
 
 | 테이블 | 컬럼 | 비고 |
 |---|---|---|
-| `PROJECT` | PROJECT_ID, PROJECT_CODE(UK), PROJECT_NAME, PRODUCT_TYPE_CODE, PLM_CODE(UK, NULL 여러 개 허용), PLM_NAME, PLM_PROJECT_CODE([ADR-0026](adr/0026-plm-project-code-replaces-boi.md)), SOURCE(ERP/LOCAL), STATUS(ONGOING/CLOSED) | 화면 이름: PROJECT_NAME = Project NickName, PLM_NAME = PLM Project Name, PLM_CODE = PLM Functional Project Code. 연결된 전사 행은 PLM_CODE로 찾고 그 행과 비교해 차이를 표시한다. 등록 여부와 ERP 여부도 PLM_CODE로 판단한다. Milestone은 PROJECT_CODE로 찾는다([ADR-0027](adr/0027-erp-link-by-plm-code-free-project-code.md)). |
+| `PROJECT` | PROJECT_ID, PROJECT_CODE(UK), PROJECT_NAME, PRODUCT_TYPE_CODE, PLM_CODE(UK, NULL 여러 개 허용), PLM_NAME, PLM_PROJECT_CODE([ADR-0026](adr/0026-plm-project-code-replaces-boi.md)), PRA_DATE, SOURCE(ERP/LOCAL), STATUS(ONGOING/CLOSED) | 화면 이름: PROJECT_NAME = Project NickName, PLM_NAME = PLM Project Name, PLM_CODE = PLM Functional Project Code. 연결된 전사 행은 PLM_CODE로 찾고 그 행과 비교해 차이를 표시한다. 등록 여부와 ERP 여부도 PLM_CODE로 판단한다. Milestone은 PROJECT_CODE로 찾는다([ADR-0027](adr/0027-erp-link-by-plm-code-free-project-code.md)). PRA_DATE는 지원 기간의 기본 종료일이다. 생성·편집에서 필수이고, P9n 이전에 만든 Project는 비어 있을 수 있다(PRA 미정) ([ADR-0028](adr/0028-support-end-by-project-pra-date.md)). |
 | `PROJECT_ATTR_DEF` | ATTR_KEY, LABEL, SORT_ORDER, USE_YN | 메타데이터 확장 항목의 정의 |
 | `PROJECT_ATTR` | PROJECT_ID, ATTR_KEY, ATTR_VALUE | |
 | `PROJECT_CODE_HIST` | PROJECT_ID, OLD_CODE, NEW_CODE, CHANGED_BY, CHANGED_AT | |
 | `REVISION_NAME_HIST` | REVISION_ID, OLD_NAME, NEW_NAME, CHANGED_BY, CHANGED_AT | |
-| `PROJECT_REVISION` | REVISION_ID, PROJECT_ID, REVISION_NAME, MTO_DATE, SORT_ORDER | UK(PROJECT_ID, REVISION_NAME). REVISION_NAME은 대문자·공백 제거로 정규화해 저장한다. MTO_DATE는 비어 있을 수 있다(MTO 미정). |
+| `PROJECT_REVISION` | REVISION_ID, PROJECT_ID, REVISION_NAME, MTO_DATE, SORT_ORDER | UK(PROJECT_ID, REVISION_NAME). REVISION_NAME은 대문자·공백 제거로 정규화해 저장한다. MTO_DATE는 P9n부터 쓰지 않는다(기존 값만 남아 있음, [ADR-0028](adr/0028-support-end-by-project-pra-date.md)). |
 | `PROJECT_TEAM` | PROJECT_ID, TEAM_CODE | Related Team |
 | `PROJECT_ALIAS` | PROJECT_ID, TEAM_CODE, ALIAS_NAME | PK(PROJECT_ID, TEAM_CODE) |
 
@@ -138,7 +138,7 @@ Block과 Label 목록은 `SUBCAT_TYPE.LIST_QUERY_ID`의 ADMIN Query로 조회한
 | `REG_ITEM` | ITEM_ID, REG_ID, SECTION_ID, ITEM_NAME, SORT_ORDER, USE_YN | UK(REG_ID, SECTION_ID, ITEM_NAME). Block·Label이면 ITEM_NAME은 목록 쿼리의 VALUE다. 소프트 삭제이며, 같은 이름을 다시 추가하면 기존 행과 그 값을 되살린다. |
 | `REG_VALUE` | VALUE_ID, REG_ID, INPUT_ID, ITEM_ID, VALUE_SEQ, VALUE_TEXT VARCHAR2(4000 BYTE)(한글 약 1333자, 저장 시 바이트 기준 검사), VALUE_SOURCE(USER/LINK/PREFILL/COPY/DEFAULT), SRC_VALUE_ID, VERIFIED_AT(Checkbox Action을 저장 때 서버가 실행해 OK인 시각) | UK(REG_ID, INPUT_ID, ITEM_ID, VALUE_SEQ). 다중 선택은 값마다 1행. Link 값도 실제로 저장한다. [ADR-0010](adr/0010-materialize-link-values.md) SRC_VALUE_ID는 쓰지 않고 NULL로 둔다. 값을 저장할 때 칸의 행을 지우고 다시 넣으므로 선행 값 행을 FK로 가리키면 선행 저장이 막히고, 어느 선행 값을 따르는지는 정의(SRC_INPUT_ID)와 Scope 규칙으로 정해진다. |
 | `REG_VALUE_HIST` | HIST_ID, REG_ID, INPUT_ID, ITEM_ID, VALUE_SEQ, OLD_VALUE, NEW_VALUE, VALUE_SOURCE, CHANGED_BY, CHANGED_AT | |
-| `REG_EVENT_HIST` | HIST_ID, REG_ID, EVENT_TYPE(CREATE/STATUS/VERSION/DEACTIVATE/SUPPORT_PERIOD/ITEM), FROM_VALUE, TO_VALUE, REASON, CHANGED_BY(배치이면 `SYSTEM`), CHANGED_AT | REASON: CREATE, INPUT_CHANGE, ITEM_CHANGE, VERSION_APPLY, LINK_CHANGE, PRED_DEACTIVATE, PRED_REACTIVATE, PRED_DELETE, MTO_CHANGE, REVISION_ADD, REVISION_DELETE, SUPPORT_PERIOD, MANUAL, DATE. 트리거별 의미는 spec 참조. CREATE 이벤트는 생성 때 항상 남기며 TO_VALUE에 ORIGIN을 담는다. ITEM 이벤트는 Item 추가(TO_VALUE)·삭제(FROM_VALUE)에 Item 이름을 담는다. DEACTIVATE 이벤트는 비활성화면 TO_VALUE `Y`, 해제면 `N`이다. |
+| `REG_EVENT_HIST` | HIST_ID, REG_ID, EVENT_TYPE(CREATE/STATUS/VERSION/DEACTIVATE/SUPPORT_PERIOD/ITEM), FROM_VALUE, TO_VALUE, REASON, CHANGED_BY(배치이면 `SYSTEM`), CHANGED_AT | REASON: CREATE, INPUT_CHANGE, ITEM_CHANGE, VERSION_APPLY, LINK_CHANGE, PRED_DEACTIVATE, PRED_REACTIVATE, PRED_DELETE, PRA_CHANGE, MTO_CHANGE·REVISION_ADD·REVISION_DELETE(P9n 이전 이력), SUPPORT_PERIOD, MANUAL, DATE. 트리거별 의미는 spec 참조. CREATE 이벤트는 생성 때 항상 남기며 TO_VALUE에 ORIGIN을 담는다. ITEM 이벤트는 Item 추가(TO_VALUE)·삭제(FROM_VALUE)에 Item 이름을 담는다. DEACTIVATE 이벤트는 비활성화면 TO_VALUE `Y`, 해제면 `N`이다. |
 
 ## 7. 운영
 
@@ -157,10 +157,10 @@ Block과 Label 목록은 `SUBCAT_TYPE.LIST_QUERY_ID`의 ADMIN Query로 조회한
 
 | View | 1행의 단위 | 컬럼 |
 |---|---|---|
-| `V_REG_SUMMARY` | Registration | SYSTEM_CODE, SYSTEM_GROUP, PROJECT_CODE, PROJECT_NAME, PRODUCT_TYPE, REVISION_NAME, MTO_DATE, SUPPORT_START, SUPPORT_END_EFF, STATUS, MISSING_CNT, VERSION_NO, ORIGIN, HEALTH_STATUS, CREATED_BY, UPDATED_AT |
+| `V_REG_SUMMARY` | Registration | SYSTEM_CODE, SYSTEM_GROUP, PROJECT_CODE, PROJECT_NAME, PRODUCT_TYPE, REVISION_NAME, PRA_DATE, SUPPORT_START, SUPPORT_END_EFF, STATUS, MISSING_CNT, VERSION_NO, ORIGIN, HEALTH_STATUS, CREATED_BY, UPDATED_AT |
 | `V_REG_VALUE` | 값 | SYSTEM_CODE, SYSTEM_GROUP, PROJECT_CODE, REVISION_NAME, VERSION_NO, SECTION_KEY, SECTION_NAME, SUBCAT_TYPE, ITEM_NAME, INPUT_KEY, LABEL(Registration이 따르는 버전 기준), VALUE_SEQ, VALUE_TEXT, VALUE_SOURCE, IN_VERSION_YN, UPDATED_AT |
 
-- `SUPPORT_END_EFF`는 `SUPPORT_END`가 있으면 그 값을 쓴다. 없으면 PR System은 해당 Revision의 MTO를, P System은 가장 늦은 Revision의 MTO를 쓴다. 해당 MTO가 비어 있거나, P System인데 Revision이 없거나 MTO가 빈 Revision이 있으면 NULL(무기한)이다.
+- `SUPPORT_END_EFF`는 `SUPPORT_END`가 있으면 그 값을, 없으면 Project의 `PRA_DATE`를 쓴다. 둘 다 비어 있으면 NULL(무기한)이다. `PRA_DATE`는 Project의 PRA Date다(P9n에서 `MTO_DATE` 열을 대신함).
 - `V_REG_SUMMARY.UPDATED_AT`은 그 Registration의 값, 상태, 지원 기간 중 하나라도 바뀐 마지막 시각이다. 값 이력(`REG_VALUE_HIST`)과 이벤트 이력(`REG_EVENT_HIST`: 생성, 상태, 지원 기간, 버전, Item, 비활성화)의 가장 늦은 시각으로 구한다.
 - `SYSTEM_GROUP`은 표시와 묶음용이다. 그룹 이름은 바뀔 수 있으므로, 담당자 SQL의 조건에는 `SYSTEM_CODE`를 쓴다.
 - `V_REG_VALUE`는 사용 중인 Item의 값만 보여준다. 삭제된 Item(`REG_ITEM.USE_YN='N'`)의 값은 제외한다.

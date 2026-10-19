@@ -1,5 +1,7 @@
 """Project rules without a DB: Revision names, display names, ERP differences."""
 
+from datetime import date
+
 import pytest
 
 from app.engine.project_rules import (
@@ -59,7 +61,21 @@ def test_no_erp_record_means_nothing_to_compare():
 def test_compared_fields():
     # The PLM code links our Project to its ERP row, so it is not compared (ADR-0025).
     # The NickName is ours, not the company's (ADR-0027).
-    assert ERP_FIELDS == ("plmName", "productType", "plmProjectCode")
+    assert ERP_FIELDS == ("plmName", "productType", "plmProjectCode", "praDate")
+
+
+def test_pra_date_differs_only_when_the_erp_row_has_one():
+    ours = {**OURS, "praDate": date(2026, 12, 1)}
+    assert erp_diff(ours, {**ours, "praDate": None}) == []
+    assert erp_diff(ours, {**ours, "praDate": date(2026, 12, 15)}) == [
+        {"field": "praDate", "ours": date(2026, 12, 1), "erp": date(2026, 12, 15)}
+    ]
+
+
+def test_pra_date_is_never_locked():
+    ours = {**OURS, "praDate": date(2026, 12, 1)}
+    erp = {**ours, "praDate": date(2026, 12, 15)}
+    assert locked_changes(ours, {"praDate": date(2027, 1, 1)}, erp) == []
 
 
 def test_changing_a_value_the_erp_row_has_is_locked():

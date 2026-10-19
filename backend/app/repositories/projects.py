@@ -1,6 +1,7 @@
 """PROJECT and what hangs off it: attributes, Related Teams, Team Aliases, code history."""
 
 from dataclasses import dataclass
+from datetime import date
 
 import oracledb
 
@@ -19,6 +20,7 @@ class ProjectRow:
     plm_code: str | None
     plm_name: str | None
     plm_project_code: str | None
+    pra_date: date | None  # the default support end (ADR-0028)
     source: str
     status: str
     created_by: str | None = None
@@ -26,15 +28,20 @@ class ProjectRow:
 
 _COLS = (
     "PROJECT_ID, PROJECT_CODE, PROJECT_NAME, PRODUCT_TYPE_CODE, PLM_CODE, PLM_NAME,"
-    " PLM_PROJECT_CODE, SOURCE, STATUS, CREATED_BY"
+    " PLM_PROJECT_CODE, PRA_DATE, SOURCE, STATUS, CREATED_BY"
 )
+
+
+def _row(r) -> ProjectRow:
+    pra = r[7]
+    return ProjectRow(*r[:7], pra.date() if pra else None, *r[8:])
 
 
 def get(conn: oracledb.Connection, project_id: int) -> ProjectRow | None:
     with conn.cursor() as cur:
         cur.execute(f"SELECT {_COLS} FROM R_PROJECT WHERE PROJECT_ID = :id", id=project_id)
         row = cur.fetchone()
-    return ProjectRow(*row) if row else None
+    return _row(row) if row else None
 
 
 def id_by_code(conn: oracledb.Connection, code: str) -> int | None:
@@ -56,8 +63,8 @@ def insert(conn: oracledb.Connection, p: ProjectIn, user_id: str) -> int:
         new_id = cur.var(int)
         cur.execute(
             "INSERT INTO R_PROJECT (PROJECT_CODE, PROJECT_NAME, PRODUCT_TYPE_CODE, PLM_CODE,"
-            " PLM_NAME, PLM_PROJECT_CODE, SOURCE, CREATED_BY, UPDATED_BY)"
-            " VALUES (:code, :name, :pt, :pc, :pn, :ppc, :src, :u, :u)"
+            " PLM_NAME, PLM_PROJECT_CODE, PRA_DATE, SOURCE, CREATED_BY, UPDATED_BY)"
+            " VALUES (:code, :name, :pt, :pc, :pn, :ppc, :pra, :src, :u, :u)"
             " RETURNING PROJECT_ID INTO :new_id",
             code=p.code,
             name=p.name,
@@ -65,6 +72,7 @@ def insert(conn: oracledb.Connection, p: ProjectIn, user_id: str) -> int:
             pc=p.plm_code,
             pn=p.plm_name,
             ppc=p.plm_project_code,
+            pra=p.pra_date,
             src=p.source,
             u=user_id,
             new_id=new_id,
@@ -77,7 +85,7 @@ def update(conn: oracledb.Connection, p: ProjectRow, user_id: str) -> None:
         cur.execute(
             "UPDATE R_PROJECT SET PROJECT_CODE = :code, PROJECT_NAME = :name,"
             " PRODUCT_TYPE_CODE = :pt, PLM_CODE = :pc, PLM_NAME = :pn,"
-            " PLM_PROJECT_CODE = :ppc,"
+            " PLM_PROJECT_CODE = :ppc, PRA_DATE = :pra,"
             " SOURCE = :src, STATUS = :st, UPDATED_BY = :u, UPDATED_AT = SYSTIMESTAMP"
             " WHERE PROJECT_ID = :id",
             code=p.code,
@@ -86,6 +94,7 @@ def update(conn: oracledb.Connection, p: ProjectRow, user_id: str) -> None:
             pc=p.plm_code,
             pn=p.plm_name,
             ppc=p.plm_project_code,
+            pra=p.pra_date,
             src=p.source,
             st=p.status,
             u=user_id,
@@ -230,7 +239,7 @@ def set_aliases(
 def list_all(conn: oracledb.Connection) -> list[ProjectRow]:
     with conn.cursor() as cur:
         cur.execute(f"SELECT {_COLS} FROM R_PROJECT ORDER BY PROJECT_CODE")
-        return [ProjectRow(*r) for r in cur.fetchall()]
+        return [_row(r) for r in cur.fetchall()]
 
 
 # --- search ----------------------------------------------------------------------------------

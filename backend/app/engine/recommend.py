@@ -173,6 +173,6 @@ def merge(recs: list[tuple[list[Reason], int | None]]) -> tuple[list[Reason], in
     return [by_kind[k] for k in order if k in by_kind], min(lefts) if lefts else None
 
 
-def close_suggested(mtos: list[date | None], today: date) -> bool:
-    """The latest MTO has passed (every Revision has one)."""
-    return bool(mtos) and None not in mtos and max(mtos) < today
+def close_suggested(pra_date: date | None, today: date) -> bool:
+    """The Project's PRA Date has passed."""
+    return pra_date is not None and pra_date < today

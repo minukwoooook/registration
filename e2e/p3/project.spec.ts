@@ -44,11 +44,16 @@ test("an ERP project locks its PLM values, keeps our NickName, and resyncs only 
     await expect(app.getByLabel(l, { exact: true })).toBeDisabled();
   await expect(app.getByLabel("PLM Functional Project Code")).toBeDisabled();
   await app.getByLabel("Project NickName").fill("B센서");
+  // The seeded B-Sensor row has no PRA date: the PM must pick one (P9n).
+  await expect(app.getByLabel("PRA Date")).toHaveValue("");
+  await expect(app.getByRole("button", { name: "저장" })).toBeDisabled();
+  await app.getByLabel("PRA Date").fill("2027-04-30");
   await app.getByRole("button", { name: "저장" }).click();
   await expect(
     app.getByRole("heading", { name: "B-Sensor Line" }),
   ).toBeVisible();
   await expect(app.getByText("B센서", { exact: true })).toBeVisible();
+  await expect(app.getByText("2027-04-30")).toBeVisible();
   await expect(app.getByText("전사 값과 다름")).toBeHidden(); // the NickName is ours
 
   await execute(
@@ -81,8 +86,8 @@ test("a variant of a repeated ERP code is found, filled from its row, and regist
   page,
 }) => {
   await execute(
-    "INSERT INTO DEV_ERP_PROJECT (PROJECT_CODE, PROJECT_NAME, PLM_CODE, PLM_NAME, PRODUCT_TYPE)" +
-      " VALUES ('PRJ3', 'Uly', 'PLM-ULY', 'Uly Line', 'LSI')",
+    "INSERT INTO DEV_ERP_PROJECT (PROJECT_CODE, PROJECT_NAME, PLM_CODE, PLM_NAME, PRODUCT_TYPE," +
+      " PRA_DATE) VALUES ('PRJ3', 'Uly', 'PLM-ULY', 'Uly Line', 'LSI', DATE '2027-06-30')",
   );
   try {
     const app = await newProject(page);
@@ -98,6 +103,7 @@ test("a variant of a repeated ERP code is found, filled from its row, and regist
     await rows.first().click();
     await expect(app.getByLabel("Project NickName")).toHaveValue("Uly");
     await expect(app.getByLabel("PLM Project Name")).toHaveValue("Uly Line");
+    await expect(app.getByLabel("PRA Date")).toHaveValue("2027-06-30"); // from the ERP row
     // The row has no PLM Project Code, so the PM types it; saving waits for it.
     const ppc = app.getByLabel("PLM Project Code", { exact: true });
     await expect(ppc).toBeEnabled();
@@ -112,7 +118,7 @@ test("a variant of a repeated ERP code is found, filled from its row, and regist
   }
 });
 
-test("a LOCAL project needs all six fields, cannot take a code in use, and a code change is recorded", async ({
+test("a LOCAL project needs all seven fields, cannot take a code in use, and a code change is recorded", async ({
   page,
 }) => {
   const n = Date.now() % 100000;
@@ -126,8 +132,9 @@ test("a LOCAL project needs all six fields, cannot take a code in use, and a cod
   await app.getByLabel("PLM Project Code", { exact: true }).fill(`PPC-L${n}`);
   await app.getByLabel("Project NickName").fill("로컬 과제");
   await codeBox(app).fill(`LOCAL-${n}`);
-  await expect(app.getByRole("button", { name: "저장" })).toBeDisabled();
   await app.getByLabel("PLM Functional Project Code").fill(`PLM-L${n}`);
+  await expect(app.getByRole("button", { name: "저장" })).toBeDisabled();
+  await app.getByLabel("PRA Date").fill("2027-12-31");
   await app.getByRole("button", { name: "저장" }).click();
   await expect(app.getByRole("heading", { name: "로컬 라인" })).toBeVisible();
   await expect(app.getByText("로컬 과제", { exact: true })).toBeVisible();
@@ -181,7 +188,7 @@ test("an ERP row already registered by its PLM code points to that project", asy
   await expect(app.getByRole("button", { name: "저장" })).toBeDisabled();
 });
 
-test("Revision 'evt 1' is stored as EVT1 and shows its ERP milestones", async ({
+test("Revision 'evt 1' is stored as EVT1 and shows its ERP milestones, with no MTO", async ({
   page,
 }) => {
   const app = await newProject(page);
@@ -190,6 +197,7 @@ test("Revision 'evt 1' is stored as EVT1 and shows its ERP milestones", async ({
     "PLM-0044",
     "D-Chip Platform · PPC-0044 · D-Chip · PLM-0044",
   );
+  await expect(app.getByLabel("PRA Date")).toHaveValue("2027-03-31"); // the ERP row's
   await app.getByRole("button", { name: "저장" }).click();
   await expect(
     app.getByRole("heading", { name: "D-Chip Platform" }),
@@ -199,12 +207,13 @@ test("Revision 'evt 1' is stored as EVT1 and shows its ERP milestones", async ({
   const dialog = app.getByRole("dialog");
   await dialog.getByRole("radio", { name: "직접 입력" }).check();
   await dialog.getByLabel("Revision 이름").fill("evt 1");
-  await dialog.getByLabel("MTO").fill("2027-02-28");
+  await expect(dialog.getByLabel("MTO")).toHaveCount(0); // the PRA Date is per Project
   await dialog.getByRole("button", { name: "추가" }).click();
   await expect(dialog).toBeHidden();
 
   const column = app.locator("[data-revision]").filter({ hasText: "EVT1" });
-  await expect(column).toContainText("MTO 27-02-28 · ML1 12-01 · ML2 01-15");
+  await expect(column).toContainText("ML1 12-01 · ML2 01-15");
+  await expect(column).not.toContainText("MTO");
 });
 
 test("a team's alias is what that team sees under the PLM name, and search finds both names", async ({
