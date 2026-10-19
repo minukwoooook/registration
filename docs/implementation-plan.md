@@ -40,7 +40,8 @@ flowchart LR
     P9k --> P9l[P9l BOI 코드 → PLM Project Code]
     P9l --> P9m[P9m Project 추가 폼 PLM 기준]
     P9m --> P9n[P9n Revision MTO → Project PRA Date]
-    P9n --> P10
+    P9n --> P9o[P9o Input 쿼리 편집기 바인드 표]
+    P9o --> P10
     P10 --> P11[P11 배치 연동 · Airflow]
 ```
 
@@ -119,6 +120,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 | P9l. BOI 코드 → PLM Project Code | [plan/P9l-plm-project-code.md](plan/P9l-plm-project-code.md) |
 | P9m. Project 추가 폼 PLM 기준 | [plan/P9m-plm-first-project-form.md](plan/P9m-plm-first-project-form.md) |
 | P9n. Revision MTO → Project PRA Date | [plan/P9n-project-pra-date.md](plan/P9n-project-pra-date.md) |
+| P9o. Input 쿼리 편집기 바인드 표 | [plan/P9o-input-query-binds.md](plan/P9o-input-query-binds.md) |
 
 ## P10. 이관 준비 · 전체 회귀
 

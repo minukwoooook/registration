@@ -3,10 +3,18 @@ import { Alert, Button, Input, Space, Table, Typography } from "antd";
 import { useState } from "react";
 import { apiFetch } from "../api/client";
 import { describeRejection } from "../api/queryRejection";
-import type { HealthBind, HealthBinds, QueryPurpose, QueryTestResult } from "../api/types";
+import type {
+  HealthBind,
+  HealthBinds,
+  Me,
+  QueryPurpose,
+  QueryTestResult,
+  Scope,
+} from "../api/types";
 import { C, MONO } from "../app/theme";
 import { fillBinds, usedBinds } from "./bindPreview";
 import { HealthBadge } from "./HealthBadge";
+import { INPUT_QUERY_PLACEHOLDERS } from "./queryExamples";
 import { SampleProjectPicker, type Sample } from "./SampleProjectPicker";
 
 // Result columns per purpose (docs/spec.md → 결과 규약).
@@ -18,6 +26,33 @@ const COLUMNS: Record<QueryPurpose, string> = {
   HEALTH: "STATUS('OK'/'WARN'/'FAIL'), MESSAGE",
 };
 const BINDS = ":project_code, :revision, :item_name, :user_id, :in_<key>";
+
+/** Where an Input's query sits, which decides its binds (spec.md → ADMIN Query 바인드 변수). */
+export type InputBinds = {
+  scope: Scope;
+  /** The Input is in an Item Section: :item_name is allowed. */
+  itemSection: boolean;
+  /** Inputs it may bind as :in_<key> (definitionModel.templateCandidates). */
+  inputs: { inputKey: string; label: string }[];
+};
+
+// An Input query's binds: the sample's codes and the ADMIN running the test; :item_name and
+// :in_* start empty and take test values.
+function inputBindRows(b: InputBinds, sample: Sample, userId: string | null): HealthBind[] {
+  const row = (name: string, label: string, value: string | null, editable: boolean) => ({
+    name,
+    label,
+    value,
+    editable,
+  });
+  return [
+    row("project_code", "Project 코드", sample.projectCode ?? null, false),
+    ...(b.scope === "PR" ? [row("revision", "Revision", sample.revisionName ?? null, false)] : []),
+    row("user_id", "실행한 사용자", userId, false),
+    ...(b.itemSection ? [row("item_name", "Item 이름", null, true)] : []),
+    ...b.inputs.map((i) => row(`in_${i.inputKey}`, i.label, null, true)),
+  ];
+}
 
 type Props = {
   purpose: QueryPurpose;
@@ -32,6 +67,9 @@ type Props = {
   healthSystemId?: number;
   /** Why the test cannot run now (e.g. the check is turned off); blocks the sample and test. */
   testOff?: string;
+  /** Option, default or Action query of an Input: shows its bind table like a Health Check
+   * (ui/screens.md → S8 입력 정의). */
+  inputBinds?: InputBinds;
 };
 
 // SQL input + [테스트 실행] for every ADMIN Query (options, lists, defaults, Actions, Health
@@ -44,6 +82,7 @@ export function QueryEditor({
   readOnly,
   healthSystemId,
   testOff,
+  inputBinds: input,
 }: Props) {
   const health = healthSystemId != null;
   // Sample Project/Revision give :project_code and :revision a value in the test run.
@@ -62,12 +101,33 @@ export function QueryEditor({
     },
     enabled: health,
   });
-  const rows = binds.data?.binds ?? [];
-  const withRevision = rows.some((b) => b.name === "revision");
+  // :user_id is the ADMIN running the test; the layout has usually loaded it already.
+  const me = useQuery({
+    queryKey: ["me"],
+    queryFn: () => apiFetch<Me>("/me"),
+    staleTime: Infinity,
+    meta: { silent: true },
+    enabled: !!input,
+  });
+  const rows = input
+    ? inputBindRows(input, sample, me.data?.userId ?? null)
+    : (binds.data?.binds ?? []);
+  const withRevision = input
+    ? input.scope === "PR"
+    : !health || rows.some((b) => b.name === "revision");
   const bound = (b: HealthBind) =>
     b.editable && b.name in edits ? edits[b.name] || null : b.value;
   const values = Object.fromEntries(rows.map((b) => [b.name, bound(b)]));
-  const sampled = projectId != null && (!withRevision || revisionId != null) && !!binds.data;
+  const used = usedBinds(value);
+  // An Input query needs a sample only for the sample binds it uses; a Health Check always.
+  const needRevision = input ? withRevision && used.has("revision") : withRevision;
+  const needProject = input ? used.has("project_code") || needRevision : true;
+  const sampled = input
+    ? (!needProject || projectId != null) && (!needRevision || revisionId != null)
+    : projectId != null && (!withRevision || revisionId != null) && !!binds.data;
+  const notAllowed = input ? [...used].filter((n) => !rows.some((b) => b.name === n)) : [];
+  const left = input ? INPUT_QUERY_PLACEHOLDERS.filter((p) => value.toUpperCase().includes(p)) : [];
+  const tabled = health || !!input;
   const test = useMutation({
     mutationFn: () =>
       apiFetch<QueryTestResult>("/admin/queries/test", {
@@ -78,7 +138,7 @@ export function QueryEditor({
           ...(health && { systemId: healthSystemId }),
           ...(projectId != null && { sampleProjectId: projectId }),
           ...(revisionId != null && { sampleRevisionId: revisionId }),
-          ...(health && {
+          ...(tabled && {
             binds: Object.fromEntries(
               rows.filter((b) => b.editable).map((b) => [b.name, bound(b)]),
             ),
@@ -102,15 +162,26 @@ export function QueryEditor({
       />
       <Typography.Text type="secondary">
         반환 컬럼: {COLUMNS[purpose]}
-        {!health && ` · 바인드 변수: ${BINDS}`}
+        {!tabled && ` · 바인드 변수: ${BINDS}`}
       </Typography.Text>
-      {health && (
+      {left.length > 0 && (
+        <Typography.Text type="warning" style={{ fontSize: 12 }}>
+          예제에서 바꿀 곳: {left.join(", ")} ([버전 발행] 전에 바꾸세요)
+        </Typography.Text>
+      )}
+      {tabled && (
         <BindTable
           rows={rows}
-          used={usedBinds(value)}
+          used={used}
           edits={edits}
           onEdit={(name, v) => setEdits({ ...edits, [name]: v })}
-          noRegistration={sampled && binds.data?.registrationId == null}
+          note={
+            input
+              ? `샘플을 고르면 값이 채워집니다. ${input.itemSection ? ":item_name·" : ""}:in_* 값은 테스트용으로 넣을 수 있습니다(저장하지 않음)`
+              : sampled && binds.data?.registrationId == null
+                ? "이 Project에 등록 없음 · :in_* 값은 테스트용으로 직접 넣을 수 있습니다(저장하지 않음)"
+                : "샘플을 고르면 값이 채워집니다. :in_* 값은 테스트용으로 고칠 수 있습니다(저장하지 않음)"
+          }
         />
       )}
       <Space wrap>
@@ -118,16 +189,17 @@ export function QueryEditor({
           value={sample}
           onChange={(s) => {
             setSample(s);
-            setEdits({});
+            // Health Check values come from the sample's Registration; Input test values do not.
+            if (health) setEdits({});
           }}
           registeredOnly={health}
-          withRevision={!health || withRevision}
+          withRevision={withRevision}
           disabled={!!testOff}
         />
         <Button
           onClick={() => test.mutate()}
           loading={test.isPending}
-          disabled={!!testOff || !value.trim() || (health && !sampled)}
+          disabled={!!testOff || !value.trim() || (tabled && !sampled) || notAllowed.length > 0}
         >
           테스트 실행
         </Button>
@@ -135,16 +207,19 @@ export function QueryEditor({
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
             {testOff}
           </Typography.Text>
+        ) : notAllowed.length > 0 ? (
+          <Typography.Text type="warning" style={{ fontSize: 12 }}>
+            이 Input에서 쓸 수 없는 바인드: {notAllowed.map((n) => `:${n}`).join(", ")}
+          </Typography.Text>
         ) : (
-          health &&
-          projectId == null && (
+          (input ? !sampled : health && projectId == null) && (
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              {withRevision ? "샘플 Project와 Revision을 고르세요" : "샘플 Project를 고르세요"}
+              {needRevision ? "샘플 Project와 Revision을 고르세요" : "샘플 Project를 고르세요"}
             </Typography.Text>
           )
         )}
       </Space>
-      {health && sampled && value.trim() && (
+      {(input || (health && sampled)) && value.trim() && (
         <Space orientation="vertical" size={4} style={{ width: "100%" }}>
           <Typography.Text strong style={{ fontSize: 12 }}>
             실행될 쿼리 (보기용 · 실제로는 바인드로 실행)
@@ -186,20 +261,20 @@ export function QueryEditor({
   );
 }
 
-// The binds a Health Check may use with the sample's values; :in_* take test values. Binds the
-// query does not use are dimmed: only those it needs have to be in it.
+// The binds a Health Check or Input query may use with the sample's values; :in_* take test
+// values. Binds the query does not use are dimmed: only those it needs have to be in it.
 function BindTable({
   rows,
   used,
   edits,
   onEdit,
-  noRegistration,
+  note,
 }: {
   rows: HealthBind[];
   used: Set<string>;
   edits: Record<string, string>;
   onEdit: (name: string, value: string) => void;
-  noRegistration: boolean;
+  note: string;
 }) {
   const columns = [
     {
@@ -242,9 +317,7 @@ function BindTable({
         onRow={(b) => (used.has(b.name) ? {} : { style: { color: C.faint } })}
       />
       <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-        {noRegistration
-          ? "이 Project에 등록 없음 · :in_* 값은 테스트용으로 직접 넣을 수 있습니다(저장하지 않음)"
-          : "샘플을 고르면 값이 채워집니다. :in_* 값은 테스트용으로 고칠 수 있습니다(저장하지 않음)"}
+        {note}
       </Typography.Text>
     </Space>
   );

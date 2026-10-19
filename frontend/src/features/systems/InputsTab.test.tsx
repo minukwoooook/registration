@@ -6,7 +6,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import type { Definition, Lookups, SystemInfo, VersionDefinition } from "../../api/types";
 import { server } from "../../mocks/server";
-import { API, newQueryClient } from "../../test/render";
+import { ADMIN_ME, API, meHandler, newQueryClient } from "../../test/render";
 import { InputsTab } from "./InputsTab";
 
 const LOOKUPS: Lookups = {
@@ -131,6 +131,7 @@ const version = (defn: Definition, over: Partial<VersionDefinition>): VersionDef
 
 function base({ draft }: { draft: Definition | null }) {
   server.use(
+    meHandler(ADMIN_ME), // query editors show :user_id as the signed-in ADMIN
     http.get(`${API}/lookups`, () => HttpResponse.json(LOOKUPS)),
     http.get(`${API}/admin/queries`, () =>
       HttpResponse.json([
@@ -441,6 +442,11 @@ describe("InputsTab (S8 입력 정의)", () => {
 
     await userEvent.click(screen.getByLabelText("옵션 출처"));
     await userEvent.click(await screen.findByTitle("쿼리"));
+    // The SQL box starts with the example; the ADMIN replaces it.
+    expect(screen.getByLabelText("SQL")).toHaveValue(
+      "SELECT <CODE_COLUMN> AS VALUE, <NAME_COLUMN> AS LABEL\nFROM <YOUR_TABLE>\nWHERE PROJECT = :project_code AND REVISION = :revision",
+    );
+    await userEvent.clear(screen.getByLabelText("SQL"));
     await userEvent.click(screen.getByLabelText("SQL"));
     await userEvent.paste("SELECT 1 VALUE, 1 LABEL FROM DUAL");
     await userEvent.click(screen.getByRole("button", { name: "저장" }));

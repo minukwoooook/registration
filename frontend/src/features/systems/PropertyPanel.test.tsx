@@ -2,9 +2,9 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { MemoryRouter } from "react-router";
-import { describe, expect, it, vi } from "vitest";
-import type { InputTypeAttrDef } from "../../api/types";
-import { API } from "../../test/render";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { InputTypeAttrDef, Scope } from "../../api/types";
+import { ADMIN_ME, API, meHandler } from "../../test/render";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { http, HttpResponse } from "msw";
 import { server } from "../../mocks/server";
@@ -84,17 +84,20 @@ function InputHarness({
   onChange = vi.fn(),
   linkSources,
   templateInputs,
+  scope = "P",
 }: {
   start: EInput;
   mode?: "edit" | "display" | "readonly";
   onChange?: (i: EInput) => void;
   linkSources?: LinkSource[];
   templateInputs?: { inputKey: string; label: string }[];
+  scope?: Scope;
 }) {
   const [input, setInput] = useState(start);
   return (
     <QueryClientProvider client={new QueryClient()}>
       <PropertyPanel
+        scope={scope}
         input={input}
         linkSources={linkSources}
         templateInputs={templateInputs}
@@ -114,6 +117,9 @@ function InputHarness({
 }
 
 describe("PropertyPanel", () => {
+  // Query editors show :user_id as the signed-in ADMIN.
+  beforeEach(() => server.use(meHandler(ADMIN_ME)));
+
   it("locks key and type of a saved input", () => {
     render(<InputHarness start={saved[0].inputs[0]} />);
     expect(screen.getByLabelText("Input Key")).toBeDisabled();
@@ -258,6 +264,31 @@ describe("PropertyPanel", () => {
     expect(last.querySql).toEqual({ option_query_id: "SELECT 1 VALUE, 1 LABEL FROM DUAL" });
   });
 
+  it("writes the example when a query source is chosen and lists this Input's binds", async () => {
+    const onChange = vi.fn();
+    const s = addInput(saved, saved[0].uid, { inputKey: "dd", type: "DROPDOWN", label: "DD" });
+    render(
+      <InputHarness
+        start={s[0].inputs[1]}
+        onChange={onChange}
+        scope="PR"
+        templateInputs={[{ inputKey: "a", label: "A" }]}
+      />,
+    );
+    await userEvent.click(screen.getByLabelText("옵션 출처"));
+    await userEvent.click(await screen.findByTitle("쿼리"));
+    expect(screen.getByLabelText("SQL")).toHaveValue(
+      "SELECT <CODE_COLUMN> AS VALUE, <NAME_COLUMN> AS LABEL\nFROM <YOUR_TABLE>\nWHERE PROJECT = :project_code AND REVISION = :revision",
+    );
+    expect(screen.getByText("쿼리에 사용 가능한 바인드 변수")).toBeInTheDocument();
+    expect(screen.getByText(":revision")).toBeInTheDocument();
+    expect(screen.getByText(":in_a")).toBeInTheDocument();
+    expect(screen.queryByText(":item_name")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByLabelText("옵션 출처"));
+    await userEvent.click(await screen.findByTitle("정적 목록"));
+    expect((onChange.mock.calls.at(-1)![0] as EInput).querySql).toEqual({});
+  });
+
   it("only allows display fields on a published version", () => {
     render(<InputHarness start={saved[0].inputs[0]} mode="display" />);
     expect(screen.getByLabelText("라벨")).toBeEnabled();
@@ -285,6 +316,7 @@ describe("PropertyPanel", () => {
     render(
       <QueryClientProvider client={new QueryClient()}>
         <PropertyPanel
+          scope="P"
           section={section}
           attrDefs={DEFS}
           codes={CODES}
@@ -324,6 +356,7 @@ describe("PropertyPanel", () => {
     const panel = (section: ESection) => (
       <QueryClientProvider client={new QueryClient()}>
         <PropertyPanel
+          scope="P"
           section={section}
           attrDefs={DEFS}
           codes={CODES}
@@ -524,6 +557,7 @@ describe("PropertyPanel · 선행 연결", () => {
       const [input, setInput] = useState(start);
       return (
         <PropertyPanel
+          scope="P"
           input={input}
           inputSubcat={null}
           linkSources={sources}

@@ -1,10 +1,10 @@
-import { screen, waitFor } from "@testing-library/react";
+import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
 import { server } from "../mocks/server";
-import { API, renderAt } from "../test/render";
+import { ADMIN_ME, API, meHandler, renderAt } from "../test/render";
 import { QueryEditor } from "./QueryEditor";
 
 function Harness({ initial = "" }: { initial?: string }) {
@@ -134,6 +134,125 @@ describe("QueryEditor", () => {
   it("cannot test an empty query", () => {
     renderAt(<Harness />);
     expect(screen.getByRole("button", { name: "테스트 실행" })).toBeDisabled();
+  });
+});
+
+describe("QueryEditor for an Input query (S8 입력 정의)", () => {
+  type InputBinds = NonNullable<Parameters<typeof QueryEditor>[0]["inputBinds"]>;
+  const ITEM_PR: InputBinds = {
+    scope: "PR",
+    itemSection: true,
+    inputs: [{ inputKey: "spec", label: "Spec 경로" }],
+  };
+  const COMMON_P: InputBinds = { scope: "P", itemSection: false, inputs: [] };
+
+  function mockSample() {
+    server.use(
+      meHandler(ADMIN_ME),
+      http.get(`${API}/projects`, () =>
+        HttpResponse.json([{ id: 7, code: "PRJ7", displayName: "칠번" }]),
+      ),
+      http.get(`${API}/projects/7/hub`, () =>
+        HttpResponse.json({ project: {}, revisions: [{ id: 71, name: "EVT1", milestones: [] }] }),
+      ),
+    );
+  }
+
+  function Editor({ initial, binds }: { initial: string; binds: InputBinds }) {
+    const [sql, setSql] = useState(initial);
+    return <QueryEditor purpose="OPTION" value={sql} onChange={setSql} inputBinds={binds} />;
+  }
+
+  it("lists only the binds this Input's query may use", async () => {
+    mockSample();
+    renderAt(<Editor initial="SELECT 1 VALUE, 1 LABEL FROM DUAL" binds={ITEM_PR} />);
+    expect(screen.getByText("쿼리에 사용 가능한 바인드 변수")).toBeInTheDocument();
+    for (const b of [":project_code", ":revision", ":user_id", ":item_name", ":in_spec"]) {
+      expect(screen.getByText(b)).toBeInTheDocument();
+    }
+    expect(screen.getByText("Spec 경로")).toBeInTheDocument();
+    expect(screen.queryByText(/바인드 변수: :project_code/)).not.toBeInTheDocument();
+    cleanup();
+    renderAt(<Editor initial="SELECT 1 VALUE, 1 LABEL FROM DUAL" binds={COMMON_P} />);
+    expect(screen.getByText(":user_id")).toBeInTheDocument();
+    expect(screen.queryByText(":revision")).not.toBeInTheDocument();
+    expect(screen.queryByText(":item_name")).not.toBeInTheDocument();
+    expect(screen.getByText(/^샘플을 고르면 값이 채워집니다\. :in_\* 값은/)).toBeInTheDocument();
+  });
+
+  it("needs a sample only for the sample binds the query uses", async () => {
+    mockSample();
+    renderAt(<Editor initial="SELECT 1 VALUE, 1 LABEL FROM DUAL" binds={ITEM_PR} />);
+    const run = screen.getByRole("button", { name: "테스트 실행" });
+    expect(run).toBeEnabled();
+    await userEvent.click(screen.getByLabelText("SQL"));
+    await userEvent.paste(" WHERE :project_code IS NOT NULL");
+    expect(run).toBeDisabled();
+    expect(screen.getByText("샘플 Project를 고르세요")).toBeInTheDocument();
+    await userEvent.paste(" AND :revision IS NOT NULL");
+    expect(screen.getByText("샘플 Project와 Revision을 고르세요")).toBeInTheDocument();
+  });
+
+  it("will not test a bind this Input may not use", () => {
+    mockSample();
+    renderAt(
+      <Editor
+        initial="SELECT 1 VALUE, 1 LABEL FROM DUAL WHERE :revision = :in_other"
+        binds={COMMON_P}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "테스트 실행" })).toBeDisabled();
+    expect(
+      screen.getByText("이 Input에서 쓸 수 없는 바인드: :revision, :in_other"),
+    ).toBeInTheDocument();
+  });
+
+  it("fills the sample, takes test values, previews the SQL and sends them", async () => {
+    let sent: unknown;
+    mockSample();
+    server.use(
+      http.post(`${API}/admin/queries/test`, async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json({ columns: ["VALUE", "LABEL"], rows: [], truncated: false });
+      }),
+    );
+    const sql =
+      "SELECT 1 VALUE, 1 LABEL FROM T WHERE p = :project_code AND r = :revision" +
+      " AND i = :item_name AND s = :in_spec AND u = :user_id";
+    renderAt(<Editor initial={sql} binds={ITEM_PR} />);
+    await userEvent.type(screen.getByLabelText("샘플 Project"), "prj");
+    await userEvent.click(await screen.findByTitle("PRJ7 · 칠번"));
+    await userEvent.click(screen.getByLabelText("샘플 Revision"));
+    await userEvent.click(await screen.findByTitle("EVT1"));
+    expect(screen.getByLabelText(":in_spec 값")).toHaveValue("");
+    await userEvent.type(screen.getByLabelText(":item_name 값"), "CPU");
+    await userEvent.type(screen.getByLabelText(":in_spec 값"), "a'b");
+    expect(await screen.findByTestId("sql-preview")).toHaveTextContent(
+      "p = 'PRJ7' AND r = 'EVT1' AND i = 'CPU' AND s = 'a''b' AND u = 'adm01'",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "테스트 실행" }));
+    await waitFor(() =>
+      expect(sent).toEqual({
+        purpose: "OPTION",
+        sqlText: sql,
+        sampleProjectId: 7,
+        sampleRevisionId: 71,
+        binds: { item_name: "CPU", in_spec: "a'b" },
+      }),
+    );
+  });
+
+  it("points out the example placeholders still left", () => {
+    mockSample();
+    renderAt(
+      <Editor
+        initial="SELECT <CODE_COLUMN> AS VALUE, X AS LABEL FROM <YOUR_TABLE>"
+        binds={COMMON_P}
+      />,
+    );
+    expect(
+      screen.getByText("예제에서 바꿀 곳: <CODE_COLUMN>, <YOUR_TABLE> ([버전 발행] 전에 바꾸세요)"),
+    ).toBeInTheDocument();
   });
 });
 

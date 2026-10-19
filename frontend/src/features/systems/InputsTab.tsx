@@ -441,6 +441,7 @@ function Editor(p: EditorProps) {
         <div>
           <Card size="small" title="속성">
             <PropertyPanel
+              scope={p.system.scope}
               section={selectedSection}
               input={selectedInput}
               inputSubcat={

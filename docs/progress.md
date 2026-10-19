@@ -38,6 +38,7 @@
 | P9l BOI 코드 → PLM Project Code | 완료 | 2026-10-19 | `p9l-done` |
 | P9m Project 추가 폼 PLM 기준 | 완료 | 2026-10-19 | `p9m-done` |
 | P9n Revision MTO → Project PRA Date | 완료 | 2026-10-19 | `p9n-done` |
+| [P9o Input 쿼리 편집기 바인드 표](plan/P9o-input-query-binds.md) | 완료 | 2026-10-20 | `p9o-done` |
 | P10 이관 준비 | 대기 | | |
 | P11 배치 연동 (Airflow) | 대기 | | |
 

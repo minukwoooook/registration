@@ -318,6 +318,33 @@ def query_violations(defn: Definition, ctx: DraftContext) -> list[Field]:
     return out
 
 
+# Spots in the S8 example Input queries the ADMIN must replace (spec.md → 저장과 동시 편집).
+TEMPLATE_PLACEHOLDERS = (
+    "<CODE_COLUMN>",
+    "<NAME_COLUMN>",
+    "<VALUE_COLUMN>",
+    "<CONDITION>",
+    "<MESSAGE_COLUMN>",
+    "<YOUR_TABLE>",
+)
+
+
+def placeholder_violations(defn: Definition, ctx: DraftContext) -> list[Field]:
+    """Example placeholders left in Input queries: a Draft keeps them, publishing does not."""
+    out: list[Field] = []
+    for s in defn.sections:
+        for inp in s.inputs:
+            for attr, values in _attrs(inp).items():
+                if attr in QUERY_ATTRS:
+                    sql = ctx.queries[int(values[0])][1].upper()
+                    out += [
+                        _f(s.section_key, inp.input_key, "TEMPLATE_PLACEHOLDER", p)
+                        for p in TEMPLATE_PLACEHOLDERS
+                        if p in sql
+                    ]
+    return out
+
+
 def _input_places(defn: Definition) -> tuple[dict[str, tuple[str, bool]], set[str]]:
     """Input key -> (section key, is common section), and the multi-value Input keys."""
     where: dict[str, tuple[str, bool]] = {}

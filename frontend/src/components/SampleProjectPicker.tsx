@@ -4,7 +4,13 @@ import { useId, useState } from "react";
 import { apiFetch } from "../api/client";
 import type { Hub, ProjectSummary } from "../api/types";
 
-export type Sample = { projectId: number | null; revisionId: number | null };
+export type Sample = {
+  projectId: number | null;
+  revisionId: number | null;
+  /** What :project_code and :revision get from the sample (set when picked here). */
+  projectCode?: string | null;
+  revisionName?: string | null;
+};
 
 // A sample Project/Revision for running ADMIN Queries in S8 ([테스트 실행], PM 화면 미리보기):
 // they give :project_code and :revision a value. The first Projects show before any term is
@@ -50,7 +56,14 @@ export function SampleProjectPicker({
         style={{ minWidth: 220 }}
         onSearch={setQ}
         value={value.projectId ?? undefined}
-        onChange={(id?: number) => onChange({ projectId: id ?? null, revisionId: null })}
+        onChange={(id?: number) =>
+          onChange({
+            projectId: id ?? null,
+            revisionId: null,
+            projectCode: projects.data?.find((p) => p.id === id)?.code ?? null,
+            revisionName: null,
+          })
+        }
         options={(projects.data ?? []).map((p) => ({
           value: p.id,
           label: `${p.code} · ${p.displayName}`,
@@ -66,7 +79,13 @@ export function SampleProjectPicker({
           disabled={disabled || value.projectId == null}
           style={{ minWidth: 140 }}
           value={value.revisionId ?? undefined}
-          onChange={(id?: number) => onChange({ ...value, revisionId: id ?? null })}
+          onChange={(id?: number) =>
+            onChange({
+              ...value,
+              revisionId: id ?? null,
+              revisionName: hub.data?.revisions.find((r) => r.id === id)?.name ?? null,
+            })
+          }
           options={(hub.data?.revisions ?? []).map((r) => ({
             value: r.id,
             label: r.name,

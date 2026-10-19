@@ -162,6 +162,8 @@ def publish(
     defn = repo.load_definition(conn, vid)
     ctx = build_context(conn, system_id, scope)
     draft_validator.check_draft(defn, ctx)
+    if fields := draft_validator.placeholder_violations(defn, ctx):
+        raise ApiError(422, "QUERY_REJECTED", "예제 쿼리의 자리 표시를 바꾸세요", fields)
     changes = diff(_latest_definition(conn, system_id), defn)
     warnings = [DraftWarning(**w) for w in draft_validator.draft_warnings(defn, ctx)]
     version_no = repo.publish(conn, vid, system_id, note, user_id)

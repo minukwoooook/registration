@@ -43,7 +43,7 @@
 
 `fields`의 형식은 두 가지다. Input 값 검증은 위 예처럼 `{ inputKey, item, reason }`이다. 요청 본문 자체의 형식 오류(필드 누락, 타입 불일치)는 `{ field, reason }`이며, `field`는 camelCase 경로(예: `changes.0.values`)다.
 
-`QUERY_REJECTED`의 `fields`는 `{ reason, detail }` 목록이다. `reason`은 `NOT_SELECT`(SELECT/WITH가 아님), `MULTIPLE_STATEMENTS`, `FORBIDDEN_KEYWORD`(DML·DDL·PL/SQL 키워드), `BIND_NOT_ALLOWED`(화이트리스트 밖이거나 용도·문맥상 금지된 바인드), `MISSING_COLUMN`(용도별 결과 컬럼 누락), `TEMPLATE_PLACEHOLDER`(Health Check 예제 쿼리의 자리 표시 `<STATUS_COLUMN>`·`<MESSAGE_COLUMN>`·`<YOUR_STATUS_TABLE>`이 남음, 남은 문구마다 한 항목이고 `detail`은 그 문구), `TIMEOUT`, `SQL_ERROR`(실행 중 Oracle 오류이면 `detail`에 ORA 메시지, 닫히지 않은 따옴표·주석이면 실행 전에 거부) 중 하나다. `detail`은 해당 키워드·바인드·컬럼 이름이다. 타임아웃이 나면 드라이버가 서버에 중단을 요청하고 응답을 같은 시간만큼 기다리는데, 그 안에 응답이 없으면 드라이버가 연결을 끊는다. 이때는 요청의 트랜잭션이 사라졌으므로 Action `ERROR`·Health Check FAIL·빈 기본값으로 바꾸지 않고 **요청 전체를 422 `QUERY_REJECTED`(`TIMEOUT`)로 끝낸다**(앞서 한 변경은 저장되지 않는다).
+`QUERY_REJECTED`의 `fields`는 `{ reason, detail }` 목록이다. `reason`은 `NOT_SELECT`(SELECT/WITH가 아님), `MULTIPLE_STATEMENTS`, `FORBIDDEN_KEYWORD`(DML·DDL·PL/SQL 키워드), `BIND_NOT_ALLOWED`(화이트리스트 밖이거나 용도·문맥상 금지된 바인드), `MISSING_COLUMN`(용도별 결과 컬럼 누락), `TEMPLATE_PLACEHOLDER`(예제 쿼리의 자리 표시가 남음. Health Check는 `<STATUS_COLUMN>`·`<MESSAGE_COLUMN>`·`<YOUR_STATUS_TABLE>`로 저장·테스트 때, Input 쿼리는 [spec.md](spec.md#저장과-동시-편집)의 자리 표시로 Draft 발행 때 막는다. 남은 문구마다 한 항목이고 `detail`은 그 문구), `TIMEOUT`, `SQL_ERROR`(실행 중 Oracle 오류이면 `detail`에 ORA 메시지, 닫히지 않은 따옴표·주석이면 실행 전에 거부) 중 하나다. `detail`은 해당 키워드·바인드·컬럼 이름이다. 타임아웃이 나면 드라이버가 서버에 중단을 요청하고 응답을 같은 시간만큼 기다리는데, 그 안에 응답이 없으면 드라이버가 연결을 끊는다. 이때는 요청의 트랜잭션이 사라졌으므로 Action `ERROR`·Health Check FAIL·빈 기본값으로 바꾸지 않고 **요청 전체를 422 `QUERY_REJECTED`(`TIMEOUT`)로 끝낸다**(앞서 한 변경은 저장되지 않는다).
 
 필수 누락은 오류가 아니다. 저장이 성공하고, 응답에 다시 계산한 `status`와 `missingCount`가 담긴다.
 
@@ -127,7 +127,7 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 | `GET /admin/systems/{id}/health-query/binds?projectId=&revisionId=` | 상태 체크 쿼리에 쓸 수 있는 바인드와 샘플 값(S8 바인드 표). 응답 `{ registrationId, binds: [ { name, label, value, editable } ] }`. `binds`는 `project_code`, `revision`(PR System만), 최신 정의(발행 전이면 Draft)의 공통 Section 단일 값 Input마다 `in_<key>`(label은 Input 라벨, `editable: true`) 순서다. `projectId`가 없으면 `value`는 모두 `null`이다. 있으면 `project_code`·`revision`에 샘플 값을, `in_*`에는 그 Project·Revision에 이 System의 Registration이 있을 때 저장된 값을 넣는다(`registrationId`, 없으면 `null`). 없는 Project는 404, 그 Project에 없는 Revision은 400 |
 | `GET /admin/action-plugins` | 등록된 Checkbox 플러그인 `[ { key, label, params: [ { name, label, required } ] } ]`. S8 속성 패널이 플러그인 인자 칸을 그린다. 로컬 전용 가짜 플러그인은 로컬 설정에서만 나온다. |
 | `POST /admin/systems/{id}/draft` · `GET` · `PUT` · `DELETE` | Draft 생성(최신 발행 버전 복사, 이미 있으면 409), 조회(최신 발행 버전 대비 `changes`와 막지 않는 `warnings` 포함), **전체 저장**(충돌 검사 없음, 마지막 저장 우선), 폐기(Draft에서 새로 만든 논리 Input·Section도 삭제). System을 만들면 공통 Section(`common`)만 있는 Draft가 함께 생긴다. |
-| `POST /admin/systems/{id}/draft/publish` | 발행. 변경 요약을 반환한다. |
+| `POST /admin/systems/{id}/draft/publish` | 발행. 변경 요약을 반환한다. Input 쿼리에 예제 자리 표시가 남아 있으면 422 `QUERY_REJECTED`(`TEMPLATE_PLACEHOLDER`). |
 | `PATCH /admin/versions/{vid}/display` | 라벨, 설명, 순서만 바로 수정. `vid`는 최신 발행 버전이어야 하며(아니면 409), Draft가 있으면 같이 반영한다. |
 | `GET /admin/systems/{id}/versions` | 버전 목록. 버전마다 따르는 Registration 수(`registrationCount`) |
 | `GET /admin/versions/{vid}` | 버전 정의 조회(Draft 저장 형식과 같은 모양). Draft가 없을 때 입력 정의 탭이 발행 버전을 읽기 전용으로 보여준다. `changes`는 Draft면 최신 발행 버전 대비, 발행·종료 버전이면 바로 앞 버전 대비다(버전 · 일괄 적용 탭의 변경 요약). |

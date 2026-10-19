@@ -16,13 +16,14 @@ import {
 } from "antd";
 import { Link } from "react-router";
 import { apiFetch } from "../../api/client";
-import type { ActionPlugin, InputType, InputTypeAttrDef, SubcatType } from "../../api/types";
+import type { ActionPlugin, InputType, InputTypeAttrDef, Scope, SubcatType } from "../../api/types";
 import { C } from "../../app/theme";
 import { QueryEditor } from "../../components/QueryEditor";
 import {
   PARAM_PREFIX,
   QUERY_ATTR_PURPOSE,
   canLink,
+  chooseAttr,
   getAttr,
   hasStaticOptions,
   setAttr,
@@ -55,6 +56,8 @@ export type LinkSource = {
 type Props = {
   section?: ESection;
   input?: EInput;
+  /** Scope of the System: a PR System's queries may use :revision. */
+  scope: Scope;
   /** Sub Category of the selected Input's Section (null: common). */
   inputSubcat?: string | null;
   /** Given: the 선행 연결 field is shown (spec.md → 선행 Input 연결). */
@@ -340,12 +343,15 @@ function AttrField({
   input,
   codes,
   querySqlById,
+  scope,
+  inputSubcat,
+  templateInputs,
   onInputChange: change,
   disabled,
 }: Props & { def: InputTypeAttrDef; input: EInput; disabled: boolean }) {
   const id = `attr-${def.attrKey}`;
   const values = getAttr(input, def.attrKey);
-  const set = (v: string[]) => change(setAttr(input, def.attrKey, v));
+  const set = (v: string[]) => change(chooseAttr(input, def.attrKey, v, scope));
 
   // No default source saved means none: show 없음 and offer no way to empty it.
   const noneByDefault = def.attrKey === "default_source";
@@ -394,6 +400,11 @@ function AttrField({
           onChange={(sql) =>
             change({ ...input, querySql: { ...input.querySql, [def.attrKey]: sql } })
           }
+          inputBinds={{
+            scope,
+            itemSection: inputSubcat != null,
+            inputs: templateInputs ?? [],
+          }}
         />
       );
     }

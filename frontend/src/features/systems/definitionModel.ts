@@ -6,8 +6,10 @@ import type {
   InputType,
   InputTypeAttrDef,
   QueryPurpose,
+  Scope,
   SectionDef,
 } from "../../api/types";
+import { inputQueryExample } from "../../components/queryExamples";
 import { keyFromName } from "./keyGen";
 
 export type EInput = InputDef & {
@@ -115,6 +117,25 @@ export function visibleAttrs(input: InputDef, defs: InputTypeAttrDef[]): InputTy
       return !rule || getAttr(input, rule[0])[0] === rule[1];
     })
     .sort((a, b) => a.sortOrder - b.sortOrder);
+}
+
+/** Set an attribute; when that shows a query field with no SQL yet, write its example, and take
+ * an untouched example out when it hides it again (ui/screens.md → S8 입력 정의). */
+export function chooseAttr(input: EInput, key: string, values: string[], scope: Scope): EInput {
+  const next = setAttr(input, key, values);
+  const querySql = { ...next.querySql };
+  for (const [attr, [on, value]] of Object.entries(SHOWN_WHEN)) {
+    const purpose = QUERY_ATTR_PURPOSE[attr];
+    if (on !== key || !purpose) continue;
+    const example = inputQueryExample(purpose, scope);
+    if (values[0] === value) {
+      if (querySql[attr] === undefined && getAttr(next, attr).length === 0)
+        querySql[attr] = example;
+    } else if (querySql[attr] === example) {
+      delete querySql[attr];
+    }
+  }
+  return { ...next, querySql };
 }
 
 /** A link end: an Input's type, whether a Button takes many values, its Sub Category. */

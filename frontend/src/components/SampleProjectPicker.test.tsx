@@ -43,11 +43,22 @@ describe("SampleProjectPicker", () => {
     expect(screen.getByLabelText("샘플 Revision")).toBeDisabled();
     await userEvent.type(screen.getByLabelText("샘플 Project"), "A");
     await userEvent.click(await screen.findByTitle("PRJ1 · A칩"));
-    expect(onChange).toHaveBeenLastCalledWith({ projectId: 1, revisionId: null });
+    // The code and Revision name come along: they are :project_code and :revision.
+    expect(onChange).toHaveBeenLastCalledWith({
+      projectId: 1,
+      revisionId: null,
+      projectCode: "PRJ1",
+      revisionName: null,
+    });
     await userEvent.click(screen.getByLabelText("샘플 Revision"));
     const rev = HUB.revisions[0];
     await userEvent.click(await screen.findByTitle(rev.name));
-    expect(onChange).toHaveBeenLastCalledWith({ projectId: 1, revisionId: rev.id });
+    expect(onChange).toHaveBeenLastCalledWith({
+      projectId: 1,
+      revisionId: rev.id,
+      projectCode: "PRJ1",
+      revisionName: "EVT1",
+    });
   });
 
   it("lists the first Projects as soon as the box opens, before any term", async () => {

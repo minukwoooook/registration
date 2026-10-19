@@ -205,6 +205,36 @@ def test_draft_without_inputs_can_be_published(api):
     assert r.json()["versionNo"] == 1
 
 
+def test_an_example_left_in_an_input_query_saves_but_does_not_publish(api):
+    q = create_query(
+        api,
+        "OPTION",
+        "SELECT <CODE_COLUMN> AS VALUE, <NAME_COLUMN> AS LABEL FROM <YOUR_TABLE>"
+        " WHERE PROJECT = :project_code",
+    )
+    s = create_system(api)
+    dropdown = {
+        "inputKey": "mod",
+        "type": "DROPDOWN",
+        "label": "모듈",
+        "attrs": [
+            {"key": "option_source", "values": ["QUERY"]},
+            {"key": "option_query_id", "values": [str(q)]},
+        ],
+    }
+    put_draft(api, s["id"], section("common", dropdown))
+    r = _publish(api, s["id"])
+    assert r.status_code == 422, r.json()
+    assert r.json()["code"] == "QUERY_REJECTED"
+    assert [(f["reason"], f["detail"]) for f in r.json()["fields"]] == [
+        ("TEMPLATE_PLACEHOLDER", "<CODE_COLUMN>"),
+        ("TEMPLATE_PLACEHOLDER", "<NAME_COLUMN>"),
+        ("TEMPLATE_PLACEHOLDER", "<YOUR_TABLE>"),
+    ]
+    assert {(f["sectionKey"], f["inputKey"]) for f in r.json()["fields"]} == {("common", "mod")}
+    assert _draft(api, s["id"]).status_code == 200
+
+
 def test_new_draft_copies_the_latest_published_version(api, full_definition):
     s = create_system(api)
     put_draft(api, s["id"], *full_definition)

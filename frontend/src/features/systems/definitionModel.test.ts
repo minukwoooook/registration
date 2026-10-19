@@ -4,6 +4,7 @@ import {
   addInput,
   addSection,
   canLink,
+  chooseAttr,
   fromDefinition,
   getAttr,
   moveInput,
@@ -326,5 +327,51 @@ describe("templateCandidates ({{in.<key>}}, spec.md → 플러그인 Action)", (
       inputKey: "jira_key",
       label: "JIRA_KEY",
     });
+  });
+});
+
+describe("chooseAttr (예제 쿼리, screens.md → S8 입력 정의)", () => {
+  const added = (type: InputType) => {
+    const [sec] = addSection([], {
+      sectionKey: "common",
+      name: "Common",
+      subcatType: null,
+    });
+    return addInput([sec], sec.uid, { inputKey: "mod", type, label: "모듈" })[0].inputs[0];
+  };
+
+  it("puts the option example in when the option source becomes a query", () => {
+    const next = chooseAttr(added("DROPDOWN"), "option_source", ["QUERY"], "P");
+    expect(getAttr(next, "option_source")).toEqual(["QUERY"]);
+    expect(next.querySql.option_query_id).toBe(
+      "SELECT <CODE_COLUMN> AS VALUE, <NAME_COLUMN> AS LABEL\nFROM <YOUR_TABLE>\nWHERE PROJECT = :project_code",
+    );
+  });
+
+  it("adds the Revision condition in a PR System, and covers defaults and Actions", () => {
+    expect(
+      chooseAttr(added("TEXT"), "default_source", ["QUERY"], "PR").querySql.default_query_id,
+    ).toBe(
+      "SELECT <VALUE_COLUMN> AS VALUE\nFROM <YOUR_TABLE>\nWHERE PROJECT = :project_code AND REVISION = :revision",
+    );
+    expect(
+      chooseAttr(added("CHECKBOX"), "action_type", ["SQL"], "P").querySql.action_query_id,
+    ).toBe(
+      "SELECT CASE WHEN <CONDITION> THEN 'OK' ELSE 'FAIL' END AS STATUS, <MESSAGE_COLUMN> AS MESSAGE\nFROM <YOUR_TABLE>\nWHERE PROJECT = :project_code",
+    );
+  });
+
+  it("takes an untouched example out again when another source is chosen", () => {
+    const query = chooseAttr(added("DROPDOWN"), "option_source", ["QUERY"], "P");
+    const back = chooseAttr(query, "option_source", ["STATIC"], "P");
+    expect(back.querySql).toEqual({});
+  });
+
+  it("keeps SQL the ADMIN wrote or already saved", () => {
+    const query = chooseAttr(added("DROPDOWN"), "option_source", ["QUERY"], "P");
+    const typed = { ...query, querySql: { option_query_id: "SELECT 1 VALUE, 1 LABEL FROM DUAL" } };
+    expect(chooseAttr(typed, "option_source", ["STATIC"], "P").querySql).toEqual(typed.querySql);
+    const saved = setAttr(added("DROPDOWN"), "option_query_id", ["42"]);
+    expect(chooseAttr(saved, "option_source", ["QUERY"], "P").querySql).toEqual({});
   });
 });
