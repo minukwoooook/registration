@@ -26,6 +26,7 @@
 | [선행 Input 연결 (Link / Prefill)](#선행-input-연결-link--prefill) | 선행 값 연결, 동기화, 막힌 Link ([ADR-0010](adr/0010-materialize-link-values.md)) |
 | [값의 출처와 기본값](#값의-출처와-기본값) | 기본값 채우기, 값 출처 배지 ([ADR-0012](adr/0012-default-value-counts-as-filled.md)) |
 | [Registration 생성 경로 (`ORIGIN`)](#registration-생성-경로-origin) | Registration이 만들어지는 경로와 ORIGIN 값 |
+| [입력 완료 알림](#입력-완료-알림) | 처음 입력 완료가 될 때 보내는 메일의 대상과 수신자 |
 | [추천 (Recommendation)](#추천-recommendation) | 기본 System·선행·알람 추천과 사유 문구 |
 | [ADMIN Query 바인드 변수](#admin-query-바인드-변수) | ADMIN이 쓰는 SQL의 바인드, 실행 제한 ([ADR-0005](adr/0005-admin-query-execution-policy.md)) |
 | [저장과 동시 편집](#저장과-동시-편집) | 값 저장 방식, 마지막 저장 우선 ([ADR-0017](adr/0017-changed-fields-last-write-wins.md)) |
@@ -354,6 +355,24 @@
 | PREDECESSOR | 후행 System을 등록하는 흐름에서 선행 System으로 함께 추가 |
 
 - Default System 목록이나 Product Type이 바뀌어도 기존 Project에 자동으로 반영하지 않는다. 누락된 기본 System을 안내하고, 적용 버튼을 제공한다.
+
+### 입력 완료 알림
+
+- Registration이 **처음** `IN_PROGRESS`(입력 완료)가 될 때 한 번 메일을 보낸다. `IN_PROGRESS`로 간 STATUS 이력이 이미 있으면 보내지 않는다(다시 `INCOMPLETE`를 거쳐 돌아오거나 `DONE`·`DEACTIVATED`에서 돌아와도 같다). 생성 즉시 `IN_PROGRESS`인 경우도 보낸다.
+- 수신자는 중복 없이 다음이다. 본인을 빼지 않는다.
+  - 일반 System: System을 추가한 사람(`REGISTRATION.CREATED_BY`) + System Owner.
+  - Default System(`ORIGIN = DEFAULT_SYS`): Project를 추가한 사람(`PROJECT.CREATED_BY`) + System Owner. Revision 생성 때 자동 등록된 PR System도 같다.
+  - `V_HR_USER`에 없거나 메일 주소가 없는 사람은 건너뛴다.
+- 상태 변경과 같은 트랜잭션에서 메일 발송 테이블에 INSERT한다. 기본은 건별 한 통이다. 일괄 적용(버전)·Link 동기화로 여러 건이 바뀌어도 건마다 한 통이다.
+- **Default System 자동 등록**(Project 생성, Revision 생성, "기존 진행 중 Project에 적용")으로 만들어지자마자 입력 완료가 된 건은 **수신자별, Project·Revision별로 묶어** 한 통으로 보낸다. 묶을 건이 그 수신자에게 1개뿐이면 건별 메일과 같다. 같은 요청에서 입력이 남아 INCOMPLETE로 만들어진 건은 묶음에 넣지 않고, 나중에 처음 입력 완료가 될 때 건별로 보낸다.
+  - 제목 `[입력 완료] <Project>/<Revision> · System <N>건`(P System은 Revision 생략, Project 이름은 수신자 팀의 Alias).
+  - 본문은 맨 위에 그 Project의 허브(`/projects/{projectId}`) 바로가기, 이어서 Project·Revision 요약과 System 이름 목록이다. 입력 값은 넣지 않는다.
+- 제목은 `[입력 완료] <Project>/<Revision> · <System 이름>`(P System은 Revision 생략)이다. Project 이름은 수신자 팀의 Alias를 쓴다.
+- 본문은 **HTML**이다(메일 인프라가 HTML 본문을 그대로 발송한다). 인라인 스타일과 표 레이아웃만 쓴다. 위에서 아래로 다음 순서다.
+  1. 입력 화면 바로가기(`/registrations/{regId}`의 Direct Access URL)를 **맨 위**에 둔다.
+  2. 한 줄 요약과 정보 표: Project, Revision(P System은 생략), System, 입력 완료 시각.
+  3. **입력 정보**: 그 Registration이 따르는 System Version의 Input 전부를 입력 폼과 같은 순서로 보여준다. 공통 Section의 Input은 Section 이름 없이 `Input | 값` 표 하나로 합치고, 그 아래에 Item이 있는 Section을 Section 이름 소제목과 함께 `Item | Input | 값` 표로 이어 붙인다(같은 Item은 첫 행에만 이름을 쓴다). 다중 값은 쉼표로 잇고, 비어 있으면 "(비어 있음)"이다. Input 이름은 줄바꿈하지 않는다.
+  - 값은 모두 HTML 이스케이프하고, 한 값이 **200자를 넘으면 200자에서 자르고 `…`를 붙인다.** 민감한 값을 가리는 규칙은 없다(사용자 확인, 2026-10-20).
 
 ### 추천 (Recommendation)
 

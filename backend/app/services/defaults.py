@@ -21,7 +21,7 @@ from app.repositories import defaults as repo
 from app.repositories import predecessors, projects, revisions, systems, versioning
 from app.repositories import registrations as regs
 from app.repositories.projects import ProjectRow
-from app.services import registrations
+from app.services import ready_mail, registrations
 
 
 def check_product_types(conn, codes: list[str], field: str) -> None:
@@ -159,17 +159,19 @@ def _create(conn, s: SystemOut, project_id: int, revision_id: int | None, user: 
 def register_for_project(conn, project_id: int, user: CurrentUser) -> None:
     """On Project creation: the P Default Systems of its Product Type."""
     project = projects.get(conn, project_id)
-    for s, rev_id in _missing(conn, project, None):
-        if s.scope == "P":
-            _create(conn, s, project_id, rev_id, user)
+    with ready_mail.bundled(conn):
+        for s, rev_id in _missing(conn, project, None):
+            if s.scope == "P":
+                _create(conn, s, project_id, rev_id, user)
 
 
 def register_for_revision(conn, project_id: int, revision_id: int, user: CurrentUser) -> None:
     """On Revision creation: the PR Default Systems of the Project's Product Type."""
     project = projects.get(conn, project_id)
-    for s, rev_id in _missing(conn, project, None):
-        if rev_id == revision_id:
-            _create(conn, s, project_id, rev_id, user)
+    with ready_mail.bundled(conn):
+        for s, rev_id in _missing(conn, project, None):
+            if rev_id == revision_id:
+                _create(conn, s, project_id, rev_id, user)
 
 
 def _apply_targets(conn, code: str, only: list[int] | None, viewer_team: str | None):
@@ -205,6 +207,7 @@ def apply_preview(conn, code: str, only: list[int] | None, user: CurrentUser) ->
 
 def apply(conn, code: str, only: list[int] | None, user: CurrentUser) -> int:
     targets = _apply_targets(conn, code, only, user.team_code)
-    for item, s in targets:
-        _create(conn, s, item.project_id, item.revision_id, user)
+    with ready_mail.bundled(conn):
+        for item, s in targets:
+            _create(conn, s, item.project_id, item.revision_id, user)
     return len(targets)

@@ -292,6 +292,18 @@ def has_user_values(conn: oracledb.Connection, reg_id: int) -> bool:
 # --- events ----------------------------------------------------------------------------------
 
 
+def has_status_event(conn: oracledb.Connection, reg_id: int, to_status: str) -> bool:
+    """Whether the Registration was ever recorded as changing to `to_status`."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT COUNT(*) FROM R_REG_EVENT_HIST"
+            " WHERE REG_ID = :r AND EVENT_TYPE = 'STATUS' AND TO_VALUE = :s",
+            r=reg_id,
+            s=to_status,
+        )
+        return cur.fetchone()[0] > 0
+
+
 def add_event(
     conn: oracledb.Connection,
     reg_id: int,

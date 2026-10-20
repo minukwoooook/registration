@@ -12,6 +12,21 @@ def test_send_inserts_one_row(admin_conn):
     admin_conn.rollback()
 
 
+def test_configured_link_base_is_used_by_default_link():
+    # The input-complete mail has no request settings at hand: the adapter keeps MAIL_LINK_BASE.
+    from app.main import create_app
+    from tests.db.helpers import make_settings
+
+    settings = make_settings().model_copy(update={"mail_link_base": "http://portal/common/v3/reg"})
+    try:
+        create_app(settings)
+        assert (
+            mail.default_link("/registrations/7") == "http://portal/common/v3/reg/registrations/7"
+        )
+    finally:
+        mail.configure("")
+
+
 def test_link_appends_the_app_path_as_is():
     # ADR-0022: the portal URL mirrors the app path under its /common/v3/reg prefix.
     assert mail.link(

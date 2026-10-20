@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 
+from app import mail
 from app.actions import registry as action_registry
 from app.actions.dev_fake import DEV_PREFIX
 from app.actions.jira_admin import make_plugin
@@ -30,6 +31,7 @@ from app.logging_config import configure_logging
 def create_app(settings: Settings | None = None) -> FastAPI:
     configure_logging()
     settings = settings or Settings()
+    mail.configure(settings.mail_link_base)
     app = FastAPI(title="Project-System Registration", lifespan=lifespan(settings))
     install_error_handlers(app)
     if settings.dev_clock_enabled:  # local only (D7)

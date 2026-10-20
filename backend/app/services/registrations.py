@@ -13,6 +13,7 @@ from app import clock
 from app.api.errors import ApiError
 from app.auth.adapter import CurrentUser
 from app.engine import query_executor
+from app.engine import ready_mail as ready_mail_rules
 from app.engine.link_rules import Resolved, next_value
 from app.engine.query_executor import QueryPurpose, QueryRejected
 from app.engine.status_engine import (
@@ -66,7 +67,7 @@ from app.repositories import registrations as repo
 from app.repositories.projects import ProjectRow
 from app.repositories.registrations import RegRow
 from app.repositories.revisions import RevisionRow
-from app.services import link_sync, runtime
+from app.services import link_sync, ready_mail, runtime
 
 Cell = tuple[str, str | None]  # (input key, item name)
 
@@ -358,14 +359,21 @@ def recompute(
     reg = repo.get(conn, reg_id)
     ctx = reg_context(conn, reg)
     flag = reg.status if deactivated is None else ("DEACTIVATED" if deactivated else None)
-    result = _evaluate(conn, flag, reg.support_end, ctx, load_state(conn, reg_id, ctx))
+    state = load_state(conn, reg_id, ctx)
+    result = _evaluate(conn, flag, reg.support_end, ctx, state)
     changed = created or result.status != reg.status
+    # Asked before the event below is recorded: that event itself would count as "had".
+    mail_ready = changed and ready_mail_rules.should_send(
+        result.status, repo.has_status_event(conn, reg_id, "IN_PROGRESS")
+    )
     repo.update_status(conn, reg_id, result.status, result.missing_count, changed, user_id)
     if changed:
         repo.add_event(
             conn, reg_id, "STATUS", None if created else reg.status, result.status, reason, user_id
         )
     reg.status, reg.missing_count = result.status, result.missing_count
+    if mail_ready:
+        ready_mail.notify(conn, reg, ctx, state)
     return reg
 
 

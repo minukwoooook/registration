@@ -41,7 +41,8 @@ flowchart LR
     P9l --> P9m[P9m Project 추가 폼 PLM 기준]
     P9m --> P9n[P9n Revision MTO → Project PRA Date]
     P9n --> P9o[P9o Input 쿼리 편집기 바인드 표]
-    P9o --> P10
+    P9o --> P9p[P9p System 입력 완료 알림 메일]
+    P9p --> P10
     P10 --> P11[P11 배치 연동 · Airflow]
 ```
 
@@ -121,6 +122,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 | P9m. Project 추가 폼 PLM 기준 | [plan/P9m-plm-first-project-form.md](plan/P9m-plm-first-project-form.md) |
 | P9n. Revision MTO → Project PRA Date | [plan/P9n-project-pra-date.md](plan/P9n-project-pra-date.md) |
 | P9o. Input 쿼리 편집기 바인드 표 | [plan/P9o-input-query-binds.md](plan/P9o-input-query-binds.md) |
+| P9p. System 입력 완료 알림 메일 | [plan/P9p-ready-mail.md](plan/P9p-ready-mail.md) |
 
 ## P10. 이관 준비 · 전체 회귀
 

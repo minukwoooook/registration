@@ -233,8 +233,12 @@ def hist_count(conn, reg_id: int) -> int:
 
 
 def mails(conn) -> list[tuple]:
+    """The Health Check mails (the input-complete mails of the setup are not counted)."""
     with conn.cursor() as cur:
-        cur.execute("SELECT RECIPIENT, SUBJECT, BODY FROM DEV_MAIL_OUTBOX ORDER BY MAIL_ID")
+        cur.execute(
+            "SELECT RECIPIENT, SUBJECT, BODY FROM DEV_MAIL_OUTBOX"
+            " WHERE SUBJECT LIKE '[상태 체크 오류]%' ORDER BY MAIL_ID"
+        )
         return [(r[0], r[1], r[2].read() if hasattr(r[2], "read") else r[2]) for r in cur]
 
 

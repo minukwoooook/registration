@@ -6,6 +6,14 @@ company DB only this module changes.
 
 import oracledb
 
+_link_base = ""
+
+
+def configure(link_base: str) -> None:
+    """Called once at app start with MAIL_LINK_BASE, for mails sent where no request is at hand."""
+    global _link_base
+    _link_base = link_base
+
 
 def send(conn: oracledb.Connection, recipient: str, subject: str, body: str) -> None:
     with conn.cursor() as cur:
@@ -20,3 +28,7 @@ def send(conn: oracledb.Connection, recipient: str, subject: str, body: str) -> 
 def link(base: str, path: str) -> str:
     """A deep link: the portal URL (MAIL_LINK_BASE) followed by our app path as is (ADR-0022)."""
     return base + path
+
+
+def default_link(path: str) -> str:
+    return link(_link_base, path)
