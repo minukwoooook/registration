@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Button,
   Card,
@@ -40,6 +40,17 @@ import { apiRuntime } from "./runtime";
 // Scope in the PM's words (spec.md → System 선택): P is registered once, PR per Revision.
 const SCOPE_LABEL: Record<string, string> = { P: "Project 공통", PR: "Revision별" };
 
+// The one place that builds the System candidates request, so a cache key always maps to the
+// same URL (no Revision = the Systems of the whole Project, never `revisionId=null`).
+const candidatesOptions = (projectId: number, revisionId: number | null) =>
+  queryOptions({
+    queryKey: ["system-candidates", projectId, revisionId],
+    queryFn: () =>
+      apiFetch<SystemCandidate[]>(
+        `/projects/${projectId}/system-candidates${revisionId != null ? `?revisionId=${revisionId}` : ""}`,
+      ),
+  });
+
 const where = (hub: Hub, revision: number | null, withCode = true) => {
   const rev = hub.revisions.find((r) => r.id === revision)?.name;
   const code = withCode ? ` (${hub.project.code})` : "";
@@ -64,13 +75,7 @@ export function SystemAddPage() {
     queryKey: ["hub", pid],
     queryFn: () => apiFetch<Hub>(`/projects/${pid}/hub`),
   });
-  const candidates = useQuery({
-    queryKey: ["system-candidates", pid, revision],
-    queryFn: () =>
-      apiFetch<SystemCandidate[]>(
-        `/projects/${pid}/system-candidates${revision ? `?revisionId=${revision}` : ""}`,
-      ),
-  });
+  const candidates = useQuery(candidatesOptions(pid, revision));
   if (!hub.data || !candidates.data) return <Spin />;
   const chosen = candidates.data.find((c) => c.systemId === systemId);
   const inputStep = chosen && (chosen.scope === "P" || revision);
@@ -347,12 +352,8 @@ function Picker({
   // The picked PR System in the picked Revision: a new Revision already holds its Default Systems,
   // and the table above only knows the Revision in the URL.
   const inRevision = useQuery({
-    queryKey: ["system-candidates", hub.project.id, planRev],
+    ...candidatesOptions(hub.project.id, planRev),
     enabled: pick?.scope === "PR" && planRev != null,
-    queryFn: () =>
-      apiFetch<SystemCandidate[]>(
-        `/projects/${hub.project.id}/system-candidates?revisionId=${planRev}`,
-      ),
   });
   const checking = pick?.scope === "PR" && planRev != null && inRevision.isFetching;
   const existing =

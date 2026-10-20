@@ -389,6 +389,55 @@ describe("SystemAddPage (S4)", () => {
     expect(router.state.location.search).toBe("?system=3&revision=7");
   });
 
+  it("never asks for system-candidates with a null Revision after adding the first Revision", async () => {
+    let added = false;
+    const created = { id: 7, name: "EVT0", milestones: [] };
+    const asked: (string | null)[] = [];
+    server.use(
+      http.get(`${API}/lookups`, () => HttpResponse.json(LOOKUPS)),
+      http.get(`${API}/projects/1/hub`, () =>
+        HttpResponse.json({ ...HUB, revisions: added ? [created] : [] }),
+      ),
+      http.get(`${API}/projects/1/system-candidates`, ({ request }) => {
+        const rev = new URL(request.url).searchParams.get("revisionId");
+        asked.push(rev);
+        return rev === "null"
+          ? HttpResponse.json(
+              { code: "VALIDATION_FAILED", message: "", fields: [] },
+              { status: 400 },
+            )
+          : HttpResponse.json(CANDIDATES);
+      }),
+      http.get(`${API}/erp/projects/:code/revisions`, () => HttpResponse.json([])),
+      http.post(`${API}/projects/1/revisions`, () => {
+        added = true;
+        return HttpResponse.json(created, { status: 201 });
+      }),
+      targetOnly,
+    );
+    const router = createMemoryRouter(
+      [{ path: "/projects/:pid/systems/new", element: <SystemAddPage /> }],
+      { initialEntries: ["/projects/1/systems/new"] },
+    );
+    render(
+      <QueryClientProvider client={newQueryClient()}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    );
+    await userEvent.click(await screen.findByRole("radio", { name: "Bus Config 선택" }));
+    const plan = screen.getByRole("region", { name: "선택한 System" });
+    await userEvent.click(within(plan).getByRole("button", { name: "+ 새 Revision 추가" }));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(within(dialog).getByRole("radio", { name: "직접 입력" }));
+    await userEvent.type(within(dialog).getByLabelText("Revision 이름"), "evt0");
+    await userEvent.click(within(dialog).getByRole("button", { name: "추가" }));
+    await waitFor(() =>
+      expect(within(plan).getByRole("button", { name: "정보 입력으로 →" })).toBeEnabled(),
+    );
+    expect(asked).not.toContain("null");
+    expect(asked).toContain("7");
+  });
+
   describe("a System that is already registered", () => {
     const DEACTIVATED: SystemCandidate = {
       ...CANDIDATES[1],
