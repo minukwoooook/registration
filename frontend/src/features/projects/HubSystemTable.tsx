@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { C } from "../../app/theme";
 import { groupSpans, sortByGroup, type SystemRow } from "./hubRows";
 
-type Row = SystemRow & { predecessors?: string[]; defaultSystem?: boolean };
+type Row = SystemRow & { defaultSystem?: boolean };
 
 type Props<R extends Row> = {
   rows: R[];
@@ -88,11 +88,6 @@ export function HubSystemTable<R extends Row>({ rows, columns, renderCell, empty
             <td style={td}>
               <b>{row.name}</b>
               {row.defaultSystem && <span style={tag}>기본</span>}
-              {!!row.predecessors?.length && (
-                <span style={{ marginLeft: 6, color: C.muted }}>
-                  선행 {row.predecessors.join(", ")}
-                </span>
-              )}
               {row.description && (
                 <div
                   title={row.description}

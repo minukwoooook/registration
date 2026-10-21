@@ -4,7 +4,6 @@ import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { apiFetch } from "../../api/client";
 import { useLookups } from "../../api/lookups";
-import { useMe } from "../../api/me";
 import type { Hub, HubMatrixRow } from "../../api/types";
 import { overviewUrl } from "../../app/overviewReturn";
 import { C, linkButton, needButton } from "../../app/theme";
@@ -62,12 +61,6 @@ const note = (text: string) => (
   </Typography.Text>
 );
 
-const count = (text: string | number) => (
-  <Typography.Text type="secondary" style={{ fontWeight: 400 }}>
-    {text}
-  </Typography.Text>
-);
-
 // S3 Project 허브, 상세 모드 (/projects/:pid): the 남은 일 panel (입력 필요, 추가 필요), then the
 // registered Project 공통 and Revision별 Systems in tables of the same shape (System Group →
 // System → status). There is no recommendation card (spec.md → Project 허브).
@@ -76,7 +69,6 @@ export function ProjectHubPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const lookups = useLookups();
-  const me = useMe();
   const [q, setQ] = useState("");
   const [addingRevision, setAddingRevision] = useState(false);
   const key = ["hub", pid];
@@ -93,9 +85,6 @@ export function ProjectHubPage() {
   const addPath = `/projects/${project.id}/systems/new`;
   const registeredCommon = commonSystems.filter((s) => s.registrationId != null);
   const found = (r: HubMatrixRow) => r.name.toLowerCase().includes(q.trim().toLowerCase());
-  const registered = revisionMatrix
-    .flatMap((r) => Object.values(r.cells))
-    .filter((c) => c.registrationId != null).length;
   const { needInput, needAdd } = remainingWork(hub.data);
 
   return (
@@ -104,18 +93,12 @@ export function ProjectHubPage() {
       <ProjectInfoCard
         card={project}
         lookups={lookups.data}
-        canManageTeams={me.data?.isAdmin === true}
         onChanged={reload}
         onDeleted={() => navigate("/overview")}
       />
-      <RemainingWork needInput={needInput} needAdd={needAdd} addPath={addPath} />
       {/* In registration order: Revision별 Systems need a Revision first (screens.md → S3). */}
       <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
-        <Button
-          type="primary"
-          style={{ height: 26, padding: "0 10px", borderRadius: 6, fontSize: 12 }}
-          onClick={() => setAddingRevision(true)}
-        >
+        <Button type="primary" style={linkButton(true)} onClick={() => setAddingRevision(true)}>
           + Revision 추가
         </Button>
         {/* One way in: S4 lists every System, Project 공통 and Revision별 alike. */}
@@ -123,6 +106,7 @@ export function ProjectHubPage() {
           + System 추가
         </Link>
       </div>
+      <RemainingWork needInput={needInput} needAdd={needAdd} addPath={addPath} />
       {addingRevision && (
         <RevisionAddDialog
           projectId={project.id}
@@ -152,12 +136,7 @@ export function ProjectHubPage() {
       </Card>
       <Card
         size="small"
-        title={
-          <Space>
-            Revision별 System
-            {count(`등록 ${registered}`)}
-          </Space>
-        }
+        title="Revision별 System"
         extra={
           <Input
             aria-label="System 찾기"

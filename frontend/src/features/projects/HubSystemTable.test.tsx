@@ -32,11 +32,11 @@ describe("HubSystemTable", () => {
     expect(screen.getAllByRole("cell", { name: "Power" })).toHaveLength(1);
   });
 
-  it("puts the description under the name, in full on hover, with 기본 and 선행", () => {
+  it("puts the description under the name, in full on hover, with 기본 but no 선행", () => {
     render(<HubSystemTable rows={ROWS} columns={[]} renderCell={() => null} empty="없음" />);
     expect(screen.getByText("DVFS 테이블")).toHaveAttribute("title", "DVFS 테이블");
     expect(screen.getByText("기본")).toBeInTheDocument();
-    expect(screen.getByText("선행 DVFS")).toBeInTheDocument();
+    expect(screen.queryByText(/선행/)).not.toBeInTheDocument();
   });
 
   it("shows the empty notice across the table", () => {

@@ -223,9 +223,12 @@ test("S3: the 남은 일 panel counts 입력 필요 first and 추가 필요 next
   );
   await expect(
     panel.getByRole("button", {
-      name: "입력 필요 1 · 필수 항목이 비어 있습니다. 눌러서 입력하세요",
+      name: "입력 필요 1 · System이 Project에 등록되었으나 필수 정보가 입력되지 않았습니다. 클릭하여 목록을 확인하세요",
     }),
-  ).toHaveAttribute("aria-expanded", "true");
+  ).toHaveAttribute("aria-expanded", "false");
+  for (const head of await panel.getByRole("button", { expanded: false }).all()) {
+    await head.click();
+  }
   await expect(
     panel.getByText("ML2(26-11-20)까지 추가 필요 · 10일 남음", { exact: true }),
   ).toBeVisible();

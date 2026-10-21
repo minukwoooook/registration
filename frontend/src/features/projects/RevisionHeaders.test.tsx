@@ -60,7 +60,7 @@ describe("RevisionHeaders", () => {
     expect(headers.slice(0, 2)).toEqual(["System Group", "System"]);
     expect(screen.getByRole("cell", { name: "Power" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "DVFS@PROTO" })).toBeInTheDocument();
-    expect(screen.getByRole("cell", { name: "DVFS기본선행 JIRA" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "DVFS기본" })).toBeInTheDocument();
   });
 
   it("leaves adding a Revision to the hub's top button", () => {

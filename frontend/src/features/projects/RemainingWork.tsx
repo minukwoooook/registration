@@ -4,9 +4,6 @@ import { Link } from "react-router";
 import { C, STATE, needButton } from "../../app/theme";
 import type { NeedAdd, NeedInput } from "./hubRows";
 
-// A section with more rows than this starts folded; the counts stay in the summary line.
-const FOLD_OVER = 8;
-
 const stat = (label: string, n: number, hot: boolean) => (
   <span key={label} style={{ display: "inline-flex", alignItems: "baseline", gap: 10 }}>
     <span style={{ fontSize: 12, color: hot ? STATE.need.fg : C.muted }}>{label}</span>
@@ -25,7 +22,7 @@ function Section({
   count: number;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(count <= FOLD_OVER);
+  const [open, setOpen] = useState(false);
   return (
     <div style={{ marginTop: 14 }}>
       <button
@@ -88,7 +85,7 @@ export function RemainingWork({
         <Section
           title="입력 필요"
           count={needInput.length}
-          hint="필수 항목이 비어 있습니다. 눌러서 입력하세요"
+          hint="System이 Project에 등록되었으나 필수 정보가 입력되지 않았습니다. 클릭하여 목록을 확인하세요"
         >
           {needInput.map((i) => {
             const where = i.revisionName ? ` ${i.revisionName}` : "";

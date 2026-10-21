@@ -8,20 +8,9 @@ import { API, renderAt } from "../../test/render";
 import { CARD, LOOKUPS } from "../../test/projectFixtures";
 import { ProjectInfoCard } from "./ProjectInfoCard";
 
-function show(
-  card: ProjectCard = CARD,
-  onChanged = vi.fn(),
-  onDeleted = vi.fn(),
-  canManageTeams = true,
-) {
+function show(card: ProjectCard = CARD, onChanged = vi.fn(), onDeleted = vi.fn()) {
   renderAt(
-    <ProjectInfoCard
-      card={card}
-      lookups={LOOKUPS}
-      canManageTeams={canManageTeams}
-      onChanged={onChanged}
-      onDeleted={onDeleted}
-    />,
+    <ProjectInfoCard card={card} lookups={LOOKUPS} onChanged={onChanged} onDeleted={onDeleted} />,
   );
   return { onChanged, onDeleted };
 }
@@ -70,8 +59,6 @@ describe("ProjectInfoCard", () => {
       "PLM Functional Project Code",
     );
     expect(screen.getByText("PPC-0012").parentElement).toHaveTextContent("PLM Project Code");
-    expect(screen.getByText(/관련 팀: SoC개발팀/)).toBeInTheDocument();
-    expect(screen.getByText(/팀별 과제명: 검증팀 → A칩/)).toBeInTheDocument();
     expect(screen.queryByText(/전사 값과 다름/)).not.toBeInTheDocument();
   });
 
@@ -81,17 +68,18 @@ describe("ProjectInfoCard", () => {
     expect(screen.queryByText("A-Chip")).not.toBeInTheDocument();
   });
 
-  it("shows teams and aliases without 관리 to a PM (ADMIN maps them)", () => {
-    show(CARD, vi.fn(), vi.fn(), false);
-    expect(screen.getByText(/관련 팀: SoC개발팀/)).toBeInTheDocument();
-    expect(screen.getByText(/팀별 과제명: 검증팀 → A칩/)).toBeInTheDocument();
+  it("shows no related teams or team aliases (ADMIN maps them in 기준 정보)", () => {
+    show();
+    expect(screen.queryByText(/관련 팀/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/팀별 과제명/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "관리" })).not.toBeInTheDocument();
   });
 
-  it("opens the teams dialog from either 관리 link", async () => {
+  it("has no 코드 변경 in the menu: the code is edited in 편집", async () => {
     show();
-    await userEvent.click(screen.getAllByRole("button", { name: "관리" })[1]);
-    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Project 메뉴" }));
+    expect(await screen.findByRole("menuitem", { name: "종료로 전환" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "코드 변경" })).not.toBeInTheDocument();
   });
 
   it("resyncs only the fields ticked in the comparison", async () => {
@@ -135,10 +123,13 @@ describe("ProjectInfoCard", () => {
     "PLM Project Name",
     "PLM Project Code",
     "Project NickName",
+    "Project Code",
     "PLM Functional Project Code",
     "PRA Date",
   ];
-  const LOCKED = EDIT_LABELS.filter((l) => l !== "Project NickName" && l !== "PRA Date");
+  const LOCKED = EDIT_LABELS.filter(
+    (l) => l !== "Project NickName" && l !== "Project Code" && l !== "PRA Date",
+  );
 
   async function openEdit(card: ProjectCard = CARD) {
     show(card);
@@ -146,18 +137,23 @@ describe("ProjectInfoCard", () => {
     return screen.findByRole("dialog");
   }
 
-  it("lists the edit fields in form order with Project NickName and PRA Date required", async () => {
+  it("lists the edit fields in form order with Project NickName, Project Code and PRA Date required", async () => {
     const dialog = await openEdit();
     const labels = [...dialog.querySelectorAll("label")].map((l) => l.textContent);
-    expect(labels.slice(0, 6)).toEqual(EDIT_LABELS);
+    expect(labels.slice(0, 7)).toEqual(EDIT_LABELS);
     const required = [...dialog.querySelectorAll("label.ant-form-item-required")];
-    expect(required.map((l) => l.textContent)).toEqual(["Project NickName", "PRA Date"]);
+    expect(required.map((l) => l.textContent)).toEqual([
+      "Project NickName",
+      "Project Code",
+      "PRA Date",
+    ]);
   });
 
   it("locks the ERP values of a linked ERP project, but never the PRA Date", async () => {
     const dialog = await openEdit();
     for (const l of LOCKED) expect(within(dialog).getByLabelText(l)).toBeDisabled();
     expect(within(dialog).getByLabelText("Project NickName")).toBeEnabled();
+    expect(within(dialog).getByLabelText("Project Code")).toBeEnabled();
     expect(within(dialog).getByLabelText("PRA Date")).toBeEnabled();
   });
 
@@ -211,16 +207,37 @@ describe("ProjectInfoCard", () => {
     );
   });
 
-  it("does not say a code change links to the ERP", async () => {
-    show();
-    await userEvent.click(screen.getByRole("button", { name: "Project 메뉴" }));
-    await userEvent.click(await screen.findByRole("menuitem", { name: "코드 변경" }));
+  it("changes the code through the code API only when it changed", async () => {
+    const code = capture("patch", "/projects/1/code");
+    const patch = capture("patch", "/projects/1");
+    const { onChanged } = show();
+    await userEvent.click(screen.getByRole("button", { name: "편집" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("변경 이력이 남습니다.")).toBeInTheDocument();
-    expect(within(dialog).queryByText(/전사/)).not.toBeInTheDocument();
+    expect(within(dialog).getByLabelText("Project Code")).toHaveValue(CARD.code);
+    await userEvent.clear(within(dialog).getByLabelText("Project Code"));
+    await userEvent.type(within(dialog).getByLabelText("Project Code"), "PRJ9");
+    await userEvent.click(within(dialog).getByRole("button", { name: "저장" }));
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+    expect(code.body).toEqual({ code: "PRJ9" });
+    expect(patch.body).toMatchObject({ name: CARD.name });
   });
 
-  it("links to the project already using a new code", async () => {
+  it("does not call the code API when the code is unchanged", async () => {
+    const code = capture("patch", "/projects/1/code");
+    const patch = capture("patch", "/projects/1");
+    const { onChanged } = show();
+    await userEvent.click(screen.getByRole("button", { name: "편집" }));
+    await userEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "저장" }),
+    );
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+    expect(code.body).toBeUndefined();
+    expect(patch.body).toBeDefined();
+  });
+
+  it("links to the project already using a new code and saves nothing else", async () => {
+    const patch = capture("patch", "/projects/1");
     server.use(
       http.patch(`${API}/projects/1/code`, () =>
         HttpResponse.json(
@@ -233,17 +250,18 @@ describe("ProjectInfoCard", () => {
         ),
       ),
     );
-    show();
-    await userEvent.click(screen.getByRole("button", { name: "Project 메뉴" }));
-    await userEvent.click(await screen.findByRole("menuitem", { name: "코드 변경" }));
+    const { onChanged } = show();
+    await userEvent.click(screen.getByRole("button", { name: "편집" }));
     const dialog = await screen.findByRole("dialog");
-    await userEvent.clear(within(dialog).getByLabelText("새 Project Code"));
-    await userEvent.type(within(dialog).getByLabelText("새 Project Code"), "PRJ7");
-    await userEvent.click(within(dialog).getByRole("button", { name: "변경" }));
+    await userEvent.clear(within(dialog).getByLabelText("Project Code"));
+    await userEvent.type(within(dialog).getByLabelText("Project Code"), "PRJ7");
+    await userEvent.click(within(dialog).getByRole("button", { name: "저장" }));
     expect(await within(dialog).findByRole("link", { name: "그 Project 열기" })).toHaveAttribute(
       "href",
       "/projects/7",
     );
+    expect(patch.body).toBeUndefined();
+    expect(onChanged).not.toHaveBeenCalled();
   });
 
   it("closes the project", async () => {

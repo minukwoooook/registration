@@ -5,7 +5,7 @@ import { Route, Routes } from "react-router";
 import { describe, expect, it } from "vitest";
 import type { Hub, Me } from "../../api/types";
 import { server } from "../../mocks/server";
-import { ADMIN_ME, API, meHandler, PM_ME, renderAt } from "../../test/render";
+import { API, meHandler, PM_ME, renderAt } from "../../test/render";
 import { CARD, LOOKUPS } from "../../test/projectFixtures";
 import { C } from "../../app/theme";
 import { ProjectHubPage } from "./ProjectHubPage";
@@ -161,7 +161,7 @@ describe("ProjectHubPage (S3 상세 모드)", () => {
     expect(perfEvt2).toHaveStyle({ color: C.faint });
     expect(within(matrix).queryByText(/추천|D\+3/)).not.toBeInTheDocument();
     expect(within(matrix).queryByText("PowerSim")).not.toBeInTheDocument();
-    expect(within(matrix).getByText("등록 2")).toBeInTheDocument();
+    expect(within(matrix).queryByText(/^등록 \d/)).not.toBeInTheDocument();
 
     // One way in, whatever the System's Scope (spec.md → Project 허브).
     expect(screen.getByRole("link", { name: "+ System 추가" })).toHaveAttribute(
@@ -185,6 +185,10 @@ describe("ProjectHubPage (S3 상세 모드)", () => {
     expect(within(panel).getByRole("group", { name: "남은 일 집계" })).toHaveTextContent(
       "입력 필요1추가 필요1",
     );
+    // the sections start folded
+    for (const b of within(panel).getAllByRole("button", { expanded: false })) {
+      await userEvent.click(b);
+    }
     // the alarm sentence names no Revision: the target says it
     expect(within(panel).getByText("ML2(26-09-29)까지 추가 필요 · 3일 지남")).toBeInTheDocument();
     expect(within(panel).getByRole("link", { name: "Perf EVT2 추가하기" })).toHaveAttribute(
@@ -197,25 +201,34 @@ describe("ProjectHubPage (S3 상세 모드)", () => {
     );
   });
 
-  it("puts the 남은 일 panel right under the Project card, above the add buttons and tables", async () => {
+  it("puts the add buttons right under the Project card, above the 남은 일 panel and tables", async () => {
     show(MIXED);
     const panel = await screen.findByRole("region", { name: "남은 일" });
     const before = (a: Element, b: Element) =>
       a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING;
-    expect(before(screen.getByRole("heading", { name: "A-Chip Platform" }), panel)).toBeTruthy();
-    expect(before(panel, screen.getByRole("button", { name: "+ Revision 추가" }))).toBeTruthy();
+    const addRevision = screen.getByRole("button", { name: "+ Revision 추가" });
+    const addSystem = screen.getByRole("link", { name: "+ System 추가" });
+    expect(
+      before(screen.getByRole("heading", { name: "A-Chip Platform" }), addRevision),
+    ).toBeTruthy();
+    expect(before(addSystem, panel)).toBeTruthy();
     expect(before(panel, card("Project 공통 System"))).toBeTruthy();
+  });
+
+  it("draws the two add buttons the same size", async () => {
+    show(MIXED);
+    const addRevision = await screen.findByRole("button", { name: "+ Revision 추가" });
+    const addSystem = screen.getByRole("link", { name: "+ System 추가" });
+    for (const prop of ["height", "padding", "fontSize", "borderRadius"] as const) {
+      expect(addRevision.style[prop]).toBe(addSystem.style[prop]);
+      expect(addRevision.style[prop]).not.toBe("");
+    }
   });
 
   it("says nothing needs input on a Project with no registrations", async () => {
     show();
     const panel = await screen.findByRole("region", { name: "남은 일" });
     expect(within(panel).getByText("입력이 필요한 System이 없습니다")).toBeInTheDocument();
-  });
-
-  it("offers 관리 of teams and aliases to an ADMIN only", async () => {
-    show(HUB, ADMIN_ME);
-    expect(await screen.findAllByRole("button", { name: "관리" })).toHaveLength(2);
   });
 
   it("returns to the remembered overview list", async () => {

@@ -20,7 +20,6 @@ import { Link } from "react-router";
 import { ApiError, apiFetch } from "../../api/client";
 import type { Lookups, ProjectCard } from "../../api/types";
 import { C, TITLE } from "../../app/theme";
-import { TeamsAliasesDialog } from "./TeamsAliasesDialog";
 
 // Compared/resynced ERP fields (spec.md → Project 허브).
 const FIELD_LABEL: Record<string, string> = {
@@ -43,15 +42,13 @@ const lockedInEdit = (card: ProjectCard, f: ErpField) => {
 type Props = {
   card: ProjectCard;
   lookups: Lookups;
-  /** Related Teams and Team Aliases are edited by ADMIN only; a PM sees just the values. */
-  canManageTeams: boolean;
   onChanged: () => void;
   onDeleted: () => void;
 };
-type Dialog = "resync" | "edit" | "code" | "teams" | null;
+type Dialog = "resync" | "edit" | null;
 
-// S3 → Project 정보 카드: values, "전사 값과 다름", edit, code change, teams, close, delete.
-export function ProjectInfoCard({ card, lookups, canManageTeams, onChanged, onDeleted }: Props) {
+// S3 → Project 정보 카드: values, "전사 값과 다름", edit (with the Project Code), close, delete.
+export function ProjectInfoCard({ card, lookups, onChanged, onDeleted }: Props) {
   const [dialog, setDialog] = useState<Dialog>(null);
   const close = () => setDialog(null);
   const done = () => {
@@ -60,7 +57,6 @@ export function ProjectInfoCard({ card, lookups, canManageTeams, onChanged, onDe
   };
   const productType = (code: string | null) =>
     lookups.productTypes.find((t) => t.code === code)?.name ?? code;
-  const teamName = (code: string) => lookups.teams.find((t) => t.code === code)?.name ?? code;
 
   const setStatus = useMutation({
     mutationFn: (status: string) =>
@@ -82,16 +78,6 @@ export function ProjectInfoCard({ card, lookups, canManageTeams, onChanged, onDe
       cancelText: "취소",
       onOk: () => remove.mutateAsync(),
     });
-  const manage = canManageTeams && (
-    <Button
-      type="link"
-      size="small"
-      style={{ padding: 0, height: "auto" }}
-      onClick={() => setDialog("teams")}
-    >
-      관리
-    </Button>
-  );
   const strong = (v: string | null) => (
     <b className="mono" style={{ color: C.text }}>
       {v ?? "─"}
@@ -171,17 +157,14 @@ export function ProjectInfoCard({ card, lookups, canManageTeams, onChanged, onDe
             trigger={["click"]}
             menu={{
               items: [
-                { key: "code", label: "코드 변경" },
                 { key: "status", label: closed ? "진행으로 전환" : "종료로 전환" },
                 { type: "divider" },
                 { key: "delete", label: "Project 삭제", danger: true },
               ],
               onClick: ({ key }) =>
-                key === "code"
-                  ? setDialog("code")
-                  : key === "status"
-                    ? setStatus.mutate(closed ? "ONGOING" : "CLOSED")
-                    : confirmDelete(),
+                key === "status"
+                  ? setStatus.mutate(closed ? "ONGOING" : "CLOSED")
+                  : confirmDelete(),
             }}
           >
             <Button size="small" icon={<MoreOutlined />} aria-label="Project 메뉴" />
@@ -195,14 +178,6 @@ export function ProjectInfoCard({ card, lookups, canManageTeams, onChanged, onDe
             PRA Date{" "}
             {card.praDate ? strong(card.praDate) : <b style={{ color: C.warn }}>PRA 미정</b>}
           </span>
-          <span>
-            관련 팀: {card.teams.map(teamName).join(", ") || "없음"} {manage}
-          </span>
-          <span>
-            팀별 과제명:{" "}
-            {card.aliases.map((a) => `${teamName(a.teamCode)} → ${a.alias}`).join(", ") || "없음"}{" "}
-            {manage}
-          </span>
           {card.attrs.map((a) => (
             <span key={a.key}>
               {a.label} <b style={{ color: C.text }}>{a.value}</b>
@@ -213,10 +188,6 @@ export function ProjectInfoCard({ card, lookups, canManageTeams, onChanged, onDe
       {dialog === "resync" && <ResyncDialog card={card} onDone={done} onCancel={close} />}
       {dialog === "edit" && (
         <EditDialog card={card} lookups={lookups} onDone={done} onCancel={close} />
-      )}
-      {dialog === "code" && <CodeDialog card={card} onDone={done} onCancel={close} />}
-      {dialog === "teams" && (
-        <TeamsAliasesDialog card={card} lookups={lookups} onSaved={done} onCancel={close} />
       )}
     </Card>
   );
@@ -295,6 +266,8 @@ function ResyncDialog({ card, onDone, onCancel }: DialogProps) {
 }
 
 function EditDialog({ card, lookups, onDone, onCancel }: DialogProps & { lookups: Lookups }) {
+  const [code, setCode] = useState(card.code);
+  const [inUse, setInUse] = useState<string | null>(null);
   const [v, setV] = useState({
     name: card.name,
     productType: card.productType,
@@ -308,15 +281,26 @@ function EditDialog({ card, lookups, onDone, onCancel }: DialogProps & { lookups
   );
   const set = (patch: Partial<typeof v>) => setV((x) => ({ ...x, ...patch }));
   const save = useMutation({
-    mutationFn: () =>
-      apiFetch(`/projects/${card.id}`, {
+    meta: { silent: true },
+    // The code is checked first: a code another Project uses saves nothing.
+    mutationFn: async () => {
+      if (code.trim() !== card.code) {
+        await apiFetch(`/projects/${card.id}/code`, { method: "PATCH", body: { code } });
+      }
+      return apiFetch(`/projects/${card.id}`, {
         method: "PATCH",
         body: {
           ...v,
           attrs: Object.fromEntries(Object.entries(attrs).map(([k, x]) => [k, x.trim() || null])),
         },
-      }),
+      });
+    },
+    onMutate: () => setInUse(null),
     onSuccess: onDone,
+    onError: (e) => {
+      const f = e instanceof ApiError ? e.fields.find((x) => x.reason === "IN_USE") : undefined;
+      setInUse(f?.detail ?? null);
+    },
   });
   return (
     <Modal
@@ -324,7 +308,10 @@ function EditDialog({ card, lookups, onDone, onCancel }: DialogProps & { lookups
       title="Project 정보 수정"
       okText="저장"
       cancelText="취소"
-      okButtonProps={{ loading: save.isPending, disabled: !v.name.trim() || !v.praDate }}
+      okButtonProps={{
+        loading: save.isPending,
+        disabled: !v.name.trim() || !code.trim() || !v.praDate,
+      }}
       onOk={() => save.mutate()}
       onCancel={onCancel}
     >
@@ -358,6 +345,9 @@ function EditDialog({ card, lookups, onDone, onCancel }: DialogProps & { lookups
         <Form.Item label="Project NickName" htmlFor="e-name" required>
           <Input id="e-name" value={v.name} onChange={(e) => set({ name: e.target.value })} />
         </Form.Item>
+        <Form.Item label="Project Code" htmlFor="e-code" required extra="변경 이력이 남습니다.">
+          <Input id="e-code" value={code} onChange={(e) => setCode(e.target.value)} />
+        </Form.Item>
         <Form.Item label="PLM Functional Project Code" htmlFor="e-plm-code">
           <Input
             id="e-plm-code"
@@ -390,38 +380,6 @@ function EditDialog({ card, lookups, onDone, onCancel }: DialogProps & { lookups
           </Form.Item>
         ))}
       </Form>
-    </Modal>
-  );
-}
-
-function CodeDialog({ card, onDone, onCancel }: DialogProps) {
-  const [code, setCode] = useState(card.code);
-  const [inUse, setInUse] = useState<string | null>(null);
-  const change = useMutation({
-    meta: { silent: true },
-    mutationFn: () => apiFetch(`/projects/${card.id}/code`, { method: "PATCH", body: { code } }),
-    onSuccess: onDone,
-    onError: (e) => {
-      const f = e instanceof ApiError ? e.fields.find((x) => x.reason === "IN_USE") : undefined;
-      setInUse(f?.detail ?? null);
-    },
-  });
-  return (
-    <Modal
-      open
-      title="Project Code 변경"
-      okText="변경"
-      cancelText="취소"
-      okButtonProps={{ loading: change.isPending, disabled: !code.trim() || code === card.code }}
-      onOk={() => change.mutate()}
-      onCancel={onCancel}
-    >
-      <Typography.Paragraph type="secondary">변경 이력이 남습니다.</Typography.Paragraph>
-      <Form layout="vertical">
-        <Form.Item label="새 Project Code" htmlFor="new-code">
-          <Input id="new-code" value={code} onChange={(e) => setCode(e.target.value)} />
-        </Form.Item>
-      </Form>
       {inUse && (
         <Alert
           type="error"
@@ -430,7 +388,7 @@ function CodeDialog({ card, onDone, onCancel }: DialogProps) {
           description={<Link to={`/projects/${inUse}`}>그 Project 열기</Link>}
         />
       )}
-      {change.isError && !inUse && <Alert type="error" showIcon message={change.error.message} />}
+      {save.isError && !inUse && <Alert type="error" showIcon message={save.error.message} />}
     </Modal>
   );
 }

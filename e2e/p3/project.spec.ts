@@ -140,11 +140,10 @@ test("a LOCAL project needs all seven fields, cannot take a code in use, and a c
   await expect(app.getByText("로컬 과제", { exact: true })).toBeVisible();
   const id = await hubIdFromUrl(page);
 
-  await app.getByRole("button", { name: "Project 메뉴" }).click();
-  await app.getByRole("menuitem", { name: "코드 변경" }).click();
+  await app.getByRole("button", { name: "편집" }).click();
   const dialog = app.getByRole("dialog");
-  await dialog.getByLabel("새 Project Code").fill("PRJ1"); // the seeded A칩 uses it
-  await dialog.getByRole("button", { name: "변경" }).click();
+  await dialog.getByLabel("Project Code", { exact: true }).fill("PRJ1"); // the seeded A칩 uses it
+  await dialog.getByRole("button", { name: "저장" }).click();
   const link = dialog.getByRole("link", { name: "그 Project 열기" });
   await expect(link).toBeVisible();
   const [[a칩]] = await query<[number]>(
@@ -153,8 +152,8 @@ test("a LOCAL project needs all seven fields, cannot take a code in use, and a c
   await expect(link).toHaveAttribute("href", `/projects/${a칩}`);
 
   const newCode = `LOCAL-NEW-${n}`;
-  await dialog.getByLabel("새 Project Code").fill(newCode);
-  await dialog.getByRole("button", { name: "변경" }).click();
+  await dialog.getByLabel("Project Code", { exact: true }).fill(newCode);
+  await dialog.getByRole("button", { name: "저장" }).click();
   await expect(dialog).toBeHidden();
   await expect(app.getByText(newCode)).toBeVisible();
   const hist = await query<[string]>(
@@ -227,21 +226,18 @@ test("a team's alias is what that team sees under the PLM name, and search finds
   });
   const { id } = await created.json();
 
-  // Related Teams and Team Aliases are mapped by ADMIN; a PM only sees them.
+  // Related Teams and Team Aliases are mapped by ADMIN in 기준 정보; the hub does not show them.
   await page.goto(shell("pm01", `/projects/${id}`));
-  let app = page.frameLocator("#app");
-  await expect(app.getByText("관련 팀: 없음")).toBeVisible(); // the creator's team is not added
+  const app = page.frameLocator("#app");
+  await expect(app.getByText(/관련 팀|팀별 과제명/)).toHaveCount(0);
   await expect(app.getByRole("button", { name: "관리" })).toHaveCount(0);
 
-  await page.goto(shell("adm01", `/projects/${id}`));
-  app = page.frameLocator("#app");
-  await app.getByRole("button", { name: "관리" }).first().click();
-  const dialog = app.getByRole("dialog");
-  await dialog.getByLabel("다른 팀 과제명 추가").click();
-  await app.getByTitle("검증팀", { exact: true }).click();
-  await dialog.getByLabel("검증팀 과제명").fill("오메가");
-  await dialog.getByRole("button", { name: "저장" }).click();
-  await expect(dialog).toBeHidden();
+  const mapped = await request.put(`${API}/projects/${id}/aliases`, {
+    headers: { "X-User-Id": "adm01" },
+    data: { aliases: [{ teamCode: "VERIFY", alias: "오메가" }] },
+  });
+  expect(mapped.ok()).toBeTruthy();
+  await page.goto(shell("pm01", `/projects/${id}`));
   // The hub shows the PLM name and the NickName to everyone.
   await expect(
     app.getByRole("heading", { name: "Omega Chip PLM" }),
