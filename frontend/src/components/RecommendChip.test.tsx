@@ -8,7 +8,7 @@ describe("RecommendChip", () => {
     renderAt(
       <RecommendChip
         name="LibMgr"
-        reasons={[{ kind: "DEFAULT_SYSTEM", predecessors: [] }]}
+        reasons={[{ kind: "DEFAULT_SYSTEM", predecessors: [], successors: [] }]}
         to="/projects/1/systems/new?system=9"
       />,
     );
@@ -22,8 +22,8 @@ describe("RecommendChip", () => {
     renderAt(
       <RecommendChip
         reasons={[
-          { kind: "ALARM_DUE", milestone: "ML2", daysLeft: 14, predecessors: [] },
-          { kind: "DEFAULT_SYSTEM", predecessors: [] },
+          { kind: "ALARM_DUE", milestone: "ML2", daysLeft: 14, predecessors: [], successors: [] },
+          { kind: "DEFAULT_SYSTEM", predecessors: [], successors: [] },
         ]}
         daysLeft={14}
         to="/x"
@@ -37,7 +37,9 @@ describe("RecommendChip", () => {
   it("marks a passed Milestone as overdue", () => {
     renderAt(
       <RecommendChip
-        reasons={[{ kind: "ALARM_DUE", milestone: "ML2", daysLeft: -3, predecessors: [] }]}
+        reasons={[
+          { kind: "ALARM_DUE", milestone: "ML2", daysLeft: -3, predecessors: [], successors: [] },
+        ]}
         daysLeft={-3}
         to="/x"
       />,
@@ -50,7 +52,9 @@ describe("RecommendChip", () => {
     renderAt(
       <RecommendChip
         name="Perf"
-        reasons={[{ kind: "ALARM_DUE", milestone: "ML2", daysLeft: 5, predecessors: [] }]}
+        reasons={[
+          { kind: "ALARM_DUE", milestone: "ML2", daysLeft: 5, predecessors: [], successors: [] },
+        ]}
         daysLeft={5}
         to="/x"
       />,
@@ -68,14 +72,16 @@ describe("RecommendChip", () => {
           name="EVT0"
           label="PowerSim EVT0 등록"
           tip="DVFS(선행시스템) 등록됨"
-          reasons={[{ kind: "SUCCESSOR_OF_REGISTERED", predecessors: ["DVFS"] }]}
+          reasons={[{ kind: "SUCCESSOR_OF_REGISTERED", predecessors: ["DVFS"], successors: [] }]}
           to="/a"
         />
         <RecommendChip
           name="EVT1"
           label="PowerSim EVT1 등록"
           tip="EVT1 ML2(26-09-29)까지 추가 필요 · 3일 지남"
-          reasons={[{ kind: "ALARM_DUE", milestone: "ML2", daysLeft: -3, predecessors: [] }]}
+          reasons={[
+            { kind: "ALARM_DUE", milestone: "ML2", daysLeft: -3, predecessors: [], successors: [] },
+          ]}
           daysLeft={-3}
           to="/b"
         />

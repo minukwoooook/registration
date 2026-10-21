@@ -76,7 +76,7 @@ const DEPENDENTS: Dependents = {
   ],
 };
 
-function show(preds = [SYSTEMS[1]]) {
+function show(preds = [SYSTEMS[1]], system = DVFS) {
   const puts: unknown[] = [];
   let current = preds;
   server.use(
@@ -100,11 +100,20 @@ function show(preds = [SYSTEMS[1]]) {
       return HttpResponse.json({ predecessors: [] });
     }),
   );
-  renderAt(<DepsTab system={DVFS} />);
+  renderAt(<DepsTab system={system} />);
   return puts;
 }
 
 describe("DepsTab (S8 선후행 · 연결)", () => {
+  it("marks a PR predecessor of a P System as guidance only", async () => {
+    // spec.md → PR 선행 → P 후행
+    const portal = { ...sys(1, "PORTAL", "P"), draftVersionId: 11 };
+    show([SYSTEMS[1], SYSTEMS[2]], portal);
+    const preds = await screen.findByRole("region", { name: "선행 System" });
+    expect(await within(preds).findByText("TRACEX · PR")).toBeInTheDocument();
+    expect(within(preds).getAllByText("등록 안내 전용 · 연결 불가")).toHaveLength(1);
+  });
+
   it("keeps card titles on one line; a narrow header row wraps instead (style.md → 반응형)", async () => {
     show();
     for (const name of ["선행 System", "Input 연결"]) {

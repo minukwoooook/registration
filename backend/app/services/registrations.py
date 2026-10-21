@@ -39,6 +39,7 @@ from app.models.registrations import (
     Invalidated,
     LinkIssue,
     MissingOut,
+    PredRevision,
     ProjectRef,
     RefName,
     RegDeleteOut,
@@ -68,6 +69,7 @@ from app.repositories.projects import ProjectRow
 from app.repositories.registrations import RegRow
 from app.repositories.revisions import RevisionRow
 from app.services import link_sync, ready_mail, runtime
+from app.services.predecessors import unavailable_reason
 
 Cell = tuple[str, str | None]  # (input key, item name)
 
@@ -843,15 +845,38 @@ def _form_body(conn, ctx: Ctx, state: State, result: StatusResult, user_id: str)
         for m in result.missing
     ]
     rev = ctx.revision.id if ctx.revision else None
-    predecessors = [
-        FormPredecessor(
-            system_id=p.system_id,
-            name=p.system_name,
-            registration_id=p.reg.id if p.reg else None,
-            status=p.reg.status if p.reg else None,
+    project_revs = revisions.list_for(conn, ctx.project.id)
+    predecessors = []
+    for p in link_sync.predecessors_of(conn, ctx.system.id, ctx.project.id, rev):
+        s = systems.get(conn, p.system_id)
+        per_rev = None
+        if ctx.system.scope == "P" and s.scope == "PR":  # spec.md → PR 선행 → P 후행
+            per_rev = []
+            for r in project_revs:
+                reg_id = repo.find(conn, s.id, ctx.project.id, r.id)
+                reg = repo.get(conn, reg_id) if reg_id else None
+                per_rev.append(
+                    PredRevision(
+                        revision_id=r.id,
+                        revision_name=r.name,
+                        registration_id=reg_id,
+                        status=reg.status if reg else None,
+                    )
+                )
+        reason = unavailable_reason(s.latest_version_id is not None, s.use)
+        predecessors.append(
+            FormPredecessor(
+                system_id=p.system_id,
+                name=p.system_name,
+                description=s.description,
+                scope=s.scope,
+                available=reason is None,
+                unavailable_reason=reason,
+                registration_id=p.reg.id if p.reg else None,
+                status=p.reg.status if p.reg else None,
+                revisions=per_rev,
+            )
         )
-        for p in link_sync.predecessors_of(conn, ctx.system.id, ctx.project.id, rev)
-    ]
     sources = link_sync.Preds(conn, ctx.system.id, ctx.project.id, rev)
     issues = []
     for (k, i), d in _link_issues(links(conn, ctx, state)).items():

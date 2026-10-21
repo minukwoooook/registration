@@ -40,6 +40,7 @@
 | P9n Revision MTO → Project PRA Date | 완료 | 2026-10-19 | `p9n-done` |
 | [P9o Input 쿼리 편집기 바인드 표](plan/P9o-input-query-binds.md) | 완료 | 2026-10-20 | `p9o-done` |
 | [P9p System 입력 완료 알림 메일](plan/P9p-ready-mail.md) | 완료 | 2026-10-20 | `p9p-done` |
+| [P9q PR 선행 → P 후행 등록 안내](plan/P9q-pr-predecessor-of-p.md) | 완료 | 2026-10-21 | `p9q-done` |
 | P10 이관 준비 | 대기 | | |
 | P11 배치 연동 (Airflow) | 대기 | | |
 

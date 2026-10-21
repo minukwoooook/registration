@@ -16,7 +16,7 @@
 | [4-1. System 기준 화면](#4-1-system-기준-화면) | 한 System의 등록 목록과 값 비교 |
 | [5. 시스템 현황 (Health Check) 페이지](#5-시스템-현황-health-check-페이지) | 상태 체크 실행·판정·히트맵 |
 | [6. Milestone 알람](#6-milestone-알람) | 알람 규칙, 발송, 중복 방지 |
-| [비즈니스 규칙](#비즈니스-규칙) | 아래 8개 절. 화면과 무관하게 적용되는 판정 규칙 |
+| [비즈니스 규칙](#비즈니스-규칙) | 아래 9개 절. 화면과 무관하게 적용되는 판정 규칙 |
 
 비즈니스 규칙 절:
 
@@ -24,6 +24,7 @@
 |---|---|
 | [Registration Status](#registration-status) | 상태 판정, 입력 필요 개수, 상태 재계산 트리거 ([ADR-0009](adr/0009-stored-status-single-engine.md)) |
 | [선행 Input 연결 (Link / Prefill)](#선행-input-연결-link--prefill) | 선행 값 연결, 동기화, 막힌 Link ([ADR-0010](adr/0010-materialize-link-values.md)) |
+| [PR 선행 → P 후행](#pr-선행--p-후행) | Revision별 System이 Project 공통 System의 선행일 때의 판정과 안내 ([ADR-0029](adr/0029-pr-predecessor-of-p-guidance-only.md)) |
 | [값의 출처와 기본값](#값의-출처와-기본값) | 기본값 채우기, 값 출처 배지 ([ADR-0012](adr/0012-default-value-counts-as-filled.md)) |
 | [Registration 생성 경로 (`ORIGIN`)](#registration-생성-경로-origin) | Registration이 만들어지는 경로와 ORIGIN 값 |
 | [입력 완료 알림](#입력-완료-알림) | 처음 입력 완료가 될 때 보내는 메일의 대상과 수신자 |
@@ -73,7 +74,7 @@
   - System Code도 System 이름에서 같은 규칙으로 만든다. 다른 점은 대문자로 바꾸고, 영문자로 시작하지 않으면 `SYS_`를 붙이고, 다른 System의 Code와 겹치면 `_2`, `_3`…을 붙이는 것이다(예: "Bus Config" → `BUS_CONFIG`).
   - Draft에서 새로 만든 Input·Section의 Key는 발행 전까지 고칠 수 있다. 한 번 발행된 Key는 바꿀 수 없다.
   - 타입별 속성(아래 표)
-  - 선행 Input 연결(Link 또는 Prefill). **Checkbox는 선행 연결을 받을 수 없다**(Draft 저장·발행 시 검사).
+  - 선행 Input 연결(Link 또는 Prefill). **Checkbox는 선행 연결을 받을 수 없다**(Draft 저장·발행 시 검사). P System의 연결 후보에는 PR 선행을 보이지 않는다(비즈니스 규칙 'PR 선행 → P 후행').
 - Input 타입
 
   | 타입 | 동작 | 저장 |
@@ -99,7 +100,7 @@
   - 미리보기의 변화 사유는 기본값으로 채워질 칸, 새로 생기는 누락, 해소되는 누락이다.
 - **선후행 관계**: 후행 System 화면에서 선행 System을 지정한다.
   - 여러 선행과 다단계 연결을 허용한다.
-  - 순환 관계와 PR→P 관계는 금지한다.
+  - 순환 관계는 금지한다. PR 선행 → P 후행은 지정할 수 있지만 **등록 안내 전용**이라 Input 연결(Link/Prefill)을 할 수 없다(비즈니스 규칙 'PR 선행 → P 후행'). Scope를 바꿔 PR 선행 → P 후행 Input 연결이 생기면 막는다.
   - Input 연결은 선행 목록에 있는 System만 가리킬 수 있다. 이 System의 최신 발행 버전이나 Draft에 어떤 선행을 가리키는 연결이 있으면, 그 선행은 목록에서 뺄 수 없다.
   - 선행 System 화면에는 "이 Input을 참조하는 후행 System"을 표시한다. 참조되는 Input을 바꾸거나 삭제하려 하면 경고한다.
   - **필수 Link가 필수 아닌 원본을 가리키면 경고한다**(막지 않음). 원본 칸이 비어도 선행은 IN_PROGRESS가 될 수 있어, 후행이 계속 INCOMPLETE로 남을 수 있기 때문이다. Draft 조회와 발행 응답의 경고로 돌려주고, 변경 요약·발행 확인과 그 Input의 속성 패널에 보여준다. 원본의 필수 여부는 연결 원본과 같이 선행의 최신 발행 버전 기준이다. Prefill과 필수가 아닌 Link는 대상이 아니다.
@@ -152,10 +153,12 @@
 - **남은 일 패널**: 이 Project에 남은 일을 현황으로 나열한다. PM이 여럿이고 각자 필요한 System만 등록할 수 있으므로 순서를 정하거나 완료를 선언하지 않는다. 위에서부터 입력 필요, 추가 필요 순이다.
   - **입력 필요**: 이 Project의 INCOMPLETE Registration(Project 공통과 Revision별 모두)을 한 줄에 하나씩, 남은 필수 개수와 입력 화면으로 가는 [입력하기]와 함께 보여준다. 없으면 "입력이 필요한 System이 없습니다" 한 줄만 쓴다.
   - **추가 필요**: 알람이 도래한(기한 지남 포함) 미등록 칸을 대상(Project 공통 또는 Revision)마다 한 줄씩 보여준다. P System, Revision에 등록된 PR System, 어느 Revision에도 등록되지 않은 PR System의 알람 칸을 모두 센다(`commonSystems`, `revisionMatrix`, `recommendedOnly`의 `ALARM_DUE`). 없으면 섹션 전체를 숨긴다. 알람 사유는 어느 Milestone 전에 등록해야 하는지를 날짜와 함께 문장으로 쓴다(Alarm Rule은 ADMIN이 정하므로 PM이 규칙을 몰라도 읽히도록 한다). [추가하기]는 그 System(과 Revision)이 미리 선택된 System 추가 화면을 연다.
+    - 등록된 P System의 PR 선행이 없는 Revision도 한 줄씩 넣는다(`PREDECESSOR_OF_REGISTERED`, 비즈니스 규칙 'PR 선행 → P 후행'). 사유는 `<후행 이름>의 선행 시스템`이다. 이 줄은 허브의 추가 필요에만 들어가고, 등록 현황(S1)의 추가 필요에는 세지 않는다(S1은 알람 건만).
   - 섹션은 접을 수 있고, 항목이 8개를 넘으면 접힌 채 시작한다. 집계(입력 필요 N, 추가 필요 M)는 접어도 보인다. 한 건이 입력 필요와 추가 필요에 중복되지 않는다(등록된 건은 입력 필요, 미등록 건은 추가 필요).
 - **추천 사유 문구** (S1, S3, S4 공통)
   - 기본 System: `기본 System`
   - 선행: `<선행 이름>(선행시스템) 등록됨`(여러 선행이면 이름을 `, `로 잇는다)
+  - 선행 누락: `<후행 이름>의 선행 시스템`(여러 후행이면 이름을 `, `로 잇는다)
   - 알람, 상세(S3 남은 일 패널, S4 추천 카드): `[<Revision> ]<Milestone>(<날짜 YY-MM-DD>)까지 추가 필요 · N일 남음`(지났으면 `N일 지남`, 당일이면 `오늘`). 예: `EVT0 ML2(26-03-15)까지 추가 필요 · 212일 지남`. 날짜는 알람 판정에 쓴 Milestone 날짜다(PR은 그 Revision, P는 가장 이른 Revision의 Milestone, '6. Milestone 알람'). Revision 이름은 S3에서 PR 대상일 때만 붙인다(S4는 화면에서 Revision을 고르므로 붙이지 않는다).
   - 알람, 축약(S1 등록 현황의 작은 칩): `알람 <Milestone> D-N`(지났으면 `D+N`). S1은 "추가 필요" 열과 함께 보이므로 축약형을 쓴다.
 - Revision 이름은 전사 목록을 먼저 보여주고, 없으면 직접 입력한다. 저장할 때 대문자로 바꾸고 공백을 없앤다('evt 1' → 'EVT1'). 전사 Milestone과 맞출 때는 전사 쪽 이름도 같은 방식으로 정규화한다.
@@ -184,7 +187,9 @@
   - [다른 등록에서 불러오기], [다른 등록과 비교](System 기준 화면으로 이동), [변경 이력] 버튼을 둔다.
 - **선행 System 순차 등록** [ADR-0011](adr/0011-predecessor-warn-and-sequential-flow.md)
   1. 아직 등록되지 않은 선행 System을 모두(선행의 선행까지) 체크박스로 보여주고 함께 등록할지 묻는다. 중간 선행이 이미 등록되어 있어도 그 위의 미등록 선행까지 보여준다(Z → A → B에서 A만 등록되어 있으면 Z를 묻는다). DEACTIVATED인 Registration은 등록된 것으로 본다. 발행된 버전이 없거나 사용 중지된 선행은 등록할 수 없으므로 빼고 안내한다.
-  2. 고른 System을 선후행 순서대로 하위 단계로 표시한다. 예: `[Z(선행)] → [A(선행)] → [B]`
+     - 요청한 System이 P이고 선행이 PR이면 그 Project의 Revision마다 판정해, 선행이 없는 Revision마다 체크박스 하나를 둔다(예: `☑ POM (EVT1)` `☑ POM (EVT2)`). Revision이 하나도 없으면 체크박스 대신 "POM은 Revision별 System입니다. Revision이 생기면 Revision마다 등록이 필요합니다"를 보여준다.
+     - 요청한 System이 PR이면 연쇄 중간에 P가 있어도 PR 선행은 고른 Revision만 묻는다(POM(PR) → Portal(P) → Y(PR)에서 Y를 EVT2에 추가하면 POM(EVT2)만).
+  2. 고른 System을 선후행 순서대로 하위 단계로 표시한다. 예: `[Z(선행)] → [A(선행)] → [B]`. PR 선행 → P 후행이면 같은 System이 Revision마다 단계가 된다: `[POM(EVT1)(선행)] → [POM(EVT2)(선행)] → [Portal]`
   3. 각 단계에서 [저장하고 다음] / [나중에 입력] / [이 System 제외] 중 하나를 고른다. Registration은 [저장하고 다음]이나 [나중에 입력]을 누를 때 만들어지고, [이 System 제외]는 아무것도 만들지 않는다. 진행 순서와 현재 단계는 URL에 두어 새로고침해도 이어서 진행한다.
   4. 후행 단계에서는 선행 값이 Link나 Prefill로 채워져 있고, 선행 System의 상태 배지도 함께 보인다.
 - **Sub Category Section**: 먼저 System만 추가하고(INCOMPLETE 상태), 나중에 Block을 고르거나 User Defined 항목을 추가해도 된다. 선택한 Block이 원본 목록에서 사라지면 값은 보존하고 경고를 표시한다.
@@ -317,7 +322,7 @@
 
 - 연결은 후행 Input 하나가 선행 System의 Input 하나를 가리키는 방식이다(`SYS_INPUT_VER.SRC_INPUT_ID`). 아래 규칙은 Link와 Prefill에 똑같이 적용된다.
 - 연결 원본은 선행 System의 **최신 발행 버전에 있는 Input**만 고를 수 있다(Draft에만 있는 Input은 Draft를 폐기하면 사라지므로). Draft 저장·발행 때 검사한다.
-- **어느 선행 Registration인가**: 같은 Project의 Registration을 쓴다. 선행이 P System이면 그 Project의 P Registration을, 선행과 후행이 모두 PR System이면 같은 Revision의 Registration을 쓴다. P 선행 → PR 후행이면 모든 Revision이 같은 값을 받는다. PR 선행 → P 후행은 금지다.
+- **어느 선행 Registration인가**: 같은 Project의 Registration을 쓴다. 선행이 P System이면 그 Project의 P Registration을, 선행과 후행이 모두 PR System이면 같은 Revision의 Registration을 쓴다. P 선행 → PR 후행이면 모든 Revision이 같은 값을 받는다. PR 선행 → P 후행은 연결할 수 없다(아래 'PR 선행 → P 후행').
 - **Section 조합**
   - 공통 → 공통: 그대로 연결한다.
   - 공통 → Item: 후행의 모든 Item이 같은 값을 받는다.
@@ -333,6 +338,18 @@
   - 선행 Registration이 있으면(값이 비었거나 원본 Input이 빠짐, DEACTIVATED) [<선행 System>에서 입력 →]으로 그 Registration의 입력 화면을 열고, 원본 칸을 펼쳐 강조한다(Item → Item이면 같은 이름의 Item).
   - 선행 Registration이 없으면 [<선행 System> 등록 →]으로 그 System(PR이면 같은 Revision)이 미리 선택된 System 추가 화면을 연다.
 - **선행 배지의 "값 필요"**: 선행 배지는 선행 Registration 자신의 상태를 보여주므로, 원본 칸이 선행에서 필수가 아니면 선행은 IN_PROGRESS인데 후행은 막힐 수 있다. 그래서 이 Registration의 **필수** Link Input 중 그 선행 Registration에서 값을 받지 못한 칸이 있으면 배지에 "값 필요"(칸 수)를 덧붙인다. 필수만 세는 이유는 누락 수와 같은 기준이기 때문이다.
+
+### PR 선행 → P 후행
+
+- PR System이 P System의 선행이면 **등록 안내 전용**이다. Input 연결이 없으므로 상태(누락 수)와 Link 동기화에는 영향이 없다. [ADR-0029](adr/0029-pr-predecessor-of-p-guidance-only.md)
+- **판정**: 후행 Registration의 Project에 있는 **Revision마다** 선행 Registration이 있어야 한다. DEACTIVATED는 등록된 것으로 본다(필요 없는 Revision은 선행을 추가해 비활성화하면 안내가 사라진다). Revision이 없으면 안내할 것이 없다.
+- **안내하지 않는 경우**: 후행 Registration이 DONE·DEACTIVATED이거나 Project가 마감됨. 선행 System을 등록할 수 없으면(발행된 버전 없음, 사용 중지) S5 선행 배지에만 "등록할 수 없음"을 보이고 나머지 안내는 하지 않는다.
+- **안내하는 곳**
+  - S4 선행 확인·순차 등록: '선행 System 순차 등록' 1번.
+  - S5(후행): 선행 배지는 Revision 집계(`POM 1/2 등록`, 누르면 Revision별 상태와 [+ 추가]). 미등록 Revision마다 헤더 아래 안내 줄 "EVT2에 POM이 등록되지 않았습니다(Portal의 선행 시스템) [등록하러 가기 →]". 바로 가기는 그 System·Revision을 미리 고른 S4다.
+  - 허브 남은 일의 추가 필요('3. Project 허브'), S4 추천(추천 4번).
+  - Milestone 알람 메일(후행 알람): 선행 줄에 미등록 Revision과 각 S4 링크.
+- 연결 원본으로 쓸 수 없다(Draft 저장·발행 때 `LINK_PR_TO_P`). 추천 3번에서는 선행이 **어느 Revision에든** 등록되어 있으면(DEACTIVATED 제외) 후행을 추천한다.
 
 ### 값의 출처와 기본값
 
@@ -380,11 +397,12 @@
 
 1. 그 Project의 Product Type의 Default System인데 아직 등록되지 않았다.
 2. Alarm Rule의 사전 알림 일수(D-N)가 도래했다.
-3. 이미 등록된 System의 후행 System이다. P 선행의 후행이 PR System이면 후행이 없는 모든 Revision에서 추천하고, PR 선행 → PR 후행이면 선행이 등록된 Revision에서만 추천한다. DEACTIVATED인 선행은 근거가 되지 않는다.
+3. 이미 등록된 System의 후행 System이다. P 선행의 후행이 PR System이면 후행이 없는 모든 Revision에서 추천하고, PR 선행 → PR 후행이면 선행이 등록된 Revision에서만 추천한다. PR 선행 → P 후행이면 선행이 어느 Revision에든 등록되어 있을 때 추천한다. DEACTIVATED인 선행은 근거가 되지 않는다.
+4. 등록된 P System(DONE·DEACTIVATED 제외)의 PR 선행이 그 Revision에 없다('PR 선행 → P 후행'). 선행이 등록할 수 없는 System이면 추천하지 않는다.
 
 - DEACTIVATED인 Registration은 **등록됨**으로 본다. 그 System은 다시 추천하지 않고, System 추가 화면에서는 "비활성"으로 흐리게 표시하며 [해제]를 제공한다.
 
-추천은 허브의 남은 일 패널(알람이 도래한 추천만)과 System 추가 화면의 추천 카드에 쓰인다. 등록 현황에는 추천 수를 보이지 않고 추가 필요(알람이 도래한 추천)만 센다. 시스템 현황 히트맵에는 표시하지 않는다.
+추천은 허브의 남은 일 패널(알람이 도래한 추천만)과 System 추가 화면의 추천 카드에 쓰인다. 등록 현황에는 추천 수를 보이지 않고 추가 필요(알람이 도래한 추천)만 센다. 4번의 추천은 허브 남은 일의 추가 필요에도 나오지만 등록 현황의 추가 필요에는 세지 않는다. 시스템 현황 히트맵에는 표시하지 않는다.
 
 ### ADMIN Query 바인드 변수
 

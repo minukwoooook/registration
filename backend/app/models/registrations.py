@@ -141,11 +141,25 @@ class MissingOut(CamelModel):
     detail: str | None
 
 
+class PredRevision(CamelModel):
+    revision_id: int
+    revision_name: str
+    registration_id: int | None
+    status: str | None
+
+
 class FormPredecessor(CamelModel):
     system_id: int
     name: str
+    description: str | None
+    scope: str
+    available: bool  # False: it cannot be registered now
+    unavailable_reason: str | None  # NOT_PUBLISHED / NOT_IN_USE
     registration_id: int | None  # the predecessor Registration this one reads, if any
     status: str | None
+    # A PR predecessor of a P System: its Registration in each Revision of the Project
+    # (spec.md → PR 선행 → P 후행); registration_id and status are then None.
+    revisions: list[PredRevision] | None
 
 
 class LinkIssue(CamelModel):
@@ -316,11 +330,9 @@ class DeleteDryRun(CamelModel):
     registrations: list[DeletableRegistration]
 
 
-class CandidatePredecessor(CamelModel):
-    system_id: int
-    name: str
-    registration_id: int | None  # in this Project (PR: this Revision)
-    status: str | None
+class CandidatePredecessor(FormPredecessor):
+    """registration_id is the one in this Project (PR: this Revision)."""
+
     missing_count: int | None
 
 

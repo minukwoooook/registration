@@ -1,5 +1,5 @@
 import type { Hub, Reason } from "../../api/types";
-import { alarmText } from "../../components/recommendText";
+import { alarmText, reasonText } from "../../components/recommendText";
 
 /** What the hub tables need of a System row (spec.md → Project 허브). */
 export type SystemRow = {
@@ -48,7 +48,8 @@ export type NeedInput = {
   missingCount: number;
 };
 
-/** One 추가 필요 target of the 남은 일 패널: an unregistered cell whose alarm is due. */
+/** One 추가 필요 target of the 남은 일 패널: an unregistered cell whose alarm is due, or the
+ * missing PR predecessor of a registered P System (spec.md → PR 선행 → P 후행). */
 export type NeedAdd = {
   systemId: number;
   name: string;
@@ -56,9 +57,10 @@ export type NeedAdd = {
   revisionId: number | null;
   /** "Project 공통" or the Revision name. */
   target: string;
-  /** The alarm sentence without the Revision (the target says it). */
+  /** The alarm sentence without the Revision (the target says it), or `<후행>의 선행 시스템`. */
   reason: string;
-  daysLeft: number;
+  /** null: a missing predecessor, no alarm. */
+  daysLeft: number | null;
 };
 
 // Project 공통 first, then Revision order, then Group (미분류 last) and System name.
@@ -77,8 +79,8 @@ function inWorkOrder<T extends { name: string; group: string | null }>(
 
 /**
  * What is left on a Project (screens.md → S3 남은 일 패널): the 입력 필요 Registrations and the
- * unregistered cells whose alarm is due (추가 필요, overdue included). Recommendations without an
- * alarm are not listed.
+ * unregistered cells whose alarm is due (추가 필요, overdue included) or that a registered P System
+ * needs as its PR predecessor. Other recommendations without an alarm are not listed.
  */
 export function remainingWork(hub: Hub): { needInput: NeedInput[]; needAdd: NeedAdd[] } {
   const placeOf = new Map(hub.revisions.map((r, i) => [r.id, i]));
@@ -114,7 +116,8 @@ export function remainingWork(hub: Hub): { needInput: NeedInput[]; needAdd: Need
     const due = (c.recommend ?? [])
       .filter((r) => r.kind === "ALARM_DUE")
       .sort((a, b) => (a.daysLeft ?? 0) - (b.daysLeft ?? 0))[0];
-    if (!due) return;
+    const pred = (c.recommend ?? []).find((r) => r.kind === "PREDECESSOR_OF_REGISTERED");
+    if (!due && !pred) return;
     add.push({
       place,
       item: {
@@ -123,8 +126,8 @@ export function remainingWork(hub: Hub): { needInput: NeedInput[]; needAdd: Need
         group,
         revisionId: revision?.id ?? null,
         target: revision?.name ?? "Project 공통",
-        reason: alarmText(due),
-        daysLeft: due.daysLeft ?? 0,
+        reason: due ? alarmText(due) : reasonText(pred!),
+        daysLeft: due ? (due.daysLeft ?? 0) : null,
       },
     });
   };

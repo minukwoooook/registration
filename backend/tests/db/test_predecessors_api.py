@@ -48,16 +48,22 @@ def test_put_and_get_predecessors(api):
     assert api.get(f"{BASE}/{b['id']}/predecessors", headers=PM).status_code == 403
 
 
-def test_self_cycles_and_pr_to_p_are_409(api):
+def test_self_and_cycles_are_409(api):
     a = create_system(api, "A", "PR")
     b = create_system(api, "B", "PR")
-    p = create_system(api, "P1", "P")
     assert reasons(put_preds(api, a["id"], a["id"])) == [("SELF", "A")]
     assert put_preds(api, b["id"], a["id"]).status_code == 200
     r = put_preds(api, a["id"], b["id"])
     assert (r.status_code, reasons(r)) == (409, [("CYCLE", "B")])
-    r = put_preds(api, p["id"], a["id"])
-    assert (r.status_code, reasons(r)) == (409, [("SCOPE_MISMATCH", "A")])
+
+
+def test_a_pr_system_may_precede_a_p_system(api):
+    # Guidance only (spec.md → PR 선행 → P 후행): the pair is allowed, Input links are not.
+    pom = create_system(api, "POM", "PR")
+    portal = create_system(api, "PORTAL", "P")
+    r = put_preds(api, portal["id"], pom["id"])
+    assert r.status_code == 200, r.json()
+    assert [p["systemCode"] for p in r.json()["predecessors"]] == ["POM"]
 
 
 def test_unknown_predecessor_is_400(api):
@@ -186,10 +192,36 @@ def test_a_referenced_system_cannot_be_deleted_but_a_successor_can(api):
     assert api.delete(f"{BASE}/{a['id']}", headers=ADMIN).status_code == 204
 
 
-def test_scope_change_may_not_make_pr_to_p(api):
+def test_scope_change_may_make_a_pr_to_p_pair_without_links(api):
     a = create_system(api, "A", "PR")
     b = create_system(api, "B", "PR")
     put_preds(api, b["id"], a["id"])
     r = api.patch(f"{BASE}/{b['id']}", json={"scope": "P"}, headers=ADMIN)
-    assert (r.status_code, reasons(r)) == (409, [("SCOPE_MISMATCH", "A")])
-    assert api.patch(f"{BASE}/{a['id']}", json={"scope": "P"}, headers=ADMIN).status_code == 200
+    assert r.status_code == 200, r.json()
+
+
+def test_scope_change_may_not_make_a_pr_to_p_link(api):
+    # Either side may move: the successor to P, or the predecessor to PR.
+    a = publish_system(api, "A", "PR", section("common", text_input("out_path")))
+    b = create_system(api, "B", "PR")
+    put_preds(api, b["id"], a["id"])
+    put_draft(api, b["id"], section("common", text_input("path", reuse=link("out_path", "A"))))
+    r = api.patch(f"{BASE}/{b['id']}", json={"scope": "P"}, headers=ADMIN)
+    assert (r.status_code, reasons(r)) == (409, [("SCOPE_MISMATCH", "A.out_path")])
+
+    c = publish_system(api, "C", "P", section("common", text_input("out_path")))
+    e = create_system(api, "E", "P")
+    put_preds(api, e["id"], c["id"])
+    put_draft(api, e["id"], section("common", text_input("path", reuse=link("out_path", "C"))))
+    r = api.patch(f"{BASE}/{c['id']}", json={"scope": "PR"}, headers=ADMIN)
+    assert (r.status_code, reasons(r)) == (409, [("SCOPE_MISMATCH", "C.out_path")])
+
+
+def test_a_p_system_cannot_link_to_a_pr_predecessor(api):
+    pom = publish_system(api, "POM", "PR", section("common", text_input("owner")))
+    portal = create_system(api, "PORTAL", "P")
+    put_preds(api, portal["id"], pom["id"])
+    r = put_draft(
+        api, portal["id"], section("common", text_input("owner", reuse=link("owner", "POM")))
+    )
+    assert (r.status_code, reasons(r)) == (409, [("LINK_PR_TO_P", "POM.owner")])

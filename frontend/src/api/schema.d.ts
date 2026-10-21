@@ -1486,16 +1486,29 @@ export interface components {
             /** Projects */
             projects: components["schemas"]["ProjectTeamsPut"][];
         };
-        /** CandidatePredecessor */
+        /**
+         * CandidatePredecessor
+         * @description registration_id is the one in this Project (PR: this Revision).
+         */
         CandidatePredecessor: {
             /** Systemid */
             systemId: number;
             /** Name */
             name: string;
+            /** Description */
+            description: string | null;
+            /** Scope */
+            scope: string;
+            /** Available */
+            available: boolean;
+            /** Unavailablereason */
+            unavailableReason: string | null;
             /** Registrationid */
             registrationId: number | null;
             /** Status */
             status: string | null;
+            /** Revisions */
+            revisions: components["schemas"]["PredRevision"][] | null;
             /** Missingcount */
             missingCount: number | null;
         };
@@ -2044,10 +2057,20 @@ export interface components {
             systemId: number;
             /** Name */
             name: string;
+            /** Description */
+            description: string | null;
+            /** Scope */
+            scope: string;
+            /** Available */
+            available: boolean;
+            /** Unavailablereason */
+            unavailableReason: string | null;
             /** Registrationid */
             registrationId: number | null;
             /** Status */
             status: string | null;
+            /** Revisions */
+            revisions: components["schemas"]["PredRevision"][] | null;
         };
         /** FormSection */
         FormSection: {
@@ -2733,6 +2756,8 @@ export interface components {
             steps: components["schemas"]["PlanStep"][];
             /** Unavailable */
             unavailable: components["schemas"]["PlanUnavailable"][];
+            /** Norevision */
+            noRevision: components["schemas"]["PlanSystem"][];
         };
         /** PlanStep */
         PlanStep: {
@@ -2744,6 +2769,13 @@ export interface components {
             scope: string;
             /** Revisionid */
             revisionId: number | null;
+        };
+        /** PlanSystem */
+        PlanSystem: {
+            /** Systemid */
+            systemId: number;
+            /** Systemname */
+            systemName: string;
         };
         /** PlanUnavailable */
         PlanUnavailable: {
@@ -2762,6 +2794,17 @@ export interface components {
             label: string;
             /** Required */
             required: boolean;
+        };
+        /** PredRevision */
+        PredRevision: {
+            /** Revisionid */
+            revisionId: number;
+            /** Revisionname */
+            revisionName: string;
+            /** Registrationid */
+            registrationId: number | null;
+            /** Status */
+            status: string | null;
         };
         /** PredecessorsOut */
         PredecessorsOut: {
@@ -3085,6 +3128,11 @@ export interface components {
              * @default []
              */
             predecessors: string[];
+            /**
+             * Successors
+             * @default []
+             */
+            successors: string[];
         };
         /** RecomputeJobOut */
         RecomputeJobOut: {

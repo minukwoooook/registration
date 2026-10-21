@@ -75,6 +75,7 @@ def build_context(
             p.key: {x.name: x.required for x in p.params} for p in action_registry.all_plugins()
         },
         predecessor_codes=frozenset(p.code for p in preds),
+        pr_predecessor_codes=frozenset(p.code for p in preds if p.scope == "PR"),
         sources=sources,
     )
 

@@ -9,7 +9,6 @@ import { C } from "../../app/theme";
 const REFUSED: Record<string, string> = {
   SELF: "자기 자신은 선행이 될 수 없습니다",
   CYCLE: "순환 관계가 생깁니다",
-  SCOPE_MISMATCH: "Revision별 System은 Project 공통 System의 선행이 될 수 없습니다",
   LINK_IN_USE: "Input 연결이 남아 있어 뺄 수 없습니다",
   UNKNOWN_SYSTEM: "없는 System입니다",
 };
@@ -123,6 +122,12 @@ export function DepsTab({ system }: { system: SystemInfo }) {
               {current.map((p) => (
                 <Tag key={p.systemId} style={{ fontSize: 13, padding: "2px 8px" }}>
                   {`${p.systemName} · ${p.scope}`}
+                  {system.scope === "P" && p.scope === "PR" && (
+                    // spec.md → PR 선행 → P 후행
+                    <span style={{ marginLeft: 6, fontSize: 11, color: C.muted }}>
+                      등록 안내 전용 · 연결 불가
+                    </span>
+                  )}
                   <Button
                     type="text"
                     size="small"
@@ -141,7 +146,7 @@ export function DepsTab({ system }: { system: SystemInfo }) {
               </Typography.Text>
             ))}
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              순환 관계와 PR → P 관계는 저장할 때 막습니다 · 선행 목록은 바로 저장됩니다
+              순환 관계는 저장할 때 막습니다 · 선행 목록은 바로 저장됩니다
             </Typography.Text>
           </Space>
         </Card>

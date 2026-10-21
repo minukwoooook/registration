@@ -40,7 +40,7 @@ const MIXED: Hub = {
       name: "LibMgr",
       group: null,
       registrationId: null,
-      recommend: [{ kind: "DEFAULT_SYSTEM", predecessors: [] }],
+      recommend: [{ kind: "DEFAULT_SYSTEM", predecessors: [], successors: [] }],
     },
   ],
   revisionMatrix: [
@@ -70,6 +70,7 @@ const MIXED: Hub = {
               milestoneDate: "2026-09-29",
               daysLeft: -3,
               predecessors: [],
+              successors: [],
             },
           ],
         },
@@ -86,7 +87,7 @@ const MIXED: Hub = {
       cells: {
         "11": {
           registrationId: null,
-          recommend: [{ kind: "SUCCESSOR_OF_REGISTERED", predecessors: ["DVFS"] }],
+          recommend: [{ kind: "SUCCESSOR_OF_REGISTERED", predecessors: ["DVFS"], successors: [] }],
         },
       },
     },

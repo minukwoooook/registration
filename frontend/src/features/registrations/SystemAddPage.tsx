@@ -1,3 +1,4 @@
+import { DownOutlined, RightOutlined } from "@ant-design/icons";
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Button,
@@ -28,6 +29,7 @@ import type {
 } from "../../api/types";
 import { C, STATE, TITLE } from "../../app/theme";
 import { useLeaveGuard } from "../../app/useLeaveGuard";
+import { josa } from "../../components/josa";
 import { PredecessorBadges } from "../../components/PredecessorBadges";
 import { alarmText, reasonText } from "../../components/recommendText";
 import { StatusBadge } from "../../components/StatusBadge";
@@ -57,10 +59,27 @@ const where = (hub: Hub, revision: number | null, withCode = true) => {
   return `${hub.project.displayName}${code}${rev ? ` / ${rev}` : ""}`;
 };
 
+/** A plan step: one System in one Revision (P: none). A PR predecessor of a P System is a step
+ * per Revision (spec.md → PR 선행 → P 후행). */
+type Step = { systemId: number; revisionId: number | null };
+
+/** `plan` in the URL: `systemId:revisionId` for PR, `systemId` for P (screens.md → S4). */
+const stepKey = (s: Step) =>
+  s.revisionId != null ? `${s.systemId}:${s.revisionId}` : String(s.systemId);
+
+/** Whether the hub already holds a Registration for the step (a step saved earlier). */
+function registeredIn(hub: Hub, s: Step): boolean {
+  if (s.revisionId == null)
+    return hub.commonSystems.some((c) => c.systemId === s.systemId && c.registrationId != null);
+  return [...hub.revisionMatrix, ...hub.recommendedOnly].some(
+    (r) => r.systemId === s.systemId && r.cells[String(s.revisionId)]?.registrationId != null,
+  );
+}
+
 // S4 System 추가 (/projects/:pid/systems/new?revision=&system=&plan=&step=), canvas "S4 System
 // 추가": the System table and the 선택한 System panel, then [정보 입력으로 →] opens the input step (no
 // Registration yet), whose save creates it and opens S5. With missing predecessors the plan
-// (System IDs, predecessors first) and the current step live in the URL, so a reload resumes
+// (steps, predecessors first) and the current step live in the URL, so a reload resumes
 // (spec.md → 선행 System 순차 등록). [추천] shows the recommended Systems as cards above the table.
 export function SystemAddPage() {
   const pid = Number(useParams().pid);
@@ -68,23 +87,33 @@ export function SystemAddPage() {
   const [params, setParams] = useSearchParams();
   const revision = params.get("revision") ? Number(params.get("revision")) : null;
   const target = params.get("system") ? Number(params.get("system")) : null;
-  const plan = params.get("plan")?.split(",").filter(Boolean).map(Number) ?? null;
-  const step = Math.min(Number(params.get("step") ?? 0), (plan?.length ?? 1) - 1);
-  const systemId = plan ? plan[step] : target;
+  const tokens = params.get("plan")?.split(",").filter(Boolean) ?? null;
+  const step = Math.min(Number(params.get("step") ?? 0), (tokens?.length ?? 1) - 1);
   const hub = useQuery({
     queryKey: ["hub", pid],
     queryFn: () => apiFetch<Hub>(`/projects/${pid}/hub`),
   });
   const candidates = useQuery(candidatesOptions(pid, revision));
   if (!hub.data || !candidates.data) return <Spin />;
+  const scopeOf = (id: number) => candidates.data.find((c) => c.systemId === id)?.scope;
+  // A step without a Revision of its own (an older URL) is in the URL's Revision if PR.
+  const plan: Step[] | null =
+    tokens?.map((t) => {
+      const [sid, rev] = t.split(":").map(Number);
+      const revisionId = rev ? rev : scopeOf(sid) === "PR" ? revision : null;
+      return { systemId: sid, revisionId };
+    }) ?? null;
+  const systemId = plan ? plan[step].systemId : target;
   const chosen = candidates.data.find((c) => c.systemId === systemId);
-  const inputStep = chosen && (chosen.scope === "P" || revision);
+  const stepRev = chosen?.scope !== "PR" ? null : plan ? plan[step].revisionId : revision;
+  const inputStep = chosen && (chosen.scope === "P" || stepRev);
   const nameOf = (id: number) => candidates.data.find((c) => c.systemId === id)?.name ?? `#${id}`;
-  const goPlan = (ids: number[], at: number) =>
+  const revName = (id: number | null) => hub.data.revisions.find((r) => r.id === id)?.name;
+  const goPlan = (steps: Step[], at: number) =>
     setParams({
       system: String(target),
       ...(revision ? { revision: String(revision) } : {}),
-      plan: ids.join(","),
+      plan: steps.map(stepKey).join(","),
       step: String(at),
     });
   const last = !plan || step === plan.length - 1;
@@ -94,25 +123,28 @@ export function SystemAddPage() {
       <Link to={`/projects/${pid}`}>← {hub.data.project.displayName}</Link>
       {plan && inputStep && (
         <PlanSteps
-          steps={plan.map((id) => ({
-            name: nameOf(id),
-            registered: candidates.data.some((c) => c.systemId === id && c.registrationId),
+          steps={plan.map((s) => ({
+            name:
+              s.revisionId != null && s.revisionId !== revision
+                ? `${nameOf(s.systemId)} (${revName(s.revisionId)})`
+                : nameOf(s.systemId),
+            registered: registeredIn(hub.data, s),
           }))}
           current={step}
         />
       )}
       {inputStep ? (
         <InputStep
-          key={chosen.systemId}
+          key={`${chosen.systemId}:${stepRev}`}
           projectId={pid}
           system={chosen}
-          revisionId={chosen.scope === "PR" ? revision : null}
-          where={where(hub.data, chosen.scope === "PR" ? revision : null)}
+          revisionId={stepRev}
+          where={where(hub.data, stepRev)}
           predecessorStep={!last}
           onBack={() => setParams(revision ? { revision: String(revision) } : {})}
           onExclude={() =>
             goPlan(
-              plan!.filter((id) => id !== chosen.systemId),
+              plan!.filter((_, i) => i !== step),
               step,
             )
           }
@@ -131,7 +163,7 @@ export function SystemAddPage() {
             setParams({
               system: String(s),
               ...(rev ? { revision: String(rev) } : {}),
-              ...(order.length > 1 ? { plan: order.join(","), step: "0" } : {}),
+              ...(order.length > 1 ? { plan: order.map(stepKey).join(","), step: "0" } : {}),
             })
           }
         />
@@ -272,7 +304,13 @@ function RecommendCard({
             {c.predecessors.map((p, i) => (
               <span key={p.systemId} style={{ display: "inline-flex", gap: 4 }}>
                 {p.name}
-                {p.status ? (
+                {!p.available ? (
+                  <span style={{ color: C.muted }}>등록할 수 없음</span>
+                ) : p.revisions ? (
+                  <span style={tag({ border: `1px solid ${C.line}` })}>
+                    {`${p.revisions.filter((r) => r.registrationId != null).length}/${p.revisions.length} 등록`}
+                  </span>
+                ) : p.status ? (
                   <StatusBadge status={p.status} missingCount={p.missingCount ?? 0} />
                 ) : (
                   <span style={tag({ border: `1px dashed ${C.primaryDashed}`, color: C.primary })}>
@@ -298,8 +336,8 @@ function Picker({
   hub: Hub;
   candidates: SystemCandidate[];
   revision: number | null;
-  /** `order`: the System IDs to register, predecessors first, the picked one last. */
-  onNext: (systemId: number, revision: number | null, order: number[]) => void;
+  /** `order`: the steps to register, predecessors first, the picked one last. */
+  onNext: (systemId: number, revision: number | null, order: Step[]) => void;
 }) {
   const [q, setQ] = useState("");
   const [scope, setScope] = useState("ALL");
@@ -316,6 +354,7 @@ function Picker({
       (!mine || c.mine),
   );
   const cards = recommended.filter((c) => shown.includes(c));
+  const [cardsOpen, setCardsOpen] = useState(false); // folded by default, not remembered
   // The System Group filter narrows only the full table (screens.md → S4).
   const [group, setGroup] = useState("");
   const groups = groupMatches(
@@ -341,14 +380,20 @@ function Picker({
         },
       }),
   });
-  // Predecessors the PM chose not to register now (선행 확인, checked by default).
-  const [left, setLeft] = useState<Set<number>>(new Set());
+  // Predecessor steps (stepKey) the PM chose not to register now (선행 확인, checked by default).
+  const [left, setLeft] = useState<Set<string>>(new Set());
   const choose = (systemId: number) => {
     setPicked(systemId);
     setLeft(new Set());
   };
   const predecessors = plan.data?.steps.slice(0, -1) ?? [];
-  const order = (plan.data?.steps ?? []).filter((s) => !left.has(s.systemId));
+  const order = (plan.data?.steps ?? []).filter((s) => !left.has(stepKey(s)));
+  // A P pick asks its PR predecessors per Revision: name the Revision of those steps.
+  const revLabel = (s: Step) => {
+    const rev = planFor?.revision == null ? s.revisionId : null;
+    const name = hub.revisions.find((r) => r.id === rev)?.name;
+    return name ? ` (${name})` : "";
+  };
   // The picked PR System in the picked Revision: a new Revision already holds its Default Systems,
   // and the table above only knows the Revision in the URL.
   const inRevision = useQuery({
@@ -430,6 +475,20 @@ function Picker({
             />
           </Space>
           {tab === "REC" && cards.length > 0 && (
+            <button
+              type="button"
+              className="reg-fold"
+              aria-expanded={cardsOpen}
+              onClick={() => setCardsOpen((o) => !o)}
+              style={{ fontSize: 13, color: C.text }}
+            >
+              <span aria-hidden style={{ fontSize: 10, color: C.muted }}>
+                {cardsOpen ? <DownOutlined /> : <RightOutlined />}
+              </span>
+              <b>{`추천 System ${cards.length}`}</b>
+            </button>
+          )}
+          {tab === "REC" && cards.length > 0 && cardsOpen && (
             <div
               role="region"
               aria-label="추천 System"
@@ -630,8 +689,10 @@ function Picker({
               <PlanCheck
                 predecessors={predecessors}
                 unavailable={plan.data.unavailable}
+                noRevision={plan.data.noRevision}
                 order={order}
                 left={left}
+                revLabel={revLabel}
                 onToggle={(id) =>
                   setLeft((s) => {
                     const next = new Set(s);
@@ -654,11 +715,7 @@ function Picker({
                   });
                   return;
                 }
-                onNext(
-                  pick.systemId,
-                  pick.scope === "PR" ? planRev : null,
-                  order.map((s) => s.systemId),
-                );
+                onNext(pick.systemId, pick.scope === "PR" ? planRev : null, order);
               }}
             >
               정보 입력으로 →
@@ -698,32 +755,47 @@ const UNAVAILABLE: Record<string, string> = {
 function PlanCheck({
   predecessors,
   unavailable,
+  noRevision,
   order,
   left,
+  revLabel,
   onToggle,
 }: {
   predecessors: RegistrationPlan["steps"];
   unavailable: RegistrationPlan["unavailable"];
+  noRevision: RegistrationPlan["noRevision"];
   order: RegistrationPlan["steps"];
-  left: Set<number>;
-  onToggle: (systemId: number) => void;
+  left: Set<string>;
+  /** " (EVT1)" for a step in a Revision of its own, else "". */
+  revLabel: (s: Step) => string;
+  onToggle: (key: string) => void;
 }) {
   return (
     <>
       <div>
         <div className="reg-label">선행 확인</div>
-        {predecessors.length === 0 && unavailable.length === 0 && (
+        {predecessors.length === 0 && unavailable.length === 0 && noRevision.length === 0 && (
           <Typography.Text type="secondary">등록할 선행 System이 없습니다</Typography.Text>
         )}
         {predecessors.map((p) => (
           <Checkbox
-            key={p.systemId}
+            key={stepKey(p)}
             style={{ display: "flex", marginTop: 6 }}
-            checked={!left.has(p.systemId)}
-            onChange={() => onToggle(p.systemId)}
+            checked={!left.has(stepKey(p))}
+            onChange={() => onToggle(stepKey(p))}
           >
-            <b>{p.systemName}</b> 추가 전 · 함께 등록
+            <b>{p.systemName}</b>
+            {revLabel(p)} 추가 전 · 함께 등록
           </Checkbox>
+        ))}
+        {noRevision.map((n) => (
+          <Typography.Text
+            key={n.systemId}
+            type="secondary"
+            style={{ display: "block", marginTop: 6, fontSize: 12 }}
+          >
+            {`${josa(n.systemName, "은/는")} Revision별 System입니다. Revision이 생기면 Revision마다 등록이 필요합니다`}
+          </Typography.Text>
         ))}
         {unavailable.map((u) => (
           <Typography.Text
@@ -745,9 +817,10 @@ function PlanCheck({
             style={{ margin: "6px 0 0", padding: 0, listStyle: "none", display: "grid", gap: 6 }}
           >
             {order.map((s, i) => (
-              <li key={s.systemId} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <li key={stepKey(s)} style={{ display: "flex", alignItems: "center", gap: 6 }}>
                 <span style={dot(i === 0 ? "current" : "next")}>{i + 1}</span>
                 {s.systemName}
+                {revLabel(s)}
                 {i < order.length - 1 && " (선행)"}
               </li>
             ))}
@@ -817,6 +890,7 @@ function InputStep({
       if (r.invalidated.length)
         message.warning(`확인에 실패한 체크 ${r.invalidated.length}건을 해제하고 등록했습니다`);
       qc.invalidateQueries({ queryKey: ["system-candidates"] });
+      qc.invalidateQueries({ queryKey: ["hub", projectId] }); // the plan's ✓ (registeredIn)
       setCreated(r);
     },
     onError: (e) => {
@@ -832,7 +906,12 @@ function InputStep({
           {system.name}
         </Typography.Title>
         <Typography.Text type="secondary">{where}</Typography.Text>
-        <PredecessorBadges predecessors={form.data.predecessors ?? []} />
+        <PredecessorBadges
+          predecessors={form.data.predecessors ?? []}
+          projectId={projectId}
+          revisionId={revisionId}
+          addable={false}
+        />
         <span style={{ flexGrow: 1 }} />
         <Button onClick={onBack}>← System 선택</Button>
       </div>

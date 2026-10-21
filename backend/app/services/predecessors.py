@@ -32,12 +32,18 @@ def _violation(status: int, message: str, fields: list[tuple[str, str]]) -> ApiE
     )
 
 
+def unavailable_reason(published: bool, use: bool) -> str | None:
+    """Why a predecessor cannot be registered now, or None (spec.md → 선행 System 순차 등록)."""
+    if not published:
+        return "NOT_PUBLISHED"
+    return None if use else "NOT_IN_USE"
+
+
 def get(conn, system_id: int) -> PredecessorsOut:
     return PredecessorsOut(predecessors=[_brief(p) for p in repo.predecessors(conn, system_id)])
 
 
 def put(conn, system_id: int, pred_ids: list[int], user_id: str) -> PredecessorsOut:
-    system = systems.get(conn, system_id)
     pred_ids = list(dict.fromkeys(pred_ids))
     found = {i: systems.get(conn, i) for i in pred_ids}
     unknown = [("UNKNOWN_SYSTEM", str(i)) for i, s in found.items() if s is None]
@@ -52,8 +58,6 @@ def put(conn, system_id: int, pred_ids: list[int], user_id: str) -> Predecessors
             fields.append(("SELF", s.system_code))
         elif creates_cycle(deps, system_id, {i}):
             fields.append(("CYCLE", s.system_code))
-        elif system.scope == "P" and s.scope == "PR":
-            fields.append(("SCOPE_MISMATCH", s.system_code))
     kept = {s.system_code for s in found.values()}
     for link in repo.current_links(conn, "AND s.SYSTEM_ID = :s", s=system_id):
         source = systems.get(conn, link.source_system_id)
@@ -131,15 +135,22 @@ def check_delete(conn, system_id: int) -> None:
 
 
 def check_scope(conn, system_id: int, new_scope: str) -> None:
-    """A Scope change must not make a PR predecessor → P successor pair."""
-    if new_scope == "P":
-        bad = [p.code for p in repo.predecessors(conn, system_id) if p.scope == "PR"]
-    else:
-        bad = [s.code for s in repo.successors(conn, system_id) if s.scope == "P"]
+    """A Scope change must not make a PR predecessor → P successor Input link (the pair alone
+    is allowed, spec.md → PR 선행 → P 후행). `detail` is the link source."""
+    by_id = {s.id: s for s in systems.list_all(conn)}
+    scope = {i: s.scope for i, s in by_id.items()} | {system_id: new_scope}
+    side = "s.SYSTEM_ID = :s" if new_scope == "P" else "src.SYSTEM_ID = :s AND s.SYSTEM_ID <> :s"
+    bad = sorted(
+        {
+            f"{by_id[x.source_system_id].system_code}.{x.source_input_key}"
+            for x in repo.current_links(conn, f"AND {side}", s=system_id)
+            if scope[x.system_id] == "P" and scope[x.source_system_id] == "PR"
+        }
+    )
     if bad:
         raise ApiError(
             409,
             "RULE_VIOLATION",
-            "Revision별 System이 Project 공통 System의 선행이 될 수 없습니다",
+            "Revision별 System의 Input은 Project 공통 System에 연결할 수 없습니다",
             [{"field": "scope", "reason": "SCOPE_MISMATCH", "detail": c} for c in bad],
         )

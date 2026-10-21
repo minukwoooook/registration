@@ -59,6 +59,7 @@ const VIOLATION: Record<string, string> = {
   LINK_ITEM_TO_COMMON: "Item Section의 값은 공통 Section에 연결할 수 없음",
   LINK_SUBCAT_MISMATCH: "Sub Category 타입이 다른 Section끼리는 연결할 수 없음",
   LINK_TYPE_MISMATCH: "선행 Input과 타입이 맞지 않음",
+  LINK_PR_TO_P: "Revision별 선행의 Input은 Project 공통 System에 연결할 수 없음",
 };
 
 export function violationLabel(f: ErrorField & { sectionKey?: string | null }): string {

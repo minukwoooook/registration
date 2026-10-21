@@ -4,9 +4,9 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it } from "vitest";
-import type { Form, Hub, SystemCandidate } from "../../api/types";
+import type { Form, Hub, RegistrationPlan, SystemCandidate } from "../../api/types";
 import { server } from "../../mocks/server";
-import { CARD, LOOKUPS } from "../../test/projectFixtures";
+import { CARD, LOOKUPS, PRED } from "../../test/projectFixtures";
 import { API, newQueryClient } from "../../test/render";
 import { SystemAddPage } from "./SystemAddPage";
 
@@ -71,18 +71,27 @@ const PERF: SystemCandidate = {
       milestoneDate: "2026-05-15",
       daysLeft: 14,
       predecessors: [],
+      successors: [],
     },
   ],
   daysLeft: 14,
   predecessors: [
     {
+      ...PRED,
       systemId: 3,
       name: "DVFS",
       registrationId: 31,
       status: "INCOMPLETE",
       missingCount: 1,
     },
-    { systemId: 9, name: "TraceX", registrationId: null, status: null, missingCount: null },
+    {
+      ...PRED,
+      systemId: 9,
+      name: "TraceX",
+      registrationId: null,
+      status: null,
+      missingCount: null,
+    },
   ],
 };
 
@@ -121,6 +130,7 @@ const targetOnly = http.post(`${API}/registration-plans`, async ({ request }) =>
   return HttpResponse.json({
     steps: [{ systemId: b.systemId, systemName: "-", scope: "PR", revisionId: b.revisionId }],
     unavailable: [],
+    noRevision: [],
   });
 });
 
@@ -149,7 +159,13 @@ function show(path: string, candidates = CANDIDATES) {
 describe("SystemAddPage (S4)", () => {
   it("opens on 추천 cards with reasons and predecessor states; picking one fills the plan", async () => {
     show("/projects/1/systems/new?revision=5", [...CANDIDATES, PERF]);
-    const cards = await screen.findByRole("region", { name: "추천 System" });
+    // the cards start folded (screens.md → S4 추천 카드)
+    const toggle = await screen.findByRole("button", { name: /추천 System 1/ });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("region", { name: "추천 System" })).not.toBeInTheDocument();
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    const cards = screen.getByRole("region", { name: "추천 System" });
     const card = within(cards).getByRole("button", { name: /Perf/ });
     // the alarm as a dated sentence; the Revision is already chosen on this screen
     expect(card).toHaveTextContent("ML2(26-05-15)까지 추가 필요 · 14일 남음");
@@ -171,6 +187,36 @@ describe("SystemAddPage (S4)", () => {
 
     await userEvent.click(screen.getByTitle(/^전체 \d/));
     expect(screen.queryByRole("region", { name: "추천 System" })).not.toBeInTheDocument();
+  });
+
+  it("counts a PR predecessor of a P System on its card over the Revisions", async () => {
+    const portal: SystemCandidate = {
+      ...PERF,
+      systemId: 14,
+      name: "Portal",
+      scope: "P",
+      predecessors: [
+        {
+          ...PRED,
+          systemId: 13,
+          name: "POM",
+          scope: "PR",
+          registrationId: null,
+          status: null,
+          missingCount: null,
+          revisions: [
+            { revisionId: 5, revisionName: "EVT1", registrationId: 40, status: "IN_PROGRESS" },
+            { revisionId: 6, revisionName: "EVT2", registrationId: null, status: null },
+          ],
+        },
+      ],
+    };
+    show("/projects/1/systems/new", [...CANDIDATES, portal]);
+    await userEvent.click(await screen.findByRole("button", { name: /추천 System 1/ }));
+    const card = within(screen.getByRole("region", { name: "추천 System" })).getByRole("button", {
+      name: /Portal/,
+    });
+    expect(card).toHaveTextContent("선행POM1/2 등록");
   });
 
   it("starts on 전체 when nothing is recommended", async () => {
@@ -217,7 +263,8 @@ describe("SystemAddPage (S4)", () => {
 
   it("shows the System Group in the table and filters only the table by it", async () => {
     show("/projects/1/systems/new?revision=5", [...CANDIDATES, PERF]);
-    const cards = await screen.findByRole("region", { name: "추천 System" });
+    await userEvent.click(await screen.findByRole("button", { name: /추천 System 1/ }));
+    const cards = screen.getByRole("region", { name: "추천 System" });
     const jira = screen.getByText("Jira").closest("tr")!;
     expect(within(jira).getByText("미분류")).toBeInTheDocument();
     const bus = screen.getByText("Bus Config").closest("tr")!;
@@ -679,17 +726,21 @@ describe("SystemAddPage (S4) · registration plan", () => {
       { systemId: 3, systemName: "Bus Config", scope: "PR", revisionId: 5 },
     ],
     unavailable: [{ systemId: 12, systemName: "Yotta", reason: "NOT_PUBLISHED" }],
+    noRevision: [],
   };
   const CREATED = { status: "INCOMPLETE", missingCount: 1, invalidated: [], linkedUpdated: 0 };
 
-  function showPlan(path: string, posted: unknown[] = []) {
+  function showPlan(
+    path: string,
+    posted: unknown[] = [],
+    candidates: SystemCandidate[] = [CANDIDATES[0], Z, A],
+    plan: RegistrationPlan = PLAN,
+  ) {
     server.use(
       http.get(`${API}/lookups`, () => HttpResponse.json(LOOKUPS)),
       http.get(`${API}/projects/1/hub`, () => HttpResponse.json(HUB)),
-      http.get(`${API}/projects/1/system-candidates`, () =>
-        HttpResponse.json([CANDIDATES[0], Z, A]),
-      ),
-      http.post(`${API}/registration-plans`, () => HttpResponse.json(PLAN)),
+      http.get(`${API}/projects/1/system-candidates`, () => HttpResponse.json(candidates)),
+      http.post(`${API}/registration-plans`, () => HttpResponse.json(plan)),
       http.get(`${API}/systems/:sid/new-form`, () => HttpResponse.json(NEW_FORM)),
       http.post(`${API}/registrations`, async ({ request }) => {
         posted.push(await request.json());
@@ -734,7 +785,7 @@ describe("SystemAddPage (S4) · registration plan", () => {
     await userEvent.click(within(plan).getByRole("checkbox", { name: /Zeta/ }));
     expect(within(order).getAllByRole("listitem")).toHaveLength(2);
     await userEvent.click(within(plan).getByRole("button", { name: "정보 입력으로 →" }));
-    expect(router.state.location.search).toBe("?system=3&revision=5&plan=10%2C3&step=0");
+    expect(router.state.location.search).toBe("?system=3&revision=5&plan=10%3A5%2C3%3A5&step=0");
   });
 
   it("walks the steps: save and next, later, then the last one opens S5", async () => {
@@ -791,7 +842,92 @@ describe("SystemAddPage (S4) · registration plan", () => {
       posted,
     );
     await userEvent.click(await screen.findByRole("button", { name: "이 System 제외" }));
-    expect(router.state.location.search).toBe("?system=3&revision=5&plan=10%2C3&step=0");
+    expect(router.state.location.search).toBe("?system=3&revision=5&plan=10%3A5%2C3%3A5&step=0");
     expect(posted).toEqual([]);
+  });
+
+  describe("a PR predecessor of a P System (spec.md → PR 선행 → P 후행)", () => {
+    const POM = { ...CANDIDATES[0], systemId: 13, code: "POM", name: "POM", mine: false };
+    const PORTAL = { ...CANDIDATES[1], systemId: 14, code: "PORTAL", name: "Portal" };
+    const P_PLAN = {
+      steps: [
+        { systemId: 13, systemName: "POM", scope: "PR", revisionId: 5 },
+        { systemId: 13, systemName: "POM", scope: "PR", revisionId: 6 },
+        { systemId: 14, systemName: "Portal", scope: "P", revisionId: null },
+      ],
+      unavailable: [],
+      noRevision: [],
+    };
+    const PORTAL_ONLY = {
+      steps: [P_PLAN.steps[2]],
+      unavailable: [],
+      noRevision: [{ systemId: 13, systemName: "POM" }],
+    };
+
+    const showP = (path: string, plan: RegistrationPlan = P_PLAN, posted: unknown[] = []) =>
+      showPlan(path, posted, [{ ...PORTAL, registrationId: null, status: null }, POM], plan);
+
+    it("asks for it in each Revision without it and plans the steps per Revision", async () => {
+      const router = showP("/projects/1/systems/new");
+      await userEvent.click(await screen.findByRole("radio", { name: "Portal 선택" }));
+      const plan = screen.getByRole("region", { name: "선택한 System" });
+      const evt1 = await within(plan).findByRole("checkbox", {
+        name: "POM (EVT1) 추가 전 · 함께 등록",
+      });
+      expect(
+        within(plan).getByRole("checkbox", { name: "POM (EVT2) 추가 전 · 함께 등록" }),
+      ).toBeChecked();
+      await userEvent.click(evt1);
+      const order = within(plan).getByRole("list", { name: "진행 순서" });
+      expect(
+        within(order)
+          .getAllByRole("listitem")
+          .map((li) => li.textContent),
+      ).toEqual(["1POM (EVT2) (선행)", "2Portal"]);
+      await userEvent.click(within(plan).getByRole("button", { name: "정보 입력으로 →" }));
+      expect(router.state.location.search).toBe("?system=14&plan=13%3A6%2C14&step=0");
+    });
+
+    it("names it when the Project has no Revision yet", async () => {
+      showP("/projects/1/systems/new", PORTAL_ONLY);
+      await userEvent.click(await screen.findByRole("radio", { name: "Portal 선택" }));
+      const plan = screen.getByRole("region", { name: "선택한 System" });
+      expect(
+        await within(plan).findByText(
+          "POM은 Revision별 System입니다. Revision이 생기면 Revision마다 등록이 필요합니다",
+        ),
+      ).toBeInTheDocument();
+      expect(within(plan).queryByText("등록할 선행 System이 없습니다")).not.toBeInTheDocument();
+    });
+
+    it("fits the particle of the no-Revision note to the name", async () => {
+      showP("/projects/1/systems/new", {
+        ...PORTAL_ONLY,
+        noRevision: [{ systemId: 13, systemName: "Jira" }],
+      });
+      await userEvent.click(await screen.findByRole("radio", { name: "Portal 선택" }));
+      expect(await screen.findByText(/^Jira는 Revision별 System입니다/)).toBeInTheDocument();
+    });
+
+    it("registers each step in its own Revision and excludes only that step", async () => {
+      const posted: unknown[] = [];
+      const router = showP(
+        "/projects/1/systems/new?system=14&plan=13:5,13:6,14&step=0",
+        P_PLAN,
+        posted,
+      );
+      expect(await screen.findByText(/\/ EVT1$/)).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "나중에 입력" }));
+      await waitFor(() => expect(router.state.location.search).toContain("step=1"));
+      expect(posted[0]).toEqual({
+        systemId: 13,
+        projectId: 1,
+        revisionId: 5,
+        origin: "PREDECESSOR",
+      });
+      expect(await screen.findByText(/\/ EVT2$/)).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "이 System 제외" }));
+      expect(router.state.location.search).toBe("?system=14&plan=13%3A5%2C14&step=1");
+    });
   });
 });

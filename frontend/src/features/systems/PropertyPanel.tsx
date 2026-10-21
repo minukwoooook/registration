@@ -48,6 +48,7 @@ const ATTR_HELP: Record<string, string> = {
 export type LinkSource = {
   systemCode: string;
   systemName: string;
+  scope: Scope;
   /** False: the predecessor has no published version yet, so nothing to link to. */
   published: boolean;
   inputs: (LinkEnd & { inputKey: string; label: string; required: boolean })[];
@@ -229,6 +230,7 @@ function InputPanel(props: Props & { input: EInput }) {
         <LinkField
           input={input}
           subcat={props.inputSubcat ?? null}
+          scope={props.scope}
           sources={props.linkSources}
           disabled={!edit}
           onInputChange={change}
@@ -244,25 +246,31 @@ function InputPanel(props: Props & { input: EInput }) {
 function LinkField({
   input,
   subcat,
+  scope,
   sources,
   disabled,
   onInputChange: change,
 }: {
   input: EInput;
   subcat: string | null;
+  scope: Scope;
   sources: LinkSource[];
   disabled: boolean;
   onInputChange: (next: EInput) => void;
 }) {
   const multi = input.type === "BUTTON" && getAttr(input, "multi_yn")[0] === "Y";
-  const options = sources.flatMap((s) =>
-    s.inputs
-      .filter((i) => canLink(i, { type: input.type, multi }, subcat))
-      .map((i) => {
-        const label = `${s.systemName} · ${i.label} (${i.inputKey})`;
-        return { value: `${s.systemCode}.${i.inputKey}`, label, title: label, system: s };
-      }),
-  );
+  // A PR predecessor of a P System is guidance only (spec.md → PR 선행 → P 후행).
+  const prOnly = scope === "P" ? sources.filter((s) => s.scope === "PR") : [];
+  const options = sources
+    .filter((s) => !prOnly.includes(s))
+    .flatMap((s) =>
+      s.inputs
+        .filter((i) => canLink(i, { type: input.type, multi }, subcat))
+        .map((i) => {
+          const label = `${s.systemName} · ${i.label} (${i.inputKey})`;
+          return { value: `${s.systemCode}.${i.inputKey}`, label, title: label, system: s };
+        }),
+    );
   const unpublished = sources.filter((s) => !s.published).map((s) => s.systemName);
   const current = input.reuse ? `${input.reuse.systemCode}.${input.reuse.inputKey}` : "";
   // A required Link to an Input the predecessor may leave empty (spec.md → 선행 Input 연결).
@@ -312,6 +320,11 @@ function LinkField({
         {unpublished.length > 0 && (
           <Typography.Text type="warning" style={{ fontSize: 12 }}>
             {`발행된 버전이 없어 연결할 수 없는 선행: ${unpublished.join(", ")}`}
+          </Typography.Text>
+        )}
+        {prOnly.length > 0 && (
+          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            {`Revision별 선행(${prOnly.map((s) => s.systemName).join(", ")})은 연결할 수 없습니다`}
           </Typography.Text>
         )}
         {input.reuse && (

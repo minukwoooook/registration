@@ -6,7 +6,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 import type { Form } from "../../api/types";
 import { server } from "../../mocks/server";
-import { LOOKUPS } from "../../test/projectFixtures";
+import { LOOKUPS, PRED } from "../../test/projectFixtures";
 import { API, newQueryClient } from "../../test/render";
 import { RegistrationPage } from "./RegistrationPage";
 
@@ -369,12 +369,80 @@ describe("RegistrationPage (S5) · P5", () => {
   it("shows the predecessors with their status in the header", async () => {
     show({
       ...FORM,
-      predecessors: [{ systemId: 9, name: "TraceX", registrationId: 20, status: "IN_PROGRESS" }],
+      predecessors: [
+        { ...PRED, systemId: 9, name: "TraceX", registrationId: 20, status: "IN_PROGRESS" },
+      ],
     });
     expect(await screen.findByRole("link", { name: /TraceX/ })).toHaveAttribute(
       "href",
       "/registrations/20",
     );
+  });
+
+  describe("a PR predecessor of this P System (spec.md → PR 선행 → P 후행)", () => {
+    const portal = (status: string, pom: Partial<Form["predecessors"][number]> = {}): Form => ({
+      ...FORM,
+      registration: {
+        ...FORM.registration!,
+        system: { id: 14, code: "PORTAL", name: "Portal", scope: "P" },
+        revision: null,
+        status,
+      },
+      predecessors: [
+        {
+          ...PRED,
+          systemId: 13,
+          name: "POM",
+          scope: "PR",
+          registrationId: null,
+          status: null,
+          revisions: [
+            { revisionId: 5, revisionName: "EVT1", registrationId: 40, status: "IN_PROGRESS" },
+            { revisionId: 6, revisionName: "EVT2", registrationId: null, status: null },
+          ],
+          ...pom,
+        },
+      ],
+    });
+
+    it("says under the header which Revision lacks it, with a way to register it", async () => {
+      const router = show(portal("IN_PROGRESS"));
+      const line = await screen.findByText(
+        "EVT2에 POM이 등록되지 않았습니다(Portal의 선행 시스템)",
+      );
+      expect(line).toHaveAttribute(
+        "title",
+        "이 Revision에 POM이 필요 없으면 추가한 뒤 비활성화하세요",
+      );
+      expect(screen.queryByText(/EVT1에 POM이/)).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole("link", { name: "등록하러 가기 →" }));
+      expect(router.state.location.pathname + router.state.location.search).toBe(
+        "/projects/7/systems/new?revision=6&system=13",
+      );
+    });
+
+    it("fits the particle to the predecessor's name", async () => {
+      show(portal("IN_PROGRESS", { name: "Jira" }));
+      const line = await screen.findByText(
+        "EVT2에 Jira가 등록되지 않았습니다(Portal의 선행 시스템)",
+      );
+      expect(line).toHaveAttribute(
+        "title",
+        "이 Revision에 Jira가 필요 없으면 추가한 뒤 비활성화하세요",
+      );
+    });
+
+    it.each(["DONE", "DEACTIVATED"])("says nothing once this registration is %s", async (s) => {
+      show(portal(s));
+      await screen.findByText("Portal");
+      expect(screen.queryByText(/에 POM이 등록되지 않았습니다/)).not.toBeInTheDocument();
+    });
+
+    it("says nothing when the predecessor cannot be registered", async () => {
+      show(portal("IN_PROGRESS", { available: false, unavailableReason: "NOT_IN_USE" }));
+      await screen.findByText("등록할 수 없음(사용 중지)");
+      expect(screen.queryByText(/에 POM이 등록되지 않았습니다/)).not.toBeInTheDocument();
+    });
   });
 
   describe("blocked Links (spec.md → 막힌 Link 안내)", () => {
@@ -388,6 +456,7 @@ describe("RegistrationPage (S5) · P5", () => {
       ...FORM,
       predecessors: [
         {
+          ...PRED,
           systemId: 9,
           name: "TraceX",
           registrationId: predecessorRegistrationId,

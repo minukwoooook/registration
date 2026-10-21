@@ -29,6 +29,7 @@ import type {
 } from "../../api/types";
 import { C, TITLE } from "../../app/theme";
 import { useLeaveGuard } from "../../app/useLeaveGuard";
+import { josa } from "../../components/josa";
 import { PredecessorBadges } from "../../components/PredecessorBadges";
 import { waitingValues } from "../../components/waitingValues";
 import { StatusBadge } from "../../components/StatusBadge";
@@ -200,6 +201,8 @@ function RegistrationScreen({ regId }: { regId: number }) {
         <Tag variant="filled">v{reg.versionNo}</Tag>
         <PredecessorBadges
           predecessors={form.data.predecessors ?? []}
+          projectId={reg.project.id}
+          revisionId={reg.revision?.id ?? null}
           waiting={waitingValues(form.data.sections, form.data.linkIssues ?? [])}
         />
         <span style={{ flexGrow: 1 }} />
@@ -252,6 +255,37 @@ function RegistrationScreen({ regId }: { regId: number }) {
           <Button aria-label="더보기">⋯</Button>
         </Dropdown>
       </div>
+      {reg.status !== "DONE" &&
+        !deactivated &&
+        (form.data.predecessors ?? []).flatMap((p) =>
+          p.available && p.revisions
+            ? p.revisions
+                .filter((r) => r.registrationId == null)
+                .map((r) => (
+                  // A PR predecessor of this P System missing in a Revision (spec.md → PR 선행 →
+                  // P 후행).
+                  <Alert
+                    key={`${p.systemId}:${r.revisionId}`}
+                    type="warning"
+                    showIcon
+                    title={
+                      <span
+                        title={`이 Revision에 ${josa(p.name, "이/가")} 필요 없으면 추가한 뒤 비활성화하세요`}
+                      >
+                        {`${r.revisionName}에 ${josa(p.name, "이/가")} 등록되지 않았습니다(${reg.system.name}의 선행 시스템)`}
+                      </span>
+                    }
+                    action={
+                      <Link
+                        to={`/projects/${reg.project.id}/systems/new?revision=${r.revisionId}&system=${p.systemId}`}
+                      >
+                        등록하러 가기 →
+                      </Link>
+                    }
+                  />
+                ))
+            : [],
+        )}
       {autoRegistered && reg.origin === "DEFAULT_SYS" && (
         <Alert type="info" showIcon title="이 System은 기본 System으로 자동 등록되었습니다" />
       )}

@@ -123,10 +123,11 @@ async function origins(pid: number) {
   );
 }
 
+/** The Milestone alarm mails of the Project (not the P9p 입력 완료 mails). */
 async function mails(projectName: string) {
   return query<[string, string]>(
     "SELECT RECIPIENT, SUBJECT FROM DEV_MAIL_OUTBOX WHERE SUBJECT LIKE :s ORDER BY MAIL_ID",
-    { s: `%${projectName}%` },
+    { s: `[등록 알림]%${projectName}%` },
   );
 }
 

@@ -33,6 +33,7 @@ const ALARM = (daysLeft: number, milestone = "ML2") => ({
   milestoneDate: "2026-09-29",
   daysLeft,
   predecessors: [],
+  successors: [],
 });
 
 // Needs input: Jira (P), Zed + Alpha (Group 없음) in EVT1, Perf in EVT0. Needs adding: alarms only.
@@ -57,7 +58,7 @@ const WORK: Hub = {
       name: "LibMgr",
       group: null,
       registrationId: null,
-      recommend: [{ kind: "DEFAULT_SYSTEM", predecessors: [] }],
+      recommend: [{ kind: "DEFAULT_SYSTEM", predecessors: [], successors: [] }],
     },
     {
       systemId: 8,
@@ -89,7 +90,10 @@ const WORK: Hub = {
         "11": {
           registrationId: null,
           daysLeft: -3,
-          recommend: [ALARM(-3), { kind: "SUCCESSOR_OF_REGISTERED", predecessors: ["DVFS"] }],
+          recommend: [
+            ALARM(-3),
+            { kind: "SUCCESSOR_OF_REGISTERED", predecessors: ["DVFS"], successors: [] },
+          ],
         },
       },
     },
@@ -114,7 +118,7 @@ const WORK: Hub = {
         "12": { registrationId: null, daysLeft: 0, recommend: [ALARM(0, "ML4")] },
         "11": {
           registrationId: null,
-          recommend: [{ kind: "SUCCESSOR_OF_REGISTERED", predecessors: ["DVFS"] }],
+          recommend: [{ kind: "SUCCESSOR_OF_REGISTERED", predecessors: ["DVFS"], successors: [] }],
         },
       },
     },
@@ -151,6 +155,35 @@ describe("remainingWork", () => {
     expect(needInput.map((i) => i.name)).not.toContain("Done");
     expect(needInput.map((i) => i.name)).not.toContain("PowerSim");
     expect(needAdd.map((a) => a.name)).not.toContain("Jira");
+  });
+
+  it("lists a missing PR predecessor of a registered P System, after the alarm of its cell", () => {
+    const pred = (successors: string[]) => ({
+      kind: "PREDECESSOR_OF_REGISTERED",
+      predecessors: [],
+      successors,
+    });
+    const hub: Hub = {
+      ...WORK,
+      commonSystems: [],
+      revisionMatrix: [],
+      recommendedOnly: [
+        {
+          systemId: 13,
+          name: "POM",
+          group: null,
+          ...NO_LINKS,
+          cells: {
+            "11": { registrationId: null, recommend: [pred(["Portal"])] },
+            "12": { registrationId: null, daysLeft: 2, recommend: [pred(["Portal"]), ALARM(2)] },
+          },
+        },
+      ],
+    };
+    expect(remainingWork(hub).needAdd.map((a) => [a.target, a.reason, a.daysLeft])).toEqual([
+      ["EVT0", "Portal의 선행 시스템", null],
+      ["EVT1", "ML2(26-09-29)까지 추가 필요 · 2일 남음", 2],
+    ]);
   });
 
   it("is empty when nothing is left", () => {

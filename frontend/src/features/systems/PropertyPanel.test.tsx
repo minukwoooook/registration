@@ -487,6 +487,7 @@ describe("PropertyPanel · 선행 연결", () => {
     {
       systemCode: "JIRA",
       systemName: "Jira",
+      scope: "P",
       published: true,
       inputs: [
         {
@@ -592,10 +593,31 @@ describe("PropertyPanel · 선행 연결", () => {
   });
 
   it("names the predecessors that have no published version to link to", () => {
-    const draftOnly = { systemCode: "RTL", systemName: "RTLCIC", published: false, inputs: [] };
+    const draftOnly: LinkSource = {
+      systemCode: "RTL",
+      systemName: "RTLCIC",
+      scope: "P",
+      published: false,
+      inputs: [],
+    };
     show(saved[0].inputs[0], vi.fn(), "edit", [...SOURCES, draftOnly]);
     expect(screen.getByText("발행된 버전이 없어 연결할 수 없는 선행: RTLCIC")).toBeInTheDocument();
     expect(screen.queryByText("선행 System이 없습니다")).not.toBeInTheDocument();
+  });
+
+  it("leaves a PR predecessor out of a P System's sources and says why", async () => {
+    // spec.md → PR 선행 → P 후행: guidance only, no Input link.
+    const pom: LinkSource = {
+      ...SOURCES[0],
+      systemCode: "POM",
+      systemName: "POM",
+      scope: "PR",
+    };
+    show(saved[0].inputs[0], vi.fn(), "edit", [...SOURCES, pom]);
+    expect(screen.getByText("Revision별 선행(POM)은 연결할 수 없습니다")).toBeInTheDocument();
+    await userEvent.click(screen.getByLabelText("연결 원본"));
+    expect(await screen.findByTitle("Jira · 출력 경로 (out_path)")).toBeInTheDocument();
+    expect(screen.queryByTitle("POM · 출력 경로 (out_path)")).not.toBeInTheDocument();
   });
 
   it("links a compatible predecessor Input, then switches it to Prefill", async () => {

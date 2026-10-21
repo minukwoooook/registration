@@ -105,6 +105,7 @@ def test_hub_matrix_row_has_recommended_cells_and_predecessors(api, world):
             "milestoneDate": None,
             "daysLeft": None,
             "predecessors": ["JIRA name"],
+            "successors": [],
         }
     ]
 
@@ -123,6 +124,7 @@ def test_hub_recommended_only_holds_pr_systems_registered_nowhere(api, world):
         "milestoneDate": "2026-05-11",
         "daysLeft": 10,
         "predecessors": [],
+        "successors": [],
     }
 
 
@@ -192,9 +194,14 @@ def test_candidates_show_predecessor_registrations(api, world):
         {
             "systemId": world["s"]["DVFS"]["id"],
             "name": "DVFS name",
+            "description": None,
+            "scope": "PR",
+            "available": True,
+            "unavailableReason": None,
             "registrationId": world["dvfs"]["id"],
             "status": world["dvfs"]["status"],
             "missingCount": world["dvfs"]["missingCount"],
+            "revisions": None,
         }
     ]
     got = candidates(api, world["p"]["id"], world["evt1"]["id"])

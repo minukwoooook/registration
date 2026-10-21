@@ -58,6 +58,9 @@ describe("violationLabel", () => {
     expect(violationLabel({ reason: "PRED_NOT_LISTED", detail: "JIRA.out" })).toBe(
       "선행 목록에 없는 System을 가리킴 (JIRA.out)",
     );
+    expect(violationLabel({ reason: "LINK_PR_TO_P", detail: "POM.owner" })).toBe(
+      "Revision별 선행의 Input은 Project 공통 System에 연결할 수 없음 (POM.owner)",
+    );
     expect(changeLabel({ kind: "REUSE_CHANGED", sectionKey: "common", inputKey: "path" })).toBe(
       "선행 연결 변경 · common › path",
     );

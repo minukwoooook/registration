@@ -90,6 +90,26 @@ describe("RemainingWork (S3 남은 일 패널)", () => {
     );
   });
 
+  it("writes a missing predecessor in plain orange, without a due mark", () => {
+    const pom: NeedAdd = {
+      systemId: 13,
+      name: "POM",
+      group: null,
+      revisionId: 11,
+      target: "EVT0",
+      reason: "Portal의 선행 시스템",
+      daysLeft: null,
+    };
+    const panel = show([], [pom]);
+    const reason = within(panel).getByText("Portal의 선행 시스템");
+    expect(reason).toHaveAttribute("data-due", "predecessor");
+    expect(reason).toHaveStyle({ fontWeight: 400 });
+    expect(within(panel).getByRole("link", { name: "POM EVT0 추가하기" })).toHaveAttribute(
+      "href",
+      "/projects/1/systems/new?revision=11&system=13",
+    );
+  });
+
   it("explains each section in a sentence of its own", () => {
     const panel = show(INPUTS, ADDS);
     expect(
@@ -99,7 +119,7 @@ describe("RemainingWork (S3 남은 일 패널)", () => {
     ).toHaveAttribute("aria-expanded", "true");
     expect(
       within(panel).getByRole("button", {
-        name: "추가 필요 2 · 등록 기한이 다가왔거나 지났습니다",
+        name: "추가 필요 2 · 등록 기한이 다가왔거나, 선행 시스템이 없습니다",
       }),
     ).toHaveAttribute("aria-expanded", "true");
   });

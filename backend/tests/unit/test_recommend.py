@@ -161,6 +161,31 @@ def test_reasons_are_merged_per_cell():
     ]
 
 
+# --- PR predecessor → P successor (spec.md → PR 선행 → P 후행) --------------------------------
+
+
+def test_successor_p_of_a_pr_predecessor_registered_in_any_revision():
+    got = run(project({(3, 4): "INCOMPLETE"}), systems(PR3, P9), preds={9: [3]})
+    assert got[(9, None)] == ([Reason("SUCCESSOR_OF_REGISTERED", predecessors=("DVFS",))], None)
+    assert run(project({(3, 4): "DEACTIVATED"}), systems(PR3, P9), preds={9: [3]}) == {}
+
+
+def test_pr_predecessor_of_a_registered_p_is_recommended_where_it_is_missing():
+    p = project({(9, None): "IN_PROGRESS", (3, 4): "DEACTIVATED"})
+    got = run(p, systems(PR3, P9), preds={9: [3]})
+    assert got == {(3, 5): ([Reason("PREDECESSOR_OF_REGISTERED", successors=("LibMgr",))], None)}
+
+
+@pytest.mark.parametrize("status", ["DONE", "DEACTIVATED"])
+def test_a_finished_p_successor_asks_for_no_predecessor(status):
+    assert run(project({(9, None): status}), systems(PR3, P9), preds={9: [3]}) == {}
+
+
+def test_an_unregistrable_pr_predecessor_is_not_asked():
+    pom = SystemFacts(3, "DVFS", "PR", use=False)
+    assert run(project({(9, None): "IN_PROGRESS"}), systems(pom, P9), preds={9: [3]}) == {}
+
+
 # --- alarms ----------------------------------------------------------------------------------
 
 RULE7 = RuleFacts(rule_id=70, system_id=7, milestone="ML2", days=(30, 14, 7))
@@ -237,6 +262,21 @@ def test_merge_keeps_one_reason_per_kind():
             Reason("SUCCESSOR_OF_REGISTERED", predecessors=("A", "B")),
         ],
         4,
+    )
+
+
+def test_merge_unions_the_successors_of_a_missing_predecessor_last():
+    a = ([Reason("PREDECESSOR_OF_REGISTERED", successors=("Portal",))], None)
+    b = (
+        [Reason("PREDECESSOR_OF_REGISTERED", successors=("Docs",)), Reason("DEFAULT_SYSTEM")],
+        None,
+    )
+    assert merge([a, b]) == (
+        [
+            Reason("DEFAULT_SYSTEM"),
+            Reason("PREDECESSOR_OF_REGISTERED", successors=("Docs", "Portal")),
+        ],
+        None,
     )
 
 

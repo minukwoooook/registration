@@ -37,3 +37,12 @@ export const CARD: ProjectCard = {
   attrs: [{ key: "owner_div", label: "담당 사업부", value: "System LSI" }],
   closeSuggested: false,
 };
+
+/** The fields of a predecessor (form, S4 candidate) that most tests leave alone. */
+export const PRED = {
+  description: null,
+  scope: "P",
+  available: true,
+  unavailableReason: null,
+  revisions: null,
+};

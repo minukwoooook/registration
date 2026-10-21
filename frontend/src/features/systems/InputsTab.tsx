@@ -14,6 +14,7 @@ import type {
   Lookups,
   PredecessorList,
   PublishResult,
+  Scope,
   SubcatType,
   SystemInfo,
   VersionDefinition,
@@ -83,6 +84,7 @@ function useLinkSources(systemId: number): LinkSource[] | undefined {
   return list.map((p, n) => ({
     systemCode: p.systemCode,
     systemName: p.systemName,
+    scope: p.scope as Scope,
     published: versionOf(p.systemId) != null,
     inputs: (versions[n]?.data?.sections ?? []).flatMap((s) =>
       s.inputs.map((i) => ({

@@ -34,5 +34,6 @@
 | [0026](0026-plm-project-code-replaces-boi.md) | `PROJECT.BOI_CODE`를 지우고 `PLM_PROJECT_CODE`를 둔다 | db, integration |
 | [0027](0027-erp-link-by-plm-code-free-project-code.md) | 등록·ERP 여부는 `PLM_CODE`로 판단하고, `PROJECT_CODE`는 사용자가 고친다 | db, integration |
 | [0028](0028-support-end-by-project-pra-date.md) | 지원 기간의 기본 종료일은 Project의 PRA Date다 (Revision MTO 폐지) | domain, db |
+| [0029](0029-pr-predecessor-of-p-guidance-only.md) | PR 선행 → P 후행은 등록 안내 전용이다 | domain |
 
 [0009](0009-stored-status-single-engine.md)는 "상태는 저장하지 않고 View로 계산"하던 초기 결정을 대체했다.

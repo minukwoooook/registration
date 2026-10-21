@@ -581,6 +581,26 @@ def test_link_rules_are_structure_violations(inp, where, reason):
     assert (status, [f[2:] for f in fields]) == (409, [(reason, detail)])
 
 
+PR_PRED_CTX = replace(
+    LINK_CTX,
+    predecessor_codes=frozenset({"JIRA", "POM"}),
+    pr_predecessor_codes=frozenset({"POM"}),
+    sources={**LINK_CTX.sources, ("POM", "owner"): SourceInput("TEXT", False, None)},
+)
+
+
+@pytest.mark.parametrize("mode", ["LINK", "PREFILL"])
+def test_a_p_system_cannot_link_to_a_pr_predecessor(mode):
+    # spec.md → PR 선행 → P 후행: guidance only, which Revision's value would it be?
+    ctx = replace(PR_PRED_CTX, scope=Scope.P)
+    status, fields = fails(d(common(linked(source="owner", system="POM", mode=mode))), ctx)
+    assert (status, [f[2:] for f in fields]) == (409, [("LINK_PR_TO_P", "POM.owner")])
+
+
+def test_a_pr_system_may_link_to_a_pr_predecessor():
+    check_draft(d(common(linked(source="owner", system="POM"))), PR_PRED_CTX)
+
+
 def test_a_checkbox_cannot_take_a_link():
     cb = {"inputKey": "ok", "type": "CHECKBOX", "label": "ok"}
     cb["reuse"] = {"mode": "PREFILL", "systemCode": "JIRA", "inputKey": "ok"}

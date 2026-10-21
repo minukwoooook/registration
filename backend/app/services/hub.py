@@ -21,11 +21,13 @@ from app.models.registrations import (
     HubCell,
     HubCommonSystem,
     HubMatrixRow,
+    PredRevision,
     SystemCandidate,
 )
 from app.repositories import erp, projects, revisions
 from app.repositories.projects import ProjectRow
 from app.services import recommendations, registrations
+from app.services.predecessors import unavailable_reason
 
 
 def compare_view(p: ProjectRow) -> dict:
@@ -200,14 +202,34 @@ def system_candidates(
             left = recommendations.incomplete_days_left(world, view, key, today)
         preds = []
         for p in sorted(world.preds.get(s.id, []), key=lambda x: world.systems[x].system_code):
-            pb = view.regs.get((p, rev_of(p)))
+            ps = world.systems[p]
+            pr_to_p = s.scope == "P" and ps.scope == "PR"  # spec.md → PR 선행 → P 후행
+            pb = None if pr_to_p else view.regs.get((p, rev_of(p)))
+            per_rev = None
+            if pr_to_p:
+                per_rev = [
+                    PredRevision(
+                        revision_id=r.id,
+                        revision_name=r.name,
+                        registration_id=rb.id if rb else None,
+                        status=rb.status if rb else None,
+                    )
+                    for r in view.revisions
+                    for rb in [view.regs.get((p, r.id))]
+                ]
+            reason = unavailable_reason(ps.latest_version_no is not None, ps.use)
             preds.append(
                 CandidatePredecessor(
                     system_id=p,
-                    name=world.systems[p].system_name,
+                    name=ps.system_name,
+                    description=ps.description,
+                    scope=ps.scope,
+                    available=reason is None,
+                    unavailable_reason=reason,
                     registration_id=pb.id if pb else None,
                     status=pb.status if pb else None,
                     missing_count=pb.missing_count if pb else None,
+                    revisions=per_rev,
                 )
             )
         out.append(

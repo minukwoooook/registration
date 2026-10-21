@@ -62,6 +62,7 @@ class DraftContext:
     listed_subcats: frozenset[str] = frozenset()  # types with a list query: one Section each
     plugins: dict[str, dict[str, bool]] = field(default_factory=dict)  # key -> param -> required
     predecessor_codes: frozenset[str] = frozenset()  # SYSTEM_CODE of the listed predecessors
+    pr_predecessor_codes: frozenset[str] = frozenset()  # those of them with Scope PR
     sources: dict[tuple[str, str], SourceInput] = field(default_factory=dict)  # (code, key)
 
 
@@ -272,6 +273,8 @@ def _link_violation(inp: InputDef, subcat_type: str | None, ctx: DraftContext) -
         return None
     if r.system_code not in ctx.predecessor_codes:
         return "PRED_NOT_LISTED"
+    if ctx.scope == Scope.P and r.system_code in ctx.pr_predecessor_codes:
+        return "LINK_PR_TO_P"  # guidance only (spec.md → PR 선행 → P 후행)
     src = ctx.sources.get((r.system_code, r.input_key))
     if src is None:
         return "SOURCE_NOT_FOUND"

@@ -117,8 +117,13 @@ def test_a_new_successor_takes_link_and_prefill_values(api, chain):
         {
             "systemId": c["z"]["id"],
             "name": "Z name",
+            "description": None,
+            "scope": "P",
+            "available": True,
+            "unavailableReason": None,
             "registrationId": z["id"],
             "status": "IN_PROGRESS",
+            "revisions": None,
         }
     ]
     inputs = {i["inputKey"]: i for i in got["sections"][0]["inputs"]}

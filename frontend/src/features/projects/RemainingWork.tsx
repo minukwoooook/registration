@@ -116,19 +116,24 @@ export function RemainingWork({
         </div>
       )}
       {needAdd.length > 0 && (
-        <Section title="추가 필요" count={needAdd.length} hint="등록 기한이 다가왔거나 지났습니다">
+        <Section
+          title="추가 필요"
+          count={needAdd.length}
+          hint="등록 기한이 다가왔거나, 선행 시스템이 없습니다"
+        >
           {needAdd.map((a) => {
-            const overdue = a.daysLeft < 0;
+            const overdue = a.daysLeft != null && a.daysLeft < 0;
+            const due = a.daysLeft == null ? "predecessor" : overdue ? "overdue" : "soon";
             const revision = a.revisionId != null ? `revision=${a.revisionId}&` : "";
             return (
               <div key={`${a.systemId}-${a.revisionId ?? "P"}`} className="reg-work-row">
                 <b style={{ fontSize: 13 }}>{a.name}</b>
                 <span style={tag}>{a.target}</span>
                 <span
-                  data-due={overdue ? "overdue" : "soon"}
+                  data-due={due}
                   style={{
                     fontSize: 12,
-                    fontWeight: 600,
+                    fontWeight: due === "predecessor" ? 400 : 600,
                     color: overdue ? STATE.error.fg : STATE.need.fg,
                   }}
                 >

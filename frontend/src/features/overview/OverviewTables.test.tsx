@@ -113,7 +113,7 @@ describe("ProjectTable", () => {
                   revisionName: "EVT2",
                   registrationId: null,
                   status: null,
-                  recommend: [{ kind: "DEFAULT_SYSTEM", predecessors: [] }],
+                  recommend: [{ kind: "DEFAULT_SYSTEM", predecessors: [], successors: [] }],
                 },
               ],
             },
@@ -168,7 +168,9 @@ const SYS_ROW: OverviewSystemRow = {
       registrationId: null,
       status: null,
       daysLeft: 14,
-      recommend: [{ kind: "ALARM_DUE", milestone: "ML2", daysLeft: 14, predecessors: [] }],
+      recommend: [
+        { kind: "ALARM_DUE", milestone: "ML2", daysLeft: 14, predecessors: [], successors: [] },
+      ],
     },
   ],
 };

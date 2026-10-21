@@ -22,6 +22,12 @@ class PlanUnavailable(CamelModel):
     reason: str  # NOT_PUBLISHED / NOT_IN_USE
 
 
+class PlanSystem(CamelModel):
+    system_id: int
+    system_name: str
+
+
 class PlanOut(CamelModel):
     steps: list[PlanStep]
     unavailable: list[PlanUnavailable]
+    no_revision: list[PlanSystem]  # PR predecessors of a P System in a Project with no Revision

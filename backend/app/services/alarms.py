@@ -162,7 +162,7 @@ def _recipients(world: World, view: ProjectView, system_id: int) -> set[str]:
     return out
 
 
-def _body(conn, world, view, rule, rev, reg, n, left, ms, link, team) -> tuple[str, str]:
+def _body(conn, world, view, rule, rev, reg, n, left, ms, link_base, team) -> tuple[str, str]:
     s = world.systems[rule.system_id]
     where = _label(conn, view, rev, team)
     subject = f"[등록 알림] {where} · {s.system_name} {rule.milestone} D-{n}"
@@ -176,10 +176,20 @@ def _body(conn, world, view, rule, rev, reg, n, left, ms, link, team) -> tuple[s
     if pred_ids:
         lines.append("선행 System:")
         for p in sorted(pred_ids, key=lambda x: world.systems[x].system_code):
-            pb = view.regs.get((p, None if world.systems[p].scope == "P" else rev))
+            ps = world.systems[p]
+            if s.scope == "P" and ps.scope == "PR":  # spec.md → PR 선행 → P 후행
+                lines.append(f"- {ps.system_name} (Revision별):")
+                for r in view.revisions:
+                    pb = view.regs.get((p, r.id))
+                    text = _STATUS_TEXT[pb.status if pb else None]
+                    if pb is None:
+                        text += f" · 등록: {mail.link(link_base, _path(view, p, r.id, None))}"
+                    lines.append(f"  - {r.name}: {text}")
+                continue
+            pb = view.regs.get((p, None if ps.scope == "P" else rev))
             text = _STATUS_TEXT[pb.status if pb else None]
-            lines.append(f"- {world.systems[p].system_name}: {text}")
-    lines.append(f"바로가기: {link}")
+            lines.append(f"- {ps.system_name}: {text}")
+    lines.append(f"바로가기: {mail.link(link_base, _path(view, rule.system_id, rev, reg))}")
     return subject, "\n".join(lines)
 
 
@@ -197,13 +207,14 @@ def run(conn, link_base: str) -> int:
                 continue
             todo = _recipients(world, view, rule.system_id)
             todo -= repo.logged_users(conn, rule.id, view.project.id, rev, n)
-            link = mail.link(link_base, _path(view, rule.system_id, rev, reg))
             for user_id, (email, team) in sorted(users.contacts(conn, sorted(todo)).items()):
                 repo.log(conn, rule.id, view.project.id, rev, n, user_id)
                 if not email:
                     continue
                 left = (ms - today).days
-                subject, body = _body(conn, world, view, rule, rev, reg, n, left, ms, link, team)
+                subject, body = _body(
+                    conn, world, view, rule, rev, reg, n, left, ms, link_base, team
+                )
                 mail.send(conn, email, subject, body)
                 sent += 1
     return sent

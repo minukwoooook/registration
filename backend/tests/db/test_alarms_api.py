@@ -261,6 +261,27 @@ def test_mail_shows_predecessor_status(api, admin_conn, perf):
     assert "TRACE name: 추가 전" in body
 
 
+def test_mail_lists_a_pr_predecessor_of_a_p_system_per_revision(api, admin_conn, perf):
+    # spec.md → PR 선행 → P 후행: each Revision without it gets an S4 link.
+    api.delete(f"{SYS}/{perf['system']['id']}/alarm-rules/{perf['rule']['id']}", headers=ADMIN)
+    portal = publish_system(api, "PORTAL", "P", required())
+    rule(api, portal["id"])
+    api.put(
+        f"{SYS}/{portal['id']}/predecessors",
+        json={"systemIds": [perf["system"]["id"]]},
+        headers=ADMIN,
+    )
+    pid = perf["project"]["id"]
+    register(api, perf["system"]["id"], pid, perf["rev"]["id"])
+    evt2 = add_revision(api, pid, "EVT2")
+    run_job(api, "2026-05-05")
+    body = outbox(admin_conn)[0][2]
+    assert "- PERF name (Revision별):\n  - EVT1: 입력 필요\n  - EVT2: 추가 전 · 등록: " in body
+    assert (
+        f"/projects/{pid}/systems/new?revision={evt2['id']}&system={perf['system']['id']}" in body
+    )
+
+
 def test_deleting_the_project_drops_its_log(api, admin_conn, perf):
     run_job(api, "2026-05-05")
     r = api.delete(f"/api/v1/projects/{perf['project']['id']}", headers=PM)

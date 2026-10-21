@@ -84,6 +84,7 @@ _Avoid_: Revision(Project Revision과 혼동)
 
 **Predecessor / Successor (선행 / 후행)**:
 어떤 System을 등록하기 전에 먼저 등록되어 있어야 하는 System과, 그 System에 의존하는 System의 관계.
+PR System이 P System의 선행이면 등록 안내만 한다(Revision마다 선행이 있어야 한다). 이 관계에서는 Input을 연결하지 않는다.
 
 **Link / Prefill**:
 후행 Input이 선행 Input의 값을 재사용하는 두 방식이다. Link는 선행 값을 항상 따라가는 읽기 전용 방식이고, Prefill은 후행 값이 비어 있을 때만 선행 값을 복사하고, 그 뒤로는 따로 수정할 수 있는 방식이다.
