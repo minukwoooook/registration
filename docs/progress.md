@@ -42,6 +42,7 @@
 | [P9p System 입력 완료 알림 메일](plan/P9p-ready-mail.md) | 완료 | 2026-10-20 | `p9p-done` |
 | [P9q PR 선행 → P 후행 등록 안내](plan/P9q-pr-predecessor-of-p.md) | 완료 | 2026-10-21 | `p9q-done` |
 | [P9r 메일 수신자 묶음 · 허용 도메인](plan/P9r-mail-recipients.md) | 완료 | 2026-10-21 | `p9r-done` |
+| [P9s Project 추가 바로가기 URL](plan/P9s-project-new-deeplink.md) | 완료 | 2026-10-22 | `p9s-done` |
 | P10 이관 준비 | 대기 | | |
 | P11 배치 연동 (Airflow) | 대기 | | |
 

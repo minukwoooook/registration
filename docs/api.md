@@ -79,6 +79,7 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 |---|---|
 | `GET /projects?q=&registered=` | 우리 Project 검색(공통명·모든 Alias·코드, 최대 20건). 이름은 조회자 팀의 표시명이다. Project 선택 상자(쿼리 테스트의 샘플 Project 등)에 쓴다. `q`가 비어 있으면 코드순 앞 20건(상자를 열면 바로 보이는 목록). `registered=true`이면 어느 System이든 Registration이 1건 이상 있는 Project만 준다(상태 체크 테스트의 샘플 Project). |
 | `GET /erp/projects?q=` | 전사 검색(PLM 이름·PLM Project Code·이름·PLM 코드, 코드·PLM 코드순 최대 20건) `{ items, total }`. 코드로는 찾지 않는다. 항목은 전사 행 하나이고, 같은 코드의 행(변형)이 여러 건 나올 수 있다(PLM 코드로 구분). `registeredProjectId`는 같은 PLM 코드로 등록된 우리 Project다. 전사 이름이 비어 있으면 `name`은 null. `praDate`는 전사 PRA(`YYYY-MM-DD`, 없으면 null)다. `q`가 비어 있으면 전체에서 앞 20건. `total`은 조건에 맞는 전체 건수 |
+| `GET /erp/projects/by-plm-code/{plmCode}` | 전사 행 하나(`GET /erp/projects` 항목과 같은 모양). PLM 코드는 전사 행의 유일 키다. 없으면 404 `NOT_FOUND`. S3 신규 모드의 `?plmCode=` 미리 선택에 쓴다 |
 | `GET /erp/projects/{code}/revisions` | Revision 후보 |
 | `POST /projects` | 생성. `code`·`name`·`productType`·`plmCode`·`plmName`·`plmProjectCode`·`praDate` 모두 필수. `praDate`는 전사 값과 달라도 된다(잠그지 않음). `source: ERP`이면 `plmCode`가 전사에 있어야 하고(아니면 400 `VALIDATION_FAILED`, reason `NOT_IN_ERP`), `productType`·`plmName`·`plmProjectCode`는 그 전사 행에 값이 있으면 같아야 한다(아니면 400 `VALIDATION_FAILED`, 필드마다 reason `ERP_LOCKED`). 코드나 PLM 코드를 다른 Project가 쓰면 409 `IN_USE`(`field`가 `code` 또는 `plmCode`, `detail`은 그 Project ID). P Default System을 자동 등록한다. |
 | `DELETE /projects/{id}` | 삭제. 남은 Registration이 모두 요청자가 삭제할 수 있는 건이면 함께 지우고, 아니면 409 |

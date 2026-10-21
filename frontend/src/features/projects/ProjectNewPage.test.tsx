@@ -349,4 +349,48 @@ describe("ProjectNewPage (S3 신규 모드)", () => {
       "/projects/3",
     );
   });
+
+  describe("?plmCode= (bookmark from another system)", () => {
+    const byPlm = (row: ErpProject | null) =>
+      server.use(
+        http.get(`${API}/erp/projects/by-plm-code/:plm`, () =>
+          row
+            ? HttpResponse.json(row)
+            : HttpResponse.json({ code: "NOT_FOUND", message: "없음" }, { status: 404 }),
+        ),
+      );
+
+    it("starts with that ERP project chosen and its values locked", async () => {
+      base();
+      byPlm(ERP);
+      renderAt(tree, "/projects/new?plmCode=PLM-0020");
+      expect(await screen.findByLabelText("PLM Project Name")).toHaveValue("B-Sensor Line");
+      expect(screen.getByLabelText("PLM Project Name")).toBeDisabled();
+      expect(screen.getByLabelText("PLM Functional Project Code")).toHaveValue("PLM-0020");
+      expect(screen.getByLabelText("Project NickName")).toBeEnabled();
+      expect(screen.getByLabelText("PRA Date")).toHaveValue("2026-11-30");
+      expect(screen.getByRole("button", { name: "저장" })).toBeEnabled();
+    });
+
+    it("shows the already-registered notice for a registered row", async () => {
+      base();
+      byPlm({ ...ERP, registeredProjectId: 9 });
+      renderAt(tree, "/projects/new?plmCode=PLM-0020");
+      expect(
+        await screen.findByText("이 전사 Project는 이미 등록되어 있습니다"),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "이미 등록된 Project 열기" })).toHaveAttribute(
+        "href",
+        "/projects/9",
+      );
+    });
+
+    it("says so and leaves the page empty when the ERP has no such row", async () => {
+      base();
+      byPlm(null);
+      renderAt(tree, "/projects/new?plmCode=NOPE");
+      expect(await screen.findByText("전사에서 찾을 수 없습니다")).toBeInTheDocument();
+      expect(screen.queryByLabelText("PLM Project Name")).not.toBeInTheDocument();
+    });
+  });
 });

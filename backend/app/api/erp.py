@@ -3,9 +3,10 @@
 import oracledb
 from fastapi import APIRouter, Depends
 
+from app.api.errors import ApiError
 from app.auth.adapter import current_user
 from app.db import get_conn
-from app.models.projects import ErpSearchOut, RevisionCandidate
+from app.models.projects import ErpProjectOut, ErpSearchOut, RevisionCandidate
 from app.repositories import erp
 from app.services import hub
 
@@ -16,6 +17,14 @@ router = APIRouter(prefix="/erp/projects", dependencies=[Depends(current_user)])
 def search(q: str = "", conn: oracledb.Connection = Depends(get_conn)):
     items, total = erp.search(conn, q.strip())
     return ErpSearchOut(items=items, total=total)
+
+
+@router.get("/by-plm-code/{plm_code}", response_model=ErpProjectOut)
+def by_plm_code(plm_code: str, conn: oracledb.Connection = Depends(get_conn)):
+    row = erp.get_by_plm(conn, plm_code)
+    if row is None:
+        raise ApiError(404, "NOT_FOUND", "전사 Project가 없습니다")
+    return row
 
 
 @router.get("/{code}/revisions", response_model=list[RevisionCandidate])

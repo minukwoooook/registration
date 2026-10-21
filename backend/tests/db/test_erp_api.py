@@ -165,3 +165,23 @@ def test_revision_candidates_say_which_are_already_added(api, erp):
     api.post(f"/api/v1/projects/{p['id']}/revisions", json={"name": "evt 1"}, headers=PM)
     got = api.get("/api/v1/erp/projects/PRJ1/revisions", headers=PM).json()
     assert [(c["name"], c["added"]) for c in got] == [("EVT0", False), ("EVT1", True)]
+
+
+def test_get_one_row_by_plm_code(api, erp):
+    got = api.get("/api/v1/erp/projects/by-plm-code/PLM-0012", headers=PM)
+    assert got.status_code == 200
+    assert got.json()["code"] == "PRJ1"
+    assert got.json()["plmName"] == "A-Chip Platform"
+    assert got.json()["registeredProjectId"] is None
+
+
+def test_get_by_plm_code_marks_a_registered_row(api, erp):
+    pid = _register_prj1(api)["id"]
+    got = api.get("/api/v1/erp/projects/by-plm-code/PLM-0012", headers=PM).json()
+    assert got["registeredProjectId"] == pid
+
+
+def test_get_by_unknown_plm_code_is_404(api, erp):
+    got = api.get("/api/v1/erp/projects/by-plm-code/NOPE", headers=PM)
+    assert got.status_code == 404
+    assert got.json()["code"] == "NOT_FOUND"

@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { Alert, Button, Card, Form, Input, Select, Space, Spin, Typography } from "antd";
 import { useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { ApiError, apiFetch } from "../../api/client";
 import { useLookups } from "../../api/lookups";
 import type { ErpProject, ErpSearch, ProjectOut } from "../../api/types";
@@ -41,9 +41,11 @@ const rowKey = (e: ErpProject, i: number) => e.plmCode ?? `${e.code}#${i}`;
 // S3 신규 모드 (/projects/new): pick an ERP Project to fill the form (its PLM values are locked
 // unless the row lacks them; NickName and code stay editable), or enter a LOCAL one. All seven
 // are required. The PRA Date starts from the ERP row's and is never locked (ADR-0028). Saving
-// opens the hub.
+// opens the hub. `?plmCode=` starts with that ERP row chosen (a link from another system, P9s).
 export function ProjectNewPage() {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const linkedPlmCode = params.get("plmCode");
   const lookups = useLookups();
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
@@ -52,12 +54,21 @@ export function ProjectNewPage() {
   const [fields, setFields] = useState<Fields>(EMPTY);
   const [inUse, setInUse] = useState<{ field: string; id: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [seeded, setSeeded] = useState(false);
 
   // Empty q lists the first ERP Projects, so the box shows something before typing.
   const found = useQuery({
     queryKey: ["erp", "projects", q],
     queryFn: () => apiFetch<ErpSearch>(`/erp/projects?q=${encodeURIComponent(q)}`),
     placeholderData: keepPreviousData,
+  });
+  const linked = useQuery({
+    queryKey: ["erp", "by-plm-code", linkedPlmCode],
+    queryFn: () =>
+      apiFetch<ErpProject>(`/erp/projects/by-plm-code/${encodeURIComponent(linkedPlmCode!)}`),
+    enabled: !!linkedPlmCode,
+    retry: false,
+    meta: { silent: true },
   });
   const items = found.data?.items ?? [];
   const total = found.data?.total ?? 0;
@@ -78,23 +89,29 @@ export function ProjectNewPage() {
     },
   });
 
-  const choose = (key: string) => {
-    const e = items.find((x, i) => rowKey(x, i) === key) ?? null;
-    setPicked(e && { key, row: e });
+  const pick = (key: string, e: ErpProject) => {
+    setPicked({ key, row: e });
     setLocal(false);
     setInUse(null);
-    if (e) {
-      setFields({
-        code: e.code,
-        name: e.name ?? "",
-        productType: e.productType,
-        plmCode: e.plmCode,
-        plmName: e.plmName,
-        plmProjectCode: e.plmProjectCode,
-        praDate: e.praDate ?? null,
-      });
-    }
+    setFields({
+      code: e.code,
+      name: e.name ?? "",
+      productType: e.productType,
+      plmCode: e.plmCode,
+      plmName: e.plmName,
+      plmProjectCode: e.plmProjectCode,
+      praDate: e.praDate ?? null,
+    });
   };
+  const choose = (key: string) => {
+    const e = items.find((x, i) => rowKey(x, i) === key);
+    if (e) pick(key, e);
+  };
+  // The linked row is chosen once; whatever the PM picks or types afterwards wins.
+  if (linked.data && !seeded) {
+    setSeeded(true);
+    pick(rowKey(linked.data, 0), linked.data);
+  }
   const enterLocal = (code = "") => {
     setOpen(false);
     setLocal(true);
@@ -152,11 +169,23 @@ export function ProjectNewPage() {
                   )}
                 </>
               )}
-              options={items.map((e, i) => ({
-                value: rowKey(e, i),
-                label: erpLabel(e),
-                title: erpLabel(e),
-              }))}
+              options={[
+                // The linked row may not be among the listed ones.
+                ...(picked && !items.some((e, i) => rowKey(e, i) === picked.key)
+                  ? [
+                      {
+                        value: picked.key,
+                        label: erpLabel(picked.row),
+                        title: erpLabel(picked.row),
+                      },
+                    ]
+                  : []),
+                ...items.map((e, i) => ({
+                  value: rowKey(e, i),
+                  label: erpLabel(e),
+                  title: erpLabel(e),
+                })),
+              ]}
             />
           </Form.Item>
           <Button type="link" style={{ padding: 0 }} onClick={() => enterLocal()}>
@@ -164,6 +193,7 @@ export function ProjectNewPage() {
           </Button>
         </Form>
       </Card>
+      {linked.isError && <Alert type="warning" showIcon message="전사에서 찾을 수 없습니다" />}
       {alreadyRegistered && (
         <Alert
           type="info"
