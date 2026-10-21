@@ -55,6 +55,16 @@ def api(admin_conn):
 
 
 @pytest.fixture(autouse=True)
+def mail_to_example_com():
+    """Test users have @example.com addresses; the company domains stay allowed (app.mail)."""
+    from app import mail
+
+    mail.configure("", [*mail.DEFAULT_ALLOWED_DOMAINS, "example.com"])
+    yield
+    mail.configure("", mail.DEFAULT_ALLOWED_DOMAINS)
+
+
+@pytest.fixture(autouse=True)
 def clean_tables(request):
     if "admin_conn" not in request.fixturenames:
         yield

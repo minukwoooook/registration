@@ -131,4 +131,5 @@ flowchart LR
 
 - `PRODUCT_TYPE`과 `DEV_MAIL_OUTBOX`는 코드가 그 이름을 쓰므로 접두어를 붙이지 않았다. 회사 DB에 `PRODUCT_TYPE`이 이미 있으면 그 `CREATE`는 건너뛴다.
 - 가정 테이블의 `DEV_MAIL_OUTBOX`에 쌓인 메일은 발송되지 않는다.
+- `RECIPIENT`에는 같은 내용의 메일 수신자를 `", "`로 이어 한 행으로 넣는다. 허용 도메인(`MAIL_ALLOWED_DOMAINS`, 기본 `samsung.com`, `partner.sec.co.kr`, `partner.samsung.com`)이 아닌 주소는 adapter가 뺀다([spec.md](spec.md) → 메일 수신자). 회사 테이블의 `RECIPIENT`는 길이 제한이 없어야 한다(CLOB).
 - 교체를 마치면 쓰지 않게 된 가정 테이블을 지운다.

@@ -1,11 +1,11 @@
 """The input-complete mail (spec.md → 입력 완료 알림).
 
 Called by `registrations.recompute` in the transaction that records the status change, so a
-rollback takes the mails with it. One mail per recipient, in the recipient's team Alias.
+rollback takes the mails with it. The recipients of one mail share it (spec.md → 메일 수신자).
 
 Default System auto-registration runs inside `bundled()`: the Registrations that are complete
 on creation are collected and, per recipient and Project/Revision, mailed as one bundle (a single
-one stays a normal mail).
+one stays a normal mail). Recipients whose mail reads the same are put into one mail.
 """
 
 from contextlib import contextmanager
@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 from app import clock, mail
 from app.engine import ready_mail as rules
 from app.engine.ready_mail import BodyRow, BodySection
-from app.repositories import projects, users
+from app.repositories import users
 from app.repositories.registrations import RegRow
 
 if TYPE_CHECKING:
@@ -72,31 +72,27 @@ def _where(project: str, revision: str | None) -> str:
     return project if revision is None else f"{project}/{revision}"
 
 
-def _alias(conn, ready: _Ready, team: str) -> str:
-    aliases = {a.team_code: a.alias for a in projects.aliases(conn, ready.ctx.project.id)}
-    return aliases.get(team, ready.ctx.project.name)
-
-
-def _send_one(conn, email: str, team: str, ready: _Ready) -> None:
+def _one(ready: _Ready, now: str) -> tuple[str, str]:
+    """(subject, body) of the mail of one Registration."""
     name = ready.ctx.system.system_name
-    project = _alias(conn, ready, team)
+    project = mail.project_label(ready.ctx.project)
     link = mail.default_link(f"/registrations/{ready.reg.id}")
     body = rules.render_body(
-        link, project, ready.revision, name, _now(), _sections(ready.ctx, ready.state)
+        link, project, ready.revision, name, now, _sections(ready.ctx, ready.state)
     )
-    mail.send(conn, email, f"[입력 완료] {_where(project, ready.revision)} · {name}", body)
+    return f"[입력 완료] {_where(project, ready.revision)} · {name}", body
 
 
-def _send_bundle(conn, email: str, team: str, readies: list[_Ready]) -> None:
+def _bundle(readies: list[_Ready], now: str) -> tuple[str, str]:
+    """(subject, body) of the bundle of Registrations made together."""
     first = readies[0]
-    project = _alias(conn, first, team)
+    project = mail.project_label(first.ctx.project)
     link = mail.default_link(f"/projects/{first.ctx.project.id}")
     names = [
         r.ctx.system.system_name for r in sorted(readies, key=lambda r: r.ctx.system.system_code)
     ]
-    body = rules.render_bundle_body(link, project, first.revision, names, _now())
-    subject = f"[입력 완료] {_where(project, first.revision)} · System {len(names)}건"
-    mail.send(conn, email, subject, body)
+    body = rules.render_bundle_body(link, project, first.revision, names, now)
+    return f"[입력 완료] {_where(project, first.revision)} · System {len(names)}건", body
 
 
 def notify(conn, reg: RegRow, ctx: "Ctx", state: "State") -> None:
@@ -105,9 +101,10 @@ def notify(conn, reg: RegRow, ctx: "Ctx", state: "State") -> None:
     if pending is not None and reg.origin == "DEFAULT_SYS":
         pending.append(ready)
         return
-    for _, (email, team) in sorted(users.contacts(conn, ready.recipients()).items()):
-        if email:
-            _send_one(conn, email, team, ready)
+    emails = [e for e, _ in users.contacts(conn, ready.recipients()).values() if e]
+    if emails:
+        subject, body = _one(ready, _now())
+        mail.send_grouped(conn, [(", ".join(sorted(emails)), subject, body)])
 
 
 @contextmanager
@@ -129,12 +126,13 @@ def _flush(conn, pending: list[_Ready]) -> None:
         for user_id in ready.recipients():
             groups.setdefault((user_id, project, revision), []).append(ready)
     contacts = users.contacts(conn, sorted({key[0] for key in groups}))
+    now = _now()
+    mails = []
     for key in sorted(groups):
-        email, team = contacts.get(key[0], (None, ""))
+        email = contacts.get(key[0], (None, ""))[0]
         if not email:
             continue
         readies = groups[key]
-        if len(readies) == 1:
-            _send_one(conn, email, team, readies[0])
-        else:
-            _send_bundle(conn, email, team, readies)
+        subject, body = _one(readies[0], now) if len(readies) == 1 else _bundle(readies, now)
+        mails.append((email, subject, body))
+    mail.send_grouped(conn, mails)

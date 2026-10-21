@@ -274,7 +274,8 @@
 - 수신자는 Project 생성자, 해당 Project에 System을 등록한 이력이 있는 사람, System Owner다. Registration이 이미 있으면 그 Registration을 만든 사람도 포함한다.
 - 알람 대상은 **미등록이거나 INCOMPLETE인** System이다. Registration이 IN_PROGRESS, DONE, DEACTIVATED 중 하나가 되면 그 System의 알람을 멈춘다.
 - 화면 표시: 미등록 건은 "추가 필요"(추천, 알림 칩 → System 추가 화면)로, INCOMPLETE 건은 "입력 필요" 칩에 D-N을 덧붙여(→ 입력 화면) 보여준다. 한 건이 두 칩으로 중복되지 않는다.
-- 메일에는 선행 System의 상태와 딥링크를 넣는다. 미등록이면 `/projects/{id}/systems/new?revision={rev}&system={sid}`(P System이면 `revision` 생략), INCOMPLETE이면 `/registrations/{regId}`다. 제목과 본문의 Project 이름은 수신자 팀의 Alias를 쓴다.
+- 메일에는 선행 System의 상태와 딥링크를 넣는다. 미등록이면 `/projects/{id}/systems/new?revision={rev}&system={sid}`(P System이면 `revision` 생략), INCOMPLETE이면 `/registrations/{regId}`다. 제목과 본문의 Project 이름은 PLM Project Name을 쓴다(비면 PLM Project Code, 그것도 비면 Project NickName). 팀 Alias는 메일에 쓰지 않는다.
+- 같은 대상(규칙, Project, Revision, 단계)의 메일은 수신자 전원을 한 통에 담는다(→ 메일 수신자).
 - `NOTI_LOG`의 UK(규칙, Project, Revision, 일수, 수신자)로 중복 발송을 막는다. P System은 Revision을 NULL로 기록해, 기준 Revision이 바뀌어도 같은 단계는 한 번만 보낸다.
 
 ## 비즈니스 규칙
@@ -382,14 +383,22 @@
   - `V_HR_USER`에 없거나 메일 주소가 없는 사람은 건너뛴다.
 - 상태 변경과 같은 트랜잭션에서 메일 발송 테이블에 INSERT한다. 기본은 건별 한 통이다. 일괄 적용(버전)·Link 동기화로 여러 건이 바뀌어도 건마다 한 통이다.
 - **Default System 자동 등록**(Project 생성, Revision 생성, "기존 진행 중 Project에 적용")으로 만들어지자마자 입력 완료가 된 건은 **수신자별, Project·Revision별로 묶어** 한 통으로 보낸다. 묶을 건이 그 수신자에게 1개뿐이면 건별 메일과 같다. 같은 요청에서 입력이 남아 INCOMPLETE로 만들어진 건은 묶음에 넣지 않고, 나중에 처음 입력 완료가 될 때 건별로 보낸다.
-  - 제목 `[입력 완료] <Project>/<Revision> · System <N>건`(P System은 Revision 생략, Project 이름은 수신자 팀의 Alias).
+  - 제목 `[입력 완료] <Project>/<Revision> · System <N>건`(P System은 Revision 생략, Project 이름은 PLM Project Name).
   - 본문은 맨 위에 그 Project의 허브(`/projects/{projectId}`) 바로가기, 이어서 Project·Revision 요약과 System 이름 목록이다. 입력 값은 넣지 않는다.
-- 제목은 `[입력 완료] <Project>/<Revision> · <System 이름>`(P System은 Revision 생략)이다. Project 이름은 수신자 팀의 Alias를 쓴다.
+- 제목은 `[입력 완료] <Project>/<Revision> · <System 이름>`(P System은 Revision 생략)이다. Project 이름은 PLM Project Name을 쓴다(비면 PLM Project Code, 그것도 비면 Project NickName).
 - 본문은 **HTML**이다(메일 인프라가 HTML 본문을 그대로 발송한다). 인라인 스타일과 표 레이아웃만 쓴다. 위에서 아래로 다음 순서다.
   1. 입력 화면 바로가기(`/registrations/{regId}`의 Direct Access URL)를 **맨 위**에 둔다.
   2. 한 줄 요약과 정보 표: Project, Revision(P System은 생략), System, 입력 완료 시각.
   3. **입력 정보**: 그 Registration이 따르는 System Version의 Input 전부를 입력 폼과 같은 순서로 보여준다. 공통 Section의 Input은 Section 이름 없이 `Input | 값` 표 하나로 합치고, 그 아래에 Item이 있는 Section을 Section 이름 소제목과 함께 `Item | Input | 값` 표로 이어 붙인다(같은 Item은 첫 행에만 이름을 쓴다). 다중 값은 쉼표로 잇고, 비어 있으면 "(비어 있음)"이다. Input 이름은 줄바꿈하지 않는다.
   - 값은 모두 HTML 이스케이프하고, 한 값이 **200자를 넘으면 200자에서 자르고 `…`를 붙인다.** 민감한 값을 가리는 규칙은 없다(사용자 확인, 2026-10-20).
+
+### 메일 수신자
+
+모든 메일(Milestone 알람, 입력 완료, 상태 체크)에 같은 규칙이 적용된다. 구현은 메일 adapter(`app/mail.py`) 한 곳이다([plan/P9r](plan/P9r-mail-recipients.md)).
+
+- 제목과 본문이 같은 메일은 수신자 전원을 `", "`로 이어 **한 통**으로 보낸다. 수신자끼리 주소가 서로 보인다. 사용자별 발송 기록(`NOTI_LOG`, 입력 완료의 Registration당 1회)은 사용자 단위 그대로다.
+- 한 사용자의 메일 주소 칸에 쉼표로 여러 주소가 있으면 풀어서 각각 처리한다.
+- 보내기 전에 주소를 검증하고, **허용 도메인이 아닌 주소는 수신자에서 뺀다.** 허용 도메인은 `@samsung.com`, `@partner.sec.co.kr`, `@partner.samsung.com`이고 도메인이 정확히 같아야 한다(서브도메인과 유사 도메인은 불허). 형식이 틀린 값(공백·`<>`·세미콜론 포함 등)도 뺀다. 허용 주소가 하나도 없으면 그 메일은 보내지 않는다. 목록은 `MAIL_ALLOWED_DOMAINS`(쉼표 구분)로 바꿀 수 있고 기본값이 위 세 개다.
 
 ### 추천 (Recommendation)
 

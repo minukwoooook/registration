@@ -12,6 +12,9 @@ class Settings(BaseSettings):
     internal_api_token: str
     # Mail deep links: this prefix + the app path (the portal's /common/v3/reg in the company).
     mail_link_base: str = ""
+    # Mail goes only to these domains, comma separated (spec.md → 메일 수신자). The default is the
+    # company's, so a missing setting never lets a mail out; local and tests add example.com.
+    mail_allowed_domains: str = "samsung.com,partner.sec.co.kr,partner.samsung.com"
     # Local only: registers POST /internal/dev/clock (D7). Never set in production.
     dev_clock_enabled: bool = False
     # Local only: registers the fake Checkbox plugin (app.actions.dev_fake). Never in production.

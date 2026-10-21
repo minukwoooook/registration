@@ -138,11 +138,11 @@ def test_next_send_none_when_registered(api, perf):
 
 
 def test_job_sends_the_smallest_reached_step_once_per_recipient(api, admin_conn, perf):
-    assert run_job(api, "2026-05-05") == 2  # 10 days left: D-14
+    assert run_job(api, "2026-05-05") == 1  # 10 days left: D-14, one mail for both recipients
     mails = outbox(admin_conn)
-    assert sorted(m[0] for m in mails) == ["own01@example.com", "pm01@example.com"]
+    assert [m[0] for m in mails] == ["own01@example.com, pm01@example.com"]
     _, subject, body = mails[0]
-    assert "A-Chip/EVT1" in subject and "PERF name" in subject and "D-14" in subject
+    assert "Platform/EVT1" in subject and "PERF name" in subject and "D-14" in subject
     path = (
         f"/projects/{perf['project']['id']}/systems/new?revision={perf['rev']['id']}"
         f"&system={perf['system']['id']}"
@@ -155,12 +155,12 @@ def test_job_sends_the_smallest_reached_step_once_per_recipient(api, admin_conn,
 
 def test_job_sends_next_step_and_stops_after_milestone(api, perf):
     run_job(api, "2026-05-05")
-    assert run_job(api, "2026-05-09") == 2  # D-7
+    assert run_job(api, "2026-05-09") == 1  # D-7
     assert run_job(api, "2026-05-16") == 0  # passed
 
 
 def test_missed_steps_send_only_the_latest(api, admin_conn, perf):
-    assert run_job(api, "2026-05-10") == 2
+    assert run_job(api, "2026-05-10") == 1
     assert all("D-7" in m[1] for m in outbox(admin_conn))
 
 
@@ -174,7 +174,8 @@ def test_incomplete_registration_is_alarmed_with_its_link(api, admin_conn, perf)
         headers={"X-User-Id": "pm02"},
     )
     assert reg["status"] == "INCOMPLETE"
-    assert run_job(api, "2026-05-05") == 3  # + the Registration's creator
+    assert run_job(api, "2026-05-05") == 1  # + the Registration's creator, in the same mail
+    assert outbox(admin_conn)[0][0].count("@") == 3
     assert f"/registrations/{reg['id']}" in outbox(admin_conn)[0][2]
 
 
@@ -207,7 +208,7 @@ def test_other_product_type_gets_no_alarm(api, admin_conn, perf):
     )
     p = create_project(api, "PRS", "Sensor", source="ERP", productType="SENSOR")
     add_revision(api, p["id"], "EVT1")
-    assert run_job(api, "2026-05-05") == 2  # only A-Chip
+    assert run_job(api, "2026-05-05") == 1  # only A-Chip
 
 
 def test_p_system_uses_the_earliest_revision_and_logs_no_revision(api, admin_conn, perf):
@@ -225,7 +226,7 @@ def test_p_system_uses_the_earliest_revision_and_logs_no_revision(api, admin_con
     assert run_job(api, "2026-05-05") == 1  # only A-Chip (EVT1); B-Chip has no Revision yet
     add_revision(api, p["id"], "EVT0")
     assert run_job(api, "2026-05-12") == 1  # B-Chip EVT0: 13 days left, mail to the creator
-    assert "B-Chip · JIRA name" in outbox(admin_conn)[1][1]
+    assert "Platform · JIRA name" in outbox(admin_conn)[1][1]
     add_revision(api, p["id"], "EVT1")  # an earlier ML2 now, same step: not sent again
     assert run_job(api, "2026-05-13") == 0
     with admin_conn.cursor() as cur:
@@ -233,7 +234,7 @@ def test_p_system_uses_the_earliest_revision_and_logs_no_revision(api, admin_con
         assert cur.fetchall() == [(None,)]
 
 
-def test_project_name_is_the_recipients_team_alias(api, admin_conn, perf):
+def test_project_name_is_the_plm_name_whatever_the_teams_alias(api, admin_conn, perf):
     r = api.put(
         f"/api/v1/projects/{perf['project']['id']}/aliases",
         json={"aliases": [{"teamCode": "SOC_DEV", "alias": "A칩"}]},
@@ -241,9 +242,46 @@ def test_project_name_is_the_recipients_team_alias(api, admin_conn, perf):
     )
     assert r.status_code == 200
     run_job(api, "2026-05-05")
-    mails = dict((m[0], m[1]) for m in outbox(admin_conn))
-    assert "A칩/EVT1" in mails["pm01@example.com"]
-    assert "A-Chip/EVT1" in mails["own01@example.com"]
+    mails = outbox(admin_conn)
+    assert len(mails) == 1
+    assert "Platform/EVT1" in mails[0][1]
+    assert "A칩" not in mails[0][1] + mails[0][2]
+
+
+def test_the_recipients_of_one_alarm_share_one_mail(api, admin_conn, perf):
+    # The creator (pm01) and the System Owner (own01) get the same mail: one row, both addresses.
+    assert run_job(api, "2026-05-05") == 1
+    assert [m[0] for m in outbox(admin_conn)] == ["own01@example.com, pm01@example.com"]
+    with admin_conn.cursor() as cur:
+        cur.execute("SELECT COUNT(*) FROM R_NOTI_LOG")
+        assert cur.fetchone()[0] == 2  # still one log per recipient
+
+
+def test_a_recipient_outside_the_allowed_domains_is_dropped_but_logged(api, admin_conn, perf):
+    with admin_conn.cursor() as cur:
+        cur.execute("UPDATE DEV_HR_USER SET EMAIL = 'own01@naver.com' WHERE USER_ID = 'own01'")
+    admin_conn.commit()
+    run_job(api, "2026-05-05")
+    assert [m[0] for m in outbox(admin_conn)] == ["pm01@example.com"]
+    with admin_conn.cursor() as cur:
+        cur.execute("SELECT COUNT(*) FROM R_NOTI_LOG")
+        assert cur.fetchone()[0] == 2  # not tried again tomorrow
+
+
+def test_no_allowed_recipient_sends_nothing(api, admin_conn, perf):
+    with admin_conn.cursor() as cur:
+        cur.execute("UPDATE DEV_HR_USER SET EMAIL = USER_ID || '@naver.com'")
+    admin_conn.commit()
+    assert run_job(api, "2026-05-05") == 0
+    assert outbox(admin_conn) == []
+
+
+def test_the_plm_project_code_stands_in_for_an_empty_plm_name(api, admin_conn, perf):
+    with admin_conn.cursor() as cur:
+        cur.execute("UPDATE R_PROJECT SET PLM_NAME = NULL, PLM_PROJECT_CODE = 'PPC-7'")
+    admin_conn.commit()
+    run_job(api, "2026-05-05")
+    assert "PPC-7/EVT1" in outbox(admin_conn)[0][1]
 
 
 def test_mail_shows_predecessor_status(api, admin_conn, perf):

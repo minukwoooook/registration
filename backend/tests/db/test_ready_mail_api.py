@@ -63,7 +63,7 @@ def needs_k():
 
 def test_no_mail_while_the_registration_is_incomplete(api, admin_conn):
     s = publish_system(api, "SYS1", "PR", needs_k())
-    p = create_project(api, "PRJ1", "One")
+    p = create_project(api, "PRJ1", "One", plmName="One")
     r = register(api, s["id"], p["id"], add_revision(api, p["id"], "EVT0")["id"])
     assert r["status"] == "INCOMPLETE"
     assert outbox(admin_conn) == []
@@ -72,13 +72,13 @@ def test_no_mail_while_the_registration_is_incomplete(api, admin_conn):
 def test_becoming_in_progress_mails_the_adder_and_the_owners_once(api, admin_conn):
     s = publish_system(api, "SYS1", "PR", needs_k())
     owned(api, s, "own01")
-    p = create_project(api, "PRJ1", "One")
+    p = create_project(api, "PRJ1", "One", plmName="One")
     reg = register(api, s["id"], p["id"], add_revision(api, p["id"], "EVT0")["id"])
 
     assert fill(api, reg["id"], "k", "kv")["status"] == "IN_PROGRESS"
 
     mails = outbox(admin_conn)
-    assert sorted(m[0] for m in mails) == ["own01@example.com", "pm01@example.com"]
+    assert [m[0] for m in mails] == ["own01@example.com, pm01@example.com"]  # one mail for both
     recipient, subject, body = mails[0]
     assert subject == "[입력 완료] One/EVT0 · SYS1 name"
     assert body.index(f'href="{BASE}/registrations/{reg["id"]}"') < body.index("One")
@@ -88,16 +88,16 @@ def test_becoming_in_progress_mails_the_adder_and_the_owners_once(api, admin_con
 
 def test_a_p_system_mail_has_no_revision(api, admin_conn):
     s = publish_system(api, "SYS1", "P", needs_k())
-    p = create_project(api, "PRJ1", "One")
+    p = create_project(api, "PRJ1", "One", plmName="One")
     reg = register(api, s["id"], p["id"])
     fill(api, reg["id"], "k", "kv")
     assert [m[1] for m in outbox(admin_conn)] == ["[입력 완료] One · SYS1 name"]
 
 
-def test_the_project_name_is_the_recipients_team_alias(api, admin_conn):
+def test_the_project_name_is_the_plm_name_whatever_the_teams_alias(api, admin_conn):
     s = publish_system(api, "SYS1", "P", needs_k())
     owned(api, s, "own01")
-    p = create_project(api, "PRJ1", "One")
+    p = create_project(api, "PRJ1", "One", plmName="Uno Platform")
     r = api.put(
         f"/api/v1/projects/{p['id']}/aliases",
         json={"aliases": [{"teamCode": "DESIGN_SYS", "alias": "Uno"}]},
@@ -106,14 +106,37 @@ def test_the_project_name_is_the_recipients_team_alias(api, admin_conn):
     assert r.status_code == 200, r.json()
     reg = register(api, s["id"], p["id"])
     fill(api, reg["id"], "k", "kv")
-    subjects = {m[0]: m[1] for m in outbox(admin_conn)}
-    assert subjects["own01@example.com"] == "[입력 완료] Uno · SYS1 name"
-    assert subjects["pm01@example.com"] == "[입력 완료] One · SYS1 name"
+    assert [(m[0], m[1]) for m in outbox(admin_conn)] == [
+        ("own01@example.com, pm01@example.com", "[입력 완료] Uno Platform · SYS1 name")
+    ]
+
+
+def test_an_empty_plm_name_falls_back_to_the_plm_project_code(api, admin_conn):
+    s = publish_system(api, "SYS1", "P", needs_k())
+    p = create_project(api, "PRJ1", "One", plmName="x")
+    with admin_conn.cursor() as cur:
+        cur.execute("UPDATE R_PROJECT SET PLM_NAME = NULL, PLM_PROJECT_CODE = 'PPC-7'")
+    admin_conn.commit()
+    reg = register(api, s["id"], p["id"])
+    fill(api, reg["id"], "k", "kv")
+    assert [m[1] for m in outbox(admin_conn)] == ["[입력 완료] PPC-7 · SYS1 name"]
+
+
+def test_an_address_outside_the_allowed_domains_is_not_mailed(api, admin_conn):
+    s = publish_system(api, "SYS1", "P", needs_k())
+    owned(api, s, "own01")
+    with admin_conn.cursor() as cur:
+        cur.execute("UPDATE DEV_HR_USER SET EMAIL = 'own01@naver.com' WHERE USER_ID = 'own01'")
+    admin_conn.commit()
+    p = create_project(api, "PRJ1", "One", plmName="One")
+    reg = register(api, s["id"], p["id"])
+    fill(api, reg["id"], "k", "kv")
+    assert [m[0] for m in outbox(admin_conn)] == ["pm01@example.com"]
 
 
 def test_it_is_not_mailed_again_after_going_back_to_incomplete(api, admin_conn):
     s = publish_system(api, "SYS1", "P", needs_k())
-    p = create_project(api, "PRJ1", "One")
+    p = create_project(api, "PRJ1", "One", plmName="One")
     reg = register(api, s["id"], p["id"])
     fill(api, reg["id"], "k", "kv")
     assert fill(api, reg["id"], "k")["status"] == "INCOMPLETE"
@@ -123,7 +146,7 @@ def test_it_is_not_mailed_again_after_going_back_to_incomplete(api, admin_conn):
 
 def test_coming_back_from_deactivated_is_not_mailed_again(api, admin_conn):
     s = publish_system(api, "SYS1", "P", needs_k())
-    p = create_project(api, "PRJ1", "One")
+    p = create_project(api, "PRJ1", "One", plmName="One")
     reg = register(api, s["id"], p["id"])
     fill(api, reg["id"], "k", "kv")
     assert api.post(f"{REG}/{reg['id']}/deactivate", headers=PM).status_code == 200
@@ -133,7 +156,7 @@ def test_coming_back_from_deactivated_is_not_mailed_again(api, admin_conn):
 
 def test_a_registration_created_complete_is_mailed_on_creation(api, admin_conn):
     s = publish_system(api, "SYS1", "P", section("common", text_input("note")))
-    p = create_project(api, "PRJ1", "One")
+    p = create_project(api, "PRJ1", "One", plmName="One")
     register(api, s["id"], p["id"])
     assert [m[0] for m in outbox(admin_conn)] == ["pm01@example.com"]
 
@@ -143,7 +166,9 @@ def test_a_default_system_goes_to_the_project_creator_and_the_owners(api, admin_
     owned(api, s, "own01")
     r = api.put(f"{SYS}/{s['id']}/default-ptypes", json={"productTypes": ["SOC"]}, headers=ADMIN)
     assert r.status_code == 200, r.json()
-    p = create_project(api, "PRJ1", "One", productType="SOC", headers={"X-User-Id": "pm02"})
+    p = create_project(
+        api, "PRJ1", "One", plmName="One", productType="SOC", headers={"X-User-Id": "pm02"}
+    )
     add_revision(api, p["id"], "EVT0")  # pm01 adds the Revision, which registers DEF1
     with admin_conn.cursor() as cur:
         cur.execute("SELECT REG_ID, CREATED_BY, ORIGIN FROM R_REGISTRATION")
@@ -153,7 +178,7 @@ def test_a_default_system_goes_to_the_project_creator_and_the_owners(api, admin_
 
     fill(api, reg_id, "k", "kv")
 
-    assert sorted(m[0] for m in outbox(admin_conn)) == ["own01@example.com", "pm02@example.com"]
+    assert [m[0] for m in outbox(admin_conn)] == ["own01@example.com, pm02@example.com"]
 
 
 PT = "/api/v1/admin/product-types"
@@ -181,7 +206,7 @@ def test_defaults_complete_on_project_creation_go_out_as_one_bundle(api, admin_c
     owned(api, b, "own01")
     as_default(api, a, b)
 
-    p = create_project(api, "PRJ1", "One", productType="SOC")
+    p = create_project(api, "PRJ1", "One", plmName="One", productType="SOC")
 
     # The creator gets one bundle; the owner of DEF2 has only that one System: a single mail.
     assert subjects(admin_conn, "pm01@example.com") == ["[입력 완료] One · System 2건"]
@@ -192,16 +217,30 @@ def test_defaults_complete_on_project_creation_go_out_as_one_bundle(api, admin_c
     assert ">Input<" not in bundle_body  # names only
 
 
+def test_users_with_the_same_bundle_share_one_mail(api, admin_conn):
+    a, b = easy(api, "DEF1"), easy(api, "DEF2")
+    owned(api, a, "own01")
+    owned(api, b, "own01")
+    as_default(api, a, b)
+
+    create_project(api, "PRJ1", "One", plmName="One", productType="SOC")
+
+    # The creator and the owner both get "System 2건": one mail with both addresses.
+    assert [(m[0], m[1]) for m in outbox(admin_conn)] == [
+        ("own01@example.com, pm01@example.com", "[입력 완료] One · System 2건")
+    ]
+
+
 def test_a_single_complete_default_is_a_normal_mail(api, admin_conn):
     as_default(api, easy(api, "DEF1"))
-    create_project(api, "PRJ1", "One", productType="SOC")
+    create_project(api, "PRJ1", "One", plmName="One", productType="SOC")
     assert subjects(admin_conn, "pm01@example.com") == ["[입력 완료] One · DEF1 name"]
 
 
 def test_a_default_left_incomplete_is_not_in_the_bundle_and_is_mailed_later(api, admin_conn):
     needs = publish_system(api, "DEF3", "P", needs_k())
     as_default(api, easy(api, "DEF1"), easy(api, "DEF2"), needs)
-    create_project(api, "PRJ1", "One", productType="SOC")
+    create_project(api, "PRJ1", "One", plmName="One", productType="SOC")
     assert subjects(admin_conn, "pm01@example.com") == ["[입력 완료] One · System 2건"]
 
     with admin_conn.cursor() as cur:
@@ -216,15 +255,15 @@ def test_a_default_left_incomplete_is_not_in_the_bundle_and_is_mailed_later(api,
 
 
 def test_defaults_complete_on_revision_creation_are_bundled_per_revision(api, admin_conn):
-    p = create_project(api, "PRJ1", "One", productType="SOC")
+    p = create_project(api, "PRJ1", "One", plmName="One", productType="SOC")
     as_default(api, easy(api, "DEF1", "PR"), easy(api, "DEF2", "PR"))
     add_revision(api, p["id"], "EVT0")
     assert subjects(admin_conn, "pm01@example.com") == ["[입력 완료] One/EVT0 · System 2건"]
 
 
 def test_apply_existing_bundles_per_project_and_revision(api, admin_conn):
-    p1 = create_project(api, "PRJ1", "One", productType="SOC")
-    create_project(api, "PRJ2", "Two", productType="SOC")
+    p1 = create_project(api, "PRJ1", "One", plmName="One", productType="SOC")
+    create_project(api, "PRJ2", "Two", plmName="Two", productType="SOC")
     add_revision(api, p1["id"], "EVT0")
     as_default(api, easy(api, "DEF1"), easy(api, "DEF2"), easy(api, "DEF3", "PR"))
     assert outbox(admin_conn) == []
@@ -242,7 +281,7 @@ def test_apply_existing_bundles_per_project_and_revision(api, admin_conn):
 def test_an_owner_missing_from_hr_is_skipped(api, admin_conn):
     s = publish_system(api, "SYS1", "P", needs_k())
     owned(api, s, "ghost")
-    p = create_project(api, "PRJ1", "One")
+    p = create_project(api, "PRJ1", "One", plmName="One")
     reg = register(api, s["id"], p["id"])
     fill(api, reg["id"], "k", "kv")
     assert [m[0] for m in outbox(admin_conn)] == ["pm01@example.com"]

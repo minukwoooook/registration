@@ -282,7 +282,7 @@ def test_two_fails_in_a_row_mail_the_owner_once(api, admin_conn):
     (to, subject, body), *rest = mails(admin_conn)
     assert rest == []
     assert to == "own01@example.com"
-    assert subject == "[상태 체크 오류] A one/EVT0 · HC1 name"
+    assert subject == "[상태 체크 오류] Platform/EVT0 · HC1 name"
     assert "A1/EVT0:bad" in body and "연속 2회" in body
     assert f"/registrations/{reg_id}" in body  # the deep link
     assert run(api, reg_id).json()["streak"] == 3
@@ -337,6 +337,21 @@ def test_run_one_needs_a_target(api, admin_conn):
     api.post(f"{V1}/registrations/{reg_id}/deactivate", headers=PM)
     assert run(api, reg_id).json()["code"] == "RULE_VIOLATION"
     assert run(api, 999999).status_code == 404
+
+
+def test_all_owners_share_one_mail_and_an_outside_address_is_dropped(api, admin_conn):
+    s, reg_id = setup_reg(api, admin_conn)
+    add_user(admin_conn, "own02", "SOC_DEV")
+    add_user(admin_conn, "own03", "SOC_DEV")
+    with admin_conn.cursor() as cur:
+        cur.execute("UPDATE DEV_HR_USER SET EMAIL = 'own03@naver.com' WHERE USER_ID = 'own03'")
+    admin_conn.commit()
+    owners = ["own01", "own02", "own03"]
+    r = api.put(f"{V1}/admin/systems/{s['id']}/owners", json={"userIds": owners}, headers=ADMIN)
+    assert r.status_code == 200, r.json()
+    run(api, reg_id)
+    run(api, reg_id)
+    assert [m[0] for m in mails(admin_conn)] == ["own01@example.com, own02@example.com"]
 
 
 def test_the_job_checks_every_target(api, admin_conn):

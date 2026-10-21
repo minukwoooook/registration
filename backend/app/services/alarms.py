@@ -66,7 +66,10 @@ def _targets(world: World, views: list[ProjectView], rule: RuleRow):
 
 
 def _label(conn, view: ProjectView, revision_id: int | None, team: str | None) -> str:
-    name = display_name(conn, view.project, team)
+    return _where(display_name(conn, view.project, team), view, revision_id)
+
+
+def _where(name: str, view: ProjectView, revision_id: int | None) -> str:
     rev = next((r.name for r in view.revisions if r.id == revision_id), None)
     return f"{name}/{rev}" if rev else name
 
@@ -162,9 +165,9 @@ def _recipients(world: World, view: ProjectView, system_id: int) -> set[str]:
     return out
 
 
-def _body(conn, world, view, rule, rev, reg, n, left, ms, link_base, team) -> tuple[str, str]:
+def _body(world, view, rule, rev, reg, n, left, ms, link_base) -> tuple[str, str]:
     s = world.systems[rule.system_id]
-    where = _label(conn, view, rev, team)
+    where = _where(mail.project_label(view.project), view, rev)
     subject = f"[등록 알림] {where} · {s.system_name} {rule.milestone} D-{n}"
     state = "추가 전" if reg is None else f"입력 필요 {reg.missing_count}건"
     lines = [
@@ -207,14 +210,13 @@ def run(conn, link_base: str) -> int:
                 continue
             todo = _recipients(world, view, rule.system_id)
             todo -= repo.logged_users(conn, rule.id, view.project.id, rev, n)
-            for user_id, (email, team) in sorted(users.contacts(conn, sorted(todo)).items()):
+            addresses = []
+            for user_id, (email, _) in sorted(users.contacts(conn, sorted(todo)).items()):
                 repo.log(conn, rule.id, view.project.id, rev, n, user_id)
-                if not email:
-                    continue
+                if email:
+                    addresses.append(email)
+            if addresses:  # the same mail for everyone: one mail (spec.md → 메일 수신자)
                 left = (ms - today).days
-                subject, body = _body(
-                    conn, world, view, rule, rev, reg, n, left, ms, link_base, team
-                )
-                mail.send(conn, email, subject, body)
-                sent += 1
+                subject, body = _body(world, view, rule, rev, reg, n, left, ms, link_base)
+                sent += mail.send_grouped(conn, [(", ".join(addresses), subject, body)])
     return sent

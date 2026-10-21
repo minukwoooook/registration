@@ -14,6 +14,7 @@ def make_settings() -> Settings:
         db_password=TEST_DB["password"],
         internal_api_token="test-token",
         dev_plugins_enabled=True,  # the fake plugin (app.actions.dev_fake)
+        mail_allowed_domains="samsung.com, @example.com",
     )
 
 

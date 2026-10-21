@@ -31,7 +31,7 @@ from app.logging_config import configure_logging
 def create_app(settings: Settings | None = None) -> FastAPI:
     configure_logging()
     settings = settings or Settings()
-    mail.configure(settings.mail_link_base)
+    mail.configure(settings.mail_link_base, mail.parse_domains(settings.mail_allowed_domains))
     app = FastAPI(title="Project-System Registration", lifespan=lifespan(settings))
     install_error_handlers(app)
     if settings.dev_clock_enabled:  # local only (D7)

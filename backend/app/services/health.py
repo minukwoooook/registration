@@ -157,22 +157,22 @@ def judge_sql(conn, sql: str, binds: dict) -> tuple[str, str]:
 def _mail_owners(conn, ctx: registrations.Ctx, reg_id: int, out: CheckOut, link_base: str):
     owners = [o.user_id for o in systems.get(conn, ctx.system.id).owners]
     link = mail.link(link_base, f"/registrations/{reg_id}")
-    for _, (email, team) in sorted(users.contacts(conn, owners).items()):
-        if not email:
-            continue
-        where = registrations.display_name(conn, ctx.project, team)
-        if ctx.revision:
-            where = f"{where}/{ctx.revision.name}"
-        subject = f"[상태 체크 오류] {where} · {ctx.system.system_name}"
-        body = "\n".join(
-            [
-                f"{where}의 {ctx.system.system_name} 상태 체크가 연속 {out.streak}회 실패했습니다.",
-                f"메시지: {out.message}",
-                f"마지막 체크: {out.checked_at:%Y-%m-%d %H:%M}",
-                f"바로가기: {link}",
-            ]
-        )
-        mail.send(conn, email, subject, body)
+    emails = sorted(e for e, _ in users.contacts(conn, owners).values() if e)
+    if not emails:
+        return
+    where = mail.project_label(ctx.project)
+    if ctx.revision:
+        where = f"{where}/{ctx.revision.name}"
+    subject = f"[상태 체크 오류] {where} · {ctx.system.system_name}"
+    body = "\n".join(
+        [
+            f"{where}의 {ctx.system.system_name} 상태 체크가 연속 {out.streak}회 실패했습니다.",
+            f"메시지: {out.message}",
+            f"마지막 체크: {out.checked_at:%Y-%m-%d %H:%M}",
+            f"바로가기: {link}",
+        ]
+    )
+    mail.send_grouped(conn, [(", ".join(emails), subject, body)])
 
 
 def _check(conn, target: Target, link_base: str, by: str) -> CheckOut:

@@ -206,7 +206,7 @@ test("S8: a default added later reaches existing Projects only through [적용]"
   expect(await origins(prj.id)).toEqual([[lib.id, "DEFAULT_SYS", null]]);
 });
 
-test("milestone-alarm: one D-14 mail per recipient, once, and none after IN_PROGRESS", async ({
+test("milestone-alarm: one D-14 mail for all recipients, once, and none after IN_PROGRESS", async ({
   page,
   request,
 }) => {
@@ -236,13 +236,12 @@ test("milestone-alarm: one D-14 mail per recipient, once, and none after IN_PROG
   const rev = await addRevision(request, prj.id);
   await runJob(request, "2026-11-10"); // 10 days left: the D-14 step
   let sent = await mails(prj.name);
-  expect(sent.map((m) => m[0]).sort()).toEqual([
-    "adm02@example.com",
-    "pm01@example.com",
+  expect(sent.map((m) => m[0])).toEqual([
+    "adm02@example.com, pm01@example.com",
   ]);
   expect(sent.every((m) => m[1].includes("D-14"))).toBe(true);
   await runJob(request, "2026-11-10");
-  expect(await mails(prj.name)).toHaveLength(2);
+  expect(await mails(prj.name)).toHaveLength(1);
 
   await pm(request, "post", "/registrations", {
     systemId: perf.id,
@@ -252,7 +251,7 @@ test("milestone-alarm: one D-14 mail per recipient, once, and none after IN_PROG
   });
   await runJob(request, "2026-11-15"); // the D-7 step, but registered: no mail
   sent = await mails(prj.name);
-  expect(sent).toHaveLength(2);
+  expect(sent).toHaveLength(1);
 });
 
 test("S1: alert chips and counts lead to the right screen; the hub returns to the same list", async ({

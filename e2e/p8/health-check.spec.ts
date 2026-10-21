@@ -169,7 +169,10 @@ test("S8 → health-check: two FAILs in a row mail the Owner once; an OK resets 
   expect(await mails(prj.name)).toEqual([]);
   await runJob(request);
   expect(await mails(prj.name)).toEqual([
-    ["adm02@example.com", `[상태 체크 오류] ${prj.name}/EVT0 · ${dvfs.name}`],
+    [
+      "adm02@example.com",
+      `[상태 체크 오류] ${prj.name} PLM/EVT0 · ${dvfs.name}`,
+    ],
   ]);
   await runJob(request);
   expect((await latest(reg.id))?.[2]).toBe(3);

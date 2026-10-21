@@ -12,6 +12,57 @@ def test_send_inserts_one_row(admin_conn):
     admin_conn.rollback()
 
 
+def outbox(conn):
+    with conn.cursor() as cur:
+        cur.execute("SELECT RECIPIENT, SUBJECT FROM DEV_MAIL_OUTBOX ORDER BY MAIL_ID")
+        return [tuple(r) for r in cur]
+
+
+def test_several_addresses_go_into_one_row(admin_conn):
+    sent = mail.send(admin_conn, "a@samsung.com, b@partner.samsung.com", "제목", "본문")
+    assert sent == 1
+    assert outbox(admin_conn) == [("a@samsung.com, b@partner.samsung.com", "제목")]
+    admin_conn.rollback()
+
+
+def test_only_the_allowed_addresses_stay(admin_conn):
+    mail.send(admin_conn, "abc@naver.com, cde@samsung.com", "제목", "본문")
+    assert outbox(admin_conn) == [("cde@samsung.com", "제목")]
+    admin_conn.rollback()
+
+
+def test_no_allowed_address_means_no_mail(admin_conn):
+    assert mail.send(admin_conn, "abc@naver.com", "제목", "본문") == 0
+    assert mail.send(admin_conn, None, "제목", "본문") == 0
+    assert outbox(admin_conn) == []
+    admin_conn.rollback()
+
+
+def test_the_same_subject_and_body_is_one_row_and_another_body_is_another(admin_conn):
+    sent = mail.send_grouped(
+        admin_conn,
+        [
+            ("a@samsung.com", "S", "same"),
+            ("b@samsung.com", "S", "same"),
+            ("c@samsung.com", "S", "other"),
+        ],
+    )
+    assert sent == 2
+    assert outbox(admin_conn) == [("a@samsung.com, b@samsung.com", "S"), ("c@samsung.com", "S")]
+    admin_conn.rollback()
+
+
+def test_the_app_takes_the_allowed_domains_from_its_settings():
+    from app.main import create_app
+    from tests.db.helpers import make_settings
+
+    settings = make_settings().model_copy(update={"mail_allowed_domains": "partner.samsung.com"})
+    create_app(settings)
+    assert mail.valid_recipients("a@partner.samsung.com, b@samsung.com", mail._allowed_domains) == [
+        "a@partner.samsung.com"
+    ]
+
+
 def test_configured_link_base_is_used_by_default_link():
     # The input-complete mail has no request settings at hand: the adapter keeps MAIL_LINK_BASE.
     from app.main import create_app
