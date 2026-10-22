@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import type { Overview } from "../../api/types";
 import { overviewStats } from "./overviewStats";
 
-const counts = (inProgress: number, incomplete: number, dueSoon: number) => ({
+const counts = (inProgress: number, incomplete: number, addNeeded: number) => ({
   registered: inProgress + incomplete,
   inProgress,
   incomplete,
-  dueSoon,
+  addNeeded,
   recommended: 0,
 });
 const project = (projectId: number, c: ReturnType<typeof counts>) => ({
@@ -19,12 +19,12 @@ const project = (projectId: number, c: ReturnType<typeof counts>) => ({
   praDate: null,
   counts: c,
 });
-const system = (systemId: number, inProgress: number, incomplete: number, dueSoon: number) => ({
+const system = (systemId: number, inProgress: number, incomplete: number, addNeeded: number) => ({
   systemId,
   name: `S${systemId}`,
   scope: "P" as const,
   ownerNames: [],
-  counts: { inProgress, incomplete, done: 0, deactivated: 0, dueSoon, recommended: 0 },
+  counts: { inProgress, incomplete, done: 0, deactivated: 0, addNeeded, recommended: 0 },
   chips: [],
 });
 
@@ -39,7 +39,7 @@ describe("overviewStats (S1 요약 패널)", () => {
       first: { label: "Project", value: 2 },
       inProgress: 3,
       incomplete: 1,
-      dueSoon: 3,
+      addNeeded: 3,
     });
   });
 
@@ -53,7 +53,7 @@ describe("overviewStats (S1 요약 패널)", () => {
       first: { label: "System", value: 3 },
       inProgress: 1,
       incomplete: 2,
-      dueSoon: 1,
+      addNeeded: 1,
     });
   });
 });

@@ -13,7 +13,7 @@ const ROW: OverviewRow = {
   productType: "SOC",
   revisionCount: 2,
   praDate: "2026-07-22",
-  counts: { registered: 9, inProgress: 6, incomplete: 2, dueSoon: 1, recommended: 2 },
+  counts: { registered: 9, inProgress: 6, incomplete: 2, addNeeded: 1, recommended: 2 },
 };
 const EMPTY: OverviewRow = {
   ...ROW,
@@ -24,7 +24,7 @@ const EMPTY: OverviewRow = {
   productType: null,
   revisionCount: 0,
   praDate: null,
-  counts: { registered: 1, inProgress: 0, incomplete: 0, dueSoon: 0, recommended: 0 },
+  counts: { registered: 1, inProgress: 0, incomplete: 0, addNeeded: 0, recommended: 0 },
 };
 const ptype = (code: string) => (code === "SOC" ? "SoC" : code);
 
@@ -140,7 +140,7 @@ const SYS_ROW: OverviewSystemRow = {
   name: "Perf",
   scope: "PR",
   ownerNames: ["이준서"],
-  counts: { inProgress: 1, incomplete: 1, done: 0, deactivated: 0, dueSoon: 1, recommended: 1 },
+  counts: { inProgress: 1, incomplete: 1, done: 0, deactivated: 0, addNeeded: 1, recommended: 1 },
   chips: [
     {
       projectId: 1,

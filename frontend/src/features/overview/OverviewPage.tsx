@@ -15,7 +15,7 @@ import { AlertBar } from "./AlertBar";
 import { overviewStats } from "./overviewStats";
 import { ProjectTable, SystemTable, type Sort, type SortKey } from "./OverviewTables";
 
-const SORT_KEYS: SortKey[] = ["registered", "inProgress", "incomplete", "dueSoon"];
+const SORT_KEYS: SortKey[] = ["registered", "inProgress", "incomplete", "addNeeded"];
 
 // S1 등록 현황 (/overview, canvas F1 · F1b · F2). Filters, sort and scroll live in the URL; the
 // hub's [← 등록 현황] comes back to the last address (app/overviewReturn).
@@ -210,10 +210,10 @@ export function OverviewPage() {
                 toneValue: true,
               },
               {
-                key: "dueSoon",
+                key: "addNeeded",
                 label: "추가 필요",
-                value: stats.dueSoon,
-                tone: stats.dueSoon > 0 ? STATE.need.fg : undefined,
+                value: stats.addNeeded,
+                tone: stats.addNeeded > 0 ? STATE.need.fg : undefined,
                 toneValue: true,
               },
             ]}

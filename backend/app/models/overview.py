@@ -11,7 +11,7 @@ class AlertTarget(CamelModel):
 
 
 class Alert(CamelModel):
-    kind: str  # DUE_SOON / INCOMPLETE
+    kind: str  # DUE_SOON / INCOMPLETE (alarm due) / MISSING_PREDECESSOR (no alarm)
     project_id: int
     revision_id: int | None
     system_id: int
@@ -19,6 +19,7 @@ class Alert(CamelModel):
     label: str
     missing_count: int | None
     days_left: int | None
+    successors: list[str] = []  # MISSING_PREDECESSOR: the registered successors
     target: AlertTarget
 
 
@@ -26,7 +27,7 @@ class Counts(CamelModel):
     registered: int
     in_progress: int
     incomplete: int
-    due_soon: int
+    add_needed: int  # alarm due or missing predecessor, one per cell
     recommended: int
 
 
@@ -63,7 +64,7 @@ class SystemCounts(CamelModel):
     incomplete: int
     done: int
     deactivated: int
-    due_soon: int
+    add_needed: int
     recommended: int
 
 

@@ -48,9 +48,7 @@ def world(api, admin_conn):
         headers=ADMIN,
     )
     assert r.status_code == 201
-    a = create_project(
-        api, "PRA", "A-Chip", source="ERP", productType="SOC", praDate="2026-07-22"
-    )
+    a = create_project(api, "PRA", "A-Chip", source="ERP", productType="SOC", praDate="2026-07-22")
     set_teams(api, a["id"], "SOC_DEV")
     evt0 = add_revision(api, a["id"], "EVT0")
     evt1 = add_revision(api, a["id"], "EVT1")
@@ -93,7 +91,7 @@ def test_my_team_rows(api, world):
         "registered": 2,
         "inProgress": 1,
         "incomplete": 1,
-        "dueSoon": 1,
+        "addNeeded": 1,
         "recommended": 1,
     }
 
@@ -126,7 +124,8 @@ def test_display_name_is_the_viewers_team_alias(api, world):
     assert overview(api, team="mine", headers=PM2)["rows"][0]["displayName"] == "비센서"
 
 
-def test_alerts_list_due_soon_and_incomplete_of_the_team_filter(api, world):
+def test_alerts_list_due_cells_of_the_team_filter(api, world):
+    # BUS is INCOMPLETE without an alarm: the table shows it, the alert bar does not
     alerts = overview(api, team="mine")["alerts"]
     assert alerts == [
         {
@@ -138,22 +137,75 @@ def test_alerts_list_due_soon_and_incomplete_of_the_team_filter(api, world):
             "label": "A-Chip/EVT1 · PERF name",
             "missingCount": None,
             "daysLeft": 10,
+            "successors": [],
             "target": {"screen": "S4"},
-        },
-        {
-            "kind": "INCOMPLETE",
-            "projectId": world["a"]["id"],
-            "revisionId": None,
-            "systemId": world["bus"]["id"],
-            "registrationId": world["bus_reg"]["id"],
-            "label": "A-Chip · BUS name",
-            "missingCount": 1,
-            "daysLeft": None,
-            "target": {"screen": "S5"},
         },
     ]
     assert overview(api, team="mine", headers=PM2)["alerts"] == []
     assert overview(api, headers=PM2)["alerts"] == alerts  # all teams: every ongoing Project
+
+
+def preds(api, system_id: int, *pred_ids: int) -> None:
+    r = api.put(
+        f"{SYS}/{system_id}/predecessors", json={"systemIds": list(pred_ids)}, headers=ADMIN
+    )
+    assert r.status_code == 200, r.json()
+
+
+def test_a_missing_predecessor_counts_as_add_needed_and_alerts(api, world):
+    # DV (P) is the predecessor of the registered BUS: missing at Project level, no alarm
+    dv = publish_system(api, "DV", "P", section("common", text_input("x")))
+    preds(api, world["bus"]["id"], dv["id"])
+    out = overview(api, team="mine")
+    assert out["rows"][0]["counts"]["addNeeded"] == 2  # PERF's alarm + DV
+    assert out["alerts"][-1] == {
+        "kind": "MISSING_PREDECESSOR",
+        "projectId": world["a"]["id"],
+        "revisionId": None,
+        "systemId": dv["id"],
+        "registrationId": None,
+        "label": "A-Chip · DV name",
+        "missingCount": None,
+        "daysLeft": None,
+        "successors": ["BUS name"],
+        "target": {"screen": "S4"},
+    }
+    rows = {r["name"]: r for r in overview(api, view="system", team="mine")["systemRows"]}
+    assert rows["DV name"]["counts"]["addNeeded"] == 1
+
+
+def test_an_alarm_and_a_missing_predecessor_in_one_cell_count_once(api, world):
+    # SIM (PR) in EVT1 needs PERF in EVT1, where PERF's alarm is also due
+    sim = publish_system(api, "SIM", "PR", section("common", text_input("x")))
+    preds(api, sim["id"], world["perf"]["id"])
+    register(api, sim["id"], world["a"]["id"], world["evt1"]["id"])
+    out = overview(api, team="mine")
+    assert out["rows"][0]["counts"]["addNeeded"] == 1
+    assert [(a["kind"], a["systemId"]) for a in out["alerts"]] == [
+        ("DUE_SOON", world["perf"]["id"])
+    ]
+    rows = {r["name"]: r for r in overview(api, view="system", team="mine")["systemRows"]}
+    assert rows["PERF name"]["counts"]["addNeeded"] == 1
+
+
+def test_alerts_put_dated_items_first_then_missing_predecessors(api, world):
+    # BUS gets an alarm (ML2 in EVT1, 10 days), so its 입력 필요 joins PERF's due cell
+    r = api.post(
+        f"{SYS}/{world['bus']['id']}/alarm-rules",
+        json={"productType": "SOC", "milestone": "ML2", "days": [14]},
+        headers=ADMIN,
+    )
+    assert r.status_code == 201
+    zed = publish_system(api, "ZED", "P", section("common", text_input("x")))
+    dv = publish_system(api, "DV", "P", section("common", text_input("x")))
+    preds(api, world["bus"]["id"], zed["id"], dv["id"])
+    alerts = overview(api, team="mine")["alerts"]
+    assert [(a["kind"], a["label"], a["daysLeft"]) for a in alerts] == [
+        ("INCOMPLETE", "A-Chip · BUS name", 10),
+        ("DUE_SOON", "A-Chip/EVT1 · PERF name", 10),
+        ("MISSING_PREDECESSOR", "A-Chip · DV name", None),
+        ("MISSING_PREDECESSOR", "A-Chip · ZED name", None),
+    ]
 
 
 def test_alerts_ignore_the_status_filter_and_search(api, world):
@@ -193,7 +245,7 @@ def test_system_view_rows_and_chips(api, world):
         "incomplete": 0,
         "done": 0,
         "deactivated": 0,
-        "dueSoon": 1,
+        "addNeeded": 1,
         "recommended": 1,
     }
     chip = perf["chips"][0]
@@ -225,7 +277,7 @@ def _counts(out) -> dict:
 
 
 def test_group_filter_narrows_rows_and_counts_to_the_group(api, grouped):
-    zero = dict.fromkeys(["registered", "inProgress", "incomplete", "dueSoon", "recommended"], 0)
+    zero = dict.fromkeys(["registered", "inProgress", "incomplete", "addNeeded", "recommended"], 0)
     assert _counts(overview(api, systemGroup="Infra")) == {
         "PRA": {**zero, "registered": 1, "incomplete": 1}
     }  # B-Sensor has no Infra System
@@ -240,7 +292,7 @@ def test_unclassified_filter_takes_systems_without_a_group(api, grouped):
     # PERF is only recommended (alarm due) in A-Chip.
     zero = dict.fromkeys(["registered", "inProgress", "incomplete"], 0)
     assert _counts(overview(api, systemGroup="__NONE__")) == {
-        "PRA": {**zero, "dueSoon": 1, "recommended": 1}
+        "PRA": {**zero, "addNeeded": 1, "recommended": 1}
     }
 
 

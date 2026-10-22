@@ -14,6 +14,7 @@ const due = (n: number, daysLeft: number): OverviewAlert => ({
   label: `A칩/EVT1 · S${n}`,
   missingCount: null,
   daysLeft,
+  successors: [],
   target: { screen: "S4" },
 });
 
@@ -26,7 +27,21 @@ const incomplete: OverviewAlert = {
   label: "A칩 · BusCfg",
   missingCount: 2,
   daysLeft: 7,
+  successors: [],
   target: { screen: "S5" },
+};
+
+const missing: OverviewAlert = {
+  kind: "MISSING_PREDECESSOR",
+  projectId: 1,
+  revisionId: 5,
+  systemId: 8,
+  registrationId: null,
+  label: "A칩/EVT1 · dv dashboard",
+  missingCount: null,
+  daysLeft: null,
+  successors: ["Bus Config", "Sim"],
+  target: { screen: "S4" },
 };
 
 describe("AlertBar (Project 알림)", () => {
@@ -38,10 +53,8 @@ describe("AlertBar (Project 알림)", () => {
     expect(screen.getByText("내 팀 Project 알림")).toBeInTheDocument();
   });
 
-  it("counts each kind and links 추가 필요 to S4, 입력 필요 to S5", () => {
+  it("links 추가 필요 to S4, 입력 필요 to S5", () => {
     renderAt(<AlertBar alerts={[due(7, 14), incomplete]} team="all" />);
-    expect(screen.getByText("추가 필요").nextSibling).toHaveTextContent("1");
-    expect(screen.getByText("입력 필요").nextSibling).toHaveTextContent("1");
     expect(screen.getByRole("link", { name: "A칩/EVT1 · S7 D-14" })).toHaveAttribute(
       "href",
       "/projects/1/systems/new?revision=5&system=7",
@@ -52,15 +65,32 @@ describe("AlertBar (Project 알림)", () => {
     );
   });
 
+  it("has no head counts, divider or text symbols: the summary panel holds the counts", () => {
+    renderAt(<AlertBar alerts={[due(7, 14), incomplete, missing]} team="all" />);
+    expect(screen.queryByText("추가 필요")).not.toBeInTheDocument();
+    expect(screen.queryByText("입력 필요")).not.toBeInTheDocument();
+    expect(screen.queryByText("|")).not.toBeInTheDocument();
+    for (const link of screen.getAllByRole("link")) expect(link.textContent).not.toMatch(/[◐!]/);
+  });
+
+  it("names a missing predecessor after its successors and links it to S4", () => {
+    renderAt(<AlertBar alerts={[missing]} team="all" />);
+    const link = screen.getByRole("link", {
+      name: "A칩/EVT1 · dv dashboard · Bus Config, Sim의 선행 시스템",
+    });
+    expect(link).toHaveAttribute("href", "/projects/1/systems/new?revision=5&system=8");
+    expect(link).toHaveStyle({ color: "#a85524", border: "1px solid #a85524" });
+  });
+
   it("shows both PM actions in the same orange: 입력 필요 filled, 추가 필요 outlined", () => {
     renderAt(<AlertBar alerts={[due(7, 14), incomplete]} team="all" />);
-    expect(screen.getByText("입력 필요")).toHaveStyle({ color: "#a85524", background: "#fdf0e8" });
-    expect(screen.getByText("추가 필요")).toHaveStyle({
+    expect(screen.getByRole("link", { name: "A칩 · BusCfg 입력 필요 2 · D-7" })).toHaveStyle({
       color: "#a85524",
-      border: "1px solid #a85524",
+      background: "#fdf0e8",
     });
     expect(screen.getByRole("link", { name: "A칩/EVT1 · S7 D-14" })).toHaveStyle({
       color: "#a85524",
+      border: "1px solid #a85524",
     });
   });
 

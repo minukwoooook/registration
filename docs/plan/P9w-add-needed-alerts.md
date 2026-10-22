@@ -31,7 +31,7 @@
   - 칩의 텍스트 기호 `◐` `!`를 없앤다. 대신할 아이콘은 넣지 않는다(칩의 채움·테두리와 글자로 구분된다).
   - 기한 문구는 지금처럼 `D-N`·`D+N`을 쓴다([spec.md](../spec.md) → 3. Project 허브 → 추천 사유 문구의 축약형).
   - 선행 누락 칩: `<label> · <후행 이름>의 선행 시스템`이다. 예: `A-Chip/EVT1 · dv dashboard · Bus Config의 선행 시스템`. 모양은 추가 필요와 같은 주황 테두리이고, 누르면 System(과 Revision)을 미리 고른 S4로 간다.
-- API의 `counts.dueSoon`은 필드 이름을 그대로 두고 뜻만 넓힌다. 이름을 바꾸면 API와 화면 코드가 함께 흔들리므로 바꾸지 않는다.
+- API의 `counts.dueSoon`을 `counts.addNeeded`로 이름을 바꾼다(Backend `due_soon` → `add_needed`). 선행 누락에는 기한이 없어 "dueSoon"이 뜻과 맞지 않는다. 아직 이관 전이고 이 API를 쓰는 곳은 S1 화면뿐이라 지금 바꾼다(사용자 결정, 2026-10-22). S1 정렬 키(`?sort=`)도 `addNeeded`가 되고, 옛 `?sort=dueSoon` URL은 정렬 없음으로 열린다.
 - ADR은 쓰지 않는다(되돌리기 쉬운 결정).
 
 **고칠 설계 문서** (이 단계 세션의 1번)
@@ -47,13 +47,14 @@
 - [api.md](../api.md) `GET /overview`:
   - 알림 예시와 설명에 `kind: "MISSING_PREDECESSOR"`(`successors`: 후행 이름 목록, `daysLeft: null`, `target.screen: "S4"`)를 더한다.
   - `INCOMPLETE`는 알람이 도래한 건만 온다고 적는다. 정렬 순서도 적는다.
-  - `dueSoon`의 뜻을 "추가 필요(알람 + 선행 누락)"로 적는다.
+  - `dueSoon`을 `addNeeded`로 바꾸고 뜻을 "추가 필요(알람 + 선행 누락)"로 적는다.
 
 **범위**
 1. Backend [`app/services/overview.py`](../../backend/app/services/overview.py), `app/models/overview.py`
    - 판정 함수 `_needs_add(reasons, left)`를 둔다: `left is not None or any(r.kind == "PREDECESSOR_OF_REGISTERED" for r in reasons)`. 추천 엔진(`app/engine/recommend.py`의 `add()`)에서 `left`는 `ALARM_DUE`일 때만 값이 있으므로, 이 식은 "알람 또는 선행 누락"과 같다.
+   - `ProjectCounts`·`SystemCounts`의 `due_soon`을 `add_needed`로 바꾼다.
    - `_project_row`: 지금은 `recs`에 `left`만 모아 `due_soon`을 센다. `(reasons, left)`를 모아 `_needs_add`로 센다.
-   - `_system_rows`: `due_soon`을 Chip의 `recommend`(ReasonOut 목록)와 `days_left`로 같은 판정을 해서 센다.
+   - `_system_rows`: `add_needed`를 Chip의 `recommend`(ReasonOut 목록)와 `days_left`로 같은 판정을 해서 센다.
    - `_alerts`:
      - 미등록 칸 중 `left`가 있으면 `DUE_SOON`, `left`가 없고 선행 사유가 있으면 `MISSING_PREDECESSOR`(`successors` 채움)다.
      - INCOMPLETE는 `days_left`가 있을 때만 넣는다.
@@ -64,6 +65,7 @@
    - `text()`에 `MISSING_PREDECESSOR` 분기를 더한다(`<label> · <successors 이은 것>의 선행 시스템`). `components/recommendText.ts` `reasonText`의 형식과 같게 쓴다.
    - 선행 누락 칩의 모양은 기존 `DUE`(주황 테두리)다. `target()`은 INCOMPLETE가 아니면 S4로 가므로 그대로 쓴다.
    - `api/types.ts`에 별칭이 있으면 맞춘다.
+   - `dueSoon` → `addNeeded`: `overviewStats.ts`, `OverviewTables.tsx`(`SortKey`, 열, 막대), `OverviewPage.tsx`(`SORT_KEYS`, 요약).
 
 **범위 밖**
 - S3 남은 일 패널의 모양([P9x](P9x-hub-remaining-work.md)).
@@ -94,7 +96,7 @@
 
 **테스트 (먼저 쓴다)**
 - `backend/tests/db/test_overview_api.py`:
-  1. 선행 누락만 있는 칸이 Project 행과 System 행의 `counts.dueSoon`에 1로 잡힌다.
+  1. 선행 누락만 있는 칸이 Project 행과 System 행의 `counts.addNeeded`에 1로 잡힌다.
   2. 알람과 선행 누락이 함께 있는 칸은 count 1이고, 알림은 `DUE_SOON` 하나다.
   3. 선행 누락만 있는 칸은 `MISSING_PREDECESSOR` 알림이 된다(`successors`, `target.screen=S4`).
   4. 알람 없는 INCOMPLETE는 알림에 없고, 알람이 도래한 INCOMPLETE는 있다.

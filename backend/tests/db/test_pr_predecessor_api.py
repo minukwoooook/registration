@@ -106,10 +106,10 @@ def test_the_hub_asks_for_the_pr_predecessor_where_it_is_missing(api, w):
     register(api, w["pom"]["id"], w["p"]["id"], w["e1"]["id"])
     [row] = [r for r in hub(api, w["p"]["id"])["revisionMatrix"] if r["name"] == "POM name"]
     assert reasons(row["cells"][str(w["e2"]["id"])]) == want
-    # an alarm-free recommendation: S1 counts no 추가 필요 for it
+    # S1 counts the missing predecessor in EVT2 as 추가 필요, like the hub
     r = api.get("/api/v1/overview?view=project&team=all", headers=PM)
     [prj] = [x for x in r.json()["rows"] if x["projectId"] == w["p"]["id"]]
-    assert prj["counts"]["dueSoon"] == 0
+    assert prj["counts"]["addNeeded"] == 1
 
 
 def test_a_registered_pom_does_not_recommend_the_portal(api, w):

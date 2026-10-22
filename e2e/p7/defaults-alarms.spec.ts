@@ -270,7 +270,7 @@ test("S1: alert chips and counts lead to the right screen; the hub returns to th
   const bus = await system(request, "E2EBUS", "P", true);
   const prj = await project(request, pt.code, erp);
   const rev = await addRevision(request, prj.id);
-  const busReg = await pm<{ id: number }>(request, "post", "/registrations", {
+  await pm(request, "post", "/registrations", {
     systemId: bus.id,
     projectId: prj.id,
   });
@@ -285,9 +285,12 @@ test("S1: alert chips and counts lead to the right screen; the hub returns to th
   const more = app.getByRole("button", { name: /모두 보기/ });
   if (await more.isVisible()) await more.click();
   await expect(due).toBeVisible();
+  // P9w: BUS has no alarm, so its 입력 필요 is in the table only, not in the alert bar
   await expect(
-    app.getByRole("link", { name: `${prj.name} · ${bus.name} 입력 필요 1` }),
-  ).toHaveAttribute("href", `/registrations/${busReg.id}`);
+    app.getByRole("link", {
+      name: new RegExp(`${prj.name} · ${bus.name} 입력 필요`),
+    }),
+  ).toHaveCount(0);
   const row = app.getByRole("row").filter({ hasText: prj.code });
   await expect(row.getByLabel("추가 필요 1", { exact: true })).toBeVisible();
   // P9e: 알람 없는 추천은 S1에서 세지 않는다 (열 자체가 없다)

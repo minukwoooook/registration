@@ -1442,6 +1442,11 @@ export interface components {
             missingCount: number | null;
             /** Daysleft */
             daysLeft: number | null;
+            /**
+             * Successors
+             * @default []
+             */
+            successors: string[];
             target: components["schemas"]["AlertTarget"];
         };
         /** AlertTarget */
@@ -1774,8 +1779,8 @@ export interface components {
             inProgress: number;
             /** Incomplete */
             incomplete: number;
-            /** Duesoon */
-            dueSoon: number;
+            /** Addneeded */
+            addNeeded: number;
             /** Recommended */
             recommended: number;
         };
@@ -3510,8 +3515,8 @@ export interface components {
             done: number;
             /** Deactivated */
             deactivated: number;
-            /** Duesoon */
-            dueSoon: number;
+            /** Addneeded */
+            addNeeded: number;
             /** Recommended */
             recommended: number;
         };

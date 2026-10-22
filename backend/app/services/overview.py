@@ -65,28 +65,44 @@ class _Project:
         return f"{where} · {self.world.systems[system_id].system_name}"
 
 
+def _successors(reasons) -> list[str]:
+    return [n for r in reasons if r.kind == "PREDECESSOR_OF_REGISTERED" for n in r.successors]
+
+
+def _needs_add(reasons, left: int | None) -> bool:
+    """추가 필요 (spec.md → 등록 현황 페이지): the alarm is due (only ALARM_DUE carries `left`) or a
+    registered successor misses this predecessor."""
+    return left is not None or any(r.kind == "PREDECESSOR_OF_REGISTERED" for r in reasons)
+
+
 def _alerts(targets: list[_Project]) -> list[Alert]:
-    due, incomplete = [], []
+    """Dated alerts (alarm due, 추가 필요 or 입력 필요) by days left, then missing predecessors."""
+    dated, missing = [], []
     for p in targets:
         pid = p.view.project.id
-        for (sid, rid), (_, left) in p.recs.items():
-            if left is not None:
-                due.append(
-                    Alert(
-                        kind="DUE_SOON",
-                        project_id=pid,
-                        revision_id=rid,
-                        system_id=sid,
-                        registration_id=None,
-                        label=p.label(sid, rid),
-                        missing_count=None,
-                        days_left=left,
-                        target=AlertTarget(screen="S4"),
-                    )
+        for (sid, rid), (reasons, left) in p.recs.items():
+            if not _needs_add(reasons, left):
+                continue
+            (dated if left is not None else missing).append(
+                Alert(
+                    kind="DUE_SOON" if left is not None else "MISSING_PREDECESSOR",
+                    project_id=pid,
+                    revision_id=rid,
+                    system_id=sid,
+                    registration_id=None,
+                    label=p.label(sid, rid),
+                    missing_count=None,
+                    days_left=left,
+                    successors=[] if left is not None else _successors(reasons),
+                    target=AlertTarget(screen="S4"),
                 )
+            )
         for (sid, rid), b in p.view.regs.items():
-            if b.status == "INCOMPLETE":
-                incomplete.append(
+            if b.status != "INCOMPLETE":
+                continue
+            left = p.cell(sid, rid).days_left
+            if left is not None:
+                dated.append(
                     Alert(
                         kind="INCOMPLETE",
                         project_id=pid,
@@ -95,13 +111,13 @@ def _alerts(targets: list[_Project]) -> list[Alert]:
                         registration_id=b.id,
                         label=p.label(sid, rid),
                         missing_count=b.missing_count,
-                        days_left=p.cell(sid, rid).days_left,
+                        days_left=left,
                         target=AlertTarget(screen="S5"),
                     )
                 )
-    due.sort(key=lambda a: (a.days_left, a.label))
-    incomplete.sort(key=lambda a: (a.days_left is None, a.days_left or 0, a.label))
-    return due + incomplete
+    dated.sort(key=lambda a: (a.days_left, a.label))
+    missing.sort(key=lambda a: a.label)
+    return dated + missing
 
 
 def _matches(view: ProjectView, aliases: dict[str, str], q: str) -> bool:
@@ -113,7 +129,7 @@ def _matches(view: ProjectView, aliases: dict[str, str], q: str) -> bool:
 def _project_row(p: _Project, system_id: int | None, shown: set[int]) -> ProjectRowOut:
     """Counts take only the cells of `shown` Systems (all of them, or the System Group's)."""
     statuses = [b.status for (sid, _), b in p.view.regs.items() if sid in shown]
-    recs = [left for (sid, _), (_, left) in p.recs.items() if sid in shown]
+    recs = [rec for (sid, _), rec in p.recs.items() if sid in shown]
     return ProjectRowOut(
         project_id=p.view.project.id,
         code=p.view.project.code,
@@ -126,7 +142,7 @@ def _project_row(p: _Project, system_id: int | None, shown: set[int]) -> Project
             registered=len(statuses),
             in_progress=statuses.count("IN_PROGRESS"),
             incomplete=statuses.count("INCOMPLETE"),
-            due_soon=sum(1 for left in recs if left is not None),
+            add_needed=sum(1 for reasons, left in recs if _needs_add(reasons, left)),
             recommended=len(recs),
         ),
         system_column=SystemColumn(cells=p.cells(system_id)) if system_id else None,
@@ -157,7 +173,11 @@ def _system_rows(world: World, visible: list[_Project], shown: set[int]) -> list
                     incomplete=statuses.count("INCOMPLETE"),
                     done=statuses.count("DONE"),
                     deactivated=statuses.count("DEACTIVATED"),
-                    due_soon=sum(1 for c in chips if c.status is None and c.days_left is not None),
+                    add_needed=sum(
+                        1
+                        for c in chips
+                        if c.status is None and _needs_add(c.recommend, c.days_left)
+                    ),
                     recommended=sum(1 for c in chips if c.status is None),
                 ),
                 chips=chips,

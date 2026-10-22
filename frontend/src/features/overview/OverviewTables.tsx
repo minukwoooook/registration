@@ -6,7 +6,7 @@ import { C, STATE } from "../../app/theme";
 import { RecommendChip } from "../../components/RecommendChip";
 import { StatusBadge } from "../../components/StatusBadge";
 
-export type SortKey = "registered" | "inProgress" | "incomplete" | "dueSoon";
+export type SortKey = "registered" | "inProgress" | "incomplete" | "addNeeded";
 export type Sort = { key: SortKey; order: "asc" | "desc" } | null;
 
 const SCOPE_LABEL: Record<string, string> = { P: "Project 공통", PR: "Revision별" };
@@ -37,7 +37,7 @@ const pill: CSSProperties = {
 const COUNT_LOOK: Record<string, CSSProperties> = {
   inProgress: { background: STATE.progress.bg, color: STATE.progress.fg },
   incomplete: { background: STATE.need.bg, color: STATE.need.fg },
-  dueSoon: {
+  addNeeded: {
     background: "#fff",
     color: STATE.need.fg,
     border: `1px solid ${STATE.need.fg}`,
@@ -55,11 +55,11 @@ function Count({ n, kind, label }: { n: number; kind: string; label: string }) {
 }
 
 function Progress({ counts }: { counts: OverviewRow["counts"] }) {
-  const total = Math.max(counts.registered + counts.dueSoon, 1);
+  const total = Math.max(counts.registered + counts.addNeeded, 1);
   const parts = [
     { n: counts.inProgress, color: "#7896c8", label: "입력 완료" },
     { n: counts.incomplete, color: "#e0a27a", label: "입력 필요" },
-    { n: counts.dueSoon, color: "#f0cdb5", label: "추가 필요" },
+    { n: counts.addNeeded, color: "#f0cdb5", label: "추가 필요" },
   ];
   const texts = parts.map((p) => `${p.label} ${p.n}`);
   return (
@@ -147,7 +147,7 @@ const COUNT_COLUMNS: { key: SortKey; title: string; kind: string }[] = [
   { key: "registered", title: "추가한 System", kind: "" },
   { key: "inProgress", title: "입력 완료", kind: "inProgress" },
   { key: "incomplete", title: "입력 필요", kind: "incomplete" },
-  { key: "dueSoon", title: "추가 필요", kind: "dueSoon" },
+  { key: "addNeeded", title: "추가 필요", kind: "addNeeded" },
 ];
 
 // S1 Project 기준 보기 (canvas F1, F1b): one row per Project, count columns sortable. A row opens
@@ -246,7 +246,7 @@ function summary(c: OverviewSystemRow["counts"]): string {
     ["입력 필요", c.incomplete],
     ["지원 종료", c.done],
     ["비활성", c.deactivated],
-    ["추가 필요", c.dueSoon],
+    ["추가 필요", c.addNeeded],
   ]
     .filter(([, n]) => n)
     .map(([label, n]) => `${label} ${n}`)

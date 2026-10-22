@@ -36,7 +36,6 @@ const OVERDUE = chip({
   fontWeight: 600,
 });
 const INCOMPLETE = chip({ background: STATE.need.bg, color: STATE.need.fg });
-const pill = (look: CSSProperties) => chip(look);
 
 function target(a: OverviewAlert): string {
   if (a.kind === "INCOMPLETE") return `/registrations/${a.registrationId}`;
@@ -46,37 +45,23 @@ function target(a: OverviewAlert): string {
 
 function text(a: OverviewAlert): string {
   if (a.kind === "DUE_SOON") return `${a.label} ${dueText(a.daysLeft ?? 0)}`;
+  if (a.kind === "MISSING_PREDECESSOR")
+    return `${a.label} · ${a.successors.join(", ")}의 선행 시스템`;
   const due = a.daysLeft != null ? ` · ${dueText(a.daysLeft)}` : "";
   return `${a.label} 입력 필요 ${a.missingCount}${due}`;
 }
 
 // The alert bar follows the team filter: "Project 알림" or "내 팀 Project 알림" (spec.md → 등록 현황
-// 페이지, canvas F1). 입력 필요 → S5, 추가 필요 → S4 with the System and Revision picked.
-// One case never shows as both.
+// 페이지, canvas F1). Only what the table cannot show: dated items (alarm due) first, then missing
+// predecessors, in the server's order. 입력 필요 → S5, 추가 필요 → S4 with the System and Revision
+// picked. One case never shows as both; the counts live in the summary panel.
 export function AlertBar({ alerts, team }: { alerts: OverviewAlert[]; team: "mine" | "all" }) {
   const [all, setAll] = useState(false);
-  const count = (kind: string) => alerts.filter((a) => a.kind === kind).length;
   const shown = all ? alerts : alerts.slice(0, SHOWN);
   return (
     <Notice tone="warn" icon={<ClockCircleOutlined />}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
         <b>{team === "mine" ? "내 팀 Project 알림" : "Project 알림"}</b>
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-          <span style={pill({ background: STATE.need.bg, color: STATE.need.fg })}>입력 필요</span>
-          <b style={{ fontSize: 13 }}>{count("INCOMPLETE")}</b>
-        </span>
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-          <span
-            style={pill({
-              border: `1px solid ${STATE.need.fg}`,
-              color: STATE.need.fg,
-            })}
-          >
-            추가 필요
-          </span>
-          <b style={{ fontSize: 13 }}>{count("DUE_SOON")}</b>
-        </span>
-        <span style={{ color: "#d8c9a8" }}>|</span>
         {alerts.length === 0 && <span>처리할 알림이 없습니다</span>}
         {shown.map((a) => (
           <Link
@@ -84,9 +69,6 @@ export function AlertBar({ alerts, team }: { alerts: OverviewAlert[]; team: "min
             to={target(a)}
             style={a.kind === "INCOMPLETE" ? INCOMPLETE : (a.daysLeft ?? 0) < 0 ? OVERDUE : DUE}
           >
-            <i aria-hidden style={{ fontStyle: "normal", fontSize: 11 }}>
-              {a.kind === "INCOMPLETE" ? "◐" : "!"}
-            </i>
             {text(a)}
           </Link>
         ))}

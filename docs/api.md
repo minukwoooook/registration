@@ -163,21 +163,23 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 { "alerts": [
     { "kind": "DUE_SOON", "projectId": 1, "revisionId": 5, "systemId": 7,
       "label": "A칩/EVT1 · Perf", "daysLeft": 14, "target": { "screen": "S4" } },
-    { "kind": "INCOMPLETE", "registrationId": 31, "label": "A칩 · BusCfg", "missingCount": 2, "daysLeft": 7, "target": { "screen": "S5" } } ],
+    { "kind": "INCOMPLETE", "registrationId": 31, "label": "A칩 · BusCfg", "missingCount": 2, "daysLeft": 7, "target": { "screen": "S5" } },
+    { "kind": "MISSING_PREDECESSOR", "projectId": 1, "revisionId": 5, "systemId": 8,
+      "label": "A칩/EVT1 · dv dashboard", "successors": ["Bus Config"], "daysLeft": null, "target": { "screen": "S4" } } ],
   "rows": [
     { "projectId": 1, "code": "PRJ1", "displayName": "A칩", "plmName": "A-Chip Platform", "productType": "SoC",
       "revisionCount": 2, "praDate": "2026-07-22",
-      "counts": { "registered": 9, "inProgress": 6, "incomplete": 2, "dueSoon": 1, "recommended": 2 } } ],
+      "counts": { "registered": 9, "inProgress": 6, "incomplete": 2, "addNeeded": 1, "recommended": 2 } } ],
   "systemColumn": null }
 ```
-`system=` 필터가 있으면 행을 그 System이 등록되었거나 추천된 Project로 좁히고, 각 행에 `systemColumn: { "cells": [ { "revisionId": 4, "revisionName": "EVT0", "status": "IN_PROGRESS", "registrationId": 30 }, { "revisionId": 6, "revisionName": "EVT2", "status": null, "registrationId": null, "recommend": [ … ], "daysLeft": null } ] }`가 붙는다(P System이면 칸 하나, `revisionId`·`revisionName`은 `null`). `displayName`은 조회자 팀의 Alias, 없으면 Project NickName이다. `plmName`은 PLM Project Name(없으면 null)이다. 검색어 `q`는 Project Code, PLM Project Name, Project NickName, 모든 Alias를 대상으로 한다. `DUE_SOON`은 알람이 도래한 미등록 건(P System이면 `revisionId`는 `null`), `INCOMPLETE`는 입력 필요 건이며 알람이 도래했으면 `daysLeft`가 붙는다. 알림 줄(`alerts`)은 목록과 같은 `team` 필터를 따르는 진행 중 Project가 대상이다(`all`이면 모든 진행 중 Project, `mine`이면 조회자 팀이 Related Team인 것). `status`·`systemGroup` 필터와 검색어는 알림 줄에 적용하지 않는다. `systemGroup` 필터가 있으면 행을 그 그룹 System이 등록되었거나 추천된 Project로 좁히고, `counts`도 그 그룹 System의 칸만 센다(`system=`과 함께 쓰면 둘 다 적용). `counts.registered`는 Registration 수(모든 상태), `inProgress`·`incomplete`는 그 상태의 수, `recommended`·`dueSoon`은 spec.md "등록 현황 페이지"의 정의를 따른다.
+`system=` 필터가 있으면 행을 그 System이 등록되었거나 추천된 Project로 좁히고, 각 행에 `systemColumn: { "cells": [ { "revisionId": 4, "revisionName": "EVT0", "status": "IN_PROGRESS", "registrationId": 30 }, { "revisionId": 6, "revisionName": "EVT2", "status": null, "registrationId": null, "recommend": [ … ], "daysLeft": null } ] }`가 붙는다(P System이면 칸 하나, `revisionId`·`revisionName`은 `null`). `displayName`은 조회자 팀의 Alias, 없으면 Project NickName이다. `plmName`은 PLM Project Name(없으면 null)이다. 검색어 `q`는 Project Code, PLM Project Name, Project NickName, 모든 Alias를 대상으로 한다. `DUE_SOON`은 알람이 도래한 미등록 건(P System이면 `revisionId`는 `null`), `INCOMPLETE`는 알람이 도래한 입력 필요 건(`daysLeft`가 항상 있다, 알람 없는 입력 필요는 오지 않는다), `MISSING_PREDECESSOR`는 알람 없는 선행 누락 칸이다(`successors`는 등록된 후행 이름, `daysLeft`는 `null`). 한 칸에 알람과 선행 누락이 함께 있으면 `DUE_SOON` 하나만 온다. 순서는 `DUE_SOON`·`INCOMPLETE`를 `(daysLeft, label)` 오름차순으로 먼저, 그다음 `MISSING_PREDECESSOR`를 `label` 순으로 둔다. 알림 줄(`alerts`)은 목록과 같은 `team` 필터를 따르는 진행 중 Project가 대상이다(`all`이면 모든 진행 중 Project, `mine`이면 조회자 팀이 Related Team인 것). `status`·`systemGroup` 필터와 검색어는 알림 줄에 적용하지 않는다. `systemGroup` 필터가 있으면 행을 그 그룹 System이 등록되었거나 추천된 Project로 좁히고, `counts`도 그 그룹 System의 칸만 센다(`system=`과 함께 쓰면 둘 다 적용). `counts.registered`는 Registration 수(모든 상태), `inProgress`·`incomplete`는 그 상태의 수, `addNeeded`는 추가 필요(알람이 도래했거나 선행 누락인 미등록 칸, 한 칸은 1로), `recommended`는 추천 칸 수이며 둘 다 spec.md "등록 현황 페이지"의 정의를 따른다.
 
 `view=system`이면 `rows` 대신 `systemRows`를 돌려준다. 행은 보이는 Project(같은 `team`·`status`·`q` 필터)에 등록되었거나 추천된 System이고, `systemGroup`이 있으면 그 그룹의 System만이다.
 ```json
 { "alerts": [ … ],
   "systemRows": [
     { "systemId": 7, "name": "Perf", "scope": "PR", "ownerNames": ["이준서"],
-      "counts": { "inProgress": 3, "incomplete": 1, "done": 0, "deactivated": 0, "dueSoon": 1, "recommended": 1 },
+      "counts": { "inProgress": 3, "incomplete": 1, "done": 0, "deactivated": 0, "addNeeded": 1, "recommended": 1 },
       "chips": [ { "projectId": 1, "displayName": "A칩", "revisionId": 4, "revisionName": "EVT0",
                    "registrationId": 33, "status": "IN_PROGRESS" },
                  { "projectId": 1, "displayName": "A칩", "revisionId": 5, "revisionName": "EVT1",

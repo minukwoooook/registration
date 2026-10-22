@@ -123,13 +123,18 @@
 - 화면 이름(메뉴·제목)은 **Project System 현황**이다. 제목 아래에 사용법을 한 줄로 안내한다: "Project를 눌러 System을 추가하고 정보를 입력하세요. 입력 필요 건수는 아래 표에서 확인할 수 있습니다." 순서나 완료를 정하지 않는다(PM이 여럿이고 각자 필요한 System만 등록할 수 있다).
 
 - **Project 기준 보기(기본)**: Project 1개를 1줄로 요약한다. 열은 Revision 수·PRA Date, 추가한 System(등록 수), 입력 완료, 입력 필요, 추가 필요, 진행 막대이며 개수 열로 정렬할 수 있다. System이 수십 개여도 열로 펼치지 않는다.
-  - 추가 필요는 알람이 도래한(기한 지남 포함) 미등록 칸([System, Revision] 단위, P System은 Project 단위)의 수다. 알람이 없는 추천(기본 System, 선행 누락)은 이 화면에서 세지 않는다. 선행 누락은 허브 남은 일과 System 추가 화면의 [추천]에서, 기본 System은 [추천]에서만 본다.
+  - 추가 필요는 미등록 칸([System, Revision] 단위, P System은 Project 단위) 중 알람이 도래했거나(기한 지남 포함) 선행 누락(비즈니스 규칙 '추천' 3번)인 칸의 수다. 한 칸이 둘 다면 1로 센다. 허브 남은 일의 추가 필요와 같은 집합이다. 기본 System이라서만 추천되는 칸은 세지 않고 System 추가 화면의 [추천]에서만 본다.
   - 행을 클릭하면 Project 허브로 이동한다. 펼침 영역은 두지 않는다. 필터, 정렬, 스크롤 상태는 URL에 보관하고, 허브의 [← Project System 현황]으로 돌아오면 복원한다.
   - System 필터를 적용하면 목록을 해당 System이 등록되었거나 추천되는 Project로 좁히고, **해당 System 상태 열**(PR System은 Revision별 칩)을 추가한다. [값 비교]를 누르면 System 기준 화면으로 간다.
   - **System Group 필터**를 적용하면 목록과 개수 모두 그 그룹의 System만 대상으로 한다. 그룹 System이 등록되었거나 추천되는 Project만 남고, 추가한 System·입력 완료·입력 필요·추가 필요도 그 System들만 센다. System 필터를 함께 쓰면 두 조건을 모두 적용하고, System 필터의 선택지는 그 그룹의 System으로 좁힌다. 그룹을 바꿀 때 고른 System이 그 그룹에 없으면 System 필터를 해제한다. 미분류도 고를 수 있다. 개수 기준이 바뀌었음을 알 수 있도록 필터가 걸린 동안 표 위에 "<그룹> 그룹 System 기준"을 표시한다.
 - **System 기준 보기(전환)**: 행은 System이고, 그 System이 지원하는 Project를 상태 칩으로 보여준다. System 이름을 누르면 System 기준 화면으로 간다. System Group 필터를 적용하면 그 그룹의 System 행만 보인다.
 - System Group 필터는 알림 줄에 적용하지 않는다(상태 필터와 검색어처럼).
-- 상단의 **알림 줄**: 목록과 같은 팀 필터를 따르는 진행 중 Project에서 입력 필요와 추가 필요 건을 칩으로 보여준다. [전체]면 모든 진행 중 Project가 대상이고 이름은 "Project 알림", [내 팀]이면 내 팀이 Related Team인 진행 중 Project가 대상이고 이름은 "내 팀 Project 알림"이다. 입력 필요 칩을 누르면 입력 화면으로, 추가 필요 칩을 누르면 System과 Revision이 미리 선택된 System 추가 화면으로 간다.
+- 상단의 **알림 줄**: 목록과 같은 팀 필터를 따르는 진행 중 Project에서 표가 보여 주지 못하는 건(기한, 선행 누락)만 칩으로 보여준다. [전체]면 모든 진행 중 Project가 대상이고 이름은 "Project 알림", [내 팀]이면 내 팀이 Related Team인 진행 중 Project가 대상이고 이름은 "내 팀 Project 알림"이다.
+  - 칩은 두 묶음이다. 먼저 기한이 있는 건, 곧 알람이 도래한 추가 필요와 알람이 도래한 입력 필요를 섞어 D-값 오름차순(기한 지남부터)으로 둔다. 그 뒤에 선행 누락 칩을 둔다(기한이 없다). 기한 없는 입력 필요는 칩으로 내지 않는다(표의 입력 필요 열과 허브가 보여 준다).
+  - 한 칸에 알람과 선행 누락이 함께 있으면 알람 칩 하나만 낸다.
+  - 머리에는 이름만 둔다. 입력 필요·추가 필요 건수는 요약 패널 한 곳에만 둔다.
+  - 선행 누락 칩의 문구는 `<Project/Revision> · <System> · <후행 이름>의 선행 시스템`이다.
+  - 입력 필요 칩을 누르면 입력 화면으로, 추가 필요·선행 누락 칩을 누르면 System과 Revision이 미리 선택된 System 추가 화면으로 간다.
 - 기본 필터는 "전체 + 진행 중 Project"이고, [내 팀]으로 내 팀이 Related Team인 Project만 볼 수 있다. Related Team은 ADMIN이 지정하기 전에는 비어 있으므로, 처음부터 모든 Project가 보이도록 전체를 기본으로 한다.
 - Project 칸은 두 줄이다. 큰 글씨는 PLM Project Name(비어 있으면 아래 표시명)이고, 그 아래 작은 글씨는 표시명(조회자 팀의 Team Alias, 없으면 Project NickName)이다. Project Code는 쓰지 않는다. Project 검색은 Project Code, PLM Project Name, Project NickName, 모든 Alias를 대상으로 한다.
 
@@ -153,7 +158,7 @@
 - **남은 일 패널**: 이 Project에 남은 일을 현황으로 나열한다. PM이 여럿이고 각자 필요한 System만 등록할 수 있으므로 순서를 정하거나 완료를 선언하지 않는다. 위에서부터 입력 필요, 추가 필요 순이다.
   - **입력 필요**: 이 Project의 INCOMPLETE Registration(Project 공통과 Revision별 모두)을 한 줄에 하나씩, 남은 필수 개수와 입력 화면으로 가는 [입력하기]와 함께 보여준다. 없으면 "입력이 필요한 System이 없습니다" 한 줄만 쓴다.
   - **추가 필요**: 알람이 도래한(기한 지남 포함) 미등록 칸마다(PR System이면 Revision마다) 한 줄씩 보여준다. P System, Revision에 등록된 PR System, 어느 Revision에도 등록되지 않은 PR System의 알람 칸을 모두 센다(`commonSystems`, `revisionMatrix`, `recommendedOnly`의 `ALARM_DUE`). 없으면 섹션 전체를 숨긴다. 알람 사유는 어느 Milestone 전에 등록해야 하는지를 날짜와 함께 문장으로 쓴다(Alarm Rule은 ADMIN이 정하므로 PM이 규칙을 몰라도 읽히도록 한다). [추가하기]는 그 System(과 Revision)이 미리 선택된 System 추가 화면을 연다.
-    - 등록된 후행의 선행이 없는 칸도 한 줄씩 넣는다(`PREDECESSOR_OF_REGISTERED`, 비즈니스 규칙 '추천' 3번). 사유는 `<후행 이름>의 선행 시스템`이다. 한 칸에 알람도 있으면 알람 한 줄만 보인다. 이 줄은 허브의 추가 필요에만 들어가고, 등록 현황(S1)의 추가 필요에는 세지 않는다(S1은 알람 건만).
+    - 등록된 후행의 선행이 없는 칸도 한 줄씩 넣는다(`PREDECESSOR_OF_REGISTERED`, 비즈니스 규칙 '추천' 3번). 사유는 `<후행 이름>의 선행 시스템`이다. 한 칸에 알람도 있으면 알람 한 줄만 보인다.
   - 섹션은 접을 수 있고, 항목이 8개를 넘으면 접힌 채 시작한다. 집계(입력 필요 N, 추가 필요 M)는 접어도 보인다. 한 건이 입력 필요와 추가 필요에 중복되지 않는다(등록된 건은 입력 필요, 미등록 건은 추가 필요).
 - **추천 사유 문구** (S1, S3, S4 공통)
   - 기본 System: `기본 System`
@@ -272,7 +277,7 @@
   - Milestone이 지나면 메일은 더 보내지 않는다. 미등록이면 추천에는 계속 남기고 "D+N"(기한 지남)으로 표시한다.
 - 수신자는 Project 생성자, 해당 Project에 System을 등록한 이력이 있는 사람, System Owner다. Registration이 이미 있으면 그 Registration을 만든 사람도 포함한다.
 - 알람 대상은 **미등록이거나 INCOMPLETE인** System이다. Registration이 IN_PROGRESS, DONE, DEACTIVATED 중 하나가 되면 그 System의 알람을 멈춘다.
-- 화면 표시: 미등록 건은 "추가 필요"(추천, 알림 칩 → System 추가 화면)로, INCOMPLETE 건은 "입력 필요" 칩에 D-N을 덧붙여(→ 입력 화면) 보여준다. 한 건이 두 칩으로 중복되지 않는다.
+- 화면 표시: 미등록 건은 "추가 필요"(추천, 알림 칩 → System 추가 화면)로, INCOMPLETE 건은 "입력 필요" 칩에 D-N을 덧붙여(→ 입력 화면) 보여준다. 등록 현황의 알림 줄에는 알람이 도래한 INCOMPLETE 건만 칩으로 나온다. 한 건이 두 칩으로 중복되지 않는다.
 - 메일에는 선행 System의 상태와 딥링크를 넣는다. 미등록이면 `/projects/{id}/systems/new?revision={rev}&system={sid}`(P System이면 `revision` 생략), INCOMPLETE이면 `/registrations/{regId}`다. 제목과 본문의 Project 이름은 PLM Project Name을 쓴다(비면 PLM Project Code, 그것도 비면 Project NickName). 팀 Alias는 메일에 쓰지 않는다.
 - 같은 대상(규칙, Project, Revision, 단계)의 메일은 수신자 전원을 한 통에 담는다(→ 메일 수신자).
 - `NOTI_LOG`의 UK(규칙, Project, Revision, 일수, 수신자)로 중복 발송을 막는다. P System은 Revision을 NULL로 기록해, 기준 Revision이 바뀌어도 같은 단계는 한 번만 보낸다.
@@ -419,7 +424,7 @@
 - DEACTIVATED인 Registration은 **등록됨**으로 본다. 그 System은 다시 추천하지 않고, System 추가 화면에서는 "비활성"으로 흐리게 표시하며 [해제]를 제공한다.
 - 등록된 System의 **후행**은 추천하지 않는다. 선행을 먼저 등록해도 후행은 1·2번에 해당할 때만 추천된다([plan/P9v](plan/P9v-missing-predecessor.md)).
 
-추천은 허브의 남은 일 패널(알람이 도래한 추천과 선행 누락)과 System 추가 화면의 추천 카드에 쓰인다. 등록 현황에는 추천 수를 보이지 않고 추가 필요(알람이 도래한 추천)만 센다. 3번의 추천은 허브 남은 일의 추가 필요에도 나오지만 등록 현황의 추가 필요에는 세지 않는다. 시스템 현황 히트맵에는 표시하지 않는다.
+추천은 허브의 남은 일 패널(알람이 도래한 추천과 선행 누락)과 System 추가 화면의 추천 카드에 쓰인다. 등록 현황에는 추천 수를 보이지 않고 추가 필요(2번 또는 3번에 해당하는 칸, 허브 남은 일과 같은 집합)만 센다. 1번에만 해당하는 칸은 세지 않는다. 시스템 현황 히트맵에는 표시하지 않는다.
 
 ### ADMIN Query 바인드 변수
 
