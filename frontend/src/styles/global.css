@@ -24,6 +24,9 @@ body {
     sans-serif;
   font-size: 14px;
   font-synthesis: none;
+  /* Korean wraps at spaces, not mid-word; only an overlong unspaced string breaks (ui/style.md → 글꼴과 크기). */
+  word-break: keep-all;
+  overflow-wrap: break-word;
 }
 
 .mono {

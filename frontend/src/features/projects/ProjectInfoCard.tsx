@@ -20,6 +20,7 @@ import { Link } from "react-router";
 import { ApiError, apiFetch } from "../../api/client";
 import type { Lookups, ProjectCard } from "../../api/types";
 import { C, TITLE } from "../../app/theme";
+import { removesRegistrations } from "./hubRows";
 
 // Compared/resynced ERP fields (spec.md → Project 허브).
 const FIELD_LABEL: Record<string, string> = {
@@ -42,13 +43,15 @@ const lockedInEdit = (card: ProjectCard, f: ErpField) => {
 type Props = {
   card: ProjectCard;
   lookups: Lookups;
+  /** Registrations the delete removes with the Project (common and per Revision). */
+  registrationCount: number;
   onChanged: () => void;
   onDeleted: () => void;
 };
 type Dialog = "resync" | "edit" | null;
 
 // S3 → Project 정보 카드: values, "전사 값과 다름", edit (with the Project Code), close, delete.
-export function ProjectInfoCard({ card, lookups, onChanged, onDeleted }: Props) {
+export function ProjectInfoCard({ card, lookups, registrationCount, onChanged, onDeleted }: Props) {
   const [dialog, setDialog] = useState<Dialog>(null);
   const close = () => setDialog(null);
   const done = () => {
@@ -72,7 +75,12 @@ export function ProjectInfoCard({ card, lookups, onChanged, onDeleted }: Props) 
   const confirmDelete = () =>
     Modal.confirm({
       title: "Project를 삭제할까요?",
-      content: "Revision, 관련 팀, 팀별 과제명도 함께 지워집니다.",
+      content: [
+        "Revision, 관련 팀, 팀별 과제명도 함께 지워집니다.",
+        removesRegistrations(registrationCount),
+      ]
+        .filter(Boolean)
+        .join(" "),
       okText: "삭제",
       okButtonProps: { danger: true },
       cancelText: "취소",

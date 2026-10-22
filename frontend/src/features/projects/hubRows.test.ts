@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Hub } from "../../api/types";
 import { CARD } from "../../test/projectFixtures";
-import { groupSpans, remainingWork, sortByGroup } from "./hubRows";
+import { groupSpans, remainingWork, removesRegistrations, sortByGroup } from "./hubRows";
 
 const row = (name: string, group: string | null) => ({ systemId: 0, name, group });
 
@@ -195,5 +195,14 @@ describe("remainingWork", () => {
     expect(
       remainingWork({ ...WORK, commonSystems: [], revisionMatrix: [], recommendedOnly: [] }),
     ).toEqual({ needInputCount: 0, needAdd: [] });
+  });
+});
+
+describe("removesRegistrations", () => {
+  it("warns of the Registrations a delete removes, and says nothing for none", () => {
+    expect(removesRegistrations(3)).toBe(
+      "등록된 System 3건과 입력값도 함께 지워지며 되돌릴 수 없습니다.",
+    );
+    expect(removesRegistrations(0)).toBe("");
   });
 });

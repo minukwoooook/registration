@@ -172,6 +172,29 @@ describe("ProjectHubPage (S3 상세 모드)", () => {
     expect(within(matrix).queryByText("DVFS")).not.toBeInTheDocument();
   });
 
+  it("counts every Registration of the Revision a delete removes, whatever 'System 찾기' shows", async () => {
+    show(MIXED);
+    await screen.findByText("Jira");
+    // the search leaves only Perf; DVFS and Perf are both in EVT1
+    await userEvent.type(screen.getByLabelText("System 찾기"), "Perf");
+    await userEvent.click(screen.getByRole("button", { name: "EVT1 메뉴" }));
+    await userEvent.click(await screen.findByText("삭제"));
+    expect(await screen.findByRole("dialog")).toHaveTextContent(
+      "등록된 System 2건과 입력값도 함께 지워지며 되돌릴 수 없습니다.",
+    );
+  });
+
+  it("counts the common and the Revision Registrations a Project delete removes", async () => {
+    show(MIXED);
+    await screen.findByText("Jira");
+    // Jira (common) + DVFS and Perf in EVT1; LibMgr is only recommended
+    await userEvent.click(screen.getByRole("button", { name: "Project 메뉴" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Project 삭제" }));
+    expect(await screen.findByRole("dialog")).toHaveTextContent(
+      "등록된 System 3건과 입력값도 함께 지워지며 되돌릴 수 없습니다.",
+    );
+  });
+
   it("has no recommendation card: only a due alarm shows, in the 남은 일 panel", async () => {
     show(MIXED);
     await screen.findByText("Jira");

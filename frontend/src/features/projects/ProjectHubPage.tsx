@@ -85,6 +85,15 @@ export function ProjectHubPage() {
   const addPath = `/projects/${project.id}/systems/new`;
   const registeredCommon = commonSystems.filter((s) => s.registrationId != null);
   const found = (r: HubMatrixRow) => r.name.toLowerCase().includes(q.trim().toLowerCase());
+  // what a delete removes, counted on the unfiltered matrix, any status
+  const perRevision = Object.fromEntries(
+    revisions.map((r) => [
+      r.id,
+      revisionMatrix.filter((row) => row.cells[String(r.id)]?.registrationId != null).length,
+    ]),
+  );
+  const registrationCount =
+    registeredCommon.length + Object.values(perRevision).reduce((a, b) => a + b, 0);
   const { needInputCount, needAdd } = remainingWork(hub.data);
 
   return (
@@ -93,6 +102,7 @@ export function ProjectHubPage() {
       <ProjectInfoCard
         card={project}
         lookups={lookups.data}
+        registrationCount={registrationCount}
         onChanged={reload}
         onDeleted={() => navigate("/overview")}
       />
@@ -154,6 +164,7 @@ export function ProjectHubPage() {
           revisions={revisions}
           onChanged={reload}
           rows={revisionMatrix.filter(found)}
+          registrationCounts={perRevision}
           renderCell={(row, r) => {
             const cell = row.cells[String(r.id)];
             if (cell?.registrationId != null) {

@@ -8,9 +8,20 @@ import { API, renderAt } from "../../test/render";
 import { CARD, LOOKUPS } from "../../test/projectFixtures";
 import { ProjectInfoCard } from "./ProjectInfoCard";
 
-function show(card: ProjectCard = CARD, onChanged = vi.fn(), onDeleted = vi.fn()) {
+function show(
+  card: ProjectCard = CARD,
+  onChanged = vi.fn(),
+  onDeleted = vi.fn(),
+  registrationCount = 0,
+) {
   renderAt(
-    <ProjectInfoCard card={card} lookups={LOOKUPS} onChanged={onChanged} onDeleted={onDeleted} />,
+    <ProjectInfoCard
+      card={card}
+      lookups={LOOKUPS}
+      registrationCount={registrationCount}
+      onChanged={onChanged}
+      onDeleted={onDeleted}
+    />,
   );
   return { onChanged, onDeleted };
 }
@@ -279,5 +290,26 @@ describe("ProjectInfoCard", () => {
     await userEvent.click(await screen.findByRole("menuitem", { name: "Project 삭제" }));
     await userEvent.click(await screen.findByRole("button", { name: "삭제" }));
     await waitFor(() => expect(onDeleted).toHaveBeenCalled());
+  });
+
+  it("tells how many Registrations the delete removes", async () => {
+    show(CARD, vi.fn(), vi.fn(), 3);
+    await userEvent.click(screen.getByRole("button", { name: "Project 메뉴" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Project 삭제" }));
+    expect(
+      await screen.findByText(
+        "Revision, 관련 팀, 팀별 과제명도 함께 지워집니다. 등록된 System 3건과 입력값도 함께 지워지며 되돌릴 수 없습니다.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("names no Registrations when the Project has none", async () => {
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "Project 메뉴" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Project 삭제" }));
+    expect(
+      await screen.findByText("Revision, 관련 팀, 팀별 과제명도 함께 지워집니다."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/등록된 System/)).toBeNull();
   });
 });

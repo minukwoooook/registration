@@ -48,7 +48,7 @@
 | [P9v 선행 누락 추천 확장](plan/P9v-missing-predecessor.md) | 완료 | 2026-10-22 | `p9v-done` |
 | [P9w 추가 필요 정의 통일 · S1 알림 배너](plan/P9w-add-needed-alerts.md) | 완료 | 2026-10-22 | `p9w-done` |
 | [P9x S3 남은 일 패널](plan/P9x-hub-remaining-work.md) | 완료 | 2026-10-23 | `p9x-done` |
-| [P9y 삭제 확인 Registration 수](plan/P9y-delete-confirm-count.md) | 진행 중 | | |
+| [P9y 삭제 확인 Registration 수](plan/P9y-delete-confirm-count.md) | 완료 | 2026-10-23 | `p9y-done` |
 | P10 이관 준비 | 대기 | | |
 | P11 배치 연동 (Airflow) | 대기 | | |
 

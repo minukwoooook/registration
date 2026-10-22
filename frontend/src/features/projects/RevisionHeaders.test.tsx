@@ -122,4 +122,28 @@ describe("RevisionHeaders", () => {
     await userEvent.click(await screen.findByRole("button", { name: "삭제" }));
     await waitFor(() => expect(deleted).toBe(true));
   });
+
+  it("tells how many Registrations of that Revision the delete removes", async () => {
+    renderAt(
+      <RevisionHeaders revisions={REVS} onChanged={vi.fn()} registrationCounts={{ 11: 2 }} />,
+    );
+    await openMenu("EVT1");
+    await userEvent.click(await screen.findByText("삭제"));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("EVT1을(를) 삭제할까요?");
+    expect(
+      within(dialog).getByText("등록된 System 2건과 입력값도 함께 지워지며 되돌릴 수 없습니다."),
+    ).toBeInTheDocument();
+  });
+
+  it("has only the title when the Revision has no Registrations", async () => {
+    renderAt(
+      <RevisionHeaders revisions={REVS} onChanged={vi.fn()} registrationCounts={{ 11: 2 }} />,
+    );
+    await openMenu("PROTO");
+    await userEvent.click(await screen.findByText("삭제"));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("PROTO을(를) 삭제할까요?");
+    expect(within(dialog).queryByText(/등록된 System/)).toBeNull();
+  });
 });

@@ -6,6 +6,7 @@ import { apiFetch } from "../../api/client";
 import type { HubMatrixRow, Revision } from "../../api/types";
 import { C } from "../../app/theme";
 import { HubSystemTable } from "./HubSystemTable";
+import { removesRegistrations } from "./hubRows";
 
 type Props = {
   revisions: Revision[];
@@ -13,13 +14,21 @@ type Props = {
   /** System rows of the matrix; each cell is drawn by `renderCell`. */
   rows?: HubMatrixRow[];
   renderCell?: (row: HubMatrixRow, revision: Revision) => ReactNode;
+  /** revisionId → Registrations its delete removes (all of them, not only the found rows). */
+  registrationCounts?: Record<number, number>;
 };
 const monthDay = (iso: string | null | undefined) => (iso ? iso.slice(5) : "");
 
 // The S3 System × Revision table. Column headers show name and ERP milestones with the header
 // menu ([이름 변경] [삭제]). Revisions are added from the hub's top button. The default support
 // end is the Project's PRA Date, so a Revision has no date of its own (ADR-0028).
-export function RevisionHeaders({ revisions, onChanged, rows = [], renderCell }: Props) {
+export function RevisionHeaders({
+  revisions,
+  onChanged,
+  rows = [],
+  renderCell,
+  registrationCounts = {},
+}: Props) {
   const [editing, setEditing] = useState<Revision | null>(null);
   const done = () => {
     setEditing(null);
@@ -32,6 +41,7 @@ export function RevisionHeaders({ revisions, onChanged, rows = [], renderCell }:
   const confirmDelete = (r: Revision) =>
     Modal.confirm({
       title: `${r.name}을(를) 삭제할까요?`,
+      content: removesRegistrations(registrationCounts[r.id] ?? 0) || undefined,
       okText: "삭제",
       okButtonProps: { danger: true },
       cancelText: "취소",

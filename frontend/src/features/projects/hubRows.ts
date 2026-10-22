@@ -115,3 +115,7 @@ export function remainingWork(hub: Hub): { needInputCount: number; needAdd: Need
   }
   return { needInputCount, needAdd: inWorkOrder(add) };
 }
+
+/** The delete confirmation's warning, or "" when nothing is registered (screens.md → S3). */
+export const removesRegistrations = (n: number) =>
+  n > 0 ? `등록된 System ${n}건과 입력값도 함께 지워지며 되돌릴 수 없습니다.` : "";
