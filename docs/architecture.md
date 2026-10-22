@@ -39,7 +39,7 @@ flowchart LR
 
 | 항목 | 선택 | 비고 |
 |---|---|---|
-| UI 라이브러리 | Ant Design (잠정) | 사내 디자인 가이드 md를 확인한 뒤 톤과 컴포넌트를 조정 |
+| UI 라이브러리 | Ant Design | 톤과 컴포넌트는 [ui/style.md](ui/style.md) |
 | 서버 상태 | TanStack Query | |
 | 라우팅 | React Router | 화면과 라우트는 [screens.md](screens.md) |
 | 폼 | react-hook-form | `INPUT_TYPE_ATTR_DEF` 기반 동적 폼 |
