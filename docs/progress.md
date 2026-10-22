@@ -46,6 +46,9 @@
 | [P9t S3 허브 정리](plan/P9t-s3-hub-cleanup.md) | 완료 | 2026-10-22 | `p9t-done` |
 | [P9u S4 선행 System 모달](plan/P9u-s4-predecessor-dialog.md) | 완료 | 2026-10-22 | `p9u-done` |
 | [P9v 선행 누락 추천 확장](plan/P9v-missing-predecessor.md) | 완료 | 2026-10-22 | `p9v-done` |
+| [P9w 추가 필요 정의 통일 · S1 알림 배너](plan/P9w-add-needed-alerts.md) | 진행 중 | | |
+| [P9x S3 남은 일 패널](plan/P9x-hub-remaining-work.md) | 대기 | | |
+| [P9y 삭제 확인 Registration 수](plan/P9y-delete-confirm-count.md) | 대기 | | |
 | P10 이관 준비 | 대기 | | |
 | P11 배치 연동 (Airflow) | 대기 | | |
 
@@ -77,7 +80,7 @@ P10(이관 준비) 이전에 정리해 둔 것이다. 각 항목의 출처는 �
 - S1 System 기준 보기의 Project 칩에 알람 없는 추천 칩이 남아 있다. 허브처럼 알람만 남길지 정한다.
 
 **P9v에서 남긴 정리** ([P9v](progress/P9v-missing-predecessor.md))
-- S1 "추가 필요"에 선행 누락(추천 3번)을 셀지 정한다. 지금은 알람 건만 센다. S1 알림 내용을 다시 정할 때 함께 본다(사용자 결정, 2026-10-22).
+- S1 "추가 필요"에 선행 누락(추천 3번)을 셀지 정한다. 지금은 알람 건만 센다. S1 알림 내용을 다시 정할 때 함께 본다(사용자 결정, 2026-10-22). → 센다로 결정, [P9w](plan/P9w-add-needed-alerts.md)에서 처리(2026-10-22).
 - 추천 엔진 변경으로 S1 System 기준 보기의 칩에 선행 누락 칩이 늘고 "선행시스템 등록됨" 칩은 없어졌다. System Group 필터의 "추천되는 Project"도 같은 기준을 따른다. 위 P9e 항목(알람만 남길지)과 함께 정한다.
 
 **알려진 한계 (설계상 남겨 둠)**

@@ -48,7 +48,10 @@ flowchart LR
     P9s --> P9t[P9t S3 허브 정리]
     P9t --> P9u[P9u S4 선행 System 모달]
     P9u --> P9v[P9v 선행 누락 추천 확장]
-    P9v --> P10
+    P9v --> P9w[P9w 추가 필요 정의 통일 · S1 알림 배너]
+    P9w --> P9x[P9x S3 남은 일 패널]
+    P9x --> P9y[P9y 삭제 확인 Registration 수]
+    P9y --> P10
     P10 --> P11[P11 배치 연동 · Airflow]
 ```
 
@@ -135,6 +138,9 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 | P9t. S3 허브 정리 | [plan/P9t-s3-hub-cleanup.md](plan/P9t-s3-hub-cleanup.md) |
 | P9u. S4 선행 System 모달 | [plan/P9u-s4-predecessor-dialog.md](plan/P9u-s4-predecessor-dialog.md) |
 | P9v. 선행 누락 추천 확장 | [plan/P9v-missing-predecessor.md](plan/P9v-missing-predecessor.md) |
+| P9w. 추가 필요 정의 통일 · S1 알림 배너 | [plan/P9w-add-needed-alerts.md](plan/P9w-add-needed-alerts.md) |
+| P9x. S3 남은 일 패널 | [plan/P9x-hub-remaining-work.md](plan/P9x-hub-remaining-work.md) |
+| P9y. 삭제 확인 Registration 수 | [plan/P9y-delete-confirm-count.md](plan/P9y-delete-confirm-count.md) |
 
 ## P10. 이관 준비 · 전체 회귀
 
