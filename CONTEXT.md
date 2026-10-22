@@ -116,7 +116,7 @@ Registration의 지원 시작일과 종료일. 종료일이 비어 있으면 Pro
 System Owner가 등록한 쿼리로, IN_PROGRESS인 Registration이 실제로 정상 지원되고 있는지 판정하는 것.
 
 **Recommendation (추천)**:
-아직 등록되지 않았지만 등록이 필요해 보이는 System. 대상은 기본 System 미등록, 알람 도래, 등록된 System의 후행이다.
+아직 등록되지 않았지만 등록이 필요해 보이는 System. 대상은 기본 System 미등록, 알람 도래, 등록된 후행의 선행 누락이다.
 _Avoid_: 제안, 권장
 
 **System 사용 중지**:

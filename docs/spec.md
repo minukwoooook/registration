@@ -123,7 +123,7 @@
 - 화면 이름(메뉴·제목)은 **Project System 현황**이다. 제목 아래에 사용법을 한 줄로 안내한다: "Project를 눌러 System을 추가하고 정보를 입력하세요. 입력 필요 건수는 아래 표에서 확인할 수 있습니다." 순서나 완료를 정하지 않는다(PM이 여럿이고 각자 필요한 System만 등록할 수 있다).
 
 - **Project 기준 보기(기본)**: Project 1개를 1줄로 요약한다. 열은 Revision 수·PRA Date, 추가한 System(등록 수), 입력 완료, 입력 필요, 추가 필요, 진행 막대이며 개수 열로 정렬할 수 있다. System이 수십 개여도 열로 펼치지 않는다.
-  - 추가 필요는 알람이 도래한(기한 지남 포함) 미등록 칸([System, Revision] 단위, P System은 Project 단위)의 수다. 알람이 없는 추천(기본 System, 선행 등록됨)은 이 화면에서 세지 않고 System 추가 화면의 [추천]에서만 본다.
+  - 추가 필요는 알람이 도래한(기한 지남 포함) 미등록 칸([System, Revision] 단위, P System은 Project 단위)의 수다. 알람이 없는 추천(기본 System, 선행 누락)은 이 화면에서 세지 않는다. 선행 누락은 허브 남은 일과 System 추가 화면의 [추천]에서, 기본 System은 [추천]에서만 본다.
   - 행을 클릭하면 Project 허브로 이동한다. 펼침 영역은 두지 않는다. 필터, 정렬, 스크롤 상태는 URL에 보관하고, 허브의 [← Project System 현황]으로 돌아오면 복원한다.
   - System 필터를 적용하면 목록을 해당 System이 등록되었거나 추천되는 Project로 좁히고, **해당 System 상태 열**(PR System은 Revision별 칩)을 추가한다. [값 비교]를 누르면 System 기준 화면으로 간다.
   - **System Group 필터**를 적용하면 목록과 개수 모두 그 그룹의 System만 대상으로 한다. 그룹 System이 등록되었거나 추천되는 Project만 남고, 추가한 System·입력 완료·입력 필요·추가 필요도 그 System들만 센다. System 필터를 함께 쓰면 두 조건을 모두 적용하고, System 필터의 선택지는 그 그룹의 System으로 좁힌다. 그룹을 바꿀 때 고른 System이 그 그룹에 없으면 System 필터를 해제한다. 미분류도 고를 수 있다. 개수 기준이 바뀌었음을 알 수 있도록 필터가 걸린 동안 표 위에 "<그룹> 그룹 System 기준"을 표시한다.
@@ -152,12 +152,11 @@
   - 등록되지 않은 칸은 회색 `+ 추가`이고, 누르면 System과 Revision이 미리 선택된 채로 System 추가 화면이 열린다. 그 칸이 추천이어도 여기서는 추천으로 표시하지 않는다.
 - **남은 일 패널**: 이 Project에 남은 일을 현황으로 나열한다. PM이 여럿이고 각자 필요한 System만 등록할 수 있으므로 순서를 정하거나 완료를 선언하지 않는다. 위에서부터 입력 필요, 추가 필요 순이다.
   - **입력 필요**: 이 Project의 INCOMPLETE Registration(Project 공통과 Revision별 모두)을 한 줄에 하나씩, 남은 필수 개수와 입력 화면으로 가는 [입력하기]와 함께 보여준다. 없으면 "입력이 필요한 System이 없습니다" 한 줄만 쓴다.
-  - **추가 필요**: 알람이 도래한(기한 지남 포함) 미등록 칸을 대상(Project 공통 또는 Revision)마다 한 줄씩 보여준다. P System, Revision에 등록된 PR System, 어느 Revision에도 등록되지 않은 PR System의 알람 칸을 모두 센다(`commonSystems`, `revisionMatrix`, `recommendedOnly`의 `ALARM_DUE`). 없으면 섹션 전체를 숨긴다. 알람 사유는 어느 Milestone 전에 등록해야 하는지를 날짜와 함께 문장으로 쓴다(Alarm Rule은 ADMIN이 정하므로 PM이 규칙을 몰라도 읽히도록 한다). [추가하기]는 그 System(과 Revision)이 미리 선택된 System 추가 화면을 연다.
-    - 등록된 P System의 PR 선행이 없는 Revision도 한 줄씩 넣는다(`PREDECESSOR_OF_REGISTERED`, 비즈니스 규칙 'PR 선행 → P 후행'). 사유는 `<후행 이름>의 선행 시스템`이다. 이 줄은 허브의 추가 필요에만 들어가고, 등록 현황(S1)의 추가 필요에는 세지 않는다(S1은 알람 건만).
+  - **추가 필요**: 알람이 도래한(기한 지남 포함) 미등록 칸마다(PR System이면 Revision마다) 한 줄씩 보여준다. P System, Revision에 등록된 PR System, 어느 Revision에도 등록되지 않은 PR System의 알람 칸을 모두 센다(`commonSystems`, `revisionMatrix`, `recommendedOnly`의 `ALARM_DUE`). 없으면 섹션 전체를 숨긴다. 알람 사유는 어느 Milestone 전에 등록해야 하는지를 날짜와 함께 문장으로 쓴다(Alarm Rule은 ADMIN이 정하므로 PM이 규칙을 몰라도 읽히도록 한다). [추가하기]는 그 System(과 Revision)이 미리 선택된 System 추가 화면을 연다.
+    - 등록된 후행의 선행이 없는 칸도 한 줄씩 넣는다(`PREDECESSOR_OF_REGISTERED`, 비즈니스 규칙 '추천' 3번). 사유는 `<후행 이름>의 선행 시스템`이다. 한 칸에 알람도 있으면 알람 한 줄만 보인다. 이 줄은 허브의 추가 필요에만 들어가고, 등록 현황(S1)의 추가 필요에는 세지 않는다(S1은 알람 건만).
   - 섹션은 접을 수 있고, 항목이 8개를 넘으면 접힌 채 시작한다. 집계(입력 필요 N, 추가 필요 M)는 접어도 보인다. 한 건이 입력 필요와 추가 필요에 중복되지 않는다(등록된 건은 입력 필요, 미등록 건은 추가 필요).
 - **추천 사유 문구** (S1, S3, S4 공통)
   - 기본 System: `기본 System`
-  - 선행: `<선행 이름>(선행시스템) 등록됨`(여러 선행이면 이름을 `, `로 잇는다)
   - 선행 누락: `<후행 이름>의 선행 시스템`(여러 후행이면 이름을 `, `로 잇는다)
   - 알람, 상세(S3 남은 일 패널, S4 추천 카드): `[<Revision> ]<Milestone>(<날짜 YY-MM-DD>)까지 추가 필요 · N일 남음`(지났으면 `N일 지남`, 당일이면 `오늘`). 예: `EVT0 ML2(26-03-15)까지 추가 필요 · 212일 지남`. 날짜는 알람 판정에 쓴 Milestone 날짜다(PR은 그 Revision, P는 가장 이른 Revision의 Milestone, '6. Milestone 알람'). Revision 이름은 S3에서 PR 대상일 때만 붙인다(S4는 화면에서 Revision을 고르므로 붙이지 않는다).
   - 알람, 축약(S1 등록 현황의 작은 칩): `알람 <Milestone> D-N`(지났으면 `D+N`). S1은 "추가 필요" 열과 함께 보이므로 축약형을 쓴다.
@@ -348,9 +347,9 @@
 - **안내하는 곳**
   - S4 선행 모달·순차 등록: '선행 System 순차 등록' 1번.
   - S5(후행): 선행 배지는 Revision 집계(`POM 1/2 등록`, 누르면 Revision별 상태와 [+ 추가]). 미등록 Revision마다 헤더 아래 안내 줄 "EVT2에 POM이 등록되지 않았습니다(Portal의 선행 시스템) [등록하러 가기 →]". 바로 가기는 그 System·Revision을 미리 고른 S4다.
-  - 허브 남은 일의 추가 필요('3. Project 허브'), S4 추천(추천 4번).
+  - 허브 남은 일의 추가 필요('3. Project 허브'), S4 추천(추천 3번).
   - Milestone 알람 메일(후행 알람): 선행 줄에 미등록 Revision과 각 S4 링크.
-- 연결 원본으로 쓸 수 없다(Draft 저장·발행 때 `LINK_PR_TO_P`). 추천 3번에서는 선행이 **어느 Revision에든** 등록되어 있으면(DEACTIVATED 제외) 후행을 추천한다.
+- 연결 원본으로 쓸 수 없다(Draft 저장·발행 때 `LINK_PR_TO_P`).
 
 ### 값의 출처와 기본값
 
@@ -406,12 +405,21 @@
 
 1. 그 Project의 Product Type의 Default System인데 아직 등록되지 않았다.
 2. Alarm Rule의 사전 알림 일수(D-N)가 도래했다.
-3. 이미 등록된 System의 후행 System이다. P 선행의 후행이 PR System이면 후행이 없는 모든 Revision에서 추천하고, PR 선행 → PR 후행이면 선행이 등록된 Revision에서만 추천한다. PR 선행 → P 후행이면 선행이 어느 Revision에든 등록되어 있을 때 추천한다. DEACTIVATED인 선행은 근거가 되지 않는다.
-4. 등록된 P System(DONE·DEACTIVATED 제외)의 PR 선행이 그 Revision에 없다('PR 선행 → P 후행'). 선행이 등록할 수 없는 System이면 추천하지 않는다.
+3. **선행 누락**: 등록된 후행 System(DONE·DEACTIVATED 제외)의 선행이 없다. 추천하는 칸은 쌍마다 다르다.
+
+   | 선행 → 후행 | 선행을 추천하는 칸 |
+   |---|---|
+   | P → P | Project 공통 |
+   | PR → PR | 후행이 등록된 그 Revision |
+   | P → PR | Project 공통(후행이 어느 Revision에든 등록되어 있으면) |
+   | PR → P | Project의 Revision마다('PR 선행 → P 후행') |
+
+   바로 앞 선행만 추천한다(A → B → C에서 C만 등록되어 있으면 B를 추천하고, B를 추가하면 A를 추천한다). 선행이 등록할 수 없는 System(발행된 버전 없음, 사용 중지)이면 추천하지 않는다.
 
 - DEACTIVATED인 Registration은 **등록됨**으로 본다. 그 System은 다시 추천하지 않고, System 추가 화면에서는 "비활성"으로 흐리게 표시하며 [해제]를 제공한다.
+- 등록된 System의 **후행**은 추천하지 않는다. 선행을 먼저 등록해도 후행은 1·2번에 해당할 때만 추천된다([plan/P9v](plan/P9v-missing-predecessor.md)).
 
-추천은 허브의 남은 일 패널(알람이 도래한 추천만)과 System 추가 화면의 추천 카드에 쓰인다. 등록 현황에는 추천 수를 보이지 않고 추가 필요(알람이 도래한 추천)만 센다. 4번의 추천은 허브 남은 일의 추가 필요에도 나오지만 등록 현황의 추가 필요에는 세지 않는다. 시스템 현황 히트맵에는 표시하지 않는다.
+추천은 허브의 남은 일 패널(알람이 도래한 추천과 선행 누락)과 System 추가 화면의 추천 카드에 쓰인다. 등록 현황에는 추천 수를 보이지 않고 추가 필요(알람이 도래한 추천)만 센다. 3번의 추천은 허브 남은 일의 추가 필요에도 나오지만 등록 현황의 추가 필요에는 세지 않는다. 시스템 현황 히트맵에는 표시하지 않는다.
 
 ### ADMIN Query 바인드 변수
 
