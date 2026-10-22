@@ -226,9 +226,9 @@ test("S3: the 남은 일 panel counts 입력 필요 first and 추가 필요 next
       name: "입력 필요 1 · System이 Project에 등록되었으나 필수 정보가 입력되지 않았습니다. 클릭하여 목록을 확인하세요",
     }),
   ).toHaveAttribute("aria-expanded", "false");
-  for (const head of await panel.getByRole("button", { expanded: false }).all()) {
-    await head.click();
-  }
+  // both sections start folded (P9t); open each by name, as a button leaves the folded set once opened
+  await panel.getByRole("button", { name: /^입력 필요 1/ }).click();
+  await panel.getByRole("button", { name: /^추가 필요 1/ }).click();
   await expect(
     panel.getByText("ML2(26-11-20)까지 추가 필요 · 10일 남음", { exact: true }),
   ).toBeVisible();
@@ -266,10 +266,9 @@ test("S3: the 남은 일 panel counts 입력 필요 first and 추가 필요 next
 
   // 입력하기 › opens that Registration
   const again = await open(page, `/projects/${prj.id}`);
-  await again
-    .getByRole("region", { name: "남은 일" })
-    .getByRole("link", { name: `${bus.name} 입력하기` })
-    .click();
+  const againPanel = again.getByRole("region", { name: "남은 일" });
+  await againPanel.getByRole("button", { name: /^입력 필요 1/ }).click(); // folded at start
+  await againPanel.getByRole("link", { name: `${bus.name} 입력하기` }).click();
   await expect(route).toContainText(`/registrations/${busReg.id}`);
 
   // S1 counts only what needs input or adding: no 추가 추천 column

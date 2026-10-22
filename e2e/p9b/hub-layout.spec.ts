@@ -196,6 +196,7 @@ test("a due alarm is a dated sentence in the 남은 일 panel and on S4", async 
   const app = await open(page, `/projects/${prj.id}`);
   // the panel names the target in its own chip, so the sentence has no Revision in it
   const panel = app.getByRole("region", { name: "남은 일" });
+  await panel.getByRole("button", { name: /^추가 필요/ }).click(); // folded at start (P9t)
   await expect(panel.getByText(sentence, { exact: true })).toHaveAttribute(
     "data-due",
     "soon",

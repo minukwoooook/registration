@@ -82,13 +82,17 @@ test("S4: adding Portal asks for POM in each Revision without it and registers t
 
   await app.getByRole("radio", { name: `${s.portal.name} 선택` }).click();
   const plan = app.getByRole("region", { name: "선택한 System" });
+  await plan.getByRole("button", { name: "정보 입력으로 →" }).click();
+  const dialog = app.getByRole("dialog", {
+    name: "함께 추가할 System을 선택하세요",
+  });
   for (const rev of ["EVT1", "EVT2"])
     await expect(
-      plan.getByRole("checkbox", {
-        name: `${s.pom.name} (${rev}) 추가 전 · 함께 등록`,
+      dialog.getByRole("checkbox", {
+        name: new RegExp(`^${s.pom.name} \\(${rev}\\)`),
       }),
     ).toBeChecked();
-  await plan.getByRole("button", { name: "정보 입력으로 →" }).click();
+  await dialog.getByRole("button", { name: "정보 입력으로 →" }).click();
 
   // POM in EVT1, then POM in EVT2, then Portal
   await expect(app.getByText(/\/ EVT1$/)).toBeVisible();
@@ -132,11 +136,9 @@ test("S5 and the hub: a Revision added after Portal asks for POM there", async (
   );
 
   const hub = await open(page, `/projects/${s.projectId}`);
-  await expect(
-    hub
-      .getByRole("region", { name: "남은 일" })
-      .getByText(`${s.portal.name}의 선행 시스템`),
-  ).toBeVisible();
+  const work = hub.getByRole("region", { name: "남은 일" });
+  await work.getByRole("button", { name: /^추가 필요/ }).click(); // folded at start (P9t)
+  await expect(work.getByText(`${s.portal.name}의 선행 시스템`)).toBeVisible();
 
   const app = await open(page, `/registrations/${portal.id}`);
   await expect(

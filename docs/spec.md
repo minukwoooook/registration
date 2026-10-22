@@ -178,7 +178,7 @@
 - 메일 딥링크는 이 페이지로 연결된다.
 - **System 선택**: 추천 System은 카드로(추천 사유 표시, 알람 사유는 3장 "추천 사유 문구"의 상세 문장), 전체 System은 표로 보여준다. [추천 | 전체 | 내가 담당] 전환과 Scope 필터, System Group 필터가 있다. 전체 표에는 System Group 열을 둔다.
   - 검색은 **System 이름**만 대상으로 한다. 이미 등록된 System은 흐리게 표시한다.
-  - 오른쪽 **선택한 System 패널**에는 선택한 System, 선행 확인, 진행 순서를 보여준다.
+  - 오른쪽 **선택한 System 패널**에는 선택한 System과 미등록 선행 안내를 보여준다. 선행은 [정보 입력으로 →]를 누르면 뜨는 모달에서 고른다.
   - Scope는 화면에서 `P`/`PR` 대신 **Project 공통**/**Revision별**로 쓴다. System을 고르면 패널이 등록 단위를 안내한다("Project 전체에 한 번 등록합니다" / "Revision마다 따로 등록합니다"). Project 공통 System이면 Revision 칸을 보이지 않는다.
   - Revision별 System을 고를 때 Revision이 없거나 원하는 Revision이 없으면, 패널의 [+ 새 Revision 추가]로 그 자리에서 만든다(허브의 Revision 추가와 같은 규칙과 API). 만든 Revision이 바로 선택된다.
 - **입력 폼**: Section별로 구성한다. Sub Category Section은 **Item마다 카드(아코디언)**로 보여주고, 카드를 접으면 값 요약과 상태를 표시한다.
@@ -186,8 +186,8 @@
   - 상단에 Project 허브로 가는 [← <Project 이름>]을 둔다. 어디서 들어왔든 같은 곳(허브)으로 간다.
   - [다른 등록에서 불러오기], [다른 등록과 비교](System 기준 화면으로 이동), [변경 이력] 버튼을 둔다.
 - **선행 System 순차 등록** [ADR-0011](adr/0011-predecessor-warn-and-sequential-flow.md)
-  1. 아직 등록되지 않은 선행 System을 모두(선행의 선행까지) 체크박스로 보여주고 함께 등록할지 묻는다. 중간 선행이 이미 등록되어 있어도 그 위의 미등록 선행까지 보여준다(Z → A → B에서 A만 등록되어 있으면 Z를 묻는다). DEACTIVATED인 Registration은 등록된 것으로 본다. 발행된 버전이 없거나 사용 중지된 선행은 등록할 수 없으므로 빼고 안내한다.
-     - 요청한 System이 P이고 선행이 PR이면 그 Project의 Revision마다 판정해, 선행이 없는 Revision마다 체크박스 하나를 둔다(예: `☑ POM (EVT1)` `☑ POM (EVT2)`). Revision이 하나도 없으면 체크박스 대신 "POM은 Revision별 System입니다. Revision이 생기면 Revision마다 등록이 필요합니다"를 보여준다.
+  1. 선행은 등록의 조건이 아니라, System이 정상 동작하려면 같은 Project/Revision에 있어야 하는 것이다. 그래서 사용자는 선행을 빼고 진행할 수도 있다. [정보 입력으로 →]를 누르면 **모달**이 아직 등록되지 않은 선행 System을 모두(선행의 선행까지) 체크박스로 보여주고 함께 추가할지 묻는다. 중간 선행이 이미 등록되어 있어도 그 위의 미등록 선행까지 보여준다(Z → A → B에서 A만 등록되어 있으면 Z를 묻는다). DEACTIVATED인 Registration은 등록된 것으로 본다. 발행된 버전이 없거나 사용 중지된 선행은 등록할 수 없으므로 빼고 안내한다.
+     - 요청한 System이 P이고 선행이 PR이면 그 Project의 Revision마다 판정해, 선행이 없는 Revision마다 모달 목록에 한 줄을 둔다(예: `☑ POM (EVT1)` `☑ POM (EVT2)`). Revision이 하나도 없으면 목록 대신 패널에 "POM은 Revision별 System입니다. Revision이 생기면 Revision마다 등록이 필요합니다"를 보여준다.
      - 요청한 System이 PR이면 연쇄 중간에 P가 있어도 PR 선행은 고른 Revision만 묻는다(POM(PR) → Portal(P) → Y(PR)에서 Y를 EVT2에 추가하면 POM(EVT2)만).
   2. 고른 System을 선후행 순서대로 하위 단계로 표시한다. 예: `[Z(선행)] → [A(선행)] → [B]`. PR 선행 → P 후행이면 같은 System이 Revision마다 단계가 된다: `[POM(EVT1)(선행)] → [POM(EVT2)(선행)] → [Portal]`
   3. 각 단계에서 [저장하고 다음] / [나중에 입력] / [이 System 제외] 중 하나를 고른다. Registration은 [저장하고 다음]이나 [나중에 입력]을 누를 때 만들어지고, [이 System 제외]는 아무것도 만들지 않는다. 진행 순서와 현재 단계는 URL에 두어 새로고침해도 이어서 진행한다.
@@ -346,7 +346,7 @@
 - **판정**: 후행 Registration의 Project에 있는 **Revision마다** 선행 Registration이 있어야 한다. DEACTIVATED는 등록된 것으로 본다(필요 없는 Revision은 선행을 추가해 비활성화하면 안내가 사라진다). Revision이 없으면 안내할 것이 없다.
 - **안내하지 않는 경우**: 후행 Registration이 DONE·DEACTIVATED이거나 Project가 마감됨. 선행 System을 등록할 수 없으면(발행된 버전 없음, 사용 중지) S5 선행 배지에만 "등록할 수 없음"을 보이고 나머지 안내는 하지 않는다.
 - **안내하는 곳**
-  - S4 선행 확인·순차 등록: '선행 System 순차 등록' 1번.
+  - S4 선행 모달·순차 등록: '선행 System 순차 등록' 1번.
   - S5(후행): 선행 배지는 Revision 집계(`POM 1/2 등록`, 누르면 Revision별 상태와 [+ 추가]). 미등록 Revision마다 헤더 아래 안내 줄 "EVT2에 POM이 등록되지 않았습니다(Portal의 선행 시스템) [등록하러 가기 →]". 바로 가기는 그 System·Revision을 미리 고른 S4다.
   - 허브 남은 일의 추가 필요('3. Project 허브'), S4 추천(추천 4번).
   - Milestone 알람 메일(후행 알람): 선행 줄에 미등록 Revision과 각 S4 링크.

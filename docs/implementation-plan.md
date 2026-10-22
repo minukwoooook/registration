@@ -46,7 +46,8 @@ flowchart LR
     P9q --> P9r[P9r 메일 수신자 묶음 · 허용 도메인]
     P9r --> P9s[P9s Project 추가 바로가기 URL]
     P9s --> P9t[P9t S3 허브 정리]
-    P9t --> P10
+    P9t --> P9u[P9u S4 선행 System 모달]
+    P9u --> P10
     P10 --> P11[P11 배치 연동 · Airflow]
 ```
 
@@ -131,6 +132,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 | P9r. 메일 수신자 묶음 · 허용 도메인 | [plan/P9r-mail-recipients.md](plan/P9r-mail-recipients.md) |
 | P9s. Project 추가 바로가기 URL | [plan/P9s-project-new-deeplink.md](plan/P9s-project-new-deeplink.md) |
 | P9t. S3 허브 정리 | [plan/P9t-s3-hub-cleanup.md](plan/P9t-s3-hub-cleanup.md) |
+| P9u. S4 선행 System 모달 | [plan/P9u-s4-predecessor-dialog.md](plan/P9u-s4-predecessor-dialog.md) |
 
 ## P10. 이관 준비 · 전체 회귀
 

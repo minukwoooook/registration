@@ -3,7 +3,6 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/r
 import {
   Button,
   Card,
-  Checkbox,
   Input,
   Radio,
   Segmented,
@@ -37,6 +36,7 @@ import { RevisionAddDialog } from "../projects/RevisionAddDialog";
 import { SystemGroupFilter } from "../systems/SystemGroupFilter";
 import { groupMatches, inGroup } from "../systems/systemGroup";
 import { InputForm } from "./InputForm";
+import { PredecessorDialog } from "./PredecessorDialog";
 import { apiRuntime } from "./runtime";
 
 // Scope in the PM's words (spec.md → System 선택): P is registered once, PR per Revision.
@@ -117,19 +117,18 @@ export function SystemAddPage() {
       step: String(at),
     });
   const last = !plan || step === plan.length - 1;
+  // A step shows its Revision only when it differs from the URL's.
+  const stepName = (s: Step) =>
+    s.revisionId != null && s.revisionId !== revision
+      ? `${nameOf(s.systemId)} (${revName(s.revisionId)})`
+      : nameOf(s.systemId);
 
   return (
     <Space orientation="vertical" size={14} style={{ width: "100%" }}>
       <Link to={`/projects/${pid}`}>← {hub.data.project.displayName}</Link>
       {plan && inputStep && (
         <PlanSteps
-          steps={plan.map((s) => ({
-            name:
-              s.revisionId != null && s.revisionId !== revision
-                ? `${nameOf(s.systemId)} (${revName(s.revisionId)})`
-                : nameOf(s.systemId),
-            registered: registeredIn(hub.data, s),
-          }))}
+          steps={plan.map((s) => ({ name: stepName(s), registered: registeredIn(hub.data, s) }))}
           current={step}
         />
       )}
@@ -141,6 +140,11 @@ export function SystemAddPage() {
           revisionId={stepRev}
           where={where(hub.data, stepRev)}
           predecessorStep={!last}
+          why={
+            plan && !last
+              ? `${josa(nameOf(plan[plan.length - 1].systemId), "을/를")} 추가하려고 선택하셨습니다. 먼저 함께 추가하기로 한 ${josa(stepName(plan[step]), "을/를")} 입력합니다(${step + 1}/${plan.length})`
+              : null
+          }
           onBack={() => setParams(revision ? { revision: String(revision) } : {})}
           onExclude={() =>
             goPlan(
@@ -380,19 +384,16 @@ function Picker({
         },
       }),
   });
-  // Predecessor steps (stepKey) the PM chose not to register now (선행 확인, checked by default).
-  const [left, setLeft] = useState<Set<string>>(new Set());
-  const choose = (systemId: number) => {
-    setPicked(systemId);
-    setLeft(new Set());
-  };
+  const [asking, setAsking] = useState(false); // the predecessor dialog of [정보 입력으로 →]
   const predecessors = plan.data?.steps.slice(0, -1) ?? [];
-  const order = (plan.data?.steps ?? []).filter((s) => !left.has(stepKey(s)));
-  // A P pick asks its PR predecessors per Revision: name the Revision of those steps.
-  const revLabel = (s: Step) => {
-    const rev = planFor?.revision == null ? s.revisionId : null;
-    const name = hub.revisions.find((r) => r.id === rev)?.name;
-    return name ? ` (${name})` : "";
+  // A dialog line: the Revision is always on it, as a P pick has its PR predecessors per Revision.
+  const lineOf = (s: Step & { systemName: string }) => {
+    const rev = hub.revisions.find((r) => r.id === s.revisionId)?.name;
+    return {
+      key: stepKey(s),
+      name: s.systemName,
+      label: rev ? `${s.systemName} (${rev})` : s.systemName,
+    };
   };
   // The picked PR System in the picked Revision: a new Revision already holds its Default Systems,
   // and the table above only knows the Revision in the URL.
@@ -503,7 +504,7 @@ function Picker({
                   key={c.systemId}
                   candidate={c}
                   picked={picked === c.systemId}
-                  onPick={() => choose(c.systemId)}
+                  onPick={() => setPicked(c.systemId)}
                 />
               ))}
             </div>
@@ -535,7 +536,7 @@ function Picker({
                     <Radio
                       aria-label={`${c.name} 선택`}
                       checked={picked === c.systemId}
-                      onChange={() => choose(c.systemId)}
+                      onChange={() => setPicked(c.systemId)}
                     />
                   ),
               },
@@ -671,6 +672,26 @@ function Picker({
                 </Button>
               </div>
             )}
+            {asking && pick && plan.data && (
+              <PredecessorDialog
+                projectName={hub.project.displayName}
+                target={lineOf(plan.data.steps.at(-1)!)}
+                predecessors={predecessors.map(lineOf)}
+                unavailable={plan.data.unavailable.map((u) => ({
+                  name: u.systemName,
+                  reason: UNAVAILABLE_SHORT[u.reason] ?? u.reason,
+                }))}
+                onCancel={() => setAsking(false)}
+                onConfirm={(left) => {
+                  setAsking(false);
+                  onNext(
+                    pick.systemId,
+                    pick.scope === "PR" ? planRev : null,
+                    plan.data.steps.filter((s) => !left.has(stepKey(s))),
+                  );
+                }}
+              />
+            )}
             {addingRev && (
               <RevisionAddDialog
                 projectId={hub.project.id}
@@ -685,23 +706,17 @@ function Picker({
                 }}
               />
             )}
-            {plan.data && (
-              <PlanCheck
-                predecessors={predecessors}
-                unavailable={plan.data.unavailable}
-                noRevision={plan.data.noRevision}
-                order={order}
-                left={left}
-                revLabel={revLabel}
-                onToggle={(id) =>
-                  setLeft((s) => {
-                    const next = new Set(s);
-                    if (next.has(id)) next.delete(id);
-                    else next.add(id);
-                    return next;
-                  })
-                }
-              />
+            {pick && !needsRev && (
+              // The notice comes with the plan: keep its room so the panel does not jump.
+              <div style={{ minHeight: plan.data ? undefined : 36 }}>
+                {plan.data && (
+                  <PredecessorNotice
+                    predecessors={predecessors}
+                    unavailable={plan.data.unavailable}
+                    noRevision={plan.data.noRevision}
+                  />
+                )}
+              </div>
             )}
             <Button
               type="primary"
@@ -715,7 +730,9 @@ function Picker({
                   });
                   return;
                 }
-                onNext(pick.systemId, pick.scope === "PR" ? planRev : null, order);
+                if (!plan.data) return;
+                if (plan.data.steps.length > 1) setAsking(true);
+                else onNext(pick.systemId, pick.scope === "PR" ? planRev : null, plan.data.steps);
               }}
             >
               정보 입력으로 →
@@ -751,82 +768,48 @@ const UNAVAILABLE: Record<string, string> = {
   NOT_IN_USE: "사용 중지되어 함께 등록할 수 없습니다",
 };
 
-/** 선행 확인 and 진행 순서 of the 선택한 System panel. */
-function PlanCheck({
+const UNAVAILABLE_SHORT: Record<string, string> = {
+  NOT_PUBLISHED: "발행된 버전이 없음",
+  NOT_IN_USE: "사용 중지",
+};
+
+/** Under the 선택한 System panel: the predecessors not added yet (the dialog on [정보 입력으로 →]
+ * asks about them) and those that cannot be added. Read only, nothing to choose here. */
+function PredecessorNotice({
   predecessors,
   unavailable,
   noRevision,
-  order,
-  left,
-  revLabel,
-  onToggle,
 }: {
   predecessors: RegistrationPlan["steps"];
   unavailable: RegistrationPlan["unavailable"];
   noRevision: RegistrationPlan["noRevision"];
-  order: RegistrationPlan["steps"];
-  left: Set<string>;
-  /** " (EVT1)" for a step in a Revision of its own, else "". */
-  revLabel: (s: Step) => string;
-  onToggle: (key: string) => void;
 }) {
+  const names = [...new Set(predecessors.map((p) => p.systemName))];
   return (
     <>
-      <div>
-        <div className="reg-label">선행 확인</div>
-        {predecessors.length === 0 && unavailable.length === 0 && noRevision.length === 0 && (
-          <Typography.Text type="secondary">등록할 선행 System이 없습니다</Typography.Text>
-        )}
-        {predecessors.map((p) => (
-          <Checkbox
-            key={stepKey(p)}
-            style={{ display: "flex", marginTop: 6 }}
-            checked={!left.has(stepKey(p))}
-            onChange={() => onToggle(stepKey(p))}
-          >
-            <b>{p.systemName}</b>
-            {revLabel(p)} 추가 전 · 함께 등록
-          </Checkbox>
-        ))}
-        {noRevision.map((n) => (
-          <Typography.Text
-            key={n.systemId}
-            type="secondary"
-            style={{ display: "block", marginTop: 6, fontSize: 12 }}
-          >
-            {`${josa(n.systemName, "은/는")} Revision별 System입니다. Revision이 생기면 Revision마다 등록이 필요합니다`}
-          </Typography.Text>
-        ))}
-        {unavailable.map((u) => (
-          <Typography.Text
-            key={u.systemId}
-            type="secondary"
-            style={{ display: "block", marginTop: 6, fontSize: 12 }}
-          >
-            {`${u.systemName}: ${UNAVAILABLE[u.reason] ?? u.reason}`}
-          </Typography.Text>
-        ))}
-      </div>
-      {order.length > 1 && (
-        <div>
-          <div className="reg-label" id="plan-order">
-            진행 순서
-          </div>
-          <ol
-            aria-labelledby="plan-order"
-            style={{ margin: "6px 0 0", padding: 0, listStyle: "none", display: "grid", gap: 6 }}
-          >
-            {order.map((s, i) => (
-              <li key={stepKey(s)} style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                <span style={dot(i === 0 ? "current" : "next")}>{i + 1}</span>
-                {s.systemName}
-                {revLabel(s)}
-                {i < order.length - 1 && " (선행)"}
-              </li>
-            ))}
-          </ol>
-        </div>
+      {names.length > 0 && (
+        <Typography.Text type="secondary" style={{ display: "block", fontSize: 12 }}>
+          {`선행 System ${josa(names.join("/"), "이/가")} 아직 추가되어 있지 않습니다. 정보 입력으로를 누르면 함께 추가할지 묻습니다`}
+        </Typography.Text>
       )}
+      {noRevision.map((n) => (
+        <Typography.Text
+          key={n.systemId}
+          type="secondary"
+          style={{ display: "block", marginTop: 6, fontSize: 12 }}
+        >
+          {`${josa(n.systemName, "은/는")} Revision별 System입니다. Revision이 생기면 Revision마다 등록이 필요합니다`}
+        </Typography.Text>
+      ))}
+      {unavailable.map((u) => (
+        <Typography.Text
+          key={u.systemId}
+          type="secondary"
+          style={{ display: "block", marginTop: 6, fontSize: 12 }}
+        >
+          {`${u.systemName}: ${UNAVAILABLE[u.reason] ?? u.reason}`}
+        </Typography.Text>
+      ))}
     </>
   );
 }
@@ -837,6 +820,7 @@ function InputStep({
   revisionId,
   where,
   predecessorStep,
+  why,
   onBack,
   onExclude,
   onDone,
@@ -847,6 +831,8 @@ function InputStep({
   where: string;
   /** A predecessor step of a plan: [이 System 제외] [나중에 입력] [저장하고 다음]. */
   predecessorStep: boolean;
+  /** On a predecessor step: why this System comes up before the one the PM picked. */
+  why: string | null;
   onBack: () => void;
   onExclude: () => void;
   /** After the Registration is created: the next step, or its S5 (which shows `saved`). */
@@ -915,6 +901,7 @@ function InputStep({
         <span style={{ flexGrow: 1 }} />
         <Button onClick={onBack}>← System 선택</Button>
       </div>
+      {why && <Typography.Text>{why}</Typography.Text>}
       <Typography.Text style={{ color: C.incText, fontSize: 12 }}>
         아직 저장 전입니다. 저장해야 등록됩니다
       </Typography.Text>

@@ -215,13 +215,17 @@ test("adding B registers Z and A first, resumes after a reload, and B shows the 
   );
   await app.getByRole("radio", { name: `${c.b.name} 선택` }).check();
   const plan = app.getByRole("region", { name: "선택한 System" });
-  await expect(
-    plan.getByRole("checkbox", { name: new RegExp(c.z.name) }),
-  ).toBeChecked();
-  await expect(
-    plan.getByRole("checkbox", { name: new RegExp(c.a.name) }),
-  ).toBeChecked();
   await plan.getByRole("button", { name: "정보 입력으로 →" }).click();
+  const dialog = app.getByRole("dialog", {
+    name: "함께 추가할 System을 선택하세요",
+  });
+  await expect(
+    dialog.getByRole("checkbox", { name: new RegExp(c.z.name) }),
+  ).toBeChecked();
+  await expect(
+    dialog.getByRole("checkbox", { name: new RegExp(c.a.name) }),
+  ).toBeChecked();
+  await dialog.getByRole("button", { name: "정보 입력으로 →" }).click();
 
   await expect(app.getByRole("heading", { name: c.z.name })).toBeVisible();
   await app.getByLabel(/Z 경로/).fill("/z/one");

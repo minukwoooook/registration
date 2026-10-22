@@ -767,25 +767,148 @@ describe("SystemAddPage (S4) · registration plan", () => {
     return router;
   }
 
-  it("asks to register the missing predecessors too and lists the order", async () => {
-    const router = showPlan("/projects/1/systems/new?revision=5");
+  // A newly opened antd dialog can sit in its zoom-appear state under load: retry the click.
+  const clickInDialog = (name: string) =>
+    waitFor(
+      async () => {
+        const dialog = screen.getByRole("dialog");
+        await userEvent.click(within(dialog).getByRole("button", { name }));
+      },
+      { timeout: 5000 },
+    );
+
+  async function pickBusConfig(path = "/projects/1/systems/new?revision=5") {
+    const router = showPlan(path);
     await userEvent.click(await screen.findByRole("radio", { name: "Bus Config 선택" }));
-    const plan = screen.getByRole("region", { name: "선택한 System" });
-    expect(await within(plan).findByRole("checkbox", { name: /Zeta/ })).toBeChecked();
-    expect(within(plan).getByRole("checkbox", { name: "Alpha 추가 전 · 함께 등록" })).toBeChecked();
+    const panel = screen.getByRole("region", { name: "선택한 System" });
+    await within(panel).findByText(/아직 추가되어 있지 않습니다/);
+    return { router, panel };
+  }
+
+  it("only tells on the panel which predecessors are missing and that it will ask", async () => {
+    const { panel } = await pickBusConfig();
     expect(
-      within(plan).getByText("Yotta: 발행된 버전이 없어 함께 등록할 수 없습니다"),
+      within(panel).getByText(
+        "선행 System Zeta/Alpha가 아직 추가되어 있지 않습니다. 정보 입력으로를 누르면 함께 추가할지 묻습니다",
+      ),
     ).toBeInTheDocument();
-    const order = within(plan).getByRole("list", { name: "진행 순서" });
     expect(
-      within(order)
-        .getAllByRole("listitem")
-        .map((li) => li.textContent),
-    ).toEqual(["1Zeta (선행)", "2Alpha (선행)", "3Bus Config"]);
-    await userEvent.click(within(plan).getByRole("checkbox", { name: /Zeta/ }));
-    expect(within(order).getAllByRole("listitem")).toHaveLength(2);
-    await userEvent.click(within(plan).getByRole("button", { name: "정보 입력으로 →" }));
-    expect(router.state.location.search).toBe("?system=3&revision=5&plan=10%3A5%2C3%3A5&step=0");
+      within(panel).getByText("Yotta: 발행된 버전이 없어 함께 등록할 수 없습니다"),
+    ).toBeInTheDocument();
+    expect(within(panel).queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(within(panel).queryByRole("list", { name: "진행 순서" })).not.toBeInTheDocument();
+  });
+
+  it("opens a dialog on [정보 입력으로 →] that explains why and lists what is added together", async () => {
+    const { router, panel } = await pickBusConfig();
+    await userEvent.click(within(panel).getByRole("button", { name: "정보 입력으로 →" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("함께 추가할 System을 선택하세요")).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(
+        "Bus Config가 정상적으로 동작하려면 아래 System도 A칩에 추가되어 있어야 합니다.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByRole("checkbox", { name: /^Zeta/ })).toBeChecked();
+    expect(within(dialog).getByRole("checkbox", { name: /^Alpha \(EVT1\)/ })).toBeChecked();
+    const target = within(dialog).getByRole("checkbox", { name: /^Bus Config \(EVT1\)/ });
+    expect(target).toBeChecked();
+    expect(target).toBeDisabled();
+    expect(
+      within(dialog).getByText("Yotta: 등록할 수 없음 (발행된 버전이 없음)"),
+    ).toBeInTheDocument();
+    // Nothing moves until the dialog is confirmed.
+    expect(router.state.location.search).toBe("?revision=5");
+  });
+
+  it("starts the input step with every checked System, predecessors first", async () => {
+    const { router, panel } = await pickBusConfig();
+    await userEvent.click(within(panel).getByRole("button", { name: "정보 입력으로 →" }));
+    await screen.findByRole("dialog");
+    await clickInDialog("정보 입력으로 →");
+    await waitFor(() =>
+      expect(router.state.location.search).toBe(
+        "?system=3&revision=5&plan=11%2C10%3A5%2C3%3A5&step=0",
+      ),
+    );
+  });
+
+  it("warns when a predecessor is unchecked and leaves it out of the plan", async () => {
+    const { router, panel } = await pickBusConfig();
+    await userEvent.click(within(panel).getByRole("button", { name: "정보 입력으로 →" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).queryByText(/정상 동작하지 않을 수 있습니다/)).not.toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("checkbox", { name: /^Zeta/ }));
+    expect(
+      within(dialog).getByText(
+        "Zeta를 추가하지 않으면 Bus Config가 정상 동작하지 않을 수 있습니다. 해당 System은 나중에 추가할 수도 있습니다.",
+      ),
+    ).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("checkbox", { name: /^Alpha/ }));
+    expect(
+      within(dialog).getByText(/^Zeta\/Alpha를 추가하지 않으면 Bus Config가 정상 동작/),
+    ).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("checkbox", { name: /^Alpha/ }));
+    await clickInDialog("정보 입력으로 →");
+    await waitFor(() =>
+      expect(router.state.location.search).toBe("?system=3&revision=5&plan=10%3A5%2C3%3A5&step=0"),
+    );
+  });
+
+  it("goes to the input step of the picked System alone when every predecessor is unchecked", async () => {
+    const { router, panel } = await pickBusConfig();
+    await userEvent.click(within(panel).getByRole("button", { name: "정보 입력으로 →" }));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(within(dialog).getByRole("checkbox", { name: /^Zeta/ }));
+    await userEvent.click(within(dialog).getByRole("checkbox", { name: /^Alpha/ }));
+    await clickInDialog("정보 입력으로 →");
+    await waitFor(() => expect(router.state.location.search).toBe("?system=3&revision=5"));
+  });
+
+  it("keeps the panel as it was when the dialog is cancelled", async () => {
+    const { router, panel } = await pickBusConfig();
+    await userEvent.click(within(panel).getByRole("button", { name: "정보 입력으로 →" }));
+    await screen.findByRole("dialog");
+    await clickInDialog("취소");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(router.state.location.search).toBe("?revision=5");
+    expect(within(panel).getByText(/Bus Config/)).toBeInTheDocument();
+    expect(within(panel).getByRole("button", { name: "정보 입력으로 →" })).toBeEnabled();
+  });
+
+  it("opens the same dialog from a deep link that already names the System and Revision", async () => {
+    showPlan("/projects/1/systems/new?revision=5");
+    await userEvent.click(await screen.findByRole("radio", { name: "Bus Config 선택" }));
+    const panel = screen.getByRole("region", { name: "선택한 System" });
+    await userEvent.click(await within(panel).findByRole("button", { name: "정보 입력으로 →" }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("goes straight to the input step when no predecessor is missing", async () => {
+    const router = showPlan("/projects/1/systems/new?revision=5", [], [CANDIDATES[0]], {
+      steps: [{ systemId: 3, systemName: "Bus Config", scope: "PR", revisionId: 5 }],
+      unavailable: [],
+      noRevision: [],
+    });
+    await userEvent.click(await screen.findByRole("radio", { name: "Bus Config 선택" }));
+    const panel = screen.getByRole("region", { name: "선택한 System" });
+    expect(within(panel).queryByText(/아직 추가되어 있지 않습니다/)).not.toBeInTheDocument();
+    await userEvent.click(await within(panel).findByRole("button", { name: "정보 입력으로 →" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(router.state.location.search).toBe("?system=3&revision=5");
+  });
+
+  it("asks nothing when the only predecessor cannot be added", async () => {
+    const router = showPlan("/projects/1/systems/new?revision=5", [], [CANDIDATES[0]], {
+      steps: [{ systemId: 3, systemName: "Bus Config", scope: "PR", revisionId: 5 }],
+      unavailable: [{ systemId: 12, systemName: "Yotta", reason: "NOT_PUBLISHED" }],
+      noRevision: [],
+    });
+    await userEvent.click(await screen.findByRole("radio", { name: "Bus Config 선택" }));
+    const panel = screen.getByRole("region", { name: "선택한 System" });
+    await userEvent.click(await within(panel).findByRole("button", { name: "정보 입력으로 →" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(router.state.location.search).toBe("?system=3&revision=5");
   });
 
   it("walks the steps: save and next, later, then the last one opens S5", async () => {
@@ -835,6 +958,34 @@ describe("SystemAddPage (S4) · registration plan", () => {
     expect(await screen.findByText("아직 저장 전입니다. 저장해야 등록됩니다")).toBeInTheDocument();
   });
 
+  it("says on a predecessor step why this System comes up, and not on the last step", async () => {
+    showPlan("/projects/1/systems/new?system=3&revision=5&plan=11,10,3&step=0");
+    expect(
+      await screen.findByText(
+        "Bus Config를 추가하려고 선택하셨습니다. 먼저 함께 추가하기로 한 Zeta를 입력합니다(1/3)",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("names the step that is current in that sentence", async () => {
+    showPlan("/projects/1/systems/new?system=3&revision=5&plan=11,10,3&step=1");
+    expect(
+      await screen.findByText(/먼저 함께 추가하기로 한 Alpha를 입력합니다\(2\/3\)$/),
+    ).toBeInTheDocument();
+  });
+
+  it("does not say it on the picked System's own step", async () => {
+    showPlan("/projects/1/systems/new?system=3&revision=5&plan=11,10,3&step=2");
+    await screen.findByRole("heading", { name: "Bus Config" });
+    expect(screen.queryByText(/추가하려고 선택하셨습니다/)).not.toBeInTheDocument();
+  });
+
+  it("does not say it when there is no plan", async () => {
+    showPlan("/projects/1/systems/new?system=3&revision=5");
+    await screen.findByRole("heading", { name: "Bus Config" });
+    expect(screen.queryByText(/추가하려고 선택하셨습니다/)).not.toBeInTheDocument();
+  });
+
   it("drops an excluded System from the plan without registering it", async () => {
     const posted: unknown[] = [];
     const router = showPlan(
@@ -871,21 +1022,27 @@ describe("SystemAddPage (S4) · registration plan", () => {
       const router = showP("/projects/1/systems/new");
       await userEvent.click(await screen.findByRole("radio", { name: "Portal 선택" }));
       const plan = screen.getByRole("region", { name: "선택한 System" });
-      const evt1 = await within(plan).findByRole("checkbox", {
-        name: "POM (EVT1) 추가 전 · 함께 등록",
-      });
       expect(
-        within(plan).getByRole("checkbox", { name: "POM (EVT2) 추가 전 · 함께 등록" }),
-      ).toBeChecked();
-      await userEvent.click(evt1);
-      const order = within(plan).getByRole("list", { name: "진행 순서" });
-      expect(
-        within(order)
-          .getAllByRole("listitem")
-          .map((li) => li.textContent),
-      ).toEqual(["1POM (EVT2) (선행)", "2Portal"]);
+        await within(plan).findByText(
+          "선행 System POM이 아직 추가되어 있지 않습니다. 정보 입력으로를 누르면 함께 추가할지 묻습니다",
+        ),
+      ).toBeInTheDocument();
       await userEvent.click(within(plan).getByRole("button", { name: "정보 입력으로 →" }));
-      expect(router.state.location.search).toBe("?system=14&plan=13%3A6%2C14&step=0");
+      const dialog = await screen.findByRole("dialog");
+      // The body names the Project only: the Revision is on each line.
+      expect(
+        within(dialog).getByText(
+          "Portal이 정상적으로 동작하려면 아래 System도 A칩에 추가되어 있어야 합니다.",
+        ),
+      ).toBeInTheDocument();
+      const evt1 = within(dialog).getByRole("checkbox", { name: /^POM \(EVT1\)/ });
+      expect(within(dialog).getByRole("checkbox", { name: /^POM \(EVT2\)/ })).toBeChecked();
+      expect(within(dialog).getByRole("checkbox", { name: /^Portal/ })).toBeDisabled();
+      await userEvent.click(evt1);
+      await clickInDialog("정보 입력으로 →");
+      await waitFor(() =>
+        expect(router.state.location.search).toBe("?system=14&plan=13%3A6%2C14&step=0"),
+      );
     });
 
     it("names it when the Project has no Revision yet", async () => {

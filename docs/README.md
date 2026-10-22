@@ -23,3 +23,4 @@
 - **사내 디자인 가이드**: [ui/style.md](ui/style.md)를 P9d에서 적용했다. 회사의 공식 디자인 가이드가 따로 정해지면 그 차이를 다시 맞춘다.
 - **외부 테이블의 실제 이름과 컬럼**: 전사 Project, 전사 Milestone, 인사, Block/Label 목록, 메일 발송, PRODUCT_TYPE. 확인 전까지는 `V_` View 이름을 가정한다. 전사 Project의 PRA 일정 컬럼은 `PRA_DATE`로 가정했다([ADR-0028](adr/0028-support-end-by-project-pra-date.md)).
 - **ADMIN 목록 테이블 `R_TMP_ADMIN`**: 회사 DB에 이미 있고 `USER_ID` 컬럼이 `V_HR_USER.USER_ID`와 같다고 가정한다. 앱이 View 없이 직접 읽으므로, 실제 이름이 다르면 `backend/app/auth/adapter.py`의 SQL을 고친다.
+- **해제한 선행의 사후 안내**: S4 모달에서 해제한 P→P·PR→PR 선행은 허브 "추가 필요"에 올라오지 않는다(`PREDECESSOR_OF_REGISTERED`가 PR→P만 다룬다. `backend/app/engine/recommend.py`, `frontend/src/features/projects/hubRows.ts`). S5의 Link 바로 가기, S5 헤더 `+ 추가` 배지, S4 추천으로만 되돌릴 수 있다. 해제된 선행을 놓치지 않도록 허브 "추가 필요"(또는 S5 안내)에 올리는 수정이 필요하다([P9u](plan/P9u-s4-predecessor-dialog.md)에서 알게 됨).

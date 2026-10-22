@@ -44,6 +44,7 @@
 | [P9r 메일 수신자 묶음 · 허용 도메인](plan/P9r-mail-recipients.md) | 완료 | 2026-10-21 | `p9r-done` |
 | [P9s Project 추가 바로가기 URL](plan/P9s-project-new-deeplink.md) | 완료 | 2026-10-22 | `p9s-done` |
 | [P9t S3 허브 정리](plan/P9t-s3-hub-cleanup.md) | 완료 | 2026-10-22 | `p9t-done` |
+| [P9u S4 선행 System 모달](plan/P9u-s4-predecessor-dialog.md) | 완료 | 2026-10-22 | `p9u-done` |
 | P10 이관 준비 | 대기 | | |
 | P11 배치 연동 (Airflow) | 대기 | | |
 
