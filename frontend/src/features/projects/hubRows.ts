@@ -37,17 +37,6 @@ export function groupSpans(rows: SystemRow[]): number[] {
   return spans;
 }
 
-/** One 입력 필요 Registration of the 남은 일 패널 (screens.md → S3). */
-export type NeedInput = {
-  registrationId: number;
-  systemId: number;
-  name: string;
-  group: string | null;
-  /** null: a Project 공통 System. */
-  revisionName: string | null;
-  missingCount: number;
-};
-
 /** One 추가 필요 target of the 남은 일 패널: an unregistered cell whose alarm is due, or the
  * missing predecessor of a registered successor (spec.md → 추천 3번). */
 export type NeedAdd = {
@@ -57,7 +46,8 @@ export type NeedAdd = {
   revisionId: number | null;
   /** The Revision name; null for Project 공통 (the line names no target). */
   target: string | null;
-  /** The alarm sentence without the Revision (the target says it), or `<후행>의 선행 시스템`. */
+  /** The alarm sentence without the Revision (the target says it), `<후행>의 선행 시스템`, or
+   * both joined by ` · ` when the cell has both. */
   reason: string;
   /** null: a missing predecessor, no alarm. */
   daysLeft: number | null;
@@ -78,39 +68,23 @@ function inWorkOrder<T extends { name: string; group: string | null }>(
 }
 
 /**
- * What is left on a Project (screens.md → S3 남은 일 패널): the 입력 필요 Registrations and the
- * unregistered cells whose alarm is due (추가 필요, overdue included) or that a registered P System
- * needs as its PR predecessor. Other recommendations without an alarm are not listed.
+ * What is left on a Project (screens.md → S3 남은 일 패널): the number of 입력 필요 Registrations
+ * (the tables list them) and the unregistered cells whose alarm is due (추가 필요, overdue
+ * included) or that a registered successor needs as its predecessor. Other recommendations without
+ * an alarm are not listed.
  */
-export function remainingWork(hub: Hub): { needInput: NeedInput[]; needAdd: NeedAdd[] } {
+export function remainingWork(hub: Hub): { needInputCount: number; needAdd: NeedAdd[] } {
   const placeOf = new Map(hub.revisions.map((r, i) => [r.id, i]));
-  const input: { place: number; item: NeedInput }[] = [];
+  let needInputCount = 0;
   const add: { place: number; item: NeedAdd }[] = [];
 
   const collect = (
     s: SystemRow,
     revision: { id: number; name: string } | null,
-    c: Cell & {
-      registrationId: number | null;
-      status?: string | null;
-      missingCount?: number | null;
-    },
+    c: Cell & { registrationId: number | null; status?: string | null },
   ) => {
-    const place = revision ? (placeOf.get(revision.id) ?? 0) : -1;
-    const group = s.group ?? null;
     if (c.registrationId != null) {
-      if (c.status !== "INCOMPLETE") return;
-      input.push({
-        place,
-        item: {
-          registrationId: c.registrationId,
-          systemId: s.systemId,
-          name: s.name,
-          group,
-          revisionName: revision?.name ?? null,
-          missingCount: c.missingCount ?? 0,
-        },
-      });
+      if (c.status === "INCOMPLETE") needInputCount++;
       return;
     }
     const due = (c.recommend ?? [])
@@ -119,14 +93,14 @@ export function remainingWork(hub: Hub): { needInput: NeedInput[]; needAdd: Need
     const pred = (c.recommend ?? []).find((r) => r.kind === "PREDECESSOR_OF_REGISTERED");
     if (!due && !pred) return;
     add.push({
-      place,
+      place: revision ? (placeOf.get(revision.id) ?? 0) : -1,
       item: {
         systemId: s.systemId,
         name: s.name,
-        group,
+        group: s.group ?? null,
         revisionId: revision?.id ?? null,
         target: revision?.name ?? null,
-        reason: due ? alarmText(due) : reasonText(pred!),
+        reason: [due && alarmText(due), pred && reasonText(pred)].filter(Boolean).join(" · "),
         daysLeft: due ? (due.daysLeft ?? 0) : null,
       },
     });
@@ -139,5 +113,5 @@ export function remainingWork(hub: Hub): { needInput: NeedInput[]; needAdd: Need
       if (c) collect(s, r, c);
     }
   }
-  return { needInput: inWorkOrder(input), needAdd: inWorkOrder(add) };
+  return { needInputCount, needAdd: inWorkOrder(add) };
 }

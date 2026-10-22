@@ -85,7 +85,7 @@ export function ProjectHubPage() {
   const addPath = `/projects/${project.id}/systems/new`;
   const registeredCommon = commonSystems.filter((s) => s.registrationId != null);
   const found = (r: HubMatrixRow) => r.name.toLowerCase().includes(q.trim().toLowerCase());
-  const { needInput, needAdd } = remainingWork(hub.data);
+  const { needInputCount, needAdd } = remainingWork(hub.data);
 
   return (
     <Space orientation="vertical" size={14} style={{ width: "100%" }}>
@@ -106,7 +106,7 @@ export function ProjectHubPage() {
           + System 추가
         </Link>
       </div>
-      <RemainingWork needInput={needInput} needAdd={needAdd} addPath={addPath} />
+      <RemainingWork needInputCount={needInputCount} needAdd={needAdd} addPath={addPath} />
       {addingRevision && (
         <RevisionAddDialog
           projectId={project.id}

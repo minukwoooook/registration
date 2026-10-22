@@ -170,7 +170,7 @@ test("S4: the page says how it works; the last step opens S5 with the save resul
   await expect(app.getByRole("button", { name: "저장됨 ✓" })).toBeDisabled();
 });
 
-test("S3: the 남은 일 panel counts 입력 필요 first and 추가 필요 next, folds, and leads to S5 / S4", async ({
+test("S3: the 남은 일 panel counts 입력 필요 first and 추가 필요 next, and leads to S5 / S4", async ({
   page,
   request,
 }) => {
@@ -214,24 +214,20 @@ test("S3: the 남은 일 panel counts 입력 필요 first and 추가 필요 next
   const app = await open(page, `/projects/${prj.id}`);
   const route = page.getByTestId("route");
   const panel = app.getByRole("region", { name: "남은 일" });
-  const input = panel.getByRole("link", { name: `${bus.name} 입력하기` });
   const add = panel.getByRole("link", { name: `${perf.name} EVT1 추가하기` });
 
-  // counts: 입력 필요 left, 추가 필요 right; the sections say in a sentence what to do
+  // counts: 입력 필요 left, 추가 필요 right; 입력 필요 points at the table's button in one line,
+  // 추가 필요 is open from the start (P9x): nothing in the panel folds
   await expect(panel.getByRole("group", { name: "남은 일 집계" })).toHaveText(
     "입력 필요1추가 필요1",
   );
   await expect(
-    panel.getByRole("button", {
-      name: "입력 필요 1 · System이 Project에 등록되었으나 필수 정보가 입력되지 않았습니다. 클릭하여 목록을 확인하세요",
-    }),
-  ).toHaveAttribute("aria-expanded", "false");
-  // both sections start folded (P9t); open each by name, as a button leaves the folded set once opened
-  await panel.getByRole("button", { name: /^입력 필요 1/ }).click();
-  await panel.getByRole("button", { name: /^추가 필요 1/ }).click();
+    panel.getByText("입력 필요 1 · 아래 표의 [입력하기] 버튼에서 입력하세요"),
+  ).toBeVisible();
   await expect(
     panel.getByText("ML2(26-11-20)까지 추가 필요 · 10일 남음", { exact: true }),
   ).toBeVisible();
+  await expect(panel.getByRole("button")).toHaveCount(0);
 
   // the table's 입력 필요 cell is the same kind of button; no legend, no recommendation card,
   // no Project → Revision → System steps
@@ -247,28 +243,19 @@ test("S3: the 남은 일 panel counts 입력 필요 first and 추가 필요 next
   );
   await expect(app.locator("ol")).toHaveCount(0);
 
-  // a section folds and unfolds; the counts stay
-  const head = panel.getByRole("button", { name: /^입력 필요 1/ });
-  await head.click();
-  await expect(head).toHaveAttribute("aria-expanded", "false");
-  await expect(input).toHaveCount(0);
-  await expect(
-    panel.getByRole("group", { name: "남은 일 집계" }),
-  ).toContainText("입력 필요1");
-  await head.click();
-  await expect(input).toBeVisible();
-
   // 추가하기 › opens S4 with the System and Revision chosen
   await add.click();
   await expect(route).toContainText(
     `/projects/${prj.id}/systems/new?revision=${evt1.id}&system=${perf.id}`,
   );
 
-  // 입력하기 › opens that Registration
+  // the table's 입력하기 opens that Registration
   const again = await open(page, `/projects/${prj.id}`);
-  const againPanel = again.getByRole("region", { name: "남은 일" });
-  await againPanel.getByRole("button", { name: /^입력 필요 1/ }).click(); // folded at start
-  await againPanel.getByRole("link", { name: `${bus.name} 입력하기` }).click();
+  await again
+    .locator(".ant-card")
+    .filter({ hasText: "Project 공통 System" })
+    .getByRole("link", { name: "입력하기 · 필수 1 ›" })
+    .click();
   await expect(route).toContainText(`/registrations/${busReg.id}`);
 
   // S1 counts only what needs input or adding: no 추가 추천 column

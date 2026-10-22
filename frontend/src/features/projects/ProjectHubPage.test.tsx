@@ -184,20 +184,16 @@ describe("ProjectHubPage (S3 상세 모드)", () => {
     expect(within(panel).getByRole("group", { name: "남은 일 집계" })).toHaveTextContent(
       "입력 필요1추가 필요1",
     );
-    // the sections start folded
-    for (const b of within(panel).getAllByRole("button", { expanded: false })) {
-      await userEvent.click(b);
-    }
-    // the alarm sentence names no Revision: the target says it
+    // 추가 필요 is open from the start; the alarm sentence names no Revision: the target says it
     expect(within(panel).getByText("ML2(26-09-29)까지 추가 필요 · 3일 지남")).toBeInTheDocument();
     expect(within(panel).getByRole("link", { name: "Perf EVT2 추가하기" })).toHaveAttribute(
       "href",
       "/projects/1/systems/new?revision=12&system=7",
     );
-    expect(within(panel).getByRole("link", { name: "DVFS EVT1 입력하기" })).toHaveAttribute(
-      "href",
-      "/registrations/30",
-    );
+    // 입력 필요 points at the table's button instead of listing DVFS EVT1
+    expect(
+      within(panel).getByText("입력 필요 1 · 아래 표의 [입력하기] 버튼에서 입력하세요"),
+    ).toBeInTheDocument();
   });
 
   it("puts the add buttons right under the Project card, above the 남은 일 panel and tables", async () => {

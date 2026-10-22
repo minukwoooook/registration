@@ -122,16 +122,8 @@ const WORK: Hub = {
 };
 
 describe("remainingWork", () => {
-  it("lists every 입력 필요 Registration: Project 공통, then by Revision, then Group and name", () => {
-    const { needInput } = remainingWork(WORK);
-    expect(
-      needInput.map((i) => [i.name, i.revisionName, i.missingCount, i.registrationId]),
-    ).toEqual([
-      ["Jira", null, 2, 20],
-      ["Perf", "EVT0", 4, 43],
-      ["Alpha", "EVT1", 3, 42],
-      ["Zed", "EVT1", 1, 41],
-    ]);
+  it("counts every 입력 필요 Registration, Project 공통 and Revision별 (the tables list them)", () => {
+    expect(remainingWork(WORK).needInputCount).toBe(4); // Jira, Perf EVT0, Alpha and Zed EVT1
   });
 
   it("lists the due alarms of unregistered cells only, naming the target, most urgent reason first", () => {
@@ -145,11 +137,9 @@ describe("remainingWork", () => {
     ]);
   });
 
-  it("leaves out recommendations without an alarm, registered cells and a Registration in both lists", () => {
-    const { needInput, needAdd } = remainingWork(WORK);
+  it("leaves out recommendations without an alarm and registered cells", () => {
+    const { needAdd } = remainingWork(WORK);
     expect(needAdd.map((a) => a.name)).not.toContain("LibMgr");
-    expect(needInput.map((i) => i.name)).not.toContain("Done");
-    expect(needInput.map((i) => i.name)).not.toContain("PowerSim");
     expect(needAdd.map((a) => a.name)).not.toContain("Jira");
   });
 
@@ -173,7 +163,7 @@ describe("remainingWork", () => {
     ).toEqual([["ABC", null, null, "Perf의 선행 시스템"]]);
   });
 
-  it("lists a missing PR predecessor in each Revision, after the alarm of its cell", () => {
+  it("lists a missing PR predecessor in each Revision; with an alarm too, one line gives both", () => {
     const pred = (successors: string[]) => ({
       kind: "PREDECESSOR_OF_REGISTERED",
       successors,
@@ -197,13 +187,13 @@ describe("remainingWork", () => {
     };
     expect(remainingWork(hub).needAdd.map((a) => [a.target, a.reason, a.daysLeft])).toEqual([
       ["EVT0", "Portal의 선행 시스템", null],
-      ["EVT1", "ML2(26-09-29)까지 추가 필요 · 2일 남음", 2],
+      ["EVT1", "ML2(26-09-29)까지 추가 필요 · 2일 남음 · Portal의 선행 시스템", 2],
     ]);
   });
 
   it("is empty when nothing is left", () => {
     expect(
       remainingWork({ ...WORK, commonSystems: [], revisionMatrix: [], recommendedOnly: [] }),
-    ).toEqual({ needInput: [], needAdd: [] });
+    ).toEqual({ needInputCount: 0, needAdd: [] });
   });
 });

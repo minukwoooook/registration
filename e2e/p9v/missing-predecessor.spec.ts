@@ -72,7 +72,6 @@ test("an unchecked P predecessor comes back in the hub's 추가 필요 and 추�
   // the hub asks for it again: `BASE  SUCC의 선행 시스템`, no "Project 공통"
   const hub = await open(page, `/projects/${projectId}`);
   const work = hub.getByRole("region", { name: "남은 일" });
-  await work.getByRole("button", { name: /^추가 필요/ }).click(); // folded at start (P9t)
   const line = work
     .locator(".reg-work-row")
     .filter({ hasText: `${succ.name}의 선행 시스템` });

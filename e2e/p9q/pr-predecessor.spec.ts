@@ -137,7 +137,6 @@ test("S5 and the hub: a Revision added after Portal asks for POM there", async (
 
   const hub = await open(page, `/projects/${s.projectId}`);
   const work = hub.getByRole("region", { name: "남은 일" });
-  await work.getByRole("button", { name: /^추가 필요/ }).click(); // folded at start (P9t)
   // a Revision별 line names the Revision: `POM · EVT3  Portal의 선행 시스템` (P9v)
   const line = work
     .locator(".reg-work-row")
