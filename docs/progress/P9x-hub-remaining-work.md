@@ -11,12 +11,15 @@
 - 새 e2e `p9x/hub-remaining-work.spec.ts`: 기한이 지난 선행 누락 칸이 클릭 없이 두 사유 한 줄(굵은 빨강)로 보이고 [추가하기 ›]가 S4로 간다.
 - 통합 확인: `make lint` 통과. Playwright MCP(로컬 snapshot 데이터, pm01, `/projects/1`) 1440/1100/820px: 입력 필요 안내 한 줄, 추가 필요 2줄이 처음부터 보임 — Bus Config/EVT0 `ML2(26-03-15)까지 추가 필요 · 221일 지남 · Jira Dashboard의 선행 시스템`(굵은 빨강, snapshot 데이터에 겹치는 칸이 실제로 있음), dv dashboard/EVT1 `Bus Config의 선행 시스템`(주황 일반). 콘솔 오류 없음.
 
+- 2026-10-22: 수정 사항만 먼저 커밋(`110450f`, 사용자 요청, 태그 없음).
+- 전체 테스트: frontend는 e2e와 함께 돌려 5개가 실패했다(QueryEditor, SubcatTypesTab, HealthTab, SystemListPage. P9x가 고치지 않은 파일이고 대부분 15초 시간 초과). 따로 다시 돌리니 모두 통과했다. e2e는 78개 중 77개가 통과했고, P0 "an ADMIN sees the ADMIN menu"(열린 항목의 flake)만 실패했다. 이 테스트만 다시 돌리니 통과했다.
+
+- 2026-10-23: 사용자 확인. 로컬 DB를 e2e 전 snapshot으로 되돌리고(snapshot 파일 변경은 되돌림), progress.md에서 P9x 완료·P9y 진행 중, `p9x-done` 태그.
+
 ## 문서와 달라진 점
 
 없음.
 
 ## 남은 일
 
-1. `make test-frontend` 전체 결과 확인.
-2. e2e 실행(로컬 DB 초기화, 사용자 확인 후).
-3. 보고하고 사용자 확인 → 커밋, `p9x-done` 태그, progress.md 갱신(계획 파일 5번).
+없음. 다음 단계는 [P9y](../plan/P9y-delete-confirm-count.md).
