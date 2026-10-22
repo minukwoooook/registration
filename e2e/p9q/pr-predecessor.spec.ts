@@ -138,7 +138,17 @@ test("S5 and the hub: a Revision added after Portal asks for POM there", async (
   const hub = await open(page, `/projects/${s.projectId}`);
   const work = hub.getByRole("region", { name: "남은 일" });
   await work.getByRole("button", { name: /^추가 필요/ }).click(); // folded at start (P9t)
-  await expect(work.getByText(`${s.portal.name}의 선행 시스템`)).toBeVisible();
+  // a Revision별 line names the Revision: `POM · EVT3  Portal의 선행 시스템` (P9v)
+  const line = work
+    .locator(".reg-work-row")
+    .filter({ hasText: `${s.portal.name}의 선행 시스템` });
+  await expect(line).toContainText(`${s.pom.name}EVT3`);
+  await expect(
+    line.getByRole("link", { name: `${s.pom.name} EVT3 추가하기` }),
+  ).toHaveAttribute(
+    "href",
+    new RegExp(`systems/new\\?revision=${evt3.id}&system=${s.pom.id}$`),
+  );
 
   const app = await open(page, `/registrations/${portal.id}`);
   await expect(

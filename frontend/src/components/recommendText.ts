@@ -16,6 +16,5 @@ export function alarmText(r: Reason, revisionName?: string): string {
 export function reasonText(r: Reason): string {
   if (r.kind === "DEFAULT_SYSTEM") return "기본 System";
   if (r.kind === "ALARM_DUE") return `알람 ${r.milestone} ${dueText(r.daysLeft ?? 0)}`;
-  if (r.kind === "PREDECESSOR_OF_REGISTERED") return `${r.successors.join(", ")}의 선행 시스템`;
-  return `${(r.predecessors ?? []).join(", ")}(선행시스템) 등록됨`;
+  return `${r.successors.join(", ")}의 선행 시스템`;
 }

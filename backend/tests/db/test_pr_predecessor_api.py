@@ -112,10 +112,10 @@ def test_the_hub_asks_for_the_pr_predecessor_where_it_is_missing(api, w):
     assert prj["counts"]["dueSoon"] == 0
 
 
-def test_the_portal_is_recommended_once_pom_is_in_any_revision(api, w):
+def test_a_registered_pom_does_not_recommend_the_portal(api, w):
     register(api, w["pom"]["id"], w["p"]["id"], w["e2"]["id"])
-    [portal] = [c for c in hub(api, w["p"]["id"])["commonSystems"] if c["name"] == "PORTAL name"]
-    assert [x["kind"] for x in portal["recommend"]] == ["SUCCESSOR_OF_REGISTERED"]
+    names = [c["name"] for c in hub(api, w["p"]["id"])["commonSystems"]]
+    assert "PORTAL name" not in names
 
 
 def test_an_unpublished_or_unused_predecessor_is_unavailable(api, w):

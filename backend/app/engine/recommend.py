@@ -44,11 +44,10 @@ class ProjectFacts:
 
 @dataclass(frozen=True)
 class Reason:
-    kind: str  # DEFAULT_SYSTEM / ALARM_DUE / SUCCESSOR_OF_REGISTERED / PREDECESSOR_OF_REGISTERED
+    kind: str  # DEFAULT_SYSTEM / ALARM_DUE / PREDECESSOR_OF_REGISTERED
     milestone: str | None = None
     days_left: int | None = None
-    predecessors: tuple[str, ...] = ()
-    successors: tuple[str, ...] = ()  # PREDECESSOR_OF_REGISTERED: the registered P successors
+    successors: tuple[str, ...] = ()  # PREDECESSOR_OF_REGISTERED: the registered successors
     milestone_date: date | None = None  # ALARM_DUE: the Milestone the alarm counts to
 
 
@@ -144,37 +143,25 @@ def recommend(
                 reason = Reason("ALARM_DUE", milestone=code, days_left=left, milestone_date=ms_date)
                 add(cell, reason, left)
 
-    def pred_registered(pred: int, cell: Cell) -> bool:
-        if systems[pred].scope == "P":
-            revs = [None]
-        elif cell[1] is None:  # PR predecessor of a P System: any Revision
-            revs = p.revisions
-        else:
-            revs = [cell[1]]
-        return any(p.registrations.get((pred, r)) not in (None, "DEACTIVATED") for r in revs)
-
-    for s in candidates:
-        for cell in _cells(p, s):
-            names = sorted(
-                systems[pred].name
-                for pred in preds.get(s.id, [])
-                if pred in systems and pred_registered(pred, cell)
-            )
-            if names:
-                add(cell, Reason("SUCCESSOR_OF_REGISTERED", predecessors=tuple(names)))
-    # A registered P System whose PR predecessor is missing in a Revision (spec.md → PR 선행 →
-    # P 후행). A DEACTIVATED predecessor is registered here; add() skips it.
-    missing: dict[Cell, list[str]] = {}
-    for succ, pred_ids in preds.items():
+    # The missing predecessors of registered successors (spec.md → 추천 3번): a P predecessor at
+    # Project level, a PR one in the PR successor's Revision or, for a P successor, in every
+    # Revision. A DEACTIVATED predecessor is registered here; add() skips it.
+    missing: dict[Cell, set[str]] = {}
+    for (succ, rev), status in p.registrations.items():
         s = systems.get(succ)
-        if s is None or s.scope != "P":
+        if s is None or status in ("DONE", "DEACTIVATED"):
             continue
-        if p.registrations.get((succ, None)) in (None, "DONE", "DEACTIVATED"):
-            continue
-        for pred in pred_ids:
-            if pred in systems and systems[pred].scope == "PR" and systems[pred].eligible:
-                for r in p.revisions:
-                    missing.setdefault((pred, r), []).append(s.name)
+        for pred in preds.get(succ, []):
+            if pred not in systems or not systems[pred].eligible:
+                continue
+            if systems[pred].scope == "P":
+                cells = [(pred, None)]
+            elif rev is None:
+                cells = [(pred, r) for r in p.revisions]
+            else:
+                cells = [(pred, rev)]
+            for cell in cells:
+                missing.setdefault(cell, set()).add(s.name)
     for cell, names in missing.items():
         add(cell, Reason("PREDECESSOR_OF_REGISTERED", successors=tuple(sorted(names))))
     return out
@@ -182,20 +169,17 @@ def recommend(
 
 def merge(recs: list[tuple[list[Reason], int | None]]) -> tuple[list[Reason], int | None]:
     """One System's recommendations over several Revisions: one reason per kind (the alarm with
-    the fewest days left, the union of predecessors), the fewest days left."""
+    the fewest days left, the union of successors), the fewest days left."""
     by_kind: dict[str, Reason] = {}
     for reasons, _ in recs:
         for r in reasons:
             old = by_kind.get(r.kind)
             if old is None or (r.kind == "ALARM_DUE" and r.days_left < old.days_left):
                 by_kind[r.kind] = r
-            elif r.kind == "SUCCESSOR_OF_REGISTERED":
-                names = tuple(sorted(set(old.predecessors) | set(r.predecessors)))
-                by_kind[r.kind] = Reason(r.kind, predecessors=names)
             elif r.kind == "PREDECESSOR_OF_REGISTERED":
                 names = tuple(sorted(set(old.successors) | set(r.successors)))
                 by_kind[r.kind] = Reason(r.kind, successors=names)
-    order = ["DEFAULT_SYSTEM", "ALARM_DUE", "SUCCESSOR_OF_REGISTERED", "PREDECESSOR_OF_REGISTERED"]
+    order = ["DEFAULT_SYSTEM", "ALARM_DUE", "PREDECESSOR_OF_REGISTERED"]
     lefts = [left for _, left in recs if left is not None]
     return [by_kind[k] for k in order if k in by_kind], min(lefts) if lefts else None
 

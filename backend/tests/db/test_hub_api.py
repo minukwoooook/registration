@@ -95,8 +95,9 @@ def test_hub_systems_carry_group_and_description(api, admin_conn):
         assert r.status_code == 200, r.json()
     p = create_project(api)
     evt0 = add_revision(api, p["id"], "EVT0")
-    register(api, s["JIRA"]["id"], p["id"])
-    register(api, s["DVFS"]["id"], p["id"], evt0["id"])
+    # registered successors: JIRA and DVFS come in as missing predecessors
+    register(api, s["LIB"]["id"], p["id"])
+    register(api, s["POWER"]["id"], p["id"], evt0["id"])
 
     hub = api.get(f"/api/v1/projects/{p['id']}/hub", headers=PM).json()
 
@@ -107,8 +108,8 @@ def test_hub_systems_carry_group_and_description(api, admin_conn):
         "JIRA name": ("Infra", "Jira 연동"),
         "LIB name": (None, None),
     }
-    assert shown(hub["revisionMatrix"]) == {"DVFS name": ("Power", "DVFS 테이블")}
-    assert shown(hub["recommendedOnly"]) == {"POWER name": ("Power", None)}
+    assert shown(hub["revisionMatrix"]) == {"POWER name": ("Power", None)}
+    assert shown(hub["recommendedOnly"]) == {"DVFS name": ("Power", "DVFS 테이블")}
 
 
 def test_local_project_has_nothing_to_compare(api):

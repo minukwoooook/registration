@@ -3141,11 +3141,6 @@ export interface components {
             /** Daysleft */
             daysLeft?: number | null;
             /**
-             * Predecessors
-             * @default []
-             */
-            predecessors: string[];
-            /**
              * Successors
              * @default []
              */

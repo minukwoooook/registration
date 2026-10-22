@@ -40,7 +40,7 @@ const MIXED: Hub = {
       name: "LibMgr",
       group: null,
       registrationId: null,
-      recommend: [{ kind: "DEFAULT_SYSTEM", predecessors: [], successors: [] }],
+      recommend: [{ kind: "DEFAULT_SYSTEM", successors: [] }],
     },
   ],
   revisionMatrix: [
@@ -69,7 +69,6 @@ const MIXED: Hub = {
               milestone: "ML2",
               milestoneDate: "2026-09-29",
               daysLeft: -3,
-              predecessors: [],
               successors: [],
             },
           ],
@@ -87,7 +86,7 @@ const MIXED: Hub = {
       cells: {
         "11": {
           registrationId: null,
-          recommend: [{ kind: "SUCCESSOR_OF_REGISTERED", predecessors: ["DVFS"], successors: [] }],
+          recommend: [{ kind: "DEFAULT_SYSTEM", successors: [] }],
         },
       },
     },
@@ -177,10 +176,10 @@ describe("ProjectHubPage (S3 상세 모드)", () => {
     show(MIXED);
     await screen.findByText("Jira");
     expect(screen.queryByText(/추천 System/)).not.toBeInTheDocument();
-    // recommendations without an alarm (기본 System, 선행 등록됨) are not on the hub
+    // a 기본 System recommendation without an alarm is not on the hub
     expect(screen.queryByText("기본 System")).not.toBeInTheDocument();
-    expect(screen.queryByText("DVFS(선행시스템) 등록됨")).not.toBeInTheDocument();
     expect(screen.queryByText("LibMgr")).not.toBeInTheDocument();
+    expect(screen.queryByText("PowerSim")).not.toBeInTheDocument();
     const panel = screen.getByRole("region", { name: "남은 일" });
     expect(within(panel).getByRole("group", { name: "남은 일 집계" })).toHaveTextContent(
       "입력 필요1추가 필요1",

@@ -125,7 +125,7 @@ export function RemainingWork({
             return (
               <div key={`${a.systemId}-${a.revisionId ?? "P"}`} className="reg-work-row">
                 <b style={{ fontSize: 13 }}>{a.name}</b>
-                <span style={tag}>{a.target}</span>
+                {a.target && <span style={tag}>{a.target}</span>}
                 <span
                   data-due={due}
                   style={{
@@ -139,7 +139,7 @@ export function RemainingWork({
                 <span style={{ flexGrow: 1 }} />
                 <Link
                   to={`${addPath}?${revision}system=${a.systemId}`}
-                  aria-label={`${a.name} ${a.target} 추가하기`}
+                  aria-label={a.target ? `${a.name} ${a.target} 추가하기` : `${a.name} 추가하기`}
                   className="reg-need-btn"
                   style={{
                     ...needButton,

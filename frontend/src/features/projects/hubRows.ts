@@ -49,14 +49,14 @@ export type NeedInput = {
 };
 
 /** One 추가 필요 target of the 남은 일 패널: an unregistered cell whose alarm is due, or the
- * missing PR predecessor of a registered P System (spec.md → PR 선행 → P 후행). */
+ * missing predecessor of a registered successor (spec.md → 추천 3번). */
 export type NeedAdd = {
   systemId: number;
   name: string;
   group: string | null;
   revisionId: number | null;
-  /** "Project 공통" or the Revision name. */
-  target: string;
+  /** The Revision name; null for Project 공통 (the line names no target). */
+  target: string | null;
   /** The alarm sentence without the Revision (the target says it), or `<후행>의 선행 시스템`. */
   reason: string;
   /** null: a missing predecessor, no alarm. */
@@ -125,7 +125,7 @@ export function remainingWork(hub: Hub): { needInput: NeedInput[]; needAdd: Need
         name: s.name,
         group,
         revisionId: revision?.id ?? null,
-        target: revision?.name ?? "Project 공통",
+        target: revision?.name ?? null,
         reason: due ? alarmText(due) : reasonText(pred!),
         daysLeft: due ? (due.daysLeft ?? 0) : null,
       },

@@ -70,7 +70,6 @@ const PERF: SystemCandidate = {
       milestone: "ML2",
       milestoneDate: "2026-05-15",
       daysLeft: 14,
-      predecessors: [],
       successors: [],
     },
   ],
@@ -217,6 +216,23 @@ describe("SystemAddPage (S4)", () => {
       name: /Portal/,
     });
     expect(card).toHaveTextContent("선행POM1/2 등록");
+  });
+
+  it("recommends a missing predecessor of a registered successor on a card", async () => {
+    const trace: SystemCandidate = {
+      ...PERF,
+      systemId: 15,
+      name: "TraceX",
+      predecessors: [],
+      daysLeft: null,
+      recommend: [{ kind: "PREDECESSOR_OF_REGISTERED", successors: ["Perf"] }],
+    };
+    show("/projects/1/systems/new?revision=5", [...CANDIDATES, trace]);
+    await userEvent.click(await screen.findByRole("button", { name: /추천 System 1/ }));
+    const card = within(screen.getByRole("region", { name: "추천 System" })).getByRole("button", {
+      name: /TraceX/,
+    });
+    expect(card).toHaveTextContent("Perf의 선행 시스템");
   });
 
   it("starts on 전체 when nothing is recommended", async () => {

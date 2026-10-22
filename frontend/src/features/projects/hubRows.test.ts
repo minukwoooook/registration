@@ -32,7 +32,6 @@ const ALARM = (daysLeft: number, milestone = "ML2") => ({
   milestone,
   milestoneDate: "2026-09-29",
   daysLeft,
-  predecessors: [],
   successors: [],
 });
 
@@ -58,7 +57,7 @@ const WORK: Hub = {
       name: "LibMgr",
       group: null,
       registrationId: null,
-      recommend: [{ kind: "DEFAULT_SYSTEM", predecessors: [], successors: [] }],
+      recommend: [{ kind: "DEFAULT_SYSTEM", successors: [] }],
     },
     {
       systemId: 8,
@@ -90,10 +89,7 @@ const WORK: Hub = {
         "11": {
           registrationId: null,
           daysLeft: -3,
-          recommend: [
-            ALARM(-3),
-            { kind: "SUCCESSOR_OF_REGISTERED", predecessors: ["DVFS"], successors: [] },
-          ],
+          recommend: [ALARM(-3), { kind: "DEFAULT_SYSTEM", successors: [] }],
         },
       },
     },
@@ -118,7 +114,7 @@ const WORK: Hub = {
         "12": { registrationId: null, daysLeft: 0, recommend: [ALARM(0, "ML4")] },
         "11": {
           registrationId: null,
-          recommend: [{ kind: "SUCCESSOR_OF_REGISTERED", predecessors: ["DVFS"], successors: [] }],
+          recommend: [{ kind: "DEFAULT_SYSTEM", successors: [] }],
         },
       },
     },
@@ -143,7 +139,7 @@ describe("remainingWork", () => {
     expect(
       needAdd.map((a) => [a.name, a.target, a.revisionId, a.reason, a.daysLeft, a.systemId]),
     ).toEqual([
-      ["Wiki", "Project 공통", null, "ML1(26-09-29)까지 추가 필요 · 5일 남음", 5, 8],
+      ["Wiki", null, null, "ML1(26-09-29)까지 추가 필요 · 5일 남음", 5, 8],
       ["Alpha", "EVT0", 11, "ML2(26-09-29)까지 추가 필요 · 3일 지남", -3, 6],
       ["PowerSim", "EVT1", 12, "ML4(26-09-29)까지 추가 필요 · 오늘", 0, 11],
     ]);
@@ -157,10 +153,29 @@ describe("remainingWork", () => {
     expect(needAdd.map((a) => a.name)).not.toContain("Jira");
   });
 
-  it("lists a missing PR predecessor of a registered P System, after the alarm of its cell", () => {
+  it("lists a missing P predecessor with no target, so the line reads `ABC  Perf의 선행 시스템`", () => {
+    const hub: Hub = {
+      ...WORK,
+      commonSystems: [
+        {
+          systemId: 14,
+          name: "ABC",
+          group: null,
+          registrationId: null,
+          recommend: [{ kind: "PREDECESSOR_OF_REGISTERED", successors: ["Perf"] }],
+        },
+      ],
+      revisionMatrix: [],
+      recommendedOnly: [],
+    };
+    expect(
+      remainingWork(hub).needAdd.map((a) => [a.name, a.target, a.revisionId, a.reason]),
+    ).toEqual([["ABC", null, null, "Perf의 선행 시스템"]]);
+  });
+
+  it("lists a missing PR predecessor in each Revision, after the alarm of its cell", () => {
     const pred = (successors: string[]) => ({
       kind: "PREDECESSOR_OF_REGISTERED",
-      predecessors: [],
       successors,
     });
     const hub: Hub = {

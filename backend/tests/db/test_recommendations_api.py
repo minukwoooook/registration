@@ -96,16 +96,23 @@ def test_hub_matrix_row_has_recommended_cells_and_predecessors(api, world):
     dvfs = rows["DVFS name"]
     assert dvfs["predecessors"] == ["JIRA name"]
     assert dvfs["cells"][str(world["evt0"]["id"])]["registrationId"] == world["dvfs"]["id"]
-    evt1 = dvfs["cells"][str(world["evt1"]["id"])]
+    # a registered predecessor recommends no successor (POWER, DVFS in EVT1)
+    assert not dvfs["cells"].get(str(world["evt1"]["id"]), {}).get("recommend")
+    assert "POWER name" not in {r["name"] for r in out["recommendedOnly"]}
+
+
+def test_hub_asks_for_the_missing_predecessor_of_a_registered_successor(api, world):
+    register(api, world["s"]["POWER"]["id"], world["p"]["id"], world["evt1"]["id"])
+    rows = {r["name"]: r for r in hub(api, world["p"]["id"])["revisionMatrix"]}
+    evt1 = rows["DVFS name"]["cells"][str(world["evt1"]["id"])]
     assert evt1["registrationId"] is None
     assert evt1["recommend"] == [
         {
-            "kind": "SUCCESSOR_OF_REGISTERED",
+            "kind": "PREDECESSOR_OF_REGISTERED",
             "milestone": None,
             "milestoneDate": None,
             "daysLeft": None,
-            "predecessors": ["JIRA name"],
-            "successors": [],
+            "successors": ["POWER name"],
         }
     ]
 
@@ -113,9 +120,7 @@ def test_hub_matrix_row_has_recommended_cells_and_predecessors(api, world):
 def test_hub_recommended_only_holds_pr_systems_registered_nowhere(api, world):
     out = hub(api, world["p"]["id"])
     only = {r["name"]: r for r in out["recommendedOnly"]}
-    assert set(only) == {"POWER name", "PERF name"}
-    power = only["POWER name"]["cells"]
-    assert list(power) == [str(world["evt0"]["id"])]  # only where DVFS is registered
+    assert set(only) == {"PERF name"}
     perf = only["PERF name"]["cells"][str(world["evt1"]["id"])]
     assert perf["daysLeft"] == 10
     assert perf["recommend"][0] == {
@@ -123,7 +128,6 @@ def test_hub_recommended_only_holds_pr_systems_registered_nowhere(api, world):
         "milestone": "ML2",
         "milestoneDate": "2026-05-11",
         "daysLeft": 10,
-        "predecessors": [],
         "successors": [],
     }
 
@@ -172,17 +176,21 @@ def candidates(api, project_id, revision_id=None):
 
 
 def test_candidates_carry_reasons_for_the_revision(api, world):
+    register(api, world["s"]["POWER"]["id"], world["p"]["id"], world["evt1"]["id"])
     got = candidates(api, world["p"]["id"], world["evt1"]["id"])
-    assert kinds(got["DVFS name"]) == ["SUCCESSOR_OF_REGISTERED"]
+    assert kinds(got["DVFS name"]) == ["PREDECESSOR_OF_REGISTERED"]
     assert kinds(got["PERF name"]) == ["ALARM_DUE"] and got["PERF name"]["daysLeft"] == 10
-    assert kinds(got["POWER name"]) == []  # DVFS is not registered in EVT1
     assert kinds(got["LIB name"]) == ["DEFAULT_SYSTEM"]
     assert kinds(got["JIRA name"]) == []
+    # EVT0 has DVFS but no POWER: nothing to ask either way
+    got = candidates(api, world["p"]["id"], world["evt0"]["id"])
+    assert kinds(got["POWER name"]) == []
 
 
 def test_candidates_without_revision_merge_pr_reasons(api, world):
+    register(api, world["s"]["POWER"]["id"], world["p"]["id"], world["evt1"]["id"])
     got = candidates(api, world["p"]["id"])
-    assert kinds(got["POWER name"]) == ["SUCCESSOR_OF_REGISTERED"]
+    assert kinds(got["DVFS name"]) == ["PREDECESSOR_OF_REGISTERED"]
     assert got["PERF name"]["daysLeft"] == 10
     # the merged alarm keeps the date of the Revision it came from (EVT1 ML2)
     assert got["PERF name"]["recommend"][0]["milestoneDate"] == "2026-05-11"

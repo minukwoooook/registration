@@ -126,48 +126,63 @@ def test_pr_default_without_revisions_is_not_recommended():
     assert run(project(revisions=()), systems(PR3), defaults=[3]) == {}
 
 
-# --- successors ------------------------------------------------------------------------------
+# --- missing predecessors (spec.md → 추천 3번) -----------------------------------------------
 
 
-def test_successor_of_registered_p_predecessor_pr_in_every_revision_without_it():
-    p = project({(1, None): "IN_PROGRESS", (3, 4): "INCOMPLETE"})
+def pred_missing(*successors: str) -> Reason:
+    return Reason("PREDECESSOR_OF_REGISTERED", successors=successors)
+
+
+def test_p_predecessor_of_a_registered_p_is_recommended_at_project_level():
+    got = run(project({(9, None): "IN_PROGRESS"}), systems(P1, P9), preds={9: [1]})
+    assert got == {(1, None): ([pred_missing("LibMgr")], None)}
+
+
+def test_pr_predecessor_of_a_registered_pr_only_in_the_successors_revision():
+    got = run(project({(7, 4): "INCOMPLETE"}), systems(PR3, PR7), preds={7: [3]})
+    assert got == {(3, 4): ([pred_missing("Perf")], None)}
+
+
+def test_p_predecessor_of_a_pr_registered_in_any_revision_once_at_project_level():
+    p = project({(3, 4): "IN_PROGRESS", (3, 5): "INCOMPLETE"})
     got = run(p, systems(P1, PR3), preds={3: [1]})
-    assert got == {(3, 5): ([Reason("SUCCESSOR_OF_REGISTERED", predecessors=("JIRA",))], None)}
+    assert got == {(1, None): ([pred_missing("DVFS")], None)}
 
 
-def test_successor_of_pr_predecessor_only_where_the_predecessor_is_registered():
-    p = project({(3, 4): "IN_PROGRESS"})
-    got = run(p, systems(PR3, PR11), preds={11: [3]})
-    assert set(got) == {(11, 4)}
+def test_only_the_direct_predecessor_is_recommended():
+    p = project({(11, 4): "IN_PROGRESS"})
+    got = run(p, systems(PR3, PR7, PR11), preds={7: [3], 11: [7]})
+    assert set(got) == {(7, 4)}
 
 
-def test_successor_of_p_predecessor_p():
-    got = run(project({(1, None): "DONE"}), systems(P1, P9), preds={9: [1]})
-    assert set(got) == {(9, None)}
+def test_a_registered_predecessor_recommends_no_successor():
+    p = project({(1, None): "IN_PROGRESS", (3, 4): "IN_PROGRESS"})
+    assert run(p, systems(P1, P9, PR3, PR7), preds={9: [1], 7: [3]}) == {}
 
 
-def test_deactivated_predecessor_is_no_reason():
-    p = project({(1, None): "DEACTIVATED"})
-    assert run(p, systems(P1, PR3), preds={3: [1]}) == {}
+def test_a_deactivated_predecessor_counts_as_registered():
+    p = project({(9, None): "IN_PROGRESS", (1, None): "DEACTIVATED"})
+    assert run(p, systems(P1, P9), preds={9: [1]}) == {}
+
+
+@pytest.mark.parametrize("status", ["DONE", "DEACTIVATED"])
+def test_a_finished_pr_successor_asks_for_no_predecessor(status):
+    assert run(project({(7, 4): status}), systems(PR3, PR7), preds={7: [3]}) == {}
+
+
+def test_an_unregistrable_p_predecessor_is_not_asked():
+    jira = SystemFacts(1, "JIRA", "P", published=False)
+    assert run(project({(9, None): "IN_PROGRESS"}), systems(jira, P9), preds={9: [1]}) == {}
 
 
 def test_reasons_are_merged_per_cell():
-    p = project({(1, None): "IN_PROGRESS", (9, None): "IN_PROGRESS"}, revisions=(4,))
-    got = run(p, systems(P1, P9, PR3), defaults=[3], preds={3: [1, 9]})
+    p = project({(7, 4): "IN_PROGRESS", (11, 4): "IN_PROGRESS"}, revisions=(4,))
+    got = run(p, systems(PR3, PR7, PR11), defaults=[3], preds={7: [3], 11: [3]})
     reasons, _ = got[(3, 4)]
-    assert reasons == [
-        Reason("DEFAULT_SYSTEM"),
-        Reason("SUCCESSOR_OF_REGISTERED", predecessors=("JIRA", "LibMgr")),
-    ]
+    assert reasons == [Reason("DEFAULT_SYSTEM"), pred_missing("Perf", "PowerSim")]
 
 
 # --- PR predecessor → P successor (spec.md → PR 선행 → P 후행) --------------------------------
-
-
-def test_successor_p_of_a_pr_predecessor_registered_in_any_revision():
-    got = run(project({(3, 4): "INCOMPLETE"}), systems(PR3, P9), preds={9: [3]})
-    assert got[(9, None)] == ([Reason("SUCCESSOR_OF_REGISTERED", predecessors=("DVFS",))], None)
-    assert run(project({(3, 4): "DEACTIVATED"}), systems(PR3, P9), preds={9: [3]}) == {}
 
 
 def test_pr_predecessor_of_a_registered_p_is_recommended_where_it_is_missing():
@@ -250,16 +265,13 @@ def test_merge_keeps_one_reason_per_kind():
         [
             Reason("DEFAULT_SYSTEM"),
             Reason("ALARM_DUE", milestone="ML1", days_left=4, milestone_date=d(4)),
-            Reason("SUCCESSOR_OF_REGISTERED", predecessors=("B",)),
         ],
         4,
     )
-    c = ([Reason("SUCCESSOR_OF_REGISTERED", predecessors=("A", "B"))], None)
-    assert merge([a, b, c]) == (
+    assert merge([a, b]) == (
         [
             Reason("DEFAULT_SYSTEM"),
             Reason("ALARM_DUE", milestone="ML1", days_left=4, milestone_date=d(4)),
-            Reason("SUCCESSOR_OF_REGISTERED", predecessors=("A", "B")),
         ],
         4,
     )

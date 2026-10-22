@@ -127,13 +127,12 @@ test("registered Systems sit in Group → System tables; the hub shows no recomm
   await expect(rows.nth(2)).toContainText("미분류");
   await expect(rows.nth(2)).toContainText(loose.name);
 
-  // the successor is only recommended: not in the Revision별 table, and no card lists it
+  // the unregistered successor is not in the Revision별 table, and no card lists it
   const matrix = card("Revision별 System");
   await expect(matrix.getByText(succ.name)).toHaveCount(0);
   await expect(app.getByText("추천 System · 아직 등록되지 않음")).toHaveCount(
     0,
   );
-  await expect(app.getByText(`${base.name}(선행시스템) 등록됨`)).toHaveCount(0);
   await expect(app.getByText(succ.name)).toHaveCount(0);
 
   // registered in EVT0: a row in the Revision별 table, EVT1 a grey + 추가

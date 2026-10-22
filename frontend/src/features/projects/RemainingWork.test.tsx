@@ -17,7 +17,7 @@ const input = (name: string, revisionName: string | null, id: number, missing = 
 const add = (
   name: string,
   revisionId: number | null,
-  target: string,
+  target: string | null,
   daysLeft: number,
   systemId: number,
 ): NeedAdd => ({
@@ -52,7 +52,7 @@ function showOpen(needInput: NeedInput[], needAdd: NeedAdd[]) {
 }
 
 const INPUTS = [input("Jira", null, 20, 2), input("Perf", "EVT0", 43, 4)];
-const ADDS = [add("Wiki", null, "Project 공통", 14, 8), add("Bus Config", 11, "EVT0", -3, 2)];
+const ADDS = [add("Wiki", null, null, 14, 8), add("Bus Config", 11, "EVT0", -3, 2)];
 
 describe("RemainingWork (S3 남은 일 패널)", () => {
   it("counts 입력 필요 first and 추가 필요 second, and lists them below", () => {
@@ -77,7 +77,7 @@ describe("RemainingWork (S3 남은 일 패널)", () => {
 
   it("opens System 추가 with the System and Revision chosen from 추가하기 ›", () => {
     const panel = showOpen([], ADDS);
-    expect(within(panel).getByRole("link", { name: "Wiki Project 공통 추가하기" })).toHaveAttribute(
+    expect(within(panel).getByRole("link", { name: "Wiki 추가하기" })).toHaveAttribute(
       "href",
       "/projects/1/systems/new?system=8",
     );
@@ -97,6 +97,15 @@ describe("RemainingWork (S3 남은 일 패널)", () => {
       "data-due",
       "overdue",
     );
+  });
+
+  it("names the Revision of a Revision별 line and nothing for a Project 공통 one", () => {
+    const panel = showOpen([], ADDS);
+    const wiki = within(panel).getByText("Wiki").closest(".reg-work-row") as HTMLElement;
+    expect(wiki.textContent).toBe("WikiML3(26-12-01)까지 추가 필요 · 14일 남음추가하기 ›");
+    const bus = within(panel).getByText("Bus Config").closest(".reg-work-row") as HTMLElement;
+    expect(within(bus).getByText("EVT0")).toBeInTheDocument();
+    expect(within(panel).queryByText("Project 공통")).not.toBeInTheDocument();
   });
 
   it("writes a missing predecessor in plain orange, without a due mark", () => {

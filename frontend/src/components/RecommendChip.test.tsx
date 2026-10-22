@@ -8,7 +8,7 @@ describe("RecommendChip", () => {
     renderAt(
       <RecommendChip
         name="LibMgr"
-        reasons={[{ kind: "DEFAULT_SYSTEM", predecessors: [], successors: [] }]}
+        reasons={[{ kind: "DEFAULT_SYSTEM", successors: [] }]}
         to="/projects/1/systems/new?system=9"
       />,
     );
@@ -22,8 +22,8 @@ describe("RecommendChip", () => {
     renderAt(
       <RecommendChip
         reasons={[
-          { kind: "ALARM_DUE", milestone: "ML2", daysLeft: 14, predecessors: [], successors: [] },
-          { kind: "DEFAULT_SYSTEM", predecessors: [], successors: [] },
+          { kind: "ALARM_DUE", milestone: "ML2", daysLeft: 14, successors: [] },
+          { kind: "DEFAULT_SYSTEM", successors: [] },
         ]}
         daysLeft={14}
         to="/x"
@@ -37,9 +37,7 @@ describe("RecommendChip", () => {
   it("marks a passed Milestone as overdue", () => {
     renderAt(
       <RecommendChip
-        reasons={[
-          { kind: "ALARM_DUE", milestone: "ML2", daysLeft: -3, predecessors: [], successors: [] },
-        ]}
+        reasons={[{ kind: "ALARM_DUE", milestone: "ML2", daysLeft: -3, successors: [] }]}
         daysLeft={-3}
         to="/x"
       />,
@@ -52,9 +50,7 @@ describe("RecommendChip", () => {
     renderAt(
       <RecommendChip
         name="Perf"
-        reasons={[
-          { kind: "ALARM_DUE", milestone: "ML2", daysLeft: 5, predecessors: [], successors: [] },
-        ]}
+        reasons={[{ kind: "ALARM_DUE", milestone: "ML2", daysLeft: 5, successors: [] }]}
         daysLeft={5}
         to="/x"
       />,
@@ -71,17 +67,15 @@ describe("RecommendChip", () => {
         <RecommendChip
           name="EVT0"
           label="PowerSim EVT0 등록"
-          tip="DVFS(선행시스템) 등록됨"
-          reasons={[{ kind: "SUCCESSOR_OF_REGISTERED", predecessors: ["DVFS"], successors: [] }]}
+          tip="Perf의 선행 시스템"
+          reasons={[{ kind: "PREDECESSOR_OF_REGISTERED", successors: ["Perf"] }]}
           to="/a"
         />
         <RecommendChip
           name="EVT1"
           label="PowerSim EVT1 등록"
           tip="EVT1 ML2(26-09-29)까지 추가 필요 · 3일 지남"
-          reasons={[
-            { kind: "ALARM_DUE", milestone: "ML2", daysLeft: -3, predecessors: [], successors: [] },
-          ]}
+          reasons={[{ kind: "ALARM_DUE", milestone: "ML2", daysLeft: -3, successors: [] }]}
           daysLeft={-3}
           to="/b"
         />
@@ -89,7 +83,7 @@ describe("RecommendChip", () => {
     );
     const plain = screen.getByRole("link", { name: "PowerSim EVT0 등록" });
     expect(plain).toHaveTextContent(/^\+EVT0$/);
-    expect(plain).toHaveAttribute("title", "DVFS(선행시스템) 등록됨");
+    expect(plain).toHaveAttribute("title", "Perf의 선행 시스템");
     const due = screen.getByRole("link", { name: "PowerSim EVT1 등록" });
     expect(due).toHaveTextContent(/^!EVT1$/);
     expect(due).toHaveAttribute("data-due", "overdue");

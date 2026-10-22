@@ -132,7 +132,6 @@ def reasons_out(reasons: list[Reason]) -> list[ReasonOut]:
             milestone=r.milestone,
             milestone_date=r.milestone_date,
             days_left=r.days_left,
-            predecessors=list(r.predecessors),
             successors=list(r.successors),
         )
         for r in reasons
