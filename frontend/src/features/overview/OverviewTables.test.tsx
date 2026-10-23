@@ -13,7 +13,7 @@ const ROW: OverviewRow = {
   productType: "SOC",
   revisionCount: 2,
   praDate: "2026-07-22",
-  counts: { registered: 9, inProgress: 6, incomplete: 2, addNeeded: 1, recommended: 2 },
+  counts: { registered: 9, inProgress: 6, incomplete: 2, addNeeded: 1 },
 };
 const EMPTY: OverviewRow = {
   ...ROW,
@@ -24,7 +24,7 @@ const EMPTY: OverviewRow = {
   productType: null,
   revisionCount: 0,
   praDate: null,
-  counts: { registered: 1, inProgress: 0, incomplete: 0, addNeeded: 0, recommended: 0 },
+  counts: { registered: 1, inProgress: 0, incomplete: 0, addNeeded: 0 },
 };
 const ptype = (code: string) => (code === "SOC" ? "SoC" : code);
 
@@ -113,7 +113,7 @@ describe("ProjectTable", () => {
                   revisionName: "EVT2",
                   registrationId: null,
                   status: null,
-                  recommend: [{ kind: "DEFAULT_SYSTEM", successors: [] }],
+                  recommend: [{ kind: "PREDECESSOR_OF_REGISTERED", successors: ["Perf"] }],
                 },
               ],
             },
@@ -128,7 +128,7 @@ describe("ProjectTable", () => {
     );
     expect(screen.getByRole("columnheader", { name: "DVFS 상태" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /EVT0/ })).toHaveAttribute("href", "/registrations/30");
-    expect(screen.getByRole("link", { name: "EVT2 추천: 기본 System" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "EVT2 추천: Perf의 선행 시스템" })).toHaveAttribute(
       "href",
       "/projects/1/systems/new?revision=6&system=3",
     );
@@ -140,7 +140,7 @@ const SYS_ROW: OverviewSystemRow = {
   name: "Perf",
   scope: "PR",
   ownerNames: ["이준서"],
-  counts: { inProgress: 1, incomplete: 1, done: 0, deactivated: 0, addNeeded: 1, recommended: 1 },
+  counts: { inProgress: 1, incomplete: 1, done: 0, deactivated: 0, addNeeded: 1 },
   chips: [
     {
       projectId: 1,

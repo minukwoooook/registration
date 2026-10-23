@@ -56,7 +56,7 @@ flowchart LR
 
 ### S1 등록 현황
 - Project 기준 보기: Project 1줄 요약 표(펼침 없음). System 필터를 걸면 해당 System 상태 열이 추가된다. Project 칸은 큰 글씨 PLM Project Name(없으면 표시명), 아래 작은 글씨 표시명(팀별 과제명, 없으면 Project NickName)이고 Project Code는 쓰지 않는다.
-- System 기준 보기: System 행 + Project 상태 칩.
+- System 기준 보기: System 행 + Project 상태 칩(미등록 칸은 추가 필요만).
 - 제목 "Project System 현황", 설명(사용법 안내) "Project를 눌러 System을 추가하고 정보를 입력하세요. 입력 필요 건수는 아래 표에서 확인할 수 있습니다.", 오른쪽 [+ Project](primary).
 - 요약 패널(한 패널 4칸, 누르지 않는다): 지금 표에 보이는 행으로 센다. Project 기준 보기는 `Project 수 · 입력 완료 · 입력 필요 · 추가 필요`, System 기준 보기는 첫 칸이 `System 수`다. 나머지 세 칸은 행 개수(`counts`)의 합이다.
 - 알림 배너: 팀 필터를 따른다(전체면 "Project 알림", 내 팀이면 "내 팀 Project 알림"). 머리에는 이름만 두고 건수와 `|`는 두지 않는다(수는 요약 패널에만). 칩은 기한이 있는 건(추가 필요 `<label> D-N`, 입력 필요 `<label> 입력 필요 N · D-N`)을 D-값 오름차순으로 먼저, 선행 누락(`<label> · <후행 이름>의 선행 시스템`)을 뒤에 둔다. 기한 없는 입력 필요는 칩으로 내지 않는다. 칩에 텍스트 기호(`◐` `!`)를 넣지 않는다. 처음 5개만 보이고 [모두 보기 (N)]로 편다. 칩이 없으면 "처리할 알림이 없습니다"(spec.md → 등록 현황 페이지).

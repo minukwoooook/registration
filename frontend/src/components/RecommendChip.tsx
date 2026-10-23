@@ -30,14 +30,14 @@ type Props = {
   tip?: string;
 };
 
-// A recommended, unregistered cell (screens.md → 공통 표시 규칙): a dashed chip with the reason,
-// or for a due alarm "추가 필요 D-N" (bold orange) / "기한 지남 D+N" (bold red).
+// A 추가 필요 cell of S1 (ui/style.md → 상태 표시): a missing predecessor is an orange outline with
+// the reason, a due alarm "추가 필요 D-N" (bold orange) / "기한 지남 D+N" (bold red).
 export function RecommendChip({ name, reasons, daysLeft, to, label, tip }: Props) {
   const alarm = reasons.find((r) => r.kind === "ALARM_DUE");
   const due = daysLeft == null ? "none" : daysLeft < 0 ? "overdue" : "soon";
   const look: CSSProperties =
     due === "none"
-      ? { border: `1px dashed ${C.primaryDashed}`, color: C.primary }
+      ? { border: `1px solid ${STATE.need.fg}`, color: STATE.need.fg }
       : {
           border: `1.5px solid ${due === "overdue" ? C.required : STATE.need.fg}`,
           color: due === "overdue" ? C.required : STATE.need.fg,

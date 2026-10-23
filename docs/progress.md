@@ -49,6 +49,7 @@
 | [P9w 추가 필요 정의 통일 · S1 알림 배너](plan/P9w-add-needed-alerts.md) | 완료 | 2026-10-22 | `p9w-done` |
 | [P9x S3 남은 일 패널](plan/P9x-hub-remaining-work.md) | 완료 | 2026-10-23 | `p9x-done` |
 | [P9y 삭제 확인 Registration 수](plan/P9y-delete-confirm-count.md) | 완료 | 2026-10-23 | `p9y-done` |
+| [P9z S1 칩 추가 필요 기준](plan/P9z-s1-add-needed-chips.md) | 완료 | 2026-10-23 | `p9z-done` |
 | P10 이관 준비 | 대기 | | |
 | P11 배치 연동 (Airflow) | 대기 | | |
 
@@ -73,14 +74,6 @@ P10(이관 준비) 이전에 정리해 둔 것이다. 각 항목의 출처는 �
 - P9e에서 사용자 피드백 4가지를 고쳤지만 실제 사용자가 풀렸다고 보는지는 아직 모른다. 같은 사용자에게 다시 보여 주고 막히는 곳을 확인한다 ([P9e](progress/P9e-ux-clarity.md)).
 - E2E는 `db-reset` 기준이다. snapshot을 깐 상태에서는 돌려 보지 않았다 ([notes.md](progress/notes.md) 「로컬 DB snapshot」).
 - E2E가 한 번씩 실패하고 원인을 조사하지 않았다: P0 "an ADMIN sees the ADMIN menu"(iframe 5초), P8 상태 체크 탭 대기 조건, P3 "a team's alias …", P4 "a regex mismatch and a value over 4000 bytes …"(P9l 전체 실행에서 실패, 단독 재실행은 통과). 다시 나오면 해당 대기 조건을 본다.
-
-**P9e에서 남긴 정리** ([P9e](progress/P9e-ux-clarity.md))
-- 백엔드 응답의 `counts.recommended`를 화면이 더 이상 쓰지 않는다. 지울 때는 Backend 테스트와 함께 정한다.
-- S1 System Group 필터가 "그룹 System이 등록되었거나 추천되는 Project"를 남기는 규칙을 "추가 필요" 기준으로 좁힐지 정한다(추천 열이 없어졌다).
-- S1 System 기준 보기의 Project 칩에 알람 없는 추천 칩이 남아 있다. 허브처럼 알람만 남길지 정한다.
-
-**P9v에서 남긴 정리** ([P9v](progress/P9v-missing-predecessor.md))
-- 추천 엔진 변경으로 S1 System 기준 보기의 칩에 선행 누락 칩이 늘고 "선행시스템 등록됨" 칩은 없어졌다. System Group 필터의 "추천되는 Project"도 같은 기준을 따른다. 위 P9e 항목(알람만 남길지)과 함께 정한다.
 
 **알려진 한계 (설계상 남겨 둠)**
 - Link 동기화로 바뀐 값을 `:in_*`로 참조하는 기본값 쿼리는 다시 채우지 않는다 ([P6](progress/P6-link-prefill.md), [P9](progress/P9-bulk-apply.md)).

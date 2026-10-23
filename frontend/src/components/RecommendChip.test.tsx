@@ -4,18 +4,20 @@ import { renderAt } from "../test/render";
 import { RecommendChip } from "./RecommendChip";
 
 describe("RecommendChip", () => {
-  it("links a dashed chip with the first reason to the System 추가 screen", () => {
+  it("links a missing predecessor to the System 추가 screen, outlined orange, not dashed or bold", () => {
     renderAt(
       <RecommendChip
         name="LibMgr"
-        reasons={[{ kind: "DEFAULT_SYSTEM", successors: [] }]}
+        reasons={[{ kind: "PREDECESSOR_OF_REGISTERED", successors: ["Perf"] }]}
         to="/projects/1/systems/new?system=9"
       />,
     );
-    const link = screen.getByRole("link", { name: "LibMgr 추천: 기본 System" });
+    const link = screen.getByRole("link", { name: "LibMgr 추천: Perf의 선행 시스템" });
     expect(link).toHaveAttribute("href", "/projects/1/systems/new?system=9");
-    expect(link).toHaveTextContent("+LibMgr 기본 System");
+    expect(link).toHaveTextContent("+LibMgr Perf의 선행 시스템");
     expect(link).toHaveAttribute("data-due", "none");
+    // S1 has only 추가 필요 chips, so no dashed look (ui/style.md → 상태 표시)
+    expect(link).toHaveStyle({ color: "#a85524", border: "1px solid #a85524", fontWeight: "500" });
   });
 
   it("shows a due alarm as D-N in a bold chip", () => {

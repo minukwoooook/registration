@@ -89,7 +89,7 @@ function Progress({ counts }: { counts: OverviewRow["counts"] }) {
 const addPath = (projectId: number, systemId: number, revisionId: number | null) =>
   `/projects/${projectId}/systems/new?${revisionId != null ? `revision=${revisionId}&` : ""}system=${systemId}`;
 
-/** A registered cell (→ S5) or a recommended one (→ S4), named `name` (Revision, Project). */
+/** A registered cell (→ S5) or a 추가 필요 one (→ S4), named `name` (Revision, Project). */
 function CellChip({
   cell,
   name,
@@ -253,8 +253,8 @@ function summary(c: OverviewSystemRow["counts"]): string {
     .join(" · ");
 }
 
-// S1 System 기준 보기 (canvas F2): one row per System, its Projects as status chips; recommended
-// ones are dashed.
+// S1 System 기준 보기 (canvas F2): one row per System, its Projects as status chips; unregistered
+// ones only when 추가 필요, outlined orange.
 export function SystemTable({ rows }: { rows: OverviewSystemRow[] }) {
   return (
     <Table<OverviewSystemRow>

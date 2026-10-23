@@ -22,7 +22,7 @@ const DATA: Overview = {
       productType: "SOC",
       revisionCount: 2,
       praDate: "2026-07-22",
-      counts: { registered: 2, inProgress: 1, incomplete: 1, addNeeded: 0, recommended: 0 },
+      counts: { registered: 2, inProgress: 1, incomplete: 1, addNeeded: 0 },
     },
   ],
   systemRows: [
@@ -37,7 +37,6 @@ const DATA: Overview = {
         done: 0,
         deactivated: 0,
         addNeeded: 0,
-        recommended: 0,
       },
       chips: [],
     },
@@ -128,7 +127,8 @@ describe("OverviewPage (S1 등록 현황)", () => {
     show("/overview?system=3");
     await screen.findByText("A칩");
     expect(last().get("system")).toBe("3");
-    expect(screen.getByText("DVFS가 등록·추천된 Project 1건")).toBeInTheDocument();
+    // the rows are those where it is registered or 추가 필요 (spec.md → 등록 현황 페이지)
+    expect(screen.getByText("DVFS가 등록되었거나 추가 필요인 Project 1건")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "DVFS 값 비교 →" })).toHaveAttribute(
       "href",
       "/systems/3",

@@ -92,7 +92,6 @@ def test_my_team_rows(api, world):
         "inProgress": 1,
         "incomplete": 1,
         "addNeeded": 1,
-        "recommended": 1,
     }
 
 
@@ -246,11 +245,52 @@ def test_system_view_rows_and_chips(api, world):
         "done": 0,
         "deactivated": 0,
         "addNeeded": 1,
-        "recommended": 1,
     }
     chip = perf["chips"][0]
     assert (chip["revisionName"], chip["registrationId"], chip["daysLeft"]) == ("EVT1", None, 10)
     assert chip["recommend"][0]["kind"] == "ALARM_DUE"
+
+
+def _default(api, *system_ids: int):
+    """SOC's Default Systems, set after A-Chip exists: it is recommended there, not registered."""
+    r = api.put(
+        "/api/v1/admin/product-types/SOC/defaults",
+        json={"systemIds": list(system_ids)},
+        headers=ADMIN,
+    )
+    assert r.status_code == 200, r.json()
+
+
+def test_a_default_only_cell_is_no_chip_and_keeps_no_project(api, world, admin_conn):
+    # S1 shows only 추가 필요 of the unregistered cells (spec.md → 등록 현황 페이지)
+    lib = publish_system(api, "LIB", "P", section("common", text_input("x")))
+    with admin_conn.cursor() as cur:
+        cur.execute(
+            "UPDATE R_SYS_SYSTEM SET SYSTEM_GROUP = 'Lib' WHERE SYSTEM_ID = :s", s=lib["id"]
+        )
+    admin_conn.commit()
+    _default(api, lib["id"])
+    assert "LIB name" not in {r["name"] for r in overview(api, view="system")["systemRows"]}
+    assert overview(api, system=lib["id"])["rows"] == []
+    assert overview(api, systemGroup="Lib")["rows"] == []
+
+    # registered in B-Sensor: the row is there, with B-Sensor's chip only
+    register(api, lib["id"], world["b"]["id"], headers=PM2)
+    rows = {r["name"]: r for r in overview(api, view="system")["systemRows"]}
+    assert [c["displayName"] for c in rows["LIB name"]["chips"]] == ["B-Sensor"]
+    out = overview(api, system=lib["id"])
+    assert [r["code"] for r in out["rows"]] == ["PRB"]
+
+
+def test_a_default_cell_with_a_due_alarm_stays_a_chip(api, world):
+    # PERF (PR) is a Default System: EVT0 is only that, EVT1 also has the alarm
+    _default(api, world["perf"]["id"])
+    rows = {r["name"]: r for r in overview(api, view="system")["systemRows"]}
+    chips = rows["PERF name"]["chips"]
+    assert [c["revisionName"] for c in chips] == ["EVT1"]
+    assert [r["kind"] for r in chips[0]["recommend"]] == ["DEFAULT_SYSTEM", "ALARM_DUE"]
+    cells = overview(api, system=world["perf"]["id"])["rows"][0]["systemColumn"]["cells"]
+    assert [(c["revisionName"], c["daysLeft"]) for c in cells] == [("EVT1", 10)]
 
 
 def test_system_view_follows_the_team_filter(api, world):
@@ -277,7 +317,7 @@ def _counts(out) -> dict:
 
 
 def test_group_filter_narrows_rows_and_counts_to_the_group(api, grouped):
-    zero = dict.fromkeys(["registered", "inProgress", "incomplete", "addNeeded", "recommended"], 0)
+    zero = dict.fromkeys(["registered", "inProgress", "incomplete", "addNeeded"], 0)
     assert _counts(overview(api, systemGroup="Infra")) == {
         "PRA": {**zero, "registered": 1, "incomplete": 1}
     }  # B-Sensor has no Infra System
@@ -291,9 +331,7 @@ def test_group_filter_narrows_rows_and_counts_to_the_group(api, grouped):
 def test_unclassified_filter_takes_systems_without_a_group(api, grouped):
     # PERF is only recommended (alarm due) in A-Chip.
     zero = dict.fromkeys(["registered", "inProgress", "incomplete"], 0)
-    assert _counts(overview(api, systemGroup="__NONE__")) == {
-        "PRA": {**zero, "addNeeded": 1, "recommended": 1}
-    }
+    assert _counts(overview(api, systemGroup="__NONE__")) == {"PRA": {**zero, "addNeeded": 1}}
 
 
 def test_group_and_system_filters_both_apply(api, grouped):

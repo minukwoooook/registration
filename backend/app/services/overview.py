@@ -32,6 +32,8 @@ class _Project:
         self.rev_names = {r.id: r.name for r in view.revisions}
 
     def cell(self, system_id: int, revision_id: int | None) -> Cell | None:
+        """The Registration, or an unregistered 추가 필요 cell; None otherwise (a Default System
+        alone is not shown in S1)."""
         key = (system_id, revision_id)
         b = self.view.regs.get(key)
         base = {"revision_id": revision_id, "revision_name": self.rev_names.get(revision_id)}
@@ -44,7 +46,7 @@ class _Project:
                 missing_count=b.missing_count,
                 days_left=left,
             )
-        if key in self.recs:
+        if key in self.recs and _needs_add(*self.recs[key]):
             reasons, left = self.recs[key]
             return Cell(
                 **base,
@@ -143,7 +145,6 @@ def _project_row(p: _Project, system_id: int | None, shown: set[int]) -> Project
             in_progress=statuses.count("IN_PROGRESS"),
             incomplete=statuses.count("INCOMPLETE"),
             add_needed=sum(1 for reasons, left in recs if _needs_add(reasons, left)),
-            recommended=len(recs),
         ),
         system_column=SystemColumn(cells=p.cells(system_id)) if system_id else None,
     )
@@ -173,12 +174,7 @@ def _system_rows(world: World, visible: list[_Project], shown: set[int]) -> list
                     incomplete=statuses.count("INCOMPLETE"),
                     done=statuses.count("DONE"),
                     deactivated=statuses.count("DEACTIVATED"),
-                    add_needed=sum(
-                        1
-                        for c in chips
-                        if c.status is None and _needs_add(c.recommend, c.days_left)
-                    ),
-                    recommended=sum(1 for c in chips if c.status is None),
+                    add_needed=sum(1 for c in chips if c.status is None),
                 ),
                 chips=chips,
             )

@@ -240,7 +240,7 @@ export function OverviewPage() {
                 style={{ display: "flex", alignItems: "center", gap: 10, padding: "0 23px 14px" }}
               >
                 <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                  {systemName}가 등록·추천된 Project {data.data.rows.length}건
+                  {systemName}가 등록되었거나 추가 필요인 Project {data.data.rows.length}건
                 </Typography.Text>
                 <span style={{ flexGrow: 1 }} />
                 <Link to={`/systems/${system}`} style={linkButton()}>

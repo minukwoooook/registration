@@ -125,9 +125,9 @@
 - **Project 기준 보기(기본)**: Project 1개를 1줄로 요약한다. 열은 Revision 수·PRA Date, 추가한 System(등록 수), 입력 완료, 입력 필요, 추가 필요, 진행 막대이며 개수 열로 정렬할 수 있다. System이 수십 개여도 열로 펼치지 않는다.
   - 추가 필요는 미등록 칸([System, Revision] 단위, P System은 Project 단위) 중 알람이 도래했거나(기한 지남 포함) 선행 누락(비즈니스 규칙 '추천' 3번)인 칸의 수다. 한 칸이 둘 다면 1로 센다. 허브 남은 일의 추가 필요와 같은 집합이다. 기본 System이라서만 추천되는 칸은 세지 않고 System 추가 화면의 [추천]에서만 본다.
   - 행을 클릭하면 Project 허브로 이동한다. 펼침 영역은 두지 않는다. 필터, 정렬, 스크롤 상태는 URL에 보관하고, 허브의 [← Project System 현황]으로 돌아오면 복원한다.
-  - System 필터를 적용하면 목록을 해당 System이 등록되었거나 추천되는 Project로 좁히고, **해당 System 상태 열**(PR System은 Revision별 칩)을 추가한다. [값 비교]를 누르면 System 기준 화면으로 간다.
-  - **System Group 필터**를 적용하면 목록과 개수 모두 그 그룹의 System만 대상으로 한다. 그룹 System이 등록되었거나 추천되는 Project만 남고, 추가한 System·입력 완료·입력 필요·추가 필요도 그 System들만 센다. System 필터를 함께 쓰면 두 조건을 모두 적용하고, System 필터의 선택지는 그 그룹의 System으로 좁힌다. 그룹을 바꿀 때 고른 System이 그 그룹에 없으면 System 필터를 해제한다. 미분류도 고를 수 있다. 개수 기준이 바뀌었음을 알 수 있도록 필터가 걸린 동안 표 위에 "<그룹> 그룹 System 기준"을 표시한다.
-- **System 기준 보기(전환)**: 행은 System이고, 그 System이 지원하는 Project를 상태 칩으로 보여준다. System 이름을 누르면 System 기준 화면으로 간다. System Group 필터를 적용하면 그 그룹의 System 행만 보인다.
+  - System 필터를 적용하면 목록을 해당 System이 등록되었거나 추가 필요인 Project로 좁히고, **해당 System 상태 열**(PR System은 Revision별 칩)을 추가한다. 열의 미등록 칸은 추가 필요인 칸만 칩으로 보인다. [값 비교]를 누르면 System 기준 화면으로 간다.
+  - **System Group 필터**를 적용하면 목록과 개수 모두 그 그룹의 System만 대상으로 한다. 그룹 System이 등록되었거나 추가 필요인 Project만 남고, 추가한 System·입력 완료·입력 필요·추가 필요도 그 System들만 센다. System 필터를 함께 쓰면 두 조건을 모두 적용하고, System 필터의 선택지는 그 그룹의 System으로 좁힌다. 그룹을 바꿀 때 고른 System이 그 그룹에 없으면 System 필터를 해제한다. 미분류도 고를 수 있다. 개수 기준이 바뀌었음을 알 수 있도록 필터가 걸린 동안 표 위에 "<그룹> 그룹 System 기준"을 표시한다.
+- **System 기준 보기(전환)**: 행은 System이고, 그 System이 지원하는 Project를 상태 칩으로 보여준다. 칩은 Registration(모든 상태)과 추가 필요인 미등록 칸이다. 기본 System이라서만 추천되는 칸은 칩으로 보이지 않고, 등록도 추가 필요도 없는 System은 행이 없다. System 이름을 누르면 System 기준 화면으로 간다. System Group 필터를 적용하면 그 그룹의 System 행만 보인다.
 - System Group 필터는 알림 줄에 적용하지 않는다(상태 필터와 검색어처럼).
 - 상단의 **알림 줄**: 목록과 같은 팀 필터를 따르는 진행 중 Project에서 표가 보여 주지 못하는 건(기한, 선행 누락)만 칩으로 보여준다. [전체]면 모든 진행 중 Project가 대상이고 이름은 "Project 알림", [내 팀]이면 내 팀이 Related Team인 진행 중 Project가 대상이고 이름은 "내 팀 Project 알림"이다.
   - 칩은 두 묶음이다. 먼저 기한이 있는 건, 곧 알람이 도래한 추가 필요와 알람이 도래한 입력 필요를 섞어 D-값 오름차순(기한 지남부터)으로 둔다. 그 뒤에 선행 누락 칩을 둔다(기한이 없다). 기한 없는 입력 필요는 칩으로 내지 않는다(표의 입력 필요 열과 허브가 보여 준다).

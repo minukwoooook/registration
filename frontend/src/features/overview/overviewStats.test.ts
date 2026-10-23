@@ -7,7 +7,6 @@ const counts = (inProgress: number, incomplete: number, addNeeded: number) => ({
   inProgress,
   incomplete,
   addNeeded,
-  recommended: 0,
 });
 const project = (projectId: number, c: ReturnType<typeof counts>) => ({
   projectId,
@@ -24,7 +23,7 @@ const system = (systemId: number, inProgress: number, incomplete: number, addNee
   name: `S${systemId}`,
   scope: "P" as const,
   ownerNames: [],
-  counts: { inProgress, incomplete, done: 0, deactivated: 0, addNeeded, recommended: 0 },
+  counts: { inProgress, incomplete, done: 0, deactivated: 0, addNeeded },
   chips: [],
 });
 

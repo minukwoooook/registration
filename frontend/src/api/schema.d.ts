@@ -1543,7 +1543,7 @@ export interface components {
         };
         /**
          * Cell
-         * @description A Registration, or (registration_id None) a recommended cell.
+         * @description A Registration, or (registration_id None) a 추가 필요 cell.
          */
         Cell: {
             /** Revisionid */
@@ -1781,8 +1781,6 @@ export interface components {
             incomplete: number;
             /** Addneeded */
             addNeeded: number;
-            /** Recommended */
-            recommended: number;
         };
         /** CreateOut */
         CreateOut: {
@@ -3517,8 +3515,6 @@ export interface components {
             deactivated: number;
             /** Addneeded */
             addNeeded: number;
-            /** Recommended */
-            recommended: number;
         };
         /** SystemDefaultPtypes */
         SystemDefaultPtypes: {

@@ -28,11 +28,10 @@ class Counts(CamelModel):
     in_progress: int
     incomplete: int
     add_needed: int  # alarm due or missing predecessor, one per cell
-    recommended: int
 
 
 class Cell(CamelModel):
-    """A Registration, or (registration_id None) a recommended cell."""
+    """A Registration, or (registration_id None) a 추가 필요 cell."""
 
     revision_id: int | None
     revision_name: str | None
@@ -65,7 +64,6 @@ class SystemCounts(CamelModel):
     done: int
     deactivated: int
     add_needed: int
-    recommended: int
 
 
 class Chip(Cell):

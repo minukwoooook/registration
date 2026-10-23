@@ -29,6 +29,11 @@ body {
   overflow-wrap: break-word;
 }
 
+/* antd Typography sets word-break: break-word itself; keep the rule above there too. */
+body .ant-typography {
+  word-break: keep-all;
+}
+
 .mono {
   font-family: "IBM Plex Mono", monospace;
 }
