@@ -170,7 +170,7 @@ test("S5: a deactivated Registration is read-only and the API refuses edits unti
   await expect(app.getByText("비활성 상태입니다")).toBeVisible();
   await expect(app.getByLabel(/값/)).toBeDisabled();
   await expect(
-    app.getByRole("button", { name: "다른 등록에서 불러오기" }),
+    app.getByRole("button", { name: "다른 Project에서 불러오기" }),
   ).toBeDisabled();
 
   await app.getByRole("button", { name: "비활성 해제" }).click();

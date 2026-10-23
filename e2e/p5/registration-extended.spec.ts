@@ -280,8 +280,8 @@ test("값 불러오기 from another Project fills only the Blocks with the same 
   const dst = await register(request, sys.id, b);
 
   const app = await open(page, `/registrations/${dst.id}`);
-  await app.getByRole("button", { name: "다른 등록에서 불러오기" }).click();
-  const dialog = app.getByRole("dialog", { name: "다른 등록에서 불러오기" });
+  await app.getByRole("button", { name: "다른 Project에서 불러오기" }).click();
+  const dialog = app.getByRole("dialog", { name: "다른 Project에서 불러오기" });
   await dialog
     .getByRole("button", { name: `${a.code} / EVT1 미리보기` })
     .click();

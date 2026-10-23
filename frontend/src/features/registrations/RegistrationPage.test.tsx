@@ -86,7 +86,7 @@ const SAVED = { status: "IN_PROGRESS", missingCount: 0, linkedUpdated: 0, warnin
 describe("RegistrationPage → S12", () => {
   it("compares with other Registrations, this one as the base", async () => {
     const router = show();
-    await userEvent.click(await screen.findByRole("button", { name: "다른 등록과 비교" }));
+    await userEvent.click(await screen.findByRole("button", { name: "다른 Project와 비교" }));
     expect(await screen.findByText("System 기준")).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/systems/3");
     expect(router.state.location.search).toBe("?tab=compare&regs=1");
@@ -216,7 +216,7 @@ describe("RegistrationPage (S5) · 비활성", () => {
     expect(screen.getByText("김하늘님이 2026-10-10에 비활성화했습니다")).toBeInTheDocument();
     expect(screen.getByLabelText(/Jira/)).toBeDisabled();
     expect(screen.getByRole("button", { name: "저장됨 ✓" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "다른 등록에서 불러오기" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "다른 Project에서 불러오기" })).toBeDisabled();
     await userEvent.click(screen.getByRole("button", { name: "비활성 해제" }));
     await waitFor(() => expect(screen.getByLabelText(/Jira/)).toBeEnabled());
     expect(screen.queryByText("비활성 상태입니다")).not.toBeInTheDocument();
@@ -589,7 +589,7 @@ describe("RegistrationPage (S5) · P5", () => {
         return HttpResponse.json({ ...SAVED, invalidated: [] });
       }),
     );
-    await userEvent.click(await screen.findByRole("button", { name: "다른 등록에서 불러오기" }));
+    await userEvent.click(await screen.findByRole("button", { name: "다른 Project에서 불러오기" }));
     await userEvent.click(await screen.findByRole("button", { name: "A칩 / EVT1 미리보기" }));
     await userEvent.click(await screen.findByRole("button", { name: "적용" }));
     expect(await screen.findByLabelText(/Jira/)).toHaveValue("DV-C");

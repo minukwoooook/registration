@@ -8,7 +8,7 @@
 - 각 단계는 DB · Backend · Frontend를 함께 만드는 **세로 조각**이다. 단계가 끝나면 docker compose로 전체를 띄워 통합 테스트를 통과해야 다음 단계로 넘어간다.
 - 단계마다 마이그레이션 파일을 하나 이상 추가한다(`V00N__<단계>.sql`). 앞 단계의 테이블은 뒤 단계에서 필요한 만큼만 확장한다.
 - 설계 문서와 다르게 구현해야 하는 것이 생기면 먼저 문서를 고친다. 되돌리기 어려운 결정이면 ADR을 추가한다.
-- 각 단계의 화면은 [ui/screens.md](ui/screens.md)를 기준으로 구현하고, 색·글꼴·크기·배지 모양은 [ui/style.md](ui/style.md)를 따른다. 뒤 단계 기능이 들어갈 자리(추천 카드, [다른 등록에서 불러오기] 등)는 그 단계에서 채운다.
+- 각 단계의 화면은 [ui/screens.md](ui/screens.md)를 기준으로 구현하고, 색·글꼴·크기·배지 모양은 [ui/style.md](ui/style.md)를 따른다. 뒤 단계 기능이 들어갈 자리(추천 카드, [다른 Project에서 불러오기] 등)는 그 단계에서 채운다.
 - 아래 **결정 필요** 항목(D1~D10)은 표시한 단계를 시작하기 전에 정한다.
 
 ```mermaid
@@ -54,7 +54,8 @@ flowchart LR
     P9y --> P9z[P9z S1 칩 추가 필요 기준]
     P9z --> P9za[P9za 태그 줄바꿈 막기]
     P9za --> P9zb[P9zb 남은 일 패널 구분]
-    P9zb --> P10
+    P9zb --> P9zc[P9zc S5 불러오기·비교 문구]
+    P9zc --> P10
     P10 --> P11[P11 배치 연동 · Airflow]
 ```
 
@@ -147,6 +148,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 | P9z. S1 칩 추가 필요 기준 | [plan/P9z-s1-add-needed-chips.md](plan/P9z-s1-add-needed-chips.md) |
 | P9za. 태그 줄바꿈 막기 | [plan/P9za-tag-nowrap.md](plan/P9za-tag-nowrap.md) |
 | P9zb. 남은 일 패널 구분 | [plan/P9zb-remaining-work-sections.md](plan/P9zb-remaining-work-sections.md) |
+| P9zc. S5 불러오기·비교 문구 | [plan/P9zc-s5-copy-compare-labels.md](plan/P9zc-s5-copy-compare-labels.md) |
 
 ## P10. 이관 준비 · 전체 회귀
 

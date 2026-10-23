@@ -34,10 +34,10 @@ const LABELS = new Map([
   ["spec", "Spec"],
 ]);
 
-function show(preview: CopyPreview = PREVIEW) {
+function show(preview: CopyPreview = PREVIEW, sources: CopySource[] = SOURCES) {
   let asked: unknown;
   server.use(
-    http.get(`${API}/registrations/1/copy-sources`, () => HttpResponse.json(SOURCES)),
+    http.get(`${API}/registrations/1/copy-sources`, () => HttpResponse.json(sources)),
     http.post(`${API}/registrations/1/copy-preview`, async ({ request }) => {
       asked = await request.json();
       return HttpResponse.json(preview);
@@ -49,9 +49,29 @@ function show(preview: CopyPreview = PREVIEW) {
 }
 
 describe("CopyDialog", () => {
+  it("says it takes values from another Project that added the same System", async () => {
+    show();
+    const dialog = await screen.findByRole("dialog", { name: "다른 Project에서 불러오기" });
+    expect(
+      within(dialog).getByText(
+        "같은 System을 추가한 다른 Project에서 값을 가져옵니다. 적용하면 화면에 채워지고, [저장]해야 반영됩니다.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("explains an empty list by the System not being added to another Project", async () => {
+    show(PREVIEW, []);
+    const dialog = await screen.findByRole("dialog", { name: "다른 Project에서 불러오기" });
+    expect(
+      await within(dialog).findByText(
+        "이 System이 다른 Project에 추가되어 있지 않아 불러올 값이 없습니다.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("previews a source and applies it after confirming the overwrite", async () => {
     const { onApply, asked } = show();
-    const dialog = await screen.findByRole("dialog", { name: "다른 등록에서 불러오기" });
+    const dialog = await screen.findByRole("dialog", { name: "다른 Project에서 불러오기" });
     await userEvent.click(
       await within(dialog).findByRole("button", { name: "A칩 / EVT1 미리보기" }),
     );
@@ -82,7 +102,7 @@ describe("CopyDialog", () => {
         { inputKey: "spec", item: "CPU", reason: "PREFILL" },
       ],
     });
-    const dialog = await screen.findByRole("dialog", { name: "다른 등록에서 불러오기" });
+    const dialog = await screen.findByRole("dialog", { name: "다른 Project에서 불러오기" });
     await userEvent.click(
       await within(dialog).findByRole("button", { name: "A칩 / EVT1 미리보기" }),
     );
@@ -98,7 +118,7 @@ describe("CopyDialog", () => {
   it("applies without asking when nothing is overwritten", async () => {
     const preview = { ...PREVIEW, changes: [PREVIEW.changes[1]] };
     const { onApply } = show(preview);
-    const dialog = await screen.findByRole("dialog", { name: "다른 등록에서 불러오기" });
+    const dialog = await screen.findByRole("dialog", { name: "다른 Project에서 불러오기" });
     await userEvent.click(
       await within(dialog).findByRole("button", { name: "A칩 / EVT1 미리보기" }),
     );

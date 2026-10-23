@@ -211,7 +211,7 @@ function RegistrationScreen({ regId }: { regId: number }) {
             disabled={dirty || view !== "form" || deactivated}
             onClick={() => setCopying(true)}
           >
-            다른 등록에서 불러오기
+            다른 Project에서 불러오기
           </Button>
         </Tooltip>
         <Tooltip title={dirty ? "저장하지 않은 변경을 먼저 저장하세요" : undefined}>
@@ -219,7 +219,7 @@ function RegistrationScreen({ regId }: { regId: number }) {
             disabled={dirty}
             onClick={() => navigate(`/systems/${reg.system.id}?tab=compare&regs=${reg.id}`)}
           >
-            다른 등록과 비교
+            다른 Project와 비교
           </Button>
         </Tooltip>
         {view === "form" ? (

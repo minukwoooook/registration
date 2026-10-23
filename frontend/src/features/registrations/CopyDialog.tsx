@@ -24,7 +24,7 @@ const SKIPPED: Record<string, string> = {
   NOT_IN_VERSION: "이 버전에 없는 Input",
 };
 
-// S5 [다른 등록에서 불러오기]: pick a source → preview → confirm overwrites → fill the form
+// S5 [다른 Project에서 불러오기]: pick a source → preview → confirm overwrites → fill the form
 // (spec.md → 값 불러오기).
 export function CopyDialog({ regId, labels, onCancel, onApply }: Props) {
   const sources = useQuery({
@@ -61,7 +61,7 @@ export function CopyDialog({ regId, labels, onCancel, onApply }: Props) {
       <Modal
         open
         width={720}
-        title="다른 등록에서 불러오기"
+        title="다른 Project에서 불러오기"
         okText="적용"
         cancelText="취소"
         okButtonProps={{ disabled: !p || (p.changes.length === 0 && p.itemsAdded.length === 0) }}
@@ -70,13 +70,13 @@ export function CopyDialog({ regId, labels, onCancel, onApply }: Props) {
       >
         <Space orientation="vertical" size={12} style={{ width: "100%" }}>
           <Typography.Text type="secondary">
-            같은 System의 다른 등록에서 값을 가져옵니다. 적용하면 화면에 채워지고, [저장]해야
-            반영됩니다.
+            같은 System을 추가한 다른 Project에서 값을 가져옵니다. 적용하면 화면에 채워지고,
+            [저장]해야 반영됩니다.
           </Typography.Text>
           {!sources.data ? (
             <Spin />
           ) : sources.data.length === 0 ? (
-            <Empty description="불러올 수 있는 등록이 없습니다" />
+            <Empty description="이 System이 다른 Project에 추가되어 있지 않아 불러올 값이 없습니다." />
           ) : (
             <Table
               size="small"
