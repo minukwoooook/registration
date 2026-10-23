@@ -51,6 +51,7 @@
 | [P9y 삭제 확인 Registration 수](plan/P9y-delete-confirm-count.md) | 완료 | 2026-10-23 | `p9y-done` |
 | [P9z S1 칩 추가 필요 기준](plan/P9z-s1-add-needed-chips.md) | 완료 | 2026-10-23 | `p9z-done` |
 | [P9za 태그 줄바꿈 막기](plan/P9za-tag-nowrap.md) | 완료 | 2026-10-23 | `p9za-done` |
+| [P9zb 남은 일 패널 구분](plan/P9zb-remaining-work-sections.md) | 완료 | 2026-10-23 | `p9zb-done` |
 | P10 이관 준비 | 대기 | | |
 | P11 배치 연동 (Airflow) | 대기 | | |
 

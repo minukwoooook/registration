@@ -221,9 +221,9 @@ test("S3: the 남은 일 panel counts 입력 필요 first and 추가 필요 next
   await expect(panel.getByRole("group", { name: "남은 일 집계" })).toHaveText(
     "입력 필요1추가 필요1",
   );
-  await expect(
-    panel.getByText("입력 필요 1 · 아래 표의 [입력하기] 버튼에서 입력하세요"),
-  ).toBeVisible();
+  await expect(panel.getByRole("group", { name: "입력 필요" })).toHaveText(
+    "입력 필요아래 표의 [입력하기] 버튼에서 입력하세요",
+  );
   await expect(
     panel.getByText("ML2(26-11-20)까지 추가 필요 · 10일 남음", { exact: true }),
   ).toBeVisible();

@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
+import { C } from "../../app/theme";
 import type { NeedAdd } from "./hubRows";
 import { RemainingWork } from "./RemainingWork";
 
@@ -45,24 +46,29 @@ describe("RemainingWork (S3 남은 일 패널)", () => {
     expect(stats.textContent).toBe("입력 필요2추가 필요2");
   });
 
-  it("points 입력 필요 at the tables' [입력하기] buttons in one line, without a list", () => {
+  it("points 입력 필요 at the tables' [입력하기] buttons in one line, without a list or count", () => {
     const panel = show(2, []);
-    expect(
-      within(panel).getByText("입력 필요 2 · 아래 표의 [입력하기] 버튼에서 입력하세요"),
-    ).toBeInTheDocument();
+    const input = within(panel).getByRole("group", { name: "입력 필요" });
+    expect(input.textContent).toBe("입력 필요아래 표의 [입력하기] 버튼에서 입력하세요");
     expect(within(panel).queryByRole("link", { name: /입력하기/ })).not.toBeInTheDocument();
   });
 
   it("shows the 추가 필요 lines from the start, with no fold button", () => {
     const panel = show(0, ADDS);
-    expect(
-      within(panel).getByText("· 등록 기한이 다가왔거나, 선행 시스템이 없습니다", {
-        exact: false,
-      }),
-    ).toBeInTheDocument();
-    expect(within(panel).getByText("Wiki")).toBeInTheDocument();
-    expect(within(panel).getByText("Bus Config")).toBeInTheDocument();
+    const section = within(panel).getByRole("group", { name: "추가 필요" });
+    expect(section.textContent).toMatch(/^추가 필요등록 기한이 다가왔거나, 선행 시스템이 없습니다/);
+    expect(within(section).getByText("Wiki")).toBeInTheDocument();
+    expect(within(section).getByText("Bus Config")).toBeInTheDocument();
     expect(within(panel).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("separates the two sections with a line and groups the 추가 필요 lines under a left rule", () => {
+    const panel = show(1, ADDS);
+    const section = within(panel).getByRole("group", { name: "추가 필요" });
+    expect(section).toHaveStyle({ borderTop: `1px solid ${C.line}` });
+    const list = within(section).getByRole("list");
+    expect(list).toHaveStyle({ borderLeft: `2px solid ${C.line}` });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
   });
 
   it("opens System 추가 with the System and Revision chosen from 추가하기 ›", () => {

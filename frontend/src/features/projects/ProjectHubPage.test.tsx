@@ -214,9 +214,9 @@ describe("ProjectHubPage (S3 상세 모드)", () => {
       "/projects/1/systems/new?revision=12&system=7",
     );
     // 입력 필요 points at the table's button instead of listing DVFS EVT1
-    expect(
-      within(panel).getByText("입력 필요 1 · 아래 표의 [입력하기] 버튼에서 입력하세요"),
-    ).toBeInTheDocument();
+    expect(within(panel).getByRole("group", { name: "입력 필요" })).toHaveTextContent(
+      "입력 필요아래 표의 [입력하기] 버튼에서 입력하세요",
+    );
   });
 
   it("puts the add buttons right under the Project card, above the 남은 일 panel and tables", async () => {
