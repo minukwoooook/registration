@@ -52,7 +52,8 @@ flowchart LR
     P9w --> P9x[P9x S3 남은 일 패널]
     P9x --> P9y[P9y 삭제 확인 Registration 수]
     P9y --> P9z[P9z S1 칩 추가 필요 기준]
-    P9z --> P10
+    P9z --> P9za[P9za 태그 줄바꿈 막기]
+    P9za --> P10
     P10 --> P11[P11 배치 연동 · Airflow]
 ```
 
@@ -143,6 +144,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 | P9x. S3 남은 일 패널 | [plan/P9x-hub-remaining-work.md](plan/P9x-hub-remaining-work.md) |
 | P9y. 삭제 확인 Registration 수 | [plan/P9y-delete-confirm-count.md](plan/P9y-delete-confirm-count.md) |
 | P9z. S1 칩 추가 필요 기준 | [plan/P9z-s1-add-needed-chips.md](plan/P9z-s1-add-needed-chips.md) |
+| P9za. 태그 줄바꿈 막기 | [plan/P9za-tag-nowrap.md](plan/P9za-tag-nowrap.md) |
 
 ## P10. 이관 준비 · 전체 회귀
 

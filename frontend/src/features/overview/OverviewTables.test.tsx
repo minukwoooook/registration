@@ -181,7 +181,7 @@ describe("SystemTable", () => {
       "href",
       `/systems/${SYS_ROW.systemId}`,
     );
-    expect(within(row).getByText("Revision별")).toBeInTheDocument();
+    expect(within(row).getByText("Revision별")).toHaveStyle({ whiteSpace: "nowrap" });
     expect(within(row).getByText("이준서")).toBeInTheDocument();
     expect(within(row).getByText("입력 완료 1 · 입력 필요 1 · 추가 필요 1")).toBeInTheDocument();
     expect(within(row).getByRole("link", { name: /A칩\/EVT0/ })).toHaveAttribute(

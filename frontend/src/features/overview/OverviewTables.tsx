@@ -21,6 +21,7 @@ const chipTag: CSSProperties = {
   color: C.textStrong,
   fontSize: 11,
   fontWeight: 600,
+  whiteSpace: "nowrap",
 };
 const pill: CSSProperties = {
   display: "inline-flex",

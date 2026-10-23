@@ -96,7 +96,7 @@ describe("DefaultsPage (S10 기본 구성)", () => {
   it("lists the default Systems with predecessor and missing-input checks", async () => {
     show();
     const trace = (await screen.findByText("TraceX")).closest("tr")!;
-    expect(within(trace).getByText("Revision별")).toBeInTheDocument();
+    expect(within(trace).getByText("Revision별")).toHaveStyle({ whiteSpace: "nowrap" });
     expect(within(trace).getByText("LibMgr")).toBeInTheDocument();
     expect(within(trace).getByText("기본 구성에 없음")).toBeInTheDocument();
     expect(within(trace).getByLabelText("기본값 없는 필수 Input 2")).toBeInTheDocument();

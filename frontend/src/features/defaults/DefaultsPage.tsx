@@ -18,6 +18,7 @@ const chip: CSSProperties = {
   background: C.chipBg,
   fontSize: 11,
   fontWeight: 600,
+  whiteSpace: "nowrap",
 };
 const pill = (look: CSSProperties): CSSProperties => ({
   display: "inline-flex",
