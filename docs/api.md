@@ -129,7 +129,7 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 | `GET /admin/action-plugins` | 등록된 Checkbox 플러그인 `[ { key, label, params: [ { name, label, required } ] } ]`. S8 속성 패널이 플러그인 인자 칸을 그린다. 로컬 전용 가짜 플러그인은 로컬 설정에서만 나온다. |
 | `POST /admin/systems/{id}/draft` · `GET` · `PUT` · `DELETE` | Draft 생성(최신 발행 버전 복사, 이미 있으면 409), 조회(최신 발행 버전 대비 `changes`와 막지 않는 `warnings` 포함), **전체 저장**(충돌 검사 없음, 마지막 저장 우선), 폐기(Draft에서 새로 만든 논리 Input·Section도 삭제). System을 만들면 공통 Section(`common`)만 있는 Draft가 함께 생긴다. |
 | `POST /admin/systems/{id}/draft/publish` | 발행. 변경 요약을 반환한다. Input 쿼리에 예제 자리 표시가 남아 있으면 422 `QUERY_REJECTED`(`TEMPLATE_PLACEHOLDER`). |
-| `PATCH /admin/versions/{vid}/display` | 라벨, 설명, 순서만 바로 수정. `vid`는 최신 발행 버전이어야 하며(아니면 409), Draft가 있으면 같이 반영한다. |
+| `PATCH /admin/versions/{vid}/display` | 라벨, 설명, 순서만 바로 수정. `vid`는 최신 발행 버전이어야 하며(아니면 409), Draft가 있으면 같이 반영한다. Input Group은 바꿀 수 없다(Draft에서만). Section 이름을 그 버전이나 Draft의 Input Group 이름과 겹치게 바꾸면 400 `VALIDATION_FAILED`(`DUPLICATE_GROUP_NAME`). |
 | `GET /admin/systems/{id}/versions` | 버전 목록. 버전마다 따르는 Registration 수(`registrationCount`) |
 | `GET /admin/versions/{vid}` | 버전 정의 조회(Draft 저장 형식과 같은 모양). Draft가 없을 때 입력 정의 탭이 발행 버전을 읽기 전용으로 보여준다. `changes`는 Draft면 최신 발행 버전 대비, 발행·종료 버전이면 바로 앞 버전 대비다(버전 · 일괄 적용 탭의 변경 요약). |
 | `POST /admin/versions/{vid}/apply-preview` · `POST /admin/versions/{vid}/apply` | 일괄 적용 미리보기, 적용(아래 예시). `vid`가 최신 발행 버전이 아니면 409 |
@@ -229,7 +229,8 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
         { "inputKey": "jira_key", "label": "Jira Project Key", "type": "TEXT", "required": true,
           "attrs": [ { "key": "regex", "values": ["^[A-Z]+-[A-Z]$"] } ], "options": [], "dependsOn": [] },
         { "inputKey": "result_path", "label": "결과 경로", "type": "TEXT", "attrs": [], "options": [],
-          "dependsOn": [], "reuse": { "mode": "LINK", "systemCode": "JIRA", "systemName": "JIRA", "inputKey": "out_path" } } ] },
+          "dependsOn": [], "inputGroup": "Regression",
+          "reuse": { "mode": "LINK", "systemCode": "JIRA", "systemName": "JIRA", "inputKey": "out_path" } } ] },
     { "sectionKey": "block", "name": "Block별 설정", "subcatType": "BLOCK", "minItems": 1,
       "inputs": [ { "inputKey": "owner_mods", "label": "담당 모듈", "type": "BUTTON",
                     "attrs": [ { "key": "option_source", "values": ["QUERY"] },
@@ -352,12 +353,14 @@ Draft 전체를 보낸다. 서버가 저장된 Draft를 통째로 바꾼다.
                                 "reuse": { "mode": "LINK", "systemCode": "JIRA", "inputKey": "out_path" } } ] } ] }
 ```
 `reuse`는 선행 Input 연결이다(`mode`: `LINK`/`PREFILL`, 원본 System의 `systemCode`, 원본 `inputKey`). 저장된 Draft를 조회하면 `systemName`도 담긴다(저장 요청에서는 무시).
+`inputGroup`은 Input Group 이름이다(생략·`null`이면 없음, P9zg). 배열 순서가 `SORT_ORDER`이므로 공통 Section의 `inputs`는 Input Group 없는 Input 전부 → Input Group별 연속 묶음 순이어야 한다. 버전 정의 조회(`GET /admin/versions/{vid}`, Draft 조회)와 입력 폼(`GET /registrations/{id}/form`)의 Input에도 같은 `inputGroup`이 담긴다.
 Draft 저장과 발행은 다음 순서로 검사하고, 앞 단계에서 위반이 있으면 그 단계의 위반만 모두 돌려준다. `fields`는 `{ sectionKey, inputKey, reason, detail }` 목록이다.
-1. **400 `VALIDATION_FAILED`**: 형식 오류. Key 형식, 중복 Key, 타입에 없는 속성, 속성 값 형식(Y/N, 코드, 쿼리 ID와 용도), 필수 속성 누락, 옵션 출처와 옵션·쿼리의 짝. 플러그인 Action은 없는 플러그인(`action_key`의 `BAD_VALUE`), 그 플러그인이 선언하지 않은 `action_param.<name>`(`UNKNOWN_ATTR`), 빠진 필수 인자(`MISSING_ATTR`)를 여기서 막는다.
-2. **409 `RULE_VIOLATION`**: 구조 규칙. `SECTION_COUNT`(공통 Section이 정확히 1개가 아님, 같은 목록형 Sub Category의 Section이 2개 이상), `SUBCAT_NOT_ALLOWED`(P System의 Revision 필요 Sub Category), `TYPE_CHANGED`, `SECTION_CHANGED`, `SUBCAT_CHANGED`(논리 Key에 고정된 값 변경), `DEFAULT_NOT_ALLOWED`(Action Checkbox·Link Input의 기본값). Input이 하나도 없는 Draft도 발행할 수 있다. 선행 연결: `PRED_NOT_LISTED`(선행 목록에 없는 System), `SOURCE_NOT_FOUND`(원본 System의 최신 발행 버전에 없는 Input), `LINK_CHECKBOX`(Checkbox가 받거나 Checkbox에서 받음), `LINK_ITEM_TO_COMMON`(Item Section → 공통 Section), `LINK_SUBCAT_MISMATCH`(Item → Item인데 Sub Category 타입이 다름), `LINK_TYPE_MISMATCH`(타입이나 Button 다중 여부가 맞지 않음), `LINK_PR_TO_P`(P System이 PR 선행의 Input을 연결). `detail`은 `<systemCode>.<inputKey>`다.
+1. **400 `VALIDATION_FAILED`**: 형식 오류. Key 형식, 중복 Key, 타입에 없는 속성, 속성 값 형식(Y/N, 코드, 쿼리 ID와 용도), 필수 속성 누락, 옵션 출처와 옵션·쿼리의 짝. 플러그인 Action은 없는 플러그인(`action_key`의 `BAD_VALUE`), 그 플러그인이 선언하지 않은 `action_param.<name>`(`UNKNOWN_ATTR`), 빠진 필수 인자(`MISSING_ATTR`)를 여기서 막는다. Input Group 이름 형식(`INPUT_GROUP_FORMAT`: 앞뒤 공백, 빈 이름, UTF-8 100바이트 초과)과 이름 겹침(`DUPLICATE_GROUP_NAME`: 다른 Input Group·공통 Section·Item별 Input Group 이름과 대소문자 무시 같음, `detail`은 그 이름)도 여기서 막는다.
+2. **409 `RULE_VIOLATION`**: 구조 규칙. `SECTION_COUNT`(공통 Section이 정확히 1개가 아님, 같은 목록형 Sub Category의 Section이 2개 이상), `SUBCAT_NOT_ALLOWED`(P System의 Revision 필요 Sub Category), `TYPE_CHANGED`, `SECTION_CHANGED`, `SUBCAT_CHANGED`(논리 Key에 고정된 값 변경), `DEFAULT_NOT_ALLOWED`(Action Checkbox·Link Input의 기본값), `INPUT_GROUP_NOT_COMMON`(Item Section Input의 `inputGroup`), `INPUT_GROUP_ORDER`(공통 Section의 Input 순서가 "Input Group 없는 Input → Input Group별 연속 묶음"이 아님, `detail`은 그 Input Group 이름). Input이 하나도 없는 Draft도 발행할 수 있다. 선행 연결: `PRED_NOT_LISTED`(선행 목록에 없는 System), `SOURCE_NOT_FOUND`(원본 System의 최신 발행 버전에 없는 Input), `LINK_CHECKBOX`(Checkbox가 받거나 Checkbox에서 받음), `LINK_ITEM_TO_COMMON`(Item Section → 공통 Section), `LINK_SUBCAT_MISMATCH`(Item → Item인데 Sub Category 타입이 다름), `LINK_TYPE_MISMATCH`(타입이나 Button 다중 여부가 맞지 않음), `LINK_PR_TO_P`(P System이 PR 선행의 Input을 연결). `detail`은 `<systemCode>.<inputKey>`다.
 3. **422 `QUERY_REJECTED`**: 쿼리 문맥. P System의 `:revision`, 없는 Input이나 다중 값 Input을 가리키는 `:in_*`, 허용되지 않는 Section을 가리키는 `:in_*`, 공통 Section Input의 `:item_name`. 플러그인 인자의 `{{in.<key>}}`도 `:in_*`와 같이 검사한다(`detail`은 `in_<key>`). `fields`에 그 쿼리를 쓰는 `inputKey`가 붙는다.
 
 `POST …/draft/publish` 응답: `{ "versionId": 13, "versionNo": 4, "changes": [ { "kind": "INPUT_ADDED", "inputKey": "power_domain" }, { "kind": "REQUIRED_CHANGED", "inputKey": "spec_path" } ], "warnings": [] }`
+Input의 `inputGroup`이 바뀌면 `changes`에 `{ "kind": "INPUT_GROUP_CHANGED", "sectionKey": "common", "inputKey": … }`가 Input마다 담긴다(순서만 바뀐 것은 지금처럼 `DISPLAY_CHANGED`). Input Group만 바뀐 버전도 일괄 적용할 수 있다(값·상태 변화 없음).
 
 **Draft 경고(`warnings`)**: 저장·발행을 막지 않는 안내다. Draft 조회(`GET …/draft`)와 발행 응답에 `[ { "sectionKey", "inputKey", "reason", "detail" } ]`로 담는다. 지금 사유는 `LINK_SOURCE_OPTIONAL` 하나다: 필수 Input이 Link로 받는 원본 Input이 선행 System의 최신 발행 버전에서 필수가 아니다(`detail`은 `<systemCode>.<inputKey>`). Prefill과 필수가 아닌 Link는 대상이 아니다.
 

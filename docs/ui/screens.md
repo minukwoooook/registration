@@ -105,6 +105,7 @@ flowchart LR
     - PR 선행 → P 후행: 집계 배지 하나 `POM [1/2 등록 ▾]`. 누르면 팝오버에 Revision별 상태(등록됨은 S5 링크, 미등록은 [+ 추가], S4 입력 단계에서는 [+ 추가] 비활성)를 보여준다.
 - **미등록 Revision 안내 줄**(PR 선행 → P 후행, spec.md → PR 선행 → P 후행): 헤더 아래에 미등록 Revision마다 "EVT2에 POM이 등록되지 않았습니다(Portal의 선행 시스템) [등록하러 가기 →]". 버튼은 그 System·Revision을 미리 고른 S4를 연다. 툴팁: "이 Revision에 POM이 필요 없으면 추가한 뒤 비활성화하세요". 이 등록이 DONE·DEACTIVATED이거나 선행을 등록할 수 없으면 보이지 않는다.
 - 지원 기간 입력, 공통 Section 폼, Sub Category Section은 Item별 카드(아코디언).
+  - **구역**(P9zg, spec.md → 입력 폼): Input Group이나 Item별 Input Group이 있으면 `Common` → Input Group들 → Item별 Input Group들을 같은 모양의 구역으로 나눈다. 구역 머리: 이름 · 회색 한 줄 설명("한 번 입력" / "Block Item마다 반복 입력") · 오른쪽에 "필수 N개 남음"(주황) 또는 ✓. 필수 Input이 없는 구역은 오른쪽 표시가 없다. Input이 없는 구역은 보이지 않는다. 구역은 접지 않는다(그래서 [첫 빈 칸으로 이동]과 `?focus=`가 그대로 동작한다). 둘 다 없으면 지금처럼 머리 없이 Input만 나열한다.
   - Input이 없는 System이면 Section 자리에 "입력 항목이 없는 System입니다. 등록만으로 완료됩니다."를 보여준다. 지원 기간과 하단 버튼은 그대로다.
 - 하단: [저장]. 변경이 없으면 비활성 대신 "저장됨 ✓"로 보인다.
 - **저장 결과 배너**: [저장]이 성공하면 폼 위에 결과를 알린다. 화면을 옮기지 않는다. 다음 할 일은 정하지 않고 이 등록의 결과만 쓴다. 폼을 다시 고치면 사라진다.
@@ -158,9 +159,18 @@ flowchart LR
   | PIVOT SQL | 기준 버전·Section 선택, "입력 완료만" 옵션, 생성된 SQL과 [복사] |
 
 - **입력 정의 트리** ([ADR-0020](../adr/0020-implicit-common-section-and-list-subcat.md))
-  - Sub Category Section이 없으면 Section 줄을 보이지 않는다. 트리에는 공통 Section의 Input 목록과 [+ Input 추가]만 있다.
-  - 트리 아래에 [+ Item별 입력 그룹 추가]가 있다. 이것으로 Sub Category Section을 처음 추가하면, 그때부터 트리에 공통 Section(`Common`)과 각 Sub Category Section이 줄로 보이고, 줄마다 [+ Input 추가]가 있다.
-  - **Item별 입력 그룹 추가** 대화상자:
+  - Input Group도 Sub Category Section도 없으면 구역 줄을 보이지 않는다. 트리에는 공통 Section의 Input 목록과 [+ Input 추가]만 있다.
+  - 트리 아래에 두 버튼을 한 줄 안내와 함께 둔다(P9zg).
+    - [+ Input Group 추가] "여러 Input을 이름으로 묶어 한 번 입력받습니다. 예: Regression, Environment"
+    - [+ Item별 Input Group 추가] "Block·Label 같은 Item마다 같은 Input을 반복해서 받습니다" (Sub Category Section을 만든다. P9zg 이전 이름은 "Item별 입력 그룹 추가")
+  - 둘 중 하나라도 생기면 트리는 **구역**으로 나뉜다: `Common`(Input Group 없는 공통 Input) → Input Group들 → Item별 Input Group(Sub Category Section)들. 구역은 PM 화면과 같은 모양(머리: 이름 + 회색 설명 "한 번 입력" / "<타입> Item마다 반복 입력")이고 아이콘·꼬리표로 구별하지 않는다. 구역마다 [+ Input 추가]가 있고, 누른 구역에 Input이 들어간다(Input Group 구역이면 그 Input Group의 끝).
+    - `Common` 구역은 비어 있어도 트리에서는 항상 보인다(Input Group 없는 Input을 추가할 곳). 위치는 맨 위로 고정이고 ↑↓와 삭제가 없다.
+    - **Input Group 구역**: 머리에 ↑↓(Input Group끼리 묶음 전체를 옮긴다. `Common` 위로는 못 간다)와 삭제. 머리를 고르면 속성 패널에 이름 칸이 나온다(이름 규칙은 spec.md → Input Group, 어기면 칸 아래 오류). 삭제하면 안의 Input은 지우지 않고 `Common` 구역 끝으로 옮긴다.
+    - **Input 순서**: Input 줄의 ↑↓는 그 구역 안에서만 움직인다. 구역의 첫 Input은 ↑, 마지막 Input은 ↓가 비활성이다. 다른 구역으로는 속성 패널의 "Input Group" 선택으로 옮긴다(아래).
+    - Item별 Input Group 구역은 지금의 Sub Category Section 줄과 같다(↑↓는 Item별 Input Group끼리, 삭제).
+  - **Input Group 추가** 대화상자: 이름 하나만 받는다(Key 없음. 바인드·View에 쓰이지 않는다). 이름 규칙 위반은 칸 아래에 보이고 [추가]가 비활성이다. 안내: "Input을 한 번만 입력받는 묶음입니다. Item마다 반복하려면 [+ Item별 Input Group 추가]를 쓰세요." 추가하면 빈 Input Group 구역이 Input Group들의 끝에 생긴다.
+  - **빈 Input Group 저장 확인**: [저장]·[버전 발행]을 누를 때 Input이 없는 Input Group이 있으면 "Input이 없는 Input Group은 저장되지 않습니다: Regression, Environment" 확인 대화상자([저장] [취소])를 먼저 보인다. [저장]하면 빈 Input Group은 사라진다. 마지막 Input을 지우거나 옮겨 빈 Input Group도 같다.
+  - **Item별 Input Group 추가** 대화상자(P9zg 이전 "Item별 입력 그룹 추가"):
     - 반복 기준(Sub Category 타입) combobox를 먼저 고른다. 이 System에 이미 있는 목록형 타입과, P System에서 Revision이 필요한 타입은 비활성으로 보여주고 이유를 함께 표시한다.
     - User Defined를 고르면 이름 칸과 Section Key 칸이 나타난다. 목록형을 고르면 이름은 타입 이름으로, Key는 타입 코드로 정해지고 칸은 나타나지 않는다.
     - combobox 아래에 "원하는 반복 기준이 없으면 기준 정보에서 추가하세요"와 S11 링크를 둔다. 저장하지 않은 변경이 있으면 이동 전에 경고한다.
@@ -169,14 +179,15 @@ flowchart LR
     - Input Key: "SQL과 조회에서 이 Input을 가리키는 이름입니다. 발행 후에는 바꿀 수 없습니다." 아래에 예시 세 줄: 쿼리(옵션·기본값·Action) `:in_<key>`, Action 템플릿 `{{in.<key>}}`, 담당자 View `V_REG_VALUE`에서 `INPUT_KEY = '<key>'`.
     - Section Key: "담당자 View(`V_REG_VALUE`)에서 `SECTION_KEY = '<key>'`로 이 그룹의 값만 골라낼 때 씁니다. 발행 후에는 바꿀 수 없습니다."
   - 속성 패널: 발행된 Input·Section의 Key는 읽기 전용으로 보여주고 같은 안내를 붙인다. Draft에서 새로 만든 것은 Key를 고칠 수 있다.
-    - Input 속성 순서: 라벨 → 타입 → Input Key → 설명 → 필수 → 값 규칙(입력값 형식 검사, 옵션 출처와 옵션, 다중 선택, Action) → 선행 연결 → 기본값 출처 → 기본값. Input 추가 대화상자와 같은 순서로 시작하고, 선행 연결(Link면 기본값이 없어진다)을 기본값보다 먼저 정한다.
+    - **Input Group** 선택(공통 Section의 Input만): "없음(Common)"과 이 Draft의 Input Group들. 바꾸면 그 Input이 대상 구역의 끝으로 옮겨진다. 발행 버전을 볼 때는 읽기 전용이다.
+    - Input 속성 순서: 라벨 → 타입 → Input Key → Input Group(공통 Section만) → 설명 → 필수 → 값 규칙(입력값 형식 검사, 옵션 출처와 옵션, 다중 선택, Action) → 선행 연결 → 기본값 출처 → 기본값. Input 추가 대화상자와 같은 순서로 시작하고, 선행 연결(Link면 기본값이 없어진다)을 기본값보다 먼저 정한다.
     - Text의 정규식 속성 이름은 "입력값 형식 검사"이고, 아래에 안내를 붙인다: "PM이 이 칸에 입력한 값을 저장할 때 형식을 검사합니다. 맞지 않으면 저장되지 않습니다. 정규식으로 적고, 값 전체를 검사하려면 ^로 시작해 $로 끝내세요. 예: ^[A-Z]{3}-\d+$ → ABC-12 통과, abc-12 막힘. 비우면 검사하지 않습니다."
     - 플러그인 인자 칸마다 [Input 값 넣기 ▾] 메뉴를 둔다. `{{in.<key>}}`로 넣을 수 있는 Input(같은 System의 단일 값 Input 중 공통 Section의 것, 이 Checkbox가 Item Section에 있으면 같은 Section의 것도. 자기 자신은 빼고, Draft의 현재 정의 기준)을 "라벨 (key)"로 보여주고, 고르면 칸 끝에 `{{in.<key>}}`를 붙인다. 넣을 수 있는 Input이 없으면 메뉴를 비활성으로 두고 이유를 툴팁으로 보여준다. 인자 아래 안내: "고정 값을 적거나 [Input 값 넣기]로 PM이 입력한 값을 쓸 수 있습니다. 예: Text Input 'Jira 프로젝트 키'를 만들고 project_key에 {{in.jira_project_key}}를 넣습니다."
     - **쿼리 편집기**(옵션 쿼리·기본값 쿼리·Action 쿼리)는 상태 체크와 같은 형식이다. 결과 규약 아래에 "쿼리에 사용 가능한 바인드 변수" 표를 둔다. 이 Input의 쿼리에 쓸 수 있는 바인드만 나온다: `:project_code`, PR System의 `:revision`(둘 다 샘플에서 채움), `:user_id`(지금 ADMIN), Item Section Input의 `:item_name`, `:in_<key>`(공통 Section과 같은 Item Section의 단일 값 Input, 자기 자신 제외, Draft 기준. 라벨과 함께). 쿼리에 없는 바인드는 흐리게 "쿼리에서 안 씀"이다. `:item_name`·`:in_*`는 빈 칸(NULL)으로 시작하고 테스트용 값을 넣을 수 있다(저장하지 않음, 미리보기 입력값과 별개). SQL이 `:project_code`·`:revision`을 쓰면 그 샘플을 고르기 전까지 [테스트 실행]이 비활성이고 "샘플 Project를 고르세요"(쓰는 `:revision`이면 "샘플 Project와 Revision을 고르세요")를 보여준다. 쓸 수 없는 바인드가 SQL에 있으면 [테스트 실행]이 비활성이고 "이 Input에서 쓸 수 없는 바인드: :revision"처럼 알린다. SQL이 있으면 "실행될 쿼리 (보기용 · 실제로는 바인드로 실행)"를 보여준다.
     - 옵션 출처·기본값 출처를 "쿼리"로, Action 종류를 SQL로 고를 때 SQL이 비어 있으면 예제를 넣고, 고치지 않은 채 다른 값으로 되돌리면 비운다. 옵션 `SELECT <CODE_COLUMN> AS VALUE, <NAME_COLUMN> AS LABEL FROM <YOUR_TABLE> WHERE PROJECT = :project_code`, 기본값 `SELECT <VALUE_COLUMN> AS VALUE FROM <YOUR_TABLE> WHERE PROJECT = :project_code`, Action `SELECT CASE WHEN <CONDITION> THEN 'OK' ELSE 'FAIL' END AS STATUS, <MESSAGE_COLUMN> AS MESSAGE FROM <YOUR_TABLE> WHERE PROJECT = :project_code`. PR System이면 `AND REVISION = :revision`을 붙인다. 자리 표시가 남으면 편집기 아래 "예제에서 바꿀 곳: <…>, <…> ([버전 발행] 전에 바꾸세요)"를 보여준다. [저장]은 되고 발행은 막힌다(spec → 저장과 동시 편집).
     - Dropdown·Button은 "옵션 출처" 바로 아래에 옵션 쿼리(QUERY) 또는 정적 옵션 목록(STATIC)을 둔다. 어느 쪽이든 기본값 속성보다 앞이다.
     - 기본값 속성의 이름은 "기본값 출처"(없음 / 고정 값 / 쿼리)이고, 값이 없으면 "없음"이 선택된 상태로 보인다(비우는 버튼은 없다). 아래에 안내를 붙인다: "Registration이 만들어질 때 이 칸에 미리 채울 값입니다. 고정 값은 직접 적은 값, 쿼리는 ADMIN Query 결과의 `VALUE` 컬럼입니다. PM이 바꿀 수 있고, 기본값으로 채워진 칸도 입력 완료로 인정됩니다."
-  - **PM 화면 미리보기**: Input이 없는 Section은 보이지 않는다(PM 화면과 같음). Input이 하나도 없으면 PM 화면과 같은 안내를 보여준다. 정적 옵션의 Dropdown·Button은 목록을 펼쳐 골라 볼 수 있고, 고른 값은 미리보기에서만 쓰며 저장하지 않는다(Button 다중 선택도 같음). 미리보기 위에서 샘플 Project(PR System이면 Revision도. 상자를 열면 검색어 없이 Project 앞 20건이 보이고 입력하면 검색)를 고르면 쿼리 옵션 Dropdown·Button과 Block·Label 후보 목록을 실제로 실행한다(쿼리 테스트 API, 미리보기의 입력값을 `:in_*`·`:item_name`으로 바인딩). 샘플 Project를 고르지 않으면 실행하지 않고 그렇게 안내한다.
+  - **PM 화면 미리보기**: Input이 없는 Section은 보이지 않는다(PM 화면과 같음). 구역 구성은 S5와 같다(빈 구역은 숨김). Draft를 편집하는 동안 **Input Group 구역 머리 오른쪽에 작은 ↑↓ 아이콘 버튼**("Regression 위로"/"Regression 아래로")을 두어 Input Group 위치를 미리보기에서 바로 옮길 수 있다. 트리의 Input Group ↑↓와 같은 동작이며 트리도 함께 바뀐다. `Common`·Item별 Input Group 구역과 발행 버전 미리보기에는 버튼이 없다. Input 하나의 순서는 트리에서만 바꾼다. Input이 하나도 없으면 PM 화면과 같은 안내를 보여준다. 정적 옵션의 Dropdown·Button은 목록을 펼쳐 골라 볼 수 있고, 고른 값은 미리보기에서만 쓰며 저장하지 않는다(Button 다중 선택도 같음). 미리보기 위에서 샘플 Project(PR System이면 Revision도. 상자를 열면 검색어 없이 Project 앞 20건이 보이고 입력하면 검색)를 고르면 쿼리 옵션 Dropdown·Button과 Block·Label 후보 목록을 실제로 실행한다(쿼리 테스트 API, 미리보기의 입력값을 `:in_*`·`:item_name`으로 바인딩). 샘플 Project를 고르지 않으면 실행하지 않고 그렇게 안내한다.
 
 ### S9 의존 그래프
 - 선행 → 후행 그래프, System 검색과 Scope 필터, 노드를 누르면 선행·후행 경로 강조, 오른쪽 패널(선행, 후행, 연결된 Input, [System 편집 열기]).

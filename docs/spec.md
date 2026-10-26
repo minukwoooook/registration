@@ -64,9 +64,15 @@
   - Revision이 필요한 Sub Category(Block, Label)는 P System에서 쓸 수 없다(추가 화면에서도 고를 수 없다). User Defined는 P와 PR 모두에서 쓸 수 있다.
   - 공통 Section의 `MIN_ITEMS`는 0이다. Sub Category Section마다 `MIN_ITEMS`(기본값 1)를 둔다.
   - Input이 없는 Section은 PM 입력 화면에 보이지 않고, 상태 계산에서도 빠진다.
+- **Input Group**을 정의한다(P9zg, [ADR-0031](adr/0031-input-group-not-subcategory.md)). Item 반복 없이 공통 Section의 Input을 이름 붙은 구역으로 묶어 보여 준다.
+  - 공통 Section의 Input에만 지정할 수 있다. Input마다 Input Group은 0~1개이고, 지정하지 않은 Input은 `Common` 구역에 보인다. Item Section(Item별 Input Group)의 Input에는 지정할 수 없다.
+  - 표시 전용이다. 값 저장, 상태 계산(필수 Input 누락), 바인드(`:in_<key>`), Link/Prefill, Health Check, 담당자 View는 Input Group을 보지 않는다.
+  - 이름: 앞뒤 공백을 지우고, UTF-8 100바이트 이내다. 같은 System 버전의 다른 구역 이름(공통 Section 이름, 다른 Input Group, Item별 Input Group의 Section 이름)과 대소문자 구분 없이 겹칠 수 없다. 화면에서 모두 같은 모양의 구역이라 이름으로만 구별되기 때문이다. Section 이름을 바꿔 기존 Input Group과 겹치게 하는 것도 막는다.
+  - Input Group은 그 이름을 가진 Input으로만 존재한다(별도 정의 행이 없다). Input이 없는 Input Group은 저장되지 않는다.
+  - **순서**: 공통 Section의 Input 순서(`SORT_ORDER`)는 "Input Group 없는 Input 전부 → Input Group별로 연속된 묶음"이어야 한다. 그래서 `Common` 구역은 항상 맨 위이고, Input Group 순서는 그 묶음의 위치이며, 같은 Input Group의 Input은 떨어지지 않는다. 구역 없이 `SORT_ORDER`대로 나열하는 화면(입력 완료 메일, 값 비교, 불러오기 미리보기)도 S5와 같은 순서가 된다.
   - Input이 하나도 없는 System도 발행할 수 있다. 이런 System은 등록 자체가 의미다(담당자는 `V_REG_SUMMARY`로 등록 여부를 보고 지원한다). 누락 수가 늘 0이므로 생성하면 바로 IN_PROGRESS다.
 - Input을 정의한다.
-  - 공통 속성: Input Key, 라벨, 설명, 필수 여부, 순서
+  - 공통 속성: Input Key, 라벨, 설명, 필수 여부, 순서, Input Group(공통 Section의 Input만, 위 'Input Group')
   - Input Key는 영문 소문자로 시작하는 소문자·숫자·밑줄 30자 이내다(`:in_<key>` 바인드와 `{{in.<key>}}` 템플릿에 그대로 쓰이므로). System 안에서 Input Key는 Section이 달라도 겹칠 수 없다. Section Key도 같은 형식을 따른다. Section Key는 바인드에 쓰이지 않지만 담당자 View의 `SECTION_KEY`로 조회할 때 쓰인다.
 - **Key 자동 생성**: Input의 라벨과 User Defined Section의 이름을 입력하면 Key가 자동으로 채워진다. 사용자는 Key를 고칠 수 있다.
   - 만드는 규칙: 소문자로 바꾸고, 영문·숫자가 아닌 글자가 이어지면 `_` 하나로 바꾸고, 앞뒤 `_`는 지운다. 영문자로 시작하지 않으면 앞에 `in_`(Input) 또는 `sec_`(Section)를 붙이고, 30자에서 자른다. System 안에서 겹치면 `_2`, `_3`…을 붙인다. 결과가 비면(라벨에 영문·숫자가 없을 때) 사용자가 직접 입력한다.
@@ -86,7 +92,7 @@
 
 - **버전 관리**: 편집하면 Draft가 생기고, 발행하면 새 System Version이 된다.
   - 라벨, 설명(도움말 역할), 순서는 새 버전 없이 **최신 발행 버전**을 직접 수정할 수 있다. Draft가 있으면 같은 수정을 Draft에도 반영한다. 옛 버전은 수정하지 않는다.
-  - Input 추가·삭제, 필수 여부, 속성, 옵션, 기본값, 연결을 바꾸는 것은 새 버전이 필요하다.
+  - Input 추가·삭제, 필수 여부, 속성, 옵션, 기본값, 연결, Input Group(만들기·이름 바꾸기·삭제·Input 넣고 빼기·순서)을 바꾸는 것은 새 버전이 필요하다. Input Group은 표시 전용이지만 순서와 함께 바뀌고, 발행 버전 화면에서는 트리를 편집하지 않으므로 Draft에서만 바꾼다. 기존 Registration에 보이게 하려면 버전 일괄 적용을 한다.
   - Input 타입과 소속 Section은 바꿀 수 없다. 바꾸려면 새 Input Key로 만든다.
   - 기존 Registration은 원래 버전을 그대로 따른다. 새 Registration은 System의 **최신 발행 버전**을 따른다. [ADR-0008](adr/0008-input-definition-versioning.md)
   - 발행된 버전이 없는(Draft만 있는) System은 PM에게 보이지 않는다. System 추가 화면, 추천, 알람에서 빠지고 Default System 자동 등록에서도 건너뛴다. ADMIN 화면에는 "미발행"로 표시한다.
@@ -186,6 +192,8 @@
   - Scope는 화면에서 `P`/`PR` 대신 **Project 공통**/**Revision별**로 쓴다. System을 고르면 패널이 등록 단위를 안내한다("Project 전체에 한 번 등록합니다" / "Revision마다 따로 등록합니다"). Project 공통 System이면 Revision 칸을 보이지 않는다.
   - Revision별 System을 고를 때 Revision이 없거나 원하는 Revision이 없으면, 패널의 [+ 새 Revision 추가]로 그 자리에서 만든다(허브의 Revision 추가와 같은 규칙과 API). 만든 Revision이 바로 선택된다.
 - **입력 폼**: Section별로 구성한다. Sub Category Section은 **Item마다 카드(아코디언)**로 보여주고, 카드를 접으면 값 요약과 상태를 표시한다.
+  - Input Group이 있으면 공통 Section을 구역으로 나눈다: `Common`(Input Group 없는 Input) → Input Group들(정의 순서). 그 뒤에 Item별 Input Group(Sub Category Section)이 온다. 모든 구역은 같은 모양이고, 머리에 이름과 한 줄 설명("한 번 입력" / "<타입> Item마다 반복 입력")을 둔다. Input이 없는 구역은 보이지 않는다. Input Group도 Item별 Input Group도 없으면 지금처럼 머리 없이 Input만 나열한다.
+  - 구역 머리에 그 구역의 남은 필수 수를 보인다: 필수 Input이 없으면 표시 없음, 모두 찼으면 ✓, 남았으면 "필수 N개 남음". 셈은 상태 계산의 누락 규칙과 같다(Link 선행 원인 포함, Item 수 부족은 그 Item별 Input Group 구역에 센다). 그래서 구역별 수의 합은 저장 결과 배너의 "필수 항목 N개"와 같다. 저장 결과 배너를 보이지 않는 상태(비활성 등)에서는 숫자를 숨긴다. 구역은 접지 않는다.
   - Link 값은 "○○에서 연결 · 읽기 전용", 기본값은 "기본값" 배지로 구분한다. 선행 값이 없는 Link 칸은 원인과 바로 가기를 보여준다(아래 비즈니스 규칙 '막힌 Link 안내').
   - 상단에 Project 허브로 가는 [← <Project 이름>]을 둔다. 어디서 들어왔든 같은 곳(허브)으로 간다.
   - [다른 Project에서 불러오기], [다른 Project와 비교](System 기준 화면으로 이동), [변경 이력] 버튼을 둔다.

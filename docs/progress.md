@@ -56,6 +56,7 @@
 | [P9zd S1 필터 범위 정리](plan/P9zd-s1-filter-scope.md) | 완료 | 2026-10-26 | `p9zd-done` |
 | [P9ze S1 배치 되돌리기](plan/P9ze-s1-layout-back.md) | 완료 | 2026-10-26 | `p9ze-done` |
 | [P9zf S6 필터 정리](plan/P9zf-s6-filters.md) | 완료 | 2026-10-26 | `p9zf-done` |
+| [P9zg Input Group](plan/P9zg-input-group.md) | 진행 중 | | |
 | P10 이관 준비 | 대기 | | |
 | P11 배치 연동 (Airflow) | 대기 | | |
 

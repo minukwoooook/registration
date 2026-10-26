@@ -66,7 +66,12 @@ System이 등록되는 단위. P([Project]) 또는 PR([Project, Revision]) 중 �
 System 안에서 Input을 묶는 단위. 공통 Section이거나, Sub Category 하나에 연결된 Section이다. 이 구분은 바뀌지 않는다. 모든 System은 공통 Section을 1개 가진다.
 
 **Sub Category**:
-Section 안의 값을 반복 입력하는 기준(Block, Label, User Defined). 단계는 한 단계뿐이다. Block·Label처럼 Item 후보를 목록 쿼리로 가져오는 타입을 **목록형**이라 하고, 목록 쿼리 없이 PM이 Item 이름을 붙이는 타입은 User Defined 하나뿐이다.
+Section 안의 값을 반복 입력하는 기준(Block, Label, User Defined). 단계는 한 단계뿐이다. Block·Label처럼 Item 후보를 목록 쿼리로 가져오는 타입을 **목록형**이라 하고, 목록 쿼리 없이 PM이 Item 이름을 붙이는 타입은 User Defined 하나뿐이다. Sub Category Section은 화면에서 **Item별 Input Group**이라 부른다.
+_Avoid_: 입력 그룹(P9zg 이전 화면 이름)
+
+**Input Group**:
+공통 Section의 Input을 화면에서 이름 붙은 구역으로 묶는 것(예: Regression, Environment). 값은 한 번만 입력하며, 표시에만 쓰이고 등록·상태·연결·바인드 규칙에는 영향이 없다. Input마다 0~1개에 속하고, 속하지 않은 Input은 `Common` 구역에 보인다. Item마다 반복하는 Item별 Input Group(Sub Category Section)과 다르다.
+_Avoid_: 구분, 입력 그룹, System Group과 혼동
 
 **Item**:
 Sub Category Section에서 PM이 고르거나(Block/Label) 직접 이름 붙인(User Defined) 개별 항목. Input 값은 Item마다 입력한다.
