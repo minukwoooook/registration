@@ -3,7 +3,7 @@ import { Button } from "antd";
 import { useState, type CSSProperties } from "react";
 import { Link } from "react-router";
 import type { OverviewAlert } from "../../api/types";
-import { STATE } from "../../app/theme";
+import { C, STATE } from "../../app/theme";
 import { Notice } from "../../components/Page";
 import { dueText } from "../../components/recommendText";
 
@@ -51,17 +51,22 @@ function text(a: OverviewAlert): string {
   return `${a.label} 입력 필요 ${a.missingCount}${due}`;
 }
 
-// The alert bar follows the team filter: "Project 알림" or "내 팀 Project 알림" (spec.md → 등록 현황
-// 페이지, canvas F1). Only what the table cannot show: dated items (alarm due) first, then missing
+// The alert bar follows the team, group and System filters; `scope` names the ones set, in grey
+// after "Project 알림" (spec.md → 등록 현황 페이지, ADR-0030). Only what the table cannot show: dated items (alarm due) first, then missing
 // predecessors, in the server's order. 입력 필요 → S5, 추가 필요 → S4 with the System and Revision
 // picked. One case never shows as both; the counts live in the summary panel.
-export function AlertBar({ alerts, team }: { alerts: OverviewAlert[]; team: "mine" | "all" }) {
+export function AlertBar({ alerts, scope }: { alerts: OverviewAlert[]; scope: string[] }) {
   const [all, setAll] = useState(false);
   const shown = all ? alerts : alerts.slice(0, SHOWN);
   return (
     <Notice tone="warn" icon={<ClockCircleOutlined />}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-        <b>{team === "mine" ? "내 팀 Project 알림" : "Project 알림"}</b>
+        <span>
+          <b>Project 알림</b>
+          {scope.length > 0 && (
+            <span style={{ color: C.muted, marginLeft: 6 }}>{`· ${scope.join(" · ")}`}</span>
+          )}
+        </span>
         {alerts.length === 0 && <span>처리할 알림이 없습니다</span>}
         {shown.map((a) => (
           <Link

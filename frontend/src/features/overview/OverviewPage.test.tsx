@@ -112,11 +112,15 @@ describe("OverviewPage (S1 등록 현황)", () => {
   it("keeps the filters in the URL and refetches", async () => {
     const router = show();
     await screen.findByText("A칩");
-    await userEvent.click(screen.getByLabelText("팀"));
-    await userEvent.click(await screen.findByTitle("내 팀"));
+    await userEvent.click(screen.getByText("내 팀"));
     await waitFor(() => expect(last().get("team")).toBe("mine"));
     expect(router.state.location.search).toContain("team=mine");
-    expect(screen.getByText("내 팀 Project 알림")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "내 팀" })).toBeChecked();
+    expect(screen.getByText("· 내 팀")).toBeInTheDocument(); // the alert bar's scope
+
+    await userEvent.click(screen.getByText("전체"));
+    await waitFor(() => expect(last().get("status")).toBe("all"));
+    expect(router.state.location.search).toContain("status=all");
 
     await userEvent.type(screen.getByLabelText("Project · 별칭 검색"), "칩");
     await waitFor(() => expect(last().get("q")).toBe("칩"));
@@ -135,10 +139,11 @@ describe("OverviewPage (S1 등록 현황)", () => {
     );
   });
 
-  it("filters by System Group and says the counts follow it", async () => {
+  it("filters by System Group and names it in the alert bar's scope", async () => {
     const router = show("/overview?system=3");
     await screen.findByText("A칩");
-    expect(screen.queryByText(/그룹 System 기준/)).not.toBeInTheDocument();
+    expect(screen.getByText("System 범위")).toBeInTheDocument();
+    expect(screen.getByText("· DVFS")).toBeInTheDocument();
     await userEvent.click(screen.getByLabelText("System Group 필터"));
     await userEvent.click(await screen.findByTitle("Tools"));
     await waitFor(() => expect(last().get("systemGroup")).toBe("Tools"));
@@ -146,7 +151,8 @@ describe("OverviewPage (S1 등록 현황)", () => {
     // DVFS is not in Tools: the System filter is let go
     expect(router.state.location.search).not.toContain("system=");
     expect(last().get("system")).toBeNull();
-    expect(screen.getByText("Tools 그룹 System 기준")).toBeInTheDocument();
+    expect(screen.getByText("· Tools 그룹")).toBeInTheDocument();
+    expect(screen.queryByText(/그룹 System 기준/)).not.toBeInTheDocument(); // ADR-0030
 
     await userEvent.click(screen.getByLabelText("System 필터"));
     expect(await screen.findByTitle("JIRA")).toBeInTheDocument();
@@ -162,7 +168,36 @@ describe("OverviewPage (S1 등록 현황)", () => {
     await waitFor(() => expect(last().get("systemGroup")).toBe("__NONE__"));
     expect(last().get("system")).toBe("5");
     expect(router.state.location.search).toContain("system=5");
-    expect(screen.getByText("미분류 System 기준")).toBeInTheDocument();
+    expect(screen.getByText("· 미분류 · OLD")).toBeInTheDocument();
+  });
+
+  it("holds tabs, summary, alerts, filters and table in one panel, in that order (ADR-0030)", async () => {
+    show();
+    await screen.findByText("A칩");
+    const tab = screen.getByRole("tab", { name: "Project 기준" });
+    const search = screen.getByLabelText("Project · 별칭 검색");
+    const stats = screen.getByRole("region", { name: "등록 요약" });
+    const alerts = screen.getByText("Project 알림");
+    const table = screen.getByRole("table");
+    const toggle = screen.getByRole("radio", { name: "진행 중 Project" });
+    const group = screen.getByLabelText("System Group 필터");
+    for (const [a, b] of [
+      [tab, stats],
+      [stats, alerts],
+      // the search, the toggles and the group / System filters sit right above the table
+      [alerts, search],
+      [search, table],
+      [alerts, toggle],
+      [alerts, group],
+      [toggle, table],
+      [group, table],
+    ])
+      expect(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // one panel holds them all, so they read as one thing the controls govern
+    const panel = screen.getByRole("region", { name: "Project 목록" });
+    for (const el of [tab, search, stats, alerts, table]) expect(panel).toContainElement(el);
+    expect(screen.getByRole("radio", { name: "진행 중 Project" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "전체 팀" })).toBeChecked();
   });
 
   it("switches to the System view", async () => {

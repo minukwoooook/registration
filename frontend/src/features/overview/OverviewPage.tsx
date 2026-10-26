@@ -1,6 +1,6 @@
 import { SearchOutlined } from "@ant-design/icons";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Input, Select, Spin, Typography } from "antd";
+import { Input, Segmented, Select, Spin, Typography } from "antd";
 import { useEffect, useRef } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { apiFetch } from "../../api/client";
@@ -8,7 +8,7 @@ import { useLookups } from "../../api/lookups";
 import type { Overview } from "../../api/types";
 import { rememberOverview } from "../../app/overviewReturn";
 import { STATE, linkButton } from "../../app/theme";
-import { PageHeader, Panel, StatPanel } from "../../components/Page";
+import { FilterRow, PageHeader, Panel, StatPanel } from "../../components/Page";
 import { SystemGroupFilter } from "../systems/SystemGroupFilter";
 import { UNCLASSIFIED, inGroup } from "../systems/systemGroup";
 import { AlertBar } from "./AlertBar";
@@ -129,9 +129,19 @@ export function OverviewPage() {
         value={q}
         onChange={(e) => update({ q: e.target.value })}
       />
-      <Select
+      <Segmented
+        aria-label="Project 상태"
+        name="status"
+        value={status}
+        onChange={(v) => update({ status: v === "ongoing" ? null : v })}
+        options={[
+          { value: "ongoing", label: "진행 중 Project" },
+          { value: "all", label: "전체" },
+        ]}
+      />
+      <Segmented
         aria-label="팀"
-        style={{ width: 110 }}
+        name="team"
         value={team}
         onChange={(v) => update({ team: v === "all" ? null : v })}
         options={[
@@ -139,11 +149,14 @@ export function OverviewPage() {
           { value: "mine", label: "내 팀" },
         ]}
       />
+      <span className="reg-filter-divider" aria-hidden />
+      <span className="reg-filter-label">System 범위</span>
       <SystemGroupFilter
         groups={lookups.data?.systemGroups ?? []}
         value={group}
         onChange={pickGroup}
       />
+      {view === "project" && <span aria-hidden>›</span>}
       {view === "project" && (
         <Select
           aria-label="System 필터"
@@ -157,18 +170,14 @@ export function OverviewPage() {
           options={systems.map((s) => ({ value: s.systemId, label: s.name }))}
         />
       )}
-      <Select
-        aria-label="Project 상태"
-        style={{ width: 110 }}
-        value={status}
-        onChange={(v) => update({ status: v === "ongoing" ? null : v })}
-        options={[
-          { value: "ongoing", label: "진행 중" },
-          { value: "all", label: "상태 전체" },
-        ]}
-      />
     </>
   );
+  // The alert bar's scope: the filters it follows that are set (the search is not one, ADR-0030).
+  const scope = [
+    ...(team === "mine" ? ["내 팀"] : []),
+    ...(group ? [group === UNCLASSIFIED ? "미분류" : `${group} 그룹`] : []),
+    ...(system != null && systemName ? [systemName] : []),
+  ];
 
   const stats = data.data && overviewStats(data.data, view);
   return (
@@ -185,60 +194,59 @@ export function OverviewPage() {
           </Link>
         }
       />
-      {!data.data || !stats ? (
-        <Spin />
-      ) : (
-        <>
-          <StatPanel
-            label="등록 요약"
-            items={[
-              {
-                key: "first",
-                label: stats.first.label,
-                value: stats.first.value,
-              },
-              {
-                key: "inProgress",
-                label: "입력 완료",
-                value: stats.inProgress,
-              },
-              {
-                key: "incomplete",
-                label: "입력 필요",
-                value: stats.incomplete,
-                tone: stats.incomplete > 0 ? STATE.need.fg : undefined,
-                toneValue: true,
-              },
-              {
-                key: "addNeeded",
-                label: "추가 필요",
-                value: stats.addNeeded,
-                tone: stats.addNeeded > 0 ? STATE.need.fg : undefined,
-                toneValue: true,
-              },
-            ]}
-          />
-          <AlertBar alerts={data.data.alerts} team={team} />
-          <Panel
-            label={view === "project" ? "Project 목록" : "System 목록"}
-            tabs={[
-              { key: "project", label: "Project 기준" },
-              { key: "system", label: "System 기준" },
-            ]}
-            tab={view}
-            onTab={(v) => update({ view: v === "project" ? null : v })}
-            meta={group && `${group === UNCLASSIFIED ? "미분류" : `${group} 그룹`} System 기준`}
-            filters={filters}
-            footer={
-              view === "project"
-                ? `Project ${data.data.rows.length}개`
-                : `System ${data.data.systemRows.length}개`
-            }
-          >
+      {/* One panel: the tabs on top, the filters right above the table. */}
+      <Panel
+        label={view === "project" ? "Project 목록" : "System 목록"}
+        tabs={[
+          { key: "project", label: "Project 기준" },
+          { key: "system", label: "System 기준" },
+        ]}
+        tab={view}
+        onTab={(v) => update({ view: v === "project" ? null : v })}
+        footer={
+          data.data &&
+          (view === "project"
+            ? `Project ${data.data.rows.length}개`
+            : `System ${data.data.systemRows.length}개`)
+        }
+      >
+        {!data.data || !stats ? (
+          <Spin />
+        ) : (
+          <>
+            <StatPanel
+              label="등록 요약"
+              items={[
+                {
+                  key: "first",
+                  label: stats.first.label,
+                  value: stats.first.value,
+                },
+                {
+                  key: "inProgress",
+                  label: "입력 완료",
+                  value: stats.inProgress,
+                },
+                {
+                  key: "incomplete",
+                  label: "입력 필요",
+                  value: stats.incomplete,
+                  tone: stats.incomplete > 0 ? STATE.need.fg : undefined,
+                  toneValue: true,
+                },
+                {
+                  key: "addNeeded",
+                  label: "추가 필요",
+                  value: stats.addNeeded,
+                  tone: stats.addNeeded > 0 ? STATE.need.fg : undefined,
+                  toneValue: true,
+                },
+              ]}
+            />
+            <AlertBar alerts={data.data.alerts} scope={scope} />
+            <FilterRow>{filters}</FilterRow>
             {view === "project" && system != null && (
-              <div
-                style={{ display: "flex", alignItems: "center", gap: 10, padding: "0 23px 14px" }}
-              >
+              <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "14px 23px" }}>
                 <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                   {systemName}가 등록되었거나 추가 필요인 Project {data.data.rows.length}건
                 </Typography.Text>
@@ -260,9 +268,9 @@ export function OverviewPage() {
             ) : (
               <SystemTable rows={data.data.systemRows} />
             )}
-          </Panel>
-        </>
-      )}
+          </>
+        )}
+      </Panel>
     </div>
   );
 }

@@ -225,12 +225,17 @@ def overview(
         and (status == "all" or ongoing(p))
         and _matches(p.view, aliases.get(p.view.project.id, {}), q)
     ]
-    alerts = _alerts([p for p in all_projects if in_team(p) and ongoing(p)])
     shown = {
         s.id
         for s in world.systems.values()
         if system_group is None or in_group(s.system_group, system_group)
     }
+    # Alerts follow the team, group and System filters, not the status or the search (ADR-0030).
+    alerts = [
+        a
+        for a in _alerts([p for p in all_projects if in_team(p) and ongoing(p)])
+        if a.system_id in shown and system_id in (None, a.system_id)
+    ]
     if view == "system":
         return OverviewOut(alerts=alerts, system_rows=_system_rows(world, visible, shown))
     if system_group is not None:

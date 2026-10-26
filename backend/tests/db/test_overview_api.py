@@ -344,8 +344,15 @@ def test_group_and_system_filters_both_apply(api, grouped):
     assert out["rows"][0]["counts"]["registered"] == 1  # counts stay those of the group
 
 
-def test_group_filter_leaves_the_alerts_alone(api, grouped):
-    assert overview(api, systemGroup="Tools")["alerts"] == overview(api)["alerts"]
+def test_alerts_follow_the_group_and_system_filters(api, grouped):
+    # The only alert is PERF's due alarm, and PERF is unclassified (ADR-0030).
+    alerts = overview(api)["alerts"]
+    assert [a["systemId"] for a in alerts] == [grouped["perf"]["id"]]
+    assert overview(api, systemGroup="Tools")["alerts"] == []
+    assert overview(api, systemGroup="__NONE__")["alerts"] == alerts
+    assert overview(api, system=grouped["jira"]["id"])["alerts"] == []
+    assert overview(api, system=grouped["perf"]["id"])["alerts"] == alerts
+    assert overview(api, view="system", systemGroup="Tools")["alerts"] == []
 
 
 def test_system_view_with_a_group_shows_only_its_systems(api, grouped):

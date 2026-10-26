@@ -148,7 +148,9 @@ test("S1 and S6 narrow rows and counts to the System Group", async ({
 
   // S1: only the Project with a group System stays, counted by that System alone.
   let app = await open(page, `/overview?q=P9A-&group=${group}`);
-  await expect(app.getByText(`${group} 그룹 System 기준`)).toBeVisible();
+  // P9zd: the group shows in the alert bar's scope, not as a note on the tab row.
+  await expect(app.getByText(`· ${group} 그룹`, { exact: true })).toBeVisible();
+  await expect(app.getByText(/그룹 System 기준/)).toHaveCount(0);
   const row = app.getByRole("row", { name: new RegExp(both.code) });
   await expect(row.getByRole("img")).toHaveAttribute(
     "aria-label",

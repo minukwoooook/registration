@@ -55,7 +55,8 @@ flowchart LR
     P9z --> P9za[P9za 태그 줄바꿈 막기]
     P9za --> P9zb[P9zb 남은 일 패널 구분]
     P9zb --> P9zc[P9zc S5 불러오기·비교 문구]
-    P9zc --> P10
+    P9zc --> P9zd[P9zd S1 필터 범위 정리]
+    P9zd --> P10
     P10 --> P11[P11 배치 연동 · Airflow]
 ```
 
@@ -149,6 +150,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 | P9za. 태그 줄바꿈 막기 | [plan/P9za-tag-nowrap.md](plan/P9za-tag-nowrap.md) |
 | P9zb. 남은 일 패널 구분 | [plan/P9zb-remaining-work-sections.md](plan/P9zb-remaining-work-sections.md) |
 | P9zc. S5 불러오기·비교 문구 | [plan/P9zc-s5-copy-compare-labels.md](plan/P9zc-s5-copy-compare-labels.md) |
+| P9zd. S1 필터 범위 정리 | [plan/P9zd-s1-filter-scope.md](plan/P9zd-s1-filter-scope.md) |
 
 ## P10. 이관 준비 · 전체 회귀
 

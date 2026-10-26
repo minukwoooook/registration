@@ -238,6 +238,42 @@ button.reg-stat[aria-pressed="true"] {
   max-width: 320px;
   min-width: 200px;
 }
+/* S1: the summary and the alert bar as rows of the one panel, under its filters (ADR-0030) */
+.reg-panel > .reg-stats {
+  margin: 0;
+  padding: 16px 0;
+  border: 0;
+  border-top: 1px solid #e9ecf1;
+  border-radius: 0;
+  background: #fafbfc;
+  box-shadow: none;
+}
+.reg-panel-top + .reg-stats {
+  border-top: 0;
+}
+.reg-panel > .reg-stats .reg-stat-label {
+  margin-bottom: 6px;
+}
+.reg-panel > .reg-stats .reg-stat-num {
+  font-size: 22px;
+}
+.reg-panel > .reg-notice {
+  margin: 0;
+  padding: 10px 23px;
+  border-width: 1px 0;
+  border-radius: 0;
+}
+/* S1: the Project and System axes of the filter row */
+.reg-filter-divider {
+  width: 1px;
+  align-self: stretch;
+  background: #e3e7ed;
+  margin: 0 6px;
+}
+.reg-filter-label {
+  font-size: 11px;
+  color: #7a8291;
+}
 .reg-panel-bottom {
   display: flex;
   justify-content: space-between;
