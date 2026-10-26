@@ -129,7 +129,7 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 | `GET /admin/action-plugins` | 등록된 Checkbox 플러그인 `[ { key, label, params: [ { name, label, required } ] } ]`. S8 속성 패널이 플러그인 인자 칸을 그린다. 로컬 전용 가짜 플러그인은 로컬 설정에서만 나온다. |
 | `POST /admin/systems/{id}/draft` · `GET` · `PUT` · `DELETE` | Draft 생성(최신 발행 버전 복사, 이미 있으면 409), 조회(최신 발행 버전 대비 `changes`와 막지 않는 `warnings` 포함), **전체 저장**(충돌 검사 없음, 마지막 저장 우선), 폐기(Draft에서 새로 만든 논리 Input·Section도 삭제). System을 만들면 공통 Section(`common`)만 있는 Draft가 함께 생긴다. |
 | `POST /admin/systems/{id}/draft/publish` | 발행. 변경 요약을 반환한다. Input 쿼리에 예제 자리 표시가 남아 있으면 422 `QUERY_REJECTED`(`TEMPLATE_PLACEHOLDER`). |
-| `PATCH /admin/versions/{vid}/display` | 라벨, 설명, 순서만 바로 수정. `vid`는 최신 발행 버전이어야 하며(아니면 409), Draft가 있으면 같이 반영한다. Input Group은 바꿀 수 없다(Draft에서만). Section 이름을 그 버전이나 Draft의 Input Group 이름과 겹치게 바꾸면 400 `VALIDATION_FAILED`(`DUPLICATE_GROUP_NAME`). |
+| `PATCH /admin/versions/{vid}/display` | 라벨, 설명, 순서만 바로 수정. `vid`는 최신 발행 버전이어야 하며(아니면 409), Draft가 있으면 같이 반영한다. Input Group은 바꿀 수 없다(Draft에서만). 순서를 바꾼 결과가 그 버전이나 Draft에서 Input Group 순서 규칙("Input Group 없는 Input → Input Group별 연속 묶음")을 어기면 409 `RULE_VIOLATION`(`INPUT_GROUP_ORDER`)이고 아무것도 바꾸지 않는다. Section 이름을 그 버전이나 Draft의 Input Group 이름과 겹치게 바꾸면 400 `VALIDATION_FAILED`(`DUPLICATE_GROUP_NAME`). |
 | `GET /admin/systems/{id}/versions` | 버전 목록. 버전마다 따르는 Registration 수(`registrationCount`) |
 | `GET /admin/versions/{vid}` | 버전 정의 조회(Draft 저장 형식과 같은 모양). Draft가 없을 때 입력 정의 탭이 발행 버전을 읽기 전용으로 보여준다. `changes`는 Draft면 최신 발행 버전 대비, 발행·종료 버전이면 바로 앞 버전 대비다(버전 · 일괄 적용 탭의 변경 요약). |
 | `POST /admin/versions/{vid}/apply-preview` · `POST /admin/versions/{vid}/apply` | 일괄 적용 미리보기, 적용(아래 예시). `vid`가 최신 발행 버전이 아니면 409 |

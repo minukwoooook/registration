@@ -69,7 +69,7 @@
   - 표시 전용이다. 값 저장, 상태 계산(필수 Input 누락), 바인드(`:in_<key>`), Link/Prefill, Health Check, 담당자 View는 Input Group을 보지 않는다.
   - 이름: 앞뒤 공백을 지우고, UTF-8 100바이트 이내다. 같은 System 버전의 다른 구역 이름(공통 Section 이름, 다른 Input Group, Item별 Input Group의 Section 이름)과 대소문자 구분 없이 겹칠 수 없다. 화면에서 모두 같은 모양의 구역이라 이름으로만 구별되기 때문이다. Section 이름을 바꿔 기존 Input Group과 겹치게 하는 것도 막는다.
   - Input Group은 그 이름을 가진 Input으로만 존재한다(별도 정의 행이 없다). Input이 없는 Input Group은 저장되지 않는다.
-  - **순서**: 공통 Section의 Input 순서(`SORT_ORDER`)는 "Input Group 없는 Input 전부 → Input Group별로 연속된 묶음"이어야 한다. 그래서 `Common` 구역은 항상 맨 위이고, Input Group 순서는 그 묶음의 위치이며, 같은 Input Group의 Input은 떨어지지 않는다. 구역 없이 `SORT_ORDER`대로 나열하는 화면(입력 완료 메일, 값 비교, 불러오기 미리보기)도 S5와 같은 순서가 된다.
+  - **순서**: 공통 Section의 Input 순서(`SORT_ORDER`)는 "Input Group 없는 Input 전부 → Input Group별로 연속된 묶음"이어야 한다. 그래서 `Common` 구역은 항상 맨 위이고, Input Group 순서는 그 묶음의 위치이며, 같은 Input Group의 Input은 떨어지지 않는다. 구역 없이 `SORT_ORDER`대로 나열하는 화면(입력 완료 메일, 값 비교, 불러오기 미리보기)도 S5와 같은 순서가 된다. 이 규칙은 Draft 저장·발행뿐 아니라 새 버전 없이 순서를 바꾸는 표시 수정(아래 '버전 관리')에도 적용한다.
   - Input이 하나도 없는 System도 발행할 수 있다. 이런 System은 등록 자체가 의미다(담당자는 `V_REG_SUMMARY`로 등록 여부를 보고 지원한다). 누락 수가 늘 0이므로 생성하면 바로 IN_PROGRESS다.
 - Input을 정의한다.
   - 공통 속성: Input Key, 라벨, 설명, 필수 여부, 순서, Input Group(공통 Section의 Input만, 위 'Input Group')
@@ -192,8 +192,9 @@
   - Scope는 화면에서 `P`/`PR` 대신 **Project 공통**/**Revision별**로 쓴다. System을 고르면 패널이 등록 단위를 안내한다("Project 전체에 한 번 등록합니다" / "Revision마다 따로 등록합니다"). Project 공통 System이면 Revision 칸을 보이지 않는다.
   - Revision별 System을 고를 때 Revision이 없거나 원하는 Revision이 없으면, 패널의 [+ 새 Revision 추가]로 그 자리에서 만든다(허브의 Revision 추가와 같은 규칙과 API). 만든 Revision이 바로 선택된다.
 - **입력 폼**: Section별로 구성한다. Sub Category Section은 **Item마다 카드(아코디언)**로 보여주고, 카드를 접으면 값 요약과 상태를 표시한다.
+  - Item 카드의 상태("입력 필요 N" / "입력 완료")도 아래 구역 남은 수와 같이 마지막 저장 기준 누락 목록(`missing`)에서 그 Item 몫을 센다. 입력하는 동안에는 바뀌지 않고 [저장]한 뒤에 바뀐다. 아직 저장하지 않은 새 Item과, 구역 남은 수를 숨기는 상태(비활성, S4 입력 단계, S8 미리보기)에서는 상태를 보이지 않는다. Item 수 부족 경고("Item이 N개 이상 필요합니다")는 Item 개수를 보는 것이라 지금처럼 바로 바뀐다.
   - Input Group이 있으면 공통 Section을 구역으로 나눈다: `Common`(Input Group 없는 Input) → Input Group들(정의 순서). 그 뒤에 Item별 Input Group(Sub Category Section)이 온다. 모든 구역은 같은 모양이고, 머리에 이름과 한 줄 설명("한 번 입력" / "<타입> Item마다 반복 입력")을 둔다. Input이 없는 구역은 보이지 않는다. Input Group도 Item별 Input Group도 없으면 지금처럼 머리 없이 Input만 나열한다.
-  - 구역 머리에 그 구역의 남은 필수 수를 보인다: 필수 Input이 없으면 표시 없음, 모두 찼으면 ✓, 남았으면 "필수 N개 남음". 셈은 상태 계산의 누락 규칙과 같다(Link 선행 원인 포함, Item 수 부족은 그 Item별 Input Group 구역에 센다). 그래서 구역별 수의 합은 저장 결과 배너의 "필수 항목 N개"와 같다. 저장 결과 배너를 보이지 않는 상태(비활성 등)에서는 숫자를 숨긴다. 구역은 접지 않는다.
+  - 구역 머리에 그 구역의 남은 필수 수를 보인다: 필수 Input이 없으면 표시 없음, 모두 찼으면 ✓, 남았으면 "필수 N개 남음". 셈은 따로 하지 않고, 상태 계산이 돌려준 마지막 저장 기준 누락 목록(입력 폼 응답의 `missing`)을 구역별로 나눈다(Link 선행 원인 포함, Item 수 부족(`MIN_ITEMS`)은 그 Item별 Input Group 구역에 센다). 그래서 구역별 수의 합은 저장 결과 배너의 "필수 항목 N개"와 늘 같고, 입력하는 동안에는 바뀌지 않고 [저장]한 뒤에 바뀐다. 저장 결과 배너를 보이지 않는 상태(비활성, 아직 Registration이 없는 S4 입력 단계, S8 미리보기)에서는 숫자를 숨긴다. 구역은 접지 않는다.
   - Link 값은 "○○에서 연결 · 읽기 전용", 기본값은 "기본값" 배지로 구분한다. 선행 값이 없는 Link 칸은 원인과 바로 가기를 보여준다(아래 비즈니스 규칙 '막힌 Link 안내').
   - 상단에 Project 허브로 가는 [← <Project 이름>]을 둔다. 어디서 들어왔든 같은 곳(허브)으로 간다.
   - [다른 Project에서 불러오기], [다른 Project와 비교](System 기준 화면으로 이동), [변경 이력] 버튼을 둔다.

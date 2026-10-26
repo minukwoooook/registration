@@ -21,7 +21,7 @@
 | 범위 | 공통 Section의 Input만. Item Section Input은 409 `INPUT_GROUP_NOT_COMMON` |
 | 순서 | 공통 Section `inputs` 배열(= `SORT_ORDER`)은 "Input Group 없는 Input 전부 → Input Group별 연속 묶음". 어기면 409 `INPUT_GROUP_ORDER`. `Common`은 맨 위 고정 |
 | 이름 | 앞뒤 공백 없음, 비어 있지 않음, UTF-8 100바이트 이내(400 `INPUT_GROUP_FORMAT`). 다른 Input Group·공통 Section 이름·Item별 Input Group(Section) 이름과 대소문자 무시로 겹치면 400 `DUPLICATE_GROUP_NAME`. display PATCH로 Section 이름을 바꿔 겹치게 해도 400 |
-| 버전 | Draft에서만 바꾼다(새 버전 필요). display PATCH로는 못 바꾼다. 변경 요약 `INPUT_GROUP_CHANGED`(Input마다). Input Group만 바뀐 버전도 일괄 적용 가능 |
+| 버전 | Draft에서만 바꾼다(새 버전 필요). display PATCH로는 못 바꾼다. display PATCH의 순서 변경도 순서 규칙을 지켜야 한다(어기면 409 `INPUT_GROUP_ORDER`, 아무것도 안 바뀜). 변경 요약 `INPUT_GROUP_CHANGED`(Input마다). Input Group만 바뀐 버전도 일괄 적용 가능 |
 | 영향 없음 | 값 저장, 상태 계산, `:in_*`, Link/Prefill, Health Check, 담당자 View, PIVOT, 메일·비교·불러오기(순서만 S5와 같아짐) |
 
 ## 화면 동작 (요약)
@@ -38,7 +38,7 @@
 
 **S8 PM 화면 미리보기**: S5와 같은 구역(빈 구역 숨김). Draft를 편집하는 동안 Input Group 구역 머리에 작은 ↑↓(접근 이름 "<이름> 위로/아래로"). `Common`·Item별 구역과 발행 버전에는 없다. Input 하나의 순서는 트리에서만 바꾼다.
 
-**S5 등록 입력 (S4 입력 단계 포함, `InputForm` 공용)**: 구역 머리 = 이름 + 설명("한 번 입력" / "<타입> Item마다 반복 입력") + 남은 수("필수 N개 남음" 주황 / ✓ / 필수 없으면 표시 없음). 구역별 합 = 저장 배너의 필수 N개(Link 선행 원인 포함, Item 수 부족은 그 Item별 구역). 비활성 등에서 숫자 숨김. 구역은 접지 않는다. 구역이 하나도 없으면 지금 화면 그대로.
+**S5 등록 입력 (S4 입력 단계 포함, `InputForm` 공용)**: 구역 머리 = 이름 + 설명("한 번 입력" / "<타입> Item마다 반복 입력") + 남은 수("필수 N개 남음" 주황 / ✓ / 필수 없으면 표시 없음). 남은 수는 입력 폼 응답의 `missing`(상태 계산 결과, 마지막 저장 기준)을 구역별로 나눈 것이라 구역별 합 = 저장 배너의 필수 N개(Link 선행 원인 포함, Item 수 부족 `MIN_ITEMS`는 그 Item별 구역). 입력 중에는 안 바뀌고 [저장] 뒤에 바뀐다. 비활성·S4 입력 단계·S8 미리보기에서 숫자 숨김. 구역은 접지 않는다. 구역이 하나도 없으면 지금 화면 그대로.
 
 ## 구현 순서 (TDD)
 
@@ -58,7 +58,8 @@
 - 400 `INPUT_GROUP_FORMAT`, `DUPLICATE_GROUP_NAME`(Input Group끼리, 공통 Section 이름, Item Section 이름, 대소문자 무시).
 - 409 `INPUT_GROUP_NOT_COMMON`, `INPUT_GROUP_ORDER`.
 - display PATCH의 Section 이름 변경이 그 버전·Draft의 Input Group 이름과 겹치면 400 `DUPLICATE_GROUP_NAME`.
-- 테스트: `backend/tests/unit/test_draft_validator.py`(경우마다 하나: 형식, 겹침 4종, Item Section, 순서 — Common이 묶음 뒤에 옴, 같은 묶음이 떨어짐, 정상 순서), `backend/tests/db/test_versioning_api.py`(display PATCH 겹침 400).
+- display PATCH(`backend/app/services/versioning.py` `patch_display`)는 반영 뒤 대상 버전과 Draft를 다시 읽어 순서 검사를 돌리고, 어기면 409 `INPUT_GROUP_ORDER`로 실패시킨다(트랜잭션이 되돌린다). 순서 검사는 draft_validator의 같은 함수를 쓴다.
+- 테스트: `backend/tests/unit/test_draft_validator.py`(경우마다 하나: 형식, 겹침 4종, Item Section, 순서 — Common이 묶음 뒤에 옴, 같은 묶음이 떨어짐, 정상 순서), `backend/tests/db/test_versioning_api.py`(display PATCH 겹침 400, display PATCH `sortOrder`로 묶음을 떨어뜨리면 409이고 발행 버전·Draft 순서가 그대로, 묶음 안에서만 바꾸는 `sortOrder`는 200).
 
 **4. Backend: 변경 요약·일괄 적용** (`backend/app/engine/version_diff.py`)
 - `INPUT_GROUP_CHANGED`(Input마다)를 `_ORDER`에 추가. 순서만 바뀐 것은 기존 `DISPLAY_CHANGED`.
@@ -82,9 +83,9 @@
 - 테스트: `DefinitionTree.test.tsx`, `InputsTab.test.tsx`, `PropertyPanel.test.tsx`. 기존 `"Item별 입력 그룹 추가"` 이름을 쓰는 테스트를 새 이름으로 고친다. 대화상자 클릭은 frontend/CLAUDE.md의 waitFor 재시도 패턴을 쓴다.
 
 **8. Frontend: 미리보기·S5**
-- `features/registrations/InputForm.tsx`: 구역 렌더링 + 구역별 남은 수(기존 누락 계산을 구역으로 나눠 센다). 미리보기용 prop으로 Input Group 머리 ↑↓ 콜백을 받는다(없으면 버튼 없음).
+- `features/registrations/InputForm.tsx`: 구역 렌더링 + 구역별 남은 수(프론트에서 누락을 다시 세지 않는다. `form.missing`을 구역으로 나눈다: Item Section 항목은 `sectionKey`, 공통 Section 항목은 `inputKey`의 Input Group). 기존 Item 카드 상태 표시("입력 필요 N" / "입력 완료")도 `form.missing`의 그 Item 몫으로 바꾸고 지금의 `isMissing` 셈은 없앤다(저장 전 새 Item·비활성·S4 입력 단계·미리보기는 숨김). Item 수 부족 경고는 그대로 바로 반응한다. 미리보기용 prop으로 Input Group 머리 ↑↓ 콜백을 받는다(없으면 버튼 없음).
 - `features/systems/PreviewPane.tsx`: Draft면 `moveGroup` 콜백을 넘긴다.
-- 테스트: `InputForm.test.tsx`(구역 순서, 빈 구역 숨김, 남은 수·✓·표시 없음, 구역 합 = 전체 누락 수, 비활성에서 숫자 숨김, 구역 없을 때 기존 모양), `PreviewPane.test.tsx`(Draft에서만 ↑↓, 누르면 순서 바뀜).
+- 테스트: `InputForm.test.tsx`(구역 순서, 빈 구역 숨김, 남은 수·✓·표시 없음, 구역 합 = 전체 누락 수, `MIN_ITEMS` 부족이 그 Item별 구역에 세짐, 값을 입력해도 저장 전에는 숫자가 그대로, 비활성·Registration 없음(S4)에서 숫자 숨김, Item 카드 상태가 `form.missing` 기준이고 입력해도 저장 전에는 그대로, 저장 전 새 Item 카드는 상태 없음(입력하는 대로 카드 상태가 바뀐다고 기대하는 기존 테스트 — `InputForm.test.tsx`, `RegistrationPage.test.tsx`, `SystemAddPage.test.tsx`, e2e p4·p9e 등 — 를 찾아 새 규칙으로 고친다), 구역 없을 때 기존 모양), `PreviewPane.test.tsx`(Draft에서만 ↑↓, 누르면 순서 바뀜).
 
 **9. E2E**
 - 기존 이름 변경: `e2e/p2/system-definition.spec.ts`, `e2e/p4b/input-definition.spec.ts`의 `Item별 입력 그룹 추가` → `Item별 Input Group 추가`.
