@@ -20,7 +20,8 @@
 | 저장 | `SYS_INPUT_VER.INPUT_GROUP VARCHAR2(100 BYTE) NULL` + TRIM CHECK. 별도 테이블 없음. Input이 없는 Input Group은 저장되지 않는다 |
 | 범위 | 공통 Section의 Input만. Item Section Input은 409 `INPUT_GROUP_NOT_COMMON` |
 | 순서 | 공통 Section `inputs` 배열(= `SORT_ORDER`)은 "Input Group 없는 Input 전부 → Input Group별 연속 묶음". 어기면 409 `INPUT_GROUP_ORDER`. `Common`은 맨 위 고정 |
-| 이름 | 앞뒤 공백 없음, 비어 있지 않음, UTF-8 100바이트 이내(400 `INPUT_GROUP_FORMAT`). 다른 Input Group·공통 Section 이름·Item별 Input Group(Section) 이름과 대소문자 무시로 겹치면 400 `DUPLICATE_GROUP_NAME`. display PATCH로 Section 이름을 바꿔 겹치게 해도 400 |
+| 이름 | 앞뒤 공백 없음, 비어 있지 않음, UTF-8 100바이트 이내(400 `INPUT_GROUP_FORMAT`). 다른 Input Group·`Common`·Item별 Input Group(Section) 이름과 대소문자 무시로 겹치면 400 `DUPLICATE_GROUP_NAME`. Item별 Input Group 이름도 `Common`일 수 없다. display PATCH로 Section 이름을 바꿔 겹치게 해도 400. 화면은 입력하는 동안 바로 검사한다(대화상자 [추가] 비활성, 속성 패널 칸 아래 오류) |
+| 공통 Section 이름 | `Common` 고정(2026-10-27 사용자 결정). 화면에 이름 칸 없음. Draft 저장·display PATCH로 다른 이름을 보내도 `Common`으로 저장하거나 무시(오류 아님) |
 | 버전 | Draft에서만 바꾼다(새 버전 필요). display PATCH로는 못 바꾼다. display PATCH의 순서 변경도 순서 규칙을 지켜야 한다(어기면 409 `INPUT_GROUP_ORDER`, 아무것도 안 바뀜). 변경 요약 `INPUT_GROUP_CHANGED`(Input마다). Input Group만 바뀐 버전도 일괄 적용 가능 |
 | 영향 없음 | 값 저장, 상태 계산, `:in_*`, Link/Prefill, Health Check, 담당자 View, PIVOT, 메일·비교·불러오기(순서만 S5와 같아짐) |
 
@@ -52,17 +53,19 @@
 - `backend/app/models/systems.py`: Input 정의(Draft 저장 요청, 버전 조회 응답, 입력 폼 응답)에 `input_group: str | None`(API `inputGroup`).
 - `backend/app/repositories/versioning.py`: `load_definition`의 Input SELECT(약 186행)와 `replace_definition`의 INSERT(약 322행)에 `INPUT_GROUP`. `patch_display`는 건드리지 않는다.
 - 입력 폼 응답(`backend/app/services/registrations.py`)에 `inputGroup`.
-- 테스트: `backend/tests/db/test_versioning_api.py`(Draft 저장 → 조회 → 발행 → 버전 조회 왕복, 입력 폼에 `inputGroup`).
+- 공통 Section 이름 고정: `replace_definition`이 공통 Section의 이름을 `Common`으로 저장하고, `patch_display`는 공통 Section의 `name`을 무시한다.
+- 테스트: `backend/tests/db/test_versioning_api.py`(Draft 저장 → 조회 → 발행 → 버전 조회 왕복, 입력 폼에 `inputGroup`, 공통 Section 이름을 다르게 보낸 Draft 저장·display PATCH 뒤에도 `Common`).
 
 **3. Backend: 검사** (`backend/app/engine/draft_validator.py`)
-- 400 `INPUT_GROUP_FORMAT`, `DUPLICATE_GROUP_NAME`(Input Group끼리, 공통 Section 이름, Item Section 이름, 대소문자 무시).
+- 400 `INPUT_GROUP_FORMAT`, `DUPLICATE_GROUP_NAME`(Input Group끼리, `Common`, Item Section 이름, Item Section 이름이 `Common`, 대소문자 무시).
 - 409 `INPUT_GROUP_NOT_COMMON`, `INPUT_GROUP_ORDER`.
 - display PATCH의 Section 이름 변경이 그 버전·Draft의 Input Group 이름과 겹치면 400 `DUPLICATE_GROUP_NAME`.
 - display PATCH(`backend/app/services/versioning.py` `patch_display`)는 반영 뒤 대상 버전과 Draft를 다시 읽어 순서 검사를 돌리고, 어기면 409 `INPUT_GROUP_ORDER`로 실패시킨다(트랜잭션이 되돌린다). 순서 검사는 draft_validator의 같은 함수를 쓴다.
-- 테스트: `backend/tests/unit/test_draft_validator.py`(경우마다 하나: 형식, 겹침 4종, Item Section, 순서 — Common이 묶음 뒤에 옴, 같은 묶음이 떨어짐, 정상 순서), `backend/tests/db/test_versioning_api.py`(display PATCH 겹침 400, display PATCH `sortOrder`로 묶음을 떨어뜨리면 409이고 발행 버전·Draft 순서가 그대로, 묶음 안에서만 바꾸는 `sortOrder`는 200).
+- 테스트: `backend/tests/unit/test_draft_validator.py`(경우마다 하나: 형식, 겹침 4종, Item Section 이름 `Common`, Item Section, 순서 — Common이 묶음 뒤에 옴, 같은 묶음이 떨어짐, 정상 순서), `backend/tests/db/test_versioning_api.py`(display PATCH 겹침 400, display PATCH `sortOrder`로 묶음을 떨어뜨리면 409이고 발행 버전·Draft 순서가 그대로, 묶음 안에서만 바꾸는 `sortOrder`는 200).
 
 **4. Backend: 변경 요약·일괄 적용** (`backend/app/engine/version_diff.py`)
 - `INPUT_GROUP_CHANGED`(Input마다)를 `_ORDER`에 추가. 순서만 바뀐 것은 기존 `DISPLAY_CHANGED`.
+- Input을 Input Group에 넣어 위치도 바뀌면 그 Input에 `INPUT_GROUP_CHANGED`와 `DISPLAY_CHANGED`가 둘 다 나온다(밀린 Input들은 `DISPLAY_CHANGED`). 이 경우를 테스트로 명시한다.
 - 테스트: `backend/tests/unit/test_version_diff.py`, `backend/tests/db/test_version_apply_api.py`(Input Group만 바뀐 버전을 일괄 적용할 수 있고 값·상태가 그대로).
 - `make gen-api`로 `frontend/src/api/schema.d.ts` 갱신.
 
@@ -78,14 +81,16 @@
 
 **7. Frontend: S8 트리·속성·대화상자·저장 확인**
 - `DefinitionTree.tsx`: 구역 모양(5의 함수 사용), 구역마다 [+ Input 추가], Input Group 머리 ↑↓·삭제, Input ↑↓ 경계 비활성, 트리 아래 두 버튼 + 안내. 버튼 이름 `Item별 Input Group 추가`.
-- `InputsTab.tsx`: Input Group 추가 대화상자(이름만, 규칙 위반 시 [추가] 비활성), Item별 대화상자 제목 변경, [저장]·[버전 발행] 전 빈 Input Group 확인.
-- `PropertyPanel.tsx`: Input의 "Input Group" 선택(공통 Section만, 라벨 → 타입 → Key 다음), Input Group 머리 선택 시 이름 칸.
-- 테스트: `DefinitionTree.test.tsx`, `InputsTab.test.tsx`, `PropertyPanel.test.tsx`. 기존 `"Item별 입력 그룹 추가"` 이름을 쓰는 테스트를 새 이름으로 고친다. 대화상자 클릭은 frontend/CLAUDE.md의 waitFor 재시도 패턴을 쓴다.
+- 이름 규칙 검사 함수(순수 함수, 6의 편집 모델 옆): 이름 + 지금 구역 이름들 → 오류 문구 또는 없음. "Common"(대소문자 무시), 겹침, 형식. 대화상자와 속성 패널이 같이 쓴다.
+- `InputsTab.tsx`: Input Group 추가 대화상자(이름만, 입력하는 동안 바로 검사해 칸 아래 오류 + [추가] 비활성), Item별 대화상자 제목 변경과 User Defined 이름 칸의 같은 검사, [저장]·[버전 발행] 전 빈 Input Group 확인.
+- `PropertyPanel.tsx`: Input의 "Input Group" 선택(공통 Section만, 라벨 → 타입 → Key 다음), Input Group 머리 선택 시 이름 칸(같은 검사), Item별 Input Group 이름 칸도 같은 검사, 공통 Section(`Common` 구역)은 이름 칸 없음.
+- `labels.ts`: 변경 요약 `INPUT_GROUP_CHANGED`, 위반 사유 `INPUT_GROUP_FORMAT`·`DUPLICATE_GROUP_NAME`·`INPUT_GROUP_NOT_COMMON`·`INPUT_GROUP_ORDER` 문구.
+- 테스트: `DefinitionTree.test.tsx`, `InputsTab.test.tsx`(대화상자에 "common"을 입력하면 저장 전에 오류와 [추가] 비활성), `PropertyPanel.test.tsx`(공통 Section 이름 칸 없음), `labels.test.ts`, 이름 검사 함수 테스트. 기존 `"Item별 입력 그룹 추가"` 이름을 쓰는 테스트를 새 이름으로 고친다. 대화상자 클릭은 frontend/CLAUDE.md의 waitFor 재시도 패턴을 쓴다.
 
 **8. Frontend: 미리보기·S5**
 - `features/registrations/InputForm.tsx`: 구역 렌더링 + 구역별 남은 수(프론트에서 누락을 다시 세지 않는다. `form.missing`을 구역으로 나눈다: Item Section 항목은 `sectionKey`, 공통 Section 항목은 `inputKey`의 Input Group). 기존 Item 카드 상태 표시("입력 필요 N" / "입력 완료")도 `form.missing`의 그 Item 몫으로 바꾸고 지금의 `isMissing` 셈은 없앤다(저장 전 새 Item·비활성·S4 입력 단계·미리보기는 숨김). Item 수 부족 경고는 그대로 바로 반응한다. 미리보기용 prop으로 Input Group 머리 ↑↓ 콜백을 받는다(없으면 버튼 없음).
 - `features/systems/PreviewPane.tsx`: Draft면 `moveGroup` 콜백을 넘긴다.
-- 테스트: `InputForm.test.tsx`(구역 순서, 빈 구역 숨김, 남은 수·✓·표시 없음, 구역 합 = 전체 누락 수, `MIN_ITEMS` 부족이 그 Item별 구역에 세짐, 값을 입력해도 저장 전에는 숫자가 그대로, 비활성·Registration 없음(S4)에서 숫자 숨김, Item 카드 상태가 `form.missing` 기준이고 입력해도 저장 전에는 그대로, 저장 전 새 Item 카드는 상태 없음(입력하는 대로 카드 상태가 바뀐다고 기대하는 기존 테스트 — `InputForm.test.tsx`, `RegistrationPage.test.tsx`, `SystemAddPage.test.tsx`, e2e p4·p9e 등 — 를 찾아 새 규칙으로 고친다), 구역 없을 때 기존 모양), `PreviewPane.test.tsx`(Draft에서만 ↑↓, 누르면 순서 바뀜).
+- 테스트: `InputForm.test.tsx`(구역 순서, 빈 구역 숨김, 남은 수·✓·표시 없음, 구역 합 = 전체 누락 수, `MIN_ITEMS` 부족이 그 Item별 구역에 세짐, 값을 입력해도 저장 전에는 숫자가 그대로, 비활성·Registration 없음(S4)에서 숫자 숨김, Item 카드 상태가 `form.missing` 기준이고 입력해도 저장 전에는 그대로, 저장 전 새 Item 카드와 이름을 바꾸고 저장하지 않은 Item 카드는 상태 없음(입력하는 대로 카드 상태가 바뀐다고 기대하는 기존 테스트 — `InputForm.test.tsx`, `RegistrationPage.test.tsx`, `SystemAddPage.test.tsx`, e2e p4·p9e 등 — 를 찾아 새 규칙으로 고친다), 구역 없을 때 기존 모양), `PreviewPane.test.tsx`(Draft에서만 ↑↓, 누르면 순서 바뀜).
 
 **9. E2E**
 - 기존 이름 변경: `e2e/p2/system-definition.spec.ts`, `e2e/p4b/input-definition.spec.ts`의 `Item별 입력 그룹 추가` → `Item별 Input Group 추가`.
@@ -96,3 +101,4 @@
 - `make lint`(md 링크 포함), `make test-unit`, `make test-db`, `make test-frontend`, 허락을 받으면 `make e2e`(p2, p4b, p9zg).
 - Playwright MCP(로컬 데이터)로 1440 / 1100 / 820px: S8 트리 구역·버튼 안내·Input ↑↓ 경계·Input Group ↑↓·미리보기 ↑↓·빈 Input Group 확인, S5 구역·남은 수, Common만 있는 System은 지금과 같은지, 콘솔 오류.
 - 입력 완료 메일(로컬 `DEV_MAIL_OUTBOX`)의 칸 순서가 S5와 같은지.
+- 단계를 마칠 때 [progress.md](../progress.md) → 열린 항목 "P10 이관 문서에 넣을 것"에 "회사 DB에 `V019` 적용"을 추가한다. 적용 전에 회사 DB에 이름이 `Common`(대소문자 무시)인 Sub Category Section이나 공통 Section 이름을 바꾼 System이 있는지 점검한다(있으면 그 System의 다음 Draft 저장이 400이 되거나 이름이 `Common`으로 돌아간다).

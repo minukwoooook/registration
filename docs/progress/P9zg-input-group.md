@@ -7,6 +7,7 @@
 - 2026-10-26: 동료 ADMIN 요청("A System의 Input을 Regression / Common / Environment로 나눠 받기")으로 논의했다. Sub Category가 아니라 공통 Section Input의 표시 속성 Input Group으로 하기로 정했다(ADR-0031). 사용자 결정: 화면 묶음 전용, 이름은 Input Group(Sub Category Section 화면 이름은 Item별 Input Group), 공통 Section만, 구역(아이콘·꼬리표 대신 같은 모양의 구역), `Common` 맨 위 고정, 같은 Input Group의 Input은 연속, Draft→발행, 추가 대화상자는 이름만 + 저장 때 빈 Input Group 확인, 미리보기에서 Input Group 위치 조정, 같은 Input Group 안의 순서는 트리 Input ↑↓(구역 안에서만).
 - 2026-10-26: 설계 문서를 고쳤다. CONTEXT.md(Input Group, Item별 Input Group), spec.md(Input Group, 버전 관리, 입력 폼), erd.md(`SYS_INPUT_VER.INPUT_GROUP`), api.md(`inputGroup`, 400/409 사유, `INPUT_GROUP_CHANGED`, display PATCH), screens.md(S5 구역, S8 트리·대화상자·저장 확인·속성·미리보기), style.md(입력 구역), ADR-0031. 계획 파일과 이 기록을 썼다.
 - 2026-10-27: 계획 검토 후 사용자 결정 두 가지를 문서에 반영했다(spec.md, api.md, screens.md, 계획). (1) display PATCH의 순서 변경도 Input Group 순서 규칙을 검사해 어기면 409 `INPUT_GROUP_ORDER`. (2) S5 구역별 남은 수는 프론트에서 다시 세지 않고 입력 폼 응답의 `missing`(마지막 저장 기준, `MIN_ITEMS` 부족 포함)을 구역별로 나눈다. 입력 중에는 안 바뀌고 저장 뒤 바뀐다. S4 입력 단계·미리보기에서는 숨긴다. (3) 기존 Item 카드 상태 표시("입력 필요 N" / "입력 완료")도 같은 저장 기준으로 바꾼다. 저장 전 새 Item은 상태를 숨긴다. Item 수 부족 경고는 그대로 바로 반응한다.
+- 2026-10-27: 영향 검토(View·snapshot·Draft 생성·입력 폼은 영향 없음) 후 사용자 결정을 문서에 반영했다(spec.md, api.md, screens.md, ADR-0031, 계획). (1) 공통 Section 이름은 `Common` 고정(화면에 이름 칸 없음, API로 보내도 `Common`). (2) Input Group과 Item별 Input Group 이름에 "Common"(대소문자 무시) 금지, 대화상자·속성 패널에서 입력하는 동안 바로 막는다. (3) 이름을 바꾸고 저장하지 않은 Item 카드도 상태를 숨긴다. (4) 계획에 `labels.ts` 문구, diff 겹침 테스트, 마칠 때 V019 이관 항목 추가를 넣었다.
 
 ## 남은 일
 

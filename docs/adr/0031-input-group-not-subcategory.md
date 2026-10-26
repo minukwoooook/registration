@@ -8,6 +8,7 @@
 - 공통 Section의 Input 순서는 "Input Group 없는 Input → Input Group별 연속 묶음"이다. `SORT_ORDER`만 보는 화면도 S5와 순서가 같다.
 - Input Group은 버전 관리 대상이다(Draft에서 바꾸고 발행).
 - 구역 이름은 System 안에서 겹칠 수 없다(대소문자 무시).
+- 공통 Section의 이름은 `Common`으로 고정한다. 그래서 `Common` 구역 제목은 늘 같고, Input Group과 Item별 Input Group은 `Common`이라는 이름을 쓸 수 없다. 화면은 이름을 입력하는 동안 바로 막는다.
 
 ## Considered Options
 - **Sub Category Section(User Defined)으로 묶음마다 Section 하나, `MIN_ITEMS=1`**: 기각. PM이 의미 없는 Item 이름을 붙여야 하고 Item을 여러 개 추가할 수도 있다. Item Section의 Input은 Health Check, 공통 Input의 `:in_*`, Item → 공통 Link에서 쓸 수 없다.
