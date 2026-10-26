@@ -55,6 +55,7 @@
 | [P9zc S5 불러오기·비교 문구](plan/P9zc-s5-copy-compare-labels.md) | 완료 | 2026-10-23 | `p9zc-done` |
 | [P9zd S1 필터 범위 정리](plan/P9zd-s1-filter-scope.md) | 완료 | 2026-10-26 | `p9zd-done` |
 | [P9ze S1 배치 되돌리기](plan/P9ze-s1-layout-back.md) | 완료 | 2026-10-26 | `p9ze-done` |
+| [P9zf S6 필터 정리](plan/P9zf-s6-filters.md) | 완료 | 2026-10-26 | `p9zf-done` |
 | P10 이관 준비 | 대기 | | |
 | P11 배치 연동 (Airflow) | 대기 | | |
 
@@ -79,6 +80,7 @@ P10(이관 준비) 이전에 정리해 둔 것이다. 각 항목의 출처는 �
 - P9e에서 사용자 피드백 4가지를 고쳤지만 실제 사용자가 풀렸다고 보는지는 아직 모른다. 같은 사용자에게 다시 보여 주고 막히는 곳을 확인한다 ([P9e](progress/P9e-ux-clarity.md)).
 - E2E는 `db-reset` 기준이다. snapshot을 깐 상태에서는 돌려 보지 않았다 ([notes.md](progress/notes.md) 「로컬 DB snapshot」).
 - E2E가 한 번씩 실패하고 원인을 조사하지 않았다: P0 "an ADMIN sees the ADMIN menu"(iframe 5초), P8 상태 체크 탭 대기 조건, P3 "a team's alias …", P4 "a regex mismatch and a value over 4000 bytes …"(P9l 전체 실행에서 실패, 단독 재실행은 통과). 다시 나오면 해당 대기 조건을 본다.
+- Vitest 전체 실행에서 `HealthTab` "shows the binds of this System's check query"가 한 번씩 실패한다(P9ze·P9zf에서 각 1회, 단독 재실행은 통과). 원인은 조사하지 않았다 ([P9zf](progress/P9zf-s6-filters.md)).
 
 **알려진 한계 (설계상 남겨 둠)**
 - Link 동기화로 바뀐 값을 `:in_*`로 참조하는 기본값 쿼리는 다시 채우지 않는다 ([P6](progress/P6-link-prefill.md), [P9](progress/P9-bulk-apply.md)).

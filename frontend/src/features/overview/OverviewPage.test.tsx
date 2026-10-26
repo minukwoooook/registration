@@ -155,6 +155,7 @@ describe("OverviewPage (S1 등록 현황)", () => {
     await screen.findByText("A칩");
     const axis = screen.getByText("System 범위").closest(".reg-filter-axis");
     expect(axis).not.toBeNull();
+    expect(axis!.querySelector(".reg-filter-divider")).not.toBeNull(); // wraps with it
     expect(axis).toContainElement(screen.getByLabelText("System Group 필터"));
     expect(axis).toContainElement(screen.getByLabelText("System 필터"));
   });

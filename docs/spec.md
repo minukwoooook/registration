@@ -248,7 +248,7 @@
 - 칸 우선순위: `오류 > 경고 > 입력 필요 > 정상 > 지원 종료 > 비활성`. Project 단위 보기에서 PR System 칸은 그 Project의 Revision 중 가장 우선순위가 높은 상태를 표시한다.
 - [Project 단위 | Revision 단위] 전환을 제공한다. Revision 단위에서는 행이 Project·Revision이고, P System 칸은 Project의 첫 행에만 표시한다.
 - 상단에 상태별 **등록 건수**(오류, 경고, 입력 필요, 정상, 지원 종료, 비활성)를 보여주고, 누르면 그 상태로 필터한다.
-- 필터: 진행 중(기본, Project 상태 ONGOING 기준)/전체, 전체 팀(기본)/내 팀, Project, System Group, System. System Group 필터는 열을 그 그룹의 System으로 좁히고(System 필터와 함께 쓰면 둘 다 적용), 그 그룹 System의 칸이 하나도 없는 행은 숨긴다. 상단 등록 건수도 그 그룹 System만 센다. System 필터의 선택지는 그 그룹으로 좁히고, 그룹을 바꿀 때 고른 System이 그 그룹에 없으면 해제한다. System 필터만 걸었을 때는 지금처럼 행을 숨기지 않는다. 보이는 Project 중 아무도 쓰지 않는 System 열은 숨긴다.
+- 필터: 진행 중(기본, Project 상태 ONGOING 기준)/전체, 전체 팀(기본)/내 팀, Project, System Group, System. System Group 필터는 열을 그 그룹의 System으로 좁히고(System 필터와 함께 쓰면 둘 다 적용), 그 그룹 System의 칸이 하나도 없는 행은 숨긴다. 상단 등록 건수도 그 그룹 System만 센다. System 필터도 같다: 열을 고른 System으로 좁히고, 고른 System의 칸(Registration)이 하나도 없는 행은 숨긴다(여럿을 고르면 하나라도 있으면 남는다). System 필터의 선택지는 그 그룹으로 좁히고, 그룹을 바꿀 때 고른 System이 그 그룹에 없으면 해제한다. 보이는 Project 중 아무도 쓰지 않는 System 열은 숨긴다.
 - 칸 툴팁에는 Revision별 결과, 메시지, 연속 횟수, 마지막 체크 시각을 보여준다. 칸을 누르면 입력 화면이나 체크 이력으로, 행을 누르면 허브로, 열 머리를 누르면 System 기준 화면으로 간다. [지금 체크] 버튼이 있다.
 - Health Check 실행 대상은 **IN_PROGRESS이면서 Health Check 쿼리가 있고 사용(`HEALTH_USE_YN='Y'`)인 System**의 Registration이다. 사용을 끄면 쿼리가 없는 것과 같이 취급한다(히트맵 "체크 없음").
 - 쿼리 규약: `STATUS`('OK'/'WARN'/'FAIL')와 `MESSAGE`를 반환한다.

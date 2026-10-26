@@ -191,9 +191,18 @@ def test_group_filter_narrows_columns_counts_and_rows(api, grouped):
     assert heatmap(api, "?systemGroup=__NONE__")["rows"] == []  # OLD has no Registration
 
 
-def test_a_system_filter_alone_keeps_rows_without_its_cells(api, grouped):
+def test_a_system_filter_alone_hides_rows_without_its_cells(api, grouped):
+    # Like the group filter (P9zf): B-Sensor has no PERF Registration.
     body = heatmap(api, f"?systemIds={grouped['perf']['id']}")
+    assert [r["displayName"] for r in body["rows"]] == ["A-Chip"]
+    # With several Systems, a row with any of them stays.
+    body = heatmap(api, f"?systemIds={grouped['perf']['id']},{grouped['jira']['id']}")
     assert [r["displayName"] for r in body["rows"]] == ["A-Chip", "B-Sensor"]
+    body = heatmap(api, f"?view=revision&systemIds={grouped['perf']['id']}")
+    assert [(r["displayName"], r["revisionName"]) for r in body["rows"]] == [
+        ("A-Chip", "EVT0"),
+        ("A-Chip", "EVT1"),
+    ]
 
 
 def test_group_and_system_filters_both_apply(api, grouped):

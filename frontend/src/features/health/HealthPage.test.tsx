@@ -169,12 +169,39 @@ describe("HealthPage (S6 시스템 현황)", () => {
       "true",
     );
     await userEvent.click(screen.getByRole("tab", { name: "Revision 단위" }));
-    await userEvent.click(screen.getByLabelText("팀"));
-    await userEvent.click(await screen.findByTitle("내 팀"));
+    expect(screen.getByRole("radio", { name: "전체 팀" })).toBeChecked();
+    await userEvent.click(screen.getByText("내 팀"));
     await waitFor(() => expect(last().get("view")).toBe("revision"));
     expect(last().get("team")).toBe("mine");
+    expect(screen.getByRole("radio", { name: "내 팀" })).toBeChecked();
     expect(router.state.location.search).toContain("team=mine");
     expect(router.state.location.search).toContain("state=ERROR");
+    expect(screen.getByRole("radio", { name: "진행 중 Project" })).toBeChecked();
+    await userEvent.click(screen.getByText("전체"));
+    await waitFor(() => expect(last().get("status")).toBe("all"));
+    expect(router.state.location.search).toContain("status=all");
+  });
+
+  it("lays out the filter row as S1 does: Project axis, then the System axis as one piece (P9zf)", async () => {
+    show();
+    await screen.findByLabelText("DVFS: 오류");
+    const order = [
+      screen.getByLabelText("Project 필터"),
+      screen.getByRole("radio", { name: "진행 중 Project" }),
+      screen.getByRole("radio", { name: "전체 팀" }),
+      screen.getByText("System 범위"),
+      screen.getByLabelText("System Group 필터"),
+      screen.getByLabelText("System 필터"),
+    ];
+    for (let i = 1; i < order.length; i++)
+      expect(
+        order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    const axis = screen.getByText("System 범위").closest(".reg-filter-axis");
+    expect(axis).not.toBeNull();
+    expect(axis!.querySelector(".reg-filter-divider")).not.toBeNull(); // wraps with it
+    expect(axis).toContainElement(screen.getByLabelText("System Group 필터"));
+    expect(axis).toContainElement(screen.getByLabelText("System 필터"));
   });
 
   it("passes the Project and System filters", async () => {

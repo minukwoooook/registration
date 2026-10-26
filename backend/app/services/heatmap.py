@@ -110,7 +110,7 @@ def heatmap(
                 )
             )
 
-    if system_group is not None:  # a System filter alone keeps every row
+    if system_group is not None or system_ids:  # rows without a cell of the chosen Systems go
         rows = [row for row in rows if row.cells]
     if state:
         for row in rows:

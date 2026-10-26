@@ -149,9 +149,9 @@ export function OverviewPage() {
           { value: "mine", label: "내 팀" },
         ]}
       />
-      <span className="reg-filter-divider" aria-hidden />
-      {/* The System axis wraps as one piece, so its label never stays behind. */}
+      {/* The System axis wraps as one piece, so its divider and label never stay behind. */}
       <span className="reg-filter-axis">
+        <span className="reg-filter-divider" aria-hidden />
         <span className="reg-filter-label">System 범위</span>
         <SystemGroupFilter
           groups={lookups.data?.systemGroups ?? []}

@@ -71,7 +71,7 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 | `GET /registrations/{id}/history?cursor=` | S5 변경 이력(값 이력 + 이벤트 이력) |
 | `GET /systems/{id}/registrations?team=mine\|all&status=` | S12 등록 목록(아래 예시, `team` 기본값 `all`). 고를 수 있는 열과 모든 열의 값을 함께 돌려주고, 열 선택은 화면이 한다. |
 | `GET /systems/{id}/compare?regs=&base=` | S12 값 비교(아래 예시). `regs`는 이 System의 Registration ID 목록(1개 이상, 아니면 400), `base`가 없으면 첫 번째 |
-| `GET /health/heatmap?view=project\|revision&team=mine\|all&status=ongoing\|all&state=&projectIds=&systemIds=&systemGroup=` | S6 히트맵(`team` 기본값 `all`). `systemGroup`(미분류는 `__NONE__`)은 `systemIds`와 같은 방식으로 열과 `summary`를 좁히고(둘 다 있으면 둘 다 적용), 그 그룹 System의 칸이 없는 행을 뺀다. `systemIds`만 있을 때는 행을 빼지 않는다. `state`(ERROR/WARNING/…)는 상태별 건수 카드 필터로, 그 상태인 칸만 남긴다(`summary`는 그대로). `projectOptions`는 팀·상태 필터만 적용한 Project 목록(Project 필터용) |
+| `GET /health/heatmap?view=project\|revision&team=mine\|all&status=ongoing\|all&state=&projectIds=&systemIds=&systemGroup=` | S6 히트맵(`team` 기본값 `all`). `systemGroup`(미분류는 `__NONE__`)은 `systemIds`와 같은 방식으로 열과 `summary`를 좁히고(둘 다 있으면 둘 다 적용), 그 그룹 System의 칸이 없는 행을 뺀다. `systemIds`도 같아서, 고른 System의 칸이 없는 행을 뺀다. `state`(ERROR/WARNING/…)는 상태별 건수 카드 필터로, 그 상태인 칸만 남긴다(`summary`는 그대로). `projectOptions`는 팀·상태 필터만 적용한 Project 목록(Project 필터용) |
 | `GET /health/{regId}/history?cursor=&limit=` | S6 체크 이력 `{ entries: [{ status, message, checkedAt }], nextCursor }`, 최신순 |
 
 ### Project · Revision

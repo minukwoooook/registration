@@ -1,6 +1,6 @@
 import { InfoCircleOutlined } from "@ant-design/icons";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Select, Spin, Typography } from "antd";
+import { Button, Segmented, Select, Spin, Typography } from "antd";
 import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import { apiFetch } from "../../api/client";
@@ -111,9 +111,19 @@ export function HealthPage() {
           label: p.displayName,
         }))}
       />
-      <Select
+      <Segmented
+        aria-label="Project 상태"
+        name="status"
+        value={status}
+        onChange={(v) => update({ status: v === "ongoing" ? null : v })}
+        options={[
+          { value: "ongoing", label: "진행 중 Project" },
+          { value: "all", label: "전체" },
+        ]}
+      />
+      <Segmented
         aria-label="팀"
-        style={{ width: 110 }}
+        name="team"
         value={team}
         onChange={(v) => update({ team: v === "all" ? null : v })}
         options={[
@@ -121,36 +131,32 @@ export function HealthPage() {
           { value: "mine", label: "내 팀" },
         ]}
       />
-      <Select
-        aria-label="Project 상태"
-        style={{ width: 110 }}
-        value={status}
-        onChange={(v) => update({ status: v === "ongoing" ? null : v })}
-        options={[
-          { value: "ongoing", label: "진행 중" },
-          { value: "all", label: "전체" },
-        ]}
-      />
-      <SystemGroupFilter
-        groups={lookups.data?.systemGroups ?? []}
-        value={group}
-        onChange={pickGroup}
-      />
-      <Select
-        aria-label="System 필터"
-        mode="multiple"
-        allowClear
-        showSearch
-        optionFilterProp="label"
-        placeholder="System 전체"
-        maxTagCount="responsive"
-        style={{ minWidth: 170 }}
-        value={systemIds}
-        onChange={(v: number[]) => update({ systemIds: v.join(",") || null })}
-        options={allSystems
-          .filter((s) => inGroup(s.group, group))
-          .map((s) => ({ value: s.systemId, label: s.name }))}
-      />
+      {/* The System axis wraps as one piece with its divider, as on S1 (P9zf). */}
+      <span className="reg-filter-axis">
+        <span className="reg-filter-divider" aria-hidden />
+        <span className="reg-filter-label">System 범위</span>
+        <SystemGroupFilter
+          groups={lookups.data?.systemGroups ?? []}
+          value={group}
+          onChange={pickGroup}
+        />
+        <span aria-hidden>›</span>
+        <Select
+          aria-label="System 필터"
+          mode="multiple"
+          allowClear
+          showSearch
+          optionFilterProp="label"
+          placeholder="System 전체"
+          maxTagCount="responsive"
+          style={{ minWidth: 170 }}
+          value={systemIds}
+          onChange={(v: number[]) => update({ systemIds: v.join(",") || null })}
+          options={allSystems
+            .filter((s) => inGroup(s.group, group))
+            .map((s) => ({ value: s.systemId, label: s.name }))}
+        />
+      </span>
     </>
   );
 
