@@ -8,7 +8,7 @@ import { useLookups } from "../../api/lookups";
 import type { Overview } from "../../api/types";
 import { rememberOverview } from "../../app/overviewReturn";
 import { STATE, linkButton } from "../../app/theme";
-import { FilterRow, PageHeader, Panel, StatPanel } from "../../components/Page";
+import { PageHeader, Panel, StatPanel } from "../../components/Page";
 import { SystemGroupFilter } from "../systems/SystemGroupFilter";
 import { UNCLASSIFIED, inGroup } from "../systems/systemGroup";
 import { AlertBar } from "./AlertBar";
@@ -150,26 +150,31 @@ export function OverviewPage() {
         ]}
       />
       <span className="reg-filter-divider" aria-hidden />
-      <span className="reg-filter-label">System 범위</span>
-      <SystemGroupFilter
-        groups={lookups.data?.systemGroups ?? []}
-        value={group}
-        onChange={pickGroup}
-      />
-      {view === "project" && <span aria-hidden>›</span>}
-      {view === "project" && (
-        <Select
-          aria-label="System 필터"
-          allowClear
-          showSearch
-          optionFilterProp="label"
-          placeholder="System 전체"
-          style={{ width: 170 }}
-          value={system ?? undefined}
-          onChange={(v?: number) => update({ system: v ? String(v) : null })}
-          options={systems.map((s) => ({ value: s.systemId, label: s.name }))}
+      {/* The System axis wraps as one piece, so its label never stays behind. */}
+      <span className="reg-filter-axis">
+        <span className="reg-filter-label">System 범위</span>
+        <SystemGroupFilter
+          groups={lookups.data?.systemGroups ?? []}
+          value={group}
+          onChange={pickGroup}
         />
-      )}
+        {view === "project" && <span aria-hidden>›</span>}
+        {view === "project" && (
+          // Like the group filter: "System 전체" is an option, not a clear button (P9ze).
+          <Select
+            aria-label="System 필터"
+            showSearch
+            optionFilterProp="label"
+            style={{ width: 170 }}
+            value={system ?? ""}
+            onChange={(v: number | "") => update({ system: v ? String(v) : null })}
+            options={[
+              { value: "", label: "System 전체" },
+              ...systems.map((s) => ({ value: s.systemId, label: s.name })),
+            ]}
+          />
+        )}
+      </span>
     </>
   );
   // The alert bar's scope: the filters it follows that are set (the search is not one, ADR-0030).
@@ -194,59 +199,59 @@ export function OverviewPage() {
           </Link>
         }
       />
-      {/* One panel: the tabs on top, the filters right above the table. */}
-      <Panel
-        label={view === "project" ? "Project 목록" : "System 목록"}
-        tabs={[
-          { key: "project", label: "Project 기준" },
-          { key: "system", label: "System 기준" },
-        ]}
-        tab={view}
-        onTab={(v) => update({ view: v === "project" ? null : v })}
-        footer={
-          data.data &&
-          (view === "project"
-            ? `Project ${data.data.rows.length}개`
-            : `System ${data.data.systemRows.length}개`)
-        }
-      >
-        {!data.data || !stats ? (
-          <Spin />
-        ) : (
-          <>
-            <StatPanel
-              label="등록 요약"
-              items={[
-                {
-                  key: "first",
-                  label: stats.first.label,
-                  value: stats.first.value,
-                },
-                {
-                  key: "inProgress",
-                  label: "입력 완료",
-                  value: stats.inProgress,
-                },
-                {
-                  key: "incomplete",
-                  label: "입력 필요",
-                  value: stats.incomplete,
-                  tone: stats.incomplete > 0 ? STATE.need.fg : undefined,
-                  toneValue: true,
-                },
-                {
-                  key: "addNeeded",
-                  label: "추가 필요",
-                  value: stats.addNeeded,
-                  tone: stats.addNeeded > 0 ? STATE.need.fg : undefined,
-                  toneValue: true,
-                },
-              ]}
-            />
-            <AlertBar alerts={data.data.alerts} scope={scope} />
-            <FilterRow>{filters}</FilterRow>
+      {!data.data || !stats ? (
+        <Spin />
+      ) : (
+        <>
+          <StatPanel
+            label="등록 요약"
+            items={[
+              {
+                key: "first",
+                label: stats.first.label,
+                value: stats.first.value,
+              },
+              {
+                key: "inProgress",
+                label: "입력 완료",
+                value: stats.inProgress,
+              },
+              {
+                key: "incomplete",
+                label: "입력 필요",
+                value: stats.incomplete,
+                tone: stats.incomplete > 0 ? STATE.need.fg : undefined,
+                toneValue: true,
+              },
+              {
+                key: "addNeeded",
+                label: "추가 필요",
+                value: stats.addNeeded,
+                tone: stats.addNeeded > 0 ? STATE.need.fg : undefined,
+                toneValue: true,
+              },
+            ]}
+          />
+          <AlertBar alerts={data.data.alerts} scope={scope} />
+          <Panel
+            label={view === "project" ? "Project 목록" : "System 목록"}
+            tabs={[
+              { key: "project", label: "Project 기준" },
+              { key: "system", label: "System 기준" },
+            ]}
+            tab={view}
+            onTab={(v) => update({ view: v === "project" ? null : v })}
+            filters={filters}
+            footer={
+              view === "project"
+                ? `Project ${data.data.rows.length}개`
+                : `System ${data.data.systemRows.length}개`
+            }
+          >
             {view === "project" && system != null && (
-              <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "14px 23px" }}>
+              <div
+                style={{ display: "flex", alignItems: "center", gap: 10, padding: "0 23px 14px" }}
+              >
                 <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                   {systemName}가 등록되었거나 추가 필요인 Project {data.data.rows.length}건
                 </Typography.Text>
@@ -268,9 +273,9 @@ export function OverviewPage() {
             ) : (
               <SystemTable rows={data.data.systemRows} />
             )}
-          </>
-        )}
-      </Panel>
+          </Panel>
+        </>
+      )}
     </div>
   );
 }

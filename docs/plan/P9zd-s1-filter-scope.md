@@ -1,7 +1,7 @@
 # P9zd. S1 필터 범위 정리
 
 **이 단계 세션의 작업 순서** ([P9zc](P9zc-s5-copy-compare-labels.md)가 `완료`된 뒤 시작한다)
-1. 설계 문서([spec.md](../spec.md) → 등록 현황 페이지, [ui/screens.md](../ui/screens.md) → S1, [ui/style.md](../ui/style.md), [api.md](../api.md))를 고치고 [ADR-0030](../adr/0030-s1-one-panel-filters-scope.md)을 쓴다(사용자 확인 2026-10-26).
+1. 설계 문서([spec.md](../spec.md) → 등록 현황 페이지, [ui/screens.md](../ui/screens.md) → S1, [ui/style.md](../ui/style.md), [api.md](../api.md))를 고치고 [ADR-0030](../adr/0030-s1-filters-scope.md)을 쓴다(사용자 확인 2026-10-26).
 2. 테스트를 먼저 쓰고 TDD로 고친다.
 3. 통합 확인을 한다.
 4. 결과를 보고하고 사용자 확인을 기다린다.

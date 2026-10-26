@@ -139,6 +139,26 @@ describe("OverviewPage (S1 등록 현황)", () => {
     );
   });
 
+  it("lets the System filter go by picking System 전체, as the group filter does (P9ze)", async () => {
+    const router = show("/overview?system=3");
+    await screen.findByText("A칩");
+    const filter = screen.getByRole("region", { name: "Project 목록" });
+    expect(filter.querySelector(".ant-select-clear")).toBeNull();
+    await userEvent.click(screen.getByLabelText("System 필터"));
+    await userEvent.click(await screen.findByTitle("System 전체"));
+    await waitFor(() => expect(router.state.location.search).not.toContain("system="));
+    expect(last().get("system")).toBeNull();
+  });
+
+  it("wraps the System axis as one piece, label included (P9ze)", async () => {
+    show();
+    await screen.findByText("A칩");
+    const axis = screen.getByText("System 범위").closest(".reg-filter-axis");
+    expect(axis).not.toBeNull();
+    expect(axis).toContainElement(screen.getByLabelText("System Group 필터"));
+    expect(axis).toContainElement(screen.getByLabelText("System 필터"));
+  });
+
   it("filters by System Group and names it in the alert bar's scope", async () => {
     const router = show("/overview?system=3");
     await screen.findByText("A칩");
@@ -171,7 +191,7 @@ describe("OverviewPage (S1 등록 현황)", () => {
     expect(screen.getByText("· 미분류 · OLD")).toBeInTheDocument();
   });
 
-  it("holds tabs, summary, alerts, filters and table in one panel, in that order (ADR-0030)", async () => {
+  it("puts the summary and the alerts above the data panel of tabs, filters and table (P9ze)", async () => {
     show();
     await screen.findByText("A칩");
     const tab = screen.getByRole("tab", { name: "Project 기준" });
@@ -182,20 +202,20 @@ describe("OverviewPage (S1 등록 현황)", () => {
     const toggle = screen.getByRole("radio", { name: "진행 중 Project" });
     const group = screen.getByLabelText("System Group 필터");
     for (const [a, b] of [
-      [tab, stats],
       [stats, alerts],
-      // the search, the toggles and the group / System filters sit right above the table
-      [alerts, search],
+      [alerts, tab],
+      // the search, the toggles and the group / System filters sit under the tabs, above the table
+      [tab, search],
+      [tab, toggle],
+      [tab, group],
       [search, table],
-      [alerts, toggle],
-      [alerts, group],
       [toggle, table],
       [group, table],
     ])
       expect(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // one panel holds them all, so they read as one thing the controls govern
     const panel = screen.getByRole("region", { name: "Project 목록" });
-    for (const el of [tab, search, stats, alerts, table]) expect(panel).toContainElement(el);
+    for (const el of [tab, search, toggle, group, table]) expect(panel).toContainElement(el);
+    for (const el of [stats, alerts]) expect(panel).not.toContainElement(el);
     expect(screen.getByRole("radio", { name: "진행 중 Project" })).toBeChecked();
     expect(screen.getByRole("radio", { name: "전체 팀" })).toBeChecked();
   });

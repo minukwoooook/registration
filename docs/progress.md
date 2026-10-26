@@ -54,6 +54,7 @@
 | [P9zb 남은 일 패널 구분](plan/P9zb-remaining-work-sections.md) | 완료 | 2026-10-23 | `p9zb-done` |
 | [P9zc S5 불러오기·비교 문구](plan/P9zc-s5-copy-compare-labels.md) | 완료 | 2026-10-23 | `p9zc-done` |
 | [P9zd S1 필터 범위 정리](plan/P9zd-s1-filter-scope.md) | 완료 | 2026-10-26 | `p9zd-done` |
+| [P9ze S1 배치 되돌리기](plan/P9ze-s1-layout-back.md) | 완료 | 2026-10-26 | `p9ze-done` |
 | P10 이관 준비 | 대기 | | |
 | P11 배치 연동 (Airflow) | 대기 | | |
 

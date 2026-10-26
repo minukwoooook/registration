@@ -117,19 +117,14 @@ export function Panel({ label, tabs, tab, onTab, meta, filters, footer, children
           {meta && <div className="reg-panel-meta">{meta}</div>}
         </div>
       )}
-      {filters && <FilterRow>{filters}</FilterRow>}
+      {filters && (
+        <ConfigProvider theme={SMALL}>
+          <div className="reg-filters">{filters}</div>
+        </ConfigProvider>
+      )}
       {children}
       {footer && <div className="reg-panel-bottom">{footer}</div>}
     </section>
-  );
-}
-
-/** A filter row in small controls; Panel draws one under its tabs, S1 a second above its table. */
-export function FilterRow({ children }: { children: ReactNode }) {
-  return (
-    <ConfigProvider theme={SMALL}>
-      <div className="reg-filters">{children}</div>
-    </ConfigProvider>
   );
 }
 
