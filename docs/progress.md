@@ -56,7 +56,7 @@
 | [P9zd S1 필터 범위 정리](plan/P9zd-s1-filter-scope.md) | 완료 | 2026-10-26 | `p9zd-done` |
 | [P9ze S1 배치 되돌리기](plan/P9ze-s1-layout-back.md) | 완료 | 2026-10-26 | `p9ze-done` |
 | [P9zf S6 필터 정리](plan/P9zf-s6-filters.md) | 완료 | 2026-10-26 | `p9zf-done` |
-| [P9zg Input Group](plan/P9zg-input-group.md) | 진행 중 | | |
+| [P9zg Input Group](plan/P9zg-input-group.md) | 완료 | 2026-10-28 | `p9zg-done` |
 | P10 이관 준비 | 대기 | | |
 | P11 배치 연동 (Airflow) | 대기 | | |
 
@@ -72,6 +72,7 @@ P10(이관 준비) 이전에 정리해 둔 것이다. 각 항목의 출처는 �
 - 회사 DB에 `V016` 적용, 회사의 `R_V_ERP_PROJECT`를 BOI_CODE 대신 PLM_PROJECT_CODE로 다시 정의 ([P9l](progress/P9l-plm-project-code.md)).
 - 회사 DB에 `V017` 적용 전 `R_PROJECT.PLM_CODE` 중복 점검·정리(`db/company/003_plm_code_duplicates.sql`) ([P9m](progress/P9m-plm-first-project-form.md)).
 - 회사 DB에 `V018` 적용, 회사의 `R_V_ERP_PROJECT`에 PRA 컬럼을 `PRA_DATE`로 추가(`db/company/004_pra_date.sql`). 기존 Project의 PRA는 채우지 않는다(사용자 결정, 2026-10-19). 그래서 MTO로 DONE이던 Registration이 다음 재계산에서 IN_PROGRESS로 돌아가고, PM이 허브에서 PRA를 입력하거나 재동기화하면 다시 계산된다. `V_REG_SUMMARY`의 `MTO_DATE`가 `PRA_DATE`로 바뀐 것을 System 담당자에게 알린다 ([P9n](progress/P9n-project-pra-date.md)).
+- 회사 DB에 `V019`를 백엔드 배포보다 먼저 적용한다(없으면 S8 입력 정의·입력 폼이 500 `ORA-00904 INPUT_GROUP`). 적용 전에 이름이 `Common`(대소문자 무시)인 Item별 Input Group(Sub Category Section)이나 공통 Section 이름을 바꾼 System이 있는지 점검한다(있으면 다음 Draft 저장이 400이 되거나 이름이 `Common`으로 돌아간다) ([P9zg](progress/P9zg-input-group.md)).
 - 실제 Jira 연결 확인(`jira_project_admin` 플러그인, `JIRA_BASE_URL`, `at.sec` PAT)은 회사 환경에서 한다 ([P5](progress/P5-registration-extensions.md)).
 
 **외부 전달**

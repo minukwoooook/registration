@@ -165,7 +165,7 @@ test("S1 and S6 narrow rows and counts to the System Group", async ({
   ).toHaveCount(0);
 
   app = await open(page, "/overview?q=P9A-&group=__NONE__");
-  await expect(app.getByText("미분류 System 기준")).toBeVisible();
+  await expect(app.getByText("· 미분류", { exact: true })).toBeVisible();
   await expect(
     app.getByRole("row", { name: new RegExp(looseOnly.code) }),
   ).toBeVisible();
@@ -184,11 +184,14 @@ test("S1 and S6 narrow rows and counts to the System Group", async ({
     app.getByRole("row", { name: new RegExp(otherOnly.name) }),
   ).toHaveCount(0);
 
-  // A System filter alone keeps the rows, as before.
+  // P9zf: a System filter alone also hides rows without its cells.
   app = await open(page, `/health?systemIds=${grouped.id}`);
   await expect(
-    app.getByRole("row", { name: new RegExp(otherOnly.name) }),
+    app.getByRole("row", { name: new RegExp(both.name) }),
   ).toBeVisible();
+  await expect(
+    app.getByRole("row", { name: new RegExp(otherOnly.name) }),
+  ).toHaveCount(0);
 });
 
 test("owners read the group in V_REG_SUMMARY; the DB refuses a group with surrounding spaces", async ({

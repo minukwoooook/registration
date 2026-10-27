@@ -20,6 +20,8 @@
 - 2026-10-27: 사용자 결정으로 구역 설명 문구("한 번 입력" / "<타입> Item마다 반복 입력")를 트리·미리보기·S5에서 모두 없앴다(미리보기 Item 구역의 "Item 예시"만 남김, `ZoneBox`의 `description`은 선택). 트리 아래 버튼 안내를 "Input을 Group으로 묶어서 보여주고 싶을 때 추가하세요" / "사전 정의된 Item마다 같은 Input들을 입력받도록 할 때 추가하세요"로 바꿨다("PM 화면"이라는 말은 쓰지 않는다). spec.md·screens.md·style.md·계획 먼저 수정.
 - 2026-10-27: 사용자 결정으로 화면의 "Sub Category"·"반복 기준"을 **Item Type**으로 바꿨다(이름 "Item별 Input Group"은 유지). CONTEXT.md(화면 이름 Item Type, _Avoid_에 반복 기준), screens.md(S8 대화상자·속성 패널, S11 탭), 계획 먼저. 코드: S8 Item별 Input Group 대화상자 칸과 안내("원하는 Item Type이 없으면…"), 속성 패널 칸 "Item Type"과 공통 Section 값 "없음 (Common)", S11 탭·대화상자 제목("Item Type", "Item Type 추가/수정"), `labels.ts` 위반 사유 5개, S8 PIVOT SQL·S12 안내 문구는 "Item별 Input Group". URL `?tab=subcat`, S11 [타입 추가] 버튼, 백엔드 404 메시지 4개("Sub Category 타입이 없습니다" 등)는 그대로. e2e p2·p4b의 대화상자 이름(옛 "Item별 입력 그룹 추가")과 "반복 기준"도 고쳤다(실행은 안 함).
 - 2026-10-27: 사용자 결정으로 S8 미리보기 카드 제목을 "PM 화면 미리보기"에서 "미리보기"로 바꾸고(화면 문구에 "PM 화면"을 쓰지 않는다), Input Group 추가 대화상자의 안내 문구를 없앴다. screens.md·계획 먼저. e2e p4b의 미리보기 카드 찾기는 제목이 정확히 "미리보기"인 카드로.
+- 2026-10-27: 9번. 사용자 확인 후 `make db-snapshot`(옛 snapshot은 git에 있음) → e2e → `make db-load-snapshot`으로 복구(System 6개 확인). 새 `e2e/p9zg/input-group.spec.ts`: v1(필수 `jira`) 등록 1건 → v2 Draft(API로 Regression에 필수 2개) → S8에서 Environment 추가와 Input "Env Path", 빈 Empty 추가, 트리 ↑로 `reg_owner`를 Regression 안에서 위로, 미리보기 ↑로 Environment를 Regression 위로, 발행 때 빈 Input Group 확인 → v2 Input 순서·Input Group을 API로 확인 → 1건 일괄 적용 → S5 구역 Common·Environment·Regression, Common ✓, Environment 표시 없음, Regression "필수 2개 남음"(입력해도 저장 전에는 그대로) → 저장하면 "입력 완료"와 ✓. 전체 e2e 80건 중 p9a 1건 실패: 앞 단계가 바꾸고 e2e를 돌리지 않은 것(P9zd에서 "미분류 System 기준" 안내가 알림 줄 범위 "· 미분류"로, P9zf에서 S6 System 필터만으로도 칸 없는 행을 숨김). p9a를 지금 규칙으로 고쳐 3건 통과.
+- 2026-10-27: 통합 확인. `make lint` 통과, backend unit 441·db 564, 프론트 664, e2e 80(p9a 수정 후 p9a 재실행 통과). Playwright MCP 1440/1100/820(JIRA_DASHBOARD Draft에 저장하지 않은 Input Group): 트리·미리보기 구역에 설명 문구 없음, 버튼 안내 새 문구, Input Group 대화상자 안내 없음, Item별 대화상자 칸 "Item Type", S11 탭 "Item Type", 1100에서 미리보기가 아래로, 820에서 한 열, 콘솔 오류 없음. S5 구역은 로컬 데이터를 바꾸지 않으려고 e2e로만 확인. 입력 완료 메일 칸 순서는 코드로 확인: `ready_mail._sections`가 Section·Input을 정의 순서(SORT_ORDER)대로 쓰고, 저장 검사(INPUT_GROUP_ORDER)가 "Input Group 없는 Input → Input Group별 묶음" 순서를 지키게 하므로 S5와 같다(메일에는 구역 머리가 없다).
 - 2026-10-27: 전체 프론트 실행의 간헐 실패 원인. 실패한 테스트들은 변경 전(HEAD)에도 같은 시간대였고 바꾼 컴포넌트를 쓰지 않는 파일도 있었다. (1) 첫 화면에 조회 두 번 + antd 렌더가 필요한 테스트(`HealthTab` binds, `DefaultsTab` ML2)가 단독 0.6~1초라 `findBy` 기본 1초를 부하 때 넘었다 → `src/test/setup.ts`에서 `asyncUtilTimeout` 3초. (2) 파일의 첫 테스트는 첫 렌더 준비 시간 약 1.7초를 더 떠안는다. `InputsTab`의 P9zg 묶음이 파일 맨 앞이라 가장 긴 흐름(약 3.5초)에 더해져 약 5초, 전체 실행 부하(약 3배)로 15초를 넘었다 → P9zg 묶음을 파일 끝으로 옮기고(3.5초), `testTimeout` 30초. 글자 입력을 `paste`로 바꾸는 것은 재 보니 효과가 없어 되돌렸다. 실수: 테스트 중 `git stash`가 실제로 실행되어 변경 파일 7개가 잠시 빠졌다(사용자가 본 "미리보기에서 Input이 Common에 보임"은 이 때문, `git stash pop`으로 복구 후 Playwright로 Regression 구역에 보이는 것 확인).
 
 ## 남은 일
@@ -34,8 +36,9 @@
 - [x] 6. Frontend 편집 모델
 - [x] 7. Frontend S8 트리·속성·대화상자·저장 확인(기존 버튼 이름 변경 포함)
 - [x] 8. Frontend 미리보기·S5 구역과 남은 수 (간헐 실패 원인 수정 후 전체 664 통과, `make lint` 통과)
-- [ ] 9. E2E(p2·p4b 이름 변경, p9zg 새 시나리오). 실행 전 사용자에게 묻는다
-- [ ] 통합 확인, 결과 보고, 사용자 확인 후 커밋·`p9zg-done` 태그·progress.md `완료`
+- [x] 9. E2E(p2·p4b 이름 변경, p9zg 새 시나리오)
+- [x] 통합 확인, 결과 보고
+- [x] 사용자 확인(2026-10-28) 후 커밋·`p9zg-done` 태그·progress.md `완료`
 
 **이어서 할 세션을 위한 메모** (2026-10-27)
 - 8번에 쓸 것이 이미 있다: `features/registrations/zones.ts`의 `zonesOf(sections, { keepEmpty: false })`(PM 화면·미리보기는 빈 구역 숨김, Common만 남으면 null → 지금처럼 평평한 목록), `ZoneBox.tsx`(구역 상자, `extra`에 남은 수), `definitionModel.moveGroup`(미리보기 ↑↓가 부를 것). `PreviewPane`은 아직 구역을 그리지 않는다.
