@@ -12,6 +12,8 @@
 - 2026-10-27: 2번 Backend. `InputDef.input_group`(API `inputGroup`), `load_definition`·`replace_definition`에 `INPUT_GROUP`, 입력 폼은 `FormInput` 상속으로 자동. 공통 Section 이름 고정: `COMMON_SECTION_NAME`, Draft 저장은 늘 `Common`으로 저장, display PATCH는 공통 Section `name` 무시. 공통 Section 이름 "common"/"공통 정보"를 기대하던 기존 테스트 5곳(`test_versioning_api` 2, `test_owner_views_db`, `test_pivot_sql_api`, `test_system_view_api`)을 새 규칙으로 고쳤다.
 - 2026-10-27: 3번 검사. `draft_validator`: 400 `INPUT_GROUP_FORMAT`, `zone_name_violations`(`DUPLICATE_GROUP_NAME`: Common·Input Group끼리·Item Section 이름, Item Section 이름 `Common`), 409 `INPUT_GROUP_NOT_COMMON`, `input_group_order_violations`(`INPUT_GROUP_ORDER`, `detail`은 끊긴 Input Group). display PATCH: Item Section 이름이 Common·버전/Draft의 Input Group과 겹치면 400(반영 전), 반영 뒤 버전·Draft 순서 검사 409(트랜잭션 되돌림). 단위 11건, DB 5건.
 - 2026-10-27: 4번. `version_diff`가 `INPUT_GROUP_CHANGED`를 낸다(`REUSE_CHANGED` 다음, 위치도 바뀌면 `DISPLAY_CHANGED`도). 일괄 적용은 변경 종류를 보지 않아 코드 변경 없이 Input Group만 바뀐 버전도 적용된다(값·상태 그대로, 기존 동작을 고정하는 DB 테스트). `make gen-api`로 `schema.d.ts`에 `inputGroup?` 추가. `make test-unit` 407 통과. `make test-db` 563 통과는 4번 diff 변경 전 실행이고, 4번 뒤에는 `test_version_apply_api`·`test_versioning_api` 51건만 다시 돌려 통과. `make lint` 통과.
+- 2026-10-27: 5번. `frontend/src/features/registrations/zones.ts` `zonesOf(sections, { keepEmpty, emptyGroups })`: Common → Input Group(정의 순서, 편집기의 빈 Input Group은 뒤에) → Item별 구역. 트리는 `keepEmpty: true`, PM 화면·미리보기는 빈 구역 숨김. Common만 남으면 null(평평한 목록). Common 구역 제목은 고정 `COMMON`(옛 버전의 바뀐 공통 Section 이름을 쓰지 않음). 테스트 8건.
+- 2026-10-27: 6번. `definitionModel.ts`: 공통 Section 편집 상태에 `groups`(빈 Input Group 포함 순서, 저장 안 함). 모든 편집 뒤 `arrange`로 "Input Group 없는 Input → `groups` 순서 묶음"을 유지. `addGroup`, `renameGroup`, `removeGroup`(Input → Common 끝), `moveGroup`, `setInputGroup`(대상 구역 끝), `emptyGroups`, `addInput`의 구역 인자, `moveInput`은 공통 Section에서 구역 안에서만. `zoneNameError`(입력 중 검사: 형식, Common 금지, 구역 이름 겹침, Item끼리는 허용). 빈 Input Group 위치를 표현하려고 5번 `zonesOf`의 `emptyGroups`(끝에 붙임)를 `groupOrder`(이 순서)로 바꿨다. 테스트 14건 추가, 프론트 전체 629 통과.
 
 ## 남은 일
 
@@ -21,8 +23,8 @@
 - [x] 2. Backend 모델·저장·조회·입력 폼 응답
 - [x] 3. Backend 검사(형식, 겹침, Item Section, 순서, display PATCH 이름)
 - [x] 4. Backend 변경 요약·일괄 적용, `make gen-api`
-- [ ] 5. Frontend 구역 계산 함수
-- [ ] 6. Frontend 편집 모델
+- [x] 5. Frontend 구역 계산 함수
+- [x] 6. Frontend 편집 모델
 - [ ] 7. Frontend S8 트리·속성·대화상자·저장 확인(기존 버튼 이름 변경 포함)
 - [ ] 8. Frontend 미리보기·S5 구역과 남은 수
 - [ ] 9. E2E(p2·p4b 이름 변경, p9zg 새 시나리오). 실행 전 사용자에게 묻는다

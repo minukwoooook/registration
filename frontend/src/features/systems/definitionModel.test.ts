@@ -1,14 +1,22 @@
 import { describe, expect, it } from "vitest";
 import type { Definition, InputDef, InputType, InputTypeAttrDef } from "../../api/types";
 import {
+  addGroup,
   addInput,
   addSection,
   canLink,
   chooseAttr,
+  emptyGroups,
   fromDefinition,
   getAttr,
+  moveGroup,
   moveInput,
   moveSection,
+  removeGroup,
+  renameGroup,
+  setInputGroup,
+  zoneNameError,
+  type EditorState,
   rekeyInput,
   rekeySection,
   relabelInput,
@@ -242,6 +250,165 @@ describe("definitionModel", () => {
     const link = { mode: "LINK" as const, systemCode: "JIRA", inputKey: "o" };
     expect(keys({ ...text, reuse: link })).toEqual(["regex"]);
     expect(keys({ ...text, reuse: { ...link, mode: "PREFILL" } })).toContain("default_value");
+  });
+});
+
+describe("Input Group (spec.md → Input Group, P9zg)", () => {
+  const text = (inputKey: string, inputGroup?: string): InputDef => ({
+    inputKey,
+    type: "TEXT",
+    label: inputKey,
+    required: false,
+    attrs: [],
+    options: [],
+    ...(inputGroup ? { inputGroup } : {}),
+  });
+  const GDEFN: Definition = {
+    sections: [
+      {
+        sectionKey: "common",
+        name: "Common",
+        subcatType: null,
+        minItems: 0,
+        inputs: [text("a"), text("b", "Env"), text("c", "Env"), text("d", "Reg")],
+      },
+      {
+        sectionKey: "blk",
+        name: "Block",
+        subcatType: "BLOCK",
+        minItems: 1,
+        inputs: [text("x"), text("y")],
+      },
+    ],
+  };
+  const keys = (s: EditorState) => s[0].inputs.map((i) => i.inputKey);
+  const groupsOf = (s: EditorState) => s[0].inputs.map((i) => i.inputGroup ?? null);
+  const uidOf = (s: EditorState, key: string) =>
+    s.flatMap((x) => x.inputs).find((i) => i.inputKey === key)!.uid;
+  /** The order rule the server checks: ungrouped Inputs first, then one block per group. */
+  const inOrder = (s: EditorState) => {
+    const seen: (string | null)[] = [];
+    for (const g of groupsOf(s)) {
+      if (seen.at(-1) !== g) {
+        if (seen.includes(g) || (g === null && seen.length > 0)) return false;
+        seen.push(g);
+      }
+    }
+    return true;
+  };
+
+  it("loads the Input Groups in order and saves them back", () => {
+    const s = fromDefinition(GDEFN);
+    expect(s[0].groups).toEqual(["Env", "Reg"]);
+    expect(toDefinition(s, DEFS)).toEqual(GDEFN);
+  });
+
+  it("adds an empty Input Group after the others; it is not saved", () => {
+    const s = addGroup(fromDefinition(GDEFN), "QA");
+    expect(s[0].groups).toEqual(["Env", "Reg", "QA"]);
+    expect(emptyGroups(s)).toEqual(["QA"]);
+    expect(toDefinition(s, DEFS)).toEqual(GDEFN);
+  });
+
+  it("adds an Input at the end of the zone it is added to", () => {
+    let s = fromDefinition(GDEFN);
+    s = addInput(s, s[0].uid, { inputKey: "e", type: "TEXT", label: "E" }, "Env");
+    expect(keys(s)).toEqual(["a", "b", "c", "e", "d"]);
+    s = addInput(s, s[0].uid, { inputKey: "f", type: "TEXT", label: "F" });
+    expect(keys(s)).toEqual(["a", "f", "b", "c", "e", "d"]);
+  });
+
+  it("moves an Input to the end of another zone", () => {
+    let s = fromDefinition(GDEFN);
+    s = setInputGroup(s, uidOf(s, "a"), "Reg");
+    expect(keys(s)).toEqual(["b", "c", "d", "a"]);
+    s = setInputGroup(s, uidOf(s, "b"), null);
+    expect(keys(s)).toEqual(["b", "c", "d", "a"]);
+    expect(groupsOf(s)).toEqual([null, "Env", "Reg", "Reg"]);
+  });
+
+  it("moves an Input up and down only inside its zone", () => {
+    let s = fromDefinition(GDEFN);
+    s = moveInput(s, uidOf(s, "c"), -1);
+    expect(keys(s)).toEqual(["a", "c", "b", "d"]);
+    s = moveInput(s, uidOf(s, "c"), -1); // first of Env: no-op
+    s = moveInput(s, uidOf(s, "b"), 1); // last of Env: no-op
+    s = moveInput(s, uidOf(s, "a"), 1); // the only Common Input: no-op
+    expect(keys(s)).toEqual(["a", "c", "b", "d"]);
+    s = moveInput(s, uidOf(s, "y"), -1); // Item Sections as before
+    expect(s[1].inputs.map((i) => i.inputKey)).toEqual(["y", "x"]);
+  });
+
+  it("moves a whole Input Group among the Input Groups", () => {
+    let s = addGroup(fromDefinition(GDEFN), "QA");
+    s = moveGroup(s, "Reg", -1);
+    expect(s[0].groups).toEqual(["Reg", "Env", "QA"]);
+    expect(keys(s)).toEqual(["a", "d", "b", "c"]);
+    s = moveGroup(s, "Reg", -1); // first: Common stays on top
+    s = moveGroup(s, "QA", 1); // last: no-op
+    expect(s[0].groups).toEqual(["Reg", "Env", "QA"]);
+    s = moveGroup(s, "QA", -1); // an empty Input Group moves too
+    expect(s[0].groups).toEqual(["Reg", "QA", "Env"]);
+  });
+
+  it("renames an Input Group on all its Inputs", () => {
+    const s = renameGroup(fromDefinition(GDEFN), "Env", "Environment");
+    expect(s[0].groups).toEqual(["Environment", "Reg"]);
+    expect(groupsOf(s)).toEqual([null, "Environment", "Environment", "Reg"]);
+  });
+
+  it("removing an Input Group moves its Inputs to the end of Common", () => {
+    const s = removeGroup(fromDefinition(GDEFN), "Env");
+    expect(s[0].groups).toEqual(["Reg"]);
+    expect(keys(s)).toEqual(["a", "b", "c", "d"]);
+    expect(groupsOf(s)).toEqual([null, null, null, "Reg"]);
+  });
+
+  it("an Input Group whose last Input is removed stays, empty", () => {
+    let s = fromDefinition(GDEFN);
+    s = removeInput(s, uidOf(s, "d"));
+    expect(s[0].groups).toEqual(["Env", "Reg"]);
+    expect(emptyGroups(s)).toEqual(["Reg"]);
+  });
+
+  it("keeps the order rule after any edit", () => {
+    let s = addGroup(fromDefinition(GDEFN), "QA");
+    s = setInputGroup(s, uidOf(s, "a"), "QA");
+    s = moveGroup(s, "QA", -1);
+    s = addInput(s, s[0].uid, { inputKey: "e", type: "TEXT", label: "E" });
+    s = setInputGroup(s, uidOf(s, "d"), "Env");
+    s = moveInput(s, uidOf(s, "d"), -1);
+    s = removeGroup(s, "Env");
+    expect(inOrder(s)).toBe(true);
+    expect(inOrder(fromDefinition(toDefinition(s, DEFS)))).toBe(true);
+  });
+
+  describe("zoneNameError (입력하는 동안 검사)", () => {
+    const s = fromDefinition(GDEFN);
+    it("refuses Common for an Input Group and an Item Section", () => {
+      const msg = "Common은 Input Group이 없는 Input의 구역 이름이라 쓸 수 없습니다";
+      expect(zoneNameError(s, "common", { kind: "group" })).toBe(msg);
+      expect(zoneNameError(s, "COMMON", { kind: "item" })).toBe(msg);
+    });
+    it("refuses another zone's name regardless of case", () => {
+      const msg = "같은 이름의 구역이 있습니다";
+      expect(zoneNameError(s, "env", { kind: "group" })).toBe(msg);
+      expect(zoneNameError(s, "block", { kind: "group" })).toBe(msg);
+      expect(zoneNameError(s, "Reg", { kind: "item" })).toBe(msg);
+    });
+    it("lets two Item Sections share a name and a zone keep its own", () => {
+      expect(zoneNameError(s, "Block", { kind: "item" })).toBeNull();
+      expect(zoneNameError(s, "ENV", { kind: "group", own: "Env" })).toBeNull();
+      expect(zoneNameError(s, "QA", { kind: "group" })).toBeNull();
+    });
+    it("checks the Input Group name format", () => {
+      expect(zoneNameError(s, "", { kind: "group" })).toBe("이름을 입력하세요");
+      expect(zoneNameError(s, " QA", { kind: "group" })).toBe("앞뒤 공백 없이 입력하세요");
+      expect(zoneNameError(s, "가".repeat(34), { kind: "group" })).toBe(
+        "100바이트 이내로 입력하세요",
+      );
+      expect(zoneNameError(s, "가".repeat(33) + "a", { kind: "group" })).toBeNull();
+    });
   });
 });
 

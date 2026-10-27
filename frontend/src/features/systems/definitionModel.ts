@@ -10,6 +10,7 @@ import type {
   SectionDef,
 } from "../../api/types";
 import { inputQueryExample } from "../../components/queryExamples";
+import { COMMON } from "../registrations/zones";
 import { keyFromName } from "./keyGen";
 
 export type EInput = InputDef & {
@@ -27,6 +28,9 @@ export type ESection = Omit<SectionDef, "inputs"> & {
   /** A User Defined Section added now whose key is still suggested from its name. */
   keyFollowsName: boolean;
   inputs: EInput[];
+  /** Common Section only: the Input Group order, empty ones included (editor only, not saved:
+   * an Input Group exists through its Inputs). */
+  groups?: string[];
 };
 export type EditorState = ESection[];
 
@@ -80,6 +84,9 @@ export function fromDefinition(defn: Definition, fixed?: FixedKeys): EditorState
       keyFollowsName: false,
       querySql: {},
     })),
+    ...(s.subcatType
+      ? {}
+      : { groups: [...new Set(s.inputs.flatMap((i) => (i.inputGroup ? [i.inputGroup] : [])))] }),
   }));
 }
 
@@ -199,6 +206,7 @@ export function toDefinition(state: EditorState, defs: InputTypeAttrDef[]): Defi
           required: i.required,
           attrs: i.attrs.filter((a) => kept(a.key) && a.values.length > 0),
           options: hasStaticOptions(i) ? i.options : [],
+          ...(i.inputGroup ? { inputGroup: i.inputGroup } : {}),
           ...(i.reuse
             ? {
                 reuse: {
@@ -225,6 +233,7 @@ export function addSection(
   return [...state, { ...s, minItems, uid: uid(), isNew: true, keyFollowsName, inputs: [] }];
 }
 
+/** `inputGroup`: the Input Group zone it is added to (common Section only). */
 export function addInput(
   state: EditorState,
   sectionUid: string,
@@ -232,6 +241,7 @@ export function addInput(
     keyFollowsName = true,
     ...i
   }: { inputKey: string; type: InputType; label: string; keyFollowsName?: boolean },
+  inputGroup?: string,
 ): EditorState {
   const input: EInput = {
     ...i,
@@ -242,8 +252,11 @@ export function addInput(
     isNew: true,
     keyFollowsName,
     querySql: {},
+    ...(inputGroup ? { inputGroup } : {}),
   };
-  return state.map((s) => (s.uid === sectionUid ? { ...s, inputs: [...s.inputs, input] } : s));
+  return state.map((s) =>
+    s.uid === sectionUid ? arrange({ ...s, inputs: [...s.inputs, input] }) : s,
+  );
 }
 
 export function removeSection(state: EditorState, sectionUid: string): EditorState {
@@ -267,8 +280,112 @@ export function moveSection(state: EditorState, sectionUid: string, dir: -1 | 1)
   return move(state, sectionUid, dir);
 }
 
+/** In the common Section an Input only moves inside its zone (Common or its Input Group). */
 export function moveInput(state: EditorState, inputUid: string, dir: -1 | 1): EditorState {
-  return state.map((s) => ({ ...s, inputs: move(s.inputs, inputUid, dir) }));
+  return state.map((s) => {
+    const at = s.inputs.findIndex((i) => i.uid === inputUid);
+    const next = s.inputs[at + dir];
+    if (at < 0 || !next) return s;
+    if (!s.subcatType && (next.inputGroup ?? null) !== (s.inputs[at].inputGroup ?? null)) return s;
+    return { ...s, inputs: move(s.inputs, inputUid, dir) };
+  });
+}
+
+// --- Input Group (spec.md → Input Group): the common Section's Inputs always read "ungrouped
+// Inputs, then one block per Input Group in `groups` order"; every edit below keeps that.
+
+/** Put the common Section's Inputs back in zone order, keeping each zone's own order. */
+function arrange(s: ESection): ESection {
+  if (s.subcatType) return s;
+  const groups = s.groups ?? [];
+  const inputs = [
+    ...s.inputs.filter((i) => !i.inputGroup),
+    ...groups.flatMap((g) => s.inputs.filter((i) => i.inputGroup === g)),
+  ];
+  return { ...s, inputs };
+}
+
+function onCommon(state: EditorState, edit: (s: ESection) => ESection): EditorState {
+  return state.map((s) => (s.subcatType ? s : arrange(edit(s))));
+}
+
+const groupsOf = (s: ESection) => s.groups ?? [];
+
+export function addGroup(state: EditorState, name: string): EditorState {
+  return onCommon(state, (s) => ({ ...s, groups: [...groupsOf(s), name] }));
+}
+
+export function renameGroup(state: EditorState, from: string, to: string): EditorState {
+  return onCommon(state, (s) => ({
+    ...s,
+    groups: groupsOf(s).map((g) => (g === from ? to : g)),
+    inputs: s.inputs.map((i) => (i.inputGroup === from ? { ...i, inputGroup: to } : i)),
+  }));
+}
+
+/** Its Inputs stay and go to the end of Common. */
+export function removeGroup(state: EditorState, name: string): EditorState {
+  return onCommon(state, (s) => ({
+    ...s,
+    groups: groupsOf(s).filter((g) => g !== name),
+    inputs: s.inputs.map((i) => (i.inputGroup === name ? { ...i, inputGroup: null } : i)),
+  }));
+}
+
+/** The whole block moves among the Input Groups; Common stays on top. */
+export function moveGroup(state: EditorState, name: string, dir: -1 | 1): EditorState {
+  return onCommon(state, (s) => {
+    const groups = [...groupsOf(s)];
+    const from = groups.indexOf(name);
+    const to = from + dir;
+    if (from < 0 || to < 0 || to >= groups.length) return s;
+    [groups[from], groups[to]] = [groups[to], groups[from]];
+    return { ...s, groups };
+  });
+}
+
+/** Move an Input to the end of another zone (`null`: Common). */
+export function setInputGroup(
+  state: EditorState,
+  inputUid: string,
+  inputGroup: string | null,
+): EditorState {
+  return onCommon(state, (s) => {
+    const input = s.inputs.find((i) => i.uid === inputUid);
+    if (!input) return s;
+    const others = s.inputs.filter((i) => i.uid !== inputUid);
+    return { ...s, inputs: [...others, { ...input, inputGroup }] };
+  });
+}
+
+/** Input Groups without Inputs: saving drops them, so the editor asks first. */
+export function emptyGroups(state: EditorState): string[] {
+  const common = state.find((s) => !s.subcatType);
+  if (!common) return [];
+  return groupsOf(common).filter((g) => !common.inputs.some((i) => i.inputGroup === g));
+}
+
+/** Why `name` cannot name a zone, checked while typing (spec.md → Input Group 이름). An Input
+ * Group clashes with Common, the other Input Groups and the Item Sections; an Item Section with
+ * Common and the Input Groups (two Item Sections may share a name). `own`: the zone's own name
+ * when renaming it. */
+export function zoneNameError(
+  state: EditorState,
+  name: string,
+  opts: { kind: "group" | "item"; own?: string },
+): string | null {
+  if (opts.kind === "group") {
+    if (name === "") return "이름을 입력하세요";
+    if (name !== name.trim()) return "앞뒤 공백 없이 입력하세요";
+    if (new TextEncoder().encode(name).length > 100) return "100바이트 이내로 입력하세요";
+  }
+  const lower = name.toLowerCase();
+  if (lower === COMMON.toLowerCase())
+    return "Common은 Input Group이 없는 Input의 구역 이름이라 쓸 수 없습니다";
+  const common = state.find((s) => !s.subcatType);
+  const items = opts.kind === "group" ? state.filter((s) => s.subcatType).map((s) => s.name) : [];
+  const taken = [...(common ? groupsOf(common) : []), ...items].filter((n) => n !== opts.own);
+  return taken.some((n) => n.toLowerCase() === lower) ? "같은 이름의 구역이 있습니다" : null;
 }
 
 export function updateSection(
