@@ -57,6 +57,7 @@
 | [P9ze S1 배치 되돌리기](plan/P9ze-s1-layout-back.md) | 완료 | 2026-10-26 | `p9ze-done` |
 | [P9zf S6 필터 정리](plan/P9zf-s6-filters.md) | 완료 | 2026-10-26 | `p9zf-done` |
 | [P9zg Input Group](plan/P9zg-input-group.md) | 완료 | 2026-10-28 | `p9zg-done` |
+| [P9zh PLM Name 바로가기 URL](plan/P9zh-project-new-plm-name-link.md) | 완료 | 2026-10-28 | `p9zh-done` |
 | P10 이관 준비 | 대기 | | |
 | P11 배치 연동 (Airflow) | 대기 | | |
 

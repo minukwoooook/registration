@@ -1,10 +1,10 @@
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { Alert, Button, Card, Form, Input, Select, Space, Spin, Typography } from "antd";
 import { useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
 import { ApiError, apiFetch } from "../../api/client";
 import { useLookups } from "../../api/lookups";
-import type { ErpProject, ErpSearch, ProjectOut } from "../../api/types";
+import type { ErpProject, ErpSearch, PlmName, ProjectOut } from "../../api/types";
 
 type Fields = {
   code: string;
@@ -42,10 +42,18 @@ const rowKey = (e: ErpProject, i: number) => e.plmCode ?? `${e.code}#${i}`;
 // unless the row lacks them; NickName and code stay editable), or enter a LOCAL one. All seven
 // are required. The PRA Date starts from the ERP row's and is never locked (ADR-0028). Saving
 // opens the hub. `?plmCode=` starts with that ERP row chosen (a link from another system, P9s).
+// `?plmName=` opens the Project with that name, or starts with its ERP rows (P9zh).
 export function ProjectNewPage() {
+  // The router keeps the page mounted when only the query changes (the menu, another link).
+  return <NewProject key={useLocation().search} />;
+}
+
+function NewProject() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const linkedPlmCode = params.get("plmCode");
+  // plmCode wins; an empty name is no link.
+  const linkedPlmName = linkedPlmCode ? null : params.get("plmName")?.trim() || null;
   const lookups = useLookups();
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
@@ -70,8 +78,20 @@ export function ProjectNewPage() {
     retry: false,
     meta: { silent: true },
   });
+  const named = useQuery({
+    queryKey: ["projects", "by-plm-name", linkedPlmName],
+    queryFn: () =>
+      apiFetch<PlmName>(`/projects/by-plm-name?name=${encodeURIComponent(linkedPlmName!)}`),
+    enabled: !!linkedPlmName,
+    retry: false,
+  });
+  const namedIds = named.data?.projectIds ?? [];
+  const namedRows = named.data?.erpRows ?? [];
   const items = found.data?.items ?? [];
   const total = found.data?.total ?? 0;
+  // The rows with exactly the linked name lead until the PM searches for something else.
+  const exact = namedIds.length === 0 && q === linkedPlmName ? namedRows : [];
+  const shown = [...exact, ...items.filter((e) => !exact.some((x) => x.plmCode === e.plmCode))];
   const set = (patch: Partial<Fields>) => setFields((f) => ({ ...f, ...patch }));
 
   const save = useMutation({
@@ -104,13 +124,24 @@ export function ProjectNewPage() {
     });
   };
   const choose = (key: string) => {
-    const e = items.find((x, i) => rowKey(x, i) === key);
+    const e = shown.find((x, i) => rowKey(x, i) === key);
     if (e) pick(key, e);
   };
   // The linked row is chosen once; whatever the PM picks or types afterwards wins.
   if (linked.data && !seeded) {
     setSeeded(true);
     pick(rowKey(linked.data, 0), linked.data);
+  }
+  // A name with no Project of ours: its one ERP row is chosen, else the list opens searching for
+  // it (a single Select shows search text only while open). The Select is already mounted by
+  // then: on mount it reports itself closed and would clear the search through onSearch.
+  if ((named.data || named.isError) && !seeded && namedIds.length === 0) {
+    setSeeded(true);
+    if (namedRows.length === 1) pick(rowKey(namedRows[0], 0), namedRows[0]);
+    else {
+      setQ(linkedPlmName!);
+      setOpen(true);
+    }
   }
   const enterLocal = (code = "") => {
     setOpen(false);
@@ -126,6 +157,13 @@ export function ProjectNewPage() {
     !local && !!picked?.row[k];
   const complete = Object.values(fields).every((v) => !!v?.trim());
 
+  // Replaced, so going back does not land on the link again.
+  if (namedIds.length === 1) return <Navigate to={`/projects/${namedIds[0]}`} replace />;
+  if (namedIds.length > 1) {
+    const list = new URLSearchParams({ q: linkedPlmName!, status: "all" });
+    return <Navigate to={`/overview?${list}`} replace />;
+  }
+
   return (
     <Space orientation="vertical" size="large" style={{ width: "100%", maxWidth: 720 }}>
       <Typography.Title level={4} style={{ margin: 0 }}>
@@ -139,9 +177,12 @@ export function ProjectNewPage() {
               showSearch
               filterOption={false}
               placeholder={`${SEARCHED}로 검색`}
+              disabled={named.isLoading}
+              loading={named.isLoading}
               value={picked?.key}
               open={open}
               onOpenChange={setOpen}
+              searchValue={q}
               onSearch={setQ}
               onChange={choose}
               notFoundContent={
@@ -171,7 +212,7 @@ export function ProjectNewPage() {
               )}
               options={[
                 // The linked row may not be among the listed ones.
-                ...(picked && !items.some((e, i) => rowKey(e, i) === picked.key)
+                ...(picked && !shown.some((e, i) => rowKey(e, i) === picked.key)
                   ? [
                       {
                         value: picked.key,
@@ -180,7 +221,7 @@ export function ProjectNewPage() {
                       },
                     ]
                   : []),
-                ...items.map((e, i) => ({
+                ...shown.map((e, i) => ({
                   value: rowKey(e, i),
                   label: erpLabel(e),
                   title: erpLabel(e),
@@ -188,12 +229,19 @@ export function ProjectNewPage() {
               ]}
             />
           </Form.Item>
-          <Button type="link" style={{ padding: 0 }} onClick={() => enterLocal()}>
+          <Button
+            type="link"
+            style={{ padding: 0 }}
+            disabled={named.isLoading}
+            onClick={() => enterLocal()}
+          >
             전사 목록에 없음 · 직접 입력
           </Button>
         </Form>
       </Card>
-      {linked.isError && <Alert type="warning" showIcon message="전사에서 찾을 수 없습니다" />}
+      {(linked.isError || (named.data && namedRows.length === 0)) && (
+        <Alert type="warning" showIcon message="전사에서 찾을 수 없습니다" />
+      )}
       {alreadyRegistered && (
         <Alert
           type="info"

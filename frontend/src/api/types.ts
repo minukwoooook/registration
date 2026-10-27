@@ -35,6 +35,7 @@ export type Graph = S["GraphOut"];
 
 export type ErpProject = S["ErpProjectOut"];
 export type ErpSearch = S["ErpSearchOut"];
+export type PlmName = S["PlmNameOut"];
 export type RevisionCandidate = S["RevisionCandidate"];
 export type ProjectSummary = S["ProjectSummary"];
 export type ProjectOut = S["ProjectOut"];

@@ -59,7 +59,8 @@ flowchart LR
     P9zd --> P9ze[P9ze S1 배치 되돌리기]
     P9ze --> P9zf[P9zf S6 필터 정리]
     P9zf --> P9zg[P9zg Input Group]
-    P9zg --> P10
+    P9zg --> P9zh[P9zh PLM Name 바로가기 URL]
+    P9zh --> P10
     P10 --> P11[P11 배치 연동 · Airflow]
 ```
 
@@ -157,6 +158,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 | P9ze. S1 배치 되돌리기 | [plan/P9ze-s1-layout-back.md](plan/P9ze-s1-layout-back.md) |
 | P9zf. S6 필터 정리 | [plan/P9zf-s6-filters.md](plan/P9zf-s6-filters.md) |
 | P9zg. Input Group | [plan/P9zg-input-group.md](plan/P9zg-input-group.md) |
+| P9zh. PLM Name 바로가기 URL | [plan/P9zh-project-new-plm-name-link.md](plan/P9zh-project-new-plm-name-link.md) |
 
 ## P10. 이관 준비 · 전체 회귀
 

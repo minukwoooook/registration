@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { http, HttpResponse } from "msw";
-import { Route, Routes, useLocation } from "react-router";
+import { delay, http, HttpResponse } from "msw";
+import { Link, Route, Routes, useLocation } from "react-router";
 import { describe, expect, it } from "vitest";
 import type { ErpProject, Lookups } from "../../api/types";
 import { server } from "../../mocks/server";
@@ -391,6 +391,168 @@ describe("ProjectNewPage (S3 신규 모드)", () => {
       renderAt(tree, "/projects/new?plmCode=NOPE");
       expect(await screen.findByText("전사에서 찾을 수 없습니다")).toBeInTheDocument();
       expect(screen.queryByLabelText("PLM Project Name")).not.toBeInTheDocument();
+    });
+
+    it("starts over when the menu opens the page without the link", async () => {
+      base();
+      byPlm(ERP);
+      renderAt(
+        <Routes>
+          <Route
+            path="/projects/new"
+            element={
+              <>
+                <Link to="/projects/new">Project 추가</Link>
+                <ProjectNewPage />
+              </>
+            }
+          />
+        </Routes>,
+        "/projects/new?plmCode=PLM-0020",
+      );
+      expect(await screen.findByLabelText("PLM Project Name")).toHaveValue("B-Sensor Line");
+      await userEvent.click(screen.getByRole("link", { name: "Project 추가" }));
+      await waitFor(() =>
+        expect(screen.queryByLabelText("PLM Project Name")).not.toBeInTheDocument(),
+      );
+      expect(screen.queryByText(ERP_ITEM)).not.toBeInTheDocument();
+    });
+  });
+
+  describe("?plmName= (link by PLM Project Name, P9zh)", () => {
+    const NAME = "B-Sensor Line";
+    const TWIN: ErpProject = {
+      ...ERP,
+      code: "PRJ3",
+      plmCode: "PLM-0030",
+      plmProjectCode: "PPC-0030",
+    };
+    const TWIN_ITEM = "B-Sensor Line · PPC-0030 · B-Sensor · PLM-0030";
+    // Listed before the exact rows by the server (code order), but only contains the name.
+    const LIKE: ErpProject = {
+      ...ERP,
+      code: "PRJ0",
+      plmCode: "PLM-0001",
+      plmName: "B-Sensor Line 2",
+      plmProjectCode: "PPC-0001",
+    };
+    const LIKE_ITEM = "B-Sensor Line 2 · PPC-0001 · B-Sensor · PLM-0001";
+
+    function Full() {
+      const { pathname, search } = useLocation();
+      return (
+        <p>
+          at {pathname}
+          {search}
+        </p>
+      );
+    }
+    const routes = (
+      <Routes>
+        <Route path="/projects/new" element={<ProjectNewPage />} />
+        <Route path="/projects/:pid" element={<Full />} />
+        <Route path="/overview" element={<Full />} />
+      </Routes>
+    );
+
+    // Answers /projects/by-plm-name and records the names asked for.
+    function byName(projectIds: number[], erpRows: ErpProject[], status = 200) {
+      const asked: string[] = [];
+      server.use(
+        http.get(`${API}/projects/by-plm-name`, ({ request }) => {
+          asked.push(new URL(request.url).searchParams.get("name") ?? "");
+          return status === 200
+            ? HttpResponse.json({ projectIds, erpRows })
+            : HttpResponse.json({ code: "INTERNAL", message: "오류" }, { status });
+        }),
+      );
+      return asked;
+    }
+
+    const shownItems = () =>
+      [...document.querySelectorAll(".ant-select-item-option")].map((o) => o.getAttribute("title"));
+
+    it("opens the hub of the one Project with that name", async () => {
+      base();
+      const asked = byName([7], [{ ...ERP, registeredProjectId: 7 }]);
+      renderAt(routes, `/projects/new?plmName=${encodeURIComponent(NAME)}`);
+      expect(await screen.findByText("at /projects/7")).toBeInTheDocument();
+      expect(asked).toEqual([NAME]);
+    });
+
+    it("lists the Projects on the overview when several have that name", async () => {
+      base();
+      byName([7, 8], [ERP, TWIN]);
+      renderAt(routes, `/projects/new?plmName=${encodeURIComponent(NAME)}`);
+      expect(
+        await screen.findByText("at /overview?q=B-Sensor+Line&status=all"),
+      ).toBeInTheDocument();
+    });
+
+    it("starts with the one unregistered ERP row chosen", async () => {
+      base();
+      byName([], [ERP]);
+      renderAt(routes, `/projects/new?plmName=${encodeURIComponent(NAME)}`);
+      expect(await screen.findByLabelText("PLM Project Name")).toHaveValue(NAME);
+      expect(screen.getByLabelText("PLM Project Name")).toBeDisabled();
+      expect(screen.getByLabelText("PLM Functional Project Code")).toHaveValue("PLM-0020");
+    });
+
+    it("opens the search with the name and the exact rows first when there are several", async () => {
+      base([LIKE, ERP, TWIN]);
+      byName([], [ERP, TWIN]);
+      renderAt(routes, `/projects/new?plmName=${encodeURIComponent(NAME)}`);
+      expect(await screen.findByTitle(TWIN_ITEM)).toBeInTheDocument();
+      expect(screen.getByLabelText("전사 Project 검색")).toHaveValue(NAME);
+      await waitFor(() => expect(shownItems()).toEqual([ERP_ITEM, TWIN_ITEM, LIKE_ITEM]));
+      expect(screen.queryByLabelText("PLM Project Name")).not.toBeInTheDocument();
+
+      // A search of the PM's own is a plain search.
+      await userEvent.type(screen.getByLabelText("전사 Project 검색"), " 2");
+      await waitFor(() => expect(shownItems()).toEqual([LIKE_ITEM]));
+      await userEvent.click(screen.getByTitle(LIKE_ITEM));
+      expect(await screen.findByLabelText("PLM Project Name")).toHaveValue("B-Sensor Line 2");
+    });
+
+    it("keeps the name in the search and says so when nothing has it", async () => {
+      base();
+      byName([], []);
+      renderAt(routes, `/projects/new?plmName=${encodeURIComponent("Nope Line")}`);
+      expect(await screen.findByText("전사에서 찾을 수 없습니다")).toBeInTheDocument();
+      expect(screen.getByLabelText("전사 Project 검색")).toHaveValue("Nope Line");
+    });
+
+    it("keeps the search and direct entry disabled until the name is resolved", async () => {
+      base();
+      server.use(http.get(`${API}/projects/by-plm-name`, () => delay("infinite")));
+      renderAt(routes, `/projects/new?plmName=${encodeURIComponent(NAME)}`);
+      expect(await screen.findByLabelText("전사 Project 검색")).toBeDisabled();
+      expect(screen.getByRole("button", { name: "전사 목록에 없음 · 직접 입력" })).toBeDisabled();
+    });
+
+    it("falls back to the search with the name when resolving fails", async () => {
+      base();
+      byName([], [], 500);
+      renderAt(routes, `/projects/new?plmName=${encodeURIComponent(NAME)}`);
+      await waitFor(() => expect(screen.getByLabelText("전사 Project 검색")).toHaveValue(NAME));
+      expect(screen.queryByText("전사에서 찾을 수 없습니다")).not.toBeInTheDocument();
+    });
+
+    it("uses only plmCode when both are given", async () => {
+      base();
+      server.use(http.get(`${API}/erp/projects/by-plm-code/:plm`, () => HttpResponse.json(ERP)));
+      const asked = byName([7], []);
+      renderAt(routes, `/projects/new?plmCode=PLM-0020&plmName=${encodeURIComponent(NAME)}`);
+      expect(await screen.findByLabelText("PLM Functional Project Code")).toHaveValue("PLM-0020");
+      expect(asked).toEqual([]);
+    });
+
+    it("ignores an empty name", async () => {
+      base();
+      const asked = byName([7], []);
+      renderAt(routes, "/projects/new?plmName=%20%20");
+      expect(await screen.findByLabelText("전사 Project 검색")).toHaveValue("");
+      expect(asked).toEqual([]);
     });
   });
 });

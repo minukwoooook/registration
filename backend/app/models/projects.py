@@ -38,6 +38,11 @@ class ErpSearchOut(CamelModel):
     total: int
 
 
+class PlmNameOut(CamelModel):
+    project_ids: list[int]
+    erp_rows: list[ErpProjectOut]
+
+
 class Milestone(CamelModel):
     code: str
     date: date | None

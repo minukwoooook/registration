@@ -68,6 +68,17 @@ def get_by_plm(conn: oracledb.Connection, plm_code: str | None) -> ErpProjectOut
     return _out(row) if row else None
 
 
+def by_plm_name(conn: oracledb.Connection, plm_name: str) -> list[ErpProjectOut]:
+    """The rows with this PLM name, ignoring case and outer spaces (P9zh)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            f"{_SELECT} WHERE UPPER(TRIM(e.PLM_NAME)) = UPPER(TRIM(:n))"
+            " ORDER BY e.PROJECT_CODE, e.PLM_CODE",
+            n=plm_name,
+        )
+        return [_out(r) for r in cur.fetchall()]
+
+
 def milestone_codes(conn: oracledb.Connection, product_type: str) -> list[str]:
     """Milestone codes the ERP Projects of a Product Type use (each type has its own scheme)."""
     with conn.cursor() as cur:

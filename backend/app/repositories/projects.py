@@ -58,6 +58,16 @@ def id_by_plm_code(conn: oracledb.Connection, plm_code: str) -> int | None:
     return row[0] if row else None
 
 
+def ids_by_plm_name(conn: oracledb.Connection, plm_name: str) -> list[int]:
+    """Projects (LOCAL and closed too) with this PLM name, ignoring case and outer spaces."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT PROJECT_ID FROM R_PROJECT WHERE UPPER(TRIM(PLM_NAME)) = UPPER(TRIM(:n))",
+            n=plm_name,
+        )
+        return [r[0] for r in cur.fetchall()]
+
+
 def insert(conn: oracledb.Connection, p: ProjectIn, user_id: str) -> int:
     with conn.cursor() as cur:
         new_id = cur.var(int)

@@ -209,6 +209,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/by-plm-name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * By Plm Name
+         * @description What `/projects/new?plmName=` opens (P9zh). A Project counts when its own PLM name matches
+         *     or its ERP row's does (the company renamed the row and ours still has the old name).
+         */
+        get: operations["by_plm_name_api_v1_projects_by_plm_name_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}": {
         parameters: {
             query?: never;
@@ -2810,6 +2831,13 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** PlmNameOut */
+        PlmNameOut: {
+            /** Projectids */
+            projectIds: number[];
+            /** Erprows */
+            erpRows: components["schemas"]["ErpProjectOut"][];
+        };
         /** PluginParamOut */
         PluginParamOut: {
             /** Name */
@@ -4266,6 +4294,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    by_plm_name_api_v1_projects_by_plm_name_get: {
+        parameters: {
+            query: {
+                name: string;
+            };
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlmNameOut"];
                 };
             };
             /** @description Validation Error */

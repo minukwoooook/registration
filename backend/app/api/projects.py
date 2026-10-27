@@ -15,6 +15,7 @@ from app.models.projects import (
     AliasesPut,
     CodePatch,
     HubOut,
+    PlmNameOut,
     ProjectIn,
     ProjectOut,
     ProjectPatch,
@@ -109,6 +110,27 @@ def search(
         )
         for r in projects.search(conn, q.strip(), user.team_code, registered)
     ]
+
+
+@router.get("/by-plm-name", response_model=PlmNameOut)
+def by_plm_name(
+    name: str,
+    conn: oracledb.Connection = Depends(get_conn),
+    _: CurrentUser = Depends(current_user),
+):
+    """What `/projects/new?plmName=` opens (P9zh). A Project counts when its own PLM name matches
+    or its ERP row's does (the company renamed the row and ours still has the old name)."""
+    if not name.strip():
+        raise ApiError(
+            400,
+            "VALIDATION_FAILED",
+            "이름이 비어 있습니다",
+            [{"field": "name", "reason": "REQUIRED"}],
+        )
+    rows = erp.by_plm_name(conn, name)
+    linked = {r.registered_project_id for r in rows if r.registered_project_id is not None}
+    ids = sorted(set(projects.ids_by_plm_name(conn, name)) | linked)
+    return PlmNameOut(project_ids=ids, erp_rows=rows)
 
 
 @router.post("", response_model=ProjectOut, status_code=201)
