@@ -14,6 +14,7 @@ const CHANGE: Record<string, string> = {
   ATTRS_CHANGED: "속성 변경",
   OPTIONS_CHANGED: "옵션 변경",
   REUSE_CHANGED: "선행 연결 변경",
+  INPUT_GROUP_CHANGED: "Input Group 변경",
 };
 
 export function changeLabel(c: Change): string {
@@ -60,6 +61,10 @@ const VIOLATION: Record<string, string> = {
   LINK_SUBCAT_MISMATCH: "Sub Category 타입이 다른 Section끼리는 연결할 수 없음",
   LINK_TYPE_MISMATCH: "선행 Input과 타입이 맞지 않음",
   LINK_PR_TO_P: "Revision별 선행의 Input은 Project 공통 System에 연결할 수 없음",
+  INPUT_GROUP_FORMAT: "Input Group 이름 형식 오류 (앞뒤 공백 없이, 비우지 않고, 100바이트 이내)",
+  DUPLICATE_GROUP_NAME: "다른 구역(Common, Input Group, Item별 Input Group)과 같은 이름",
+  INPUT_GROUP_NOT_COMMON: "Input Group은 공통 Section의 Input에만 지정할 수 있음",
+  INPUT_GROUP_ORDER: "Input Group 순서: Common의 Input 다음에 Input Group마다 한 묶음",
 };
 
 export function violationLabel(f: ErrorField & { sectionKey?: string | null }): string {

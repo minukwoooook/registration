@@ -14,6 +14,7 @@
 - 2026-10-27: 4번. `version_diff`가 `INPUT_GROUP_CHANGED`를 낸다(`REUSE_CHANGED` 다음, 위치도 바뀌면 `DISPLAY_CHANGED`도). 일괄 적용은 변경 종류를 보지 않아 코드 변경 없이 Input Group만 바뀐 버전도 적용된다(값·상태 그대로, 기존 동작을 고정하는 DB 테스트). `make gen-api`로 `schema.d.ts`에 `inputGroup?` 추가. `make test-unit` 407 통과. `make test-db` 563 통과는 4번 diff 변경 전 실행이고, 4번 뒤에는 `test_version_apply_api`·`test_versioning_api` 51건만 다시 돌려 통과. `make lint` 통과.
 - 2026-10-27: 5번. `frontend/src/features/registrations/zones.ts` `zonesOf(sections, { keepEmpty, emptyGroups })`: Common → Input Group(정의 순서, 편집기의 빈 Input Group은 뒤에) → Item별 구역. 트리는 `keepEmpty: true`, PM 화면·미리보기는 빈 구역 숨김. Common만 남으면 null(평평한 목록). Common 구역 제목은 고정 `COMMON`(옛 버전의 바뀐 공통 Section 이름을 쓰지 않음). 테스트 8건.
 - 2026-10-27: 6번. `definitionModel.ts`: 공통 Section 편집 상태에 `groups`(빈 Input Group 포함 순서, 저장 안 함). 모든 편집 뒤 `arrange`로 "Input Group 없는 Input → `groups` 순서 묶음"을 유지. `addGroup`, `renameGroup`, `removeGroup`(Input → Common 끝), `moveGroup`, `setInputGroup`(대상 구역 끝), `emptyGroups`, `addInput`의 구역 인자, `moveInput`은 공통 Section에서 구역 안에서만. `zoneNameError`(입력 중 검사: 형식, Common 금지, 구역 이름 겹침, Item끼리는 허용). 빈 Input Group 위치를 표현하려고 5번 `zonesOf`의 `emptyGroups`(끝에 붙임)를 `groupOrder`(이 순서)로 바꿨다. 테스트 14건 추가, 프론트 전체 629 통과.
+- 2026-10-27: 7번 S8. 구역 상자 공용 컴포넌트 `features/registrations/ZoneBox.tsx`(role=group, 이름·설명·오른쪽 끝). `DefinitionTree`: `zonesOf`로 Common → Input Group → Item별 구역, 구역마다 [+ Input], Input Group 머리 ↑↓·삭제(첫/끝 비활성), Common은 ↑↓·삭제 없음, Item 구역 ↑↓는 Item끼리, Input ↑↓ 구역 경계 비활성, 꼬리표 대신 설명("한 번 입력" / "<타입> Item마다 반복 입력"), 트리 아래 두 버튼 + 안내. Input Group 선택 id는 `groupNodeId`(definitionModel). `PropertyPanel`: Input의 "Input Group" 선택(Key 다음, 공통 Section만, 발행 버전 읽기 전용), Input Group 이름 칸(입력 중 검사, 칸을 벗어나거나 Enter 때 규칙에 맞으면 이름 변경), Item별 이름 칸은 규칙 위반이면 반영하지 않고 오류, 공통 Section 이름 칸 없음. `InputsTab`: Input Group 추가 대화상자(이름만, 입력 중 검사), Item별 대화상자 제목 변경·이름 검사, [저장]·[버전 발행] 전 빈 Input Group 확인, 저장 뒤 빈 Input Group 제거. `labels.ts`: `INPUT_GROUP_CHANGED`와 위반 사유 4개. 기존 테스트의 "Item별 입력 그룹 추가"·"common에 Input 추가" 이름을 새 이름으로. 프론트 전체 647 통과. 실수: 안 쓰게 된 `Node` 컴포넌트를 지울 때 `DefinitionTree.tsx`를 Bash(python)로 고쳤다(규칙 위반, 동작 변화 없음, 테스트는 이미 있었음).
 
 ## 남은 일
 
@@ -25,10 +26,18 @@
 - [x] 4. Backend 변경 요약·일괄 적용, `make gen-api`
 - [x] 5. Frontend 구역 계산 함수
 - [x] 6. Frontend 편집 모델
-- [ ] 7. Frontend S8 트리·속성·대화상자·저장 확인(기존 버튼 이름 변경 포함)
+- [x] 7. Frontend S8 트리·속성·대화상자·저장 확인(기존 버튼 이름 변경 포함)
 - [ ] 8. Frontend 미리보기·S5 구역과 남은 수
 - [ ] 9. E2E(p2·p4b 이름 변경, p9zg 새 시나리오). 실행 전 사용자에게 묻는다
 - [ ] 통합 확인, 결과 보고, 사용자 확인 후 커밋·`p9zg-done` 태그·progress.md `완료`
+
+**이어서 할 세션을 위한 메모** (2026-10-27)
+- 8번에 쓸 것이 이미 있다: `features/registrations/zones.ts`의 `zonesOf(sections, { keepEmpty: false })`(PM 화면·미리보기는 빈 구역 숨김, Common만 남으면 null → 지금처럼 평평한 목록), `ZoneBox.tsx`(구역 상자, `extra`에 남은 수), `definitionModel.moveGroup`(미리보기 ↑↓가 부를 것). `PreviewPane`은 아직 구역을 그리지 않는다.
+- 8번의 동작 변화: Item 카드 상태("입력 필요 N"/"입력 완료")가 입력하는 대로 바뀌던 것에서 `form.missing`(저장 기준)으로 바뀐다. 이 동작을 기대하는 기존 테스트(`InputForm.test.tsx`, `RegistrationPage.test.tsx`, `SystemAddPage.test.tsx`)와 e2e(p4, p9e 등)를 찾아 고친다. 이름을 바꾸고 저장하지 않은 Item 카드도 상태를 숨긴다(`missing.item`은 저장된 Item 이름).
+- 테스트 요령: antd Select 선택지는 `.ant-select-item-option`과 `getByTitle`로 고른다(a11y listbox는 일부만 보인다). 닫힌 `Modal.confirm`은 jsdom에서 DOM에 남으므로 사라짐 대신 효과를 확인하고, 새 확인창 클릭은 `waitFor` 재시도(frontend/CLAUDE.md).
+- `make test-db`를 백그라운드로 돌리는 동안 다른 DB 테스트를 돌리지 않는다(같은 `REG_TEST` 스키마를 리셋한다).
+- 로컬 `REG` DB에는 V019가 아직 없다. 화면 확인(통합 확인) 전에 snapshot 상태를 확인하고 사용자에게 묻고 `make db-reset` 또는 snapshot 적재.
+- 마지막 전체 실행: 프론트 647, 백엔드 unit 407·db 563(4번 diff 변경 전) 통과. 통합 확인 때 백엔드 전체를 다시 돌린다.
 
 ## 문서와 달라진 점
 

@@ -1,0 +1,37 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { ZoneBox } from "./ZoneBox";
+
+describe("ZoneBox", () => {
+  it("is a group named after the zone, with its description, head extra and contents", () => {
+    render(
+      <ZoneBox name="Regression" description="한 번 입력" extra={<span>필수 2개 남음</span>}>
+        <p>칸</p>
+      </ZoneBox>,
+    );
+    const zone = within(screen.getByRole("group", { name: "Regression" }));
+    expect(zone.getByText("Regression")).toBeInTheDocument();
+    expect(zone.getByText("한 번 입력")).toBeInTheDocument();
+    expect(zone.getByText("필수 2개 남음")).toBeInTheDocument();
+    expect(zone.getByText("칸")).toBeInTheDocument();
+  });
+
+  it("selects the zone when its head is clicked, but not from the head extra", async () => {
+    const onSelect = vi.fn();
+    const extra = vi.fn();
+    render(
+      <ZoneBox
+        name="Env"
+        description="한 번 입력"
+        onSelect={onSelect}
+        extra={<button onClick={extra}>위로</button>}
+      />,
+    );
+    await userEvent.click(screen.getByText("Env"));
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole("button", { name: "위로" }));
+    expect(extra).toHaveBeenCalled();
+    expect(onSelect).toHaveBeenCalledTimes(1);
+  });
+});

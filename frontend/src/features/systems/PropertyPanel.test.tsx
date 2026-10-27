@@ -482,6 +482,97 @@ describe("PropertyPanel", () => {
   });
 });
 
+describe("PropertyPanel · Input Group (P9zg)", () => {
+  const checkZoneName = (name: string) =>
+    name.toLowerCase() === "common"
+      ? "Common은 Input Group이 없는 Input의 구역 이름이라 쓸 수 없습니다"
+      : name === "Reg"
+        ? "같은 이름의 구역이 있습니다"
+        : null;
+  const base = {
+    scope: "P" as const,
+    attrDefs: DEFS,
+    codes: CODES,
+    subcatTypes: [],
+    querySqlById: {},
+    groups: ["Env", "Reg"],
+    checkZoneName,
+    onSectionChange: vi.fn(),
+    onInputChange: vi.fn(),
+    onInputGroupChange: vi.fn(),
+    onGroupRename: vi.fn(),
+  };
+  const panel = (over: Partial<Parameters<typeof PropertyPanel>[0]>) => {
+    const props = { ...base, mode: "edit" as const, ...over };
+    render(
+      <MemoryRouter>
+        <QueryClientProvider client={new QueryClient()}>
+          <PropertyPanel {...props} />
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+    return props;
+  };
+  const input = saved[0].inputs[0];
+
+  it("puts a common Input into an Input Group or back into Common", async () => {
+    const p = panel({ input, inputSubcat: null });
+    await userEvent.click(screen.getByLabelText("Input Group"));
+    const options = [...document.querySelectorAll(".ant-select-item-option")];
+    expect(options.map((o) => o.textContent)).toEqual(["없음(Common)", "Env", "Reg"]);
+    await userEvent.click(screen.getByTitle("Env"));
+    expect(p.onInputGroupChange).toHaveBeenCalledWith(input.uid, "Env");
+  });
+
+  it("puts the Input Group right after the Input Key", () => {
+    panel({ input, inputSubcat: null, linkSources: [] });
+    const labels = [...document.querySelectorAll(".ant-form-item-label > label")].map(
+      (e) => e.textContent,
+    );
+    expect(labels.slice(0, 5)).toEqual(["라벨", "타입", "Input Key", "Input Group", "설명"]);
+  });
+
+  it("has no Input Group for an Item Section Input, and none to change on a published version", () => {
+    panel({ input, inputSubcat: "BLOCK" });
+    expect(screen.queryByLabelText("Input Group")).not.toBeInTheDocument();
+    cleanup();
+    panel({ input: { ...input, inputGroup: "Env" }, inputSubcat: null, mode: "display" });
+    expect(screen.getByLabelText("Input Group")).toBeDisabled();
+  });
+
+  it("has no name field for the common Section", () => {
+    panel({ section: saved[0] });
+    expect(screen.queryByLabelText("이름")).not.toBeInTheDocument();
+  });
+
+  it("renames an Input Group on leaving the field, only when the name is allowed", async () => {
+    const p = panel({ group: "Env" });
+    const field = screen.getByLabelText("Input Group 이름");
+    expect(field).toHaveValue("Env");
+    await userEvent.clear(field);
+    await userEvent.type(field, "common");
+    expect(
+      screen.getByText("Common은 Input Group이 없는 Input의 구역 이름이라 쓸 수 없습니다"),
+    ).toBeInTheDocument();
+    await userEvent.tab();
+    expect(p.onGroupRename).not.toHaveBeenCalled();
+    await userEvent.clear(field);
+    await userEvent.type(field, "Environment{Enter}");
+    expect(p.onGroupRename).toHaveBeenCalledWith("Env", "Environment");
+  });
+
+  it("keeps an Item Section name that clashes with another zone out of the definition", async () => {
+    const p = panel({ section: { ...saved[0], subcatType: "BLOCK", name: "Block" } });
+    const field = screen.getByLabelText("이름");
+    await userEvent.clear(field);
+    await userEvent.type(field, "Reg");
+    expect(screen.getByText("같은 이름의 구역이 있습니다")).toBeInTheDocument();
+    expect(p.onSectionChange).not.toHaveBeenCalledWith({ name: "Reg" });
+    await userEvent.type(field, "ion");
+    expect(p.onSectionChange).toHaveBeenLastCalledWith({ name: "Region" });
+  });
+});
+
 describe("PropertyPanel · 선행 연결", () => {
   const SOURCES: LinkSource[] = [
     {

@@ -66,6 +66,26 @@ describe("violationLabel", () => {
     );
   });
 
+  it("explains Input Group violations and the Input Group change (P9zg)", () => {
+    const at = (reason: string, detail: string | null, inputKey: string | null = "a") =>
+      violationLabel({ sectionKey: "common", inputKey, reason, detail });
+    expect(at("INPUT_GROUP_FORMAT", " Env")).toBe(
+      "common › a: Input Group 이름 형식 오류 (앞뒤 공백 없이, 비우지 않고, 100바이트 이내) ( Env)",
+    );
+    expect(at("DUPLICATE_GROUP_NAME", "Env")).toBe(
+      "common › a: 다른 구역(Common, Input Group, Item별 Input Group)과 같은 이름 (Env)",
+    );
+    expect(at("INPUT_GROUP_NOT_COMMON", null)).toBe(
+      "common › a: Input Group은 공통 Section의 Input에만 지정할 수 있음",
+    );
+    expect(at("INPUT_GROUP_ORDER", "Env")).toBe(
+      "common › a: Input Group 순서: Common의 Input 다음에 Input Group마다 한 묶음 (Env)",
+    );
+    expect(
+      changeLabel({ kind: "INPUT_GROUP_CHANGED", sectionKey: "common", inputKey: "path" }),
+    ).toBe("Input Group 변경 · common › path");
+  });
+
   it("falls back to the raw reason", () => {
     expect(violationLabel({ inputKey: "a", reason: "NEW_RULE", detail: "x" })).toBe(
       "a: NEW_RULE (x)",

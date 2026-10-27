@@ -1,28 +1,48 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import type { InputDef, SubcatType } from "../../api/types";
 import { DefinitionTree } from "./DefinitionTree";
-import { fromDefinition } from "./definitionModel";
+import { addGroup, fromDefinition, groupNodeId } from "./definitionModel";
+
+const text = (inputKey: string, label: string, inputGroup?: string): InputDef => ({
+  inputKey,
+  type: "TEXT",
+  label,
+  required: false,
+  attrs: [],
+  options: [],
+  ...(inputGroup ? { inputGroup } : {}),
+});
+const commonSection = (...inputs: InputDef[]) => ({
+  sectionKey: "common",
+  name: "Common",
+  subcatType: null,
+  minItems: 0,
+  inputs,
+});
+const blockSection = (sectionKey: string, name: string, ...inputs: InputDef[]) => ({
+  sectionKey,
+  name,
+  subcatType: "BLOCK",
+  minItems: 1,
+  inputs,
+});
+const SUBCATS = [{ typeCode: "BLOCK", typeName: "Block" }] as SubcatType[];
 
 const state = fromDefinition({
+  sections: [commonSection(text("jira_key", "Jira Key")), blockSection("blk", "Block별")],
+});
+const grouped = fromDefinition({
   sections: [
-    {
-      sectionKey: "common",
-      name: "공통",
-      subcatType: null,
-      minItems: 0,
-      inputs: [
-        {
-          inputKey: "jira_key",
-          type: "TEXT",
-          label: "Jira Key",
-          required: true,
-          attrs: [],
-          options: [],
-        },
-      ],
-    },
-    { sectionKey: "blk", name: "Block별", subcatType: "BLOCK", minItems: 1, inputs: [] },
+    commonSection(
+      text("a", "A"),
+      text("b", "B", "Env"),
+      text("c", "C", "Env"),
+      text("d", "D", "Reg"),
+    ),
+    blockSection("blk", "Block별", text("x", "X")),
+    blockSection("blk2", "Block 2"),
   ],
 });
 
@@ -33,23 +53,27 @@ function setup(over: Partial<Parameters<typeof DefinitionTree>[0]> = {}) {
     onSelect: vi.fn(),
     readOnly: false,
     errorKeys: new Set<string>(),
+    subcatTypes: SUBCATS,
     onAddSection: vi.fn(),
+    onAddGroup: vi.fn(),
     onAddInput: vi.fn(),
     onMove: vi.fn(),
+    onMoveGroup: vi.fn(),
     onRemove: vi.fn(),
+    onRemoveGroup: vi.fn(),
     ...over,
   };
   render(<DefinitionTree {...props} />);
   return props;
 }
+const zone = (name: string) => within(screen.getByRole("group", { name }));
 
 describe("DefinitionTree", () => {
-  it("lists sections and their inputs", () => {
+  it("shows Common and the Item zones alike, told apart by their description", () => {
     setup();
-    expect(screen.getByText("공통")).toBeInTheDocument();
-    expect(screen.getByText("Jira Key")).toBeInTheDocument();
-    const blk = screen.getByText("Block별").closest("[data-node]")!;
-    expect(within(blk as HTMLElement).getByText("BLOCK")).toBeInTheDocument();
+    expect(zone("Common").getByText("Jira Key")).toBeInTheDocument();
+    expect(zone("Common").getByText("한 번 입력")).toBeInTheDocument();
+    expect(zone("Block별").getByText("Block Item마다 반복 입력")).toBeInTheDocument();
   });
 
   it("keeps the full label and key as a title, since a narrow tree cuts them with …", () => {
@@ -64,39 +88,102 @@ describe("DefinitionTree", () => {
     expect(p.onSelect).toHaveBeenCalledWith(state[0].inputs[0].uid);
   });
 
-  it("without Item groups shows only the common inputs, with no Section row", async () => {
+  it("without Input Groups or Item groups lists the common inputs with no zones", async () => {
     const commonOnly = [state[0]];
     const p = setup({ state: commonOnly });
-    expect(screen.queryByText("공통")).not.toBeInTheDocument();
+    expect(screen.queryByRole("group")).not.toBeInTheDocument();
     expect(screen.getByText("Jira Key")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Input 추가" }));
-    expect(p.onAddInput).toHaveBeenCalledWith(commonOnly[0].uid);
-    await userEvent.click(screen.getByRole("button", { name: "Item별 입력 그룹 추가" }));
+    expect(p.onAddInput).toHaveBeenCalledWith(commonOnly[0].uid, undefined);
+    await userEvent.click(screen.getByRole("button", { name: "Input Group 추가" }));
+    expect(p.onAddGroup).toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Item별 Input Group 추가" }));
     expect(p.onAddSection).toHaveBeenCalled();
   });
 
-  it("the common Section cannot be removed", () => {
+  it("explains the two add buttons", () => {
     setup();
-    expect(screen.queryByRole("button", { name: "common 삭제" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "blk 삭제" })).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "여러 Input을 이름으로 묶어 한 번 입력받습니다. 예: Regression, Environment",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Block·Label 같은 Item마다 같은 Input을 반복해서 받습니다"),
+    ).toBeInTheDocument();
   });
 
-  it("adds, moves and removes", async () => {
-    const p = setup();
-    await userEvent.click(screen.getByRole("button", { name: "Item별 입력 그룹 추가" }));
-    expect(p.onAddSection).toHaveBeenCalled();
+  it("orders Common, the Input Groups, then the Item zones; an empty one stays in the tree", () => {
+    setup({ state: addGroup(grouped, "QA") });
+    expect(screen.getAllByRole("group").map((g) => g.getAttribute("aria-label"))).toEqual([
+      "Common",
+      "Env",
+      "Reg",
+      "QA",
+      "Block별",
+      "Block 2",
+    ]);
+    expect(zone("Env").getAllByText(/^[BC]$/)).toHaveLength(2);
+  });
+
+  it("adds an Input into the zone whose button is pressed", async () => {
+    const p = setup({ state: grouped });
+    await userEvent.click(screen.getByRole("button", { name: "Common에 Input 추가" }));
+    expect(p.onAddInput).toHaveBeenLastCalledWith(grouped[0].uid, undefined);
+    await userEvent.click(screen.getByRole("button", { name: "Env에 Input 추가" }));
+    expect(p.onAddInput).toHaveBeenLastCalledWith(grouped[0].uid, "Env");
     await userEvent.click(screen.getByRole("button", { name: "blk에 Input 추가" }));
-    expect(p.onAddInput).toHaveBeenCalledWith(state[1].uid);
-    await userEvent.click(screen.getByRole("button", { name: "blk 위로" }));
-    expect(p.onMove).toHaveBeenCalledWith(state[1].uid, -1);
-    await userEvent.click(screen.getByRole("button", { name: "jira_key 삭제" }));
-    expect(p.onRemove).toHaveBeenCalledWith(state[0].inputs[0].uid);
+    expect(p.onAddInput).toHaveBeenLastCalledWith(grouped[1].uid, undefined);
+  });
+
+  it("selects an Input Group by its head and Common by its head", async () => {
+    const p = setup({ state: grouped });
+    await userEvent.click(zone("Env").getByText("Env"));
+    expect(p.onSelect).toHaveBeenLastCalledWith(groupNodeId("Env"));
+    await userEvent.click(zone("Common").getByText("Common"));
+    expect(p.onSelect).toHaveBeenLastCalledWith(grouped[0].uid);
+  });
+
+  it("moves and removes an Input Group by its head; Common has neither", async () => {
+    const p = setup({ state: grouped });
+    expect(zone("Env").getByRole("button", { name: "Env 위로" })).toBeDisabled();
+    expect(zone("Reg").getByRole("button", { name: "Reg 아래로" })).toBeDisabled();
+    await userEvent.click(zone("Reg").getByRole("button", { name: "Reg 위로" }));
+    expect(p.onMoveGroup).toHaveBeenCalledWith("Reg", -1);
+    await userEvent.click(zone("Env").getByRole("button", { name: "Env 삭제" }));
+    expect(p.onRemoveGroup).toHaveBeenCalledWith("Env");
+    expect(screen.queryByRole("button", { name: "Common 위로" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Common 삭제" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "common 삭제" })).not.toBeInTheDocument();
+  });
+
+  it("moves an Input only inside its zone", async () => {
+    const p = setup({ state: grouped });
+    expect(screen.getByRole("button", { name: "a 위로" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "a 아래로" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "b 위로" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "c 아래로" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "c 위로" }));
+    expect(p.onMove).toHaveBeenCalledWith(grouped[0].inputs[2].uid, -1);
+  });
+
+  it("moves and removes Item zones among themselves", async () => {
+    const p = setup({ state: grouped });
+    expect(screen.getByRole("button", { name: "blk 위로" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "blk2 아래로" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "blk2 위로" }));
+    expect(p.onMove).toHaveBeenCalledWith(grouped[2].uid, -1);
+    await userEvent.click(screen.getByRole("button", { name: "blk 삭제" }));
+    expect(p.onRemove).toHaveBeenCalledWith(grouped[1].uid);
+    await userEvent.click(screen.getByRole("button", { name: "x 삭제" }));
+    expect(p.onRemove).toHaveBeenCalledWith(grouped[1].inputs[0].uid);
   });
 
   it("has no edit buttons when read-only", () => {
-    setup({ readOnly: true });
-    expect(screen.queryByRole("button", { name: "Item별 입력 그룹 추가" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "jira_key 삭제" })).not.toBeInTheDocument();
+    setup({ state: grouped, readOnly: true });
+    for (const name of ["Input Group 추가", "Item별 Input Group 추가", "a 삭제", "Env 위로"])
+      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Env" })).toBeInTheDocument();
   });
 
   it("marks items that have violations", () => {

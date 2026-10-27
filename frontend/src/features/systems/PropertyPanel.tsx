@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import {
   Button,
   Dropdown,
@@ -76,14 +76,53 @@ type Props = {
   mode: "edit" | "display" | "readonly";
   onSectionChange: (patch: Partial<ESection>) => void;
   onInputChange: (next: EInput) => void;
+  /** The selected Input Group head (spec.md → Input Group). */
+  group?: string;
+  /** The Draft's Input Groups: given, a common Section Input shows its Input Group field. */
+  groups?: string[];
+  /** definitionModel.zoneNameError for the editor's state; `own` is the zone's current name. */
+  checkZoneName?: (name: string, kind: "group" | "item", own: string) => string | null;
+  onInputGroupChange?: (inputUid: string, inputGroup: string | null) => void;
+  onGroupRename?: (from: string, to: string) => void;
 };
 
-// Right pane of the S8 editor: properties of the selected Section or Input. The attribute
-// fields come from INPUT_TYPE_ATTR_DEF, so a new attribute needs no screen change.
+// Right pane of the S8 editor: properties of the selected Section, Input Group or Input. The
+// attribute fields come from INPUT_TYPE_ATTR_DEF, so a new attribute needs no screen change.
 export function PropertyPanel(props: Props) {
-  if (props.section) return <SectionPanel {...props} section={props.section} />;
+  if (props.section)
+    return <SectionPanel key={props.section.uid} {...props} section={props.section} />;
+  if (props.group !== undefined)
+    return <GroupPanel key={props.group} {...props} group={props.group} />;
   if (props.input) return <InputPanel {...props} input={props.input} />;
   return <Empty description="왼쪽에서 Section이나 Input을 고르세요" />;
+}
+
+/** An Input Group's name: checked while typing, renamed on leaving the field or Enter. */
+function GroupPanel({ group, mode, checkZoneName, onGroupRename }: Props & { group: string }) {
+  const [name, setName] = useState(group);
+  const error = name === group ? null : (checkZoneName?.(name, "group", group) ?? null);
+  const commit = () => {
+    if (name !== group && !error) onGroupRename?.(group, name);
+  };
+  return (
+    <Form layout="vertical">
+      <Form.Item
+        label="Input Group 이름"
+        htmlFor="grp-name"
+        validateStatus={error ? "error" : undefined}
+        help={error}
+      >
+        <Input
+          id="grp-name"
+          value={name}
+          disabled={mode !== "edit"}
+          onChange={(e) => setName(e.target.value)}
+          onBlur={commit}
+          onPressEnter={commit}
+        />
+      </Form.Item>
+    </Form>
+  );
 }
 
 function SectionPanel({
@@ -91,10 +130,15 @@ function SectionPanel({
   subcatTypes,
   mode,
   onSectionChange,
+  checkZoneName,
 }: Props & { section: ESection }) {
   const edit = mode === "edit";
   // Common and listed Sections get their key from the type; only User Defined names its own.
   const userDefined = subcatTypes.some((t) => t.typeCode === section.subcatType && t.userDefined);
+  // A name that clashes with another zone stays in the field only (spec.md → Input Group 이름).
+  const [name, setName] = useState(section.name);
+  const nameError =
+    name === section.name ? null : (checkZoneName?.(name, "item", section.name) ?? null);
   return (
     <Form layout="vertical">
       <Form.Item
@@ -109,14 +153,26 @@ function SectionPanel({
           onChange={(e) => onSectionChange({ sectionKey: e.target.value })}
         />
       </Form.Item>
-      <Form.Item label="이름" htmlFor="sec-name">
-        <Input
-          id="sec-name"
-          value={section.name}
-          disabled={mode === "readonly"}
-          onChange={(e) => onSectionChange({ name: e.target.value })}
-        />
-      </Form.Item>
+      {/* The common Section is always named Common (spec.md → Section). */}
+      {section.subcatType && (
+        <Form.Item
+          label="이름"
+          htmlFor="sec-name"
+          validateStatus={nameError ? "error" : undefined}
+          help={nameError}
+        >
+          <Input
+            id="sec-name"
+            value={name}
+            disabled={mode === "readonly"}
+            onChange={(e) => {
+              const next = e.target.value;
+              setName(next);
+              if (!checkZoneName?.(next, "item", section.name)) onSectionChange({ name: next });
+            }}
+          />
+        </Form.Item>
+      )}
       <Form.Item label="Sub Category" htmlFor="sec-subcat">
         {/* Chosen when the Item group is added, then fixed (ADR-0020). */}
         <Select
@@ -207,6 +263,20 @@ function InputPanel(props: Props & { input: EInput }) {
           onChange={(e) => change({ ...input, inputKey: e.target.value })}
         />
       </Form.Item>
+      {props.groups && props.inputSubcat == null && (
+        <Form.Item label="Input Group" htmlFor="in-group">
+          <Select
+            id="in-group"
+            value={input.inputGroup ?? ""}
+            disabled={!edit}
+            onChange={(g: string) => props.onInputGroupChange?.(input.uid, g || null)}
+            options={[
+              { value: "", label: "없음(Common)" },
+              ...props.groups.map((g) => ({ value: g, label: g })),
+            ]}
+          />
+        </Form.Item>
+      )}
       <Form.Item label="설명" htmlFor="in-desc">
         <Input.TextArea
           id="in-desc"

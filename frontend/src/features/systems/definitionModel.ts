@@ -311,6 +311,9 @@ function onCommon(state: EditorState, edit: (s: ESection) => ESection): EditorSt
 
 const groupsOf = (s: ESection) => s.groups ?? [];
 
+/** The tree's selection id of an Input Group head (an Input Group has no uid of its own). */
+export const groupNodeId = (name: string) => `group:${name}`;
+
 export function addGroup(state: EditorState, name: string): EditorState {
   return onCommon(state, (s) => ({ ...s, groups: [...groupsOf(s), name] }));
 }

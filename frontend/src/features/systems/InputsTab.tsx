@@ -28,13 +28,21 @@ import { PreviewPane } from "./PreviewPane";
 import { PropertyPanel, type LinkSource } from "./PropertyPanel";
 import {
   QUERY_ATTR_PURPOSE,
+  addGroup,
   addInput,
   addSection,
+  emptyGroups,
   fixedKeysOf,
   fromDefinition,
   getAttr,
+  groupNodeId,
+  moveGroup,
   moveInput,
   moveSection,
+  removeGroup,
+  renameGroup,
+  setInputGroup,
+  zoneNameError,
   rekeyInput,
   rekeySection,
   relabelInput,
@@ -254,7 +262,8 @@ function Editor(p: EditorProps) {
   const [warnings, setWarnings] = useState<DraftWarning[]>(p.version.warnings);
   const [rejection, setRejection] = useState<Rejection>({ errors: [], keys: new Set() });
   const [addingSection, setAddingSection] = useState(false);
-  const [addingInputTo, setAddingInputTo] = useState<string | null>(null);
+  const [addingGroup, setAddingGroup] = useState(false);
+  const [addingInputTo, setAddingInputTo] = useState<{ uid: string; group?: string } | null>(null);
   useLeaveGuard(dirty);
   const { onDirtyChange } = p;
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
@@ -304,6 +313,8 @@ function Editor(p: EditorProps) {
       });
       setChanges(saved.changes);
       setWarnings(saved.warnings);
+      // An Input Group exists through its Inputs, so the saved Draft has no empty ones.
+      setState(emptyGroups(s).reduce((x, g) => removeGroup(x, g), s));
       setDirty(false);
       setRejection({ errors: [], keys: new Set() });
     } catch (e) {
@@ -387,6 +398,19 @@ function Editor(p: EditorProps) {
 
   const selectedSection = state.find((s) => s.uid === selected);
   const selectedInput = state.flatMap((s) => s.inputs).find((i) => i.uid === selected);
+  const groups = state.find((s) => !s.subcatType)?.groups ?? [];
+  const selectedGroup = groups.find((g) => groupNodeId(g) === selected);
+  /** [저장]·[버전 발행]: saving drops empty Input Groups, so ask first (screens.md → S8). */
+  const confirmEmptyGroups = (then: () => void) => {
+    const empty = emptyGroups(state);
+    if (empty.length === 0) return then();
+    Modal.confirm({
+      title: `Input이 없는 Input Group은 저장되지 않습니다: ${empty.join(", ")}`,
+      okText: "저장",
+      cancelText: "취소",
+      onOk: then,
+    });
+  };
   const busy = save.isPending || publish.isPending || discard.isPending || saveDisplay.isPending;
   return (
     <Space orientation="vertical" style={{ width: "100%" }} size="middle">
@@ -400,9 +424,9 @@ function Editor(p: EditorProps) {
         busy={busy || p.startingEdit}
         onStartEdit={p.onStartEdit}
         onSaveDisplay={() => saveDisplay.mutate()}
-        onSave={() => save.mutate()}
+        onSave={() => confirmEmptyGroups(() => save.mutate())}
         onDiscard={() => discard.mutate()}
-        onPublish={() => publish.mutate()}
+        onPublish={() => confirmEmptyGroups(() => publish.mutate())}
       />
       <div className="reg-def-editor">
         <div>
@@ -413,9 +437,16 @@ function Editor(p: EditorProps) {
               onSelect={setSelected}
               readOnly={!isDraft}
               errorKeys={rejection.keys}
+              subcatTypes={p.lookups.subcatTypes}
               onAddSection={() => setAddingSection(true)}
-              onAddInput={setAddingInputTo}
+              onAddGroup={() => setAddingGroup(true)}
+              onAddInput={(uid, group) => setAddingInputTo({ uid, group })}
               onMove={(uid, dir) => edit(moveInput(moveSection(state, uid, dir), uid, dir))}
+              onMoveGroup={(name, dir) => edit(moveGroup(state, name, dir))}
+              onRemoveGroup={(name) => {
+                edit(removeGroup(state, name));
+                if (selected === groupNodeId(name)) setSelected(null);
+              }}
               onRemove={(uid) => {
                 const remove = () => {
                   edit(removeInput(removeSection(state, uid), uid));
@@ -446,6 +477,14 @@ function Editor(p: EditorProps) {
               scope={p.system.scope}
               section={selectedSection}
               input={selectedInput}
+              group={selectedGroup}
+              groups={groups}
+              checkZoneName={(name, kind, own) => zoneNameError(state, name, { kind, own })}
+              onInputGroupChange={(uid, group) => edit(setInputGroup(state, uid, group))}
+              onGroupRename={(from, to) => {
+                edit(renameGroup(state, from, to));
+                setSelected(groupNodeId(to));
+              }}
               inputSubcat={
                 state.find((s) => s.inputs.some((i) => i.uid === selected))?.subcatType ?? null
               }
@@ -502,16 +541,27 @@ function Editor(p: EditorProps) {
           }}
         />
       )}
+      {addingGroup && (
+        <AddInputGroupDialog
+          error={(name) => zoneNameError(state, name, { kind: "group" })}
+          onCancel={() => setAddingGroup(false)}
+          onAdd={(name) => {
+            edit(addGroup(state, name));
+            setSelected(groupNodeId(name));
+            setAddingGroup(false);
+          }}
+        />
+      )}
       {addingInputTo && (
         <AddInputDialog
           lookups={p.lookups}
           taken={takenKeys(state).inputs}
           onCancel={() => setAddingInputTo(null)}
           onAdd={(i) => {
-            const next = addInput(state, addingInputTo, i);
-            const inputs = next.find((s) => s.uid === addingInputTo)!.inputs;
+            const next = addInput(state, addingInputTo.uid, i, addingInputTo.group);
+            const added = next.flatMap((s) => s.inputs).find((x) => x.inputKey === i.inputKey)!;
             edit(next);
-            setSelected(inputs[inputs.length - 1].uid);
+            setSelected(added.uid);
             setAddingInputTo(null);
           }}
         />
@@ -540,7 +590,44 @@ function useSuggestedKey(suggest: (name: string) => string) {
   };
 }
 
-// [+ Item별 입력 그룹 추가]: the Sub Category first; only User Defined takes a name
+// [+ Input Group 추가]: a name only, checked while typing (screens.md → 입력 정의 트리).
+function AddInputGroupDialog({
+  error,
+  onAdd,
+  onCancel,
+}: {
+  error: (name: string) => string | null;
+  onAdd: (name: string) => void;
+  onCancel: () => void;
+}) {
+  const [name, setName] = useState("");
+  const problem = name === "" ? null : error(name);
+  return (
+    <Modal
+      open
+      title="Input Group 추가"
+      okText="추가"
+      cancelText="취소"
+      okButtonProps={{ disabled: name === "" || problem != null }}
+      onOk={() => onAdd(name)}
+      onCancel={onCancel}
+    >
+      <Form layout="vertical">
+        <Form.Item
+          label="이름"
+          htmlFor="new-ig-name"
+          validateStatus={problem ? "error" : undefined}
+          help={problem}
+          extra="Input을 한 번만 입력받는 묶음입니다. Item마다 반복하려면 [+ Item별 Input Group 추가]를 쓰세요."
+        >
+          <Input id="new-ig-name" value={name} onChange={(e) => setName(e.target.value)} />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+
+// [+ Item별 Input Group 추가]: the Sub Category first; only User Defined takes a name
 // (screens.md → 입력 정의 트리, ADR-0020).
 function AddGroupDialog({
   lookups,
@@ -571,11 +658,13 @@ function AddGroupDialog({
       : !t.userDefined && used.has(t.typeCode)
         ? "이미 있음"
         : null;
-  const ready = type && (!type.userDefined || (named.name.trim() && named.key.trim()));
+  const nameError = named.name ? zoneNameError(state, named.name.trim(), { kind: "item" }) : null;
+  const ready =
+    type && (!type.userDefined || (named.name.trim() && named.key.trim() && !nameError));
   return (
     <Modal
       open
-      title="Item별 입력 그룹 추가"
+      title="Item별 Input Group 추가"
       okText="추가"
       cancelText="취소"
       okButtonProps={{ disabled: !ready }}
@@ -633,7 +722,12 @@ function AddGroupDialog({
         </Form.Item>
         {type?.userDefined && (
           <>
-            <Form.Item label="이름" htmlFor="new-grp-name">
+            <Form.Item
+              label="이름"
+              htmlFor="new-grp-name"
+              validateStatus={nameError ? "error" : undefined}
+              help={nameError}
+            >
               <Input
                 id="new-grp-name"
                 value={named.name}
