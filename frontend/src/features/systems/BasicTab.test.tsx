@@ -137,7 +137,7 @@ describe("BasicTab (S8 기본 정보)", () => {
     await userEvent.click(screen.getByLabelText("Project (P)"));
     await userEvent.click(screen.getByRole("button", { name: "저장" }));
     expect(
-      await screen.findByText("blk: P System에서 쓸 수 없는 Sub Category (BLOCK)"),
+      await screen.findByText("blk: P System에서 쓸 수 없는 Item Type (BLOCK)"),
     ).toBeInTheDocument();
   });
 

@@ -13,23 +13,47 @@ import { InputRenderer } from "../../components/InputRenderer";
 import { SampleProjectPicker, type Sample } from "../../components/SampleProjectPicker";
 import { InputForm, NO_INPUTS } from "../registrations/InputForm";
 import type { Runtime } from "../registrations/runtime";
-import { getAttr, type EInput, type EditorState } from "./definitionModel";
+import { GroupMove, ZoneBox } from "../registrations/ZoneBox";
+import { zonesOf } from "../registrations/zones";
+import {
+  getAttr,
+  moveGroup,
+  type EInput,
+  type ESection,
+  type EditorState,
+} from "./definitionModel";
 
 type Props = {
   state: EditorState;
   /** SQL of saved ADMIN Queries, by id (unsaved edits are on each input's querySql). */
   querySqlById: Record<number, string>;
   subcatTypes: SubcatType[];
+  /** A Draft: the Input Group heads get ↑↓, which edit the state. Omitted: no buttons. */
+  onEdit?: (next: EditorState) => void;
 };
 
 // S8 PM 화면 미리보기 (screens.md). Without a sample Project it shows static options and
 // defaults only. With one, it is the PM's input form whose queries run through the ADMIN query
 // test (POST /admin/queries/test), with the values typed here bound as :in_* and :item_name.
 // Nothing is saved.
-export function PreviewPane({ state, querySqlById, subcatTypes }: Props) {
+export function PreviewPane({ state, querySqlById, subcatTypes, onEdit }: Props) {
   const [sample, setSample] = useState<Sample>({ projectId: null, revisionId: null });
   // Like the PM screen, a Section without Inputs is not shown.
   const shown = state.filter((s) => s.inputs.length > 0);
+  // An empty Input Group is not shown, so a move passes it on to the next one shown.
+  const moveGroupShown = (name: string, dir: -1 | 1) => {
+    const common = state.find((s) => !s.subcatType);
+    const groups = common?.groups ?? [];
+    const filled = new Set(common?.inputs.map((i) => i.inputGroup));
+    let next = state;
+    let at = groups.indexOf(name);
+    do {
+      next = moveGroup(next, name, dir);
+      at += dir;
+    } while (at >= 0 && at < groups.length && !filled.has(groups[at]));
+    onEdit!(next);
+  };
+  const onMoveGroup = onEdit && moveGroupShown;
   return (
     <Space orientation="vertical" style={{ width: "100%" }}>
       <SampleProjectPicker value={sample} onChange={setSample} />
@@ -41,7 +65,7 @@ export function PreviewPane({ state, querySqlById, subcatTypes }: Props) {
       {shown.length === 0 ? (
         <Typography.Text type="secondary">{NO_INPUTS}</Typography.Text>
       ) : sample.projectId == null ? (
-        <StaticPreview state={shown} />
+        <StaticPreview state={shown} onMoveGroup={onMoveGroup} />
       ) : (
         <InputForm
           key={`${sample.projectId}-${sample.revisionId}`}
@@ -51,13 +75,46 @@ export function PreviewPane({ state, querySqlById, subcatTypes }: Props) {
           preview
           saving={false}
           onSave={() => {}}
+          onMoveGroup={onMoveGroup}
         />
       )}
     </Space>
   );
 }
 
-function StaticPreview({ state }: { state: EditorState }) {
+function StaticPreview({
+  state,
+  onMoveGroup,
+}: {
+  state: EditorState;
+  onMoveGroup?: (name: string, dir: -1 | 1) => void;
+}) {
+  const zones = zonesOf<EInput, ESection>(state, { keepEmpty: false });
+  const inputs = (list: EInput[]) => (
+    <Space orientation="vertical" style={{ width: "100%" }}>
+      {list.map((i) => (
+        <InputRenderer key={i.uid} input={i} />
+      ))}
+    </Space>
+  );
+  if (zones)
+    return (
+      <Space orientation="vertical" style={{ width: "100%" }}>
+        {zones.map((z) => (
+          <ZoneBox
+            key={z.kind === "item" ? z.section.uid : `g:${z.name}`}
+            name={z.name}
+            description={z.kind === "item" ? "Item 예시" : undefined}
+            extra={
+              onMoveGroup &&
+              z.kind === "group" && <GroupMove name={z.name} zones={zones} onMove={onMoveGroup} />
+            }
+          >
+            {inputs(z.inputs)}
+          </ZoneBox>
+        ))}
+      </Space>
+    );
   return (
     <Space orientation="vertical" style={{ width: "100%" }}>
       {state.map((s) => (
@@ -96,6 +153,7 @@ function toForm(state: EditorState): Form {
         label: i.label,
         description: i.description,
         required: i.required,
+        inputGroup: i.inputGroup,
         attrs: i.attrs,
         options: i.options,
         dependsOn: [],

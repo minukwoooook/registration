@@ -138,13 +138,11 @@ describe("DraftBar", () => {
         versionNo={null}
         dirty
         changes={[]}
-        errors={["blk: P System에서 쓸 수 없는 Sub Category (BLOCK)"]}
+        errors={["blk: P System에서 쓸 수 없는 Item Type (BLOCK)"]}
         busy={false}
         {...handlers()}
       />,
     );
-    expect(
-      screen.getByText("blk: P System에서 쓸 수 없는 Sub Category (BLOCK)"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("blk: P System에서 쓸 수 없는 Item Type (BLOCK)")).toBeInTheDocument();
   });
 });

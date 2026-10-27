@@ -12,9 +12,11 @@ import type {
   SubcatType,
   ValuesPatch,
 } from "../../api/types";
-import { C } from "../../app/theme";
+import { C, STATE } from "../../app/theme";
 import { InputRenderer } from "../../components/InputRenderer";
 import { formValuesFor, type Runtime } from "./runtime";
+import { GroupMove, ZoneBox } from "./ZoneBox";
+import { zonesOf, type Zone } from "./zones";
 
 type Props = {
   form: Form;
@@ -40,6 +42,8 @@ type Props = {
   linkExits?: { projectId: number; revisionId: number | null };
   /** S5 `?focus=&item=`: open that cell's Item card, scroll to it and highlight it. */
   focus?: { inputKey: string; item: string | null };
+  /** S8 preview of a Draft: ↑↓ on the Input Group heads. Omitted: no buttons. */
+  onMoveGroup?: (name: string, dir: -1 | 1) => void;
 };
 
 type Edit = { inputKey: string; item: string | null; values: string[]; source?: "COPY" };
@@ -78,6 +82,7 @@ export function InputForm({
   extraActions,
   linkExits,
   focus,
+  onMoveGroup,
 }: Props) {
   const saved = useMemo(
     () => new Map(form.values.map((v) => [keyOf(v.inputKey, v.item ?? null), v])),
@@ -139,11 +144,37 @@ export function InputForm({
     const timer = setTimeout(() => setHighlight(false), 2000);
     return () => clearTimeout(timer);
   }, []);
-  // Required and empty, or a required Link whose predecessor gives no value (kept copy or not).
-  const isMissing = (inp: FormInput, item: string | null) =>
-    inp.required &&
-    (valueOf(inp.inputKey, item).length === 0 ||
-      (inp.reuse?.mode === "LINK" && linkIssueOf.has(keyOf(inp.inputKey, item))));
+  // Zone counts and Item card states come from the missing list of the last save, as the save
+  // banner does (spec.md → 입력 폼); they are hidden where the banner is not shown.
+  const showState =
+    !preview && form.registration != null && form.registration.status !== "DEACTIVATED";
+  const sectionOf = new Map(form.sections.map((s) => [s.sectionKey, s]));
+  const commonInput = new Map(
+    form.sections.flatMap((s) => (s.subcatType ? [] : s.inputs)).map((i) => [i.inputKey, i]),
+  );
+  const savedItems = (sectionKey: string) =>
+    form.items.filter((i) => i.sectionKey === sectionKey).map((i) => i.name);
+  const zoneKey = (z: Zone<FormSection, FormInput>) =>
+    z.kind === "item" ? `s:${z.section.sectionKey}` : `g:${z.kind === "group" ? z.name : ""}`;
+  const leftIn = (z: Zone<FormSection, FormInput>) =>
+    form.missing.reduce((n, m) => {
+      const s = sectionOf.get(m.sectionKey);
+      if (!s) return n;
+      const key = s.subcatType
+        ? `s:${s.sectionKey}`
+        : `g:${commonInput.get(m.inputKey ?? "")?.inputGroup ?? ""}`;
+      if (key !== zoneKey(z)) return n;
+      // MIN_ITEMS counts every Item short, as the status engine's missing count does.
+      return (
+        n + (m.inputKey == null ? Math.max(0, s.minItems - savedItems(s.sectionKey).length) : 1)
+      );
+    }, 0);
+  const itemState = (s: FormSection, item: string) =>
+    showState && savedItems(s.sectionKey).includes(item)
+      ? form.missing.filter(
+          (m) => m.sectionKey === s.sectionKey && m.inputKey != null && m.item === item,
+        ).length
+      : undefined;
   const valueOf = (inputKey: string, item: string | null) =>
     edits.get(keyOf(inputKey, item))?.values ?? saved.get(keyOf(inputKey, item))?.values ?? [];
   const setValue = (inputKey: string, item: string | null, values: string[]) =>
@@ -235,6 +266,8 @@ export function InputForm({
     );
   };
 
+  const zones = zonesOf<FormInput, FormSection>(form.sections, { keepEmpty: false });
+
   const save = () =>
     onSave({
       changes: [...edits.values()].map((e) => ({
@@ -252,37 +285,74 @@ export function InputForm({
       {form.sections.length === 0 && (
         <Typography.Text type="secondary">{NO_INPUTS}</Typography.Text>
       )}
-      {form.sections.map((s) =>
-        s.subcatType == null ? (
-          <Card key={s.sectionKey} size="small" styles={{ body: { padding: "16px 20px" } }}>
-            <div style={GRID}>{s.inputs.map((i) => field(i, null))}</div>
-          </Card>
-        ) : (
-          <ItemSection
-            key={s.sectionKey}
-            section={s}
-            items={itemsOf(s)}
-            initiallyOpen={s === focusSection && focus?.item ? focus.item : undefined}
-            subcat={subcatTypes.find((t) => t.typeCode === s.subcatType)}
-            missingIn={(item) => s.inputs.filter((i) => isMissing(i, item)).length}
-            summaryOf={(item) => s.inputs.flatMap((i) => valueOf(i.inputKey, item)).join(" · ")}
-            field={field}
-            notInList={
-              new Set(
-                form.items
-                  .filter((i) => i.sectionKey === s.sectionKey && i.inSourceList === false)
-                  .map((i) => i.name),
-              )
-            }
-            loadCandidates={
-              runtime
-                ? () => runtime.candidates(s.sectionKey, formValues(null)).then((r) => r.candidates)
-                : undefined
-            }
-            onAdd={(name) => addItem(s, name)}
-            onRemove={(name) => removeItem(s, name)}
-          />
-        ),
+      {zones ? (
+        <Card size="small" styles={{ body: { padding: "16px 20px" } }}>
+          <Space orientation="vertical" size={12} style={{ width: "100%" }}>
+            {zones.map((z) => {
+              const s = z.section;
+              const subcat = subcatTypes.find((t) => t.typeCode === s.subcatType);
+              return (
+                <ZoneBox
+                  key={zoneKey(z)}
+                  name={z.name}
+                  extra={
+                    <>
+                      {showState &&
+                        (z.inputs.some((i) => i.required) ||
+                          (z.kind === "item" && s.minItems > 0)) && <Left n={leftIn(z)} />}
+                      {onMoveGroup && z.kind === "group" && (
+                        <GroupMove name={z.name} zones={zones} onMove={onMoveGroup} />
+                      )}
+                    </>
+                  }
+                >
+                  {z.kind !== "item" ? (
+                    <div style={GRID}>{z.inputs.map((i) => field(i, null))}</div>
+                  ) : (
+                    <ItemSection
+                      section={s}
+                      items={itemsOf(s)}
+                      initiallyOpen={s === focusSection && focus?.item ? focus.item : undefined}
+                      subcat={subcat}
+                      stateOf={(item) => itemState(s, item)}
+                      summaryOf={(item) =>
+                        s.inputs.flatMap((i) => valueOf(i.inputKey, item)).join(" · ")
+                      }
+                      field={field}
+                      notInList={
+                        new Set(
+                          form.items
+                            .filter(
+                              (i) => i.sectionKey === s.sectionKey && i.inSourceList === false,
+                            )
+                            .map((i) => i.name),
+                        )
+                      }
+                      loadCandidates={
+                        runtime
+                          ? () =>
+                              runtime
+                                .candidates(s.sectionKey, formValues(null))
+                                .then((r) => r.candidates)
+                          : undefined
+                      }
+                      onAdd={(name) => addItem(s, name)}
+                      onRemove={(name) => removeItem(s, name)}
+                    />
+                  )}
+                </ZoneBox>
+              );
+            })}
+          </Space>
+        </Card>
+      ) : (
+        form.sections
+          .filter((s) => s.subcatType == null && s.inputs.length > 0)
+          .map((s) => (
+            <Card key={s.sectionKey} size="small" styles={{ body: { padding: "16px 20px" } }}>
+              <div style={GRID}>{s.inputs.map((i) => field(i, null))}</div>
+            </Card>
+          ))
       )}
       {!preview && (
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
@@ -321,12 +391,25 @@ const pill = (missing: number): React.CSSProperties => ({
     : { background: C.primary, color: "#fff" }),
 });
 
+/** A zone head's remaining required count of the last save: "필수 N개 남음" or ✓. */
+function Left({ n }: { n: number }) {
+  return n > 0 ? (
+    <span style={{ fontSize: 12, color: STATE.need.fg, whiteSpace: "nowrap" }}>
+      {`필수 ${n}개 남음`}
+    </span>
+  ) : (
+    <span aria-label="필수 입력 완료" style={{ fontSize: 12, color: C.muted }}>
+      ✓
+    </span>
+  );
+}
+
 function ItemSection({
   section,
   items,
   initiallyOpen,
   subcat,
-  missingIn,
+  stateOf,
   summaryOf,
   field,
   notInList,
@@ -339,7 +422,8 @@ function ItemSection({
   /** The Item card open at first (the focused cell's). */
   initiallyOpen?: string;
   subcat?: SubcatType;
-  missingIn: (item: string) => number;
+  /** Missing count of a saved Item as of the last save; undefined: no state shown. */
+  stateOf: (item: string) => number | undefined;
   summaryOf: (item: string) => string;
   field: (inp: FormInput, item: string | null) => React.ReactNode;
   /** Block/Label Items no longer in the list query result (kept, with a warning). */
@@ -361,121 +445,119 @@ function ItemSection({
       return next;
     });
   const short = section.minItems - items.length;
+  // Drawn inside its zone, whose head carries the name and the type.
   return (
-    <Card size="small" styles={{ body: { padding: "16px 20px" } }}>
-      <Space orientation="vertical" size={10} style={{ width: "100%" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-          <Typography.Title level={2} style={{ margin: 0, fontSize: 15 }}>
-            {section.name}
-          </Typography.Title>
-          <Typography.Text type="secondary">
-            {`${typeName} · 최소 ${section.minItems}개 · Item ${items.length}개`}
-          </Typography.Text>
-          <span style={{ flexGrow: 1 }} />
-          {subcat && !subcat.userDefined && (
-            <CandidatePicker
-              typeName={typeName}
-              chosen={items}
-              load={loadCandidates}
-              onAdd={(names) => names.forEach(onAdd)}
-            />
-          )}
-          {subcat?.userDefined && (
-            <Space.Compact>
-              <Input
-                size="small"
-                aria-label={`${section.name} Item 이름`}
-                placeholder="Item 이름"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-              <Button
-                size="small"
-                onClick={() => {
-                  onAdd(name.trim());
-                  setName("");
-                }}
-              >
-                Item 추가
-              </Button>
-            </Space.Compact>
-          )}
-        </div>
-        {short > 0 && (
-          <Alert type="warning" showIcon message={`Item이 ${section.minItems}개 이상 필요합니다`} />
+    <Space orientation="vertical" size={10} style={{ width: "100%" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <Typography.Text type="secondary">
+          {`최소 ${section.minItems}개 · Item ${items.length}개`}
+        </Typography.Text>
+        <span style={{ flexGrow: 1 }} />
+        {subcat && !subcat.userDefined && (
+          <CandidatePicker
+            typeName={typeName}
+            chosen={items}
+            load={loadCandidates}
+            onAdd={(names) => names.forEach(onAdd)}
+          />
         )}
-        {items.map((item) => {
-          const missing = missingIn(item);
-          const expanded = open.has(item);
-          return (
-            <div
-              key={item}
-              data-item
-              style={{
-                border: `1px solid ${expanded ? C.primary : C.line}`,
-                borderRadius: 6,
-                padding: expanded ? "12px 14px" : "10px 14px",
+        {subcat?.userDefined && (
+          <Space.Compact>
+            <Input
+              size="small"
+              aria-label={`${section.name} Item 이름`}
+              placeholder="Item 이름"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+            <Button
+              size="small"
+              onClick={() => {
+                onAdd(name.trim());
+                setName("");
               }}
             >
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <button
-                  type="button"
-                  aria-expanded={expanded}
-                  onClick={() => toggle(item)}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 10,
-                    flexGrow: 1,
-                    minWidth: 0,
-                    padding: 0,
-                    border: "none",
-                    background: "none",
-                    font: "inherit",
-                    color: "inherit",
-                    textAlign: "left",
-                    cursor: "pointer",
-                  }}
-                >
-                  <span aria-hidden>{expanded ? "▼" : "▶"}</span>
-                  <b>{item}</b>
-                  {notInList.has(item) && <span style={WARN_PILL}>목록에 없음</span>}
+              Item 추가
+            </Button>
+          </Space.Compact>
+        )}
+      </div>
+      {short > 0 && (
+        <Alert type="warning" showIcon message={`Item이 ${section.minItems}개 이상 필요합니다`} />
+      )}
+      {items.map((item) => {
+        const missing = stateOf(item);
+        const expanded = open.has(item);
+        return (
+          <div
+            key={item}
+            data-item
+            style={{
+              border: `1px solid ${expanded ? C.primary : C.line}`,
+              borderRadius: 6,
+              padding: expanded ? "12px 14px" : "10px 14px",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <button
+                type="button"
+                aria-expanded={expanded}
+                onClick={() => toggle(item)}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 10,
+                  flexGrow: 1,
+                  minWidth: 0,
+                  padding: 0,
+                  border: "none",
+                  background: "none",
+                  font: "inherit",
+                  color: "inherit",
+                  textAlign: "left",
+                  cursor: "pointer",
+                }}
+              >
+                <span aria-hidden>{expanded ? "▼" : "▶"}</span>
+                <b>{item}</b>
+                {notInList.has(item) && <span style={WARN_PILL}>목록에 없음</span>}
+                {missing != null && (
                   <span style={pill(missing)}>
                     {missing ? `입력 필요 ${missing}` : "입력 완료"}
                   </span>
-                  {!expanded && (
-                    <span
-                      style={{
-                        color: C.muted,
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                      }}
-                    >
-                      {summaryOf(item)}
-                    </span>
-                  )}
-                </button>
-                <Button
-                  type="text"
-                  size="small"
-                  style={{ color: C.primary }}
-                  aria-label={`${item} 삭제`}
-                  onClick={() => onRemove(item)}
-                >
-                  삭제
-                </Button>
-              </div>
-              {expanded && (
-                <div style={{ ...GRID, marginTop: 12 }}>
-                  {section.inputs.map((i) => field(i, item))}
-                </div>
-              )}
+                )}
+                {!expanded && (
+                  <span
+                    style={{
+                      color: C.muted,
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {summaryOf(item)}
+                  </span>
+                )}
+              </button>
+              <Button
+                type="text"
+                size="small"
+                style={{ color: C.primary }}
+                aria-label={`${item} 삭제`}
+                onClick={() => onRemove(item)}
+              >
+                삭제
+              </Button>
             </div>
-          );
-        })}
-      </Space>
-    </Card>
+            {expanded && (
+              <div style={{ ...GRID, marginTop: 12 }}>
+                {section.inputs.map((i) => field(i, item))}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </Space>
   );
 }
 

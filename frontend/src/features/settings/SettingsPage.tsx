@@ -6,7 +6,7 @@ import { ProjectAttrDefsTab } from "./ProjectAttrDefsTab";
 import { SubcatTypesTab } from "./SubcatTypesTab";
 
 const TABS = [
-  { key: "subcat", label: "Sub Category 타입", children: <SubcatTypesTab /> },
+  { key: "subcat", label: "Item Type", children: <SubcatTypesTab /> },
   { key: "attrs", label: "Project 확장 속성", children: <ProjectAttrDefsTab /> },
   { key: "aliases", label: "팀별 과제명 · 관련 팀", children: <AliasesTab /> },
   { key: "codes", label: "코드", children: <CodesTab /> },

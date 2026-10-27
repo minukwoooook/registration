@@ -57,7 +57,7 @@ describe("SubcatTypesTab", () => {
     );
     renderAt(<SubcatTypesTab />);
     await userEvent.click(await screen.findByRole("button", { name: "타입 추가" }));
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("dialog", { name: "Item Type 추가" });
     await userEvent.type(within(dialog).getByLabelText("타입 코드"), "BLOCK");
     await userEvent.type(within(dialog).getByLabelText("이름"), "Block");
     await userEvent.click(within(dialog).getByLabelText("Revision 필요"));
@@ -101,7 +101,7 @@ describe("SubcatTypesTab", () => {
     );
     renderAt(<SubcatTypesTab />);
     await userEvent.click(await screen.findByRole("button", { name: "USER_DEFINED 수정" }));
-    const dialog = await screen.findByRole("dialog");
+    const dialog = await screen.findByRole("dialog", { name: "Item Type 수정" });
     expect(within(dialog).queryByLabelText("Revision 필요")).not.toBeInTheDocument();
     expect(within(dialog).queryByLabelText("사용")).not.toBeInTheDocument();
     expect(within(dialog).queryByLabelText("SQL")).not.toBeInTheDocument();

@@ -222,7 +222,7 @@ function ListTab({ sid, data }: { sid: number; data: RegistrationList }) {
         ]}
       />
       <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-        행 = 이 System의 등록 건 전체 · 고른 Input 열은 브라우저에 기억 · Sub Category는 Item
+        행 = 이 System의 등록 건 전체 · 고른 Input 열은 브라우저에 기억 · Item별 Input Group은 Item
         목록으로 요약
       </Typography.Text>
     </Space>

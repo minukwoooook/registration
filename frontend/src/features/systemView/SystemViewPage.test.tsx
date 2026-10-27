@@ -185,6 +185,7 @@ describe("SystemViewPage (S12) header and 등록 목록", () => {
     expect(within(b).getByText("~ PRA 미정")).toBeInTheDocument();
     const c = screen.getByText("C-LSI / EVT1").closest("tr")!;
     expect(within(c).getByText("26-04-01 ~ 26-08-30")).toBeInTheDocument();
+    expect(screen.getByText(/Item별 Input Group은 Item 목록으로 요약/)).toBeInTheDocument();
     // the first three columns by default
     expect(screen.getByRole("columnheader", { name: "Jira Project Key" })).toBeInTheDocument();
     expect(within(a).getByText("J-31")).toBeInTheDocument();

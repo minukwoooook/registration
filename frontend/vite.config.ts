@@ -38,8 +38,9 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
     include: ["src/**/*.test.{ts,tsx}"],
-    // Ant Design modals are slow to type into under jsdom.
-    testTimeout: 15000,
+    // Ant Design modals are slow to type into under jsdom, and full-suite load makes each test
+    // about 3x slower than alone: the longest flows (~5s alone) need room.
+    testTimeout: 30000,
     // Oracle and the compose stack share this machine's memory; more workers time out tests.
     maxWorkers: 4,
   },

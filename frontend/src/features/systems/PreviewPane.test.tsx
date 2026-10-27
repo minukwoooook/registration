@@ -6,7 +6,8 @@ import type { Hub, SubcatType } from "../../api/types";
 import { server } from "../../mocks/server";
 import { CARD } from "../../test/projectFixtures";
 import { API, renderAt } from "../../test/render";
-import { fromDefinition } from "./definitionModel";
+import { useState } from "react";
+import { addGroup, fromDefinition, moveGroup, type EditorState } from "./definitionModel";
 import { PreviewPane } from "./PreviewPane";
 
 const STATE = fromDefinition({
@@ -105,5 +106,61 @@ describe("PreviewPane", () => {
       }),
     );
     expect(screen.queryByRole("button", { name: "저장" })).not.toBeInTheDocument();
+  });
+});
+
+describe("PreviewPane zones (P9zg)", () => {
+  const input = (inputKey: string, label: string, inputGroup: string | null) => ({
+    inputKey,
+    type: "TEXT" as const,
+    label,
+    required: true,
+    attrs: [],
+    options: [],
+    inputGroup,
+  });
+  const GROUPED = fromDefinition({
+    sections: [
+      {
+        sectionKey: "common",
+        name: "Common",
+        subcatType: null,
+        minItems: 0,
+        inputs: [
+          input("jira_key", "Jira", null),
+          input("reg", "Reg", "Regression"),
+          input("env", "Env", "Environment"),
+        ],
+      },
+    ],
+  });
+  const zoneNames = () => screen.getAllByRole("group").map((g) => g.getAttribute("aria-label"));
+
+  function Draft({ initial }: { initial: EditorState }) {
+    const [state, setState] = useState(initial);
+    return <PreviewPane state={state} querySqlById={SQL} subcatTypes={SUBCATS} onEdit={setState} />;
+  }
+
+  it("draws the zones of the PM screen and moves an Input Group of a Draft", async () => {
+    renderAt(<Draft initial={GROUPED} />);
+    expect(zoneNames()).toEqual(["Common", "Regression", "Environment"]);
+    expect(screen.queryByText("한 번 입력")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Regression 위로" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Environment 위로" }));
+    expect(zoneNames()).toEqual(["Common", "Environment", "Regression"]);
+  });
+
+  it("moves past an empty Input Group, which it does not show", async () => {
+    const withEmpty = moveGroup(addGroup(GROUPED, "Empty"), "Empty", -1);
+    renderAt(<Draft initial={withEmpty} />);
+    expect(zoneNames()).toEqual(["Common", "Regression", "Environment"]);
+    await userEvent.click(screen.getByRole("button", { name: "Regression 아래로" }));
+    expect(zoneNames()).toEqual(["Common", "Environment", "Regression"]);
+  });
+
+  it("has no move buttons for a published version", () => {
+    renderAt(<PreviewPane state={GROUPED} querySqlById={SQL} subcatTypes={SUBCATS} />);
+    expect(zoneNames()).toEqual(["Common", "Regression", "Environment"]);
+    expect(screen.queryByRole("button", { name: /위로|아래로/ })).not.toBeInTheDocument();
   });
 });

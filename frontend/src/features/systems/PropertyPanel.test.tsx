@@ -332,7 +332,7 @@ describe("PropertyPanel", () => {
     expect(screen.getByLabelText("최소 Item 수")).toBeEnabled();
   });
 
-  it("only a new User Defined section can change its key; the Sub Category never", () => {
+  it("only a new User Defined section can change its key; the Item Type never", () => {
     const types = [
       {
         id: 1,
@@ -371,10 +371,12 @@ describe("PropertyPanel", () => {
     const base = { ...saved[0], isNew: true, minItems: 1 };
     const { rerender } = render(panel({ ...base, sectionKey: "repo", subcatType: "USER_DEFINED" }));
     expect(screen.getByLabelText("Section Key")).toBeEnabled();
-    expect(screen.getByLabelText("Sub Category")).toBeDisabled();
+    expect(screen.getByLabelText("Item Type")).toBeDisabled();
     expect(screen.getByText("SECTION_KEY = 'repo'")).toBeInTheDocument();
     rerender(panel({ ...base, sectionKey: "block", subcatType: "BLOCK" }));
     expect(screen.getByLabelText("Section Key")).toBeDisabled();
+    rerender(panel(saved[0]));
+    expect(screen.getByTitle("없음 (Common)")).toBeInTheDocument();
   });
 
   it("picks a registered plugin and fills the params it declares", async () => {

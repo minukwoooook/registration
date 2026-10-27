@@ -80,7 +80,7 @@ function SubcatTypeDialog({ type, onClose }: { type: SubcatType | null; onClose:
   });
   if (type?.listQueryId != null && !query.data) {
     return (
-      <Modal open title="Sub Category 타입" footer={null} onCancel={onClose}>
+      <Modal open title="Item Type" footer={null} onCancel={onClose}>
         <Spin />
       </Modal>
     );
@@ -152,7 +152,7 @@ function SubcatTypeForm({
       width={760}
       // The portal iframe has a fixed height: scroll inside the body, keep the footer visible.
       styles={{ body: { maxHeight: "60vh", overflowY: "auto" } }}
-      title={type ? "Sub Category 타입 수정" : "Sub Category 타입 추가"}
+      title={type ? "Item Type 수정" : "Item Type 추가"}
       okText="저장"
       cancelText="취소"
       onOk={() => save.mutate()}

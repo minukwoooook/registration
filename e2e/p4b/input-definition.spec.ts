@@ -35,9 +35,9 @@ async function addInput(app: FrameLocator, button: string, label: string) {
 }
 
 async function openGroupDialog(app: FrameLocator) {
-  await app.getByRole("button", { name: "Item별 입력 그룹 추가" }).click();
-  const d = app.getByRole("dialog", { name: "Item별 입력 그룹 추가" });
-  await d.getByLabel("반복 기준").click();
+  await app.getByRole("button", { name: "Item별 Input Group 추가" }).click();
+  const d = app.getByRole("dialog", { name: "Item별 Input Group 추가" });
+  await d.getByLabel("Item Type").click();
   return d;
 }
 

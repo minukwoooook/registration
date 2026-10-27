@@ -106,7 +106,7 @@ flowchart LR
 - **미등록 Revision 안내 줄**(PR 선행 → P 후행, spec.md → PR 선행 → P 후행): 헤더 아래에 미등록 Revision마다 "EVT2에 POM이 등록되지 않았습니다(Portal의 선행 시스템) [등록하러 가기 →]". 버튼은 그 System·Revision을 미리 고른 S4를 연다. 툴팁: "이 Revision에 POM이 필요 없으면 추가한 뒤 비활성화하세요". 이 등록이 DONE·DEACTIVATED이거나 선행을 등록할 수 없으면 보이지 않는다.
 - 지원 기간 입력, 공통 Section 폼, Sub Category Section은 Item별 카드(아코디언).
   - Item 카드 머리의 "입력 필요 N" / "입력 완료"는 마지막 저장 기준이라 [저장]한 뒤에 바뀐다. 저장 전 새 Item, 이름을 바꾸고 저장하지 않은 Item, 비활성, S4 입력 단계, S8 미리보기에서는 보이지 않는다(spec.md → 입력 폼).
-  - **구역**(P9zg, spec.md → 입력 폼): Input Group이나 Item별 Input Group이 있으면 `Common` → Input Group들 → Item별 Input Group들을 같은 모양의 구역으로 나눈다. 구역 머리: 이름 · 회색 한 줄 설명("한 번 입력" / "Block Item마다 반복 입력") · 오른쪽에 "필수 N개 남음"(주황) 또는 ✓. 필수 Input이 없는 구역은 오른쪽 표시가 없다. 숫자는 마지막 저장 기준이라 [저장]한 뒤에 바뀐다(spec.md → 입력 폼). Input이 없는 구역은 보이지 않는다. 구역은 접지 않는다(그래서 [첫 빈 칸으로 이동]과 `?focus=`가 그대로 동작한다). 둘 다 없으면 지금처럼 머리 없이 Input만 나열한다.
+  - **구역**(P9zg, spec.md → 입력 폼): Input Group이나 Item별 Input Group이 있으면 `Common` → Input Group들 → Item별 Input Group들을 같은 모양의 구역으로 나눈다. 구역 머리: 이름 · 오른쪽에 "필수 N개 남음"(주황) 또는 ✓. 필수 Input이 없는 구역은 오른쪽 표시가 없다. 숫자는 마지막 저장 기준이라 [저장]한 뒤에 바뀐다(spec.md → 입력 폼). Input이 없는 구역은 보이지 않는다. 구역은 접지 않는다(그래서 [첫 빈 칸으로 이동]과 `?focus=`가 그대로 동작한다). 둘 다 없으면 지금처럼 머리 없이 Input만 나열한다.
   - Input이 없는 System이면 Section 자리에 "입력 항목이 없는 System입니다. 등록만으로 완료됩니다."를 보여준다. 지원 기간과 하단 버튼은 그대로다.
 - 하단: [저장]. 변경이 없으면 비활성 대신 "저장됨 ✓"로 보인다.
 - **저장 결과 배너**: [저장]이 성공하면 폼 위에 결과를 알린다. 화면을 옮기지 않는다. 다음 할 일은 정하지 않고 이 등록의 결과만 쓴다. 폼을 다시 고치면 사라진다.
@@ -162,9 +162,9 @@ flowchart LR
 - **입력 정의 트리** ([ADR-0020](../adr/0020-implicit-common-section-and-list-subcat.md))
   - Input Group도 Sub Category Section도 없으면 구역 줄을 보이지 않는다. 트리에는 공통 Section의 Input 목록과 [+ Input 추가]만 있다.
   - 트리 아래에 두 버튼을 한 줄 안내와 함께 둔다(P9zg).
-    - [+ Input Group 추가] "여러 Input을 이름으로 묶어 한 번 입력받습니다. 예: Regression, Environment"
-    - [+ Item별 Input Group 추가] "Block·Label 같은 Item마다 같은 Input을 반복해서 받습니다" (Sub Category Section을 만든다. P9zg 이전 이름은 "Item별 입력 그룹 추가")
-  - 둘 중 하나라도 생기면 트리는 **구역**으로 나뉜다: `Common`(Input Group 없는 공통 Input) → Input Group들 → Item별 Input Group(Sub Category Section)들. 구역은 PM 화면과 같은 모양(머리: 이름 + 회색 설명 "한 번 입력" / "<타입> Item마다 반복 입력")이고 아이콘·꼬리표로 구별하지 않는다. 구역마다 [+ Input 추가]가 있고, 누른 구역에 Input이 들어간다(Input Group 구역이면 그 Input Group의 끝).
+    - [+ Input Group 추가] "Input을 Group으로 묶어서 보여주고 싶을 때 추가하세요"
+    - [+ Item별 Input Group 추가] "사전 정의된 Item마다 같은 Input들을 입력받도록 할 때 추가하세요" (Sub Category Section을 만든다. P9zg 이전 이름은 "Item별 입력 그룹 추가")
+  - 둘 중 하나라도 생기면 트리는 **구역**으로 나뉜다: `Common`(Input Group 없는 공통 Input) → Input Group들 → Item별 Input Group(Sub Category Section)들. 구역은 PM 화면과 같은 모양(머리: 이름, 설명 문구 없음)이고 아이콘·꼬리표로 구별하지 않는다. 구역마다 [+ Input 추가]가 있고, 누른 구역에 Input이 들어간다(Input Group 구역이면 그 Input Group의 끝).
     - `Common` 구역은 비어 있어도 트리에서는 항상 보인다(Input Group 없는 Input을 추가할 곳). 위치는 맨 위로 고정이고 ↑↓와 삭제가 없다. 이름은 `Common`으로 고정이라 머리를 골라도 속성 패널에 이름 칸이 없다(spec.md → Section).
     - **Input Group 구역**: 머리에 ↑↓(Input Group끼리 묶음 전체를 옮긴다. `Common` 위로는 못 간다)와 삭제. 머리를 고르면 속성 패널에 이름 칸이 나온다(이름 규칙은 spec.md → Input Group, 어기면 칸 아래 오류). 삭제하면 안의 Input은 지우지 않고 `Common` 구역 끝으로 옮긴다.
     - **Input 순서**: Input 줄의 ↑↓는 그 구역 안에서만 움직인다. 구역의 첫 Input은 ↑, 마지막 Input은 ↓가 비활성이다. 다른 구역으로는 속성 패널의 "Input Group" 선택으로 옮긴다(아래).
@@ -172,14 +172,14 @@ flowchart LR
   - **Input Group 추가** 대화상자: 이름 하나만 받는다(Key 없음. 바인드·View에 쓰이지 않는다). 이름 규칙 위반은 입력하는 동안 바로 칸 아래에 보이고 [추가]가 비활성이다. 예: "Common"(대소문자 무시)을 입력하면 "Common은 Input Group이 없는 Input의 구역 이름이라 쓸 수 없습니다", 이미 있는 구역 이름이면 "같은 이름의 구역이 있습니다". 안내: "Input을 한 번만 입력받는 묶음입니다. Item마다 반복하려면 [+ Item별 Input Group 추가]를 쓰세요." 추가하면 빈 Input Group 구역이 Input Group들의 끝에 생긴다.
   - **빈 Input Group 저장 확인**: [저장]·[버전 발행]을 누를 때 Input이 없는 Input Group이 있으면 "Input이 없는 Input Group은 저장되지 않습니다: Regression, Environment" 확인 대화상자([저장] [취소])를 먼저 보인다. [저장]하면 빈 Input Group은 사라진다. 마지막 Input을 지우거나 옮겨 빈 Input Group도 같다.
   - **Item별 Input Group 추가** 대화상자(P9zg 이전 "Item별 입력 그룹 추가"):
-    - 반복 기준(Sub Category 타입) combobox를 먼저 고른다. 이 System에 이미 있는 목록형 타입과, P System에서 Revision이 필요한 타입은 비활성으로 보여주고 이유를 함께 표시한다.
+    - **Item Type**(Sub Category 타입) combobox를 먼저 고른다. 이 System에 이미 있는 목록형 타입과, P System에서 Revision이 필요한 타입은 비활성으로 보여주고 이유를 함께 표시한다.
     - User Defined를 고르면 이름 칸과 Section Key 칸이 나타난다. 이름 칸은 Input Group 추가 대화상자와 같은 이름 규칙("Common" 금지, 구역 이름 겹침)을 입력하는 동안 바로 검사하고, 어기면 [추가]가 비활성이다. 속성 패널에서 Item별 Input Group 이름을 고칠 때도 같다. 목록형을 고르면 이름은 타입 이름으로, Key는 타입 코드로 정해지고 칸은 나타나지 않는다.
-    - combobox 아래에 "원하는 반복 기준이 없으면 기준 정보에서 추가하세요"와 S11 링크를 둔다. 저장하지 않은 변경이 있으면 이동 전에 경고한다.
+    - combobox 아래에 "원하는 Item Type이 없으면 기준 정보에서 추가하세요"와 S11 링크를 둔다. 저장하지 않은 변경이 있으면 이동 전에 경고한다.
   - **Input 추가** 대화상자: 라벨, 타입, Input Key 순서로 둔다. 라벨을 입력하면 Key가 자동으로 채워지고, 사용자가 고칠 수 있다(spec.md "Key 자동 생성").
   - **Key 칸 안내**: 입력한 Key를 넣어 용도를 보여준다.
     - Input Key: "SQL과 조회에서 이 Input을 가리키는 이름입니다. 발행 후에는 바꿀 수 없습니다." 아래에 예시 세 줄: 쿼리(옵션·기본값·Action) `:in_<key>`, Action 템플릿 `{{in.<key>}}`, 담당자 View `V_REG_VALUE`에서 `INPUT_KEY = '<key>'`.
     - Section Key: "담당자 View(`V_REG_VALUE`)에서 `SECTION_KEY = '<key>'`로 이 그룹의 값만 골라낼 때 씁니다. 발행 후에는 바꿀 수 없습니다."
-  - 속성 패널: 발행된 Input·Section의 Key는 읽기 전용으로 보여주고 같은 안내를 붙인다. Draft에서 새로 만든 것은 Key를 고칠 수 있다.
+  - 속성 패널: Item별 Input Group을 고르면 "Item Type" 칸이 읽기 전용으로 보인다(추가할 때 정하고 바꿀 수 없다). 발행된 Input·Section의 Key는 읽기 전용으로 보여주고 같은 안내를 붙인다. Draft에서 새로 만든 것은 Key를 고칠 수 있다.
     - **Input Group** 선택(공통 Section의 Input만): "없음(Common)"과 이 Draft의 Input Group들. 바꾸면 그 Input이 대상 구역의 끝으로 옮겨진다. 발행 버전을 볼 때는 읽기 전용이다.
     - Input 속성 순서: 라벨 → 타입 → Input Key → Input Group(공통 Section만) → 설명 → 필수 → 값 규칙(입력값 형식 검사, 옵션 출처와 옵션, 다중 선택, Action) → 선행 연결 → 기본값 출처 → 기본값. Input 추가 대화상자와 같은 순서로 시작하고, 선행 연결(Link면 기본값이 없어진다)을 기본값보다 먼저 정한다.
     - Text의 정규식 속성 이름은 "입력값 형식 검사"이고, 아래에 안내를 붙인다: "PM이 이 칸에 입력한 값을 저장할 때 형식을 검사합니다. 맞지 않으면 저장되지 않습니다. 정규식으로 적고, 값 전체를 검사하려면 ^로 시작해 $로 끝내세요. 예: ^[A-Z]{3}-\d+$ → ABC-12 통과, abc-12 막힘. 비우면 검사하지 않습니다."
@@ -197,7 +197,7 @@ flowchart LR
 - Product Type 탭별 기본 System 표(Scope, 선행 충족 여부, 기본값 없는 필수 Input 수), System 추가·제외, [기존 진행 중 Project에 적용: 미리보기 후 적용…].
 
 ### S11 기준 정보
-- 탭: Sub Category 타입(목록 쿼리, Revision 필요, 사용 중 System, 테스트. 새 타입은 목록 쿼리가 필수이고, User Defined 행은 이름만 고칠 수 있다) · Project 확장 속성 · 팀별 과제명·관련 팀 일괄 관리 · 코드(`SYSTEM_YN='Y'`는 읽기 전용).
+- 탭: **Item Type**(Sub Category 타입. 탭·추가/수정 대화상자 제목 모두 "Item Type", URL은 `?tab=subcat` 그대로. 목록 쿼리, Revision 필요, 사용 중 System, 테스트. 새 타입은 목록 쿼리가 필수이고, User Defined 행은 이름만 고칠 수 있다) · Project 확장 속성 · 팀별 과제명·관련 팀 일괄 관리 · 코드(`SYSTEM_YN='Y'`는 읽기 전용).
 
 ## 공통 표시 규칙
 

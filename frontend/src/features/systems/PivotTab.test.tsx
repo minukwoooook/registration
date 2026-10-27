@@ -42,6 +42,7 @@ describe("PivotTab (S8 PIVOT SQL)", () => {
     ).toBeInTheDocument();
     expect(seen.at(-1)?.get("version")).toBe("2");
     expect(seen.at(-1)?.get("activeOnly")).toBe("true");
+    expect(screen.getByText(/Item별 Input Group을 고르면 ITEM_NAME 열이 붙고/)).toBeInTheDocument();
   });
 
   it("changes Section and the 입력 완료만 option", async () => {

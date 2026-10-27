@@ -37,8 +37,24 @@ const text = (inputKey: string, label: string, required = false) => ({
   dependsOn: [],
 });
 
+// S5: a saved Registration (S4's input step has none).
+const REG: NonNullable<Form["registration"]> = {
+  id: 1,
+  system: { id: 3, code: "BUSCFG", name: "Bus Config", scope: "PR" },
+  project: { id: 7, code: "PRJ7", displayName: "칠번" },
+  revision: { id: 5, name: "EVT1" },
+  versionId: 12,
+  versionNo: 2,
+  status: "INCOMPLETE",
+  missingCount: 1,
+  origin: "MANUAL",
+  supportStart: null,
+  supportEnd: null,
+  supportEndDefault: "2026-12-31",
+};
+
 const FORM: Form = {
-  registration: null,
+  registration: REG,
   versionId: 12,
   predecessors: [],
   linkIssues: [],
@@ -89,7 +105,7 @@ describe("InputForm", () => {
     show();
     expect(screen.getByLabelText(/메모/)).toHaveValue("old");
     expect(screen.getByLabelText(/Jira/)).toHaveAttribute("placeholder", "필수 입력");
-    expect(screen.getByText("User Defined · 최소 1개 · Item 1개")).toBeInTheDocument();
+    expect(screen.getByText("최소 1개 · Item 1개")).toBeInTheDocument();
   });
 
   it("shows an Item row collapsed with its status and values, and its fields when opened", async () => {
@@ -390,6 +406,10 @@ describe("InputForm runtime (P5)", () => {
         { ...FORM.sections[1], inputs: [{ ...text("spec", "Spec", true), reuse }] },
       ],
       values: [{ inputKey: "spec", item: "CPU", values: ["/cpu"], source: "LINK" }],
+      missing: [
+        { sectionKey: "common", inputKey: "path", item: null, cause: "PREDECESSOR", detail: null },
+        { sectionKey: "items", inputKey: "spec", item: "CPU", cause: "PREDECESSOR", detail: null },
+      ],
       linkIssues: [
         {
           inputKey: "path",
@@ -504,5 +524,132 @@ describe("InputForm runtime (P5)", () => {
       expect(field).toHaveAttribute("data-focused", "true");
       expect(screen.getByRole("button", { name: /CPU/, expanded: false })).toBeInTheDocument();
     });
+  });
+});
+
+// --- P9zg: zones and the remaining counts of the last save (spec.md → 입력 폼) ----------------
+
+describe("InputForm zones (P9zg)", () => {
+  const grouped = (key: string, label: string, inputGroup: string, required = true) => ({
+    ...text(key, label, required),
+    inputGroup,
+  });
+  const ZONED: Form = {
+    ...FORM,
+    sections: [
+      {
+        ...FORM.sections[0],
+        inputs: [
+          text("jira_key", "Jira", true),
+          grouped("reg_a", "Reg A", "Regression"),
+          grouped("reg_b", "Reg B", "Regression"),
+          grouped("env", "Env", "Environment"),
+          grouped("note", "Note", "Notes", false),
+        ],
+      },
+      { ...FORM.sections[1], minItems: 2 },
+    ],
+    values: [{ inputKey: "env", item: null, values: ["x"], source: "USER" }],
+    missing: [
+      { sectionKey: "common", inputKey: "jira_key", item: null, cause: "DIRECT", detail: null },
+      { sectionKey: "common", inputKey: "reg_a", item: null, cause: "DIRECT", detail: null },
+      { sectionKey: "common", inputKey: "reg_b", item: null, cause: "DIRECT", detail: null },
+      { sectionKey: "items", inputKey: null, item: null, cause: "DIRECT", detail: "MIN_ITEMS" },
+      { sectionKey: "items", inputKey: "spec", item: "CPU", cause: "DIRECT", detail: null },
+    ],
+  };
+  const zone = (name: string) => screen.getByRole("group", { name });
+
+  it("draws Common, the Input Groups, then the Item zones, with no description", () => {
+    show(ZONED);
+    expect(screen.getAllByRole("group").map((g) => g.getAttribute("aria-label"))).toEqual([
+      "Common",
+      "Regression",
+      "Environment",
+      "Notes",
+      "모듈별",
+    ]);
+    expect(within(zone("Regression")).getByLabelText(/Reg B/)).toBeInTheDocument();
+    expect(screen.queryByText(/한 번 입력|Item마다 반복 입력/)).not.toBeInTheDocument();
+  });
+
+  it("hides a zone without Inputs", () => {
+    show({
+      ...ZONED,
+      sections: [{ ...ZONED.sections[0], inputs: ZONED.sections[0].inputs.slice(1) }],
+    });
+    expect(screen.queryByRole("group", { name: "Common" })).not.toBeInTheDocument();
+    expect(zone("Regression")).toBeInTheDocument();
+  });
+
+  it("keeps the plain list without Input Groups or Item Sections", () => {
+    show({ ...FORM, sections: [FORM.sections[0]], items: [] });
+    expect(screen.queryByRole("group")).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/Jira/)).toBeInTheDocument();
+  });
+
+  it("counts the saved missing list per zone: N left, ✓, or nothing without required Inputs", () => {
+    show(ZONED);
+    expect(within(zone("Common")).getByText("필수 1개 남음")).toBeInTheDocument();
+    expect(within(zone("Regression")).getByText("필수 2개 남음")).toBeInTheDocument();
+    expect(within(zone("Environment")).getByLabelText("필수 입력 완료")).toBeInTheDocument();
+    expect(within(zone("Notes")).queryByText(/남음/)).not.toBeInTheDocument();
+    expect(within(zone("Notes")).queryByLabelText("필수 입력 완료")).not.toBeInTheDocument();
+    // MIN_ITEMS counts the Items short (2 - 1) in the Item zone, plus CPU's empty Spec.
+    expect(within(zone("모듈별")).getByText("필수 2개 남음")).toBeInTheDocument();
+  });
+
+  it("keeps the counts until the next save, whatever is typed", async () => {
+    show(ZONED);
+    await userEvent.type(screen.getByLabelText(/Reg A/), "v");
+    expect(within(zone("Regression")).getByText("필수 2개 남음")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["the S4 input step", { ...ZONED, registration: null }, {}],
+    [
+      "a deactivated Registration",
+      { ...ZONED, registration: { ...REG, status: "DEACTIVATED" } },
+      {},
+    ],
+    ["the S8 preview", ZONED, { preview: true }],
+  ])("hides the counts and Item card states on %s", (_, form, extra) => {
+    show(form, extra);
+    expect(screen.queryByText(/남음/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("필수 입력 완료")).not.toBeInTheDocument();
+    expect(screen.queryByText(/입력 필요 \d/)).not.toBeInTheDocument();
+  });
+
+  it("states an Item card from the saved missing list, not from what is typed", async () => {
+    show(ZONED);
+    const cpu = screen.getByText("CPU").closest("[data-item]") as HTMLElement;
+    expect(within(cpu).getByText("입력 필요 1")).toBeInTheDocument();
+    await userEvent.click(within(cpu).getByRole("button", { expanded: false }));
+    await userEvent.type(within(cpu).getByLabelText(/Spec/), "x");
+    expect(within(cpu).getByText("입력 필요 1")).toBeInTheDocument();
+  });
+
+  it("shows no state on an Item card not saved yet", async () => {
+    show(ZONED);
+    await userEvent.type(screen.getByLabelText("모듈별 Item 이름"), "GPU");
+    await userEvent.click(screen.getByRole("button", { name: "Item 추가" }));
+    const gpu = screen.getByText("GPU").closest("[data-item]") as HTMLElement;
+    expect(within(gpu).queryByText(/입력 (필요|완료)/)).not.toBeInTheDocument();
+  });
+
+  it("moves an Input Group from its head when the preview asks, never Common or an Item zone", async () => {
+    const onMoveGroup = vi.fn();
+    show(ZONED, { preview: true, onMoveGroup });
+    expect(within(zone("Common")).queryByRole("button")).not.toBeInTheDocument();
+    expect(within(zone("모듈별")).queryByRole("button", { name: /위로|아래로/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Regression 위로" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Notes 아래로" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Environment 위로" }));
+    expect(onMoveGroup).toHaveBeenCalledWith("Environment", -1);
+  });
+
+  it("has no Input Group move buttons without the preview's callback", () => {
+    show(ZONED);
+    expect(screen.queryByRole("button", { name: /위로|아래로/ })).not.toBeInTheDocument();
   });
 });

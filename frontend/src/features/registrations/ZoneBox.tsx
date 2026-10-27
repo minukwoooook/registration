@@ -1,8 +1,45 @@
+import { ArrowDownOutlined, ArrowUpOutlined } from "@ant-design/icons";
+import { Button } from "antd";
 import type { ReactNode } from "react";
 import { C } from "../../app/theme";
 
+/** ↑↓ of an Input Group head in the S8 preview: among the Input Groups shown. */
+export function GroupMove({
+  name,
+  zones,
+  onMove,
+}: {
+  name: string;
+  zones: { kind: string; name: string }[];
+  onMove: (name: string, dir: -1 | 1) => void;
+}) {
+  const groups = zones.filter((z) => z.kind === "group").map((z) => z.name);
+  const at = groups.indexOf(name);
+  return (
+    <span style={{ display: "inline-flex" }}>
+      <Button
+        type="text"
+        size="small"
+        icon={<ArrowUpOutlined />}
+        aria-label={`${name} 위로`}
+        disabled={at === 0}
+        onClick={() => onMove(name, -1)}
+      />
+      <Button
+        type="text"
+        size="small"
+        icon={<ArrowDownOutlined />}
+        aria-label={`${name} 아래로`}
+        disabled={at === groups.length - 1}
+        onClick={() => onMove(name, 1)}
+      />
+    </span>
+  );
+}
+
 // One input zone (ui/style.md → 입력 구역): Common, an Input Group and an Item별 Input Group all
-// look alike, a thin box with a head line of name · description · extra on the right.
+// look alike, a thin box with a head line of name · extra on the right. The only description is
+// the preview's "Item 예시" on an Item zone.
 export function ZoneBox({
   name,
   description,
@@ -12,7 +49,7 @@ export function ZoneBox({
   children,
 }: {
   name: string;
-  description: string;
+  description?: string;
   /** Right end of the head: the remaining count (S5) or edit buttons (S8). */
   extra?: ReactNode;
   selected?: boolean;

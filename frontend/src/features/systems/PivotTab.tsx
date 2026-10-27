@@ -102,7 +102,7 @@ export function PivotTab({ systemId }: { systemId: number }) {
         <Spin />
       )}
       <div style={{ fontSize: 12, color: C.muted }}>
-        Sub Category Section을 고르면 ITEM_NAME 열이 붙고 Item마다 1행 · 여러 값은 순서대로 ", "로
+        Item별 Input Group을 고르면 ITEM_NAME 열이 붙고 Item마다 1행 · 여러 값은 순서대로 ", "로
         이음 · 열 이름은 Input Key(큰따옴표)
       </div>
     </div>

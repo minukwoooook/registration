@@ -523,6 +523,7 @@ function Editor(p: EditorProps) {
               state={state}
               querySqlById={p.querySqlById}
               subcatTypes={p.lookups.subcatTypes}
+              onEdit={isDraft ? edit : undefined}
             />
           </Card>
         </div>
@@ -690,11 +691,11 @@ function AddGroupDialog({
     >
       <Form layout="vertical">
         <Form.Item
-          label="반복 기준"
+          label="Item Type"
           htmlFor="new-grp-subcat"
           extra={
             <>
-              원하는 반복 기준이 없으면 <Link to="/admin/settings?tab=subcat">기준 정보</Link>
+              원하는 Item Type이 없으면 <Link to="/admin/settings?tab=subcat">기준 정보</Link>
               에서 추가하세요.
             </>
           }

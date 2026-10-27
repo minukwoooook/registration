@@ -32,7 +32,7 @@ describe("violationLabel", () => {
         reason: "SUBCAT_NOT_ALLOWED",
         detail: "BLOCK",
       }),
-    ).toBe("blk: P System에서 쓸 수 없는 Sub Category (BLOCK)");
+    ).toBe("blk: P System에서 쓸 수 없는 Item Type (BLOCK)");
     expect(
       violationLabel({
         sectionKey: "common",
@@ -42,8 +42,13 @@ describe("violationLabel", () => {
       }),
     ).toBe("common › dd: 허용되지 않는 바인드 변수: :revision");
     expect(violationLabel({ reason: "SECTION_COUNT" })).toBe(
-      "Section 구성: 공통 Section은 1개, 목록형 Sub Category는 System마다 1개",
+      "Section 구성: 공통 Section은 1개, 목록형 Item Type은 System마다 1개",
     );
+  });
+
+  it("calls a Sub Category an Item Type, as the screens do", () => {
+    for (const reason of ["UNKNOWN_SUBCAT", "SUBCAT_CHANGED", "LINK_SUBCAT_MISMATCH"])
+      expect(violationLabel({ reason })).toMatch(/Item Type/);
   });
 
   it("explains predecessor link violations and the link change", () => {

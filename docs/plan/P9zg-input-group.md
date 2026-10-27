@@ -9,7 +9,7 @@
 
 진행 기록: [progress/P9zg-input-group.md](../progress/P9zg-input-group.md)
 
-**목표**: ADMIN이 공통 Section의 Input을 이름 붙은 구역(Input Group, 예: Regression·Environment)으로 묶고, PM 입력 화면이 그 구역으로 나뉘어 보이게 한다. Item마다 반복하는 Sub Category Section은 화면 이름을 "Item별 Input Group"으로 바꾼다.
+**목표**: ADMIN이 공통 Section의 Input을 이름 붙은 구역(Input Group, 예: Regression·Environment)으로 묶고, PM 입력 화면이 그 구역으로 나뉘어 보이게 한다. Item마다 반복하는 Sub Category Section은 화면 이름을 "Item별 Input Group"으로, Sub Category 타입은 "Item Type"으로 바꾼다(S8 대화상자 "반복 기준" 칸·속성 패널, S11 탭·대화상자, 저장 거부 사유, S8 PIVOT SQL·S12 안내 문구. URL `?tab=subcat`과 백엔드 메시지는 그대로).
 
 **근거** (2026-10-26, 동료 ADMIN 요청 + 사용자 논의): 묶음마다 다른 Input을 한 번씩 받아야 한다. Sub Category는 Item마다 같은 Input을 반복하는 장치라 맞지 않는다. 필수 누락 규칙은 이미 "모든 묶음 입력"을 보장하므로, 필요한 것은 화면 묶음뿐이다(ADR-0031).
 
@@ -39,7 +39,7 @@
 
 **S8 PM 화면 미리보기**: S5와 같은 구역(빈 구역 숨김). Draft를 편집하는 동안 Input Group 구역 머리에 작은 ↑↓(접근 이름 "<이름> 위로/아래로"). `Common`·Item별 구역과 발행 버전에는 없다. Input 하나의 순서는 트리에서만 바꾼다.
 
-**S5 등록 입력 (S4 입력 단계 포함, `InputForm` 공용)**: 구역 머리 = 이름 + 설명("한 번 입력" / "<타입> Item마다 반복 입력") + 남은 수("필수 N개 남음" 주황 / ✓ / 필수 없으면 표시 없음). 남은 수는 입력 폼 응답의 `missing`(상태 계산 결과, 마지막 저장 기준)을 구역별로 나눈 것이라 구역별 합 = 저장 배너의 필수 N개(Link 선행 원인 포함, Item 수 부족 `MIN_ITEMS`는 그 Item별 구역). 입력 중에는 안 바뀌고 [저장] 뒤에 바뀐다. 비활성·S4 입력 단계·S8 미리보기에서 숫자 숨김. 구역은 접지 않는다. 구역이 하나도 없으면 지금 화면 그대로.
+**S5 등록 입력 (S4 입력 단계 포함, `InputForm` 공용)**: 구역 머리 = 이름 + 남은 수("필수 N개 남음" 주황 / ✓ / 필수 없으면 표시 없음). 남은 수는 입력 폼 응답의 `missing`(상태 계산 결과, 마지막 저장 기준)을 구역별로 나눈 것이라 구역별 합 = 저장 배너의 필수 N개(Link 선행 원인 포함, Item 수 부족 `MIN_ITEMS`는 그 Item별 구역). 입력 중에는 안 바뀌고 [저장] 뒤에 바뀐다. 비활성·S4 입력 단계·S8 미리보기에서 숫자 숨김. 구역은 접지 않는다. 구역이 하나도 없으면 지금 화면 그대로.
 
 ## 구현 순서 (TDD)
 

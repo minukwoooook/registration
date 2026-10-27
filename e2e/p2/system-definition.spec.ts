@@ -16,11 +16,11 @@ async function openSystem(page: Page, id: number, tab = "inputs") {
   return page.frameLocator("#app");
 }
 
-/** [+ Item별 입력 그룹 추가] with a listed Sub Category (P4b: no name, key from the type). */
+/** [+ Item별 Input Group 추가] with a listed Sub Category (P4b: no name, key from the type). */
 async function addGroup(app: FrameLocator, subcat: string) {
-  await app.getByRole("button", { name: "Item별 입력 그룹 추가" }).click();
-  const d = app.getByRole("dialog", { name: "Item별 입력 그룹 추가" });
-  await d.getByLabel("반복 기준").click();
+  await app.getByRole("button", { name: "Item별 Input Group 추가" }).click();
+  const d = app.getByRole("dialog", { name: "Item별 Input Group 추가" });
+  await d.getByLabel("Item Type").click();
   await app.getByTitle(subcat, { exact: true }).click();
   await d.getByRole("button", { name: "추가" }).click();
   await expect(d).toBeHidden();
@@ -206,13 +206,13 @@ test("a P System cannot take a Block Section or a :revision query", async ({
   const s = await createSystem(request, unique("PSYS"), "P");
   const app = await openSystem(page, s.id);
 
-  await app.getByRole("button", { name: "Item별 입력 그룹 추가" }).click();
-  const d = app.getByRole("dialog", { name: "Item별 입력 그룹 추가" });
-  await d.getByLabel("반복 기준").click();
+  await app.getByRole("button", { name: "Item별 Input Group 추가" }).click();
+  const d = app.getByRole("dialog", { name: "Item별 Input Group 추가" });
+  await d.getByLabel("Item Type").click();
   const option = app.locator('.ant-select-item[title="E2E Block"]');
   await expect(option).toHaveClass(/ant-select-item-option-disabled/);
   await expect(option.getByText("P System에서 쓸 수 없음")).toBeVisible();
-  await d.getByText("Item별 입력 그룹 추가").click(); // closes the option list
+  await d.getByText("Item별 Input Group 추가").click(); // closes the option list
   await d.getByRole("button", { name: "취소" }).click();
   await expect(d).toBeHidden();
 

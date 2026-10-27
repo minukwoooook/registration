@@ -41,12 +41,12 @@ export function DefinitionTree(props: Props) {
     <Space orientation="vertical" style={{ width: "100%" }} size={10}>
       <AddButton
         label="Input Group 추가"
-        help="여러 Input을 이름으로 묶어 한 번 입력받습니다. 예: Regression, Environment"
+        help="Input을 Group으로 묶어서 보여주고 싶을 때 추가하세요"
         onClick={props.onAddGroup}
       />
       <AddButton
         label="Item별 Input Group 추가"
-        help="Block·Label 같은 Item마다 같은 Input을 반복해서 받습니다"
+        help="사전 정의된 Item마다 같은 Input들을 입력받도록 할 때 추가하세요"
         onClick={props.onAddSection}
       />
     </Space>
@@ -114,9 +114,6 @@ function ZoneNode({
   // Buttons are named by what ADMINs see: the Input Group name, else the Section Key.
   const label = kind === "item" ? section.sectionKey : name;
   const id = kind === "group" ? groupNodeId(name) : section.uid;
-  const typeName =
-    props.subcatTypes.find((t) => t.typeCode === section.subcatType)?.typeName ??
-    section.subcatType;
   const extra = !props.readOnly && (
     <span style={KEEP}>
       <Button
@@ -142,7 +139,6 @@ function ZoneNode({
   return (
     <ZoneBox
       name={name}
-      description={kind === "item" ? `${typeName} Item마다 반복 입력` : "한 번 입력"}
       selected={props.selected === id}
       onSelect={() => props.onSelect(id)}
       extra={

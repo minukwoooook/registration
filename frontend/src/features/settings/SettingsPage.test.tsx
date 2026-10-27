@@ -24,16 +24,14 @@ describe("SettingsPage (S11)", () => {
     );
     renderAt(<WithUrl />, "/admin/settings?tab=codes");
     expect(screen.getByRole("tab", { name: "코드", selected: true })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("tab", { name: "Sub Category 타입" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Item Type" }));
     expect(screen.getByTestId("url")).toHaveTextContent("?tab=subcat");
   });
 
-  it("defaults to the Sub Category tab and lists all four tabs", () => {
+  it("defaults to the Item Type tab and lists all four tabs", () => {
     server.use(http.get(`${API}/admin/subcat-types`, () => HttpResponse.json([])));
     renderAt(<SettingsPage />, "/admin/settings");
-    expect(
-      screen.getByRole("tab", { name: "Sub Category 타입", selected: true }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Item Type", selected: true })).toBeInTheDocument();
     for (const name of ["Project 확장 속성", "팀별 과제명 · 관련 팀", "코드"]) {
       expect(screen.getByRole("tab", { name })).toBeInTheDocument();
     }

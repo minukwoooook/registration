@@ -69,11 +69,10 @@ function setup(over: Partial<Parameters<typeof DefinitionTree>[0]> = {}) {
 const zone = (name: string) => within(screen.getByRole("group", { name }));
 
 describe("DefinitionTree", () => {
-  it("shows Common and the Item zones alike, told apart by their description", () => {
+  it("shows Common and the Item zones alike, with no description", () => {
     setup();
     expect(zone("Common").getByText("Jira Key")).toBeInTheDocument();
-    expect(zone("Common").getByText("한 번 입력")).toBeInTheDocument();
-    expect(zone("Block별").getByText("Block Item마다 반복 입력")).toBeInTheDocument();
+    expect(screen.queryByText(/한 번 입력|Item마다 반복 입력/)).not.toBeInTheDocument();
   });
 
   it("keeps the full label and key as a title, since a narrow tree cuts them with …", () => {
@@ -104,12 +103,10 @@ describe("DefinitionTree", () => {
   it("explains the two add buttons", () => {
     setup();
     expect(
-      screen.getByText(
-        "여러 Input을 이름으로 묶어 한 번 입력받습니다. 예: Regression, Environment",
-      ),
+      screen.getByText("Input을 Group으로 묶어서 보여주고 싶을 때 추가하세요"),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("Block·Label 같은 Item마다 같은 Input을 반복해서 받습니다"),
+      screen.getByText("사전 정의된 Item마다 같은 Input들을 입력받도록 할 때 추가하세요"),
     ).toBeInTheDocument();
   });
 

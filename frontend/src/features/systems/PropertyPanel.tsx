@@ -173,14 +173,14 @@ function SectionPanel({
           />
         </Form.Item>
       )}
-      <Form.Item label="Sub Category" htmlFor="sec-subcat">
+      <Form.Item label="Item Type" htmlFor="sec-subcat">
         {/* Chosen when the Item group is added, then fixed (ADR-0020). */}
         <Select
           id="sec-subcat"
           value={section.subcatType ?? ""}
           disabled
           options={[
-            { value: "", label: "공통 Section (Sub Category 없음)" },
+            { value: "", label: "없음 (Common)" },
             ...subcatTypes.map((t) => ({ value: t.typeCode, label: t.typeName })),
           ]}
         />
