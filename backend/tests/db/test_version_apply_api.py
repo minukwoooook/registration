@@ -234,6 +234,33 @@ def test_a_checked_checkbox_stays_checked_without_rerunning_its_action(api):
     assert form_value(api, reg, "chk")["values"] == ["Y"]
 
 
+def test_a_version_that_only_groups_inputs_applies_without_touching_values_or_status(api):
+    s = publish_system(
+        api, "S", "P", section("common", text_input("a", required=True), text_input("b"))
+    )
+    p = create_project(api, "PRJ1", "One")
+    reg = register(api, s["id"], p["id"])["id"]
+    save(api, reg, cell("a", ["x"]))
+    grouped = section(
+        "common", text_input("a", required=True, inputGroup="Env"), text_input("b")
+    )
+    grouped["inputs"].reverse()  # b (Common) first, then the Env block
+    v2 = new_version(api, s["id"], grouped)
+    assert [c["kind"] for c in v2["changes"]] == [
+        "INPUT_GROUP_CHANGED",
+        "DISPLAY_CHANGED",
+        "DISPLAY_CHANGED",
+    ]
+    assert apply(api, v2["versionId"], reg).status_code == 200
+    got = form(api, reg)
+    assert (got["registration"]["versionNo"], got["registration"]["status"]) == (2, "IN_PROGRESS")
+    assert form_value(api, reg, "a") == {"values": ["x"], "source": "USER"}
+    assert [(i["inputKey"], i["inputGroup"]) for i in got["sections"][0]["inputs"]] == [
+        ("b", None),
+        ("a", "Env"),
+    ]
+
+
 def test_apply_syncs_links_of_the_moved_registration_and_its_successors(api):
     z = publish_system(api, "Z", "P", section("common", text_input("out"), text_input("out2")))
     body = {"systemCode": "A", "systemName": "A", "scope": "P", "systemGroup": "Core"}

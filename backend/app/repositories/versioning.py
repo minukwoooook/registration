@@ -9,6 +9,7 @@ from dataclasses import dataclass
 import oracledb
 
 from app.models.systems import (
+    COMMON_SECTION_NAME,
     AttrDef,
     Definition,
     DisplayPatch,
@@ -184,7 +185,7 @@ def load_definition(conn: oracledb.Connection, version_id: int) -> Definition:
         cur.execute(
             "SELECT i.INPUT_ID, i.SECTION_ID, i.INPUT_KEY, i.INPUT_TYPE, iv.LABEL,"
             " iv.DESCRIPTION, iv.REQUIRED_YN, iv.REUSE_MODE, ss.SYSTEM_CODE, src.INPUT_KEY,"
-            " ss.SYSTEM_NAME"
+            " ss.SYSTEM_NAME, iv.INPUT_GROUP"
             " FROM R_SYS_INPUT_VER iv JOIN R_SYS_INPUT i ON i.INPUT_ID = iv.INPUT_ID"
             " LEFT JOIN R_SYS_INPUT src ON src.INPUT_ID = iv.SRC_INPUT_ID"
             " LEFT JOIN R_SYS_SYSTEM ss ON ss.SYSTEM_ID = src.SYSTEM_ID"
@@ -206,6 +207,7 @@ def load_definition(conn: oracledb.Connection, version_id: int) -> Definition:
                 description=descr,
                 required=is_y(required),
                 reuse=reuse,
+                input_group=r[11],
             )
             inputs[input_id] = inp
             sections[section_id].inputs.append(inp)
@@ -296,7 +298,7 @@ def replace_definition(
                 " VALUES (:v, :s, :n, :m, :o, :u, :u)",
                 v=version_id,
                 s=sid,
-                n=s.name,
+                n=s.name if s.subcat_type else COMMON_SECTION_NAME,
                 m=s.min_items,
                 o=s_pos,
                 u=user_id,
@@ -320,10 +322,11 @@ def replace_definition(
                 reuse = inp.reuse
                 cur.execute(
                     "INSERT INTO R_SYS_INPUT_VER (SYS_VERSION_ID, INPUT_ID, LABEL, DESCRIPTION,"
-                    " REQUIRED_YN, SORT_ORDER, SRC_INPUT_ID, REUSE_MODE, CREATED_BY, UPDATED_BY)"
+                    " REQUIRED_YN, SORT_ORDER, SRC_INPUT_ID, REUSE_MODE, INPUT_GROUP, CREATED_BY,"
+                    " UPDATED_BY)"
                     " VALUES (:v, :i, :l, :d, :r, :o, (SELECT x.INPUT_ID FROM R_SYS_INPUT x"
                     "  JOIN R_SYS_SYSTEM y ON y.SYSTEM_ID = x.SYSTEM_ID"
-                    "  WHERE y.SYSTEM_CODE = :sc AND x.INPUT_KEY = :sk), :m, :u, :u)",
+                    "  WHERE y.SYSTEM_CODE = :sc AND x.INPUT_KEY = :sk), :m, :g, :u, :u)",
                     v=version_id,
                     i=iid,
                     l=inp.label,
@@ -333,6 +336,7 @@ def replace_definition(
                     sc=reuse.system_code if reuse else None,
                     sk=reuse.input_key if reuse else None,
                     m=reuse.mode.value if reuse else None,
+                    g=inp.input_group,
                     u=user_id,
                 )
                 cur.executemany(

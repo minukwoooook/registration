@@ -141,7 +141,7 @@ def test_compare_lines_up_inputs_and_items_against_the_base(api, setup):
     ]
     a, c = str(setup["a"]), str(setup["c"])
     jira = rows[("common", None, "jira")]
-    assert (jira["label"], jira["required"], jira["sectionName"]) == ("Jira", True, "common")
+    assert (jira["label"], jira["required"], jira["sectionName"]) == ("Jira", True, "Common")
     assert jira["cells"][c] == {
         "values": ["J-A"],
         "source": "USER",

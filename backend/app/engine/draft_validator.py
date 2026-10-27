@@ -15,7 +15,14 @@ from app.api.errors import ApiError
 from app.engine import query_executor
 from app.engine.link_rules import Port, compatible
 from app.engine.query_executor import QueryPurpose, QueryRejected
-from app.models.systems import Definition, InputDef, InputType, ReuseMode, Scope
+from app.models.systems import (
+    COMMON_SECTION_NAME,
+    Definition,
+    InputDef,
+    InputType,
+    ReuseMode,
+    Scope,
+)
 
 KEY_FORMAT = re.compile(r"^[a-z][a-z0-9_]{0,29}$")
 
@@ -221,6 +228,39 @@ def format_violations(defn: Definition, ctx: DraftContext) -> list[Field]:
             input_keys.add(inp.input_key)
             attr_errors = _check_attr_values(sk, inp, ctx)
             out += attr_errors or (_check_pairing(sk, inp) + _check_params(sk, inp, ctx))
+            g = inp.input_group
+            if g is not None and not _group_name_ok(g):
+                out.append(_f(sk, inp.input_key, "INPUT_GROUP_FORMAT", g))
+    return out + zone_name_violations(defn)
+
+
+def _group_name_ok(name: str) -> bool:
+    return name != "" and name == name.strip() and len(name.encode()) <= 100
+
+
+def zone_name_violations(defn: Definition) -> list[Field]:
+    """Zone names clash regardless of case: Common, the Input Groups and the Item Sections
+    (spec.md → Input Group). Two Item Sections may share a name."""
+    common = COMMON_SECTION_NAME.lower()
+    items = [s for s in defn.sections if s.subcat_type is not None]
+    out = [
+        _f(s.section_key, None, "DUPLICATE_GROUP_NAME", s.name)
+        for s in items
+        if s.name.lower() == common
+    ]
+    taken = {common} | {s.name.lower() for s in items}
+    groups: set[str] = set()
+    for s in defn.sections:
+        if s.subcat_type is not None:
+            continue
+        for inp in s.inputs:
+            g = inp.input_group
+            if g is None or g in groups or not _group_name_ok(g):
+                continue
+            groups.add(g)
+            if g.lower() in taken:
+                out.append(_f(s.section_key, inp.input_key, "DUPLICATE_GROUP_NAME", g))
+            taken.add(g.lower())
     return out
 
 
@@ -263,6 +303,30 @@ def structure_violations(defn: Definition, ctx: DraftContext) -> list[Field]:
             if reason:
                 detail = f"{inp.reuse.system_code}.{inp.reuse.input_key}"
                 out.append(_f(sk, inp.input_key, reason, detail))
+            if s.subcat_type is not None and inp.input_group is not None:
+                out.append(_f(sk, inp.input_key, "INPUT_GROUP_NOT_COMMON"))
+    return out + input_group_order_violations(defn)
+
+
+def input_group_order_violations(defn: Definition) -> list[Field]:
+    """The common Section lists its ungrouped Inputs first, then one block per Input Group
+    (spec.md → Input Group). Also run after a display edit reorders a version."""
+    out: list[Field] = []
+    for s in defn.sections:
+        if s.subcat_type is not None:
+            continue
+        prev: str | None = None
+        closed: set[str] = set()
+        for inp in s.inputs:
+            g = inp.input_group
+            if g != prev:
+                if prev is not None:
+                    closed.add(prev)
+                    if g is None:  # an ungrouped Input after an Input Group
+                        out.append(_f(s.section_key, inp.input_key, "INPUT_GROUP_ORDER", prev))
+                if g in closed:
+                    out.append(_f(s.section_key, inp.input_key, "INPUT_GROUP_ORDER", g))
+            prev = g
     return out
 
 

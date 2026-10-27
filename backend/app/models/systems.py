@@ -58,6 +58,11 @@ class InputDef(CamelModel):
     attrs: list[AttrDef] = []
     options: list[OptionDef] = []
     reuse: ReuseDef | None = None
+    input_group: str | None = None  # display-only zone of a common Section Input (ADR-0031)
+
+
+# The common Section's name is fixed; it is also the Common zone's name (spec.md → Section).
+COMMON_SECTION_NAME = "Common"
 
 
 class SectionDef(CamelModel):

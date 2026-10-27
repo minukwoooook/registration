@@ -392,6 +392,75 @@ def test_format_errors_are_reported_before_structure_errors():
     assert reasons(d(common(text("Bad"), key="a"), common(key="b")))[0] == 400
 
 
+# --- Input Group (P9zg, spec.md → Input Group) -----------------------------------------------
+
+
+def test_ungrouped_inputs_then_one_block_per_input_group_pass():
+    check_draft(
+        d(
+            common(
+                text("a"),
+                text("b", inputGroup="Regression"),
+                text("c", inputGroup="Regression"),
+                text("e", inputGroup="가" * 33 + "a"),  # 100 bytes
+            ),
+            block(text("x")),
+        ),
+        CTX,
+    )
+
+
+@pytest.mark.parametrize("name", [" Env", "Env ", "", "가" * 34])  # 34 × 3 = 102 bytes
+def test_input_group_name_format(name):
+    assert fails(d(common(text("a", inputGroup=name)))) == (
+        400,
+        [("common", "a", "INPUT_GROUP_FORMAT", name)],
+    )
+
+
+def test_an_input_group_cannot_be_named_common():
+    assert fails(d(common(text("a", inputGroup="common")))) == (
+        400,
+        [("common", "a", "DUPLICATE_GROUP_NAME", "common")],
+    )
+
+
+def test_input_group_names_differ_regardless_of_case():
+    defn = d(common(text("a", inputGroup="Env"), text("b", inputGroup="ENV")))
+    assert fails(defn) == (400, [("common", "b", "DUPLICATE_GROUP_NAME", "ENV")])
+
+
+def test_an_input_group_cannot_take_an_item_section_name():
+    defn = d(common(text("a", inputGroup="block")), block(text("x")))
+    assert fails(defn) == (400, [("common", "a", "DUPLICATE_GROUP_NAME", "block")])
+
+
+def test_an_item_section_cannot_be_named_common():
+    item = {**block(text("x")), "name": "COMMON"}
+    assert fails(d(common(), item)) == (400, [("block", None, "DUPLICATE_GROUP_NAME", "COMMON")])
+
+
+def test_only_common_section_inputs_take_an_input_group():
+    defn = d(common(), block(text("x", inputGroup="Env")))
+    assert fails(defn) == (409, [("block", "x", "INPUT_GROUP_NOT_COMMON", None)])
+
+
+def test_ungrouped_inputs_come_before_the_input_groups():
+    defn = d(common(text("a", inputGroup="Env"), text("b")))
+    assert fails(defn) == (409, [("common", "b", "INPUT_GROUP_ORDER", "Env")])
+
+
+def test_an_input_group_stays_in_one_block():
+    defn = d(
+        common(
+            text("a", inputGroup="Env"),
+            text("b", inputGroup="Regression"),
+            text("c", inputGroup="Env"),
+        )
+    )
+    assert fails(defn) == (409, [("common", "c", "INPUT_GROUP_ORDER", "Env")])
+
+
 # --- 422: query context ----------------------------------------------------------------------
 
 

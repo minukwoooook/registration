@@ -173,7 +173,7 @@ def test_value_rows_of_common_and_item_sections(api, admin_conn, project):
         for v in rows
     ]
     assert picked == [
-        ("common", "common", None, None, "a", "A 라벨", 1, "x", "USER", "Y"),
+        ("common", "Common", None, None, "a", "A 라벨", 1, "x", "USER", "Y"),
         ("ud", "Parts", "USER_DEFINED", "P1", "b", "b", 1, "y1", "USER", "Y"),
     ]  # the removed Item P2 is left out
     assert rows[0]["REVISION_NAME"] == "EVT0"

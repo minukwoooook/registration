@@ -85,7 +85,7 @@ def test_common_section_sql_gives_one_wide_row_per_registration(api, system):
     assert body["versionNo"] == 1
     assert body["sectionKey"] == "common"
     assert body["sections"] == [
-        {"sectionKey": "common", "name": "common"},
+        {"sectionKey": "common", "name": "Common"},
         {"sectionKey": "blk", "name": "Parts"},
     ]
     cols, rows = _as_owner(body["sql"])

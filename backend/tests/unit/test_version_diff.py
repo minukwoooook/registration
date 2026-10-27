@@ -99,6 +99,23 @@ def test_display_changes():
     ]
 
 
+def test_input_group_change_alone():
+    old = d(sec("common", inp("a"), inp("b", inputGroup="Env")))
+    new = d(sec("common", inp("a"), inp("b", inputGroup="Regression")))
+    assert kinds(old, new) == [("INPUT_GROUP_CHANGED", "common", "b")]
+
+
+def test_moving_an_input_into_an_input_group_also_moves_it():
+    old = d(sec("common", inp("a"), inp("b"), inp("c")))
+    new = d(sec("common", inp("b"), inp("c"), inp("a", inputGroup="Env")))
+    assert kinds(old, new) == [
+        ("INPUT_GROUP_CHANGED", "common", "a"),
+        ("DISPLAY_CHANGED", "common", "a"),
+        ("DISPLAY_CHANGED", "common", "b"),
+        ("DISPLAY_CHANGED", "common", "c"),
+    ]
+
+
 def test_min_items_change():
     old = d(sec("blk", subcat="BLOCK", min_items=1))
     new = d(sec("blk", subcat="BLOCK", min_items=2))

@@ -7,7 +7,7 @@ _ORDER = [
     ("SECTION_ADDED", False), ("SECTION_REMOVED", False), ("MIN_ITEMS_CHANGED", False),
     ("DISPLAY_CHANGED", False), ("INPUT_ADDED", True), ("INPUT_REMOVED", True),
     ("REQUIRED_CHANGED", True), ("ATTRS_CHANGED", True), ("OPTIONS_CHANGED", True),
-    ("REUSE_CHANGED", True), ("DISPLAY_CHANGED", True),
+    ("REUSE_CHANGED", True), ("INPUT_GROUP_CHANGED", True), ("DISPLAY_CHANGED", True),
 ]  # fmt: skip
 
 
@@ -65,6 +65,8 @@ def diff(old: Definition | None, new: Definition) -> list[Change]:
             add("OPTIONS_CHANGED", sk, key)
         if _reuse(o) != _reuse(inp):
             add("REUSE_CHANGED", sk, key)
+        if o.input_group != inp.input_group:
+            add("INPUT_GROUP_CHANGED", sk, key)
         if (o.label, o.description, old_pos) != (inp.label, inp.description, pos):
             add("DISPLAY_CHANGED", sk, key)
     for key in old_i.keys() - new_i.keys():

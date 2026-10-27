@@ -2029,6 +2029,8 @@ export interface components {
              */
             options: components["schemas"]["OptionDef"][];
             reuse?: components["schemas"]["ReuseDef"] | null;
+            /** Inputgroup */
+            inputGroup?: string | null;
             /**
              * Dependson
              * @default []
@@ -2469,6 +2471,8 @@ export interface components {
              */
             options: components["schemas"]["OptionDef"][];
             reuse?: components["schemas"]["ReuseDef"] | null;
+            /** Inputgroup */
+            inputGroup?: string | null;
         };
         /**
          * InputType

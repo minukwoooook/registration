@@ -9,6 +9,7 @@ from app.engine.draft_validator import AttrSpec, DraftContext, SourceInput
 from app.engine.query_executor import QueryPurpose
 from app.engine.version_diff import diff
 from app.models.systems import (
+    COMMON_SECTION_NAME,
     Definition,
     DisplayPatch,
     DraftWarning,
@@ -29,7 +30,9 @@ from app.repositories import versioning as repo
 from app.services import health
 
 COMMON_ONLY = Definition(
-    sections=[SectionDef(section_key="common", name="Common", subcat_type=None, min_items=0)]
+    sections=[
+        SectionDef(section_key="common", name=COMMON_SECTION_NAME, subcat_type=None, min_items=0)
+    ]
 )
 
 
@@ -196,11 +199,44 @@ def patch_display(
             "없는 Key입니다",
             [{"field": f, "reason": "UNKNOWN_KEY", "detail": k} for f, k in unknown],
         )
+    # The common Section keeps its fixed name (spec.md → Section); a name sent for it is ignored.
+    common = {s.section_key for s in defn.sections if s.subcat_type is None}
+    patch = patch.model_copy(
+        update={
+            "sections": [
+                s.model_copy(update={"name": None}) if s.section_key in common else s
+                for s in patch.sections
+            ]
+        }
+    )
     targets = [version_id]
     draft = repo.draft_id(conn, v.system_id)
     if draft is not None:
         targets.append(draft)
+    # A renamed Item Section may not take a zone name of the version or the Draft (spec.md →
+    # Input Group).
+    taken = {COMMON_SECTION_NAME.lower()}
+    for d in [defn] + [repo.load_definition(conn, t) for t in targets[1:]]:
+        taken |= {i.input_group.lower() for s in d.sections for i in s.inputs if i.input_group}
+    fields = [
+        {
+            "sectionKey": s.section_key,
+            "inputKey": None,
+            "reason": "DUPLICATE_GROUP_NAME",
+            "detail": s.name,
+        }
+        for s in patch.sections
+        if s.name and s.name.lower() in taken
+    ]
+    if fields:
+        raise ApiError(400, "VALIDATION_FAILED", "같은 이름의 구역이 있습니다", fields)
     repo.patch_display(conn, targets, patch, user_id)
+    # A new order must keep each Input Group in one block; the transaction rolls back if not.
+    fields = []
+    for t in targets:
+        fields += draft_validator.input_group_order_violations(repo.load_definition(conn, t))
+    if fields:
+        raise ApiError(409, "RULE_VIOLATION", "Input Group 순서 규칙을 어겼습니다", fields)
 
 
 def check_scope_change(conn: oracledb.Connection, system_id: int, new_scope: Scope) -> None:

@@ -1,9 +1,11 @@
 """Draft → publish, display edits, discard, version list (ADR-0008)."""
 
+import oracledb
 import pytest
 
 from tests.db.helpers import (
     ADMIN,
+    PM,
     create_project,
     create_query,
     create_subcat,
@@ -53,7 +55,7 @@ def full_definition(api):
                     {"value": "PD_AUX", "label": "Aux"},
                 ],
             },
-            name="공통",
+            name="Common",  # fixed (spec.md → Section)
         ),
         section(
             "blk",
@@ -85,6 +87,7 @@ def _normalized(sections):
                 "attrs": [],
                 "options": [],
                 "reuse": None,
+                "inputGroup": None,
                 **i,
             }
             for i in s["inputs"]
@@ -319,14 +322,19 @@ def test_discarding_a_draft_frees_its_new_keys(api, admin_conn):
 
 def test_display_edit_on_the_latest_version_also_updates_the_draft(api):
     s = create_system(api)
-    put_draft(api, s["id"], section("common", text_input("a"), text_input("b")))
+    put_draft(
+        api,
+        s["id"],
+        section("common", text_input("a"), text_input("b")),
+        section("ud", text_input("c"), subcat="USER_DEFINED"),
+    )
     v1 = _publish(api, s["id"]).json()["versionId"]
     api.post(f"{SYS}/{s['id']}/draft", headers=ADMIN)
     r = api.patch(
         f"/api/v1/admin/versions/{v1}/display",
         json={
             "inputs": [{"inputKey": "a", "label": "새 라벨", "description": "도움말"}],
-            "sections": [{"sectionKey": "common", "name": "공통 정보"}],
+            "sections": [{"sectionKey": "ud", "name": "보드 정보"}],
         },
         headers=ADMIN,
     )
@@ -335,9 +343,28 @@ def test_display_edit_on_the_latest_version_also_updates_the_draft(api):
         api.get(f"/api/v1/admin/versions/{v1}", headers=ADMIN).json(),
         _draft(api, s["id"]).json(),
     ):
-        sec = got["sections"][0]
-        assert sec["name"] == "공통 정보"
-        assert (sec["inputs"][0]["label"], sec["inputs"][0]["description"]) == ("새 라벨", "도움말")
+        common, ud = got["sections"]
+        assert ud["name"] == "보드 정보"
+        a = common["inputs"][0]
+        assert (a["label"], a["description"]) == ("새 라벨", "도움말")
+
+
+def test_display_edit_keeps_the_common_section_named_common(api):
+    s = create_system(api)
+    put_draft(api, s["id"], section("common", text_input("a")))
+    v1 = _publish(api, s["id"]).json()["versionId"]
+    api.post(f"{SYS}/{s['id']}/draft", headers=ADMIN)
+    r = api.patch(
+        f"/api/v1/admin/versions/{v1}/display",
+        json={"sections": [{"sectionKey": "common", "name": "공통 정보"}]},
+        headers=ADMIN,
+    )
+    assert r.status_code == 200
+    for got in (
+        api.get(f"/api/v1/admin/versions/{v1}", headers=ADMIN).json(),
+        _draft(api, s["id"]).json(),
+    ):
+        assert got["sections"][0]["name"] == "Common"
 
 
 def test_display_edit_can_reorder(api):
@@ -403,3 +430,135 @@ def test_saving_without_a_draft_is_404(api):
     put_draft(api, s["id"], section("common", text_input("a")))
     _publish(api, s["id"])
     assert put_draft(api, s["id"], section("common", text_input("a"))).status_code == 404
+
+
+# --- Input Group (P9zg) ----------------------------------------------------------------------
+
+
+def _set_input_group(conn, system_id: int, group: str | None) -> None:
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE R_SYS_INPUT_VER SET INPUT_GROUP = :g WHERE INPUT_ID IN"
+            " (SELECT INPUT_ID FROM R_SYS_INPUT WHERE SYSTEM_ID = :s)",
+            g=group,
+            s=system_id,
+        )
+
+
+@pytest.mark.parametrize("group", ["Regression", None])
+def test_the_db_takes_an_input_group_name_or_none(api, admin_conn, group):
+    s = publish_system(api, "PRSYS", "PR", section("common", text_input("a")))
+    _set_input_group(admin_conn, s["id"], group)
+    with admin_conn.cursor() as cur:
+        cur.execute(
+            "SELECT INPUT_GROUP FROM R_SYS_INPUT_VER WHERE INPUT_ID IN"
+            " (SELECT INPUT_ID FROM R_SYS_INPUT WHERE SYSTEM_ID = :s)",
+            s=s["id"],
+        )
+        assert cur.fetchall() == [(group,)]
+    admin_conn.rollback()
+
+
+def _groups(defn: dict) -> list[tuple[str, str | None]]:
+    return [(i["inputKey"], i["inputGroup"]) for s in defn["sections"] for i in s["inputs"]]
+
+
+def test_input_groups_go_through_draft_publish_and_the_next_draft(api):
+    s = create_system(api)
+    common = section(
+        "common",
+        text_input("a"),
+        text_input("b", inputGroup="Regression"),
+        text_input("c", inputGroup="Regression"),
+    )
+    assert put_draft(api, s["id"], common).status_code == 200
+    expected = [("a", None), ("b", "Regression"), ("c", "Regression")]
+    assert _groups(_draft(api, s["id"]).json()) == expected
+    v1 = _publish(api, s["id"]).json()["versionId"]
+    assert _groups(api.get(f"/api/v1/admin/versions/{v1}", headers=ADMIN).json()) == expected
+    api.post(f"{SYS}/{s['id']}/draft", headers=ADMIN)  # copied from v1
+    assert _groups(_draft(api, s["id"]).json()) == expected
+
+
+def test_the_registration_form_carries_input_groups(api):
+    s = publish_system(
+        api, "S", "P", section("common", text_input("a"), text_input("b", inputGroup="Env"))
+    )
+    p = create_project(api, "PRJ1", "One")
+    reg = register(api, s["id"], p["id"])
+    form = api.get(f"/api/v1/registrations/{reg['id']}/form", headers=PM).json()
+    assert _groups(form) == [("a", None), ("b", "Env")]
+
+
+def _grouped_system(api):
+    """v1 has a, Env[b, c], Item Section ud; its Draft adds Regression[d]."""
+    s = create_system(api)
+    common = section(
+        "common",
+        text_input("a"),
+        text_input("b", inputGroup="Env"),
+        text_input("c", inputGroup="Env"),
+    )
+    ud = section("ud", text_input("x"), subcat="USER_DEFINED", name="보드")
+    put_draft(api, s["id"], common, ud)
+    v1 = _publish(api, s["id"]).json()["versionId"]
+    api.post(f"{SYS}/{s['id']}/draft", headers=ADMIN)
+    common["inputs"].append(text_input("d", inputGroup="Regression"))
+    assert put_draft(api, s["id"], common, ud).status_code == 200
+    return s, v1
+
+
+def _display(api, v1, **body):
+    return api.patch(f"/api/v1/admin/versions/{v1}/display", json=body, headers=ADMIN)
+
+
+def _keys(defn: dict) -> list[str]:
+    return [i["inputKey"] for i in defn["sections"][0]["inputs"]]
+
+
+@pytest.mark.parametrize("name", ["COMMON", "env", "Regression"])  # Regression: Draft only
+def test_display_edit_cannot_rename_an_item_section_to_another_zone_name(api, name):
+    s, v1 = _grouped_system(api)
+    r = _display(api, v1, sections=[{"sectionKey": "ud", "name": name}])
+    assert r.status_code == 400
+    assert [(f["sectionKey"], f["reason"], f["detail"]) for f in r.json()["fields"]] == [
+        ("ud", "DUPLICATE_GROUP_NAME", name)
+    ]
+    assert _draft(api, s["id"]).json()["sections"][1]["name"] == "보드"
+
+
+def test_display_edit_cannot_split_an_input_group(api):
+    s, v1 = _grouped_system(api)
+    r = _display(
+        api, v1, inputs=[{"inputKey": "a", "sortOrder": 3}, {"inputKey": "c", "sortOrder": 1}]
+    )
+    assert r.status_code == 409
+    assert r.json()["fields"][0]["reason"] == "INPUT_GROUP_ORDER"
+    published = api.get(f"/api/v1/admin/versions/{v1}", headers=ADMIN).json()
+    assert _keys(published) == ["a", "b", "c"]
+    assert _keys(_draft(api, s["id"]).json()) == ["a", "b", "c", "d"]
+
+
+def test_display_edit_can_reorder_inside_an_input_group(api):
+    s, v1 = _grouped_system(api)
+    r = _display(
+        api, v1, inputs=[{"inputKey": "b", "sortOrder": 3}, {"inputKey": "c", "sortOrder": 2}]
+    )
+    assert r.status_code == 200
+    published = api.get(f"/api/v1/admin/versions/{v1}", headers=ADMIN).json()
+    assert _keys(published) == ["a", "c", "b"]
+    assert _keys(_draft(api, s["id"]).json()) == ["a", "c", "b", "d"]
+
+
+def test_the_common_section_is_saved_as_common_whatever_name_is_sent(api):
+    s = create_system(api)
+    put_draft(api, s["id"], section("common", text_input("a"), name="공통 정보"))
+    assert _draft(api, s["id"]).json()["sections"][0]["name"] == "Common"
+
+
+@pytest.mark.parametrize("group", [" Regression", "Regression ", " "])
+def test_an_input_group_with_surrounding_spaces_is_refused_by_the_db(api, admin_conn, group):
+    s = publish_system(api, "PRSYS", "PR", section("common", text_input("a")))
+    with pytest.raises(oracledb.IntegrityError, match="R_CK_SYS_INPUT_VER_GROUP"):
+        _set_input_group(admin_conn, s["id"], group)
+    admin_conn.rollback()
