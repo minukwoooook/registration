@@ -5,3 +5,9 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .ruff_cache/
+
+# Codex (local only)
+AGENTS.md
+.codex/
+scripts/codex_tdd_guard.py
+scripts/tests/test_codex_tdd_guard.py
