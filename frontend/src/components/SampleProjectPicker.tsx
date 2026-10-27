@@ -12,7 +12,7 @@ export type Sample = {
   revisionName?: string | null;
 };
 
-// A sample Project/Revision for running ADMIN Queries in S8 ([테스트 실행], PM 화면 미리보기):
+// A sample Project/Revision for running ADMIN Queries in S8 ([테스트 실행], 미리보기):
 // they give :project_code and :revision a value. The first Projects show before any term is
 // typed. `registeredOnly` searches only Projects with a
 // Registration of any System (S8 상태 체크); `withRevision={false}` for a P System.

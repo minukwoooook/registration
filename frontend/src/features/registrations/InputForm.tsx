@@ -33,7 +33,7 @@ type Props = {
   runtime?: Runtime;
   /** 값 불러오기: start from these copied values (saved with the COPY source). */
   copy?: CopyPreview;
-  /** S8 PM 화면 미리보기: values can be tried but there is nothing to save. */
+  /** S8 미리보기: values can be tried but there is nothing to save. */
   preview?: boolean;
   /** Buttons left of the save button (S4 plan steps: [이 System 제외] [나중에 입력]). */
   extraActions?: React.ReactNode;

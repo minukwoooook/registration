@@ -265,7 +265,7 @@ describe("InputsTab (S8 입력 정의)", () => {
     base({ draft: null });
     renderTab(system());
     const tree = await screen.findByText("Section / Input");
-    const titles = [tree, screen.getByText("속성"), screen.getByText("PM 화면 미리보기")];
+    const titles = [tree, screen.getByText("속성"), screen.getByText("미리보기")];
     for (let i = 1; i < titles.length; i++)
       expect(titles[i - 1].compareDocumentPosition(titles[i])).toBe(
         Node.DOCUMENT_POSITION_FOLLOWING,
@@ -718,11 +718,7 @@ describe("InputsTab · Input Group (P9zg)", () => {
       within(dialog).getByText("Common은 Input Group이 없는 Input의 구역 이름이라 쓸 수 없습니다"),
     ).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "추가" })).toBeDisabled();
-    expect(
-      within(dialog).getByText(
-        "Input을 한 번만 입력받는 묶음입니다. Item마다 반복하려면 [+ Item별 Input Group 추가]를 쓰세요.",
-      ),
-    ).toBeInTheDocument();
+    expect(within(dialog).queryByText(/한 번만 입력받는/)).not.toBeInTheDocument();
     await userEvent.clear(within(dialog).getByLabelText("이름"));
     await userEvent.type(within(dialog).getByLabelText("이름"), "Env");
     await userEvent.click(within(dialog).getByRole("button", { name: "추가" }));
@@ -825,11 +821,9 @@ describe("InputsTab · Input Group (P9zg)", () => {
         .getAllByRole("group")
         .map((g) => g.getAttribute("aria-label"))
         .filter((n) => n !== "Common");
-    await screen.findByText("PM 화면 미리보기");
-    await userEvent.click(
-      card("PM 화면 미리보기").getByRole("button", { name: "Environment 위로" }),
-    );
-    expect(groups("PM 화면 미리보기")).toEqual(["Environment", "Regression"]);
+    await screen.findByText("미리보기");
+    await userEvent.click(card("미리보기").getByRole("button", { name: "Environment 위로" }));
+    expect(groups("미리보기")).toEqual(["Environment", "Regression"]);
     expect(groups("Section / Input")).toEqual(["Environment", "Regression"]);
   });
 });

@@ -518,7 +518,7 @@ function Editor(p: EditorProps) {
           </Card>
         </div>
         <div className="reg-def-preview">
-          <Card size="small" title="PM 화면 미리보기">
+          <Card size="small" title="미리보기">
             <PreviewPane
               state={state}
               querySqlById={p.querySqlById}
@@ -619,7 +619,6 @@ function AddInputGroupDialog({
           htmlFor="new-ig-name"
           validateStatus={problem ? "error" : undefined}
           help={problem}
-          extra="Input을 한 번만 입력받는 묶음입니다. Item마다 반복하려면 [+ Item별 Input Group 추가]를 쓰세요."
         >
           <Input id="new-ig-name" value={name} onChange={(e) => setName(e.target.value)} />
         </Form.Item>

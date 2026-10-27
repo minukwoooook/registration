@@ -32,7 +32,7 @@ type Props = {
   onEdit?: (next: EditorState) => void;
 };
 
-// S8 PM 화면 미리보기 (screens.md). Without a sample Project it shows static options and
+// S8 미리보기 (screens.md). Without a sample Project it shows static options and
 // defaults only. With one, it is the PM's input form whose queries run through the ADMIN query
 // test (POST /admin/queries/test), with the values typed here bound as :in_* and :item_name.
 // Nothing is saved.

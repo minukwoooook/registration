@@ -241,7 +241,9 @@ test("the preview opens a static Dropdown and lets you try a pick without changi
   const app = await openSystem(page, s.id);
   const preview = app
     .locator(".ant-card")
-    .filter({ hasText: "PM 화면 미리보기" });
+    .filter({
+      has: app.locator(".ant-card-head-title", { hasText: /^미리보기$/ }),
+    });
   const field = preview.getByLabel("Mode", { exact: true });
   await field.click();
   for (const label of ["Alpha", "Beta", "Gamma"])

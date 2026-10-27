@@ -34,7 +34,7 @@ const LINK_ISSUE: Record<string, string> = {
 };
 
 // One Input as the PM sees it. In the S8 preview it shows static options and defaults; static
-// option lists can be opened and tried there, without saving anything (screens.md → PM 화면
+// option lists can be opened and tried there, without saving anything (screens.md →
 // 미리보기). In the input form it edits the cell. Query options and Checkbox Actions run through
 // loadOptions / runAction with the values on screen, saved or not (spec.md → 바인드 변수).
 export function InputRenderer(props: Props) {
