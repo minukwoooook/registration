@@ -60,7 +60,10 @@ flowchart LR
     P9ze --> P9zf[P9zf S6 필터 정리]
     P9zf --> P9zg[P9zg Input Group]
     P9zg --> P9zh[P9zh PLM Name 바로가기 URL]
-    P9zh --> P10
+    P9zh --> P9zi[P9zi S8 입력 정의 배치 전환]
+    P9zi --> P9zj[P9zj S8 추가 · 이동 · 삭제]
+    P9zj --> P9zk[P9zk S8 설정 패널 · 저장 흐름]
+    P9zk --> P10
     P10 --> P11[P11 배치 연동 · Airflow]
 ```
 
@@ -159,6 +162,9 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 | P9zf. S6 필터 정리 | [plan/P9zf-s6-filters.md](plan/P9zf-s6-filters.md) |
 | P9zg. Input Group | [plan/P9zg-input-group.md](plan/P9zg-input-group.md) |
 | P9zh. PLM Name 바로가기 URL | [plan/P9zh-project-new-plm-name-link.md](plan/P9zh-project-new-plm-name-link.md) |
+| P9zi. S8 입력 정의 배치 전환 | [plan/P9zi-s8-form-editor-layout.md](plan/P9zi-s8-form-editor-layout.md) |
+| P9zj. S8 추가 · 이동 · 삭제 | [plan/P9zj-s8-add-move-delete.md](plan/P9zj-s8-add-move-delete.md) |
+| P9zk. S8 설정 패널 · 저장 흐름 | [plan/P9zk-s8-settings-and-review.md](plan/P9zk-s8-settings-and-review.md) |
 
 ## P10. 이관 준비 · 전체 회귀
 
