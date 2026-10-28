@@ -60,7 +60,7 @@
 | [P9zh PLM Name 바로가기 URL](plan/P9zh-project-new-plm-name-link.md) | 완료 | 2026-10-28 | `p9zh-done` |
 | [P9zi S8 입력 정의 배치 전환](plan/P9zi-s8-form-editor-layout.md) | 완료 | 2026-10-28 | `p9zi-done` |
 | [P9zj S8 추가 · 이동 · 삭제](plan/P9zj-s8-add-move-delete.md) | 완료 | 2026-10-28 | `p9zj-done` |
-| [P9zl S8 편집 패널 스크롤 · 추가 카드](plan/P9zl-s8-scroll-and-add-cards.md) | 진행 중 | | |
+| [P9zl S8 편집 패널 스크롤 · 추가 카드](plan/P9zl-s8-scroll-and-add-cards.md) | 완료 | 2026-10-28 | `p9zl-done` |
 | [P9zm 입력 폼 시트](plan/P9zm-input-form-sheet.md) | 진행 중 | | |
 | [P9zk S8 설정 패널 · 저장 흐름](plan/P9zk-s8-settings-and-review.md) | 대기 | | |
 | P10 이관 준비 | 대기 | | |
@@ -88,6 +88,7 @@ P10(이관 준비) 이전에 정리해 둔 것이다. 각 항목의 출처는 �
 - P9e에서 사용자 피드백 4가지를 고쳤지만 실제 사용자가 풀렸다고 보는지는 아직 모른다. 같은 사용자에게 다시 보여 주고 막히는 곳을 확인한다 ([P9e](progress/P9e-ux-clarity.md)).
 - E2E는 `db-reset` 기준이다. snapshot을 깐 상태에서는 돌려 보지 않았다 ([notes.md](progress/notes.md) 「로컬 DB snapshot」).
 - E2E가 한 번씩 실패하고 원인을 조사하지 않았다: P0 "an ADMIN sees the ADMIN menu"(iframe 5초), P3 "a team's alias …", P4 "a regex mismatch and a value over 4000 bytes …"(P9l 전체 실행에서 실패, 단독 재실행은 통과). 다시 나오면 해당 대기 조건을 본다. P8 상태 체크 탭 대기는 [P9zi](progress/P9zi-s8-form-editor-layout.md)에서 원인을 확인·수정하고 3회 연속 통과했다.
+- P9zl은 마지막 브라우저 동작 재확인과 전체 E2E 회귀 없이 완료 처리했다(사용자 결정 2026-10-28, 브라우저 rAF 지연 문제). P9zm 전체 E2E에서 `p9zl`·`p9zj`를 함께 확인한다 ([P9zl](progress/P9zl-s8-scroll-and-add-cards.md)).
 - Vitest 전체 실행에서 `HealthTab` "shows the binds of this System's check query"가 한 번씩 실패한다(P9ze·P9zf에서 각 1회, 단독 재실행은 통과). 원인은 조사하지 않았다 ([P9zf](progress/P9zf-s6-filters.md)).
 
 **보완이 필요한 오류**
