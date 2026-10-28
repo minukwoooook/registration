@@ -16,12 +16,24 @@ async function openSystem(page: Page, id: number, tab = "inputs") {
   return page.frameLocator("#app");
 }
 
-/** [+ Item별 Input Group 추가] with a listed Sub Category (P4b: no name, key from the type). */
+/** The unified add dialog, with a listed Item Type. */
 async function addGroup(app: FrameLocator, subcat: string) {
-  await app.getByRole("button", { name: "Item별 Input Group 추가" }).click();
-  const d = app.getByRole("dialog", { name: "Item별 Input Group 추가" });
-  await d.getByLabel("Item Type").click();
-  await app.getByTitle(subcat, { exact: true }).click();
+  await app.getByRole("button", { name: "+ 추가", exact: true }).click();
+  await app.getByRole("button", { name: "Group 추가", exact: true }).click();
+  const d = app.getByRole("dialog", { name: "Group 추가" });
+  await d.getByRole("radio", { name: /Item마다 입력받기/ }).check();
+  const field = d.getByLabel("Item Type");
+  const select = d.locator(".ant-select");
+  // A click during popup motion can finish without selecting. Wait for the selected
+  // value and repeat only the selection if needed, before moving to the Add button.
+  await expect(async () => {
+    if (!(await select.textContent())?.includes(subcat)) {
+      if ((await field.getAttribute("aria-expanded")) !== "true")
+        await field.click();
+      await app.getByTitle(subcat, { exact: true }).click({ timeout: 1500 });
+    }
+    await expect(select).toContainText(subcat, { timeout: 500 });
+  }).toPass({ timeout: 6000 });
   await d.getByRole("button", { name: "추가" }).click();
   await expect(d).toBeHidden();
 }
@@ -33,9 +45,11 @@ async function addInput(
   type: string,
   label: string,
 ) {
-  const button = section ? `${section}에 Input 추가` : "Input 추가";
-  await app.getByRole("button", { name: button, exact: true }).click();
+  await app.getByRole("button", { name: "+ 추가", exact: true }).click();
+  await app.getByRole("button", { name: "Input 추가", exact: true }).click();
   const d = app.getByRole("dialog", { name: "Input 추가" });
+  await d.getByLabel("추가할 위치").click();
+  await app.locator(`.ant-select-item[title="${section ?? "Common"}"]`).click();
   await d.getByLabel("라벨").fill(label);
   if (type !== "Text") {
     await d.getByLabel("타입").click();
@@ -87,11 +101,11 @@ test("ADMIN defines a PR System with all four input types and the Draft survives
   await app.getByLabel("기본값", { exact: true }).fill("PD_MAIN");
 
   await addGroup(app, "E2E Block");
-  await addInput(app, "e2e_block", "Button", "Owner Modules");
+  await addInput(app, "E2E Block", "Button", "Owner Modules");
   await pick(app, "옵션 출처", "쿼리");
   await app.getByLabel("다중 선택").click();
   await app.getByLabel("SQL").fill("SELECT 'm1' VALUE, 'm1' LABEL FROM DUAL");
-  await addInput(app, "e2e_block", "Checkbox", "Permission OK");
+  await addInput(app, "E2E Block", "Checkbox", "Permission OK");
 
   await save(app);
   await expect(app.getByText("저장됨")).toBeVisible();
@@ -215,13 +229,15 @@ test("a P System cannot take a Block Section or a :revision query", async ({
   const s = await createSystem(request, unique("PSYS"), "P");
   const app = await openSystem(page, s.id);
 
-  await app.getByRole("button", { name: "Item별 Input Group 추가" }).click();
-  const d = app.getByRole("dialog", { name: "Item별 Input Group 추가" });
+  await app.getByRole("button", { name: "+ 추가", exact: true }).click();
+  await app.getByRole("button", { name: "Group 추가", exact: true }).click();
+  const d = app.getByRole("dialog", { name: "Group 추가" });
+  await d.getByRole("radio", { name: /Item마다 입력받기/ }).check();
   await d.getByLabel("Item Type").click();
   const option = app.locator('.ant-select-item[title="E2E Block"]');
   await expect(option).toHaveClass(/ant-select-item-option-disabled/);
   await expect(option.getByText("P System에서 쓸 수 없음")).toBeVisible();
-  await d.getByText("Item별 Input Group 추가").click(); // closes the option list
+  await d.getByText("Group 추가", { exact: true }).click(); // closes the option list
   await d.getByRole("button", { name: "취소" }).click();
   await expect(d).toBeHidden();
 

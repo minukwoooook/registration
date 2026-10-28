@@ -59,7 +59,7 @@
 | [P9zg Input Group](plan/P9zg-input-group.md) | 완료 | 2026-10-28 | `p9zg-done` |
 | [P9zh PLM Name 바로가기 URL](plan/P9zh-project-new-plm-name-link.md) | 완료 | 2026-10-28 | `p9zh-done` |
 | [P9zi S8 입력 정의 배치 전환](plan/P9zi-s8-form-editor-layout.md) | 완료 | 2026-10-28 | `p9zi-done` |
-| [P9zj S8 추가 · 이동 · 삭제](plan/P9zj-s8-add-move-delete.md) | 대기 | | |
+| [P9zj S8 추가 · 이동 · 삭제](plan/P9zj-s8-add-move-delete.md) | 완료 | 2026-10-28 | `p9zj-done` |
 | [P9zk S8 설정 패널 · 저장 흐름](plan/P9zk-s8-settings-and-review.md) | 대기 | | |
 | P10 이관 준비 | 대기 | | |
 | P11 배치 연동 (Airflow) | 대기 | | |

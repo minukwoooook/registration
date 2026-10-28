@@ -5,13 +5,17 @@ import {
   addInput,
   addSection,
   canLink,
+  canMoveInput,
   chooseAttr,
   emptyGroups,
   fromDefinition,
   getAttr,
   moveGroup,
+  moveGroupTo,
   moveInput,
+  moveInputTo,
   moveSection,
+  moveSectionTo,
   removeGroup,
   renameGroup,
   setInputGroup,
@@ -151,10 +155,10 @@ describe("definitionModel", () => {
     s = moveInput(s, s[0].inputs[0].uid, -1); // already first: no-op
     expect(s[0].inputs.map((i) => i.inputKey)).toEqual(["b", "a"]);
     s = moveSection(s, s[1].uid, -1);
-    expect(s.map((x) => x.sectionKey)).toEqual(["blk", "common"]);
-    s = removeInput(s, s[1].inputs[0].uid);
-    expect(s[1].inputs.map((i) => i.inputKey)).toEqual(["a"]);
-    s = removeSection(s, s[0].uid);
+    expect(s.map((x) => x.sectionKey)).toEqual(["common", "blk"]);
+    s = removeInput(s, s[0].inputs[0].uid);
+    expect(s[0].inputs.map((i) => i.inputKey)).toEqual(["a"]);
+    s = removeSection(s, s[1].uid);
     expect(s.map((x) => x.sectionKey)).toEqual(["common"]);
   });
 
@@ -250,6 +254,100 @@ describe("definitionModel", () => {
     const link = { mode: "LINK" as const, systemCode: "JIRA", inputKey: "o" };
     expect(keys({ ...text, reuse: link })).toEqual(["regex"]);
     expect(keys({ ...text, reuse: { ...link, mode: "PREFILL" } })).toContain("default_value");
+  });
+});
+
+describe("P9zj move targets", () => {
+  function setup() {
+    let s = fromDefinition(DEFN);
+    s = addGroup(addGroup(s, "Env"), "Reg");
+    s = addInput(s, s[0].uid, { inputKey: "env", type: "TEXT", label: "Environment" }, "Env");
+    s = addInput(s, s[1].uid, { inputKey: "path", type: "TEXT", label: "Path" });
+    s = addInput(s, s[1].uid, { inputKey: "config", type: "TEXT", label: "Config" });
+    s = addSection(s, { sectionKey: "lbl", name: "Label", subcatType: "LABEL" });
+    return s;
+  }
+
+  it("inserts common Inputs before another Input and at the end of an empty Group", () => {
+    const s = setup();
+    const [a, b, env] = s[0].inputs;
+    const moved = moveInputTo(s, b.uid, { zone: "group:Env", beforeUid: env.uid });
+    expect(moved[0].inputs.map((i) => i.inputKey)).toEqual(["a", "b", "env"]);
+    expect(moved[0].inputs[1].inputGroup).toBe("Env");
+    const empty = moveInputTo(moved, a.uid, { zone: "group:Reg" });
+    expect(empty[0].inputs.map((i) => i.inputKey)).toEqual(["b", "env", "a"]);
+    expect(empty[0].inputs[2].inputGroup).toBe("Reg");
+    expect(empty[0].uid).toBe(s[0].uid);
+    const common = moveInputTo(empty, env.uid, { zone: s[0].uid });
+    expect(common[0].inputs.map((i) => i.inputKey)).toEqual(["env", "b", "a"]);
+    expect(common[0].inputs[0].inputGroup).toBeNull();
+    expect(s[0].inputs.map((i) => i.inputGroup ?? null)).toEqual([null, null, "Env"]);
+  });
+
+  it("reorders an Item Input only inside its own Section", () => {
+    const s = setup();
+    const [path, config] = s[1].inputs;
+    expect(
+      moveInputTo(s, config.uid, { zone: s[1].uid, beforeUid: path.uid })[1].inputs.map(
+        (i) => i.inputKey,
+      ),
+    ).toEqual(["config", "path"]);
+    expect(moveInputTo(s, path.uid, { zone: s[1].uid })[1].inputs.map((i) => i.inputKey)).toEqual([
+      "config",
+      "path",
+    ]);
+    for (const target of [{ zone: s[0].uid }, { zone: "group:Env" }, { zone: s[2].uid }]) {
+      expect(canMoveInput(s, path.uid, target)).toMatchObject({
+        allowed: false,
+        reason: expect.any(String),
+      });
+      expect(moveInputTo(s, path.uid, target)).toBe(s);
+    }
+    expect(moveInputTo(s, s[0].inputs[0].uid, { zone: s[1].uid })).toBe(s);
+  });
+
+  it("rejects missing targets, foreign beforeUid and stale identifiers without dropping Inputs", () => {
+    const s = setup();
+    const input = s[0].inputs[0];
+    for (const target of [
+      { zone: "missing" },
+      { zone: s[0].uid, beforeUid: "missing" },
+      { zone: "group:Env", beforeUid: s[1].inputs[0].uid },
+    ])
+      expect(moveInputTo(s, input.uid, target)).toBe(s);
+    expect(moveInputTo(s, "missing", { zone: s[0].uid })).toBe(s);
+    expect(moveInputTo(s, input.uid, { zone: s[0].uid, beforeUid: input.uid })).toBe(s);
+  });
+
+  it("moves whole Groups and Item Sections within their own kind, keeping Common first", () => {
+    const s = setup();
+    const moved = moveGroupTo(s, "Reg", "Env");
+    expect(moved[0].groups).toEqual(["Reg", "Env"]);
+    expect(moved[0].inputs).toEqual(s[0].inputs);
+    expect(moveGroupTo(s, "Common", "Env")).toBe(s);
+    expect(moveGroupTo(s, "Env", "Block")).toBe(s);
+    expect(moveSectionTo(s, s[0].uid)).toBe(s);
+    expect(moveSectionTo(s, s[2].uid, s[0].uid)).toBe(s);
+    const sections = moveSectionTo(s, s[2].uid, s[1].uid);
+    expect(sections.map((x) => x.sectionKey)).toEqual(["common", "lbl", "blk"]);
+    expect(sections[2].inputs).toEqual(s[1].inputs);
+    expect(moveSectionTo(sections, s[2].uid).map((x) => x.sectionKey)).toEqual([
+      "common",
+      "blk",
+      "lbl",
+    ]);
+  });
+
+  it("keeps every common zone contiguous after a sequence of moves", () => {
+    let s = setup();
+    const ids = s[0].inputs.map((i) => i.uid);
+    s = moveInputTo(s, ids[0], { zone: "group:Reg" });
+    s = moveInputTo(s, ids[2], { zone: "group:Reg", beforeUid: ids[0] });
+    s = moveGroupTo(s, "Reg", "Env");
+    s = moveInputTo(s, ids[1], { zone: "group:Env" });
+    expect(s[0].inputs.map((i) => i.inputKey)).toEqual(["env", "a", "b"]);
+    expect(s[0].inputs.map((i) => i.inputGroup)).toEqual(["Reg", "Reg", "Env"]);
+    expect(new Set(s[0].inputs.map((i) => i.uid))).toEqual(new Set(ids));
   });
 });
 

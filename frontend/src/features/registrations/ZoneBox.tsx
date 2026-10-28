@@ -7,6 +7,8 @@ export function ZoneBox({
   name,
   description,
   extra,
+  leading,
+  headRef,
   selected = false,
   onSelect,
   children,
@@ -15,6 +17,8 @@ export function ZoneBox({
   description?: string;
   /** Right end of the head: the remaining count (S5) or edit buttons (S8). */
   extra?: ReactNode;
+  leading?: ReactNode;
+  headRef?: (node: HTMLDivElement | null) => void;
   selected?: boolean;
   onSelect?: () => void;
   children?: ReactNode;
@@ -27,6 +31,7 @@ export function ZoneBox({
       style={{ border: `1px solid ${C.line}`, borderRadius: 7, padding: "8px 10px" }}
     >
       <div
+        ref={headRef}
         data-zone-head
         style={{
           display: "flex",
@@ -39,6 +44,7 @@ export function ZoneBox({
           border: `1px solid ${selected ? C.primary : "transparent"}`,
         }}
       >
+        {leading}
         <Head
           type={onSelect ? "button" : undefined}
           aria-label={onSelect ? name : undefined}

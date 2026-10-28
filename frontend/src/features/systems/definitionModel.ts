@@ -267,28 +267,115 @@ export function removeInput(state: EditorState, inputUid: string): EditorState {
   return state.map((s) => ({ ...s, inputs: s.inputs.filter((i) => i.uid !== inputUid) }));
 }
 
-function move<T extends { uid: string }>(items: T[], id: string, dir: -1 | 1): T[] {
-  const from = items.findIndex((x) => x.uid === id);
-  const to = from + dir;
-  if (from < 0 || to < 0 || to >= items.length) return items;
-  const out = [...items];
-  [out[from], out[to]] = [out[to], out[from]];
-  return out;
-}
-
 export function moveSection(state: EditorState, sectionUid: string, dir: -1 | 1): EditorState {
-  return move(state, sectionUid, dir);
+  const items = state.filter((s) => s.subcatType);
+  const at = items.findIndex((s) => s.uid === sectionUid);
+  if (at < 0 || !items[at + dir]) return state;
+  return moveSectionTo(state, sectionUid, items[at + (dir === -1 ? -1 : 2)]?.uid);
 }
 
 /** In the common Section an Input only moves inside its zone (Common or its Input Group). */
 export function moveInput(state: EditorState, inputUid: string, dir: -1 | 1): EditorState {
-  return state.map((s) => {
-    const at = s.inputs.findIndex((i) => i.uid === inputUid);
-    const next = s.inputs[at + dir];
-    if (at < 0 || !next) return s;
-    if (!s.subcatType && (next.inputGroup ?? null) !== (s.inputs[at].inputGroup ?? null)) return s;
-    return { ...s, inputs: move(s.inputs, inputUid, dir) };
+  const section = state.find((s) => s.inputs.some((i) => i.uid === inputUid));
+  const input = section?.inputs.find((i) => i.uid === inputUid);
+  if (!section || !input) return state;
+  const inputs = section.inputs.filter(
+    (i) => (i.inputGroup ?? null) === (input.inputGroup ?? null),
+  );
+  const at = inputs.findIndex((i) => i.uid === inputUid);
+  if (!inputs[at + dir]) return state;
+  return moveInputTo(state, inputUid, {
+    zone: input.inputGroup ? groupNodeId(input.inputGroup) : section.uid,
+    beforeUid: inputs[at + (dir === -1 ? -1 : 2)]?.uid,
   });
+}
+
+/** Selection id of the destination zone; an omitted beforeUid means its end. */
+export type InputTarget = { zone: string; beforeUid?: string };
+
+function inputDestination(state: EditorState, target: InputTarget) {
+  for (const section of state) {
+    if (section.uid === target.zone) return { section, group: null };
+    const group = section.groups?.find((g) => groupNodeId(g) === target.zone);
+    if (!section.subcatType && group) return { section, group };
+  }
+  return null;
+}
+
+export function canMoveInput(
+  state: EditorState,
+  inputUid: string,
+  target: InputTarget,
+): { allowed: boolean; reason?: string } {
+  const source = state.find((s) => s.inputs.some((i) => i.uid === inputUid));
+  const dest = inputDestination(state, target);
+  if (!source || !dest) return { allowed: false, reason: "이동할 Input이나 구역이 없습니다" };
+  if (source.uid !== dest.section.uid)
+    return {
+      allowed: false,
+      reason: source.subcatType
+        ? "Item별 Input Group의 Input은 다른 구역으로 옮길 수 없습니다"
+        : "공통 Input은 Item별 Input Group으로 옮길 수 없습니다",
+    };
+  if (
+    target.beforeUid &&
+    !dest.section.inputs.some(
+      (i) => i.uid === target.beforeUid && (i.inputGroup ?? null) === dest.group,
+    )
+  )
+    return { allowed: false, reason: "놓을 위치의 Input이 해당 구역에 없습니다" };
+  return { allowed: true };
+}
+
+export function moveInputTo(
+  state: EditorState,
+  inputUid: string,
+  target: InputTarget,
+): EditorState {
+  if (!canMoveInput(state, inputUid, target).allowed || target.beforeUid === inputUid) return state;
+  const dest = inputDestination(state, target)!;
+  const input = dest.section.inputs.find((i) => i.uid === inputUid)!;
+  const inputs = dest.section.inputs.filter((i) => i.uid !== inputUid);
+  const at = target.beforeUid ? inputs.findIndex((i) => i.uid === target.beforeUid) : inputs.length;
+  inputs.splice(at, 0, { ...input, inputGroup: dest.group });
+  const section = arrange({ ...dest.section, inputs });
+  if (
+    section.inputs.every(
+      (i, n) =>
+        i.uid === dest.section.inputs[n]?.uid &&
+        (i.inputGroup ?? null) === (dest.section.inputs[n]?.inputGroup ?? null),
+    )
+  )
+    return state;
+  return state.map((s) => (s === dest.section ? section : s));
+}
+
+export function moveGroupTo(state: EditorState, name: string, beforeName?: string): EditorState {
+  const common = state.find((s) => !s.subcatType);
+  const groups = common?.groups ?? [];
+  if (!groups.includes(name) || beforeName === name || (beforeName && !groups.includes(beforeName)))
+    return state;
+  const next = groups.filter((g) => g !== name);
+  next.splice(beforeName ? next.indexOf(beforeName) : next.length, 0, name);
+  if (next.every((g, n) => g === groups[n])) return state;
+  return onCommon(state, (s) => ({ ...s, groups: next }));
+}
+
+export function moveSectionTo(
+  state: EditorState,
+  sectionUid: string,
+  beforeUid?: string,
+): EditorState {
+  const section = state.find((s) => s.uid === sectionUid);
+  if (
+    !section?.subcatType ||
+    beforeUid === sectionUid ||
+    (beforeUid && !state.some((s) => s.uid === beforeUid && s.subcatType))
+  )
+    return state;
+  const next = state.filter((s) => s !== section);
+  next.splice(beforeUid ? next.findIndex((s) => s.uid === beforeUid) : next.length, 0, section);
+  return next.every((s, n) => s === state[n]) ? state : next;
 }
 
 // --- Input Group (spec.md → Input Group): the common Section's Inputs always read "ungrouped
@@ -337,14 +424,10 @@ export function removeGroup(state: EditorState, name: string): EditorState {
 
 /** The whole block moves among the Input Groups; Common stays on top. */
 export function moveGroup(state: EditorState, name: string, dir: -1 | 1): EditorState {
-  return onCommon(state, (s) => {
-    const groups = [...groupsOf(s)];
-    const from = groups.indexOf(name);
-    const to = from + dir;
-    if (from < 0 || to < 0 || to >= groups.length) return s;
-    [groups[from], groups[to]] = [groups[to], groups[from]];
-    return { ...s, groups };
-  });
+  const groups = state.find((s) => !s.subcatType)?.groups ?? [];
+  const at = groups.indexOf(name);
+  if (at < 0 || !groups[at + dir]) return state;
+  return moveGroupTo(state, name, groups[at + (dir === -1 ? -1 : 2)]);
 }
 
 /** Move an Input to the end of another zone (`null`: Common). */
@@ -353,12 +436,12 @@ export function setInputGroup(
   inputUid: string,
   inputGroup: string | null,
 ): EditorState {
-  return onCommon(state, (s) => {
-    const input = s.inputs.find((i) => i.uid === inputUid);
-    if (!input) return s;
-    const others = s.inputs.filter((i) => i.uid !== inputUid);
-    return { ...s, inputs: [...others, { ...input, inputGroup }] };
-  });
+  const common = state.find((s) => !s.subcatType);
+  return common
+    ? moveInputTo(state, inputUid, {
+        zone: inputGroup ? groupNodeId(inputGroup) : common.uid,
+      })
+    : state;
 }
 
 /** Input Groups without Inputs: saving drops them, so the editor asks first. */

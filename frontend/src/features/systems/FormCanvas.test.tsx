@@ -1,9 +1,16 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { InputDef, SubcatType } from "../../api/types";
 import { FormCanvas } from "./FormCanvas";
 import { addGroup, fromDefinition, groupNodeId } from "./definitionModel";
+
+// jsdom has no overlay layout. Keep the real sensors and drop measuring; the visual
+// clone is checked in Chromium so it cannot replace the active node with a zero rect here.
+vi.mock("@dnd-kit/core", async (original) => ({
+  ...(await original<typeof import("@dnd-kit/core")>()),
+  DragOverlay: () => null,
+}));
 
 const text = (inputKey: string, label: string, inputGroup?: string): InputDef => ({
   inputKey,
@@ -29,7 +36,6 @@ const blockSection = (sectionKey: string, name: string, ...inputs: InputDef[]) =
   inputs,
 });
 const SUBCATS = [{ typeCode: "BLOCK", typeName: "Block" }] as SubcatType[];
-
 const state = fromDefinition({
   sections: [commonSection(text("jira_key", "Jira Key")), blockSection("blk", "Block별")],
 });
@@ -54,43 +60,39 @@ function setup(over: Partial<Parameters<typeof FormCanvas>[0]> = {}) {
     readOnly: false,
     errorKeys: new Set<string>(),
     subcatTypes: SUBCATS,
-    onAddSection: vi.fn(),
-    onAddGroup: vi.fn(),
     onAddInput: vi.fn(),
     onMove: vi.fn(),
     onMoveGroup: vi.fn(),
     onRemove: vi.fn(),
     onRemoveGroup: vi.fn(),
+    onReorder: vi.fn(),
     ...over,
   };
   render(<FormCanvas {...props} />);
   return props;
 }
 const zone = (name: string) => within(screen.getByRole("group", { name }));
+async function menu(label: string, action: string) {
+  await userEvent.click(screen.getByRole("button", { name: `${label} 더보기` }));
+  const menus = await screen.findAllByRole("menu");
+  const opened =
+    menus.find((menu) => !menu.closest(".ant-dropdown-hidden, .ant-slide-up-leave")) ??
+    menus.at(-1)!;
+  return within(opened).findByRole("menuitem", { name: action });
+}
+afterEach(() => vi.restoreAllMocks());
 
 describe("FormCanvas", () => {
-  it("distinguishes once-only and per-Item zones, showing one set of Inputs", () => {
+  it("distinguishes once-only and per-Item zones with one set of Inputs, hiding Keys", () => {
     setup();
-    expect(zone("Common").getByText("Jira Key")).toBeInTheDocument();
     expect(zone("Common").getByText("한 번 입력")).toBeInTheDocument();
     expect(zone("Block별").getByText("Item마다 입력 · Block")).toBeInTheDocument();
     expect(screen.getAllByText("Jira Key")).toHaveLength(1);
-  });
-
-  it("keeps full labels as titles, but hides Input Keys from the form", () => {
-    setup();
-    for (const name of ["Jira Key", "Block별"])
-      expect(screen.getByTitle(name)).toHaveTextContent(name);
+    expect(screen.getByTitle("Jira Key")).toHaveTextContent("Jira Key");
     expect(screen.queryByText("jira_key")).not.toBeInTheDocument();
   });
 
-  it("selects an item on click", async () => {
-    const p = setup();
-    await userEvent.click(screen.getByText("Jira Key"));
-    expect(p.onSelect).toHaveBeenCalledWith(state[0].inputs[0].uid);
-  });
-
-  it("selects with the keyboard and separates selection from move/delete buttons", async () => {
+  it("keeps selection separate from handles and menus, with keyboard selection", async () => {
     const p = setup({ selected: state[0].inputs[0].uid });
     const select = screen.getByRole("button", { name: "Jira Key", pressed: true });
     select.focus();
@@ -98,12 +100,12 @@ describe("FormCanvas", () => {
     expect(p.onSelect).toHaveBeenCalledWith(state[0].inputs[0].uid);
     expect(select.querySelector("button, input, select")).toBeNull();
     vi.mocked(p.onSelect).mockClear();
-    await userEvent.click(screen.getByRole("button", { name: "jira_key 삭제" }));
+    await userEvent.click(await menu("Jira Key", "삭제"));
     expect(p.onRemove).toHaveBeenCalledWith(state[0].inputs[0].uid);
     expect(p.onSelect).not.toHaveBeenCalled();
   });
 
-  it("shows inert type shapes, required, description and Link source without editing values", () => {
+  it("shows inert type shapes, required, description and Link source", () => {
     const inputs = ["TEXT", "DROPDOWN", "BUTTON", "CHECKBOX"].map((type, n) => ({
       ...text(`key_${n}`, `Label ${n}`),
       type: type as InputDef["type"],
@@ -123,51 +125,32 @@ describe("FormCanvas", () => {
     expect(screen.getByText("SRC에서 연결 · 읽기 전용")).toBeInTheDocument();
   });
 
-  it("keeps empty Common when there are groups and explains an empty definition", () => {
-    setup({ state: addGroup(fromDefinition({ sections: [commonSection()] }), "Empty") });
-    expect(screen.getByRole("group", { name: "Common" })).toBeInTheDocument();
-    expect(screen.getByText("아직 Input이 없습니다")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Input 추가" })).toBeInTheDocument();
+  it("has only the first-Input entry in empty zones, and keeps empty Common", async () => {
+    const p = setup({ state: addGroup(fromDefinition({ sections: [commonSection()] }), "Empty") });
+    expect(screen.getAllByText("아직 Input이 없습니다")).toHaveLength(2);
+    await userEvent.click(zone("Empty").getByRole("button", { name: "첫 Input 추가" }));
+    expect(p.onAddInput).toHaveBeenCalledWith(p.state[0].uid, "Empty");
+    expect(screen.queryByRole("button", { name: "Input Group 추가" })).not.toBeInTheDocument();
   });
 
-  it("without Input Groups or Item groups lists the common inputs with no zones", async () => {
-    const commonOnly = [state[0]];
-    const p = setup({ state: commonOnly });
+  it("has no zone headers for a plain common list and no add button in a nonempty zone", () => {
+    setup({ state: [state[0]] });
     expect(screen.queryByRole("group")).not.toBeInTheDocument();
-    expect(screen.queryByRole("navigation", { name: "Group 바로가기" })).not.toBeInTheDocument();
-    expect(screen.getByText("Jira Key")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Input 추가" }));
-    expect(p.onAddInput).toHaveBeenCalledWith(commonOnly[0].uid, undefined);
-    await userEvent.click(screen.getByRole("button", { name: "Input Group 추가" }));
-    expect(p.onAddGroup).toHaveBeenCalled();
-    await userEvent.click(screen.getByRole("button", { name: "Item별 Input Group 추가" }));
-    expect(p.onAddSection).toHaveBeenCalled();
+    expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Input 추가/ })).not.toBeInTheDocument();
   });
 
-  it("jumps to and selects a zone without filtering the other zones", async () => {
+  it("jumps to and selects a zone without filtering, and orders zone kinds", async () => {
     const scroll = vi.fn();
-    const p = setup({ state: grouped, selected: groupNodeId("Env") });
-    screen.getByRole("group", { name: "Block별" }).parentElement!.scrollIntoView = scroll;
+    const p = setup({ state: addGroup(grouped, "QA"), selected: groupNodeId("Env") });
+    screen
+      .getByRole("group", { name: "Block별" })
+      .closest<HTMLElement>("[data-zone-uid]")!.scrollIntoView = scroll;
     const nav = within(screen.getByRole("navigation", { name: "Group 바로가기" }));
     expect(nav.getByRole("button", { name: "Env Input 2개", pressed: true })).toBeInTheDocument();
     await userEvent.click(nav.getByRole("button", { name: "Block별 Input 1개" }));
     expect(p.onSelect).toHaveBeenLastCalledWith(grouped[1].uid);
     expect(scroll).toHaveBeenCalledWith({ block: "start", behavior: "smooth" });
-    expect(screen.getAllByRole("group")).toHaveLength(5);
-  });
-
-  it("explains the two add buttons", () => {
-    setup();
-    expect(
-      screen.getByText("Input을 Group으로 묶어서 보여주고 싶을 때 추가하세요"),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("사전 정의된 Item마다 같은 Input들을 입력받도록 할 때 추가하세요"),
-    ).toBeInTheDocument();
-  });
-
-  it("orders Common, the Input Groups, then the Item zones; an empty one stays in the tree", () => {
-    setup({ state: addGroup(grouped, "QA") });
     expect(screen.getAllByRole("group").map((g) => g.getAttribute("aria-label"))).toEqual([
       "Common",
       "Env",
@@ -176,72 +159,152 @@ describe("FormCanvas", () => {
       "Block별",
       "Block 2",
     ]);
-    expect(zone("Env").getAllByText(/^[BC]$/)).toHaveLength(2);
   });
 
-  it("adds an Input into the zone whose button is pressed", async () => {
+  it("disables boundary menu moves and moves only inside the zone", async () => {
     const p = setup({ state: grouped });
-    await userEvent.click(screen.getByRole("button", { name: "Common에 Input 추가" }));
-    expect(p.onAddInput).toHaveBeenLastCalledWith(grouped[0].uid, undefined);
-    await userEvent.click(screen.getByRole("button", { name: "Env에 Input 추가" }));
-    expect(p.onAddInput).toHaveBeenLastCalledWith(grouped[0].uid, "Env");
-    await userEvent.click(screen.getByRole("button", { name: "blk에 Input 추가" }));
-    expect(p.onAddInput).toHaveBeenLastCalledWith(grouped[1].uid, undefined);
-  });
-
-  it("selects an Input Group by its head and Common by its head", async () => {
-    const p = setup({ state: grouped });
-    await userEvent.click(zone("Env").getByText("Env"));
-    expect(p.onSelect).toHaveBeenLastCalledWith(groupNodeId("Env"));
-    await userEvent.click(zone("Common").getByText("Common"));
-    expect(p.onSelect).toHaveBeenLastCalledWith(grouped[0].uid);
-  });
-
-  it("moves and removes an Input Group by its head; Common has neither", async () => {
-    const p = setup({ state: grouped });
-    expect(zone("Env").getByRole("button", { name: "Env 위로" })).toBeDisabled();
-    expect(zone("Reg").getByRole("button", { name: "Reg 아래로" })).toBeDisabled();
-    await userEvent.click(zone("Reg").getByRole("button", { name: "Reg 위로" }));
-    expect(p.onMoveGroup).toHaveBeenCalledWith("Reg", -1);
-    await userEvent.click(zone("Env").getByRole("button", { name: "Env 삭제" }));
-    expect(p.onRemoveGroup).toHaveBeenCalledWith("Env");
-    expect(screen.queryByRole("button", { name: "Common 위로" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Common 삭제" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "common 삭제" })).not.toBeInTheDocument();
-  });
-
-  it("moves an Input only inside its zone", async () => {
-    const p = setup({ state: grouped });
-    expect(screen.getByRole("button", { name: "a 위로" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "a 아래로" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "b 위로" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "c 아래로" })).toBeDisabled();
-    await userEvent.click(screen.getByRole("button", { name: "c 위로" }));
+    expect(await menu("A", "위로")).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(screen.getByRole("button", { name: "A 더보기" }));
+    expect(await menu("C", "아래로")).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(screen.getByRole("button", { name: "C 더보기" }));
+    const up = await menu("C", "위로");
+    await waitFor(
+      async () => {
+        await userEvent.click(up);
+      },
+      { timeout: 5000 },
+    );
     expect(p.onMove).toHaveBeenCalledWith(grouped[0].inputs[2].uid, -1);
+    expect(screen.queryByRole("button", { name: "c 위로" })).not.toBeInTheDocument();
   });
 
-  it("moves and removes Item zones among themselves", async () => {
+  it("moves and removes Group heads by their visible names; Common has no handle or menu", async () => {
     const p = setup({ state: grouped });
-    expect(screen.getByRole("button", { name: "blk 위로" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "blk2 아래로" })).toBeDisabled();
-    await userEvent.click(screen.getByRole("button", { name: "blk2 위로" }));
-    expect(p.onMove).toHaveBeenCalledWith(grouped[2].uid, -1);
-    await userEvent.click(screen.getByRole("button", { name: "blk 삭제" }));
+    await userEvent.click(await menu("Reg", "위로"));
+    expect(p.onMoveGroup).toHaveBeenCalledWith("Reg", -1);
+    await userEvent.click(await menu("Env", "삭제"));
+    expect(p.onRemoveGroup).toHaveBeenCalledWith("Env");
+    await userEvent.click(await menu("Block별", "삭제"));
     expect(p.onRemove).toHaveBeenCalledWith(grouped[1].uid);
-    await userEvent.click(screen.getByRole("button", { name: "x 삭제" }));
-    expect(p.onRemove).toHaveBeenCalledWith(grouped[1].inputs[0].uid);
+    expect(screen.queryByRole("button", { name: "Common 옮기기" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Common 더보기" })).not.toBeInTheDocument();
   });
 
-  it("has no edit buttons when read-only", () => {
-    setup({ state: grouped, readOnly: true });
-    for (const name of ["Input Group 추가", "Item별 Input Group 추가", "a 삭제", "Env 위로"])
-      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
-    expect(screen.getByRole("group", { name: "Env" })).toBeInTheDocument();
+  it("moves the selected Input with Alt+arrows without selecting another Input", async () => {
+    const p = setup({ state: grouped, selected: grouped[0].inputs[2].uid });
+    screen.getByRole("button", { name: "C", pressed: true }).focus();
+    await userEvent.keyboard("{Alt>}{ArrowUp}{/Alt}");
+    expect(p.onMove).toHaveBeenCalledWith(grouped[0].inputs[2].uid, -1);
+    expect(p.onSelect).not.toHaveBeenCalled();
   });
 
-  it("marks items that have violations", () => {
-    setup({ errorKeys: new Set(["jira_key"]) });
-    const row = screen.getByText("Jira Key").closest("[data-node]")!;
-    expect(within(row as HTMLElement).getByText("오류")).toBeInTheDocument();
+  it("has no handles, menus or add buttons when read-only and marks violations", () => {
+    setup({ state: grouped, readOnly: true, errorKeys: new Set(["a"]) });
+    expect(
+      screen.queryByRole("button", { name: /옮기기|더보기|Input 추가/ }),
+    ).not.toBeInTheDocument();
+    expect(within(screen.getByRole("button", { name: "A" })).getByText("오류")).toBeInTheDocument();
+  });
+
+  function measureTargets() {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const targets = [...document.querySelectorAll("[data-dnd-id]")];
+      const active = document.querySelector(
+        '[data-dnd-id]:has(button[aria-roledescription="draggable"][aria-pressed="true"])',
+      );
+      const node = this.querySelector(".reg-canvas-drag-overlay")
+        ? active
+        : this.closest("[data-dnd-id]");
+      const at = targets.indexOf(node ?? this);
+      return {
+        top: Math.max(0, at) * 80,
+        left: 0,
+        right: 300,
+        bottom: Math.max(0, at) * 80 + 64,
+        width: 300,
+        height: 64,
+        x: 0,
+        y: Math.max(0, at) * 80,
+        toJSON() {},
+      };
+    });
+  }
+
+  it("uses KeyboardSensor to move a common Input into an empty Input Group", async () => {
+    measureTargets();
+    const s = addGroup(fromDefinition({ sections: [commonSection(text("a", "A"))] }), "Empty");
+    const p = setup({ state: s });
+    screen.getByRole("button", { name: "A 옮기기" }).focus();
+    await userEvent.keyboard(" ");
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "A 옮기기" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      ),
+    );
+    await userEvent.keyboard("{ArrowDown}");
+    await waitFor(() =>
+      expect(document.querySelector(`[data-drop-end="${s[0].uid}"]`)).toHaveClass(
+        "reg-canvas-drop-over",
+      ),
+    );
+    await userEvent.keyboard("{ArrowDown}");
+    await waitFor(() =>
+      expect(screen.getByRole("status", { name: "이동 안내" })).toHaveTextContent(
+        "Empty의 1번째 위치",
+      ),
+    );
+    await userEvent.keyboard(" ");
+    await waitFor(() => expect(p.onReorder).toHaveBeenCalled());
+    expect(vi.mocked(p.onReorder).mock.calls.at(-1)![0][0].inputs[0].inputGroup).toBe("Empty");
+  });
+
+  it("rejects a keyboard drop across Sections and Escape never changes state", async () => {
+    measureTargets();
+    const s = fromDefinition({
+      sections: [commonSection(), blockSection("blk", "Block", text("path", "Path"))],
+    });
+    const p = setup({ state: s });
+    screen.getByRole("button", { name: "Path 옮기기" }).focus();
+    await userEvent.keyboard(" ");
+    await userEvent.keyboard("{ArrowUp}{ArrowUp}{ArrowUp}");
+    await waitFor(() =>
+      expect(screen.getByRole("status", { name: "이동 안내" })).toHaveTextContent(
+        "다른 구역으로 옮길 수 없습니다",
+      ),
+    );
+    await userEvent.keyboard(" ");
+    expect(p.onReorder).not.toHaveBeenCalled();
+    screen.getByRole("button", { name: "Path 옮기기" }).focus();
+    await userEvent.keyboard(" {ArrowUp}{Escape}");
+    expect(p.onReorder).not.toHaveBeenCalled();
+  });
+
+  it("announces the actual resulting position when moving to the end of its own zone", async () => {
+    measureTargets();
+    const s = fromDefinition({ sections: [commonSection(text("a", "A"), text("b", "B"))] });
+    const p = setup({ state: s });
+    screen.getByRole("button", { name: "A 옮기기" }).focus();
+    await userEvent.keyboard(" ");
+    await userEvent.keyboard("{ArrowDown}");
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "B" }).closest("[data-node]")).toHaveClass(
+        "reg-canvas-drop-over",
+      ),
+    );
+    await userEvent.keyboard("{ArrowDown}");
+    await waitFor(() =>
+      expect(document.querySelector("[data-drop-end]")).toHaveClass("reg-canvas-drop-over"),
+    );
+    expect(screen.getByRole("status", { name: "이동 안내" })).toHaveTextContent(
+      "Common의 2번째 위치",
+    );
+    await userEvent.keyboard(" ");
+    expect(vi.mocked(p.onReorder).mock.calls.at(-1)![0][0].inputs).toMatchObject([
+      { inputKey: "b" },
+      { inputKey: "a" },
+    ]);
   });
 });

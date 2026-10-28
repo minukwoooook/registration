@@ -1,218 +1,409 @@
+import { DownOutlined, HolderOutlined, MoreOutlined, PlusOutlined } from "@ant-design/icons";
 import {
-  ArrowDownOutlined,
-  ArrowUpOutlined,
-  DeleteOutlined,
-  DownOutlined,
-  PlusOutlined,
-} from "@ant-design/icons";
-import { Button, Space, Tag } from "antd";
-import { useRef, type CSSProperties } from "react";
+  DndContext,
+  DragOverlay,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  pointerWithin,
+  useDraggable,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type Active,
+  type Over,
+} from "@dnd-kit/core";
+import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
+import { useCombinedRefs } from "@dnd-kit/utilities";
+import { Button, Dropdown, Space, Tag } from "antd";
+import { useRef, useState } from "react";
 import type { SubcatType } from "../../api/types";
 import { C } from "../../app/theme";
 import { SourceBadge } from "../../components/SourceBadge";
 import { ZoneBox } from "../registrations/ZoneBox";
-import { zonesOf, type Zone } from "../registrations/zones";
-import { groupNodeId, type EditorState, type EInput, type ESection } from "./definitionModel";
+import { COMMON, zonesOf, type Zone } from "../registrations/zones";
+import {
+  canMoveInput,
+  groupNodeId,
+  moveGroupTo,
+  moveInputTo,
+  moveSectionTo,
+  type EditorState,
+  type EInput,
+  type ESection,
+} from "./definitionModel";
 
 type Props = {
   state: EditorState;
   selected: string | null;
   onSelect: (uid: string) => void;
   readOnly: boolean;
-  /** Section/Input keys the last save rejected. */
   errorKeys: Set<string>;
   subcatTypes: SubcatType[];
-  onAddSection: () => void;
-  onAddGroup: () => void;
-  /** `inputGroup`: the Input Group zone the Input goes into. */
   onAddInput: (sectionUid: string, inputGroup?: string) => void;
   onMove: (uid: string, dir: -1 | 1) => void;
   onMoveGroup: (name: string, dir: -1 | 1) => void;
   onRemove: (uid: string) => void;
   onRemoveGroup: (name: string) => void;
+  onReorder: (state: EditorState) => void;
 };
+type CanvasZone = Zone<ESection, EInput>;
+type CanvasProps = Props & { dragNode?: Node; dropRejected?: boolean };
+type Node = {
+  kind: "input" | "common" | "group" | "item" | "end" | "groupEnd";
+  uid: string;
+  label: string;
+  zone: string;
+  zoneKind: CanvasZone["kind"];
+  beforeUid?: string;
+};
+const zoneId = (z: CanvasZone) => (z.kind === "group" ? groupNodeId(z.name) : z.section.uid);
 
-// S8 form-shaped definition selection. Shapes are spans, not editable PM controls, so selection
-// is a native button and never nests an interactive control or the move/delete buttons.
+/** Only this function interprets drops. The pure editing model owns the resulting order. */
+function drop(state: EditorState, active: Active, over: Over | null) {
+  const source = active.data.current?.node as Node | undefined;
+  const target = over?.data.current?.node as Node | undefined;
+  if (!source || !target) return { next: state, reason: "놓을 위치를 고르세요" };
+  if (source.kind === "input") {
+    const destination = {
+      zone: target.zone,
+      beforeUid: target.kind === "input" ? target.uid : undefined,
+    };
+    const check = canMoveInput(state, source.uid, destination);
+    if (!check.allowed) return { next: state, reason: check.reason };
+    return { next: moveInputTo(state, source.uid, destination) };
+  }
+  if (
+    (source.kind === "group" || source.kind === "item") &&
+    (target.kind === source.kind ||
+      (target.kind === "groupEnd" && target.zoneKind === source.zoneKind))
+  ) {
+    return {
+      next:
+        source.kind === "group"
+          ? moveGroupTo(state, source.label, target.kind === "groupEnd" ? undefined : target.label)
+          : moveSectionTo(state, source.uid, target.kind === "groupEnd" ? undefined : target.uid),
+    };
+  }
+  return { next: state, reason: "Group은 같은 종류의 Group 사이에만 놓을 수 있습니다" };
+}
+
 export function FormCanvas(props: Props) {
   const zoneNodes = useRef(new Map<string, HTMLDivElement>());
-  const { state, readOnly } = props;
+  const { state } = props;
   const common = state.find((s) => !s.subcatType);
   const zones = zonesOf<EInput, ESection>(state, { keepEmpty: true, groupOrder: common?.groups });
-  const empty = state.every((s) => s.inputs.length === 0);
-  const emptyNotice = empty && <div style={{ color: C.muted }}>아직 Input이 없습니다</div>;
-  const addButtons = !readOnly && (
-    <Space orientation="vertical" style={{ width: "100%" }} size={10}>
-      <AddButton
-        label="Input Group 추가"
-        help="Input을 Group으로 묶어서 보여주고 싶을 때 추가하세요"
-        onClick={props.onAddGroup}
-      />
-      <AddButton
-        label="Item별 Input Group 추가"
-        help="사전 정의된 Item마다 같은 Input들을 입력받도록 할 때 추가하세요"
-        onClick={props.onAddSection}
-      />
-    </Space>
+  const shown: CanvasZone[] =
+    zones ??
+    (common ? [{ kind: "common", name: COMMON, section: common, inputs: common.inputs }] : []);
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
-  if (!zones) {
-    return (
-      <Space orientation="vertical" style={{ width: "100%" }}>
-        {emptyNotice}
-        {common && <Inputs inputs={common.inputs} props={props} />}
-        {!readOnly && common && (
-          <Button
-            block
-            type="dashed"
-            icon={<PlusOutlined />}
-            aria-label="Input 추가"
-            onClick={() => props.onAddInput(common.uid, undefined)}
-          >
-            Input 추가
-          </Button>
-        )}
-        {addButtons}
-      </Space>
-    );
-  }
-  const groups = zones.filter((z) => z.kind === "group");
-  const items = zones.filter((z) => z.kind === "item");
+  const [dragging, setDragging] = useState<Node | null>(null);
+  const [dropRejected, setDropRejected] = useState(false);
+  const canvasProps = { ...props, dragNode: dragging ?? undefined, dropRejected };
+  const [notice, setNotice] = useState("");
+  const position = ({ active, over }: { active: Active; over: Over | null }) => {
+    const result = drop(state, active, over);
+    if (result.reason) return `놓을 수 없는 위치입니다. ${result.reason}`;
+    const source = active.data.current?.node as Node;
+    const target = over?.data.current?.node as Node;
+    if (source.kind !== "input") {
+      const peers =
+        source.kind === "group"
+          ? (result.next.find((s) => !s.subcatType)?.groups ?? [])
+          : result.next.filter((s) => s.subcatType).map((s) => s.uid);
+      const at = peers.indexOf(source.kind === "group" ? source.label : source.uid) + 1;
+      return `${source.kind === "group" ? "Input Group" : "Item별 Input Group"}의 ${at}번째 위치`;
+    }
+    const z = shown.find((z) => zoneId(z) === target.zone)!;
+    const inputs = result.next
+      .find((s) => s.uid === z.section.uid)!
+      .inputs.filter(
+        (i) => z.kind === "item" || (i.inputGroup ?? null) === (z.kind === "group" ? z.name : null),
+      );
+    return `${z.name}의 ${inputs.findIndex((i) => i.uid === source.uid) + 1}번째 위치`;
+  };
   return (
-    <div>
-      <nav aria-label="Group 바로가기" className="reg-canvas-shortcuts">
-        {zones.map((z) => {
-          const id = zoneId(z);
-          return (
+    <DndContext
+      sensors={sensors}
+      autoScroll={{ threshold: { x: 0.1, y: 0.05 } }}
+      collisionDetection={(args) => {
+        const hits = pointerWithin(args);
+        return hits.length ? hits : args.pointerCoordinates ? [] : closestCenter(args);
+      }}
+      accessibility={{
+        screenReaderInstructions: {
+          draggable: "Space로 잡고 위아래 화살표로 옮기세요. Space로 놓고 Escape로 취소합니다.",
+        },
+        announcements: {
+          onDragStart: ({ active }) => `${active.data.current?.node.label}를 잡았습니다`,
+          onDragOver: position,
+          onDragEnd: (event) =>
+            drop(state, event.active, event.over).reason
+              ? position(event)
+              : `${event.active.data.current?.node.label}를 놓았습니다`,
+          onDragCancel: () => "이동을 취소했습니다",
+        },
+      }}
+      onDragStart={({ active }) => {
+        setDragging(active.data.current?.node ?? null);
+        setNotice("");
+      }}
+      onDragOver={(event) => {
+        setNotice(position(event));
+        setDropRejected(!!drop(state, event.active, event.over).reason);
+      }}
+      onDragCancel={() => {
+        setDragging(null);
+        setNotice("");
+      }}
+      onDragEnd={({ active, over }) => {
+        const result = drop(state, active, over);
+        if (result.next !== state) props.onReorder(result.next);
+        setDragging(null);
+        setNotice(result.reason ?? "");
+      }}
+    >
+      {zones && (
+        <nav aria-label="Group 바로가기" className="reg-canvas-shortcuts">
+          {zones.map((z) => (
             <Button
-              key={id}
+              key={zoneId(z)}
               size="small"
               aria-label={`${z.name} Input ${z.inputs.length}개`}
-              aria-pressed={props.selected === id || z.inputs.some((i) => i.uid === props.selected)}
+              aria-pressed={
+                props.selected === zoneId(z) || z.inputs.some((i) => i.uid === props.selected)
+              }
               onClick={() => {
-                zoneNodes.current.get(id)?.scrollIntoView({ block: "start", behavior: "smooth" });
-                props.onSelect(id);
+                zoneNodes.current
+                  .get(zoneId(z))
+                  ?.scrollIntoView({ block: "start", behavior: "smooth" });
+                props.onSelect(zoneId(z));
               }}
             >
               {z.name} <span style={{ color: C.muted }}>Input {z.inputs.length}개</span>
             </Button>
+          ))}
+        </nav>
+      )}
+      <div role="status" aria-label="이동 안내" className="reg-canvas-drag-status">
+        {notice}
+      </div>
+      <Space orientation="vertical" style={{ width: "100%" }}>
+        {shown.map((z) => {
+          const peers = shown.filter((x) => x.kind === z.kind);
+          return (
+            <div
+              key={zoneId(z)}
+              className="reg-canvas-zone-wrapper"
+              data-zone-uid={zoneId(z)}
+              ref={(node) => {
+                if (node) zoneNodes.current.set(zoneId(z), node);
+                else zoneNodes.current.delete(zoneId(z));
+              }}
+            >
+              {zones ? (
+                <ZoneNode
+                  zone={z}
+                  props={canvasProps}
+                  first={peers[0] === z}
+                  last={peers.at(-1) === z}
+                />
+              ) : (
+                <Inputs zone={z} props={canvasProps} />
+              )}
+              {z.kind !== "common" && peers.at(-1) === z && (
+                <DropEnd
+                  node={{
+                    kind: "groupEnd",
+                    uid: `group-end:${z.kind}`,
+                    label: `${z.kind === "group" ? "Input Group" : "Item별 Input Group"} 끝`,
+                    zone: zoneId(z),
+                    zoneKind: z.kind,
+                  }}
+                  props={canvasProps}
+                />
+              )}
+            </div>
           );
         })}
-      </nav>
-      <Space orientation="vertical" style={{ width: "100%" }}>
-        {emptyNotice}
-        {empty && !readOnly && common && (
-          <Button
-            aria-label="Input 추가"
-            icon={<PlusOutlined />}
-            onClick={() => props.onAddInput(common.uid, undefined)}
-          >
-            Input 추가
-          </Button>
-        )}
-        {zones.map((z) => (
-          <div
-            key={zoneId(z)}
-            data-zone-uid={zoneId(z)}
-            ref={(node) => {
-              if (node) zoneNodes.current.set(zoneId(z), node);
-              else zoneNodes.current.delete(zoneId(z));
-            }}
-          >
-            <ZoneNode
-              zone={z}
-              props={props}
-              first={(z.kind === "group" ? groups : items)[0] === z}
-              last={(z.kind === "group" ? groups : items).at(-1) === z}
-            />
-          </div>
-        ))}
-        {addButtons}
       </Space>
-    </div>
+      <DragOverlay dropAnimation={null}>
+        {dragging != null && <div className="reg-canvas-drag-overlay">{dragging.label}</div>}
+      </DragOverlay>
+    </DndContext>
   );
 }
 
-const zoneId = (z: Zone<ESection, EInput>) =>
-  z.kind === "group" ? groupNodeId(z.name) : z.section.uid;
-
-function AddButton({ label, help, onClick }: { label: string; help: string; onClick: () => void }) {
-  return (
-    <div>
-      <Button block icon={<PlusOutlined />} aria-label={label} onClick={onClick}>
-        {label}
-      </Button>
-      <div style={{ fontSize: 12, color: C.muted, marginTop: 4 }}>{help}</div>
-    </div>
-  );
+/** A handle owns the drag listeners; selection and menu buttons are its siblings. */
+function useCanvasNode(node: Node, props: CanvasProps) {
+  const id = node.uid;
+  const {
+    setNodeRef: setDragNode,
+    setActivatorNodeRef,
+    attributes,
+    listeners,
+    isDragging,
+  } = useDraggable({
+    id,
+    data: { node },
+    disabled:
+      props.readOnly || node.kind === "common" || node.kind === "end" || node.kind === "groupEnd",
+  });
+  const { setNodeRef: setDropNode, isOver } = useDroppable({
+    id,
+    data: { node },
+    disabled: props.readOnly,
+  });
+  const combinedRef = useCombinedRefs(setDragNode, setDropNode);
+  const rejected = props.dropRejected;
+  return {
+    ref: (element: HTMLDivElement | null) => {
+      combinedRef(element);
+      if (element) element.dataset.dndId = id;
+    },
+    className: [
+      "reg-canvas-drop",
+      isOver ? (rejected ? "reg-canvas-drop-rejected" : "reg-canvas-drop-over") : "",
+      isDragging ? "reg-canvas-dragging" : "",
+    ].join(" "),
+    handle: !props.readOnly && node.kind !== "common" && (
+      <Button
+        size="small"
+        type="text"
+        icon={<HolderOutlined />}
+        className="reg-canvas-drag-handle"
+        {...attributes}
+        {...listeners}
+        ref={setActivatorNodeRef}
+        aria-label={`${node.label} 옮기기`}
+      />
+    ),
+  };
 }
 
 function ZoneNode({
-  zone,
+  zone: z,
   props,
   first,
   last,
 }: {
-  zone: Zone<ESection, EInput>;
-  props: Props;
+  zone: CanvasZone;
+  props: CanvasProps;
   first: boolean;
   last: boolean;
 }) {
-  const { section, name, kind } = zone;
-  // Buttons are named by what ADMINs see: the Input Group name, else the Section Key.
-  const label = kind === "item" ? section.sectionKey : name;
-  const id = kind === "group" ? groupNodeId(name) : section.uid;
-  const extra = !props.readOnly && (
-    <span style={KEEP}>
-      <Button
-        size="small"
-        type="text"
-        icon={<PlusOutlined />}
-        aria-label={`${label}에 Input 추가`}
-        onClick={() => props.onAddInput(section.uid, kind === "group" ? name : undefined)}
-      />
-      {kind !== "common" && (
-        <MoveRemove
-          label={label}
-          first={first}
-          last={last}
-          onMove={(dir) =>
-            kind === "group" ? props.onMoveGroup(name, dir) : props.onMove(id, dir)
-          }
-          onRemove={() => (kind === "group" ? props.onRemoveGroup(name) : props.onRemove(id))}
-        />
-      )}
-    </span>
+  const id = zoneId(z);
+  const { ref, className, handle } = useCanvasNode(
+    { kind: z.kind, uid: id, label: z.name, zone: id, zoneKind: z.kind },
+    props,
   );
   return (
-    <ZoneBox
-      name={name}
-      description={
-        kind === "item"
-          ? `Item마다 입력 · ${props.subcatTypes.find((t) => t.typeCode === section.subcatType)?.typeName ?? section.subcatType}`
-          : "한 번 입력"
-      }
-      selected={props.selected === id}
-      onSelect={() => props.onSelect(id)}
-      extra={
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-          {props.errorKeys.has(section.sectionKey) && kind !== "group" && (
-            <Tag color="error" style={KEEP}>
-              오류
-            </Tag>
-          )}
-          {extra}
-        </span>
-      }
+    <div
+      className={`reg-canvas-zone ${props.selected === id ? "reg-canvas-selected" : ""} ${className}`}
     >
-      <Inputs inputs={zone.inputs} props={props} />
-    </ZoneBox>
+      <ZoneBox
+        name={z.name}
+        description={
+          z.kind === "item"
+            ? `Item마다 입력 · ${props.subcatTypes.find((t) => t.typeCode === z.section.subcatType)?.typeName ?? z.section.subcatType}`
+            : "한 번 입력"
+        }
+        selected={props.selected === id}
+        onSelect={() => props.onSelect(id)}
+        headRef={ref}
+        leading={handle}
+        extra={
+          <>
+            {props.errorKeys.has(z.section.sectionKey) && z.kind !== "group" && (
+              <Tag color="error">오류</Tag>
+            )}
+            {!props.readOnly && z.kind !== "common" && (
+              <MoveMenu
+                label={z.name}
+                first={first}
+                last={last}
+                onMove={(dir) =>
+                  z.kind === "group" ? props.onMoveGroup(z.name, dir) : props.onMove(id, dir)
+                }
+                onRemove={() =>
+                  z.kind === "group" ? props.onRemoveGroup(z.name) : props.onRemove(id)
+                }
+              />
+            )}
+          </>
+        }
+      >
+        <Inputs zone={z} props={props} />
+      </ZoneBox>
+    </div>
   );
 }
 
-/** ↑↓ stay inside the list it is given (its zone). */
-function Inputs({ inputs, props }: { inputs: EInput[]; props: Props }) {
-  return inputs.map((i, n) => (
-    <div key={i.uid} data-node className="reg-canvas-input">
+function Inputs({ zone: z, props }: { zone: CanvasZone; props: CanvasProps }) {
+  return (
+    <>
+      {z.inputs.map((i, n) => (
+        <InputNode
+          key={i.uid}
+          input={i}
+          zone={z}
+          props={props}
+          first={n === 0}
+          last={n === z.inputs.length - 1}
+        />
+      ))}
+      {!z.inputs.length && <div style={{ color: C.muted }}>아직 Input이 없습니다</div>}
+      {!z.inputs.length && !props.readOnly && (
+        <Button
+          aria-label="첫 Input 추가"
+          type="dashed"
+          icon={<PlusOutlined />}
+          onClick={() => props.onAddInput(z.section.uid, z.kind === "group" ? z.name : undefined)}
+        >
+          첫 Input 추가
+        </Button>
+      )}
+      <DropEnd
+        node={{
+          kind: "end",
+          uid: `end:${zoneId(z)}`,
+          label: `${z.name} 끝`,
+          zone: zoneId(z),
+          zoneKind: z.kind,
+        }}
+        props={props}
+      />
+    </>
+  );
+}
+
+function InputNode({
+  input: i,
+  zone: z,
+  props,
+  first,
+  last,
+}: {
+  input: EInput;
+  zone: CanvasZone;
+  props: CanvasProps;
+  first: boolean;
+  last: boolean;
+}) {
+  const { ref, className, handle } = useCanvasNode(
+    { kind: "input", uid: i.uid, label: i.label, zone: zoneId(z), zoneKind: z.kind },
+    props,
+  );
+  return (
+    <div
+      ref={ref}
+      data-node
+      className={`reg-canvas-input ${props.selected === i.uid ? "reg-canvas-selected" : ""} ${className}`}
+    >
+      {handle}
       <button
         type="button"
         className="reg-canvas-select"
@@ -220,18 +411,36 @@ function Inputs({ inputs, props }: { inputs: EInput[]; props: Props }) {
         aria-label={i.label}
         aria-pressed={props.selected === i.uid}
         onClick={() => props.onSelect(i.uid)}
+        onKeyDown={(event) => {
+          if (
+            event.altKey &&
+            !props.readOnly &&
+            props.selected === i.uid &&
+            (event.key === "ArrowUp" || event.key === "ArrowDown")
+          ) {
+            event.preventDefault();
+            if (event.key === "ArrowUp" ? !first : !last)
+              props.onMove(i.uid, event.key === "ArrowUp" ? -1 : 1);
+          }
+        }}
       >
         <span className="reg-canvas-label">
-          <span title={i.label} style={{ ...CUT, fontSize: 12, fontWeight: 600 }}>
+          <span
+            title={i.label}
+            style={{
+              minWidth: 0,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+              fontSize: 12,
+              fontWeight: 600,
+            }}
+          >
             {i.label}
           </span>
           {i.required && <span style={{ color: C.required }}>*</span>}
           <span style={{ color: C.muted, fontSize: 11, marginLeft: "auto" }}>{i.type}</span>
-          {props.errorKeys.has(i.inputKey) && (
-            <Tag color="error" style={KEEP}>
-              오류
-            </Tag>
-          )}
+          {props.errorKeys.has(i.inputKey) && <Tag color="error">오류</Tag>}
         </span>
         <span data-input-type={i.type} className="reg-canvas-control" aria-hidden="true">
           {i.type === "DROPDOWN" ? (
@@ -256,30 +465,41 @@ function Inputs({ inputs, props }: { inputs: EInput[]; props: Props }) {
         )}
       </button>
       {!props.readOnly && (
-        <span style={KEEP}>
-          <MoveRemove
-            label={i.inputKey}
-            first={n === 0}
-            last={n === inputs.length - 1}
-            onMove={(dir) => props.onMove(i.uid, dir)}
-            onRemove={() => props.onRemove(i.uid)}
-          />
-        </span>
+        <MoveMenu
+          label={i.label}
+          first={first}
+          last={last}
+          onMove={(dir) => props.onMove(i.uid, dir)}
+          onRemove={() => props.onRemove(i.uid)}
+        />
       )}
     </div>
-  ));
+  );
 }
 
-// One line per node: names give way first and end in …; tags and buttons keep their size.
-const CUT: CSSProperties = {
-  minWidth: 0,
-  overflow: "hidden",
-  textOverflow: "ellipsis",
-  whiteSpace: "nowrap",
-};
-const KEEP: CSSProperties = { flexShrink: 0, whiteSpace: "nowrap", marginInlineEnd: 0 };
+function DropEnd({ node, props }: { node: Node; props: CanvasProps }) {
+  const { setNodeRef, isOver } = useDroppable({
+    id: node.uid,
+    data: { node },
+    disabled: props.readOnly,
+  });
+  const source = props.dragNode;
+  const visible = source && (node.kind !== "groupEnd" || source.kind === node.zoneKind);
+  const reason = props.dropRejected;
+  return (
+    <div
+      ref={setNodeRef}
+      data-dnd-id={node.uid}
+      data-drop-end={node.zone}
+      className={`reg-canvas-drop-end ${node.kind === "groupEnd" ? "reg-canvas-group-end" : ""} ${visible ? "reg-canvas-drop-end-active" : ""} ${isOver ? (reason ? "reg-canvas-drop-rejected" : "reg-canvas-drop-over") : ""}`}
+      aria-hidden="true"
+    >
+      {visible && node.kind !== "groupEnd" ? node.label : "\u00a0"}
+    </div>
+  );
+}
 
-function MoveRemove({
+function MoveMenu({
   label,
   first,
   last,
@@ -293,31 +513,25 @@ function MoveRemove({
   onRemove: () => void;
 }) {
   return (
-    <>
+    <Dropdown
+      trigger={["click"]}
+      menu={{
+        items: [
+          { key: "up", label: "위로", disabled: first },
+          { key: "down", label: "아래로", disabled: last },
+          { type: "divider" },
+          { key: "remove", label: "삭제", danger: true },
+        ],
+        onClick: ({ key }) => (key === "remove" ? onRemove() : onMove(key === "up" ? -1 : 1)),
+      }}
+    >
       <Button
+        className="reg-canvas-more"
         size="small"
         type="text"
-        icon={<ArrowUpOutlined />}
-        aria-label={`${label} 위로`}
-        disabled={first}
-        onClick={() => onMove(-1)}
+        icon={<MoreOutlined />}
+        aria-label={`${label} 더보기`}
       />
-      <Button
-        size="small"
-        type="text"
-        icon={<ArrowDownOutlined />}
-        aria-label={`${label} 아래로`}
-        disabled={last}
-        onClick={() => onMove(1)}
-      />
-      <Button
-        size="small"
-        type="text"
-        danger
-        icon={<DeleteOutlined />}
-        aria-label={`${label} 삭제`}
-        onClick={onRemove}
-      />
-    </>
+    </Dropdown>
   );
 }

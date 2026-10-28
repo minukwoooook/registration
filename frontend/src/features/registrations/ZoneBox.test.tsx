@@ -4,6 +4,22 @@ import { describe, expect, it, vi } from "vitest";
 import { ZoneBox } from "./ZoneBox";
 
 describe("ZoneBox", () => {
+  it("keeps a leading drag handle outside the selection button and exposes the head ref", async () => {
+    const headRef = vi.fn();
+    const onSelect = vi.fn();
+    render(
+      <ZoneBox
+        name="Env"
+        onSelect={onSelect}
+        leading={<button>옮기기</button>}
+        headRef={headRef}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "옮기기" }));
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(headRef).toHaveBeenCalledWith(expect.any(HTMLDivElement));
+    expect(within(screen.getByRole("button", { name: "Env" })).queryByRole("button")).toBeNull();
+  });
   it("makes an editable head keyboard-selectable without nesting the action buttons", async () => {
     const onSelect = vi.fn();
     render(<ZoneBox name="Env" selected onSelect={onSelect} extra={<button>삭제</button>} />);

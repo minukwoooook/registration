@@ -97,15 +97,17 @@ test("Input Groups made in S8 show as zones with remaining counts on S5 after a 
 
   // a new Input Group with one Input, and an empty one
   for (const name of ["Environment", "Empty"]) {
-    await app
-      .getByRole("button", { name: "Input Group 추가", exact: true })
-      .click();
-    const d = app.getByRole("dialog", { name: "Input Group 추가" });
+    await app.getByRole("button", { name: "+ 추가", exact: true }).click();
+    await app.getByRole("button", { name: "Group 추가", exact: true }).click();
+    const d = app.getByRole("dialog", { name: "Group 추가" });
     await d.getByLabel("이름").fill(name);
     await d.getByRole("button", { name: "추가" }).click();
     await expect(d).toBeHidden();
   }
-  await app.getByRole("button", { name: "Environment에 Input 추가" }).click();
+  await tree
+    .getByRole("group", { name: "Environment", exact: true })
+    .getByRole("button", { name: "첫 Input 추가" })
+    .click();
   const add = app.getByRole("dialog", { name: "Input 추가" });
   await add.getByLabel("라벨").fill("Env Path");
   await add.getByRole("button", { name: "추가" }).click();
@@ -115,10 +117,13 @@ test("Input Groups made in S8 show as zones with remaining counts on S5 after a 
     .toEqual(["Common", "Regression", "Environment", "Empty"]);
 
   // The canvas moves both Inputs and Input Groups; PM preview only tries values.
-  await tree.getByRole("button", { name: "reg_owner 위로" }).click();
+  await tree.getByRole("button", { name: "Reg Owner 더보기" }).click();
+  await app.getByRole("menuitem", { name: "위로", exact: true }).click();
+  await tree.getByRole("button", { name: "Reg Owner 더보기" }).click();
   await expect(
-    tree.getByRole("button", { name: "reg_owner 위로" }),
-  ).toBeDisabled();
+    app.getByRole("menuitem", { name: "위로", exact: true }),
+  ).toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("Escape");
   await app.getByRole("tab", { name: "PM 미리보기" }).click();
   await expect
     .poll(() => zones(preview))
@@ -127,7 +132,8 @@ test("Input Groups made in S8 show as zones with remaining counts on S5 after a 
     preview.getByRole("button", { name: /위로|아래로/ }),
   ).toHaveCount(0);
   await app.getByRole("tab", { name: "편집", exact: true }).click();
-  await tree.getByRole("button", { name: "Environment 위로" }).click();
+  await tree.getByRole("button", { name: "Environment 더보기" }).click();
+  await app.getByRole("menuitem", { name: "위로", exact: true }).click();
   await expect
     .poll(() => zones(tree))
     .toEqual(["Common", "Environment", "Regression", "Empty"]);

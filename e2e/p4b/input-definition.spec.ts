@@ -26,17 +26,22 @@ async function openSystem(page: Page, id: number) {
   return page.frameLocator("#app");
 }
 
-async function addInput(app: FrameLocator, button: string, label: string) {
-  await app.getByRole("button", { name: button, exact: true }).click();
+async function addInput(app: FrameLocator, zone: string, label: string) {
+  await app.getByRole("button", { name: "+ 추가", exact: true }).click();
+  await app.getByRole("button", { name: "Input 추가", exact: true }).click();
   const d = app.getByRole("dialog", { name: "Input 추가" });
+  await d.getByLabel("추가할 위치").click();
+  await app.locator(`.ant-select-item[title="${zone}"]`).click();
   await d.getByLabel("라벨").fill(label);
   await d.getByRole("button", { name: "추가" }).click();
   await expect(d).toBeHidden();
 }
 
 async function openGroupDialog(app: FrameLocator) {
-  await app.getByRole("button", { name: "Item별 Input Group 추가" }).click();
-  const d = app.getByRole("dialog", { name: "Item별 Input Group 추가" });
+  await app.getByRole("button", { name: "+ 추가", exact: true }).click();
+  await app.getByRole("button", { name: "Group 추가", exact: true }).click();
+  const d = app.getByRole("dialog", { name: "Group 추가" });
+  await d.getByRole("radio", { name: /Item마다 입력받기/ }).check();
   await d.getByLabel("Item Type").click();
   return d;
 }
@@ -73,8 +78,8 @@ test("Inputs are added without making a Section, and the PM form shows them", as
   const s = await createSystem(request, unique("P4B"), "P");
   const app = await openSystem(page, s.id);
   await expect(app.locator("[data-node]")).toHaveCount(0); // no Section row
-  await addInput(app, "Input 추가", "Jira Project Key");
-  await addInput(app, "Input 추가", "Result Path");
+  await addInput(app, "Common", "Jira Project Key");
+  await addInput(app, "Common", "Result Path");
   await expect(app.getByText("공통 Section")).toBeHidden();
   await save(app);
   await publish(app);
@@ -102,6 +107,7 @@ test("the key follows the label until it is edited, and is fixed once published"
 }) => {
   const s = await createSystem(request, unique("P4BK"), "PR");
   const app = await openSystem(page, s.id);
+  await app.getByRole("button", { name: "+ 추가", exact: true }).click();
   await app.getByRole("button", { name: "Input 추가", exact: true }).click();
   const d = app.getByRole("dialog", { name: "Input 추가" });
   await d.getByLabel("라벨").fill("Jira Project Key");
@@ -137,7 +143,7 @@ test("a listed Sub Category gets one Section with its own name; User Defined tak
   await expect(d.getByLabel("이름")).toBeHidden();
   await d.getByRole("button", { name: "추가" }).click();
   await expect(
-    app.getByRole("button", { name: "e2e_block에 Input 추가" }),
+    app.getByRole("group", { name: "E2E Block", exact: true }),
   ).toBeVisible();
 
   d = await openGroupDialog(app);
@@ -154,7 +160,7 @@ test("a listed Sub Category gets one Section with its own name; User Defined tak
   await option(app, "User Defined").click();
   await d.getByLabel("이름").fill("Server");
   await d.getByRole("button", { name: "추가" }).click();
-  await addInput(app, "server에 Input 추가", "Host");
+  await addInput(app, "Server", "Host");
   await save(app);
 
   const draft = await admin.get<{
