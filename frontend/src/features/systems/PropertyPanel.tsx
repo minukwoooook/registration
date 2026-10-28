@@ -94,7 +94,7 @@ export function PropertyPanel(props: Props) {
   if (props.group !== undefined)
     return <GroupPanel key={props.group} {...props} group={props.group} />;
   if (props.input) return <InputPanel {...props} input={props.input} />;
-  return <Empty description="왼쪽에서 Section이나 Input을 고르세요" />;
+  return <Empty description="폼에서 Input이나 Group을 고르세요" />;
 }
 
 /** An Input Group's name: checked while typing, renamed on leaving the field or Enter. */

@@ -1,45 +1,8 @@
-import { ArrowDownOutlined, ArrowUpOutlined } from "@ant-design/icons";
-import { Button } from "antd";
 import type { ReactNode } from "react";
 import { C } from "../../app/theme";
 
-/** ↑↓ of an Input Group head in the S8 preview: among the Input Groups shown. */
-export function GroupMove({
-  name,
-  zones,
-  onMove,
-}: {
-  name: string;
-  zones: { kind: string; name: string }[];
-  onMove: (name: string, dir: -1 | 1) => void;
-}) {
-  const groups = zones.filter((z) => z.kind === "group").map((z) => z.name);
-  const at = groups.indexOf(name);
-  return (
-    <span style={{ display: "inline-flex" }}>
-      <Button
-        type="text"
-        size="small"
-        icon={<ArrowUpOutlined />}
-        aria-label={`${name} 위로`}
-        disabled={at === 0}
-        onClick={() => onMove(name, -1)}
-      />
-      <Button
-        type="text"
-        size="small"
-        icon={<ArrowDownOutlined />}
-        aria-label={`${name} 아래로`}
-        disabled={at === groups.length - 1}
-        onClick={() => onMove(name, 1)}
-      />
-    </span>
-  );
-}
-
 // One input zone (ui/style.md → 입력 구역): Common, an Input Group and an Item별 Input Group all
-// look alike, a thin box with a head line of name · extra on the right. The only description is
-// the preview's "Item 예시" on an Item zone.
+// look alike, a thin box with a head line of name · extra on the right.
 export function ZoneBox({
   name,
   description,
@@ -56,6 +19,7 @@ export function ZoneBox({
   onSelect?: () => void;
   children?: ReactNode;
 }) {
+  const Head = onSelect ? "button" : "div";
   return (
     <div
       role="group"
@@ -64,7 +28,6 @@ export function ZoneBox({
     >
       <div
         data-zone-head
-        onClick={onSelect}
         style={{
           display: "flex",
           alignItems: "center",
@@ -72,27 +35,48 @@ export function ZoneBox({
           margin: "-4px -6px 6px",
           padding: "2px 6px",
           borderRadius: 4,
-          cursor: onSelect ? "pointer" : undefined,
-          background: selected ? "#e6f4ff" : undefined,
+          background: selected ? C.primarySoft : undefined,
+          border: `1px solid ${selected ? C.primary : "transparent"}`,
         }}
       >
-        <span
+        <Head
+          type={onSelect ? "button" : undefined}
+          aria-label={onSelect ? name : undefined}
+          aria-pressed={onSelect ? selected : undefined}
+          onClick={onSelect}
           style={{
-            fontSize: 13,
-            fontWeight: 600,
-            color: C.text,
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            gap: "2px 8px",
+            flex: 1,
             minWidth: 0,
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            whiteSpace: "nowrap",
+            padding: 0,
+            border: 0,
+            background: "transparent",
+            textAlign: "left",
+            font: "inherit",
+            cursor: onSelect ? "pointer" : undefined,
           }}
-          title={name}
         >
-          {name}
-        </span>
-        <span style={{ fontSize: 12, color: C.muted, flex: 1, whiteSpace: "nowrap" }}>
-          {description}
-        </span>
+          <span
+            style={{
+              fontSize: 13,
+              fontWeight: 600,
+              color: C.text,
+              minWidth: 0,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+            title={name}
+          >
+            {name}
+          </span>
+          <span style={{ fontSize: onSelect ? 11 : 12, color: C.muted, whiteSpace: "nowrap" }}>
+            {description}
+          </span>
+        </Head>
         {extra && (
           <span style={{ flexShrink: 0 }} onClick={(e) => e.stopPropagation()}>
             {extra}

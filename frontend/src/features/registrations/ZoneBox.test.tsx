@@ -4,6 +4,15 @@ import { describe, expect, it, vi } from "vitest";
 import { ZoneBox } from "./ZoneBox";
 
 describe("ZoneBox", () => {
+  it("makes an editable head keyboard-selectable without nesting the action buttons", async () => {
+    const onSelect = vi.fn();
+    render(<ZoneBox name="Env" selected onSelect={onSelect} extra={<button>삭제</button>} />);
+    const head = screen.getByRole("button", { name: "Env", pressed: true });
+    head.focus();
+    await userEvent.keyboard(" ");
+    expect(onSelect).toHaveBeenCalledOnce();
+    expect(within(head).queryByRole("button")).not.toBeInTheDocument();
+  });
   it("is a group named after the zone, with its description, head extra and contents", () => {
     render(
       <ZoneBox name="Regression" description="한 번 입력" extra={<span>필수 2개 남음</span>}>

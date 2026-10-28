@@ -326,22 +326,117 @@ button.reg-stat[aria-pressed="true"] {
   align-items: start;
 }
 
-/* S8 입력 정의: tree | properties | preview, folding as it narrows (style.md → 반응형) */
+/* S8: one panel, form | settings; compact settings use a Drawer (style.md → 반응형). */
+.reg-definition-panel > .ant-tabs > .ant-tabs-nav {
+  margin: 0;
+  padding: 0 20px;
+}
+.reg-definition-panel > .ant-tabs > .ant-tabs-nav .ant-tabs-tab {
+  padding: 20px 0;
+}
 .reg-def-editor {
   display: grid;
-  grid-template-columns: minmax(300px, 1.2fr) minmax(300px, 1.2fr) minmax(0, 1.3fr);
-  gap: 16px;
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr) 360px;
 }
 .reg-def-editor > * {
   min-width: 0;
 }
+.reg-def-canvas,
+.reg-def-settings,
+.reg-def-preview {
+  padding: 20px;
+}
+.reg-def-settings {
+  border-left: 1px solid #e3e7ed;
+}
+.reg-def-settings-title {
+  margin-bottom: 18px;
+  overflow-wrap: anywhere;
+}
+.reg-def-settings-title > div + div {
+  margin-top: 4px;
+}
+.reg-canvas-shortcuts {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  background: #fafbfc;
+  border-bottom: 1px solid #e3e7ed;
+  padding: 12px 20px;
+  margin: -20px -20px 20px;
+}
+.reg-canvas-shortcuts > button {
+  flex-shrink: 0;
+}
+.reg-canvas-shortcuts > button[aria-pressed="true"],
+.reg-canvas-select[aria-pressed="true"] {
+  background: #f1f5fc;
+  border-color: #315baf;
+}
+.reg-canvas-input {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  margin-bottom: 8px;
+  min-width: 0;
+}
+.reg-canvas-select {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  padding: 12px;
+  background: transparent;
+  color: #242a35;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.reg-canvas-select:hover {
+  border-color: #315baf;
+}
+.reg-canvas-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.reg-canvas-control {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid #e1e5ec;
+  border-radius: 6px;
+  background: #fff;
+  color: #7a8291;
+  font-size: 12px;
+}
+.reg-canvas-control[data-input-type="BUTTON"],
+.reg-canvas-control[data-input-type="CHECKBOX"] {
+  align-self: flex-start;
+}
+.reg-canvas-control[data-input-type="CHECKBOX"] {
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+.reg-canvas-checkbox {
+  height: 16px;
+  width: 16px;
+  border: 1px solid #e1e5ec;
+  border-radius: 4px;
+  background: #fff;
+}
 @media (max-width: 1199px) {
   .reg-def-editor {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
-  }
-  .reg-def-preview {
-    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr) 320px;
   }
 }
 

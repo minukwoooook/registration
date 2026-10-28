@@ -637,18 +637,14 @@ describe("InputForm zones (P9zg)", () => {
     expect(within(gpu).queryByText(/입력 (필요|완료)/)).not.toBeInTheDocument();
   });
 
-  it("moves an Input Group from its head when the preview asks, never Common or an Item zone", async () => {
-    const onMoveGroup = vi.fn();
-    show(ZONED, { preview: true, onMoveGroup });
+  it("has no definition move controls in the PM preview", () => {
+    show(ZONED, { preview: true });
     expect(within(zone("Common")).queryByRole("button")).not.toBeInTheDocument();
     expect(within(zone("모듈별")).queryByRole("button", { name: /위로|아래로/ })).toBeNull();
-    expect(screen.getByRole("button", { name: "Regression 위로" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Notes 아래로" })).toBeDisabled();
-    await userEvent.click(screen.getByRole("button", { name: "Environment 위로" }));
-    expect(onMoveGroup).toHaveBeenCalledWith("Environment", -1);
+    expect(screen.queryByRole("button", { name: /위로|아래로/ })).not.toBeInTheDocument();
   });
 
-  it("has no Input Group move buttons without the preview's callback", () => {
+  it("has no Input Group move buttons on the PM screen", () => {
     show(ZONED);
     expect(screen.queryByRole("button", { name: /위로|아래로/ })).not.toBeInTheDocument();
   });

@@ -6,8 +6,7 @@ import type { Hub, SubcatType } from "../../api/types";
 import { server } from "../../mocks/server";
 import { CARD } from "../../test/projectFixtures";
 import { API, renderAt } from "../../test/render";
-import { useState } from "react";
-import { addGroup, fromDefinition, moveGroup, type EditorState } from "./definitionModel";
+import { addGroup, fromDefinition } from "./definitionModel";
 import { PreviewPane } from "./PreviewPane";
 
 const STATE = fromDefinition({
@@ -136,26 +135,20 @@ describe("PreviewPane zones (P9zg)", () => {
   });
   const zoneNames = () => screen.getAllByRole("group").map((g) => g.getAttribute("aria-label"));
 
-  function Draft({ initial }: { initial: EditorState }) {
-    const [state, setState] = useState(initial);
-    return <PreviewPane state={state} querySqlById={SQL} subcatTypes={SUBCATS} onEdit={setState} />;
-  }
-
-  it("draws the zones of the PM screen and moves an Input Group of a Draft", async () => {
-    renderAt(<Draft initial={GROUPED} />);
+  it("draws PM zones without definition editing controls, including for a Draft", () => {
+    renderAt(<PreviewPane state={GROUPED} querySqlById={SQL} subcatTypes={SUBCATS} />);
     expect(zoneNames()).toEqual(["Common", "Regression", "Environment"]);
     expect(screen.queryByText("한 번 입력")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Regression 위로" })).toBeDisabled();
-    await userEvent.click(screen.getByRole("button", { name: "Environment 위로" }));
-    expect(zoneNames()).toEqual(["Common", "Environment", "Regression"]);
+    expect(
+      screen.queryByRole("button", { name: /위로|아래로|삭제|Input 추가/ }),
+    ).not.toBeInTheDocument();
   });
 
-  it("moves past an empty Input Group, which it does not show", async () => {
-    const withEmpty = moveGroup(addGroup(GROUPED, "Empty"), "Empty", -1);
-    renderAt(<Draft initial={withEmpty} />);
+  it("hides empty Input Groups", () => {
+    renderAt(
+      <PreviewPane state={addGroup(GROUPED, "Empty")} querySqlById={SQL} subcatTypes={SUBCATS} />,
+    );
     expect(zoneNames()).toEqual(["Common", "Regression", "Environment"]);
-    await userEvent.click(screen.getByRole("button", { name: "Regression 아래로" }));
-    expect(zoneNames()).toEqual(["Common", "Environment", "Regression"]);
   });
 
   it("has no move buttons for a published version", () => {

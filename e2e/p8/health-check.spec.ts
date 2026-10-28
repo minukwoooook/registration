@@ -184,8 +184,13 @@ test("S8 → health-check: two FAILs in a row mail the Owner once; an OK resets 
   await runJob(request);
   expect(await latest(reg.id)).toEqual(["OK", "문제 없음", 0]);
 
-  await app.getByRole("tab", { name: "기본 정보" }).click();
-  await app.getByRole("tab", { name: "상태 체크" }).click();
+  const basicTab = app.getByRole("tab", { name: "기본 정보" });
+  const healthTab = app.getByRole("tab", { name: "상태 체크" });
+  await basicTab.click();
+  // Wait for the route-backed tab change before clicking the previously active tab.
+  await expect(basicTab).toHaveAttribute("aria-selected", "true");
+  await healthTab.click();
+  await expect(healthTab).toHaveAttribute("aria-selected", "true");
   await expect(app.getByTestId("recent-item")).toContainText(
     `${prj.name}/EVT0`,
   );

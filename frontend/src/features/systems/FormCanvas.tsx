@@ -2,12 +2,14 @@ import {
   ArrowDownOutlined,
   ArrowUpOutlined,
   DeleteOutlined,
+  DownOutlined,
   PlusOutlined,
 } from "@ant-design/icons";
-import { Button, Space, Tag, Typography } from "antd";
-import type { CSSProperties } from "react";
+import { Button, Space, Tag } from "antd";
+import { useRef, type CSSProperties } from "react";
 import type { SubcatType } from "../../api/types";
 import { C } from "../../app/theme";
+import { SourceBadge } from "../../components/SourceBadge";
 import { ZoneBox } from "../registrations/ZoneBox";
 import { zonesOf, type Zone } from "../registrations/zones";
 import { groupNodeId, type EditorState, type EInput, type ESection } from "./definitionModel";
@@ -30,13 +32,15 @@ type Props = {
   onRemoveGroup: (name: string) => void;
 };
 
-// Left pane of the S8 input-definition editor (screens.md → 입력 정의 트리). Without Input Groups
-// and Item groups it lists the common Inputs; otherwise Common → Input Groups → Item groups, each
-// a zone that looks like the PM screen's.
-export function DefinitionTree(props: Props) {
+// S8 form-shaped definition selection. Shapes are spans, not editable PM controls, so selection
+// is a native button and never nests an interactive control or the move/delete buttons.
+export function FormCanvas(props: Props) {
+  const zoneNodes = useRef(new Map<string, HTMLDivElement>());
   const { state, readOnly } = props;
   const common = state.find((s) => !s.subcatType);
   const zones = zonesOf<EInput, ESection>(state, { keepEmpty: true, groupOrder: common?.groups });
+  const empty = state.every((s) => s.inputs.length === 0);
+  const emptyNotice = empty && <div style={{ color: C.muted }}>아직 Input이 없습니다</div>;
   const addButtons = !readOnly && (
     <Space orientation="vertical" style={{ width: "100%" }} size={10}>
       <AddButton
@@ -54,6 +58,7 @@ export function DefinitionTree(props: Props) {
   if (!zones) {
     return (
       <Space orientation="vertical" style={{ width: "100%" }}>
+        {emptyNotice}
         {common && <Inputs inputs={common.inputs} props={props} />}
         {!readOnly && common && (
           <Button
@@ -73,20 +78,62 @@ export function DefinitionTree(props: Props) {
   const groups = zones.filter((z) => z.kind === "group");
   const items = zones.filter((z) => z.kind === "item");
   return (
-    <Space orientation="vertical" style={{ width: "100%" }}>
-      {zones.map((z) => (
-        <ZoneNode
-          key={z.kind === "group" ? groupNodeId(z.name) : z.section.uid}
-          zone={z}
-          props={props}
-          first={(z.kind === "group" ? groups : items)[0] === z}
-          last={(z.kind === "group" ? groups : items).at(-1) === z}
-        />
-      ))}
-      {addButtons}
-    </Space>
+    <div>
+      <nav aria-label="Group 바로가기" className="reg-canvas-shortcuts">
+        {zones.map((z) => {
+          const id = zoneId(z);
+          return (
+            <Button
+              key={id}
+              size="small"
+              aria-label={`${z.name} Input ${z.inputs.length}개`}
+              aria-pressed={props.selected === id || z.inputs.some((i) => i.uid === props.selected)}
+              onClick={() => {
+                zoneNodes.current.get(id)?.scrollIntoView({ block: "start", behavior: "smooth" });
+                props.onSelect(id);
+              }}
+            >
+              {z.name} <span style={{ color: C.muted }}>Input {z.inputs.length}개</span>
+            </Button>
+          );
+        })}
+      </nav>
+      <Space orientation="vertical" style={{ width: "100%" }}>
+        {emptyNotice}
+        {empty && !readOnly && common && (
+          <Button
+            aria-label="Input 추가"
+            icon={<PlusOutlined />}
+            onClick={() => props.onAddInput(common.uid, undefined)}
+          >
+            Input 추가
+          </Button>
+        )}
+        {zones.map((z) => (
+          <div
+            key={zoneId(z)}
+            data-zone-uid={zoneId(z)}
+            ref={(node) => {
+              if (node) zoneNodes.current.set(zoneId(z), node);
+              else zoneNodes.current.delete(zoneId(z));
+            }}
+          >
+            <ZoneNode
+              zone={z}
+              props={props}
+              first={(z.kind === "group" ? groups : items)[0] === z}
+              last={(z.kind === "group" ? groups : items).at(-1) === z}
+            />
+          </div>
+        ))}
+        {addButtons}
+      </Space>
+    </div>
   );
 }
+
+const zoneId = (z: Zone<ESection, EInput>) =>
+  z.kind === "group" ? groupNodeId(z.name) : z.section.uid;
 
 function AddButton({ label, help, onClick }: { label: string; help: string; onClick: () => void }) {
   return (
@@ -139,6 +186,11 @@ function ZoneNode({
   return (
     <ZoneBox
       name={name}
+      description={
+        kind === "item"
+          ? `Item마다 입력 · ${props.subcatTypes.find((t) => t.typeCode === section.subcatType)?.typeName ?? section.subcatType}`
+          : "한 번 입력"
+      }
       selected={props.selected === id}
       onSelect={() => props.onSelect(id)}
       extra={
@@ -157,45 +209,54 @@ function ZoneNode({
   );
 }
 
-/** One line per Input; ↑↓ stay inside the list it is given (its zone). */
+/** ↑↓ stay inside the list it is given (its zone). */
 function Inputs({ inputs, props }: { inputs: EInput[]; props: Props }) {
   return inputs.map((i, n) => (
-    <div
-      key={i.uid}
-      data-node
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: 4,
-        padding: "2px 6px",
-        borderRadius: 4,
-        cursor: "pointer",
-        background: props.selected === i.uid ? "#e6f4ff" : undefined,
-      }}
-      onClick={() => props.onSelect(i.uid)}
-    >
-      <div style={{ display: "flex", alignItems: "center", gap: 4, flex: 1, minWidth: 0 }}>
-        <Typography.Text title={i.label} style={CUT}>
-          {i.label}
-        </Typography.Text>
-        <Typography.Text
-          type="secondary"
-          title={i.inputKey}
-          style={{ ...CUT, fontSize: 12, flexShrink: 4 }}
-        >
-          {i.inputKey}
-        </Typography.Text>
-        <Tag variant="filled" style={KEEP}>
-          {i.type}
-        </Tag>
-        {props.errorKeys.has(i.inputKey) && (
-          <Tag color="error" style={KEEP}>
-            오류
-          </Tag>
+    <div key={i.uid} data-node className="reg-canvas-input">
+      <button
+        type="button"
+        className="reg-canvas-select"
+        data-select-uid={i.uid}
+        aria-label={i.label}
+        aria-pressed={props.selected === i.uid}
+        onClick={() => props.onSelect(i.uid)}
+      >
+        <span className="reg-canvas-label">
+          <span title={i.label} style={{ ...CUT, fontSize: 12, fontWeight: 600 }}>
+            {i.label}
+          </span>
+          {i.required && <span style={{ color: C.required }}>*</span>}
+          <span style={{ color: C.muted, fontSize: 11, marginLeft: "auto" }}>{i.type}</span>
+          {props.errorKeys.has(i.inputKey) && (
+            <Tag color="error" style={KEEP}>
+              오류
+            </Tag>
+          )}
+        </span>
+        <span data-input-type={i.type} className="reg-canvas-control" aria-hidden="true">
+          {i.type === "DROPDOWN" ? (
+            <>
+              선택
+              <DownOutlined />
+            </>
+          ) : i.type === "BUTTON" ? (
+            "목록에서 선택"
+          ) : i.type === "CHECKBOX" ? (
+            <>
+              <span className="reg-canvas-checkbox" />
+              확인
+            </>
+          ) : (
+            "\u00a0"
+          )}
+        </span>
+        {i.description && <span style={{ color: C.muted, fontSize: 12 }}>{i.description}</span>}
+        {i.reuse?.mode === "LINK" && (
+          <SourceBadge kind="link" from={i.reuse.systemName ?? i.reuse.systemCode} />
         )}
-      </div>
+      </button>
       {!props.readOnly && (
-        <span style={KEEP} onClick={(e) => e.stopPropagation()}>
+        <span style={KEEP}>
           <MoveRemove
             label={i.inputKey}
             first={n === 0}

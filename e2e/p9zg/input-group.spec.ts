@@ -16,7 +16,7 @@ import {
 } from "../helpers/api";
 import { shell } from "../helpers/shell";
 
-// P9zg 통합 테스트: Input Group. ADMIN이 S8에서 Input Group을 만들고 트리·미리보기로 순서를
+// P9zg 통합 테스트: Input Group. ADMIN이 S8에서 Input Group을 만들고 폼 편집 영역에서 순서를
 // 바꿔 발행하고, 기존 Registration을 일괄 적용하면 PM S5가 같은 구역과 남은 수를 보인다.
 
 const PM = { "X-User-Id": "pm01" };
@@ -89,14 +89,11 @@ test("Input Groups made in S8 show as zones with remaining counts on S5 after a 
   });
 
   const app = await open(page, `/admin/systems/${id}?tab=inputs`, "adm01");
-  const card = (title: string) =>
-    app.locator(".ant-card").filter({
-      has: app.locator(".ant-card-head-title", {
-        hasText: new RegExp(`^${title}$`),
-      }),
-    });
-  const tree = card("Section / Input");
-  const preview = card("미리보기");
+  const tree = app.getByRole("region", { name: "폼 편집 영역" });
+  const preview = app.getByRole("tabpanel", {
+    name: "PM 미리보기",
+    exact: true,
+  });
 
   // a new Input Group with one Input, and an empty one
   for (const name of ["Environment", "Empty"]) {
@@ -117,21 +114,28 @@ test("Input Groups made in S8 show as zones with remaining counts on S5 after a 
     .poll(() => zones(tree))
     .toEqual(["Common", "Regression", "Environment", "Empty"]);
 
-  // the tree moves an Input inside its Input Group; the preview moves Input Groups
+  // The canvas moves both Inputs and Input Groups; PM preview only tries values.
   await tree.getByRole("button", { name: "reg_owner 위로" }).click();
   await expect(
     tree.getByRole("button", { name: "reg_owner 위로" }),
   ).toBeDisabled();
+  await app.getByRole("tab", { name: "PM 미리보기" }).click();
   await expect
     .poll(() => zones(preview))
     .toEqual(["Common", "Regression", "Environment"]);
-  await preview.getByRole("button", { name: "Environment 위로" }).click();
-  await expect
-    .poll(() => zones(preview))
-    .toEqual(["Common", "Environment", "Regression"]);
+  await expect(
+    preview.getByRole("button", { name: /위로|아래로/ }),
+  ).toHaveCount(0);
+  await app.getByRole("tab", { name: "편집", exact: true }).click();
+  await tree.getByRole("button", { name: "Environment 위로" }).click();
   await expect
     .poll(() => zones(tree))
     .toEqual(["Common", "Environment", "Regression", "Empty"]);
+  await app.getByRole("tab", { name: "PM 미리보기" }).click();
+  await expect
+    .poll(() => zones(preview))
+    .toEqual(["Common", "Environment", "Regression"]);
+  await app.getByRole("tab", { name: "편집", exact: true }).click();
 
   // publishing asks before the empty Input Group is dropped
   await app.getByRole("button", { name: "버전 발행" }).click();

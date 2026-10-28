@@ -3,11 +3,15 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Definition, Lookups, SystemInfo, VersionDefinition } from "../../api/types";
 import { server } from "../../mocks/server";
 import { ADMIN_ME, API, meHandler, newQueryClient } from "../../test/render";
 import { InputsTab } from "./InputsTab";
+import { useCompactEditor } from "./useCompactEditor";
+
+vi.mock("./useCompactEditor", () => ({ useCompactEditor: vi.fn(() => false) }));
+beforeEach(() => vi.mocked(useCompactEditor).mockReturnValue(false));
 
 const LOOKUPS: Lookups = {
   systems: [],
@@ -132,6 +136,7 @@ const version = (defn: Definition, over: Partial<VersionDefinition>): VersionDef
 function base({ draft }: { draft: Definition | null }) {
   server.use(
     meHandler(ADMIN_ME), // query editors show :user_id as the signed-in ADMIN
+    http.get(`${API}/projects`, () => HttpResponse.json([])),
     http.get(`${API}/lookups`, () => HttpResponse.json(LOOKUPS)),
     http.get(`${API}/admin/queries`, () =>
       HttpResponse.json([
@@ -261,15 +266,152 @@ describe("InputsTab (S8 입력 정의)", () => {
     expect(onChanged).toHaveBeenCalled();
   });
 
-  it("lays out tree, properties, then preview (screens.md → S8 3단 편집기)", async () => {
+  it("opens the form editor with the first Input selected and its settings visible", async () => {
     base({ draft: null });
     renderTab(system());
-    const tree = await screen.findByText("Section / Input");
-    const titles = [tree, screen.getByText("속성"), screen.getByText("미리보기")];
-    for (let i = 1; i < titles.length; i++)
-      expect(titles[i - 1].compareDocumentPosition(titles[i])).toBe(
-        Node.DOCUMENT_POSITION_FOLLOWING,
-      );
+    expect(await screen.findByRole("tab", { name: "편집", selected: true })).toBeVisible();
+    const canvas = within(screen.getByRole("region", { name: "폼 편집 영역" }));
+    expect(canvas.getByRole("button", { name: "Jira Key", pressed: true })).toBeVisible();
+    const settings = within(screen.getByRole("region", { name: "설정 영역" }));
+    expect(settings.getByText("Input 설정")).toBeVisible();
+    expect(settings.getByLabelText("라벨")).toHaveValue("Jira Key");
+    expect(screen.getByText("Input 1개")).toBeVisible();
+    expect(screen.queryByLabelText("샘플 Project")).not.toBeInTheDocument();
+  });
+
+  it("selects the first Input in display order, not the first stored Input", async () => {
+    const jira = V1.sections[0].inputs[0];
+    base({
+      draft: {
+        sections: [
+          {
+            ...V1.sections[0],
+            inputs: [
+              { ...jira, inputGroup: "Env" },
+              { ...jira, inputKey: "url", label: "Project URL" },
+            ],
+          },
+        ],
+      },
+    });
+    renderTab(system({ draftVersionId: 11 }));
+    expect(await screen.findByRole("button", { name: "Project URL", pressed: true })).toBeVisible();
+    expect(screen.getByLabelText("라벨")).toHaveValue("Project URL");
+  });
+
+  it("preserves unsaved labels, selection, sample and preview values across modes", async () => {
+    base({ draft: V1 });
+    server.use(
+      http.get(`${API}/projects`, () =>
+        HttpResponse.json([{ id: 1, code: "PRJ1", displayName: "A칩" }]),
+      ),
+      http.get(`${API}/projects/1/hub`, () => HttpResponse.json({ revisions: [] })),
+    );
+    renderTab(system({ draftVersionId: 11 }));
+    const settings = within(await screen.findByRole("region", { name: "설정 영역" }));
+    await userEvent.type(settings.getByLabelText("라벨"), " edited");
+    await userEvent.click(screen.getByRole("tab", { name: "PM 미리보기" }));
+    expect(screen.queryByRole("region", { name: "설정 영역" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Group 바로가기" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /위로|아래로|Input 추가/ }),
+    ).not.toBeInTheDocument();
+    await userEvent.click(screen.getByLabelText("샘플 Project"));
+    await userEvent.click(await screen.findByTitle("PRJ1 · A칩"));
+    const preview = within(screen.getByRole("tabpanel", { name: "PM 미리보기" }));
+    await userEvent.type(await preview.findByLabelText(/Jira Key edited/), "preview-only");
+    await userEvent.click(screen.getByRole("tab", { name: "편집" }));
+    expect(screen.getByRole("button", { name: "Jira Key edited", pressed: true })).toBeVisible();
+    expect(settings.getByLabelText("라벨")).toHaveValue("Jira Key edited");
+    await userEvent.click(screen.getByRole("tab", { name: "PM 미리보기" }));
+    expect(preview.getByLabelText(/Jira Key edited/)).toHaveValue("preview-only");
+    expect(preview.getByTitle("PRJ1 · A칩")).toBeVisible();
+  });
+
+  it("restores the form scroll position when returning from PM preview", async () => {
+    base({ draft: V1 });
+    const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    const y = vi.spyOn(window, "scrollY", "get").mockReturnValue(640);
+    renderTab(system({ draftVersionId: 11 }));
+    await userEvent.click(await screen.findByRole("tab", { name: "PM 미리보기" }));
+    y.mockReturnValue(0);
+    await userEvent.click(screen.getByRole("tab", { name: "편집" }));
+    await waitFor(() =>
+      expect(scroll).toHaveBeenCalledWith({ top: 640, left: 0, behavior: "instant" }),
+    );
+    scroll.mockRestore();
+    y.mockRestore();
+  });
+
+  it("shows the empty definition and Common help without a name field", async () => {
+    base({ draft: COMMON_ONLY });
+    renderTab(system({ draftVersionId: 11 }));
+    expect(await screen.findByText("아직 Input이 없습니다")).toBeVisible();
+    expect(screen.getByText("폼에서 Input이나 Group을 고르세요")).toBeVisible();
+    await userEvent.click(within(await addInputGroup("Env")).getByRole("button", { name: "추가" }));
+    await userEvent.click(screen.getByRole("button", { name: "Common" }));
+    const settings = within(screen.getByRole("region", { name: "설정 영역" }));
+    expect(settings.getByText("Input Group이 없는 공통 Input입니다")).toBeVisible();
+    expect(settings.queryByLabelText("이름")).not.toBeInTheDocument();
+    await userEvent.click(settings.getByRole("button", { name: "Input 추가" }));
+    expect(await screen.findByRole("dialog", { name: "Input 추가" })).toBeInTheDocument();
+  });
+
+  it("uses the fixed Common name in settings even for an old renamed common Section", async () => {
+    base({
+      draft: {
+        sections: [
+          {
+            ...V1.sections[0],
+            name: "Legacy name",
+            inputs: [{ ...V1.sections[0].inputs[0], inputGroup: "Env" }],
+          },
+        ],
+      },
+    });
+    renderTab(system({ draftVersionId: 11 }));
+    await userEvent.click(await screen.findByRole("button", { name: "Common" }));
+    const settings = within(screen.getByRole("region", { name: "설정 영역" }));
+    expect(settings.getByText("Common", { exact: true })).toBeVisible();
+    expect(settings.queryByText("Legacy name")).not.toBeInTheDocument();
+  });
+
+  it("opens settings on demand in a compact Drawer and restores focus and selection on close", async () => {
+    vi.mocked(useCompactEditor).mockReturnValue(true);
+    base({ draft: V1 });
+    renderTab(system({ draftVersionId: 11 }));
+    const selected = await screen.findByRole("button", { name: "Jira Key", pressed: true });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "설정 영역" })).not.toBeInTheDocument();
+    await userEvent.click(selected);
+    const drawer = await screen.findByRole("dialog", { name: "Jira Key 설정" });
+    await userEvent.type(within(drawer).getByLabelText("라벨"), " changed");
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(selected).toHaveAttribute("aria-pressed", "true");
+    await waitFor(() => expect(selected).toHaveFocus());
+    await userEvent.click(selected);
+    expect(await screen.findByRole("dialog", { name: "Jira Key changed 설정" })).toBeVisible();
+    expect(within(screen.getByRole("dialog")).getByLabelText("라벨")).toHaveValue(
+      "Jira Key changed",
+    );
+  });
+
+  it("keeps edits and selection when switching between the side panel and Drawer", async () => {
+    base({ draft: V1 });
+    renderTab(system({ draftVersionId: 11 }));
+    const settings = within(await screen.findByRole("region", { name: "설정 영역" }));
+    vi.mocked(useCompactEditor).mockReturnValue(true);
+    await userEvent.type(settings.getByLabelText("라벨"), "!");
+    expect(screen.queryByRole("region", { name: "설정 영역" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Jira Key!", pressed: true }));
+    const drawer = within(await screen.findByRole("dialog", { name: "Jira Key! 설정" }));
+    vi.mocked(useCompactEditor).mockReturnValue(false);
+    await userEvent.type(drawer.getByLabelText("라벨"), "?");
+    const wide = within(await screen.findByRole("region", { name: "설정 영역" }));
+    expect(wide.getByLabelText("라벨")).toHaveValue("Jira Key!?");
+    expect(screen.getByRole("button", { name: "Jira Key!?", pressed: true })).toBeVisible();
   });
 
   it("adds an input to the common Section, its key suggested from the label", async () => {
@@ -782,8 +924,7 @@ describe("InputsTab · Input Group (P9zg)", () => {
     const body = captureDraftSave();
     renderTab(system({ draftVersionId: 11 }));
     await userEvent.click(within(await addInputGroup("Env")).getByRole("button", { name: "추가" }));
-    const tree = () =>
-      within(screen.getByText("Section / Input").closest(".ant-card") as HTMLElement);
+    const tree = () => within(screen.getByRole("region", { name: "폼 편집 영역" }));
     await userEvent.click(await tree().findByText("Jira Key"));
     await userEvent.click(screen.getByLabelText("Input Group"));
     await userEvent.click((await screen.findAllByTitle("Env")).at(-1)!);
@@ -798,7 +939,7 @@ describe("InputsTab · Input Group (P9zg)", () => {
     await waitFor(() => expect(body.saved!.sections[0].inputs[0].inputGroup).toBe("Environment"));
   });
 
-  it("moves an Input Group from the preview, and the tree follows", async () => {
+  it("moves an Input Group from the form editor, and the preview follows", async () => {
     const jira = V1.sections[0].inputs[0];
     base({
       draft: {
@@ -814,16 +955,14 @@ describe("InputsTab · Input Group (P9zg)", () => {
       },
     });
     renderTab(system({ draftVersionId: 11 }));
-    const card = (title: string) =>
-      within(screen.getByText(title).closest(".ant-card") as HTMLElement);
-    const groups = (title: string) =>
-      card(title)
+    const groups = () =>
+      screen
         .getAllByRole("group")
         .map((g) => g.getAttribute("aria-label"))
         .filter((n) => n !== "Common");
-    await screen.findByText("미리보기");
-    await userEvent.click(card("미리보기").getByRole("button", { name: "Environment 위로" }));
-    expect(groups("미리보기")).toEqual(["Environment", "Regression"]);
-    expect(groups("Section / Input")).toEqual(["Environment", "Regression"]);
+    await userEvent.click(await screen.findByRole("button", { name: "Environment 위로" }));
+    expect(groups()).toEqual(["Environment", "Regression"]);
+    await userEvent.click(screen.getByRole("tab", { name: "PM 미리보기" }));
+    expect(groups()).toEqual(["Environment", "Regression"]);
   });
 });

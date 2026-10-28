@@ -15,7 +15,7 @@ import type {
 import { C, STATE } from "../../app/theme";
 import { InputRenderer } from "../../components/InputRenderer";
 import { formValuesFor, type Runtime } from "./runtime";
-import { GroupMove, ZoneBox } from "./ZoneBox";
+import { ZoneBox } from "./ZoneBox";
 import { zonesOf, type Zone } from "./zones";
 
 type Props = {
@@ -42,8 +42,6 @@ type Props = {
   linkExits?: { projectId: number; revisionId: number | null };
   /** S5 `?focus=&item=`: open that cell's Item card, scroll to it and highlight it. */
   focus?: { inputKey: string; item: string | null };
-  /** S8 preview of a Draft: ↑↓ on the Input Group heads. Omitted: no buttons. */
-  onMoveGroup?: (name: string, dir: -1 | 1) => void;
 };
 
 type Edit = { inputKey: string; item: string | null; values: string[]; source?: "COPY" };
@@ -82,7 +80,6 @@ export function InputForm({
   extraActions,
   linkExits,
   focus,
-  onMoveGroup,
 }: Props) {
   const saved = useMemo(
     () => new Map(form.values.map((v) => [keyOf(v.inputKey, v.item ?? null), v])),
@@ -300,9 +297,6 @@ export function InputForm({
                       {showState &&
                         (z.inputs.some((i) => i.required) ||
                           (z.kind === "item" && s.minItems > 0)) && <Left n={leftIn(z)} />}
-                      {onMoveGroup && z.kind === "group" && (
-                        <GroupMove name={z.name} zones={zones} onMove={onMoveGroup} />
-                      )}
                     </>
                   }
                 >

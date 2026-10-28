@@ -1,6 +1,18 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Card, Form, Input, Modal, Segmented, Select, Space, Spin, Tag } from "antd";
-import { useEffect, useState } from "react";
+import {
+  Button,
+  Drawer,
+  Form,
+  Input,
+  Modal,
+  Segmented,
+  Select,
+  Space,
+  Spin,
+  Tabs,
+  Tag,
+} from "antd";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { ApiError, apiFetch, type ErrorField } from "../../api/client";
 import { useLookups } from "../../api/lookups";
@@ -20,7 +32,9 @@ import type {
   VersionDefinition,
 } from "../../api/types";
 import { useLeaveGuard } from "../../app/useLeaveGuard";
-import { DefinitionTree } from "./DefinitionTree";
+import { C } from "../../app/theme";
+import { zonesOf } from "../registrations/zones";
+import { FormCanvas } from "./FormCanvas";
 import { DraftBar, WarningList } from "./DraftBar";
 import { KeyHelp } from "./KeyHelp";
 import { keyFromName } from "./keyGen";
@@ -56,8 +70,11 @@ import {
   updateInput,
   updateSection,
   type EditorState,
+  type EInput,
+  type ESection,
 } from "./definitionModel";
 import { changeLabel, violationLabel } from "./labels";
+import { useCompactEditor } from "./useCompactEditor";
 
 type Props = {
   system: SystemInfo;
@@ -250,6 +267,23 @@ function toRejection(e: unknown, where?: { sectionKey: string; inputKey: string 
 }
 
 function Editor(p: EditorProps) {
+  const compact = useCompactEditor();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const opener = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    // An immediate Escape can unmount the Drawer before its motion callback runs.
+    // Restore after the open state changes and the Drawer's focus trap is released.
+    if (!drawerOpen && compact && opener.current?.isConnected)
+      opener.current.focus({ preventScroll: true });
+  }, [drawerOpen, compact]);
+  const [mode, setMode] = useState("edit");
+  const formScroll = useRef<{ top: number; left: number } | null>(null);
+  useLayoutEffect(() => {
+    if (mode === "edit" && formScroll.current) {
+      window.scrollTo({ ...formScroll.current, behavior: "instant" });
+      formScroll.current = null;
+    }
+  }, [mode]);
   const qc = useQueryClient();
   const isDraft = p.version.state === "DRAFT";
   const defs = p.lookups.inputTypeAttrDefs;
@@ -257,7 +291,13 @@ function Editor(p: EditorProps) {
   const [state, setState] = useState<EditorState>(() => fromDefinition(p.version, fixed));
   const [baseline, setBaseline] = useState<Definition>(p.version);
   const [dirty, setDirty] = useState(false);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(() => {
+    const zones = zonesOf<EInput, ESection>(state, {
+      keepEmpty: true,
+      groupOrder: state.find((s) => !s.subcatType)?.groups,
+    });
+    return (zones?.flatMap((z) => z.inputs) ?? state.flatMap((s) => s.inputs))[0]?.uid ?? null;
+  });
   const [changes, setChanges] = useState<Change[]>(p.version.changes);
   const [warnings, setWarnings] = useState<DraftWarning[]>(p.version.warnings);
   const [rejection, setRejection] = useState<Rejection>({ errors: [], keys: new Set() });
@@ -412,6 +452,80 @@ function Editor(p: EditorProps) {
     });
   };
   const busy = save.isPending || publish.isPending || discard.isPending || saveDisplay.isPending;
+  const selectedName =
+    selectedInput?.label ??
+    selectedGroup ??
+    (selectedSection ? (selectedSection.subcatType ? selectedSection.name : "Common") : "");
+  const select = (uid: string) => {
+    opener.current = document.activeElement as HTMLElement;
+    setSelected(uid);
+    if (compact) setDrawerOpen(true);
+  };
+  const settings = (
+    <>
+      <div className="reg-def-settings-title">
+        <div style={{ fontSize: 11, color: C.muted }}>
+          {selectedInput
+            ? "Input 설정"
+            : selectedSection?.subcatType
+              ? "Item별 Input Group 설정"
+              : "Input Group 설정"}
+        </div>
+        <div style={{ fontSize: 16, fontWeight: 600 }}>{selectedName}</div>
+      </div>
+      {selectedSection && !selectedSection.subcatType ? (
+        <Space orientation="vertical">
+          <div>Input Group이 없는 공통 Input입니다</div>
+          {isDraft && (
+            <Button onClick={() => setAddingInputTo({ uid: selectedSection.uid })}>
+              Input 추가
+            </Button>
+          )}
+        </Space>
+      ) : (
+        <PropertyPanel
+          scope={p.system.scope}
+          section={selectedSection}
+          input={selectedInput}
+          group={selectedGroup}
+          groups={groups}
+          checkZoneName={(name, kind, own) => zoneNameError(state, name, { kind, own })}
+          onInputGroupChange={(uid, group) => edit(setInputGroup(state, uid, group))}
+          onGroupRename={(from, to) => {
+            edit(renameGroup(state, from, to));
+            setSelected(groupNodeId(to));
+          }}
+          inputSubcat={
+            state.find((s) => s.inputs.some((i) => i.uid === selected))?.subcatType ?? null
+          }
+          linkSources={p.linkSources}
+          referencedBy={selectedInput ? p.referencedBy[selectedInput.inputKey] : undefined}
+          templateInputs={selectedInput ? templateCandidates(state, selectedInput.uid) : undefined}
+          attrDefs={defs}
+          codes={p.lookups.codes}
+          subcatTypes={p.lookups.subcatTypes}
+          querySqlById={p.querySqlById}
+          mode={isDraft ? "edit" : "display"}
+          onSectionChange={(patch) => {
+            if (!selectedSection) return;
+            const uid = selectedSection.uid;
+            if (patch.name !== undefined) edit(renameSection(state, uid, patch.name));
+            else if (patch.sectionKey !== undefined)
+              edit(rekeySection(state, uid, patch.sectionKey));
+            else edit(updateSection(state, uid, patch));
+          }}
+          onInputChange={(next) => {
+            // A new label may suggest a new key; an edited key stops following it.
+            let s = updateInput(state, next.uid, () => next);
+            if (next.label !== selectedInput?.label) s = relabelInput(s, next.uid, next.label);
+            if (next.inputKey !== selectedInput?.inputKey)
+              s = rekeyInput(s, next.uid, next.inputKey);
+            edit(s);
+          }}
+        />
+      )}
+    </>
+  );
   return (
     <Space orientation="vertical" style={{ width: "100%" }} size="middle">
       <DraftBar
@@ -428,106 +542,101 @@ function Editor(p: EditorProps) {
         onDiscard={() => discard.mutate()}
         onPublish={() => confirmEmptyGroups(() => publish.mutate())}
       />
-      <div className="reg-def-editor">
-        <div>
-          <Card size="small" title="Section / Input">
-            <DefinitionTree
-              state={state}
-              selected={selected}
-              onSelect={setSelected}
-              readOnly={!isDraft}
-              errorKeys={rejection.keys}
-              subcatTypes={p.lookups.subcatTypes}
-              onAddSection={() => setAddingSection(true)}
-              onAddGroup={() => setAddingGroup(true)}
-              onAddInput={(uid, group) => setAddingInputTo({ uid, group })}
-              onMove={(uid, dir) => edit(moveInput(moveSection(state, uid, dir), uid, dir))}
-              onMoveGroup={(name, dir) => edit(moveGroup(state, name, dir))}
-              onRemoveGroup={(name) => {
-                edit(removeGroup(state, name));
-                if (selected === groupNodeId(name)) setSelected(null);
-              }}
-              onRemove={(uid) => {
-                const remove = () => {
-                  edit(removeInput(removeSection(state, uid), uid));
-                  if (selected === uid) setSelected(null);
-                };
-                const gone = state
-                  .flatMap((s) =>
-                    s.uid === uid ? s.inputs : s.inputs.filter((i) => i.uid === uid),
-                  )
-                  .flatMap((i) => p.referencedBy[i.inputKey] ?? [])
-                  .map((label) => label.replace(/ \(\w+\)$/, ""));
-                if (gone.length === 0) return remove();
-                Modal.confirm({
-                  title: "후행이 연결한 Input입니다",
-                  content: `${gone.join(", ")}이(가) 이 Input을 연결 원본으로 씁니다. 지우면 그 연결이 끊깁니다.`,
-                  okText: "지우기",
-                  okButtonProps: { danger: true },
-                  cancelText: "취소",
-                  onOk: remove,
-                });
-              }}
-            />
-          </Card>
-        </div>
-        <div>
-          <Card size="small" title="속성">
-            <PropertyPanel
-              scope={p.system.scope}
-              section={selectedSection}
-              input={selectedInput}
-              group={selectedGroup}
-              groups={groups}
-              checkZoneName={(name, kind, own) => zoneNameError(state, name, { kind, own })}
-              onInputGroupChange={(uid, group) => edit(setInputGroup(state, uid, group))}
-              onGroupRename={(from, to) => {
-                edit(renameGroup(state, from, to));
-                setSelected(groupNodeId(to));
-              }}
-              inputSubcat={
-                state.find((s) => s.inputs.some((i) => i.uid === selected))?.subcatType ?? null
-              }
-              linkSources={p.linkSources}
-              referencedBy={selectedInput ? p.referencedBy[selectedInput.inputKey] : undefined}
-              templateInputs={
-                selectedInput ? templateCandidates(state, selectedInput.uid) : undefined
-              }
-              attrDefs={defs}
-              codes={p.lookups.codes}
-              subcatTypes={p.lookups.subcatTypes}
-              querySqlById={p.querySqlById}
-              mode={isDraft ? "edit" : "display"}
-              onSectionChange={(patch) => {
-                if (!selectedSection) return;
-                const uid = selectedSection.uid;
-                if (patch.name !== undefined) edit(renameSection(state, uid, patch.name));
-                else if (patch.sectionKey !== undefined)
-                  edit(rekeySection(state, uid, patch.sectionKey));
-                else edit(updateSection(state, uid, patch));
-              }}
-              onInputChange={(next) => {
-                // A new label may suggest a new key; an edited key stops following it.
-                let s = updateInput(state, next.uid, () => next);
-                if (next.label !== selectedInput?.label) s = relabelInput(s, next.uid, next.label);
-                if (next.inputKey !== selectedInput?.inputKey)
-                  s = rekeyInput(s, next.uid, next.inputKey);
-                edit(s);
-              }}
-            />
-          </Card>
-        </div>
-        <div className="reg-def-preview">
-          <Card size="small" title="미리보기">
-            <PreviewPane
-              state={state}
-              querySqlById={p.querySqlById}
-              subcatTypes={p.lookups.subcatTypes}
-              onEdit={isDraft ? edit : undefined}
-            />
-          </Card>
-        </div>
+      <div className="reg-panel reg-definition-panel">
+        <Tabs
+          activeKey={mode}
+          onChange={(next) => {
+            if (mode === "edit") formScroll.current = { top: window.scrollY, left: window.scrollX };
+            setMode(next);
+          }}
+          destroyOnHidden={false}
+          tabBarExtraContent={
+            <span style={{ fontSize: 11, color: C.muted }}>
+              Input {state.reduce((n, s) => n + s.inputs.length, 0)}개
+            </span>
+          }
+          items={[
+            {
+              key: "edit",
+              label: "편집",
+              children: (
+                <div className="reg-def-editor">
+                  <section aria-label="폼 편집 영역" className="reg-def-canvas">
+                    <FormCanvas
+                      state={state}
+                      selected={selected}
+                      onSelect={select}
+                      readOnly={!isDraft}
+                      errorKeys={rejection.keys}
+                      subcatTypes={p.lookups.subcatTypes}
+                      onAddSection={() => setAddingSection(true)}
+                      onAddGroup={() => setAddingGroup(true)}
+                      onAddInput={(uid, group) => setAddingInputTo({ uid, group })}
+                      onMove={(uid, dir) => edit(moveInput(moveSection(state, uid, dir), uid, dir))}
+                      onMoveGroup={(name, dir) => edit(moveGroup(state, name, dir))}
+                      onRemoveGroup={(name) => {
+                        edit(removeGroup(state, name));
+                        if (selected === groupNodeId(name)) setSelected(null);
+                      }}
+                      onRemove={(uid) => {
+                        const remove = () => {
+                          edit(removeInput(removeSection(state, uid), uid));
+                          if (selected === uid) setSelected(null);
+                        };
+                        const gone = state
+                          .flatMap((s) =>
+                            s.uid === uid ? s.inputs : s.inputs.filter((i) => i.uid === uid),
+                          )
+                          .flatMap((i) => p.referencedBy[i.inputKey] ?? [])
+                          .map((label) => label.replace(/ \(\w+\)$/, ""));
+                        if (gone.length === 0) return remove();
+                        Modal.confirm({
+                          title: "후행이 연결한 Input입니다",
+                          content: `${gone.join(", ")}이(가) 이 Input을 연결 원본으로 씁니다. 지우면 그 연결이 끊깁니다.`,
+                          okText: "지우기",
+                          okButtonProps: { danger: true },
+                          cancelText: "취소",
+                          onOk: remove,
+                        });
+                      }}
+                    />
+                  </section>
+                  {!compact && (
+                    <section aria-label="설정 영역" className="reg-def-settings">
+                      {settings}
+                    </section>
+                  )}
+                </div>
+              ),
+            },
+            {
+              key: "preview",
+              label: "PM 미리보기",
+              children: (
+                <div className="reg-def-preview">
+                  <PreviewPane
+                    state={state}
+                    querySqlById={p.querySqlById}
+                    subcatTypes={p.lookups.subcatTypes}
+                  />
+                </div>
+              ),
+            },
+          ]}
+        />
       </div>
+      <Drawer
+        title={`${selectedName} 설정`}
+        open={compact && drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        // The open-state effect restores the actual canvas trigger captured on selection.
+        focusable={{ focusTriggerAfterClose: false }}
+        size={410}
+        styles={{ wrapper: { maxWidth: "100vw" }, body: { padding: 30 } }}
+        destroyOnHidden
+      >
+        {settings}
+      </Drawer>
       {addingSection && (
         <AddGroupDialog
           lookups={p.lookups}
