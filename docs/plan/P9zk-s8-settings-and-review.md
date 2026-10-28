@@ -1,6 +1,6 @@
 # P9zk. S8 입력 정의 설정 패널 · 저장 흐름
 
-**이 단계 세션의 작업 순서** ([P9zj](P9zj-s8-add-move-delete.md)가 `완료`된 뒤 시작한다)
+**이 단계 세션의 작업 순서** ([P9zl](P9zl-s8-scroll-and-add-cards.md)이 `완료`된 뒤 시작한다. P9zl은 이름은 뒤지만 P9zj와 P9zk 사이에 넣은 단계다)
 1. 설계 문서는 이미 고쳤다(사용자 확인 2026-10-28): [ui/screens.md](../ui/screens.md) → S8 상단 Draft 줄·입력 정의 편집기. 적용 원칙과 화면 용어는 [P9zi → 적용 원칙](P9zi-s8-form-editor-layout.md#적용-원칙-p9zip9zk-공통)을 따른다. **구현이 문서와 달라져야 하면 문서를 먼저 고치고 사용자에게 묻는다.**
 2. 시작할 때 [progress.md](../progress.md)에서 P9zk를 `진행 중`으로 바꾸고 `progress/P9zk-s8-settings-and-review.md`를 만든다.
 3. 아래 "구현 순서"를 TDD로 진행한다. 끝낸 항목은 진행 기록에 바로 적는다.
