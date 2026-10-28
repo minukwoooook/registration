@@ -344,7 +344,8 @@ describe("InputsTab (S8 입력 정의)", () => {
     expect(preview.getByTitle("PRJ1 · A칩")).toBeVisible();
   });
 
-  it("restores the form scroll position when returning from PM preview", async () => {
+  it("restores the page scroll position in compact mode when returning from PM preview", async () => {
+    vi.mocked(useCompactEditor).mockReturnValue(true);
     base({ draft: V1 });
     const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
     const y = vi.spyOn(window, "scrollY", "get").mockReturnValue(640);
@@ -357,6 +358,33 @@ describe("InputsTab (S8 입력 정의)", () => {
     );
     scroll.mockRestore();
     y.mockRestore();
+  });
+
+  it("restores the form region scroll without moving the page when returning from PM preview", async () => {
+    base({ draft: V1 });
+    renderTab(system({ draftVersionId: 11 }));
+    const canvas = await screen.findByRole("region", { name: "폼 편집 영역" });
+    const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    canvas.scrollTop = 480;
+    await userEvent.click(screen.getByRole("tab", { name: "PM 미리보기" }));
+    canvas.scrollTop = 0;
+    await userEvent.click(screen.getByRole("tab", { name: "편집" }));
+    await waitFor(() => expect(canvas.scrollTop).toBe(480));
+    expect(screen.getByRole("button", { name: "Jira Key", pressed: true })).toBeVisible();
+    expect(scroll).not.toHaveBeenCalled();
+    scroll.mockRestore();
+  });
+
+  it("returns focus to the add trigger after cancelling the choice dialog with Escape", async () => {
+    base({ draft: V1 });
+    renderTab(system({ draftVersionId: 11 }));
+    const add = await screen.findByRole("button", { name: "+ 추가" });
+    await userEvent.click(add);
+    const dialog = await screen.findByRole("dialog", { name: "무엇을 추가할까요?" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Input 추가" }));
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(add).toHaveFocus());
   });
 
   it("shows the empty definition and Common help without a name field", async () => {

@@ -261,13 +261,18 @@ function Editor(p: EditorProps) {
       opener.current.focus({ preventScroll: true });
   }, [drawerOpen, compact]);
   const [mode, setMode] = useState("edit");
+  const formCanvas = useRef<HTMLElement>(null);
   const formScroll = useRef<{ top: number; left: number } | null>(null);
   useLayoutEffect(() => {
     if (mode === "edit" && formScroll.current) {
-      window.scrollTo({ ...formScroll.current, behavior: "instant" });
+      if (compact) window.scrollTo({ ...formScroll.current, behavior: "instant" });
+      else if (formCanvas.current) {
+        formCanvas.current.scrollTop = formScroll.current.top;
+        formCanvas.current.scrollLeft = formScroll.current.left;
+      }
       formScroll.current = null;
     }
-  }, [mode]);
+  }, [mode, compact]);
   const qc = useQueryClient();
   const isDraft = p.version.state === "DRAFT";
   const defs = p.lookups.inputTypeAttrDefs;
@@ -286,6 +291,20 @@ function Editor(p: EditorProps) {
   const [warnings, setWarnings] = useState<DraftWarning[]>(p.version.warnings);
   const [rejection, setRejection] = useState<Rejection>({ errors: [], keys: new Set() });
   const [adding, setAdding] = useState<{ initial?: InputTarget } | null>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
+  const addOpener = useRef<HTMLElement | null>(null);
+  const startAdding = (initial?: InputTarget) => {
+    addOpener.current = document.activeElement as HTMLElement;
+    setAdding({ initial });
+  };
+  const cancelAdding = () => {
+    setAdding(null);
+    // The Modal unmounts on cancel, before its own after-close focus restoration.
+    requestAnimationFrame(() => {
+      const trigger = addOpener.current?.isConnected ? addOpener.current : addButton.current;
+      trigger?.focus({ preventScroll: true });
+    });
+  };
   useLeaveGuard(dirty);
   const { onDirtyChange } = p;
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
@@ -550,7 +569,7 @@ function Editor(p: EditorProps) {
             <Button
               onClick={() => {
                 setDrawerOpen(false);
-                setAdding({ initial: { zone: selectedSection.uid } });
+                startAdding({ zone: selectedSection.uid });
               }}
             >
               Input 추가
@@ -621,7 +640,13 @@ function Editor(p: EditorProps) {
         <Tabs
           activeKey={mode}
           onChange={(next) => {
-            if (mode === "edit") formScroll.current = { top: window.scrollY, left: window.scrollX };
+            if (mode === "edit")
+              formScroll.current = compact
+                ? { top: window.scrollY, left: window.scrollX }
+                : {
+                    top: formCanvas.current?.scrollTop ?? 0,
+                    left: formCanvas.current?.scrollLeft ?? 0,
+                  };
             setMode(next);
           }}
           destroyOnHidden={false}
@@ -631,7 +656,7 @@ function Editor(p: EditorProps) {
                 Input {state.reduce((n, s) => n + s.inputs.length, 0)}개
               </span>
               {isDraft && mode === "edit" && (
-                <Button aria-label="+ 추가" onClick={() => setAdding({})}>
+                <Button ref={addButton} aria-label="+ 추가" onClick={() => startAdding()}>
                   + 추가
                 </Button>
               )}
@@ -643,7 +668,7 @@ function Editor(p: EditorProps) {
               label: "편집",
               children: (
                 <div className="reg-def-editor">
-                  <section aria-label="폼 편집 영역" className="reg-def-canvas">
+                  <section ref={formCanvas} aria-label="폼 편집 영역" className="reg-def-canvas">
                     <FormCanvas
                       state={state}
                       selected={selected}
@@ -652,7 +677,7 @@ function Editor(p: EditorProps) {
                       errorKeys={rejection.keys}
                       subcatTypes={p.lookups.subcatTypes}
                       onAddInput={(uid, group) =>
-                        setAdding({ initial: { zone: group ? groupNodeId(group) : uid } })
+                        startAdding({ zone: group ? groupNodeId(group) : uid })
                       }
                       onReorder={edit}
                       onMove={(uid, dir) => edit(moveInput(moveSection(state, uid, dir), uid, dir))}
@@ -704,7 +729,7 @@ function Editor(p: EditorProps) {
           state={state}
           selected={selected}
           initial={adding.initial}
-          onCancel={() => setAdding(null)}
+          onCancel={cancelAdding}
           onAddSection={(s) => {
             const next = addSection(state, s);
             edit(next);

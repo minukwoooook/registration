@@ -1,5 +1,6 @@
 import { Button, Form, Input, Modal, Radio, Select, Space, Tag, Typography } from "antd";
-import { useState } from "react";
+import { FolderAddOutlined, FormOutlined } from "@ant-design/icons";
+import { useId, useState } from "react";
 import { Link } from "react-router";
 import type { InputType, Lookups, Scope, SubcatType } from "../../api/types";
 import { COMMON, zonesOf } from "../registrations/zones";
@@ -42,6 +43,7 @@ type Props = {
 
 /** Back changes the form inside one Modal; its fields stay mounted in this state. */
 export function AddDialog(p: Props) {
+  const choiceId = useId();
   const common = p.state.find((s) => !s.subcatType);
   const zones =
     zonesOf<EInput, ESection>(p.state, { keepEmpty: true, groupOrder: common?.groups }) ??
@@ -117,12 +119,13 @@ export function AddDialog(p: Props) {
   return (
     <Modal
       open
-      title={step === "choose" ? "추가" : step === "input" ? "Input 추가" : "Group 추가"}
+      title={
+        step === "choose" ? "무엇을 추가할까요?" : step === "input" ? "Input 추가" : "Group 추가"
+      }
+      width={640}
       onCancel={p.onCancel}
       footer={
-        step === "choose" ? (
-          <Button onClick={p.onCancel}>취소</Button>
-        ) : (
+        step === "choose" ? null : (
           <Space>
             <Button onClick={() => setStep("choose")}>뒤로</Button>
             <Button onClick={p.onCancel}>취소</Button>
@@ -134,20 +137,37 @@ export function AddDialog(p: Props) {
       }
     >
       {step === "choose" ? (
-        <Space orientation="vertical" style={{ width: "100%" }}>
-          <Button block onClick={() => setStep("input")}>
-            Input 추가
-          </Button>
+        <>
           <Typography.Paragraph type="secondary">
-            텍스트, 목록 선택, 조회 후 선택, 체크로 받을 정보를 만듭니다.
+            현재 위치: {zones.find((z) => idOf(z) === zone)?.name ?? COMMON}
           </Typography.Paragraph>
-          <Button block onClick={() => setStep("group")}>
-            Group 추가
-          </Button>
-          <Typography.Paragraph type="secondary">
-            공통 Input을 묶거나, Item마다 같은 Input을 받습니다.
-          </Typography.Paragraph>
-        </Space>
+          <div className="reg-add-choices">
+            <Button
+              className="reg-add-choice"
+              aria-label="Input 추가"
+              aria-describedby={`${choiceId}-input`}
+              onClick={() => setStep("input")}
+            >
+              <FormOutlined aria-hidden />
+              <strong>Input 추가</strong>
+              <span id={`${choiceId}-input`}>
+                텍스트, 목록 선택, 조회 후 선택, 체크로 받을 정보를 만듭니다.
+              </span>
+            </Button>
+            <Button
+              className="reg-add-choice"
+              aria-label="Group 추가"
+              aria-describedby={`${choiceId}-group`}
+              onClick={() => setStep("group")}
+            >
+              <FolderAddOutlined aria-hidden />
+              <strong>Group 추가</strong>
+              <span id={`${choiceId}-group`}>
+                공통 Input을 묶거나, Item마다 같은 Input을 받습니다.
+              </span>
+            </Button>
+          </div>
+        </>
       ) : step === "input" ? (
         <Form layout="vertical">
           <Form.Item
@@ -203,7 +223,7 @@ export function AddDialog(p: Props) {
         </Form>
       ) : (
         <Form layout="vertical">
-          <Form.Item label="입력 횟수">
+          <Form.Item label="이 정보는 몇 번 입력받나요?">
             <Radio.Group
               value={kind}
               onChange={(e) => setKind(e.target.value)}
@@ -211,11 +231,29 @@ export function AddDialog(p: Props) {
             >
               <Radio value="once">
                 <strong>한 번 입력받기</strong>
-                <div>Input Group · Environment 안에 Workspace Path 한 칸</div>
+                <div className="reg-add-kind-name">Input Group</div>
+                <div className="reg-add-kind-description">한 번만 입력할 정보를 묶습니다.</div>
+                <div className="reg-add-example" aria-hidden="true">
+                  <div className="reg-add-example-box">
+                    Environment
+                    <div className="reg-add-example-input">Workspace Path</div>
+                  </div>
+                </div>
               </Radio>
               <Radio value="item">
                 <strong>Item마다 입력받기</strong>
-                <div>Item별 Input Group · CPU와 GPU 각각에 Config Path 한 칸</div>
+                <div className="reg-add-kind-name">Item별 Input Group</div>
+                <div className="reg-add-kind-description">
+                  Item마다 같은 정보를 반복해서 받습니다.
+                </div>
+                <div className="reg-add-example" aria-hidden="true">
+                  {["CPU", "GPU"].map((name) => (
+                    <div className="reg-add-example-box" key={name}>
+                      {name}
+                      <div className="reg-add-example-input">Config Path</div>
+                    </div>
+                  ))}
+                </div>
               </Radio>
             </Radio.Group>
           </Form.Item>

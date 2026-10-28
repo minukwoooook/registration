@@ -67,6 +67,44 @@ async function choose(name: string) {
 }
 
 describe("AddDialog", () => {
+  it.each([
+    [null, "Common"],
+    [state[0].uid, "Common"],
+    [state[0].inputs[0].uid, "Env"],
+    [groupNodeId("QA"), "QA"],
+  ])("shows the current destination for selection %s on the choice cards", (selected, name) => {
+    setup({ selected });
+    const dialog = screen.getByRole("dialog", { name: "무엇을 추가할까요?" });
+    expect(within(dialog).getByText(`현재 위치: ${name}`)).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Input 추가" })).toHaveAccessibleDescription(
+      "텍스트, 목록 선택, 조회 후 선택, 체크로 받을 정보를 만듭니다.",
+    );
+    expect(within(dialog).getByRole("button", { name: "Group 추가" })).toHaveAccessibleDescription(
+      "공통 Input을 묶거나, Item마다 같은 Input을 받습니다.",
+    );
+    expect(within(dialog).queryByRole("button", { name: "취소" })).not.toBeInTheDocument();
+  });
+
+  it("offers Group cards with decorative structure examples and preserves the Group name", async () => {
+    setup();
+    const dialog = await choose("Group 추가");
+    expect(within(dialog).getByText("이 정보는 몇 번 입력받나요?")).toBeInTheDocument();
+    const once = within(dialog).getByRole("radio", { name: /한 번 입력받기/ });
+    const item = within(dialog).getByRole("radio", { name: /Item마다 입력받기/ });
+    expect(once).toHaveAccessibleName("한 번 입력받기 Input Group 한 번만 입력할 정보를 묶습니다.");
+    expect(item).toHaveAccessibleName(
+      "Item마다 입력받기 Item별 Input Group Item마다 같은 정보를 반복해서 받습니다.",
+    );
+    for (const text of ["Environment", "Workspace Path", "CPU", "GPU"])
+      expect(within(dialog).getByText(text).closest('[aria-hidden="true"]')).not.toBeNull();
+    expect(within(dialog).getAllByText("Config Path")).toHaveLength(2);
+    expect(within(dialog).getAllByRole("textbox")).toHaveLength(1);
+    await userEvent.type(within(dialog).getByLabelText("이름"), "Review");
+    await choose("뒤로");
+    await choose("Group 추가");
+    expect(screen.getByLabelText("이름")).toHaveValue("Review");
+  });
+
   it("keeps a single Modal and preserves typed Input values through Back", async () => {
     setup();
     const dialog = await choose("Input 추가");

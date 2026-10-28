@@ -337,9 +337,12 @@ button.reg-stat[aria-pressed="true"] {
 .reg-def-editor {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 360px;
+  height: calc(100vh - 425px);
+  min-height: 520px;
 }
 .reg-def-editor > * {
   min-width: 0;
+  min-height: 0;
 }
 .reg-def-canvas,
 .reg-def-settings,
@@ -349,6 +352,15 @@ button.reg-stat[aria-pressed="true"] {
 .reg-def-settings {
   border-left: 1px solid #e3e7ed;
 }
+.reg-def-canvas,
+.reg-def-settings {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.reg-def-canvas [data-zone-uid],
+.reg-def-canvas [data-select-uid] {
+  scroll-margin-top: 64px;
+}
 .reg-def-settings-title {
   margin-bottom: 18px;
   overflow-wrap: anywhere;
@@ -357,6 +369,9 @@ button.reg-stat[aria-pressed="true"] {
   margin-top: 4px;
 }
 .reg-canvas-shortcuts {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   display: flex;
   gap: 8px;
   overflow-x: auto;
@@ -450,24 +465,85 @@ button.reg-stat[aria-pressed="true"] {
   color: #7a8291;
   overflow-wrap: anywhere;
 }
+.reg-add-choices,
 .reg-add-group-kind {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
+.reg-add-choice,
 .reg-add-group-kind > label {
   border: 1px solid #e3e7ed;
   border-radius: 7px;
   padding: 12px;
   margin-inline-end: 0;
+  align-items: flex-start;
+}
+.reg-add-choices > .reg-add-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  background: #fff;
+  color: #242a35;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  padding: 20px;
+  height: auto;
+  white-space: normal;
+}
+.reg-add-choice:hover,
+.reg-add-choice:focus-visible {
+  border-color: #315baf;
+  background: #f1f5fc;
+}
+.reg-add-choice > .anticon {
+  font-size: 24px;
+  color: #315baf;
+}
+.reg-add-choice > span:last-child,
+.reg-add-kind-description {
+  font-size: 12px;
+  color: #7a8291;
+}
+.reg-add-group-kind > label > .ant-radio-label {
+  flex: 1;
+  min-width: 0;
 }
 .reg-add-group-kind > label.ant-radio-wrapper-checked {
   border-color: #315baf;
   background: #f1f5fc;
 }
-.reg-add-group-kind strong + div {
+.reg-add-kind-name {
   margin-top: 4px;
   font-size: 12px;
+  color: #7a8291;
+}
+.reg-add-kind-description {
+  margin-top: 8px;
+}
+.reg-add-example {
+  display: flex;
+  gap: 6px;
+  margin-top: 12px;
+  font-size: 10px;
+}
+.reg-add-example-box {
+  flex: 1;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid #e3e7ed;
+  border-radius: 4px;
+  background: #fafbfc;
+  color: #535c6c;
+}
+.reg-add-example-input {
+  margin-top: 6px;
+  padding: 5px;
+  border: 1px solid #e3e7ed;
+  border-radius: 4px;
+  background: #fff;
   color: #7a8291;
 }
 .reg-canvas-select {
@@ -537,6 +613,10 @@ button.reg-stat[aria-pressed="true"] {
 }
 
 @media (max-width: 850px) {
+  .reg-add-choices,
+  .reg-add-group-kind {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .ant-layout .ant-layout-header {
     padding: 0 20px;
   }
@@ -584,6 +664,22 @@ button.reg-stat[aria-pressed="true"] {
   .reg-def-editor,
   .reg-side-layout {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .reg-def-editor {
+    height: auto;
+    min-height: 0;
+  }
+  .reg-def-canvas,
+  .reg-def-settings {
+    overflow: visible;
+    overscroll-behavior: auto;
+  }
+  .reg-canvas-shortcuts {
+    position: static;
+  }
+  .reg-def-canvas [data-zone-uid],
+  .reg-def-canvas [data-select-uid] {
+    scroll-margin-top: 0;
   }
 }
 

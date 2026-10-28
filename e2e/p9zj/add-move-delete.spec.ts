@@ -10,12 +10,14 @@ import {
 import { shell } from "../helpers/shell";
 
 async function drag(page: Page, source: Locator, target: Locator) {
-  await target.scrollIntoViewIfNeeded();
-  await source.scrollIntoViewIfNeeded();
+  // The form has its own scrollport. Reveal the target after picking up the source;
+  // revealing both before the drag can leave the source clipped outside the form.
+  await source.evaluate((node) =>
+    node.scrollIntoView({ block: "center", behavior: "instant" }),
+  );
+  await expect(source).toBeInViewport();
   const from = await source.boundingBox();
-  const to = await target.boundingBox();
   expect(from).not.toBeNull();
-  expect(to).not.toBeNull();
   await page.mouse.move(from!.x + from!.width / 2, from!.y + from!.height / 2);
   await page.mouse.down();
   await page.mouse.move(
@@ -23,6 +25,12 @@ async function drag(page: Page, source: Locator, target: Locator) {
     from!.y + from!.height / 2,
     { steps: 3 },
   );
+  await target.evaluate((node) =>
+    node.scrollIntoView({ block: "center", behavior: "instant" }),
+  );
+  await expect(target).toBeInViewport();
+  const to = await target.boundingBox();
+  expect(to).not.toBeNull();
   await page.mouse.move(to!.x + to!.width / 2, to!.y + to!.height / 2, {
     steps: 20,
   });
