@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { C } from "../../app/theme";
 
 // One input zone (ui/style.md → 입력 구역): Common, an Input Group and an Item별 Input Group all
-// look alike, a thin box with a head line of name · extra on the right.
+// look alike: a head line of name · extra on the right, divided from the next zone by a line.
 export function ZoneBox({
   name,
   description,
@@ -25,11 +25,7 @@ export function ZoneBox({
 }) {
   const Head = onSelect ? "button" : "div";
   return (
-    <div
-      role="group"
-      aria-label={name}
-      style={{ border: `1px solid ${C.line}`, borderRadius: 7, padding: "8px 10px" }}
-    >
+    <div role="group" aria-label={name} className="reg-zone">
       <div
         ref={headRef}
         data-zone-head

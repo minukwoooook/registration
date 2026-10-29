@@ -15,7 +15,7 @@ import {
 } from "@dnd-kit/core";
 import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { useCombinedRefs } from "@dnd-kit/utilities";
-import { Button, Dropdown, Space, Tag } from "antd";
+import { Button, Dropdown, Tag } from "antd";
 import { useRef, useState } from "react";
 import type { SubcatType } from "../../api/types";
 import { C } from "../../app/theme";
@@ -191,45 +191,47 @@ export function FormCanvas(props: Props) {
       <div role="status" aria-label="이동 안내" className="reg-canvas-drag-status">
         {notice}
       </div>
-      <Space orientation="vertical" style={{ width: "100%" }}>
-        {shown.map((z) => {
-          const peers = shown.filter((x) => x.kind === z.kind);
-          return (
-            <div
-              key={zoneId(z)}
-              className="reg-canvas-zone-wrapper"
-              data-zone-uid={zoneId(z)}
-              ref={(node) => {
-                if (node) zoneNodes.current.set(zoneId(z), node);
-                else zoneNodes.current.delete(zoneId(z));
-              }}
-            >
-              {zones ? (
-                <ZoneNode
-                  zone={z}
-                  props={canvasProps}
-                  first={peers[0] === z}
-                  last={peers.at(-1) === z}
-                />
-              ) : (
-                <Inputs zone={z} props={canvasProps} />
-              )}
-              {z.kind !== "common" && peers.at(-1) === z && (
-                <DropEnd
-                  node={{
-                    kind: "groupEnd",
-                    uid: `group-end:${z.kind}`,
-                    label: `${z.kind === "group" ? "Input Group" : "Item별 Input Group"} 끝`,
-                    zone: zoneId(z),
-                    zoneKind: z.kind,
-                  }}
-                  props={canvasProps}
-                />
-              )}
-            </div>
-          );
-        })}
-      </Space>
+      <div className="reg-form-sheet">
+        <div className="reg-zones">
+          {shown.map((z) => {
+            const peers = shown.filter((x) => x.kind === z.kind);
+            return (
+              <div
+                key={zoneId(z)}
+                className="reg-canvas-zone-wrapper"
+                data-zone-uid={zoneId(z)}
+                ref={(node) => {
+                  if (node) zoneNodes.current.set(zoneId(z), node);
+                  else zoneNodes.current.delete(zoneId(z));
+                }}
+              >
+                {zones ? (
+                  <ZoneNode
+                    zone={z}
+                    props={canvasProps}
+                    first={peers[0] === z}
+                    last={peers.at(-1) === z}
+                  />
+                ) : (
+                  <Inputs zone={z} props={canvasProps} />
+                )}
+                {z.kind !== "common" && peers.at(-1) === z && (
+                  <DropEnd
+                    node={{
+                      kind: "groupEnd",
+                      uid: `group-end:${z.kind}`,
+                      label: `${z.kind === "group" ? "Input Group" : "Item별 Input Group"} 끝`,
+                      zone: zoneId(z),
+                      zoneKind: z.kind,
+                    }}
+                    props={canvasProps}
+                  />
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
       <DragOverlay dropAnimation={null}>
         {dragging != null && <div className="reg-canvas-drag-overlay">{dragging.label}</div>}
       </DragOverlay>

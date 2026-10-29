@@ -368,6 +368,72 @@ button.reg-stat[aria-pressed="true"] {
 .reg-def-settings-title > div + div {
   margin-top: 4px;
 }
+/* 입력 폼 시트 · 입력 구역 (ui/style.md, P9zm): S5·S4, S8 편집 영역과 PM 미리보기. */
+.reg-def-canvas {
+  background: #f7f8fa;
+}
+.reg-form-sheet {
+  width: 100%;
+  max-width: 790px;
+  margin: 0 auto;
+  padding: 20px 24px;
+  background: #fff;
+  border: 1px solid #e3e7ed;
+  border-radius: 8px;
+}
+/* S5 헤더(세 줄 + 오른쪽 버튼)와 시트 폭 정렬 영역 (screens.md → S5, P9zm). */
+.reg-page-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 16px 28px;
+  padding-bottom: 20px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid #e3e7ed;
+}
+.reg-page-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.reg-page-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.reg-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.reg-task {
+  width: 100%;
+  max-width: 790px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.reg-zones > * + * {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid #e3e7ed;
+}
+.reg-form-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.reg-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 20px;
+}
 .reg-canvas-shortcuts {
   position: sticky;
   top: 0;
@@ -604,6 +670,9 @@ button.reg-stat[aria-pressed="true"] {
   .reg-def-editor {
     grid-template-columns: minmax(0, 1fr) 320px;
   }
+  .reg-page-head {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @media (min-width: 1500px) {
@@ -613,6 +682,10 @@ button.reg-stat[aria-pressed="true"] {
 }
 
 @media (max-width: 850px) {
+  .reg-form-sheet,
+  .reg-task {
+    max-width: none;
+  }
   .reg-add-choices,
   .reg-add-group-kind {
     grid-template-columns: minmax(0, 1fr);

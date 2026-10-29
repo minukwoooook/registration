@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -691,5 +691,73 @@ describe("RegistrationPage (S5)", () => {
     await userEvent.type(await screen.findByLabelText("지원 종료일"), "2026-10-01");
     await userEvent.click(screen.getByRole("button", { name: "기간 저장" }));
     await waitFor(() => expect(body).toEqual({ supportStart: null, supportEnd: "2026-10-01" }));
+  });
+});
+
+describe("RegistrationPage (S5) · 헤더와 정렬 (P9zm)", () => {
+  const column = () => document.querySelector(".reg-task") as HTMLElement;
+  // A P System whose PR predecessor is missing in EVT2: a notice above the support period.
+  const portal: Form = {
+    ...FORM,
+    registration: {
+      ...FORM.registration!,
+      system: { id: 14, code: "PORTAL", name: "Portal", scope: "P" },
+      revision: null,
+    },
+    predecessors: [
+      { ...PRED, systemId: 9, name: "TraceX", registrationId: 20, status: "IN_PROGRESS" },
+      {
+        ...PRED,
+        systemId: 13,
+        name: "POM",
+        scope: "PR",
+        registrationId: null,
+        status: null,
+        revisions: [{ revisionId: 6, revisionName: "EVT2", registrationId: null, status: null }],
+      },
+    ],
+  };
+
+  it("puts the name, the Project and the predecessors on three lines, the actions apart", async () => {
+    show(portal);
+    const header = await screen.findByTestId("reg-header");
+    const lines = [...header.querySelectorAll(".reg-page-identity > *")] as HTMLElement[];
+    expect(lines).toHaveLength(3);
+    expect(within(lines[0]).getByText("Portal")).toBeInTheDocument();
+    expect(within(lines[0]).getByText("입력 필요 1")).toBeInTheDocument();
+    expect(within(lines[0]).getByText("v2")).toBeInTheDocument();
+    expect(within(lines[1]).getByRole("link", { name: "칠번 (PRJ7)" })).toBeInTheDocument();
+    expect(within(lines[2]).getByRole("link", { name: /TraceX/ })).toBeInTheDocument();
+    const actions = header.querySelector(".reg-page-actions") as HTMLElement;
+    for (const name of ["다른 Project에서 불러오기", "다른 Project와 비교", "변경 이력", "더보기"])
+      expect(within(actions).getByRole("button", { name })).toBeInTheDocument();
+  });
+
+  it("has no predecessor line when there are no predecessors", async () => {
+    show();
+    const header = await screen.findByTestId("reg-header");
+    expect(header.querySelectorAll(".reg-page-identity > *")).toHaveLength(2);
+  });
+
+  it("aligns the notices, the support period and the form in one column", async () => {
+    show(portal);
+    await screen.findByLabelText(/Jira/);
+    expect(column()).toContainElement(screen.getByText(/EVT2에 POM이 등록되지 않았습니다/));
+    expect(column()).toContainElement(screen.getByLabelText("지원 시작일"));
+    expect(column()).toContainElement(document.querySelector(".reg-form-sheet") as HTMLElement);
+    expect(column()).not.toContainElement(screen.getByTestId("reg-header"));
+  });
+
+  it("shows the history outside the column, at full width", async () => {
+    show();
+    server.use(
+      http.get(`${API}/registrations/1/history`, () =>
+        HttpResponse.json({ entries: [], nextCursor: null }),
+      ),
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "변경 이력" }));
+    const history = await screen.findByText("이력이 없습니다");
+    expect(column()).toContainElement(screen.getByLabelText("지원 시작일"));
+    expect(column()).not.toContainElement(history);
   });
 });

@@ -144,6 +144,21 @@ describe("PreviewPane zones (P9zg)", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("draws the static preview as the PM's form sheet, zones or not (P9zm)", () => {
+    const { unmount } = renderAt(
+      <PreviewPane state={GROUPED} querySqlById={SQL} subcatTypes={SUBCATS} />,
+    );
+    const sheet = () => document.querySelector(".reg-form-sheet") as HTMLElement;
+    expect(sheet()).toContainElement(screen.getByRole("group", { name: "Regression" }));
+    expect(
+      screen.getByRole("group", { name: "Environment" }).querySelector(".reg-form-fields"),
+    ).not.toBeNull();
+    unmount();
+    renderAt(<PreviewPane state={STATE} querySqlById={SQL} subcatTypes={SUBCATS} />);
+    expect(sheet()).toContainElement(screen.getByLabelText(/Jira/));
+    expect(screen.getByLabelText(/Jira/).closest(".reg-form-fields")).not.toBeNull();
+  });
+
   it("hides empty Input Groups", () => {
     renderAt(
       <PreviewPane state={addGroup(GROUPED, "Empty")} querySqlById={SQL} subcatTypes={SUBCATS} />,

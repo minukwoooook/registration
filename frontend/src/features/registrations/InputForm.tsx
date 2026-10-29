@@ -1,4 +1,4 @@
-import { Alert, Button, Card, Checkbox, Input, Modal, Space, Spin, Typography } from "antd";
+import { Alert, Button, Checkbox, Input, Modal, Space, Spin, Typography } from "antd";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ErrorField } from "../../api/client";
 import type {
@@ -277,79 +277,78 @@ export function InputForm({
       itemsRemoved: removed,
     });
 
+  // One sheet (ui/style.md → 입력 폼 시트): the zones divided by lines, then the save row.
   return (
-    <Space orientation="vertical" size={12} style={{ width: "100%" }}>
+    <div className="reg-form-sheet">
       {form.sections.length === 0 && (
         <Typography.Text type="secondary">{NO_INPUTS}</Typography.Text>
       )}
       {zones ? (
-        <Card size="small" styles={{ body: { padding: "16px 20px" } }}>
-          <Space orientation="vertical" size={12} style={{ width: "100%" }}>
-            {zones.map((z) => {
-              const s = z.section;
-              const subcat = subcatTypes.find((t) => t.typeCode === s.subcatType);
-              return (
-                <ZoneBox
-                  key={zoneKey(z)}
-                  name={z.name}
-                  extra={
-                    <>
-                      {showState &&
-                        (z.inputs.some((i) => i.required) ||
-                          (z.kind === "item" && s.minItems > 0)) && <Left n={leftIn(z)} />}
-                    </>
-                  }
-                >
-                  {z.kind !== "item" ? (
-                    <div style={GRID}>{z.inputs.map((i) => field(i, null))}</div>
-                  ) : (
-                    <ItemSection
-                      section={s}
-                      items={itemsOf(s)}
-                      initiallyOpen={s === focusSection && focus?.item ? focus.item : undefined}
-                      subcat={subcat}
-                      stateOf={(item) => itemState(s, item)}
-                      summaryOf={(item) =>
-                        s.inputs.flatMap((i) => valueOf(i.inputKey, item)).join(" · ")
-                      }
-                      field={field}
-                      notInList={
-                        new Set(
-                          form.items
-                            .filter(
-                              (i) => i.sectionKey === s.sectionKey && i.inSourceList === false,
-                            )
-                            .map((i) => i.name),
-                        )
-                      }
-                      loadCandidates={
-                        runtime
-                          ? () =>
-                              runtime
-                                .candidates(s.sectionKey, formValues(null))
-                                .then((r) => r.candidates)
-                          : undefined
-                      }
-                      onAdd={(name) => addItem(s, name)}
-                      onRemove={(name) => removeItem(s, name)}
-                    />
-                  )}
-                </ZoneBox>
-              );
-            })}
-          </Space>
-        </Card>
+        <div className="reg-zones">
+          {zones.map((z) => {
+            const s = z.section;
+            const subcat = subcatTypes.find((t) => t.typeCode === s.subcatType);
+            return (
+              <ZoneBox
+                key={zoneKey(z)}
+                name={z.name}
+                extra={
+                  <>
+                    {showState &&
+                      (z.inputs.some((i) => i.required) ||
+                        (z.kind === "item" && s.minItems > 0)) && <Left n={leftIn(z)} />}
+                  </>
+                }
+              >
+                {z.kind !== "item" ? (
+                  <div className="reg-form-fields">{z.inputs.map((i) => field(i, null))}</div>
+                ) : (
+                  <ItemSection
+                    section={s}
+                    items={itemsOf(s)}
+                    initiallyOpen={s === focusSection && focus?.item ? focus.item : undefined}
+                    subcat={subcat}
+                    stateOf={(item) => itemState(s, item)}
+                    summaryOf={(item) =>
+                      s.inputs.flatMap((i) => valueOf(i.inputKey, item)).join(" · ")
+                    }
+                    field={field}
+                    notInList={
+                      new Set(
+                        form.items
+                          .filter((i) => i.sectionKey === s.sectionKey && i.inSourceList === false)
+                          .map((i) => i.name),
+                      )
+                    }
+                    loadCandidates={
+                      runtime
+                        ? () =>
+                            runtime
+                              .candidates(s.sectionKey, formValues(null))
+                              .then((r) => r.candidates)
+                        : undefined
+                    }
+                    onAdd={(name) => addItem(s, name)}
+                    onRemove={(name) => removeItem(s, name)}
+                  />
+                )}
+              </ZoneBox>
+            );
+          })}
+        </div>
       ) : (
-        form.sections
-          .filter((s) => s.subcatType == null && s.inputs.length > 0)
-          .map((s) => (
-            <Card key={s.sectionKey} size="small" styles={{ body: { padding: "16px 20px" } }}>
-              <div style={GRID}>{s.inputs.map((i) => field(i, null))}</div>
-            </Card>
-          ))
+        <div className="reg-zones">
+          {form.sections
+            .filter((s) => s.subcatType == null && s.inputs.length > 0)
+            .map((s) => (
+              <div key={s.sectionKey} className="reg-form-fields">
+                {s.inputs.map((i) => field(i, null))}
+              </div>
+            ))}
+        </div>
       )}
       {!preview && (
-        <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+        <div className="reg-form-actions">
           {extraActions}
           <Button
             type="primary"
@@ -361,15 +360,9 @@ export function InputForm({
           </Button>
         </div>
       )}
-    </Space>
+    </div>
   );
 }
-
-const GRID: React.CSSProperties = {
-  display: "grid",
-  gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
-  gap: 16,
-};
 
 const pill = (missing: number): React.CSSProperties => ({
   display: "inline-flex",
@@ -544,7 +537,7 @@ function ItemSection({
               </Button>
             </div>
             {expanded && (
-              <div style={{ ...GRID, marginTop: 12 }}>
+              <div className="reg-form-fields" style={{ marginTop: 12 }}>
                 {section.inputs.map((i) => field(i, item))}
               </div>
             )}

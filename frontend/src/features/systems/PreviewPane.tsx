@@ -1,4 +1,4 @@
-import { Card, Space, Typography } from "antd";
+import { Space, Typography } from "antd";
 import { useState } from "react";
 import { apiFetch } from "../../api/client";
 import type {
@@ -62,43 +62,29 @@ export function PreviewPane({ state, querySqlById, subcatTypes }: Props) {
 function StaticPreview({ state }: { state: EditorState }) {
   const zones = zonesOf<EInput, ESection>(state, { keepEmpty: false });
   const inputs = (list: EInput[]) => (
-    <Space orientation="vertical" style={{ width: "100%" }}>
+    <div className="reg-form-fields">
       {list.map((i) => (
         <InputRenderer key={i.uid} input={i} />
       ))}
-    </Space>
+    </div>
   );
-  if (zones)
-    return (
-      <Space orientation="vertical" style={{ width: "100%" }}>
-        {zones.map((z) => (
-          <ZoneBox
-            key={z.kind === "item" ? z.section.uid : `g:${z.name}`}
-            name={z.name}
-            description={z.kind === "item" ? "Item 예시" : undefined}
-          >
-            {inputs(z.inputs)}
-          </ZoneBox>
-        ))}
-      </Space>
-    );
+  // The same sheet as the PM's form (ui/style.md → 입력 폼 시트).
   return (
-    <Space orientation="vertical" style={{ width: "100%" }}>
-      {state.map((s) => (
-        <Card
-          key={s.uid}
-          size="small"
-          type="inner"
-          title={s.subcatType ? `${s.name} · Item 예시` : s.name}
-        >
-          <Space orientation="vertical" style={{ width: "100%" }}>
-            {s.inputs.map((i) => (
-              <InputRenderer key={i.uid} input={i} />
-            ))}
-          </Space>
-        </Card>
-      ))}
-    </Space>
+    <div className="reg-form-sheet">
+      <div className="reg-zones">
+        {zones
+          ? zones.map((z) => (
+              <ZoneBox
+                key={z.kind === "item" ? z.section.uid : `g:${z.name}`}
+                name={z.name}
+                description={z.kind === "item" ? "Item 예시" : undefined}
+              >
+                {inputs(z.inputs)}
+              </ZoneBox>
+            ))
+          : state.map((s) => <div key={s.uid}>{inputs(s.inputs)}</div>)}
+      </div>
+    </div>
   );
 }
 

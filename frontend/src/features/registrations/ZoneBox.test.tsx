@@ -42,6 +42,13 @@ describe("ZoneBox", () => {
     expect(zone.getByText("칸")).toBeInTheDocument();
   });
 
+  it("is a divided zone of the form sheet, not a bordered box", () => {
+    render(<ZoneBox name="Env" />);
+    const zone = screen.getByRole("group", { name: "Env" });
+    expect(zone).toHaveClass("reg-zone");
+    expect(zone.style.border).toBe("");
+  });
+
   it("selects the zone when its head is clicked, but not from the head extra", async () => {
     const onSelect = vi.fn();
     const extra = vi.fn();

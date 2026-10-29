@@ -186,179 +186,194 @@ function RegistrationScreen({ regId }: { regId: number }) {
     <Space orientation="vertical" size={12} style={{ width: "100%" }}>
       {/* A fixed parent, not where the PM came from (screens.md → 공통). */}
       <Link to={`/projects/${reg.project.id}`}>← {reg.project.displayName}</Link>
-      <div
-        data-testid="reg-header"
-        style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}
-      >
-        <Typography.Title level={1} style={TITLE}>
-          {reg.system.name}
-        </Typography.Title>
-        <Link to={`/projects/${reg.project.id}`} style={{ color: C.muted }}>
-          {`${reg.project.displayName} (${reg.project.code})`}
-          {reg.revision ? ` / ${reg.revision.name}` : ""}
-        </Link>
-        <StatusBadge status={reg.status} missingCount={reg.missingCount} />
-        <Tag variant="filled">v{reg.versionNo}</Tag>
-        <PredecessorBadges
-          predecessors={form.data.predecessors ?? []}
-          projectId={reg.project.id}
-          revisionId={reg.revision?.id ?? null}
-          waiting={waitingValues(form.data.sections, form.data.linkIssues ?? [])}
-        />
-        <span style={{ flexGrow: 1 }} />
-        <Tooltip title={dirty ? "저장하지 않은 변경을 먼저 저장하세요" : undefined}>
-          <Button
-            disabled={dirty || view !== "form" || deactivated}
-            onClick={() => setCopying(true)}
-          >
-            다른 Project에서 불러오기
-          </Button>
-        </Tooltip>
-        <Tooltip title={dirty ? "저장하지 않은 변경을 먼저 저장하세요" : undefined}>
-          <Button
-            disabled={dirty}
-            onClick={() => navigate(`/systems/${reg.system.id}?tab=compare&regs=${reg.id}`)}
-          >
-            다른 Project와 비교
-          </Button>
-        </Tooltip>
-        {view === "form" ? (
-          <Button disabled={dirty} onClick={() => setView("history")}>
-            변경 이력
-          </Button>
-        ) : (
-          <Button onClick={() => setView("form")}>입력으로 돌아가기</Button>
-        )}
-        <Dropdown
-          trigger={["click"]}
-          menu={{
-            items: [
-              {
-                key: "active",
-                label: deactivated ? "비활성 해제" : "비활성화",
-                onClick: () =>
-                  deactivated
-                    ? setActive.mutate(true)
-                    : Modal.confirm({
-                        title: "비활성화할까요?",
-                        content:
-                          "비활성인 등록은 지원 대상에서 빠집니다. 언제든 해제할 수 있습니다.",
-                        okText: "비활성화",
-                        cancelText: "취소",
-                        onOk: () => setActive.mutateAsync(false),
-                      }),
-              },
-              { key: "delete", danger: true, label: "삭제", onClick: () => void askDelete() },
-            ],
-          }}
-        >
-          <Button aria-label="더보기">⋯</Button>
-        </Dropdown>
-      </div>
-      {reg.status !== "DONE" &&
-        !deactivated &&
-        (form.data.predecessors ?? []).flatMap((p) =>
-          p.available && p.revisions
-            ? p.revisions
-                .filter((r) => r.registrationId == null)
-                .map((r) => (
-                  // A PR predecessor of this P System missing in a Revision (spec.md → PR 선행 →
-                  // P 후행).
-                  <Alert
-                    key={`${p.systemId}:${r.revisionId}`}
-                    type="warning"
-                    showIcon
-                    title={
-                      <span
-                        title={`이 Revision에 ${josa(p.name, "이/가")} 필요 없으면 추가한 뒤 비활성화하세요`}
-                      >
-                        {`${r.revisionName}에 ${josa(p.name, "이/가")} 등록되지 않았습니다(${reg.system.name}의 선행 시스템)`}
-                      </span>
-                    }
-                    action={
-                      <Link
-                        to={`/projects/${reg.project.id}/systems/new?revision=${r.revisionId}&system=${p.systemId}`}
-                      >
-                        등록하러 가기 →
-                      </Link>
-                    }
-                  />
-                ))
-            : [],
-        )}
-      {autoRegistered && reg.origin === "DEFAULT_SYS" && (
-        <Alert type="info" showIcon title="이 System은 기본 System으로 자동 등록되었습니다" />
-      )}
-      {deactivated && (
-        <Alert
-          type="warning"
-          showIcon
-          title="비활성 상태입니다"
-          description={
-            reg.deactivatedBy || reg.deactivatedAt
-              ? `${reg.deactivatedBy ? `${reg.deactivatedBy}님이 ` : ""}${
-                  reg.deactivatedAt ? `${reg.deactivatedAt.slice(0, 10)}에 ` : ""
-                }비활성화했습니다`
-              : undefined
-          }
-          action={
+      {/* Three lines on the left, the actions on the right (screens.md → S5, P9zm). */}
+      <div data-testid="reg-header" className="reg-page-head">
+        <div className="reg-page-identity">
+          <div className="reg-page-title">
+            <Typography.Title level={1} style={TITLE}>
+              {reg.system.name}
+            </Typography.Title>
+            <StatusBadge status={reg.status} missingCount={reg.missingCount} />
+            <Tag variant="filled">v{reg.versionNo}</Tag>
+          </div>
+          <div>
+            <Link to={`/projects/${reg.project.id}`} style={{ color: C.muted }}>
+              {`${reg.project.displayName} (${reg.project.code})`}
+              {reg.revision ? ` / ${reg.revision.name}` : ""}
+            </Link>
+          </div>
+          {(form.data.predecessors ?? []).length > 0 && (
+            <div>
+              <PredecessorBadges
+                predecessors={form.data.predecessors ?? []}
+                projectId={reg.project.id}
+                revisionId={reg.revision?.id ?? null}
+                waiting={waitingValues(form.data.sections, form.data.linkIssues ?? [])}
+              />
+            </div>
+          )}
+        </div>
+        <div className="reg-page-actions">
+          <Tooltip title={dirty ? "저장하지 않은 변경을 먼저 저장하세요" : undefined}>
             <Button
-              size="small"
-              loading={setActive.isPending}
-              onClick={() => setActive.mutate(true)}
+              disabled={dirty || view !== "form" || deactivated}
+              onClick={() => setCopying(true)}
             >
-              비활성 해제
+              다른 Project에서 불러오기
             </Button>
-          }
-        />
-      )}
-      <ConfigProvider componentDisabled={deactivated}>
-        <SupportPeriod key={`${reg.supportStart}-${reg.supportEnd}`} reg={reg} onSaved={refresh} />
-      </ConfigProvider>
-      {cleared.length > 0 && (
-        <Alert
-          type="warning"
-          showIcon
-          closable
-          onClose={() => setCleared([])}
-          message={`저장했지만 확인에 실패해 체크를 해제했습니다: ${cleared
-            .map(
-              (c) =>
-                `${labels.get(c.inputKey) ?? c.inputKey}${c.item ? ` · ${c.item}` : ""} (${c.message})`,
-            )
-            .join(", ")}`}
-        />
-      )}
-      {view === "form" && saved && !dirty && (
-        <SavedBanner
-          saved={saved}
-          firstMissing={form.data.missing.find((m) => m.inputKey != null)}
-          onJump={(m) => {
-            setFocus({ inputKey: m.inputKey!, item: m.item ?? null });
-            setJumps((n) => n + 1);
-          }}
-          onBack={() => navigate(`/projects/${reg.project.id}`)}
-        />
-      )}
-      {view === "history" ? (
-        <RegistrationHistory regId={regId} />
-      ) : (
+          </Tooltip>
+          <Tooltip title={dirty ? "저장하지 않은 변경을 먼저 저장하세요" : undefined}>
+            <Button
+              disabled={dirty}
+              onClick={() => navigate(`/systems/${reg.system.id}?tab=compare&regs=${reg.id}`)}
+            >
+              다른 Project와 비교
+            </Button>
+          </Tooltip>
+          {view === "form" ? (
+            <Button disabled={dirty} onClick={() => setView("history")}>
+              변경 이력
+            </Button>
+          ) : (
+            <Button onClick={() => setView("form")}>입력으로 돌아가기</Button>
+          )}
+          <Dropdown
+            trigger={["click"]}
+            menu={{
+              items: [
+                {
+                  key: "active",
+                  label: deactivated ? "비활성 해제" : "비활성화",
+                  onClick: () =>
+                    deactivated
+                      ? setActive.mutate(true)
+                      : Modal.confirm({
+                          title: "비활성화할까요?",
+                          content:
+                            "비활성인 등록은 지원 대상에서 빠집니다. 언제든 해제할 수 있습니다.",
+                          okText: "비활성화",
+                          cancelText: "취소",
+                          onOk: () => setActive.mutateAsync(false),
+                        }),
+                },
+                { key: "delete", danger: true, label: "삭제", onClick: () => void askDelete() },
+              ],
+            }}
+          >
+            <Button aria-label="더보기">⋯</Button>
+          </Dropdown>
+        </div>
+      </div>
+      {/* Notices, support period and banners line up with the form sheet (style.md → 입력 폼 시트). */}
+      <div className="reg-task">
+        {reg.status !== "DONE" &&
+          !deactivated &&
+          (form.data.predecessors ?? []).flatMap((p) =>
+            p.available && p.revisions
+              ? p.revisions
+                  .filter((r) => r.registrationId == null)
+                  .map((r) => (
+                    // A PR predecessor of this P System missing in a Revision (spec.md → PR 선행 →
+                    // P 후행).
+                    <Alert
+                      key={`${p.systemId}:${r.revisionId}`}
+                      type="warning"
+                      showIcon
+                      title={
+                        <span
+                          title={`이 Revision에 ${josa(p.name, "이/가")} 필요 없으면 추가한 뒤 비활성화하세요`}
+                        >
+                          {`${r.revisionName}에 ${josa(p.name, "이/가")} 등록되지 않았습니다(${reg.system.name}의 선행 시스템)`}
+                        </span>
+                      }
+                      action={
+                        <Link
+                          to={`/projects/${reg.project.id}/systems/new?revision=${r.revisionId}&system=${p.systemId}`}
+                        >
+                          등록하러 가기 →
+                        </Link>
+                      }
+                    />
+                  ))
+              : [],
+          )}
+        {autoRegistered && reg.origin === "DEFAULT_SYS" && (
+          <Alert type="info" showIcon title="이 System은 기본 System으로 자동 등록되었습니다" />
+        )}
+        {deactivated && (
+          <Alert
+            type="warning"
+            showIcon
+            title="비활성 상태입니다"
+            description={
+              reg.deactivatedBy || reg.deactivatedAt
+                ? `${reg.deactivatedBy ? `${reg.deactivatedBy}님이 ` : ""}${
+                    reg.deactivatedAt ? `${reg.deactivatedAt.slice(0, 10)}에 ` : ""
+                  }비활성화했습니다`
+                : undefined
+            }
+            action={
+              <Button
+                size="small"
+                loading={setActive.isPending}
+                onClick={() => setActive.mutate(true)}
+              >
+                비활성 해제
+              </Button>
+            }
+          />
+        )}
         <ConfigProvider componentDisabled={deactivated}>
-          <InputForm
-            key={`${form.dataUpdatedAt}-${copy?.n ?? 0}-${jumps}`}
-            form={form.data}
-            subcatTypes={lookups.data.subcatTypes}
-            saving={save.isPending}
-            errors={errors}
-            runtime={runtime}
-            copy={copy?.preview}
-            linkExits={{ projectId: reg.project.id, revisionId: reg.revision?.id ?? null }}
-            focus={focus}
-            onDirtyChange={onDirtyChange}
-            onSave={(patch) => save.mutate(patch)}
+          <SupportPeriod
+            key={`${reg.supportStart}-${reg.supportEnd}`}
+            reg={reg}
+            onSaved={refresh}
           />
         </ConfigProvider>
-      )}
+        {cleared.length > 0 && (
+          <Alert
+            type="warning"
+            showIcon
+            closable
+            onClose={() => setCleared([])}
+            message={`저장했지만 확인에 실패해 체크를 해제했습니다: ${cleared
+              .map(
+                (c) =>
+                  `${labels.get(c.inputKey) ?? c.inputKey}${c.item ? ` · ${c.item}` : ""} (${c.message})`,
+              )
+              .join(", ")}`}
+          />
+        )}
+        {view === "form" && saved && !dirty && (
+          <SavedBanner
+            saved={saved}
+            firstMissing={form.data.missing.find((m) => m.inputKey != null)}
+            onJump={(m) => {
+              setFocus({ inputKey: m.inputKey!, item: m.item ?? null });
+              setJumps((n) => n + 1);
+            }}
+            onBack={() => navigate(`/projects/${reg.project.id}`)}
+          />
+        )}
+        {view === "form" && (
+          <ConfigProvider componentDisabled={deactivated}>
+            <InputForm
+              key={`${form.dataUpdatedAt}-${copy?.n ?? 0}-${jumps}`}
+              form={form.data}
+              subcatTypes={lookups.data.subcatTypes}
+              saving={save.isPending}
+              errors={errors}
+              runtime={runtime}
+              copy={copy?.preview}
+              linkExits={{ projectId: reg.project.id, revisionId: reg.revision?.id ?? null }}
+              focus={focus}
+              onDirtyChange={onDirtyChange}
+              onSave={(patch) => save.mutate(patch)}
+            />
+          </ConfigProvider>
+        )}
+      </div>
+      {view === "history" && <RegistrationHistory regId={regId} />}
       {copying && (
         <CopyDialog
           regId={regId}

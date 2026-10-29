@@ -161,6 +161,14 @@ describe("FormCanvas", () => {
     ]);
   });
 
+  it("draws the zones in the PM's form sheet, with the shortcuts outside it (P9zm)", () => {
+    setup({ state: grouped });
+    const sheet = document.querySelector(".reg-form-sheet") as HTMLElement;
+    for (const name of ["Common", "Env", "Reg", "Block별"])
+      expect(sheet).toContainElement(screen.getByRole("group", { name }));
+    expect(sheet).not.toContainElement(screen.getByRole("navigation", { name: "Group 바로가기" }));
+  });
+
   it("disables boundary menu moves and moves only inside the zone", async () => {
     const p = setup({ state: grouped });
     expect(await menu("A", "위로")).toHaveAttribute("aria-disabled", "true");

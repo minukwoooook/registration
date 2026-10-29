@@ -637,6 +637,38 @@ describe("InputForm zones (P9zg)", () => {
     expect(within(gpu).queryByText(/입력 (필요|완료)/)).not.toBeInTheDocument();
   });
 
+  describe("form sheet (P9zm)", () => {
+    const sheet = () => document.querySelector(".reg-form-sheet") as HTMLElement;
+    const fieldLists = () =>
+      [...sheet().querySelectorAll("[data-input]")].map((f) => f.parentElement!);
+
+    it("draws the zones and the save row inside one sheet", () => {
+      show(ZONED, { extraActions: <button>나중에 입력</button> });
+      expect(sheet()).toContainElement(zone("Common"));
+      expect(sheet()).toContainElement(zone("모듈별"));
+      expect(sheet()).toContainElement(screen.getByRole("button", { name: "나중에 입력" }));
+      expect(sheet()).toContainElement(screen.getByRole("button", { name: /저장됨/ }));
+    });
+
+    it("stacks the Inputs in one column in a zone and in an opened Item", async () => {
+      show(ZONED);
+      const cpu = screen.getByText("CPU").closest("[data-item]") as HTMLElement;
+      await userEvent.click(within(cpu).getByRole("button", { expanded: false }));
+      expect(within(cpu).getByLabelText(/Spec/)).toBeInTheDocument();
+      expect(fieldLists().length).toBeGreaterThan(0);
+      for (const list of fieldLists()) {
+        expect(list).toHaveClass("reg-form-fields");
+        expect(list.style.gridTemplateColumns).toBe("");
+      }
+    });
+
+    it("stacks the plain list in one column in the sheet too", () => {
+      show({ ...FORM, sections: [FORM.sections[0]], items: [] });
+      expect(sheet()).toContainElement(screen.getByLabelText(/Jira/));
+      for (const list of fieldLists()) expect(list).toHaveClass("reg-form-fields");
+    });
+  });
+
   it("has no definition move controls in the PM preview", () => {
     show(ZONED, { preview: true });
     expect(within(zone("Common")).queryByRole("button")).not.toBeInTheDocument();

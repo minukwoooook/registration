@@ -99,6 +99,16 @@ test("S8 scrolls each editor region and restores the form, with accessible add c
     })
     .toBe(true);
   expect(await canvas.evaluate(() => scrollY)).toBe(pageY);
+  // Let the smooth scroll finish, or its last frames move the canvas past 400.
+  let last = -1;
+  await expect
+    .poll(async () => {
+      const now = await canvas.evaluate((node) => node.scrollTop);
+      const settled = now === last;
+      last = now;
+      return settled;
+    })
+    .toBe(true);
   await canvas.evaluate((node) =>
     node.scrollTo({ top: 400, behavior: "instant" }),
   );
@@ -147,12 +157,15 @@ test("S8 scrolls each editor region and restores the form, with accessible add c
   await page.keyboard.press("Enter");
   const group = app.getByRole("dialog", { name: "Group 추가" });
   await expect(group.getByText("이 정보는 몇 번 입력받나요?")).toBeVisible();
-  await expect(group.getByText("Environment", { exact: true })).toBeVisible();
+  // Each example box is its name followed by a small input, so match the box's whole text.
+  await expect(group.locator(".reg-add-example-box")).toHaveText([
+    /^Environment\s*Workspace Path$/,
+    /^CPU\s*Config Path$/,
+    /^GPU\s*Config Path$/,
+  ]);
   await expect(
     group.getByText("Workspace Path", { exact: true }),
   ).toBeVisible();
-  await expect(group.getByText("CPU", { exact: true })).toBeVisible();
-  await expect(group.getByText("GPU", { exact: true })).toBeVisible();
   await expect(group.getByText("Config Path", { exact: true })).toHaveCount(2);
   await group.getByLabel("이름", { exact: true }).fill("Review");
   await group.getByRole("button", { name: "추가", exact: true }).click();
