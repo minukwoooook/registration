@@ -6,6 +6,7 @@ import {
   textInput,
   unique,
 } from "../helpers/api";
+import { openArea } from "../helpers/s8";
 import { shell } from "../helpers/shell";
 
 // P9c 통합 테스트: S7 새 System이 기본 정보 전체(설명·담당자 Knox ID)를 받고,
@@ -72,6 +73,7 @@ test("a plugin param takes another Input's value from the list", async ({
   const app = await open(page, `/admin/systems/${id}?tab=inputs`);
 
   await app.getByText("Jira 권한 확인", { exact: true }).first().click();
+  await openArea(app, "값 규칙");
   const value = app.getByLabel("확인할 값 *");
   await value.fill("OK-");
   await app.getByRole("button", { name: "확인할 값에 Input 값 넣기" }).click();

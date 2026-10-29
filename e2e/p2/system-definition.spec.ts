@@ -7,6 +7,7 @@ import {
   textInput,
   unique,
 } from "../helpers/api";
+import { editSql, openArea } from "../helpers/s8";
 import { shell } from "../helpers/shell";
 
 // P2 통합 테스트: System 정의와 버전 (ADMIN).
@@ -91,12 +92,14 @@ test("ADMIN defines a PR System with all four input types and the Draft survives
   await d.getByRole("button", { name: "저장" }).click();
 
   await addInput(app, null, "Text", "Jira Project Key");
+  await openArea(app, "값 규칙");
   await app.getByLabel("입력값 형식 검사").fill("^[A-Z]+-[A-Z]$");
   await addInput(app, null, "Dropdown", "Power Domain");
   await pick(app, "옵션 출처", "정적 목록");
   await app.getByRole("button", { name: "옵션 추가" }).click();
   await app.getByLabel("옵션 값").fill("PD_MAIN");
   await app.getByLabel("옵션 이름").fill("Main");
+  await openArea(app, "기본값");
   await pick(app, "기본값 출처", "고정 값");
   await app.getByLabel("기본값", { exact: true }).fill("PD_MAIN");
 
@@ -104,7 +107,7 @@ test("ADMIN defines a PR System with all four input types and the Draft survives
   await addInput(app, "E2E Block", "Button", "Owner Modules");
   await pick(app, "옵션 출처", "쿼리");
   await app.getByLabel("다중 선택").click();
-  await app.getByLabel("SQL").fill("SELECT 'm1' VALUE, 'm1' LABEL FROM DUAL");
+  await editSql(app, "SELECT 'm1' VALUE, 'm1' LABEL FROM DUAL");
   await addInput(app, "E2E Block", "Checkbox", "Permission OK");
 
   await save(app);
@@ -216,6 +219,7 @@ test("discarding a Draft frees the Input Key it added", async ({
       .getByRole("region", { name: "폼 편집 영역" })
       .getByRole("button", { name: "New X", exact: true }),
   ).toBeVisible();
+  await openArea(app, "Input Key");
   await expect(
     app.getByRole("region", { name: "설정 영역" }).getByLabel("Input Key"),
   ).toHaveValue("new_x");
@@ -243,7 +247,7 @@ test("a P System cannot take a Block Section or a :revision query", async ({
 
   await addInput(app, null, "Dropdown", "DD");
   await pick(app, "옵션 출처", "쿼리");
-  await app.getByLabel("SQL").fill("SELECT :revision VALUE, 1 LABEL FROM DUAL");
+  await editSql(app, "SELECT :revision VALUE, 1 LABEL FROM DUAL");
   await save(app);
   await expect(
     app.getByText("common › dd: 허용되지 않는 바인드 변수: :revision"),

@@ -19,7 +19,7 @@
 |---|---|
 | P9zi (이 단계) | 배치 전환: 폼 편집 영역 + 설정 영역, Group 바로가기, PM 미리보기 모드, 850px 이하 Drawer |
 | [P9zj](P9zj-s8-add-move-delete.md) | 추가 진입점 하나(`+ 추가`), Group 추가 라디오 카드, ⋯ 메뉴, 드래그(dnd-kit), 삭제 확인 |
-| [P9zk](P9zk-s8-settings-and-review.md) | 기본 설정 + 접히는 상세 설정과 요약, SQL 편집 Modal, `Draft 저장` / `변경 검토` → `버전 발행` |
+| [P9zk](P9zk-s8-settings-and-review.md) | 기본 설정 + 접히는 상세 설정과 요약, SQL 편집 Modal, 오류 목록 바로가기(Draft 줄은 그대로, 2026-10-29) |
 
 ## 적용 원칙 (P9zi~P9zk 공통)
 

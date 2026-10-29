@@ -62,7 +62,7 @@
 | [P9zj S8 추가 · 이동 · 삭제](plan/P9zj-s8-add-move-delete.md) | 완료 | 2026-10-28 | `p9zj-done` |
 | [P9zl S8 편집 패널 스크롤 · 추가 카드](plan/P9zl-s8-scroll-and-add-cards.md) | 완료 | 2026-10-28 | `p9zl-done` |
 | [P9zm 입력 폼 시트](plan/P9zm-input-form-sheet.md) | 완료 | 2026-10-29 | `p9zm-done` |
-| [P9zk S8 설정 패널 · 저장 흐름](plan/P9zk-s8-settings-and-review.md) | 대기 | | |
+| [P9zk S8 설정 패널](plan/P9zk-s8-settings-and-review.md) | 완료 | 2026-10-29 | `p9zk-done` |
 | P10 이관 준비 | 대기 | | |
 | P11 배치 연동 (Airflow) | 대기 | | |
 

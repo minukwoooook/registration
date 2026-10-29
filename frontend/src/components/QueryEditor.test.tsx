@@ -193,6 +193,46 @@ describe("QueryEditor for an Input query (S8 입력 정의)", () => {
     expect(screen.getByText("샘플 Project와 Revision을 고르세요")).toBeInTheDocument();
   });
 
+  it("clears the last result when the SQL or a test value changes (P9zk)", async () => {
+    mockSample();
+    server.use(
+      http.post(`${API}/admin/queries/test`, () =>
+        HttpResponse.json({ columns: ["VALUE", "LABEL"], rows: [["a", "에이"]], truncated: false }),
+      ),
+    );
+    renderAt(<Editor initial="SELECT :item_name VALUE, 1 LABEL FROM DUAL" binds={ITEM_PR} />);
+    const run = screen.getByRole("button", { name: "테스트 실행" });
+    await userEvent.click(run);
+    expect(await screen.findByText("에이")).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText(":item_name 값"), "B1");
+    expect(screen.queryByText("에이")).not.toBeInTheDocument();
+    await userEvent.click(run);
+    expect(await screen.findByText("에이")).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("SQL"), " ");
+    expect(screen.queryByText("에이")).not.toBeInTheDocument();
+  });
+
+  it("does not show an answer that comes back after the SQL changed (P9zk)", async () => {
+    mockSample();
+    let answer: () => void = () => {};
+    server.use(
+      http.post(`${API}/admin/queries/test`, async () => {
+        await new Promise<void>((r) => (answer = r));
+        return HttpResponse.json({ columns: ["VALUE"], rows: [["old"]], truncated: false });
+      }),
+    );
+    renderAt(<Editor initial="SELECT 1 VALUE, 1 LABEL FROM DUAL" binds={COMMON_P} />);
+    await userEvent.click(screen.getByRole("button", { name: "테스트 실행" }));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /테스트 실행/ })).toHaveClass("ant-btn-loading"),
+    );
+    await userEvent.type(screen.getByLabelText("SQL"), " ");
+    answer();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByText("old")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /테스트 실행/ })).not.toHaveClass("ant-btn-loading");
+  });
+
   it("will not test a bind this Input may not use", () => {
     mockSample();
     renderAt(

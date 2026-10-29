@@ -147,6 +147,14 @@ export function QueryEditor({
       }),
     meta: { silent: true },
   });
+  // A result belongs to the SQL and values it ran with: a change drops it, and an answer still
+  // on its way for the old ones is not shown.
+  const changed =
+    <T,>(apply: (v: T) => void) =>
+    (v: T) => {
+      test.reset();
+      apply(v);
+    };
   const rejected = test.isError ? (describeRejection(test.error) ?? [test.error.message]) : null;
   const shown = rejected ?? errors;
 
@@ -156,7 +164,7 @@ export function QueryEditor({
         aria-label="SQL"
         value={value}
         readOnly={readOnly}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => changed(onChange)(e.target.value)}
         autoSize={{ minRows: 4, maxRows: 16 }}
         style={{ fontFamily: "monospace" }}
       />
@@ -174,7 +182,7 @@ export function QueryEditor({
           rows={rows}
           used={used}
           edits={edits}
-          onEdit={(name, v) => setEdits({ ...edits, [name]: v })}
+          onEdit={(name, v) => changed(setEdits)({ ...edits, [name]: v })}
           note={
             input
               ? `샘플을 고르면 값이 채워집니다. ${input.itemSection ? ":item_name·" : ""}:in_* 값은 테스트용으로 넣을 수 있습니다(저장하지 않음)`
@@ -188,6 +196,7 @@ export function QueryEditor({
         <SampleProjectPicker
           value={sample}
           onChange={(s) => {
+            test.reset();
             setSample(s);
             // Health Check values come from the sample's Registration; Input test values do not.
             if (health) setEdits({});

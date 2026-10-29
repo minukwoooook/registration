@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { MemoryRouter } from "react-router";
@@ -64,6 +64,16 @@ const CODES = {
   ],
 };
 
+/** Unfolds the detail areas with these titles (P9zk); an area that is not drawn is skipped. */
+async function openArea(...titles: string[]) {
+  for (const title of titles) {
+    const header = [...document.querySelectorAll<HTMLElement>(".ant-collapse-header")].find((h) =>
+      h.textContent?.startsWith(title),
+    );
+    if (header && header.getAttribute("aria-expanded") !== "true") await userEvent.click(header);
+  }
+}
+
 const saved = fromDefinition({
   sections: [
     {
@@ -120,26 +130,30 @@ describe("PropertyPanel", () => {
   // Query editors show :user_id as the signed-in ADMIN.
   beforeEach(() => server.use(meHandler(ADMIN_ME)));
 
-  it("locks key and type of a saved input", () => {
+  it("locks key and type of a saved input", async () => {
     render(<InputHarness start={saved[0].inputs[0]} />);
+    await openArea("Input Key");
     expect(screen.getByLabelText("Input Key")).toBeDisabled();
     expect(screen.getByLabelText("라벨")).toBeEnabled();
   });
 
-  it("lets a new input change key and type", () => {
+  it("lets a new input change key and type", async () => {
     const s = addInput(saved, saved[0].uid, { inputKey: "b", type: "TEXT", label: "B" });
     render(<InputHarness start={s[0].inputs[1]} />);
+    await openArea("Input Key");
     expect(screen.getByLabelText("Input Key")).toBeEnabled();
   });
 
-  it("tells what the input key is used for", () => {
+  it("tells what the input key is used for", async () => {
     render(<InputHarness start={saved[0].inputs[0]} />);
+    await openArea("Input Key");
     expect(screen.getByText(":in_a")).toBeInTheDocument();
   });
 
   it("edits label, required and a text attribute", async () => {
     const onChange = vi.fn();
     render(<InputHarness start={saved[0].inputs[0]} onChange={onChange} />);
+    await openArea("값 규칙");
     await userEvent.clear(screen.getByLabelText("라벨"));
     await userEvent.type(screen.getByLabelText("라벨"), "Jira");
     await userEvent.click(screen.getByRole("switch", { name: "필수" }));
@@ -165,15 +179,16 @@ describe("PropertyPanel", () => {
     expect(last.options).toEqual([{ value: "A", label: "에이" }]);
   });
 
-  it("puts static options, like the option query, right under the option source", () => {
+  it("puts static options, like the option query, right under the option source", async () => {
     const s = addInput(saved, saved[0].uid, { inputKey: "bt", type: "BUTTON", label: "BT" });
-    const at = (source: string) => {
+    const at = async (source: string) => {
       cleanup();
       render(
         <InputHarness
           start={{ ...s[0].inputs[1], attrs: [{ key: "option_source", values: [source] }] }}
         />,
       );
+      await openArea("값 규칙", "기본값");
       return [
         screen.getByLabelText("옵션 출처"),
         source === "STATIC"
@@ -184,7 +199,7 @@ describe("PropertyPanel", () => {
       ];
     };
     for (const source of ["STATIC", "QUERY"]) {
-      const els = at(source);
+      const els = await at(source);
       for (let i = 1; i < els.length; i++)
         expect(
           els[i - 1].compareDocumentPosition(els[i]) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -192,28 +207,30 @@ describe("PropertyPanel", () => {
     }
   });
 
-  it("orders fields as they are filled in: label, type, key, …, link, then the default", () => {
+  it("orders the unfolded fields: rules, link, default, then the key", async () => {
     render(
       <MemoryRouter>
         <InputHarness start={saved[0].inputs[0]} linkSources={[]} />
       </MemoryRouter>,
     );
+    await openArea("값 규칙", "선행 연결", "기본값", "Input Key");
     const labels = [...document.querySelectorAll(".ant-form-item-label > label")].map(
       (e) => e.textContent,
     );
     expect(labels).toEqual([
       "라벨",
       "타입",
-      "Input Key",
       "설명",
       "입력값 형식 검사",
       "선행 연결",
       "기본값 출처",
+      "Input Key",
     ]);
   });
 
-  it("tells that the format check is on the value PM types", () => {
+  it("tells that the format check is on the value PM types", async () => {
     render(<InputHarness start={saved[0].inputs[0]} />);
+    await openArea("값 규칙");
     expect(
       screen.getByText(/PM이 이 칸에 입력한 값을 저장할 때 형식을 검사합니다/),
     ).toBeInTheDocument();
@@ -225,6 +242,7 @@ describe("PropertyPanel", () => {
   it("shows 없음 as the default source until another is chosen, with no clear button", async () => {
     const onChange = vi.fn();
     render(<InputHarness start={saved[0].inputs[0]} onChange={onChange} />);
+    await openArea("기본값");
     const item = screen.getByLabelText("기본값 출처").closest(".ant-form-item")!;
     expect(item).toHaveTextContent("없음");
     expect(item.querySelector(".ant-select-clear")).toBeNull();
@@ -235,15 +253,16 @@ describe("PropertyPanel", () => {
     );
   });
 
-  it("tells what to enter as the default", () => {
+  it("tells what to enter as the default", async () => {
     const s = addInput(saved, saved[0].uid, { inputKey: "dd", type: "DROPDOWN", label: "DD" });
     render(<InputHarness start={s[0].inputs[1]} />);
+    await openArea("기본값");
     expect(
       screen.getByText(/Registration이 만들어질 때 이 칸에 미리 채울 값입니다/),
     ).toBeInTheDocument();
   });
 
-  it("edits the SQL of a query attribute in place", async () => {
+  it("shows a query's first line and edits it in a dialog named for the Input and use", async () => {
     server.use(http.post(`${API}/admin/queries/test`, () => HttpResponse.json({})));
     const onChange = vi.fn();
     const s = addInput(saved, saved[0].uid, { inputKey: "dd", type: "DROPDOWN", label: "DD" });
@@ -255,7 +274,11 @@ describe("PropertyPanel", () => {
       ],
     };
     render(<InputHarness start={start} onChange={onChange} />);
-    const sql = screen.getByLabelText("SQL");
+    expect(screen.getByText("SELECT 'x' VALUE, 'x' LABEL FROM DUAL")).toBeInTheDocument();
+    expect(screen.queryByLabelText("SQL")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "SQL 편집 · 테스트" }));
+    const dialog = await screen.findByRole("dialog", { name: "DD · 옵션 쿼리" });
+    const sql = within(dialog).getByLabelText("SQL");
     expect(sql).toHaveValue("SELECT 'x' VALUE, 'x' LABEL FROM DUAL");
     await userEvent.clear(sql);
     await userEvent.click(sql);
@@ -277,27 +300,33 @@ describe("PropertyPanel", () => {
     );
     await userEvent.click(screen.getByLabelText("옵션 출처"));
     await userEvent.click(await screen.findByTitle("쿼리"));
-    expect(screen.getByLabelText("SQL")).toHaveValue(
+    expect(
+      screen.getByText("SELECT <CODE_COLUMN> AS VALUE, <NAME_COLUMN> AS LABEL"),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "SQL 편집 · 테스트" }));
+    expect(await screen.findByLabelText("SQL")).toHaveValue(
       "SELECT <CODE_COLUMN> AS VALUE, <NAME_COLUMN> AS LABEL\nFROM <YOUR_TABLE>\nWHERE PROJECT = :project_code AND REVISION = :revision",
     );
     expect(screen.getByText("쿼리에 사용 가능한 바인드 변수")).toBeInTheDocument();
     expect(screen.getByText(":revision")).toBeInTheDocument();
     expect(screen.getByText(":in_a")).toBeInTheDocument();
     expect(screen.queryByText(":item_name")).not.toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
     await userEvent.click(screen.getByLabelText("옵션 출처"));
     await userEvent.click(await screen.findByTitle("정적 목록"));
     expect((onChange.mock.calls.at(-1)![0] as EInput).querySql).toEqual({});
   });
 
-  it("only allows display fields on a published version", () => {
+  it("only allows display fields on a published version", async () => {
     render(<InputHarness start={saved[0].inputs[0]} mode="display" />);
+    await openArea("값 규칙");
     expect(screen.getByLabelText("라벨")).toBeEnabled();
     expect(screen.getByLabelText("설명")).toBeEnabled();
     expect(screen.getByRole("switch", { name: "필수" })).toBeDisabled();
     expect(screen.getByLabelText("입력값 형식 검사")).toBeDisabled();
   });
 
-  it("keeps query SQL read-only on a published version", () => {
+  it("keeps query SQL read-only on a published version", async () => {
     const start = {
       ...saved[0].inputs[0],
       type: "DROPDOWN" as const,
@@ -307,7 +336,9 @@ describe("PropertyPanel", () => {
       ],
     };
     render(<InputHarness start={start} mode="display" />);
-    expect(screen.getByLabelText("SQL")).toHaveAttribute("readonly");
+    await openArea("값 규칙");
+    await userEvent.click(screen.getByRole("button", { name: "SQL 편집 · 테스트" }));
+    expect(await screen.findByLabelText("SQL")).toHaveAttribute("readonly");
   });
 
   it("edits a section: key only while new, min items only for sub categories", () => {
@@ -484,6 +515,99 @@ describe("PropertyPanel", () => {
   });
 });
 
+describe("PropertyPanel · 타입·플러그인 변경 확인 (P9zk)", () => {
+  beforeEach(() => server.use(meHandler(ADMIN_ME)));
+  // A just-opened antd dialog can still ignore clicks (frontend/CLAUDE.md → Tests).
+  const clickLast = (name: string) =>
+    waitFor(
+      async () => {
+        await userEvent.click(screen.getAllByRole("button", { name }).at(-1)!);
+      },
+      { timeout: 5000 },
+    );
+  const chooseType = async (name: string) => {
+    await userEvent.click(screen.getByLabelText("타입"));
+    await userEvent.click(await screen.findByTitle(name));
+  };
+  const fresh = (patch: Partial<EInput> = {}) => ({
+    ...addInput(saved, saved[0].uid, { inputKey: "n", type: "DROPDOWN", label: "N" })[0].inputs[1],
+    ...patch,
+  });
+
+  it("changes the type of a new Input with nothing set right away", async () => {
+    const onChange = vi.fn();
+    render(<InputHarness start={fresh()} onChange={onChange} />);
+    await chooseType("Text");
+    expect(screen.queryByText(/타입을 바꾸면/)).not.toBeInTheDocument();
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ type: "TEXT" }));
+  });
+
+  it("asks first when changing the type would drop what was set", async () => {
+    const onChange = vi.fn();
+    const start = fresh({
+      attrs: [{ key: "option_source", values: ["QUERY"] }],
+      querySql: { option_query_id: "SELECT 1 VALUE, 1 LABEL FROM DUAL" },
+    });
+    render(<InputHarness start={start} onChange={onChange} />);
+    await chooseType("Text");
+    expect(
+      await screen.findByRole("dialog", { name: "타입을 바꾸면 값 규칙·기본값 설정이 지워집니다" }),
+    ).toBeInTheDocument();
+    await clickLast("취소");
+    expect(onChange).not.toHaveBeenCalled();
+    await chooseType("Text");
+    await clickLast("바꾸기");
+    await waitFor(() =>
+      expect(onChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({ type: "TEXT", attrs: [], options: [], querySql: {} }),
+      ),
+    );
+  });
+
+  it("asks first when changing the plugin would drop the params typed in", async () => {
+    server.use(
+      http.get(`${API}/admin/action-plugins`, () =>
+        HttpResponse.json([
+          { key: "a", label: "플러그인 A", params: [{ name: "v", label: "값", required: true }] },
+          { key: "b", label: "플러그인 B", params: [] },
+        ]),
+      ),
+    );
+    const onChange = vi.fn();
+    const start = fresh({
+      type: "CHECKBOX",
+      attrs: [
+        { key: "action_type", values: ["PLUGIN"] },
+        { key: "action_key", values: ["a"] },
+        { key: "action_param.v", values: ["x"] },
+      ],
+    });
+    render(<InputHarness start={start} onChange={onChange} />);
+    const pick = async () => {
+      await userEvent.click(screen.getByLabelText("플러그인"));
+      await userEvent.click(await screen.findByTitle("플러그인 B"));
+    };
+    await pick();
+    expect(
+      await screen.findByRole("dialog", { name: "플러그인을 바꾸면 입력한 인자가 지워집니다" }),
+    ).toBeInTheDocument();
+    await clickLast("취소");
+    expect(onChange).not.toHaveBeenCalled();
+    await pick();
+    await clickLast("바꾸기");
+    await waitFor(() =>
+      expect(onChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          attrs: [
+            { key: "action_type", values: ["PLUGIN"] },
+            { key: "action_key", values: ["b"] },
+          ],
+        }),
+      ),
+    );
+  });
+});
+
 describe("PropertyPanel · Input Group (P9zg)", () => {
   const checkZoneName = (name: string) =>
     name.toLowerCase() === "common"
@@ -526,12 +650,12 @@ describe("PropertyPanel · Input Group (P9zg)", () => {
     expect(p.onInputGroupChange).toHaveBeenCalledWith(input.uid, "Env");
   });
 
-  it("puts the Input Group right after the Input Key", () => {
+  it("puts the Input Group right after the type", () => {
     panel({ input, inputSubcat: null, linkSources: [] });
     const labels = [...document.querySelectorAll(".ant-form-item-label > label")].map(
       (e) => e.textContent,
     );
-    expect(labels.slice(0, 5)).toEqual(["라벨", "타입", "Input Key", "Input Group", "설명"]);
+    expect(labels.slice(0, 4)).toEqual(["라벨", "타입", "Input Group", "설명"]);
   });
 
   it("has no Input Group for an Item Section Input, and none to change on a published version", () => {
@@ -627,8 +751,8 @@ describe("PropertyPanel · 선행 연결", () => {
     inputKey,
   });
 
-  it("warns when a required Link reads an Input the predecessor does not require", () => {
-    show({ ...saved[0].inputs[0], required: true, reuse: linkTo("out_path") });
+  it("warns when a required Link reads an Input the predecessor does not require", async () => {
+    await show({ ...saved[0].inputs[0], required: true, reuse: linkTo("out_path") });
     expect(screen.getByText(OPTIONAL_SOURCE_WARNING)).toBeInTheDocument();
   });
 
@@ -636,12 +760,12 @@ describe("PropertyPanel · 선행 연결", () => {
     ["an optional Link", { required: false, reuse: linkTo("out_path") }],
     ["a Prefill", { required: true, reuse: linkTo("out_path", "PREFILL") }],
     ["a required source", { required: true, reuse: linkTo("key") }],
-  ])("does not warn for %s", (_, patch) => {
-    show({ ...saved[0].inputs[0], ...patch });
+  ])("does not warn for %s", async (_, patch) => {
+    await show({ ...saved[0].inputs[0], ...patch });
     expect(screen.queryByText(OPTIONAL_SOURCE_WARNING)).not.toBeInTheDocument();
   });
 
-  function show(
+  async function show(
     start: EInput,
     onChange = vi.fn(),
     mode: "edit" | "display" = "edit",
@@ -670,14 +794,17 @@ describe("PropertyPanel · 선행 연결", () => {
     }
     render(
       <MemoryRouter initialEntries={["/admin/systems/1?tab=inputs"]}>
-        <Harness />
+        <QueryClientProvider client={new QueryClient()}>
+          <Harness />
+        </QueryClientProvider>
       </MemoryRouter>,
     );
+    await openArea("선행 연결");
     return onChange;
   }
 
-  it("points to the 선후행 · 연결 tab when there is no predecessor yet", () => {
-    show(saved[0].inputs[0], vi.fn(), "edit", []);
+  it("points to the 선후행 · 연결 tab when there is no predecessor yet", async () => {
+    await show(saved[0].inputs[0], vi.fn(), "edit", []);
     expect(screen.getByText("선행 System이 없습니다")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "선후행 · 연결 탭으로 →" })).toHaveAttribute(
       "href",
@@ -685,7 +812,7 @@ describe("PropertyPanel · 선행 연결", () => {
     );
   });
 
-  it("names the predecessors that have no published version to link to", () => {
+  it("names the predecessors that have no published version to link to", async () => {
     const draftOnly: LinkSource = {
       systemCode: "RTL",
       systemName: "RTLCIC",
@@ -693,7 +820,7 @@ describe("PropertyPanel · 선행 연결", () => {
       published: false,
       inputs: [],
     };
-    show(saved[0].inputs[0], vi.fn(), "edit", [...SOURCES, draftOnly]);
+    await show(saved[0].inputs[0], vi.fn(), "edit", [...SOURCES, draftOnly]);
     expect(screen.getByText("발행된 버전이 없어 연결할 수 없는 선행: RTLCIC")).toBeInTheDocument();
     expect(screen.queryByText("선행 System이 없습니다")).not.toBeInTheDocument();
   });
@@ -706,7 +833,7 @@ describe("PropertyPanel · 선행 연결", () => {
       systemName: "POM",
       scope: "PR",
     };
-    show(saved[0].inputs[0], vi.fn(), "edit", [...SOURCES, pom]);
+    await show(saved[0].inputs[0], vi.fn(), "edit", [...SOURCES, pom]);
     expect(screen.getByText("Revision별 선행(POM)은 연결할 수 없습니다")).toBeInTheDocument();
     await userEvent.click(screen.getByLabelText("연결 원본"));
     expect(await screen.findByTitle("Jira · 출력 경로 (out_path)")).toBeInTheDocument();
@@ -714,7 +841,7 @@ describe("PropertyPanel · 선행 연결", () => {
   });
 
   it("links a compatible predecessor Input, then switches it to Prefill", async () => {
-    const onChange = show(saved[0].inputs[0]);
+    const onChange = await show(saved[0].inputs[0]);
     await userEvent.click(screen.getByLabelText("연결 원본"));
     expect(await screen.findByTitle("Jira · 출력 경로 (out_path)")).toBeInTheDocument();
     expect(screen.queryByTitle(/모듈/)).not.toBeInTheDocument(); // multi Button → Text
@@ -732,12 +859,175 @@ describe("PropertyPanel · 선행 연결", () => {
     expect(onChange.mock.calls.at(-1)![0].reuse).toBeUndefined();
   });
 
-  it("a Checkbox cannot be linked, and a published version is read-only", () => {
+  it("a Checkbox cannot be linked, and a published version is read-only", async () => {
     const s = addInput(saved, saved[0].uid, { inputKey: "ok", type: "CHECKBOX", label: "OK" });
-    show(s[0].inputs[1]);
+    await show(s[0].inputs[1]);
     expect(screen.queryByLabelText("연결 원본")).not.toBeInTheDocument();
     cleanup();
-    show(saved[0].inputs[0], vi.fn(), "display");
+    await show(saved[0].inputs[0], vi.fn(), "display");
     expect(screen.getByLabelText("연결 원본")).toBeDisabled();
+  });
+});
+
+describe("PropertyPanel · 기본 설정과 상세 설정 (P9zk)", () => {
+  const header = (title: string) =>
+    [...document.querySelectorAll<HTMLElement>(".ant-collapse-header")].find((h) =>
+      h.textContent?.startsWith(title),
+    );
+  const headers = () =>
+    [...document.querySelectorAll(".ant-collapse-header")].map((h) => h.textContent);
+  const expanded = (title: string) => header(title)?.getAttribute("aria-expanded") === "true";
+  const panel = (input: EInput, over: Partial<Parameters<typeof PropertyPanel>[0]> = {}) =>
+    render(
+      <MemoryRouter>
+        <QueryClientProvider client={new QueryClient()}>
+          <PropertyPanel
+            scope="P"
+            input={input}
+            inputSubcat={null}
+            linkSources={[]}
+            attrDefs={DEFS}
+            codes={CODES}
+            subcatTypes={[]}
+            querySqlById={{}}
+            mode="edit"
+            onSectionChange={() => {}}
+            onInputChange={() => {}}
+            {...over}
+          />
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+  const fresh = (type: "TEXT" | "DROPDOWN" | "BUTTON" | "CHECKBOX") =>
+    addInput(saved, saved[0].uid, { inputKey: "n", type, label: "N" })[0].inputs[1];
+
+  it("shows the basic settings, then the detail areas with their summaries, all folded", () => {
+    panel(saved[0].inputs[0], { groups: ["Env"] });
+    const labels = [...document.querySelectorAll(".ant-form-item-label > label")].map(
+      (e) => e.textContent,
+    );
+    expect(labels).toEqual(["라벨", "타입", "Input Group", "설명"]);
+    expect(screen.getByRole("switch", { name: "필수" })).toBeInTheDocument();
+    expect(headers()).toEqual([
+      "값 규칙형식 검사 없음",
+      "선행 연결연결 안 함",
+      "기본값없음",
+      "Input Keya · 발행됨 · 변경 불가",
+    ]);
+    expect(["값 규칙", "선행 연결", "기본값", "Input Key"].some(expanded)).toBe(false);
+    expect(screen.queryByLabelText("Input Key")).not.toBeInTheDocument();
+  });
+
+  it("shows the Section of an Item Section Input read-only instead of the Input Group", () => {
+    panel(saved[0].inputs[0], { inputSubcat: "BLOCK", ownerName: "Block별", groups: ["Env"] });
+    expect(screen.queryByLabelText("Input Group")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("소속")).toHaveValue("Block별");
+    expect(screen.getByLabelText("소속")).toBeDisabled();
+  });
+
+  it("opens an area on its header and keeps the others folded", async () => {
+    panel(saved[0].inputs[0]);
+    await userEvent.click(header("Input Key")!);
+    expect(screen.getByLabelText("Input Key")).toBeDisabled();
+    expect(screen.getByText(":in_a")).toBeInTheDocument();
+    expect(expanded("값 규칙")).toBe(false);
+  });
+
+  it.each(["DROPDOWN", "BUTTON", "CHECKBOX"] as const)(
+    "opens the value rules of a new %s",
+    (type) => {
+      panel(fresh(type));
+      expect(expanded("값 규칙")).toBe(true);
+      expect(expanded("기본값")).toBe(false);
+    },
+  );
+
+  it("keeps the value rules of a new Text folded", () => {
+    panel(fresh("TEXT"));
+    expect(expanded("값 규칙")).toBe(false);
+  });
+
+  it("draws no link area for a Checkbox and no default area for a Checkbox with an Action", () => {
+    const attrDefs = [...DEFS, d("CHECKBOX", "default_source", "기본값 출처", "CODE", 10)];
+    panel(fresh("CHECKBOX"), { attrDefs });
+    expect(header("선행 연결")).toBeUndefined();
+    expect(header("기본값")).not.toBeUndefined();
+    cleanup();
+    panel({ ...fresh("CHECKBOX"), attrs: [{ key: "action_type", values: ["SQL"] }] }, { attrDefs });
+    expect(header("기본값")).toBeUndefined();
+  });
+
+  it("opens an area with an error or a warning and says so in words, even folded", async () => {
+    panel(saved[0].inputs[0], { issues: { rules: { errors: 2 } } });
+    expect(expanded("값 규칙")).toBe(true);
+    expect(header("값 규칙")).toHaveTextContent("오류 2");
+    await userEvent.click(header("값 규칙")!);
+    expect(expanded("값 규칙")).toBe(false);
+    expect(header("값 규칙")).toHaveTextContent("오류 2");
+  });
+
+  it("opens an area when a new error comes for it", () => {
+    const { rerender } = panel(saved[0].inputs[0]);
+    expect(expanded("기본값")).toBe(false);
+    rerender(
+      <MemoryRouter>
+        <QueryClientProvider client={new QueryClient()}>
+          <PropertyPanel
+            scope="P"
+            input={saved[0].inputs[0]}
+            inputSubcat={null}
+            linkSources={[]}
+            attrDefs={DEFS}
+            codes={CODES}
+            subcatTypes={[]}
+            querySqlById={{}}
+            mode="edit"
+            onSectionChange={() => {}}
+            onInputChange={() => {}}
+            issues={{ default: { errors: 1 } }}
+          />
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+    expect(expanded("기본값")).toBe(true);
+  });
+
+  it("counts an example placeholder left in a query as an error of its area", () => {
+    const input = {
+      ...fresh("DROPDOWN"),
+      attrs: [{ key: "option_source", values: ["QUERY"] }],
+      querySql: { option_query_id: "SELECT <CODE_COLUMN> AS VALUE FROM <YOUR_TABLE>" },
+    };
+    panel({ ...input, isNew: false });
+    expect(expanded("값 규칙")).toBe(true);
+    expect(header("값 규칙")).toHaveTextContent("오류 1");
+  });
+
+  it("warns on the link area when a required Link reads an optional source", () => {
+    const source: LinkSource = {
+      systemCode: "JIRA",
+      systemName: "Jira",
+      scope: "P",
+      published: true,
+      inputs: [
+        {
+          inputKey: "out",
+          label: "출력",
+          type: "TEXT",
+          multi: false,
+          subcatType: null,
+          required: false,
+        },
+      ],
+    };
+    const input = {
+      ...saved[0].inputs[0],
+      required: true,
+      reuse: { mode: "LINK" as const, systemCode: "JIRA", systemName: "Jira", inputKey: "out" },
+    };
+    panel(input, { linkSources: [source] });
+    expect(expanded("선행 연결")).toBe(true);
+    expect(header("선행 연결")).toHaveTextContent("경고Link · Jira");
+    expect(header("기본값")).toHaveTextContent("Link로 사용 안 함");
   });
 });

@@ -14,7 +14,8 @@ type Props = {
   changes: Change[];
   /** Saved Draft notices that do not block publishing (LINK_SOURCE_OPTIONAL). */
   warnings?: DraftWarning[];
-  errors: string[];
+  /** Why the last save or publish failed; `go` takes the ADMIN to the place to fix it. */
+  errors: { text: string; go?: () => void }[];
   busy: boolean;
   onStartEdit: () => void;
   onSaveDisplay: () => void;
@@ -132,7 +133,15 @@ export function DraftBar(p: Props) {
           description={
             <ul style={{ margin: 0, paddingLeft: 20 }}>
               {p.errors.map((e) => (
-                <li key={e}>{e}</li>
+                <li key={e.text}>
+                  {e.go ? (
+                    <Button type="link" size="small" style={{ padding: 0 }} onClick={e.go}>
+                      {e.text}
+                    </Button>
+                  ) : (
+                    e.text
+                  )}
+                </li>
               ))}
             </ul>
           }

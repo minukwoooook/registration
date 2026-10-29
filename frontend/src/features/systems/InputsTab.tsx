@@ -33,6 +33,7 @@ import {
   fixedKeysOf,
   fromDefinition,
   getAttr,
+  queriesToSave,
   groupNodeId,
   moveGroup,
   moveInput,
@@ -58,6 +59,7 @@ import {
   type InputTarget,
 } from "./definitionModel";
 import { changeLabel, violationLabel } from "./labels";
+import { violationArea, type SettingArea } from "./settingSummary";
 import { useCompactEditor } from "./useCompactEditor";
 
 type Props = {
@@ -237,17 +239,24 @@ type EditorProps = {
   onDisplaySaved: () => void;
 };
 
-type Rejection = { errors: string[]; keys: Set<string> };
+/** One reason a save or publish failed, with where it points: `attr` is the query attribute
+ * when an ADMIN Query save failed. */
+type Issue = ErrorField & { sectionKey?: string | null; attr?: string; text: string };
+type Rejection = { errors: Issue[]; keys: Set<string> };
 
-function toRejection(e: unknown, where?: { sectionKey: string; inputKey: string }): Rejection {
-  if (!(e instanceof ApiError)) return { errors: [String(e)], keys: new Set() };
-  if (e.fields.length === 0) return { errors: [e.message], keys: new Set() };
-  const fields = e.fields.map((f) => ({ ...where, ...f }) as ErrorField & { sectionKey?: string });
+function toRejection(
+  e: unknown,
+  where?: { sectionKey: string; inputKey: string; attr?: string },
+): Rejection {
+  if (!(e instanceof ApiError))
+    return { errors: [{ reason: "", text: String(e) }], keys: new Set() };
+  if (e.fields.length === 0) return { errors: [{ reason: "", text: e.message }], keys: new Set() };
+  const fields = e.fields.map((f) => ({ ...where, ...f }) as Omit<Issue, "text">);
   // Mark the most specific place: the Input if there is one, else the Section.
   const keys = new Set(
     fields.map((f) => f.inputKey ?? f.sectionKey).filter((k): k is string => !!k),
   );
-  return { errors: fields.map(violationLabel), keys };
+  return { errors: fields.map((f) => ({ ...f, text: violationLabel(f) })), keys };
 }
 
 function Editor(p: EditorProps) {
@@ -290,6 +299,12 @@ function Editor(p: EditorProps) {
   const [changes, setChanges] = useState<Change[]>(p.version.changes);
   const [warnings, setWarnings] = useState<DraftWarning[]>(p.version.warnings);
   const [rejection, setRejection] = useState<Rejection>({ errors: [], keys: new Set() });
+  const [jump, setJump] = useState<{
+    uid: string;
+    area?: SettingArea;
+    attr?: string;
+    seq: number;
+  } | null>(null);
   const [adding, setAdding] = useState<{ initial?: InputTarget } | null>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const addOpener = useRef<HTMLElement | null>(null);
@@ -320,7 +335,7 @@ function Editor(p: EditorProps) {
     let s = state;
     for (const sec of s) {
       for (const inp of sec.inputs) {
-        for (const [key, sql] of Object.entries(inp.querySql)) {
+        for (const [key, sql] of queriesToSave(inp, defs)) {
           const id = getAttr(inp, key)[0];
           try {
             if (id) {
@@ -340,7 +355,11 @@ function Editor(p: EditorProps) {
           } catch (e) {
             setState(s);
             throw {
-              rejection: toRejection(e, { sectionKey: sec.sectionKey, inputKey: inp.inputKey }),
+              rejection: toRejection(e, {
+                sectionKey: sec.sectionKey,
+                inputKey: inp.inputKey,
+                attr: key,
+              }),
             };
           }
         }
@@ -461,8 +480,39 @@ function Editor(p: EditorProps) {
   const select = (uid: string) => {
     opener.current = document.activeElement as HTMLElement;
     setSelected(uid);
+    setJump(null);
     if (compact) setDrawerOpen(true);
   };
+  // An error link: select its Input (or Section) and open the area and SQL dialog it points at
+  // (ui/screens.md → S8 입력 정의 편집기 → 오류 목록).
+  const goTo = (issue: Issue) => {
+    const inp = state.flatMap((s) => s.inputs).find((i) => i.inputKey === issue.inputKey);
+    const uid = inp?.uid ?? state.find((s) => s.sectionKey === issue.sectionKey)?.uid;
+    if (!uid) return;
+    focusSelection(uid);
+    if (inp) {
+      const where = violationArea(
+        issue.attr ? { reason: "", detail: issue.attr } : issue,
+        inp,
+        defs,
+        p.querySqlById,
+      );
+      setJump((j) => ({ uid, ...where, seq: (j?.seq ?? 0) + 1 }));
+    }
+    if (compact) setDrawerOpen(true);
+  };
+  // Errors of the selected Input from the last save, counted by detail area.
+  const selectedIssues: Partial<Record<SettingArea, { errors: number }>> = {};
+  for (const issue of rejection.errors) {
+    if (!selectedInput || issue.inputKey !== selectedInput.inputKey) continue;
+    const { area } = violationArea(
+      issue.attr ? { reason: "", detail: issue.attr } : issue,
+      selectedInput,
+      defs,
+      p.querySqlById,
+    );
+    if (area) selectedIssues[area] = { errors: (selectedIssues[area]?.errors ?? 0) + 1 };
+  }
   const focusSelection = (uid: string) => {
     setSelected(uid);
     requestAnimationFrame(() => {
@@ -592,6 +642,9 @@ function Editor(p: EditorProps) {
           inputSubcat={
             state.find((s) => s.inputs.some((i) => i.uid === selected))?.subcatType ?? null
           }
+          ownerName={state.find((s) => s.inputs.some((i) => i.uid === selected))?.name}
+          issues={selectedIssues}
+          jump={jump && jump.uid === selected ? jump : undefined}
           linkSources={p.linkSources}
           referencedBy={selectedInput ? p.referencedBy[selectedInput.inputKey] : undefined}
           templateInputs={selectedInput ? templateCandidates(state, selectedInput.uid) : undefined}
@@ -628,7 +681,10 @@ function Editor(p: EditorProps) {
         dirty={dirty}
         changes={changes}
         warnings={warnings}
-        errors={rejection.errors}
+        errors={rejection.errors.map((issue) => ({
+          text: issue.text,
+          go: issue.inputKey || issue.sectionKey ? () => goTo(issue) : undefined,
+        }))}
         busy={busy || p.startingEdit}
         onStartEdit={p.onStartEdit}
         onSaveDisplay={() => saveDisplay.mutate()}

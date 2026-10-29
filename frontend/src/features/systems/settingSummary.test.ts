@@ -1,0 +1,223 @@
+import { describe, expect, it } from "vitest";
+import type { InputType, InputTypeAttrDef } from "../../api/types";
+import type { EInput } from "./definitionModel";
+import { settingSummary, violationArea, type SummaryContext } from "./settingSummary";
+
+const def = (inputType: string, attrKey: string, sortOrder: number) =>
+  ({
+    inputType,
+    attrKey,
+    label: attrKey,
+    valueKind: "TEXT",
+    required: false,
+    multi: false,
+    sortOrder,
+  }) as InputTypeAttrDef;
+
+const DEFS: InputTypeAttrDef[] = [
+  def("TEXT", "regex", 1),
+  def("TEXT", "default_source", 10),
+  def("DROPDOWN", "option_source", 1),
+  def("DROPDOWN", "default_source", 10),
+  def("BUTTON", "option_source", 1),
+  def("BUTTON", "multi_yn", 3),
+  def("BUTTON", "default_source", 10),
+  def("CHECKBOX", "action_type", 1),
+  def("CHECKBOX", "default_source", 10),
+];
+
+const input = (type: InputType, patch: Partial<EInput> = {}): EInput => ({
+  uid: "u1",
+  inputKey: "os",
+  type,
+  label: "실행 환경",
+  description: null,
+  required: false,
+  attrs: [],
+  options: [],
+  isNew: false,
+  keyFollowsName: false,
+  querySql: {},
+  ...patch,
+});
+
+const attrs = (o: Record<string, string[]>) =>
+  Object.entries(o).map(([key, values]) => ({ key, values }));
+
+const opts = (...values: string[]) => values.map((v, i) => ({ value: v, label: v, sortOrder: i }));
+
+const ctx: SummaryContext = {
+  attrDefs: DEFS,
+  systemName: (code) => ({ PERF: "Performance" })[code],
+  pluginLabel: (key) => ({ jira_project_admin: "Jira 프로젝트 관리자" })[key],
+};
+
+describe("settingSummary — 값 규칙", () => {
+  it("Text: 형식 검사 없음 / 사용", () => {
+    expect(settingSummary(input("TEXT"), ctx).rules?.text).toBe("형식 검사 없음");
+    const withRegex = input("TEXT", { attrs: attrs({ regex: ["^A$"] }) });
+    expect(settingSummary(withRegex, ctx).rules?.text).toBe("형식 검사 사용");
+  });
+
+  it("Dropdown: 정적 목록 개수, 쿼리, 미설정", () => {
+    const fixed = input("DROPDOWN", {
+      attrs: attrs({ option_source: ["STATIC"] }),
+      options: opts("linux", "windows"),
+    });
+    expect(settingSummary(fixed, ctx).rules?.text).toBe("정적 목록 · 2개");
+    const query = input("DROPDOWN", { attrs: attrs({ option_source: ["QUERY"] }) });
+    expect(settingSummary(query, ctx).rules?.text).toBe("쿼리 사용");
+    expect(settingSummary(input("DROPDOWN"), ctx).rules?.text).toBe("옵션 출처 미설정");
+  });
+
+  it("Button: 출처 뒤에 단일 / 다중 선택", () => {
+    const single = input("BUTTON", { attrs: attrs({ option_source: ["QUERY"] }) });
+    expect(settingSummary(single, ctx).rules?.text).toBe("쿼리 사용 · 단일 선택");
+    const multi = input("BUTTON", {
+      attrs: attrs({ option_source: ["STATIC"], multi_yn: ["Y"] }),
+      options: opts("a"),
+    });
+    expect(settingSummary(multi, ctx).rules?.text).toBe("정적 목록 · 1개 · 다중 선택");
+  });
+
+  it("Checkbox: Action 없음 / SQL 검증 / 플러그인 표시명", () => {
+    expect(settingSummary(input("CHECKBOX"), ctx).rules?.text).toBe("Action 없음");
+    const sql = input("CHECKBOX", { attrs: attrs({ action_type: ["SQL"] }) });
+    expect(settingSummary(sql, ctx).rules?.text).toBe("SQL 검증");
+    const plugin = input("CHECKBOX", {
+      attrs: attrs({ action_type: ["PLUGIN"], action_key: ["jira_project_admin"] }),
+    });
+    expect(settingSummary(plugin, ctx).rules?.text).toBe("Jira 프로젝트 관리자");
+  });
+});
+
+describe("settingSummary — 선행 연결", () => {
+  it("연결 안 함 / Link · System / Prefill · System", () => {
+    expect(settingSummary(input("TEXT"), ctx).link?.text).toBe("연결 안 함");
+    const link = input("TEXT", { reuse: { mode: "LINK", systemCode: "PERF", inputKey: "spec" } });
+    expect(settingSummary(link, ctx).link?.text).toBe("Link · Performance");
+    const prefill = input("TEXT", {
+      reuse: { mode: "PREFILL", systemCode: "PERF", inputKey: "spec" },
+    });
+    expect(settingSummary(prefill, ctx).link?.text).toBe("Prefill · Performance");
+  });
+
+  it("Checkbox에는 선행 연결 구역이 없다", () => {
+    expect(settingSummary(input("CHECKBOX"), ctx).link).toBeUndefined();
+  });
+});
+
+describe("settingSummary — 기본값", () => {
+  it("없음 / 고정 값 개수 / 쿼리 사용", () => {
+    expect(settingSummary(input("TEXT"), ctx).default?.text).toBe("없음");
+    const fixed = input("TEXT", {
+      attrs: attrs({ default_source: ["STATIC"], default_value: ["linux"] }),
+    });
+    expect(settingSummary(fixed, ctx).default?.text).toBe("고정 값 · 1개");
+    const query = input("TEXT", { attrs: attrs({ default_source: ["QUERY"] }) });
+    expect(settingSummary(query, ctx).default?.text).toBe("쿼리 사용");
+  });
+
+  it("Link면 Link로 사용 안 함", () => {
+    const link = input("TEXT", {
+      attrs: attrs({ default_source: ["STATIC"], default_value: ["linux"] }),
+      reuse: { mode: "LINK", systemCode: "PERF", inputKey: "spec" },
+    });
+    expect(settingSummary(link, ctx).default?.text).toBe("Link로 사용 안 함");
+  });
+
+  it("Action이 있는 Checkbox와 기본값 속성이 없는 타입에는 기본값 구역이 없다", () => {
+    const action = input("CHECKBOX", { attrs: attrs({ action_type: ["SQL"] }) });
+    expect(settingSummary(action, ctx).default).toBeUndefined();
+    expect(settingSummary(input("CHECKBOX"), ctx).default?.text).toBe("없음");
+    const noDefault = {
+      ...ctx,
+      attrDefs: DEFS.filter((d) => d.inputType !== "TEXT" || d.attrKey === "regex"),
+    };
+    expect(settingSummary(input("TEXT"), noDefault).default).toBeUndefined();
+  });
+});
+
+describe("settingSummary — Input Key", () => {
+  it("발행된 Key는 변경 불가, 새 Key는 발행 전 수정 가능", () => {
+    expect(settingSummary(input("TEXT"), ctx).key.text).toBe("os · 발행됨 · 변경 불가");
+    expect(settingSummary(input("TEXT", { isNew: true }), ctx).key.text).toBe(
+      "os · 발행 전 수정 가능",
+    );
+  });
+});
+
+describe("violationArea — 서버 오류가 가리키는 구역", () => {
+  const defs = [
+    ...DEFS,
+    { ...def("DROPDOWN", "option_query_id", 2), valueKind: "QUERY_REF" },
+    { ...def("DROPDOWN", "default_query_id", 12), valueKind: "QUERY_REF" },
+  ] as InputTypeAttrDef[];
+  const dd = input("DROPDOWN", {
+    attrs: attrs({
+      option_source: ["QUERY"],
+      option_query_id: ["1"],
+      default_source: ["QUERY"],
+      default_query_id: ["2"],
+    }),
+    querySql: { default_query_id: "SELECT <VALUE_COLUMN> AS VALUE FROM t WHERE x = :in_spec" },
+  });
+  const sqlById = { 1: "SELECT a VALUE, b LABEL FROM t WHERE p = :project_code" };
+  const at = (reason: string, detail: string | null = null) =>
+    violationArea({ reason, detail }, dd, defs, sqlById);
+
+  it("follows the attribute named in the detail", () => {
+    expect(at("MISSING_ATTR", "option_query_id")).toEqual({
+      area: "rules",
+      attr: "option_query_id",
+    });
+    expect(at("EMPTY_ATTR", "default_source")).toEqual({ area: "default" });
+    expect(at("MISSING_ATTR", "action_param.v")).toEqual({ area: "rules" });
+  });
+
+  it("knows the area of option, key, default and link reasons", () => {
+    expect(at("MISSING_OPTIONS")).toEqual({ area: "rules" });
+    expect(at("DUPLICATE_OPTION")).toEqual({ area: "rules" });
+    expect(at("KEY_FORMAT")).toEqual({ area: "key" });
+    expect(at("DUPLICATE_KEY")).toEqual({ area: "key" });
+    expect(at("DEFAULT_NOT_ALLOWED")).toEqual({ area: "default" });
+    expect(at("LINK_TYPE_MISMATCH", "JIRA.out")).toEqual({ area: "link" });
+  });
+
+  it("finds the query that holds the placeholder or uses the bind", () => {
+    expect(at("TEMPLATE_PLACEHOLDER", "<VALUE_COLUMN>")).toEqual({
+      area: "default",
+      attr: "default_query_id",
+    });
+    expect(at("BIND_NOT_ALLOWED", "in_spec")).toEqual({
+      area: "default",
+      attr: "default_query_id",
+    });
+    expect(at("BIND_NOT_ALLOWED", "project_code")).toEqual({
+      area: "rules",
+      attr: "option_query_id",
+    });
+  });
+
+  it("names no area when it cannot tell", () => {
+    expect(at("TYPE_CHANGED")).toEqual({});
+    expect(at("TEMPLATE_PLACEHOLDER", "<CONDITION>")).toEqual({});
+  });
+});
+
+describe("settingSummary — 오류·경고 표시", () => {
+  it("오류 N과 경고를 글자로 앞에 둔다", () => {
+    const s = settingSummary(input("TEXT"), {
+      ...ctx,
+      issues: {
+        rules: { errors: 2 },
+        link: { errors: 0, warning: true },
+        key: { errors: 1, warning: true },
+      },
+    });
+    expect(s.rules?.issue).toBe("오류 2");
+    expect(s.link?.issue).toBe("경고");
+    expect(s.key.issue).toBe("오류 1 · 경고");
+    expect(s.default?.issue).toBeUndefined();
+  });
+});

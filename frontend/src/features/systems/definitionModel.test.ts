@@ -21,6 +21,8 @@ import {
   setInputGroup,
   zoneNameError,
   type EditorState,
+  type EInput,
+  queriesToSave,
   rekeyInput,
   rekeySection,
   relabelInput,
@@ -254,6 +256,65 @@ describe("definitionModel", () => {
     const link = { mode: "LINK" as const, systemCode: "JIRA", inputKey: "o" };
     expect(keys({ ...text, reuse: link })).toEqual(["regex"]);
     expect(keys({ ...text, reuse: { ...link, mode: "PREFILL" } })).toContain("default_value");
+  });
+
+  it("keeps the static options and the edited SQL while the option source goes back and forth", () => {
+    const dd: EInput = {
+      ...fromDefinition(DEFN)[0].inputs[0],
+      type: "DROPDOWN",
+      attrs: [{ key: "option_source", values: ["STATIC"] }],
+      options: [{ value: "linux", label: "Linux" }],
+    };
+    let i = chooseAttr(dd, "option_source", ["QUERY"], "P");
+    i = { ...i, querySql: { option_query_id: "SELECT os VALUE, os LABEL FROM t" } };
+    i = chooseAttr(i, "option_source", ["STATIC"], "P");
+    expect(i.options).toEqual([{ value: "linux", label: "Linux" }]);
+    expect(i.querySql).toEqual({ option_query_id: "SELECT os VALUE, os LABEL FROM t" });
+    i = chooseAttr(i, "option_source", ["QUERY"], "P");
+    expect(i.querySql).toEqual({ option_query_id: "SELECT os VALUE, os LABEL FROM t" });
+  });
+
+  it("saves only what the chosen source uses", () => {
+    const base: EInput = {
+      ...fromDefinition(DEFN)[0].inputs[0],
+      type: "DROPDOWN",
+      attrs: [
+        { key: "option_source", values: ["STATIC"] },
+        { key: "option_query_id", values: ["7"] },
+      ],
+      options: [{ value: "linux", label: "Linux" }],
+      querySql: { option_query_id: "SELECT broken" },
+    };
+    const sent = (i: EInput) => toDefinition([{ ...fromDefinition(DEFN)[0], inputs: [i] }], DEFS);
+    expect(sent(base).sections[0].inputs[0]).toMatchObject({
+      attrs: [{ key: "option_source", values: ["STATIC"] }],
+      options: [{ value: "linux", label: "Linux" }],
+    });
+    expect(queriesToSave(base, DEFS)).toEqual([]);
+    const query = setAttr(base, "option_source", ["QUERY"]);
+    expect(sent(query).sections[0].inputs[0]).toMatchObject({
+      attrs: [
+        { key: "option_source", values: ["QUERY"] },
+        { key: "option_query_id", values: ["7"] },
+      ],
+      options: [],
+    });
+    expect(queriesToSave(query, DEFS)).toEqual([["option_query_id", "SELECT broken"]]);
+  });
+
+  it("takes an untouched example out when the source goes back to the static list", () => {
+    const dd: EInput = { ...fromDefinition(DEFN)[0].inputs[0], type: "DROPDOWN", attrs: [] };
+    const q = chooseAttr(dd, "option_source", ["QUERY"], "P");
+    expect(q.querySql.option_query_id).toContain("<CODE_COLUMN>");
+    expect(chooseAttr(q, "option_source", ["STATIC"], "P").querySql).toEqual({});
+  });
+
+  it("a Checkbox with an Action has no default (spec.md → 기본값)", () => {
+    const defs = [...DEFS, def("CHECKBOX", "default_source", 10, { valueKind: "CODE" })];
+    const box = { ...fromDefinition(DEFN)[0].inputs[0], type: "CHECKBOX" as const, attrs: [] };
+    const keys = (i: typeof box) => visibleAttrs(i, defs).map((d) => d.attrKey);
+    expect(keys(box)).toContain("default_source");
+    expect(keys(setAttr(box, "action_type", ["SQL"]))).not.toContain("default_source");
   });
 });
 

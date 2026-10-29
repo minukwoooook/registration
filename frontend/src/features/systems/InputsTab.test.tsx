@@ -566,6 +566,7 @@ describe("InputsTab (S8 입력 정의)", () => {
     await userEvent.type(within(dialog).getByLabelText("라벨"), "Spec");
     await userEvent.click(within(dialog).getByRole("button", { name: "추가" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await userEvent.click(screen.getByRole("button", { name: /^Input Key/ }));
     await userEvent.type(screen.getByLabelText("라벨"), " Path");
     expect(screen.getByLabelText("Input Key")).toHaveValue("spec_path");
     await userEvent.type(screen.getByLabelText("Input Key"), "s");
@@ -616,6 +617,91 @@ describe("InputsTab (S8 입력 정의)", () => {
     expect(screen.getByText("저장 안 됨")).toBeInTheDocument();
   });
 
+  describe("오류 목록 바로가기 (P9zk)", () => {
+    const OS: Definition = {
+      sections: [
+        {
+          ...V1.sections[0],
+          inputs: [
+            ...V1.sections[0].inputs,
+            {
+              inputKey: "os",
+              type: "DROPDOWN",
+              label: "OS",
+              required: false,
+              attrs: [
+                { key: "option_source", values: ["QUERY"] },
+                { key: "option_query_id", values: ["89"] },
+              ],
+              options: [],
+            },
+          ],
+        },
+      ],
+    };
+    function refusePublish() {
+      server.use(
+        http.get(`${API}/admin/queries`, () =>
+          HttpResponse.json([
+            { id: 89, purpose: "OPTION", sqlText: "SELECT a VALUE, b LABEL FROM <YOUR_TABLE>" },
+          ]),
+        ),
+        http.post(`${API}/admin/systems/1/draft/publish`, () =>
+          HttpResponse.json(
+            {
+              code: "QUERY_REJECTED",
+              message: "x",
+              fields: [
+                {
+                  sectionKey: "common",
+                  inputKey: "os",
+                  reason: "TEMPLATE_PLACEHOLDER",
+                  detail: "<YOUR_TABLE>",
+                },
+              ],
+            },
+            { status: 422 },
+          ),
+        ),
+      );
+    }
+
+    it("takes the ADMIN from a refusal to the Input, its area and its SQL dialog", async () => {
+      base({ draft: OS });
+      refusePublish();
+      renderTab(system({ draftVersionId: 11 }));
+      await screen.findByRole("button", { name: "Jira Key", pressed: true });
+      await userEvent.click(screen.getByRole("button", { name: "버전 발행" }));
+      const link = await screen.findByRole("button", {
+        name: "common › os: 예제에서 바꿀 곳: <YOUR_TABLE>",
+      });
+      await userEvent.click(link);
+      expect(screen.getByRole("button", { name: "OS", pressed: true })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /^값 규칙/ })).toHaveAttribute(
+        "aria-expanded",
+        "true",
+      );
+      expect(await screen.findByRole("dialog", { name: "OS · 옵션 쿼리" })).toBeInTheDocument();
+    });
+
+    it("opens the settings Drawer first on a narrow screen", async () => {
+      vi.mocked(useCompactEditor).mockReturnValue(true);
+      base({ draft: OS });
+      refusePublish();
+      renderTab(system({ draftVersionId: 11 }));
+      await screen.findByRole("button", { name: "Jira Key", pressed: true });
+      await userEvent.click(screen.getByRole("button", { name: "버전 발행" }));
+      await userEvent.click(
+        await screen.findByRole("button", { name: "common › os: 예제에서 바꿀 곳: <YOUR_TABLE>" }),
+      );
+      // Both dialogs are open; their accessible names collide in tests (one aria-labelledby id).
+      expect(await screen.findByText("OS 설정", { selector: ".ant-drawer-title" })).toBeVisible();
+      expect(
+        await screen.findByText("OS · 옵션 쿼리", { selector: ".ant-modal-title" }),
+      ).toBeInTheDocument();
+    });
+  });
+
   it("saves an edited option query first and points the input at it", async () => {
     base({ draft: { sections: [{ ...V1.sections[0], inputs: [] }] } });
     const calls: string[] = [];
@@ -644,13 +730,21 @@ describe("InputsTab (S8 입력 정의)", () => {
 
     await userEvent.click(screen.getByLabelText("옵션 출처"));
     await userEvent.click(await screen.findByTitle("쿼리"));
-    // The SQL box starts with the example; the ADMIN replaces it.
-    expect(screen.getByLabelText("SQL")).toHaveValue(
+    // The SQL box starts with the example; the ADMIN replaces it in the SQL dialog (P9zk).
+    await userEvent.click(screen.getByRole("button", { name: "SQL 편집 · 테스트" }));
+    const sqlDialog = await screen.findByRole("dialog", { name: "Mode Name · 옵션 쿼리" });
+    const sql = within(sqlDialog).getByLabelText("SQL");
+    expect(sql).toHaveValue(
       "SELECT <CODE_COLUMN> AS VALUE, <NAME_COLUMN> AS LABEL\nFROM <YOUR_TABLE>\nWHERE PROJECT = :project_code AND REVISION = :revision",
     );
-    await userEvent.clear(screen.getByLabelText("SQL"));
-    await userEvent.click(screen.getByLabelText("SQL"));
+    await userEvent.clear(sql);
+    await userEvent.click(sql);
     await userEvent.paste("SELECT 1 VALUE, 1 LABEL FROM DUAL");
+    await userEvent.keyboard("{Escape}");
+    // The edit stays in the Draft after the dialog closes: the panel shows its first line.
+    expect(
+      screen.getAllByText("SELECT 1 VALUE, 1 LABEL FROM DUAL").some((e) => !sqlDialog.contains(e)),
+    ).toBe(true);
     await userEvent.click(screen.getByRole("button", { name: "저장" }));
 
     await waitFor(() => expect(calls).toHaveLength(2));
@@ -812,6 +906,7 @@ describe("InputsTab (S8 입력 정의)", () => {
     const box = captureDraftSave();
     renderTab(system({ draftVersionId: 11 }));
     await userEvent.click(await screen.findByText("Jira Key", { selector: "span" }));
+    await userEvent.click(screen.getByRole("button", { name: /^선행 연결/ }));
     await userEvent.click(await screen.findByLabelText("연결 원본"));
     await userEvent.click(await screen.findByTitle("Jira · 출력 (out_path)"));
     await userEvent.click(screen.getByRole("button", { name: "저장" }));
@@ -890,6 +985,27 @@ describe("InputsTab (S8 입력 정의)", () => {
 // Kept after the S8 block: a file's first test also pays the first render's warm-up (~1.7s),
 // which on top of the longest flow here passed testTimeout under full-suite load.
 describe("InputsTab · Input Group (P9zg)", () => {
+  it("shows the Item group of an Item Input as its read-only 소속 (P9zk)", async () => {
+    const jira = V1.sections[0].inputs[0];
+    base({
+      draft: {
+        sections: [
+          V1.sections[0],
+          {
+            sectionKey: "block",
+            name: "Block",
+            subcatType: "BLOCK",
+            minItems: 1,
+            inputs: [{ ...jira, inputKey: "path", label: "Path" }],
+          },
+        ],
+      },
+    });
+    renderTab(system({ draftVersionId: 11 }));
+    await userEvent.click(await screen.findByRole("button", { name: "Path" }));
+    expect(await screen.findByLabelText("소속")).toHaveValue("Block");
+  });
+
   it("confirms deleting an Item group with its Inputs and selects the neighboring Input", async () => {
     const jira = V1.sections[0].inputs[0];
     base({

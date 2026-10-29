@@ -138,11 +138,30 @@ describe("DraftBar", () => {
         versionNo={null}
         dirty
         changes={[]}
-        errors={["blk: P System에서 쓸 수 없는 Item Type (BLOCK)"]}
+        errors={[{ text: "blk: P System에서 쓸 수 없는 Item Type (BLOCK)" }]}
         busy={false}
         {...handlers()}
       />,
     );
     expect(screen.getByText("blk: P System에서 쓸 수 없는 Item Type (BLOCK)")).toBeInTheDocument();
+  });
+
+  it("links an error to the place to fix it (P9zk)", async () => {
+    const go = vi.fn();
+    render(
+      <DraftBar
+        mode="draft"
+        versionNo={null}
+        dirty
+        changes={[]}
+        errors={[{ text: "common › os: 옵션이 없음", go }, { text: "SECTION_COUNT" }]}
+        busy={false}
+        {...handlers()}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "common › os: 옵션이 없음" }));
+    expect(go).toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "SECTION_COUNT" })).not.toBeInTheDocument();
+    expect(screen.getByText("SECTION_COUNT")).toBeInTheDocument();
   });
 });

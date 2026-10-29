@@ -114,11 +114,14 @@ export function setAttr<T extends InputDef>(input: T, key: string, values: strin
 }
 
 export function visibleAttrs(input: InputDef, defs: InputTypeAttrDef[]): InputTypeAttrDef[] {
-  // A Link Input takes its value from the predecessor, so it has no default (spec.md → 기본값).
-  const link = input.reuse?.mode === "LINK";
+  // A Link Input takes its value from the predecessor, and a Checkbox with an Action is checked
+  // by it, so neither has a default (spec.md → 기본값).
+  const noDefault =
+    input.reuse?.mode === "LINK" ||
+    (input.type === "CHECKBOX" && getAttr(input, "action_type").length > 0);
   return defs
     .filter((d) => d.inputType === input.type)
-    .filter((d) => !(link && d.attrKey.startsWith("default_")))
+    .filter((d) => !(noDefault && d.attrKey.startsWith("default_")))
     .filter((d) => {
       const rule = SHOWN_WHEN[d.attrKey];
       return !rule || getAttr(input, rule[0])[0] === rule[1];
@@ -178,6 +181,13 @@ export function templateCandidates(
     .filter((i) => i.uid !== inputUid)
     .filter((i) => !(i.type === "BUTTON" && getAttr(i, "multi_yn")[0] === "Y"))
     .map((i) => ({ inputKey: i.inputKey, label: i.label }));
+}
+
+/** Edited SQL to save as ADMIN Queries before the Draft: only the query fields in use. SQL of a
+ * source not chosen stays in the editor and is not saved (plan P9zk → 옵션 출처). */
+export function queriesToSave(input: EInput, defs: InputTypeAttrDef[]): [string, string][] {
+  const shown = new Set(visibleAttrs(input, defs).map((d) => d.attrKey));
+  return Object.entries(input.querySql).filter(([key]) => shown.has(key));
 }
 
 export function hasStaticOptions(input: InputDef): boolean {

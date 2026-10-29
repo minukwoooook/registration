@@ -1,12 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
-import { Fragment, useState } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import {
   Button,
+  Collapse,
   Dropdown,
   Empty,
   Form,
   Input,
   InputNumber,
+  Modal,
   Segmented,
   Select,
   Space,
@@ -17,8 +19,8 @@ import {
 import { Link } from "react-router";
 import { apiFetch } from "../../api/client";
 import type { ActionPlugin, InputType, InputTypeAttrDef, Scope, SubcatType } from "../../api/types";
-import { C } from "../../app/theme";
-import { QueryEditor } from "../../components/QueryEditor";
+import { C, STATE } from "../../app/theme";
+import { INPUT_QUERY_PLACEHOLDERS } from "../../components/queryExamples";
 import {
   PARAM_PREFIX,
   QUERY_ATTR_PURPOSE,
@@ -33,6 +35,8 @@ import {
   type LinkEnd,
 } from "./definitionModel";
 import { KeyHelp } from "./KeyHelp";
+import { QueryModal } from "./QueryModal";
+import { settingSummary, type SettingArea, type SummaryContext } from "./settingSummary";
 
 type CodeList = Record<string, { code: string; name: string }[]>;
 
@@ -61,6 +65,13 @@ type Props = {
   scope: Scope;
   /** Sub Category of the selected Input's Section (null: common). */
   inputSubcat?: string | null;
+  /** Name of the selected Input's Item Section, shown read-only as 소속. */
+  ownerName?: string;
+  /** Errors and warnings of the selected Input from the last save, by detail area. */
+  issues?: SummaryContext["issues"];
+  /** Set by an error link: the area to open and the query whose SQL dialog to open. A new
+   * `seq` asks again. */
+  jump?: { area?: SettingArea; attr?: string; seq: number };
   /** Given: the 선행 연결 field is shown (spec.md → 선행 Input 연결). */
   linkSources?: LinkSource[];
   /** Successor Inputs that link to the selected Input ("Perf.dvfs_spec (LINK)"). */
@@ -93,7 +104,7 @@ export function PropertyPanel(props: Props) {
     return <SectionPanel key={props.section.uid} {...props} section={props.section} />;
   if (props.group !== undefined)
     return <GroupPanel key={props.group} {...props} group={props.group} />;
-  if (props.input) return <InputPanel {...props} input={props.input} />;
+  if (props.input) return <InputPanel key={props.input.uid} {...props} input={props.input} />;
   return <Empty description="폼에서 Input이나 Group을 고르세요" />;
 }
 
@@ -200,12 +211,93 @@ function SectionPanel({
   );
 }
 
+/** Placeholders of the S8 query example left in a query attribute block publishing, so they
+ * count as an error of its area (spec.md → 저장과 동시 편집). */
+function placeholderIssues(
+  input: EInput,
+  attrs: InputTypeAttrDef[],
+  querySqlById: Record<number, string>,
+): Partial<Record<SettingArea, number>> {
+  const out: Partial<Record<SettingArea, number>> = {};
+  for (const d of attrs) {
+    if (d.valueKind !== "QUERY_REF") continue;
+    const sql = input.querySql[d.attrKey] ?? querySqlById[Number(getAttr(input, d.attrKey)[0])];
+    if (!sql || !INPUT_QUERY_PLACEHOLDERS.some((p) => sql.toUpperCase().includes(p))) continue;
+    const area = d.attrKey.startsWith("default_") ? "default" : "rules";
+    out[area] = (out[area] ?? 0) + 1;
+  }
+  return out;
+}
+
+/** A required Link to an Input the predecessor may leave empty (spec.md → 선행 Input 연결). */
+function optionalLinkSource(input: EInput, sources: LinkSource[]): boolean {
+  const source = sources
+    .find((s) => s.systemCode === input.reuse?.systemCode)
+    ?.inputs.find((i) => i.inputKey === input.reuse?.inputKey);
+  return input.required && input.reuse?.mode === "LINK" && source != null && !source.required;
+}
+
+/** The SQL dialog's title after the Input label, by what the query is for. */
+const QUERY_TITLE: Partial<Record<string, string>> = {
+  OPTION: "옵션 쿼리",
+  DEFAULT: "기본값 쿼리",
+  ACTION: "Action 쿼리",
+};
+
+const AREA_TITLE: Record<SettingArea, string> = {
+  rules: "값 규칙",
+  link: "선행 연결",
+  default: "기본값",
+  key: "Input Key",
+};
+
 function InputPanel(props: Props & { input: EInput }) {
   const { input, mode, codes, onInputChange: change } = props;
   const edit = mode === "edit";
-  // Value rules first, then the link (a Link drops the default), then the default
-  // (screens.md → S8 속성 패널).
+  // Basic settings stay in view; the rest folds into areas with a summary, the link ahead of
+  // the default because a Link drops the default (plan P9zk → Input 설정의 구성).
   const attrs = visibleAttrs(input, props.attrDefs);
+  const plugins = useQuery({
+    queryKey: ["action-plugins"],
+    queryFn: () => apiFetch<ActionPlugin[]>("/admin/action-plugins"),
+    enabled: input.type === "CHECKBOX",
+  });
+  const placeholders = placeholderIssues(input, attrs, props.querySqlById);
+  const linkWarning = optionalLinkSource(input, props.linkSources ?? []);
+  const issues: SummaryContext["issues"] = {};
+  for (const area of Object.keys(AREA_TITLE) as SettingArea[]) {
+    const errors = (props.issues?.[area]?.errors ?? 0) + (placeholders[area] ?? 0);
+    const warning = !!props.issues?.[area]?.warning || (area === "link" && linkWarning);
+    if (errors > 0 || warning) issues[area] = { errors, warning };
+  }
+  const summary = settingSummary(input, {
+    attrDefs: props.attrDefs,
+    systemName: (code) =>
+      props.linkSources?.find((s) => s.systemCode === code)?.systemName ??
+      input.reuse?.systemName ??
+      undefined,
+    pluginLabel: (key) => plugins.data?.find((p) => p.key === key)?.label,
+    issues,
+  });
+  // A new Dropdown, Button or Checkbox needs its value rules set; an area with an error or a
+  // warning opens when it is drawn and whenever a new one comes in.
+  const flagged = Object.keys(issues).join(",");
+  const [open, setOpen] = useState<string[]>(() => [
+    ...(input.isNew && input.type !== "TEXT" ? ["rules"] : []),
+    ...Object.keys(issues),
+  ]);
+  const [seenFlagged, setSeenFlagged] = useState(flagged);
+  if (seenFlagged !== flagged) {
+    setSeenFlagged(flagged);
+    setOpen((o) => [...new Set([...o, ...Object.keys(issues)])]);
+  }
+  // An error link opens the area it points at, and the SQL dialog of its query.
+  const jump = props.jump;
+  const [seenJump, setSeenJump] = useState<number>();
+  if (jump && jump.seq !== seenJump) {
+    setSeenJump(jump.seq);
+    if (jump.area) setOpen((o) => [...new Set([...o, jump.area!])]);
+  }
   const isDefault = (d: InputTypeAttrDef) => d.attrKey.startsWith("default_");
   const attrItem = (d: InputTypeAttrDef) => (
     <Fragment key={d.attrKey}>
@@ -218,7 +310,12 @@ function InputPanel(props: Props & { input: EInput }) {
             disabled={!edit}
           />
         ) : (
-          <AttrField def={d} {...props} disabled={!edit} />
+          <AttrField
+            def={d}
+            {...props}
+            disabled={!edit}
+            openSeq={jump?.attr === d.attrKey ? jump.seq : undefined}
+          />
         )}
       </Form.Item>
       {/* Static options sit where the option query would, ahead of the default. */}
@@ -227,6 +324,41 @@ function InputPanel(props: Props & { input: EInput }) {
       )}
     </Fragment>
   );
+  const areas: Partial<Record<SettingArea, ReactNode>> = {
+    rules: attrs.filter((d) => !isDefault(d)).map(attrItem),
+    link: props.linkSources && (
+      <LinkField
+        input={input}
+        subcat={props.inputSubcat ?? null}
+        scope={props.scope}
+        sources={props.linkSources}
+        disabled={!edit}
+        onInputChange={change}
+      />
+    ),
+    default:
+      input.reuse?.mode === "LINK" ? (
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          Link로 값을 받으므로 기본값을 사용하지 않습니다
+        </Typography.Text>
+      ) : (
+        attrs.filter(isDefault).map(attrItem)
+      ),
+    key: (
+      <Form.Item
+        label="Input Key"
+        htmlFor="in-key"
+        extra={<KeyHelp kind="input" value={input.inputKey} />}
+      >
+        <Input
+          id="in-key"
+          value={input.inputKey}
+          disabled={!edit || !input.isNew}
+          onChange={(e) => change({ ...input, inputKey: e.target.value })}
+        />
+      </Form.Item>
+    ),
+  };
   return (
     <Form layout="vertical">
       {props.referencedBy && props.referencedBy.length > 0 && (
@@ -247,22 +379,29 @@ function InputPanel(props: Props & { input: EInput }) {
           id="in-type"
           value={input.type}
           disabled={!edit || !input.isNew}
-          onChange={(type: InputType) => change({ ...input, type, attrs: [], options: [] })}
+          onChange={(type: InputType) => {
+            // Rules and defaults belong to the type, so a new type starts without them.
+            const apply = () => change({ ...input, type, attrs: [], options: [], querySql: {} });
+            const set =
+              input.attrs.length > 0 ||
+              input.options.length > 0 ||
+              Object.keys(input.querySql).length > 0;
+            if (!set) return apply();
+            Modal.confirm({
+              title: "타입을 바꾸면 값 규칙·기본값 설정이 지워집니다",
+              okText: "바꾸기",
+              cancelText: "취소",
+              onOk: apply,
+            });
+          }}
           options={(codes.INPUT_TYPE ?? []).map((c) => ({ value: c.code, label: c.name }))}
         />
       </Form.Item>
-      <Form.Item
-        label="Input Key"
-        htmlFor="in-key"
-        extra={<KeyHelp kind="input" value={input.inputKey} />}
-      >
-        <Input
-          id="in-key"
-          value={input.inputKey}
-          disabled={!edit || !input.isNew}
-          onChange={(e) => change({ ...input, inputKey: e.target.value })}
-        />
-      </Form.Item>
+      {props.inputSubcat != null && props.ownerName !== undefined && (
+        <Form.Item label="소속" htmlFor="in-owner">
+          <Input id="in-owner" value={props.ownerName} disabled />
+        </Form.Item>
+      )}
       {props.groups && props.inputSubcat == null && (
         <Form.Item label="Input Group" htmlFor="in-group">
           <Select
@@ -295,19 +434,38 @@ function InputPanel(props: Props & { input: EInput }) {
         />
         필수
       </Space>
-      {attrs.filter((d) => !isDefault(d)).map(attrItem)}
-      {props.linkSources && input.type !== "CHECKBOX" && (
-        <LinkField
-          input={input}
-          subcat={props.inputSubcat ?? null}
-          scope={props.scope}
-          sources={props.linkSources}
-          disabled={!edit}
-          onInputChange={change}
-        />
-      )}
-      {attrs.filter(isDefault).map(attrItem)}
+      <Collapse
+        size="small"
+        activeKey={open}
+        onChange={(keys) => setOpen(typeof keys === "string" ? [keys] : keys)}
+        items={(Object.keys(AREA_TITLE) as SettingArea[])
+          .filter((key) => summary[key] && areas[key] !== undefined)
+          .map((key) => ({
+            key,
+            label: AREA_TITLE[key],
+            extra: <AreaSummary {...summary[key]!} />,
+            children: areas[key],
+          }))}
+      />
     </Form>
+  );
+}
+
+function AreaSummary({ text, issue }: { text: string; issue?: string }) {
+  return (
+    <span style={{ fontSize: 11, color: C.muted }}>
+      {issue && (
+        <b
+          style={{
+            marginRight: 6,
+            color: issue.startsWith("오류") ? STATE.error.fg : C.warn,
+          }}
+        >
+          {issue}
+        </b>
+      )}
+      {text}
+    </span>
   );
 }
 
@@ -343,12 +501,7 @@ function LinkField({
     );
   const unpublished = sources.filter((s) => !s.published).map((s) => s.systemName);
   const current = input.reuse ? `${input.reuse.systemCode}.${input.reuse.inputKey}` : "";
-  // A required Link to an Input the predecessor may leave empty (spec.md → 선행 Input 연결).
-  const source = sources
-    .find((s) => s.systemCode === input.reuse?.systemCode)
-    ?.inputs.find((i) => i.inputKey === input.reuse?.inputKey);
-  const optionalSource =
-    input.required && input.reuse?.mode === "LINK" && source != null && !source.required;
+  const optionalSource = optionalLinkSource(input, sources);
   const pick = (value: string) => {
     const o = options.find((x) => x.value === value);
     change({
@@ -431,7 +584,8 @@ function AttrField({
   templateInputs,
   onInputChange: change,
   disabled,
-}: Props & { def: InputTypeAttrDef; input: EInput; disabled: boolean }) {
+  openSeq,
+}: Props & { def: InputTypeAttrDef; input: EInput; disabled: boolean; openSeq?: number }) {
   const id = `attr-${def.attrKey}`;
   const values = getAttr(input, def.attrKey);
   const set = (v: string[]) => change(chooseAttr(input, def.attrKey, v, scope));
@@ -475,9 +629,11 @@ function AttrField({
       );
     case "QUERY_REF": {
       const saved = querySqlById[Number(values[0])] ?? "";
+      const purpose = QUERY_ATTR_PURPOSE[def.attrKey] ?? "OPTION";
       return (
-        <QueryEditor
-          purpose={QUERY_ATTR_PURPOSE[def.attrKey] ?? "OPTION"}
+        <QueryModal
+          title={`${input.label} · ${QUERY_TITLE[purpose] ?? def.label}`}
+          purpose={purpose}
           readOnly={disabled}
           value={input.querySql[def.attrKey] ?? saved}
           onChange={(sql) =>
@@ -488,6 +644,7 @@ function AttrField({
             itemSection: inputSubcat != null,
             inputs: templateInputs ?? [],
           }}
+          openSeq={openSeq}
         />
       );
     }
@@ -525,9 +682,16 @@ function PluginFields({
   const key = getAttr(input, "action_key")[0];
   const plugin = plugins.data?.find((p) => p.key === key);
   const choose = (next?: string) => {
-    // Params belong to the plugin: switching plugins drops the old ones.
+    // Params belong to the plugin: switching plugins drops the old ones, after asking.
     const kept = { ...input, attrs: input.attrs.filter((a) => !a.key.startsWith(PARAM_PREFIX)) };
-    change(setAttr(kept, "action_key", next ? [next] : []));
+    const apply = () => change(setAttr(kept, "action_key", next ? [next] : []));
+    if (kept.attrs.length === input.attrs.length) return apply();
+    Modal.confirm({
+      title: "플러그인을 바꾸면 입력한 인자가 지워집니다",
+      okText: "바꾸기",
+      cancelText: "취소",
+      onOk: apply,
+    });
   };
   return (
     <Space orientation="vertical" style={{ width: "100%" }}>

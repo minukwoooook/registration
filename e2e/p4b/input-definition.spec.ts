@@ -14,6 +14,7 @@ import {
   projectBody,
   unique,
 } from "../helpers/api";
+import { openArea } from "../helpers/s8";
 import { shell } from "../helpers/shell";
 
 // P4b 통합 테스트: 입력 정의 구조 정리 (ADR-0020).
@@ -125,6 +126,7 @@ test("the key follows the label until it is edited, and is fixed once published"
     .locator("[data-node]")
     .getByText("Jira Key", { exact: true })
     .click();
+  await openArea(app, "Input Key");
   await expect(app.getByLabel("Input Key")).toBeDisabled();
   await expect(app.getByLabel("Input Key")).toHaveValue("jira_key");
 });
