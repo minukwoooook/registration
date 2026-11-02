@@ -161,9 +161,9 @@ test("S8 adds, drags and deletes through one dialog and menus, preserving saved 
   await expect
     .poll(order)
     .toEqual(["Common", "Environment", "Regression", "Block별"]);
-  await app.getByRole("tab", { name: "PM 미리보기" }).click();
+  await app.getByRole("tab", { name: "미리보기" }).click();
   const preview = app.getByRole("tabpanel", {
-    name: "PM 미리보기",
+    name: "미리보기",
     exact: true,
   });
   await expect(preview.getByRole("group")).toHaveCount(3);

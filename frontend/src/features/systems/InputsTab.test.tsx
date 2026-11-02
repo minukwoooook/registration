@@ -326,7 +326,7 @@ describe("InputsTab (S8 입력 정의)", () => {
     renderTab(system({ draftVersionId: 11 }));
     const settings = within(await screen.findByRole("region", { name: "설정 영역" }));
     await userEvent.type(settings.getByLabelText("라벨"), " edited");
-    await userEvent.click(screen.getByRole("tab", { name: "PM 미리보기" }));
+    await userEvent.click(screen.getByRole("tab", { name: "미리보기" }));
     expect(screen.queryByRole("region", { name: "설정 영역" })).not.toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "Group 바로가기" })).not.toBeInTheDocument();
     expect(
@@ -334,12 +334,12 @@ describe("InputsTab (S8 입력 정의)", () => {
     ).not.toBeInTheDocument();
     await userEvent.click(screen.getByLabelText("샘플 Project"));
     await userEvent.click(await screen.findByTitle("PRJ1 · A칩"));
-    const preview = within(screen.getByRole("tabpanel", { name: "PM 미리보기" }));
+    const preview = within(screen.getByRole("tabpanel", { name: "미리보기" }));
     await userEvent.type(await preview.findByLabelText(/Jira Key edited/), "preview-only");
     await userEvent.click(screen.getByRole("tab", { name: "편집" }));
     expect(screen.getByRole("button", { name: "Jira Key edited", pressed: true })).toBeVisible();
     expect(settings.getByLabelText("라벨")).toHaveValue("Jira Key edited");
-    await userEvent.click(screen.getByRole("tab", { name: "PM 미리보기" }));
+    await userEvent.click(screen.getByRole("tab", { name: "미리보기" }));
     expect(preview.getByLabelText(/Jira Key edited/)).toHaveValue("preview-only");
     expect(preview.getByTitle("PRJ1 · A칩")).toBeVisible();
   });
@@ -350,7 +350,7 @@ describe("InputsTab (S8 입력 정의)", () => {
     const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
     const y = vi.spyOn(window, "scrollY", "get").mockReturnValue(640);
     renderTab(system({ draftVersionId: 11 }));
-    await userEvent.click(await screen.findByRole("tab", { name: "PM 미리보기" }));
+    await userEvent.click(await screen.findByRole("tab", { name: "미리보기" }));
     y.mockReturnValue(0);
     await userEvent.click(screen.getByRole("tab", { name: "편집" }));
     await waitFor(() =>
@@ -366,7 +366,7 @@ describe("InputsTab (S8 입력 정의)", () => {
     const canvas = await screen.findByRole("region", { name: "폼 편집 영역" });
     const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
     canvas.scrollTop = 480;
-    await userEvent.click(screen.getByRole("tab", { name: "PM 미리보기" }));
+    await userEvent.click(screen.getByRole("tab", { name: "미리보기" }));
     canvas.scrollTop = 0;
     await userEvent.click(screen.getByRole("tab", { name: "편집" }));
     await waitFor(() => expect(canvas.scrollTop).toBe(480));
@@ -1224,7 +1224,7 @@ describe("InputsTab · Input Group (P9zg)", () => {
         .filter((n) => n !== "Common");
     await menuAction("Environment", "위로");
     expect(groups()).toEqual(["Environment", "Regression"]);
-    await userEvent.click(screen.getByRole("tab", { name: "PM 미리보기" }));
+    await userEvent.click(screen.getByRole("tab", { name: "미리보기" }));
     expect(groups()).toEqual(["Environment", "Regression"]);
   });
 });

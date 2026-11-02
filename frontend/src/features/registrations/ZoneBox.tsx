@@ -5,7 +5,6 @@ import { C } from "../../app/theme";
 // look alike: a head line of name · extra on the right, divided from the next zone by a line.
 export function ZoneBox({
   name,
-  description,
   extra,
   leading,
   headRef,
@@ -14,7 +13,6 @@ export function ZoneBox({
   children,
 }: {
   name: string;
-  description?: string;
   /** Right end of the head: the remaining count (S5) or edit buttons (S8). */
   extra?: ReactNode;
   leading?: ReactNode;
@@ -74,9 +72,6 @@ export function ZoneBox({
             title={name}
           >
             {name}
-          </span>
-          <span style={{ fontSize: onSelect ? 11 : 12, color: C.muted, whiteSpace: "nowrap" }}>
-            {description}
           </span>
         </Head>
         {extra && (

@@ -357,9 +357,9 @@ button.reg-stat[aria-pressed="true"] {
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-.reg-def-canvas [data-zone-uid],
-.reg-def-canvas [data-select-uid] {
-  scroll-margin-top: 64px;
+/* 무엇으로 스크롤하든(바로가기·포커스·드래그) 고정된 바로가기 줄 아래에 멈춘다. */
+.reg-def-canvas {
+  scroll-padding-top: 64px;
 }
 .reg-def-settings-title {
   margin-bottom: 18px;
@@ -436,7 +436,8 @@ button.reg-stat[aria-pressed="true"] {
 }
 .reg-canvas-shortcuts {
   position: sticky;
-  top: 0;
+  /* sticky는 스크롤 영역 padding 안쪽에 붙으므로, padding만큼 올려 틈 없이 맨 위에 고정한다. */
+  top: -20px;
   z-index: 2;
   display: flex;
   gap: 8px;
@@ -750,9 +751,8 @@ button.reg-stat[aria-pressed="true"] {
   .reg-canvas-shortcuts {
     position: static;
   }
-  .reg-def-canvas [data-zone-uid],
-  .reg-def-canvas [data-select-uid] {
-    scroll-margin-top: 0;
+  .reg-def-canvas {
+    scroll-padding-top: 0;
   }
 }
 

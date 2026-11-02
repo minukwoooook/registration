@@ -180,9 +180,9 @@ test("S5 and S8 draw the input form as one centred sheet with one column", async
   await expect(
     canvasSheet.getByRole("navigation", { name: "Group 바로가기" }),
   ).toHaveCount(0);
-  await app.getByRole("tab", { name: "PM 미리보기" }).click();
+  await app.getByRole("tab", { name: "미리보기" }).click();
   const preview = app
-    .getByRole("tabpanel", { name: "PM 미리보기", exact: true })
+    .getByRole("tabpanel", { name: "미리보기", exact: true })
     .locator(".reg-form-sheet");
   await expect(preview.getByLabel(/Env OS/)).toBeVisible();
   expect((await sheetBox(preview)).width).toBeLessThanOrEqual(790);

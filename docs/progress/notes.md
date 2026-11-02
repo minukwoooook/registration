@@ -127,3 +127,21 @@
 - `app.compat.StrEnum`은 `str, Enum`에 `__str__`이 값을 돌려주게 한 것이다. 그냥 `(str, Enum)`이면 3.10에서 `str(X.A)`가 `'X.A'`가 된다. `make gen-api` 결과가 그대로라서 API 명세의 enum 값도 같다.
 - `uv.lock`을 3.10으로 다시 풀면서 `websockets`가 3.10에서는 16.1.1이 된다(17.x는 3.11 이상).
 - 기존 코드 중 `ruff format --check`에서 걸리는 파일 5개(`tests/db/test_heatmap_api.py` 등)는 3.12 기준에서도 같았고 손대지 않았다. `make lint`에는 format 검사가 없다.
+
+## S8 바로가기 줄 고정 위치 · 화면 문구에서 PM 빼기 (P9zk 뒤, 2026-11-02)
+
+사용자 확인 피드백 두 건을 고쳤다.
+
+**결과**: Frontend Vitest(`features/registrations`·`features/systems`) 443, `npm run lint`, E2E p4b(입력 정의)·p9zg·p9zi·p9zj·p9zl·p9zm 11개 통과(snapshot → E2E → `make db-load-snapshot` 복원).
+
+**원인**
+- S8 Group 바로가기 줄이 폼 영역 맨 위가 아니라 20px 아래에 고정되어, 그 틈으로 폼이 비쳐 지나갔다. 폼 영역(`.reg-def-canvas`)에 `padding: 20px`이 있고 sticky는 padding 안쪽을 기준으로 붙기 때문이다.
+
+**문서와 달라진 점** (사용자 결정, screens.md·style.md)
+- 화면 문구에 "PM"을 쓰지 않는다(screens.md 전역 레이아웃). S8 탭 `PM 미리보기` → `미리보기`, 설정 도움말 세 곳은 주어 없이 쓴다.
+- 구역 머리는 이름만 쓴다. 편집의 "한 번 입력"·"Item마다 입력 · <Item Type>"과 미리보기의 "Item 예시"를 없앴다. 구역 종류는 구역을 고르면 설정 영역에서 본다.
+
+**구현 메모**
+- 바로가기 줄은 `top: -20px`(폼 영역 padding만큼)로 틈 없이 맨 위에 붙는다. p9zl e2e가 스크롤 뒤 두 top이 1px 안인지 본다.
+- 틈을 없애자 p9zj 드래그가 Common 구역 머리를 바로가기 줄 아래에서 찾지 못했다(전에는 틈으로 보여서 통과했다). 구역·Input에만 있던 `scroll-margin-top: 64px`를 폼 영역의 `scroll-padding-top: 64px`로 바꿔, 바로가기·포커스·드래그 등 무엇으로 스크롤해도 바로가기 줄 아래에 멈춘다. 850px 이하는 0.
+- 쓰는 곳이 없어진 `FormCanvas`의 `subcatTypes` prop과 `ZoneBox`의 `description` prop을 지웠다.

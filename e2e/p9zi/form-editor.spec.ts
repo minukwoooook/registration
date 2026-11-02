@@ -52,9 +52,9 @@ test("S8 preserves unsaved definitions across preview and opens compact settings
   // Long enough to overflow a row, within the existing 200-byte LABEL limit.
   const longLabel = `Config Path ${"긴이름".repeat(20)}`;
   await settings.getByLabel("라벨").fill(longLabel);
-  await app.getByRole("tab", { name: "PM 미리보기" }).click();
+  await app.getByRole("tab", { name: "미리보기" }).click();
   const preview = app.getByRole("tabpanel", {
-    name: "PM 미리보기",
+    name: "미리보기",
     exact: true,
   });
   await expect(preview.getByText(longLabel, { exact: true })).toBeVisible();

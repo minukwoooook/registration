@@ -228,12 +228,14 @@ describe("PropertyPanel", () => {
     ]);
   });
 
-  it("tells that the format check is on the value PM types", async () => {
+  it("tells that the format check is on the typed value, without saying PM", async () => {
     render(<InputHarness start={saved[0].inputs[0]} />);
-    await openArea("값 규칙");
+    await openArea("값 규칙", "기본값");
     expect(
-      screen.getByText(/PM이 이 칸에 입력한 값을 저장할 때 형식을 검사합니다/),
+      screen.getByText(/^이 칸에 입력한 값을 저장할 때 형식을 검사합니다/),
     ).toBeInTheDocument();
+    expect(screen.getByText(/입력할 때 바꿀 수 있고/)).toBeInTheDocument();
+    expect(screen.queryByText(/PM/)).not.toBeInTheDocument();
     expect(
       screen.getByText(/\^\[A-Z\]\{3\}-\\d\+\$ → ABC-12 통과, abc-12 막힘/),
     ).toBeInTheDocument();
@@ -442,9 +444,7 @@ describe("PropertyPanel", () => {
         ],
       }),
     );
-    expect(
-      screen.getByText(/\[Input 값 넣기\]로 PM이 입력한 값을 쓸 수 있습니다/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/\[Input 값 넣기\]로 입력된 값을 쓸 수 있습니다/)).toBeInTheDocument();
   });
 
   it("puts another Input's value into a param from a list", async () => {

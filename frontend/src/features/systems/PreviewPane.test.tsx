@@ -159,6 +159,30 @@ describe("PreviewPane zones (P9zg)", () => {
     expect(screen.getByLabelText(/Jira/).closest(".reg-form-fields")).not.toBeNull();
   });
 
+  it("heads a per-Item zone by name only", () => {
+    const state = fromDefinition({
+      sections: [
+        {
+          sectionKey: "common",
+          name: "Common",
+          subcatType: null,
+          minItems: 0,
+          inputs: [input("jira_key", "Jira", null)],
+        },
+        {
+          sectionKey: "block",
+          name: "Block별",
+          subcatType: "BLOCK",
+          minItems: 0,
+          inputs: [input("cfg", "Config", null)],
+        },
+      ],
+    });
+    renderAt(<PreviewPane state={state} querySqlById={SQL} subcatTypes={SUBCATS} />);
+    expect(zoneNames()).toEqual(["Common", "Block별"]);
+    expect(screen.queryByText("Item 예시")).not.toBeInTheDocument();
+  });
+
   it("hides empty Input Groups", () => {
     renderAt(
       <PreviewPane state={addGroup(GROUPED, "Empty")} querySqlById={SQL} subcatTypes={SUBCATS} />,

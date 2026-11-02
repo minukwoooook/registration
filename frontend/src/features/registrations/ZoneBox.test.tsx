@@ -29,15 +29,14 @@ describe("ZoneBox", () => {
     expect(onSelect).toHaveBeenCalledOnce();
     expect(within(head).queryByRole("button")).not.toBeInTheDocument();
   });
-  it("is a group named after the zone, with its description, head extra and contents", () => {
+  it("is a group named after the zone, with its head extra and contents", () => {
     render(
-      <ZoneBox name="Regression" description="한 번 입력" extra={<span>필수 2개 남음</span>}>
+      <ZoneBox name="Regression" extra={<span>필수 2개 남음</span>}>
         <p>칸</p>
       </ZoneBox>,
     );
     const zone = within(screen.getByRole("group", { name: "Regression" }));
     expect(zone.getByText("Regression")).toBeInTheDocument();
-    expect(zone.getByText("한 번 입력")).toBeInTheDocument();
     expect(zone.getByText("필수 2개 남음")).toBeInTheDocument();
     expect(zone.getByText("칸")).toBeInTheDocument();
   });
@@ -53,12 +52,7 @@ describe("ZoneBox", () => {
     const onSelect = vi.fn();
     const extra = vi.fn();
     render(
-      <ZoneBox
-        name="Env"
-        description="한 번 입력"
-        onSelect={onSelect}
-        extra={<button onClick={extra}>위로</button>}
-      />,
+      <ZoneBox name="Env" onSelect={onSelect} extra={<button onClick={extra}>위로</button>} />,
     );
     await userEvent.click(screen.getByText("Env"));
     expect(onSelect).toHaveBeenCalledTimes(1);

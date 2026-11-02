@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { InputDef, SubcatType } from "../../api/types";
+import type { InputDef } from "../../api/types";
 import { FormCanvas } from "./FormCanvas";
 import { addGroup, fromDefinition, groupNodeId } from "./definitionModel";
 
@@ -35,7 +35,6 @@ const blockSection = (sectionKey: string, name: string, ...inputs: InputDef[]) =
   minItems: 1,
   inputs,
 });
-const SUBCATS = [{ typeCode: "BLOCK", typeName: "Block" }] as SubcatType[];
 const state = fromDefinition({
   sections: [commonSection(text("jira_key", "Jira Key")), blockSection("blk", "Block별")],
 });
@@ -59,7 +58,6 @@ function setup(over: Partial<Parameters<typeof FormCanvas>[0]> = {}) {
     onSelect: vi.fn(),
     readOnly: false,
     errorKeys: new Set<string>(),
-    subcatTypes: SUBCATS,
     onAddInput: vi.fn(),
     onMove: vi.fn(),
     onMoveGroup: vi.fn(),
@@ -83,10 +81,10 @@ async function menu(label: string, action: string) {
 afterEach(() => vi.restoreAllMocks());
 
 describe("FormCanvas", () => {
-  it("distinguishes once-only and per-Item zones with one set of Inputs, hiding Keys", () => {
+  it("heads zones by name only, with one set of Inputs per Item zone and no Keys", () => {
     setup();
-    expect(zone("Common").getByText("한 번 입력")).toBeInTheDocument();
-    expect(zone("Block별").getByText("Item마다 입력 · Block")).toBeInTheDocument();
+    expect(zone("Common").queryByText(/한 번 입력/)).not.toBeInTheDocument();
+    expect(zone("Block별").queryByText(/Item마다 입력/)).not.toBeInTheDocument();
     expect(screen.getAllByText("Jira Key")).toHaveLength(1);
     expect(screen.getByTitle("Jira Key")).toHaveTextContent("Jira Key");
     expect(screen.queryByText("jira_key")).not.toBeInTheDocument();

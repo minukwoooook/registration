@@ -74,11 +74,7 @@ function StaticPreview({ state }: { state: EditorState }) {
       <div className="reg-zones">
         {zones
           ? zones.map((z) => (
-              <ZoneBox
-                key={z.kind === "item" ? z.section.uid : `g:${z.name}`}
-                name={z.name}
-                description={z.kind === "item" ? "Item 예시" : undefined}
-              >
+              <ZoneBox key={z.kind === "item" ? z.section.uid : `g:${z.name}`} name={z.name}>
                 {inputs(z.inputs)}
               </ZoneBox>
             ))

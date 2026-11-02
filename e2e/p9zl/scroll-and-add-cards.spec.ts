@@ -112,7 +112,13 @@ test("S8 scrolls each editor region and restores the form, with accessible add c
   await canvas.evaluate((node) =>
     node.scrollTo({ top: 400, behavior: "instant" }),
   );
-  await app.getByRole("tab", { name: "PM 미리보기" }).click();
+  // The sticky shortcuts sit flush with the canvas top, with no gap the form scrolls through.
+  expect(
+    Math.abs(
+      (await shortcuts.boundingBox())!.y - (await canvas.boundingBox())!.y,
+    ),
+  ).toBeLessThanOrEqual(1);
+  await app.getByRole("tab", { name: "미리보기" }).click();
   await app.getByRole("tab", { name: "편집", exact: true }).click();
   await expect.poll(() => canvas.evaluate((node) => node.scrollTop)).toBe(400);
 

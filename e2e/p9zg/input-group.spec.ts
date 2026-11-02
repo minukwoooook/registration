@@ -91,7 +91,7 @@ test("Input Groups made in S8 show as zones with remaining counts on S5 after a 
   const app = await open(page, `/admin/systems/${id}?tab=inputs`, "adm01");
   const tree = app.getByRole("region", { name: "폼 편집 영역" });
   const preview = app.getByRole("tabpanel", {
-    name: "PM 미리보기",
+    name: "미리보기",
     exact: true,
   });
 
@@ -124,7 +124,7 @@ test("Input Groups made in S8 show as zones with remaining counts on S5 after a 
     app.getByRole("menuitem", { name: "위로", exact: true }),
   ).toHaveAttribute("aria-disabled", "true");
   await page.keyboard.press("Escape");
-  await app.getByRole("tab", { name: "PM 미리보기" }).click();
+  await app.getByRole("tab", { name: "미리보기" }).click();
   await expect
     .poll(() => zones(preview))
     .toEqual(["Common", "Regression", "Environment"]);
@@ -137,7 +137,7 @@ test("Input Groups made in S8 show as zones with remaining counts on S5 after a 
   await expect
     .poll(() => zones(tree))
     .toEqual(["Common", "Environment", "Regression", "Empty"]);
-  await app.getByRole("tab", { name: "PM 미리보기" }).click();
+  await app.getByRole("tab", { name: "미리보기" }).click();
   await expect
     .poll(() => zones(preview))
     .toEqual(["Common", "Environment", "Regression"]);

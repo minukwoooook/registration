@@ -17,7 +17,6 @@ import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { useCombinedRefs } from "@dnd-kit/utilities";
 import { Button, Dropdown, Tag } from "antd";
 import { useRef, useState } from "react";
-import type { SubcatType } from "../../api/types";
 import { C } from "../../app/theme";
 import { SourceBadge } from "../../components/SourceBadge";
 import { ZoneBox } from "../registrations/ZoneBox";
@@ -39,7 +38,6 @@ type Props = {
   onSelect: (uid: string) => void;
   readOnly: boolean;
   errorKeys: Set<string>;
-  subcatTypes: SubcatType[];
   onAddInput: (sectionUid: string, inputGroup?: string) => void;
   onMove: (uid: string, dir: -1 | 1) => void;
   onMoveGroup: (name: string, dir: -1 | 1) => void;
@@ -308,11 +306,6 @@ function ZoneNode({
     >
       <ZoneBox
         name={z.name}
-        description={
-          z.kind === "item"
-            ? `Item마다 입력 · ${props.subcatTypes.find((t) => t.typeCode === z.section.subcatType)?.typeName ?? z.section.subcatType}`
-            : "한 번 입력"
-        }
         selected={props.selected === id}
         onSelect={() => props.onSelect(id)}
         headRef={ref}

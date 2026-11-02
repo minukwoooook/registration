@@ -731,7 +731,6 @@ function Editor(p: EditorProps) {
                       onSelect={select}
                       readOnly={!isDraft}
                       errorKeys={rejection.keys}
-                      subcatTypes={p.lookups.subcatTypes}
                       onAddInput={(uid, group) =>
                         startAdding({ zone: group ? groupNodeId(group) : uid })
                       }
@@ -752,7 +751,7 @@ function Editor(p: EditorProps) {
             },
             {
               key: "preview",
-              label: "PM 미리보기",
+              label: "미리보기",
               children: (
                 <div className="reg-def-preview">
                   <PreviewPane
