@@ -73,7 +73,7 @@ flowchart LR
 ### 단계 완료 기준 (모든 단계 공통)
 
 1. 빈 DB에서 `make db-reset`으로 모든 마이그레이션과 stub·seed가 적용된다.
-2. DB 규칙 검사(식별자 30자, 19c 금지 기능)를 통과한다.
+2. `make lint`를 통과한다. DB 규칙 검사(식별자 30자, 19c 금지 기능)와 Frontend 타입 검사(`tsc -b`)가 여기에 들어 있다. Vitest·Vite 개발 서버·E2E는 타입을 검사하지 않으므로, 타입 오류는 이 검사가 없으면 회사 환경의 `npm run build`에서야 드러난다.
 3. Backend 단위·DB 통합 테스트, Frontend 컴포넌트 테스트가 통과한다.
 4. 그 단계의 **통합 테스트 시나리오**가 compose 환경에서 E2E로 통과한다. 앞 단계 시나리오도 다시 통과한다(회귀).
 5. 구현이 바꾼 것에 맞게 문서를 확인하고 달라진 점을 반영했다. 바뀐 종류별 대상 문서는 [루트 CLAUDE.md](../CLAUDE.md)의 "Task → file" 표를 따른다(용어·상태 → `CONTEXT.md`, 업무 규칙 → `spec.md`, 테이블·마이그레이션 → `erd.md`, 엔드포인트·에러 코드 → `api.md`, 화면 → `ui/screens.md`, 모듈·배치 → `architecture.md`, 되돌리기 어려운 결정 → `adr/`).

@@ -41,6 +41,7 @@ lint:
 	uv run --project backend python scripts/check_md_links.py
 	cd backend && uv run ruff check . ../db/tools ../scripts
 	cd frontend && npm run lint
+	cd frontend && npm run typecheck
 	$(MAKE) check-api
 
 # make job JOB=recompute-status
