@@ -100,13 +100,13 @@ test("S4: a new Revision already holds the Default System, so 정보 입력으�
   expect(reg[1]).toBe("DEFAULT_SYS");
   await expect(route).toContainText(`/registrations/${reg[0]}`);
   await expect(
-    app.getByText("이 System은 기본 System으로 자동 등록되었습니다"),
+    app.getByText("이 System은 기본 System으로 자동 추가되었습니다"),
   ).toBeVisible();
 
   await app.getByLabel(/값/).fill("x");
   await app.getByRole("button", { name: "저장", exact: true }).click();
   await expect(
-    app.getByText("✓ 저장했습니다 · 입력 완료 상태입니다", { exact: true }),
+    app.getByText("✓ 저장했습니다 · 등록 완료 상태입니다", { exact: true }),
   ).toBeVisible();
 });
 
@@ -145,7 +145,7 @@ test("S4 → S5: a deactivated one asks before 해제 and then opens an editable
   await app.getByLabel(/값/).fill("y");
   await app.getByRole("button", { name: "저장", exact: true }).click();
   await expect(
-    app.getByText("✓ 저장했습니다 · 입력 완료 상태입니다", { exact: true }),
+    app.getByText("✓ 저장했습니다 · 등록 완료 상태입니다", { exact: true }),
   ).toBeVisible();
 });
 

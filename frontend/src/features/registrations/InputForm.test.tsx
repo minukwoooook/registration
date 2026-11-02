@@ -131,18 +131,18 @@ describe("InputForm", () => {
   });
 
   it("can save without changes when asked (a new Registration made of defaults)", async () => {
-    const { onSave } = show(FORM, { saveUnchanged: true, saveLabel: "저장하고 등록" });
-    await userEvent.click(screen.getByRole("button", { name: "저장하고 등록" }));
+    const { onSave } = show(FORM, { saveUnchanged: true, saveLabel: "저장하고 추가" });
+    await userEvent.click(screen.getByRole("button", { name: "저장하고 추가" }));
     expect(onSave).toHaveBeenCalledWith({ changes: [], itemsAdded: [], itemsRemoved: [] });
   });
 
   it("tells a System without Inputs is complete once registered, and still saves", async () => {
     const empty = { ...FORM, sections: [], items: [], values: [], missing: [] };
-    const { onSave } = show(empty, { saveUnchanged: true, saveLabel: "저장하고 등록" });
+    const { onSave } = show(empty, { saveUnchanged: true, saveLabel: "저장하고 추가" });
     expect(
-      screen.getByText("입력 항목이 없는 System입니다. 등록만으로 완료됩니다."),
+      screen.getByText("입력 항목이 없는 System입니다. 추가만으로 등록 완료됩니다."),
     ).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "저장하고 등록" }));
+    await userEvent.click(screen.getByRole("button", { name: "저장하고 추가" }));
     expect(onSave).toHaveBeenCalledWith({ changes: [], itemsAdded: [], itemsRemoved: [] });
   });
 
@@ -165,8 +165,8 @@ describe("InputForm", () => {
   });
 
   it("keeps the custom label when saving without changes is allowed (S4)", () => {
-    show(FORM, { saveUnchanged: true, saveLabel: "저장하고 등록" });
-    expect(screen.getByRole("button", { name: "저장하고 등록" })).toBeEnabled();
+    show(FORM, { saveUnchanged: true, saveLabel: "저장하고 추가" });
+    expect(screen.getByRole("button", { name: "저장하고 추가" })).toBeEnabled();
     expect(screen.queryByText("저장됨 ✓")).not.toBeInTheDocument();
   });
 
@@ -476,7 +476,7 @@ describe("InputForm runtime (P5)", () => {
         },
         { linkExits: { projectId: 1, revisionId: 5 } },
       );
-      expect(screen.getByRole("link", { name: "Zeta 등록 →" })).toHaveAttribute(
+      expect(screen.getByRole("link", { name: "Zeta 추가 →" })).toHaveAttribute(
         "href",
         "/projects/1/systems/new?revision=5&system=9",
       );

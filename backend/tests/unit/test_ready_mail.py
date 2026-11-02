@@ -1,4 +1,4 @@
-"""The input-complete mail without the DB (spec.md → 입력 완료 알림)."""
+"""The input-complete mail without the DB (spec.md → 등록 완료 알림)."""
 
 from app.engine.ready_mail import (
     BodyRow,
@@ -59,7 +59,10 @@ def test_body_starts_with_the_direct_access_link():
 
 def test_body_has_a_status_badge_and_a_header_row_per_section():
     html = body([BodySection("Basics", False, [BodyRow(None, "Owner", ["kim"])])])
-    assert ">입력 완료<" in html
+    assert ">등록 완료<" in html
+    assert "등록 완료 시각" in html and "입력 완료" not in html
+    assert "등록이 완료되었습니다." in html
+    assert "System이 처음 등록 완료되면 자동으로 발송되는 메일입니다." in html
     assert ">Input<" in html and ">값<" in html
 
 
@@ -151,6 +154,7 @@ def test_a_bundle_starts_with_the_hub_link_and_lists_the_systems_in_order():
 def test_a_bundle_shows_the_project_and_the_revision_but_no_input_values():
     html = bundle()
     assert "Proj" in html and "EVT0" in html
+    assert "등록 완료 시각" in html and "입력 완료" not in html
     assert ">Input<" not in html
     assert "Revision" not in bundle(revision=None)
 

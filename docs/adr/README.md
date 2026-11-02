@@ -37,5 +37,6 @@
 | [0029](0029-pr-predecessor-of-p-guidance-only.md) | PR 선행 → P 후행은 등록 안내 전용이다 | domain |
 | [0030](0030-s1-filters-scope.md) | S1의 필터는 요약·알림 줄·표를 함께 바꾼다 | ui |
 | [0031](0031-input-group-not-subcategory.md) | Item 반복이 아닌 Input 묶음은 Sub Category가 아니라 Input Group(표시 속성)으로 | domain, ui |
+| [0032](0032-pm-wording-add-and-registered.md) | PM 화면 용어: Registration 생성은 "추가", IN_PROGRESS는 "등록 완료" | ui |
 
 [0009](0009-stored-status-single-engine.md)는 "상태는 저장하지 않고 View로 계산"하던 초기 결정을 대체했다.

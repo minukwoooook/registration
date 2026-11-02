@@ -56,8 +56,8 @@ export function RevisionHeaders({
         renderCell={(row, key) => renderCell?.(row, byId.get(key)!)}
         empty={
           revisions.length === 0
-            ? "아직 Revision이 없습니다 · Revision별 System은 먼저 [+ Revision 추가]로 Revision을 추가한 뒤 등록하세요"
-            : "Revision별로 등록된 System이 없습니다 · [+ System 추가]에서 추가하세요"
+            ? "아직 Revision이 없습니다 · Revision별 System은 먼저 [+ Revision 추가]로 Revision을 추가한 뒤 System을 추가하세요"
+            : "Revision별로 추가된 System이 없습니다 · [+ System 추가]에서 추가하세요"
         }
         columns={revisions.map((r) => ({
           key: String(r.id),

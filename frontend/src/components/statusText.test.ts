@@ -4,7 +4,7 @@ import { statusText } from "./statusText";
 describe("statusText", () => {
   it("names each Registration Status as the screens do", () => {
     expect(["IN_PROGRESS", "INCOMPLETE", "DONE", "DEACTIVATED"].map(statusText)).toEqual([
-      "입력 완료",
+      "등록 완료",
       "입력 필요",
       "지원 종료",
       "비활성",

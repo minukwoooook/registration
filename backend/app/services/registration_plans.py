@@ -13,7 +13,7 @@ def _bad(reason: str) -> ApiError:
     return ApiError(
         400,
         "VALIDATION_FAILED",
-        "등록 대상을 확인하세요",
+        "추가할 대상을 확인하세요",
         [{"field": "revisionId", "reason": reason}],
     )
 

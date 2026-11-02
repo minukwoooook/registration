@@ -130,11 +130,11 @@ export function ProjectHubPage() {
         />
       )}
       <Card size="small" title="Project 공통 System">
-        {note("Revision과 관계없이 Project에 한 번 등록하는 System")}
+        {note("Revision과 관계없이 Project에 한 번 추가하는 System")}
         <HubSystemTable
           rows={registeredCommon}
           columns={[{ key: "status", title: "상태" }]}
-          empty="등록된 공통 System이 없습니다"
+          empty="추가된 공통 System이 없습니다"
           renderCell={(s) => (
             <StatusLink
               registrationId={s.registrationId!}
@@ -158,7 +158,7 @@ export function ProjectHubPage() {
         }
       >
         {note(
-          "EVT0, EVT1처럼 개발 차수마다 등록하는 System. Revision이 없으면 먼저 [+ Revision 추가]로 만드세요",
+          "EVT0, EVT1처럼 개발 차수마다 추가하는 System. Revision이 없으면 먼저 [+ Revision 추가]로 만드세요",
         )}
         <RevisionHeaders
           revisions={revisions}

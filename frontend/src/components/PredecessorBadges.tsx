@@ -61,7 +61,7 @@ export function PredecessorBadges({
             <span key={p.systemId} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
               {name(p)}
               <span style={{ ...CHIP, color: C.muted, border: `1px solid ${C.line}` }}>
-                {`등록할 수 없음(${UNAVAILABLE[p.unavailableReason ?? ""] ?? "사용 중지"})`}
+                {`추가할 수 없음(${UNAVAILABLE[p.unavailableReason ?? ""] ?? "사용 중지"})`}
               </span>
             </span>
           );
@@ -101,7 +101,7 @@ export function PredecessorBadges({
                     border: `1px solid ${done < p.revisions.length ? C.warn : C.line}`,
                   }}
                 >
-                  {`${done}/${p.revisions.length} 등록 ▾`}
+                  {`${done}/${p.revisions.length} 추가 ▾`}
                 </button>
               </Popover>
             </span>
@@ -124,7 +124,7 @@ export function PredecessorBadges({
             <StatusBadge status={p.status!} />
             {waiting[p.systemId] > 0 && (
               <span
-                title={`이 등록이 기다리는 값 ${waiting[p.systemId]}칸`}
+                title={`이 선행에서 받을 값 ${waiting[p.systemId]}칸`}
                 style={{ ...CHIP, color: C.incText, border: `1.5px dashed ${C.warn}` }}
               >
                 {`값 필요 ${waiting[p.systemId]}`}

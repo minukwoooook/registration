@@ -125,7 +125,7 @@ describe("ProjectHubPage (S3 상세 모드)", () => {
     expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
     expect(screen.getByText("EVT1")).toBeInTheDocument();
     expect(screen.getByText("Project 공통 System")).toBeInTheDocument();
-    expect(screen.getByText("등록된 공통 System이 없습니다")).toBeInTheDocument();
+    expect(screen.getByText("추가된 공통 System이 없습니다")).toBeInTheDocument();
     // nothing recommended: no recommendation card
     expect(screen.queryByText(/추천 System/)).not.toBeInTheDocument();
   });
@@ -137,7 +137,7 @@ describe("ProjectHubPage (S3 상세 모드)", () => {
     expect(heads(common)).toEqual(["System Group", "System", "상태"]);
     expect(within(common).getByRole("cell", { name: "Infra" })).toBeInTheDocument();
     expect(within(common).getByText("Jira 프로젝트 연동")).toBeInTheDocument();
-    expect(within(common).getByRole("link", { name: "입력 완료" })).toHaveAttribute(
+    expect(within(common).getByRole("link", { name: "등록 완료" })).toHaveAttribute(
       "href",
       "/registrations/20",
     );
@@ -180,7 +180,7 @@ describe("ProjectHubPage (S3 상세 모드)", () => {
     await userEvent.click(screen.getByRole("button", { name: "EVT1 메뉴" }));
     await userEvent.click(await screen.findByText("삭제"));
     expect(await screen.findByRole("dialog")).toHaveTextContent(
-      "등록된 System 2건과 입력값도 함께 지워지며 되돌릴 수 없습니다.",
+      "추가된 System 2건과 입력값도 함께 지워지며 되돌릴 수 없습니다.",
     );
   });
 
@@ -191,7 +191,7 @@ describe("ProjectHubPage (S3 상세 모드)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Project 메뉴" }));
     await userEvent.click(await screen.findByRole("menuitem", { name: "Project 삭제" }));
     expect(await screen.findByRole("dialog")).toHaveTextContent(
-      "등록된 System 3건과 입력값도 함께 지워지며 되돌릴 수 없습니다.",
+      "추가된 System 3건과 입력값도 함께 지워지며 되돌릴 수 없습니다.",
     );
   });
 
@@ -302,11 +302,11 @@ describe("ProjectHubPage (S3 상세 모드)", () => {
     show({ ...HUB, revisions: [] });
     await screen.findByRole("heading", { name: "A-Chip Platform" });
     expect(
-      screen.getByText("Revision과 관계없이 Project에 한 번 등록하는 System"),
+      screen.getByText("Revision과 관계없이 Project에 한 번 추가하는 System"),
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        "EVT0, EVT1처럼 개발 차수마다 등록하는 System. Revision이 없으면 먼저 [+ Revision 추가]로 만드세요",
+        "EVT0, EVT1처럼 개발 차수마다 추가하는 System. Revision이 없으면 먼저 [+ Revision 추가]로 만드세요",
       ),
     ).toBeInTheDocument();
   });
@@ -318,7 +318,7 @@ describe("ProjectHubPage (S3 상세 모드)", () => {
     expect(button).toHaveStyle({ color: "#fff" });
     expect(button).toHaveClass("reg-need-btn");
     // the other statuses stay badges, marked so CSS underlines them and adds › on hover
-    const done = within(card("Project 공통 System")).getByRole("link", { name: "입력 완료" });
+    const done = within(card("Project 공통 System")).getByRole("link", { name: "등록 완료" });
     expect(done).toHaveClass("reg-status-link");
     expect(done).not.toHaveTextContent("입력하기");
     // no legend line: the panel's section titles explain the button

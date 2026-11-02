@@ -58,7 +58,7 @@ describe("PreviewPane", () => {
     });
     renderAt(<PreviewPane state={empty} querySqlById={SQL} subcatTypes={SUBCATS} />);
     expect(
-      screen.getByText("입력 항목이 없는 System입니다. 등록만으로 완료됩니다."),
+      screen.getByText("입력 항목이 없는 System입니다. 추가만으로 등록 완료됩니다."),
     ).toBeInTheDocument();
   });
 

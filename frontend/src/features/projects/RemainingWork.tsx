@@ -66,7 +66,7 @@ export function RemainingWork({
           aria-label="추가 필요"
           style={{ marginTop: 12, paddingTop: 12, borderTop: `1px solid ${C.line}` }}
         >
-          {head("추가 필요", "등록 기한이 다가왔거나, 선행 시스템이 없습니다")}
+          {head("추가 필요", "추가 기한이 다가왔거나, 선행 시스템이 없습니다")}
           <ul
             style={{
               listStyle: "none",

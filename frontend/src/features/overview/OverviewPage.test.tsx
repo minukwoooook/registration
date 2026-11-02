@@ -91,7 +91,7 @@ const last = () => seen[seen.length - 1];
 
 afterEach(() => sessionStorage.clear());
 
-describe("OverviewPage (S1 등록 현황)", () => {
+describe("OverviewPage (S1 Project System 현황)", () => {
   it("defaults to every team's ongoing Projects in the Project view", async () => {
     show();
     expect(await screen.findByText("A칩")).toBeInTheDocument();
@@ -131,8 +131,8 @@ describe("OverviewPage (S1 등록 현황)", () => {
     show("/overview?system=3");
     await screen.findByText("A칩");
     expect(last().get("system")).toBe("3");
-    // the rows are those where it is registered or 추가 필요 (spec.md → 등록 현황 페이지)
-    expect(screen.getByText("DVFS가 등록되었거나 추가 필요인 Project 1건")).toBeInTheDocument();
+    // the rows are those where it is added or 추가 필요 (spec.md → Project System 현황 페이지)
+    expect(screen.getByText("DVFS가 추가되었거나 추가 필요인 Project 1건")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "DVFS 값 비교 →" })).toHaveAttribute(
       "href",
       "/systems/3",
@@ -197,7 +197,7 @@ describe("OverviewPage (S1 등록 현황)", () => {
     await screen.findByText("A칩");
     const tab = screen.getByRole("tab", { name: "Project 기준" });
     const search = screen.getByLabelText("Project · 별칭 검색");
-    const stats = screen.getByRole("region", { name: "등록 요약" });
+    const stats = screen.getByRole("region", { name: "현황 요약" });
     const alerts = screen.getByText("Project 알림");
     const table = screen.getByRole("table");
     const toggle = screen.getByRole("radio", { name: "진행 중 Project" });
@@ -233,9 +233,9 @@ describe("OverviewPage (S1 등록 현황)", () => {
   it("sums the shown rows in the summary panel, per view", async () => {
     const router = show();
     await screen.findByText("A칩");
-    const stats = screen.getByRole("region", { name: "등록 요약" });
+    const stats = screen.getByRole("region", { name: "현황 요약" });
     expect(stats).toHaveTextContent("Project1");
-    expect(stats).toHaveTextContent("입력 완료1");
+    expect(stats).toHaveTextContent("등록 완료1");
     expect(stats).toHaveTextContent("입력 필요1");
     expect(stats).toHaveTextContent("추가 필요0");
     expect(stats).not.toHaveTextContent("곧 추가 필요");
@@ -246,7 +246,7 @@ describe("OverviewPage (S1 등록 현황)", () => {
     await userEvent.click(screen.getByRole("tab", { name: "System 기준" }));
     await waitFor(() => expect(router.state.location.search).toContain("view=system"));
     await waitFor(() =>
-      expect(screen.getByRole("region", { name: "등록 요약" })).toHaveTextContent("System1"),
+      expect(screen.getByRole("region", { name: "현황 요약" })).toHaveTextContent("System1"),
     );
     expect(screen.getByText("System 1개")).toBeInTheDocument();
   });

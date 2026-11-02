@@ -48,7 +48,7 @@ function describeEntry(e: HistoryEntry): string {
   const reason = e.reason && REASON[e.reason] ? ` (${REASON[e.reason]})` : "";
   switch (e.eventType) {
     case "CREATE":
-      return `등록 생성: ${ORIGIN[e.toValue ?? ""] ?? e.toValue}`;
+      return `추가 방식: ${ORIGIN[e.toValue ?? ""] ?? e.toValue}`;
     case "STATUS":
       return `상태: ${e.fromValue ? statusText(e.fromValue) : "(없음)"} → ${statusText(e.toValue ?? "")}${reason}`;
     case "ITEM":

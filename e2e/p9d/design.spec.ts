@@ -72,12 +72,12 @@ test("S1: the summary panel adds up the shown rows; tabs work", async ({
   const opt = await publish(request, "D9OPT", false);
   const prefix = unique("D9P");
   await projectWith(request, `${prefix}A`, req.id); // 입력 필요
-  await projectWith(request, `${prefix}B`, opt.id); // 입력 완료
+  await projectWith(request, `${prefix}B`, opt.id); // 등록 완료
 
   const app = await open(page, `/overview?q=${prefix}`);
-  const stats = app.getByRole("region", { name: "등록 요약" });
+  const stats = app.getByRole("region", { name: "현황 요약" });
   await expect(stats).toContainText("Project2");
-  await expect(stats).toContainText("입력 완료1");
+  await expect(stats).toContainText("등록 완료1");
   await expect(stats).toContainText("입력 필요1");
   await expect(app.getByText("Project 2개")).toBeVisible();
 
@@ -108,7 +108,7 @@ test("S6: a summary cell filters by its state; a cell opens the detail panel", a
   await expect(legend).toContainText("추가 전");
 
   const need = app
-    .getByRole("region", { name: "상태별 등록 건수" })
+    .getByRole("region", { name: "상태별 건수" })
     .getByRole("button", { name: /입력 필요/ });
   await need.click();
   await expect(need).toHaveAttribute("aria-pressed", "true");

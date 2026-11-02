@@ -56,7 +56,7 @@ test("Input Groups made in S8 show as zones with remaining counts on S5 after a 
   page,
   request,
 }) => {
-  // v1: one required common Input; a PM fills it, so the Registration is 입력 완료
+  // v1: one required common Input; a PM fills it, so the Registration is 등록 완료
   const code = unique("E2EIG");
   const { id } = await createSystem(request, code, "P");
   await admin.put(request, `/admin/systems/${id}/draft`, {
@@ -198,7 +198,7 @@ test("Input Groups made in S8 show as zones with remaining counts on S5 after a 
   await expect(zone("Regression").getByText("필수 2개 남음")).toBeVisible(); // until saved
   await s5.getByRole("button", { name: "저장", exact: true }).click();
   await expect(
-    s5.getByText("✓ 저장했습니다 · 입력 완료 상태입니다", { exact: true }),
+    s5.getByText("✓ 저장했습니다 · 등록 완료 상태입니다", { exact: true }),
   ).toBeVisible();
   await expect(zone("Regression").getByLabel("필수 입력 완료")).toBeVisible();
 });

@@ -42,9 +42,9 @@ describe("ProjectTable", () => {
     );
     expect(screen.getByRole("columnheader", { name: "추가한 System" })).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "추가 필요" })).toBeInTheDocument();
-    // 알람 없는 추천은 이 화면에서 세지 않는다 (spec.md → 등록 현황)
+    // 알람 없는 추천은 이 화면에서 세지 않는다 (spec.md → Project System 현황 페이지)
     expect(screen.queryByRole("columnheader", { name: "추가 추천" })).not.toBeInTheDocument();
-    expect(screen.getByRole("columnheader", { name: "입력 완료" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "등록 완료" })).toBeInTheDocument();
     // The PLM name above the display name (alias or NickName); no code (P9m).
     const row = screen.getByText("A-Chip Platform").closest("tr")!;
     expect(within(row).getByText("A칩")).toHaveClass("reg-sub");
@@ -56,7 +56,7 @@ describe("ProjectTable", () => {
       screen.getByRole("columnheader", { name: "Revision 수 · PRA Date" }),
     ).toBeInTheDocument();
     expect(within(row).getByText("2 · 26-07-22")).toBeInTheDocument();
-    expect(within(row).getByLabelText("입력 완료 6")).toBeInTheDocument();
+    expect(within(row).getByLabelText("등록 완료 6")).toBeInTheDocument();
     expect(within(row).getByLabelText("입력 필요 2")).toBeInTheDocument();
     expect(within(row).getByLabelText("추가 필요 1")).toBeInTheDocument();
     // both PM actions in orange: 입력 필요 filled, 추가 필요 outlined
@@ -66,11 +66,11 @@ describe("ProjectTable", () => {
     });
     expect(within(row).queryByLabelText("추가 추천 2")).not.toBeInTheDocument();
     const bar = within(row).getByRole("img", {
-      name: "진행: 입력 완료 6, 입력 필요 2, 추가 필요 1",
+      name: "진행: 등록 완료 6, 입력 필요 2, 추가 필요 1",
     });
     await userEvent.hover(bar);
     expect(await screen.findByRole("tooltip")).toHaveTextContent(
-      "입력 완료 6 · 입력 필요 2 · 추가 필요 1",
+      "등록 완료 6 · 입력 필요 2 · 추가 필요 1",
     );
     const empty = screen.getByText("D커스텀").closest("tr")!;
     expect(within(empty).getByText("0 · PRA 미정")).toBeInTheDocument();
@@ -183,7 +183,7 @@ describe("SystemTable", () => {
     );
     expect(within(row).getByText("Revision별")).toHaveStyle({ whiteSpace: "nowrap" });
     expect(within(row).getByText("이준서")).toBeInTheDocument();
-    expect(within(row).getByText("입력 완료 1 · 입력 필요 1 · 추가 필요 1")).toBeInTheDocument();
+    expect(within(row).getByText("등록 완료 1 · 입력 필요 1 · 추가 필요 1")).toBeInTheDocument();
     expect(within(row).getByRole("link", { name: /A칩\/EVT0/ })).toHaveAttribute(
       "href",
       "/registrations/33",

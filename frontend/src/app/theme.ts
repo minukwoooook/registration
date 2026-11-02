@@ -36,7 +36,7 @@ export const C = {
 
 /** One look per status, the same on every screen (screens.md → 공통 표시 규칙). */
 export const STATE = {
-  progress: { bg: "#edf3fd", fg: "#577bb8" }, // IN_PROGRESS 입력 완료
+  progress: { bg: "#edf3fd", fg: "#577bb8" }, // IN_PROGRESS 등록 완료
   // PM action (ui/style.md → 디자인 방향): INCOMPLETE 입력 필요 filled, 추가 필요 outlined
   need: { bg: "#fdf0e8", fg: "#a85524" },
   end: { bg: "#f0f2f5", fg: "#939baa" }, // DONE 지원 종료 / 완료

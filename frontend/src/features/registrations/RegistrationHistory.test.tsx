@@ -74,7 +74,7 @@ describe("RegistrationHistory", () => {
     );
     renderAt(<RegistrationHistory regId={1} />);
     expect(await screen.findByText("Jira Project Key: DV-A → DV-B")).toBeInTheDocument();
-    expect(screen.getByText("상태: 입력 필요 → 입력 완료 (값 저장)")).toBeInTheDocument();
+    expect(screen.getByText("상태: 입력 필요 → 등록 완료 (값 저장)")).toBeInTheDocument();
     expect(screen.getAllByText("김하늘")).toHaveLength(2);
 
     await userEvent.click(screen.getByRole("button", { name: "더 보기" }));
@@ -95,7 +95,21 @@ describe("RegistrationHistory", () => {
     );
     renderAt(<RegistrationHistory regId={1} />);
     expect(
-      await screen.findByText("상태: 입력 완료 → 지원 종료 (PRA Date 변경)"),
+      await screen.findByText("상태: 등록 완료 → 지원 종료 (PRA Date 변경)"),
     ).toBeInTheDocument();
+  });
+
+  it("names the creation by how the System was added", async () => {
+    const event = PAGE1.entries[1];
+    server.use(
+      http.get(`${API}/registrations/1/history`, () =>
+        HttpResponse.json({
+          entries: [{ ...event, eventType: "CREATE", fromValue: null, toValue: "DEFAULT_SYS" }],
+          nextCursor: null,
+        }),
+      ),
+    );
+    renderAt(<RegistrationHistory regId={1} />);
+    expect(await screen.findByText("추가 방식: 기본 System")).toBeInTheDocument();
   });
 });

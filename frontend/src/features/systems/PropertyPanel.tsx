@@ -45,7 +45,7 @@ const ATTR_HELP: Record<string, string> = {
   regex:
     "이 칸에 입력한 값을 저장할 때 형식을 검사합니다. 맞지 않으면 저장되지 않습니다. 정규식으로 적고, 값 전체를 검사하려면 ^로 시작해 $로 끝내세요. 예: ^[A-Z]{3}-\\d+$ → ABC-12 통과, abc-12 막힘. 비우면 검사하지 않습니다.",
   default_source:
-    "Registration이 만들어질 때 이 칸에 미리 채울 값입니다. 고정 값은 직접 적은 값, 쿼리는 ADMIN Query 결과의 VALUE 컬럼입니다. 입력할 때 바꿀 수 있고, 기본값으로 채워진 칸도 입력 완료로 인정됩니다.",
+    "Registration이 만들어질 때 이 칸에 미리 채울 값입니다. 고정 값은 직접 적은 값, 쿼리는 ADMIN Query 결과의 VALUE 컬럼입니다. 입력할 때 바꿀 수 있고, 기본값으로 채워진 칸도 채운 것으로 봅니다.",
 };
 
 /** A predecessor System and the Inputs of its latest published version (link sources). */

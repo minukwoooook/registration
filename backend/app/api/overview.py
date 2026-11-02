@@ -1,4 +1,4 @@
-"""GET /overview: S1 등록 현황 (screen-level read, ADR-0018)."""
+"""GET /overview: S1 Project System 현황 (screen-level read, ADR-0018)."""
 
 from typing import Literal
 

@@ -58,7 +58,7 @@ function Count({ n, kind, label }: { n: number; kind: string; label: string }) {
 function Progress({ counts }: { counts: OverviewRow["counts"] }) {
   const total = Math.max(counts.registered + counts.addNeeded, 1);
   const parts = [
-    { n: counts.inProgress, color: "#7896c8", label: "입력 완료" },
+    { n: counts.inProgress, color: "#7896c8", label: "등록 완료" },
     { n: counts.incomplete, color: "#e0a27a", label: "입력 필요" },
     { n: counts.addNeeded, color: "#f0cdb5", label: "추가 필요" },
   ];
@@ -146,7 +146,7 @@ type ProjectTableProps = {
 
 const COUNT_COLUMNS: { key: SortKey; title: string; kind: string }[] = [
   { key: "registered", title: "추가한 System", kind: "" },
-  { key: "inProgress", title: "입력 완료", kind: "inProgress" },
+  { key: "inProgress", title: "등록 완료", kind: "inProgress" },
   { key: "incomplete", title: "입력 필요", kind: "incomplete" },
   { key: "addNeeded", title: "추가 필요", kind: "addNeeded" },
 ];
@@ -243,7 +243,7 @@ export function ProjectTable({
 
 function summary(c: OverviewSystemRow["counts"]): string {
   return [
-    ["입력 완료", c.inProgress],
+    ["등록 완료", c.inProgress],
     ["입력 필요", c.incomplete],
     ["지원 종료", c.done],
     ["비활성", c.deactivated],

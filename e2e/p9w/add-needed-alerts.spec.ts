@@ -17,7 +17,7 @@ import {
 import { shell } from "../helpers/shell";
 
 // P9w 통합 테스트: S1의 추가 필요는 선행 누락도 세어 S3 남은 일과 같고, 알림 배너의 선행 누락 칩은
-// 그 System을 고른 S4로 간다 (spec.md → 등록 현황 페이지).
+// 그 System을 고른 S4로 간다 (spec.md → Project System 현황 페이지).
 
 const PM = { "X-User-Id": "pm01" };
 

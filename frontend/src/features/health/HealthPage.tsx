@@ -21,7 +21,7 @@ const ids = (text: string | null) => (text ? text.split(",").map(Number).filter(
 const FOOT: Record<HeatState, string> = {
   ERROR: "체크 결과 실패",
   WARNING: "체크 기준 확인 필요",
-  INCOMPLETE: "필수 입력이 빈 등록",
+  INCOMPLETE: "필수 입력이 빈 건",
   OK: "체크 정상 또는 체크 없음",
   DONE: "지원 기간 종료",
   DEACTIVATED: "수동 비활성",
@@ -176,7 +176,7 @@ export function HealthPage() {
       ) : (
         <>
           <StatPanel
-            label="상태별 등록 건수"
+            label="상태별 건수"
             selected={state}
             onSelect={(s) => update({ state: state === s ? null : s })}
             items={STATES.map((s) => ({
@@ -221,14 +221,14 @@ export function HealthPage() {
             ]}
             tab={view}
             onTab={(v) => update({ view: v === "project" ? null : v })}
-            meta="등록 건 기준 · 요약 칸을 누르면 그 상태만 필터"
+            meta="추가된 System 기준 · 요약 칸을 누르면 그 상태만 필터"
             filters={filters}
             footer={
               <>
                 <span>{`Project ${projects}개 · System ${heat.columns.length}개`}</span>
                 <span>
                   Project 열 고정 · 보이는 Project 중 아무도 안 쓰는 System 열은 숨김 · PR 칸 =
-                  Revision 중 가장 나쁜 상태 · 정상에는 체크 쿼리 없는 입력 완료 포함
+                  Revision 중 가장 나쁜 상태 · 정상에는 체크 쿼리 없는 등록 완료 포함
                 </span>
               </>
             }

@@ -18,7 +18,7 @@ import { execute } from "../helpers/db";
 import { shell } from "../helpers/shell";
 
 // P9z 통합 테스트: S1은 미등록 칸 중 추가 필요만 칩으로 보인다. 기본 System이라서만 추천되는 칸은
-// System 기준 보기에도, System 필터에도 없고, 선행 누락 칩은 주황 테두리다 (spec.md → 등록 현황 페이지).
+// System 기준 보기에도, System 필터에도 없고, 선행 누락 칩은 주황 테두리다 (spec.md → Project System 현황 페이지).
 
 const PM = { "X-User-Id": "pm01" };
 
@@ -91,7 +91,7 @@ test("S1 shows a missing predecessor as an orange chip and no Default-System-onl
   // System 필터 on DEF: no Project is left
   app = await open(page, `/overview?q=${code}&system=${def.id}`);
   await expect(
-    app.getByText(`${def.name}가 등록되었거나 추가 필요인 Project 0건`),
+    app.getByText(`${def.name}가 추가되었거나 추가 필요인 Project 0건`),
   ).toBeVisible();
   await expect(app.getByRole("row").filter({ hasText: code })).toHaveCount(0);
 });

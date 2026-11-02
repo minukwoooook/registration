@@ -59,7 +59,7 @@ const REASON: Record<string, string> = {
 };
 
 /** A System without Inputs: the Registration itself is the point (spec.md → System 정의). */
-export const NO_INPUTS = "입력 항목이 없는 System입니다. 등록만으로 완료됩니다.";
+export const NO_INPUTS = "입력 항목이 없는 System입니다. 추가만으로 등록 완료됩니다.";
 
 const keyOf = (inputKey: string, item: string | null) => `${inputKey}\u0000${item ?? ""}`;
 const same = (a: string[], b: string[]) => a.length === b.length && a.every((v, i) => v === b[i]);
@@ -121,7 +121,7 @@ export function InputForm({
     }
     const revision = linkExits.revisionId != null ? `revision=${linkExits.revisionId}&` : "";
     return {
-      label: `${systemName} 등록 →`,
+      label: `${systemName} 추가 →`,
       to: `/projects/${linkExits.projectId}/systems/new?${revision}system=${issue.predecessorSystemId}`,
     };
   };

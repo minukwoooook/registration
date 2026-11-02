@@ -52,7 +52,7 @@ function text(a: OverviewAlert): string {
 }
 
 // The alert bar follows the team, group and System filters; `scope` names the ones set, in grey
-// after "Project 알림" (spec.md → 등록 현황 페이지, ADR-0030). Only what the table cannot show: dated items (alarm due) first, then missing
+// after "Project 알림" (spec.md → Project System 현황 페이지, ADR-0030). Only what the table cannot show: dated items (alarm due) first, then missing
 // predecessors, in the server's order. 입력 필요 → S5, 추가 필요 → S4 with the System and Revision
 // picked. One case never shows as both; the counts live in the summary panel.
 export function AlertBar({ alerts, scope }: { alerts: OverviewAlert[]; scope: string[] }) {

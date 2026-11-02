@@ -100,11 +100,11 @@ test("S4: adding Portal asks for POM in each Revision without it and registers t
   await expect(app.getByText(/\/ EVT2$/)).toBeVisible();
   await app.getByRole("button", { name: "나중에 입력" }).click();
   await expect(app.getByRole("heading", { name: s.portal.name })).toBeVisible();
-  await app.getByRole("button", { name: "저장하고 등록" }).click();
+  await app.getByRole("button", { name: "저장하고 추가" }).click();
 
   await expect(route).toContainText("/registrations/");
   expect((await regsOf(s.projectId, s.pom.id)).length).toBe(2);
-  await expect(app.getByRole("button", { name: /2\/2 등록/ })).toBeVisible();
+  await expect(app.getByRole("button", { name: /2\/2 추가/ })).toBeVisible();
 });
 
 test("S5 and the hub: a Revision added after Portal asks for POM there", async ({
@@ -152,10 +152,10 @@ test("S5 and the hub: a Revision added after Portal asks for POM there", async (
   const app = await open(page, `/registrations/${portal.id}`);
   await expect(
     app.getByText(
-      `EVT3에 ${s.pom.name}이 등록되지 않았습니다(${s.portal.name}의 선행 시스템)`,
+      `EVT3에 ${s.pom.name}이 추가되지 않았습니다(${s.portal.name}의 선행 시스템)`,
     ),
   ).toBeVisible();
-  await app.getByRole("link", { name: "등록하러 가기 →" }).click();
+  await app.getByRole("link", { name: "추가하러 가기 →" }).click();
   await expect(page.getByTestId("route")).toContainText(
     `/projects/${s.projectId}/systems/new?revision=${evt3.id}&system=${s.pom.id}`,
   );

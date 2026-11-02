@@ -287,15 +287,18 @@ def test_the_plm_project_code_stands_in_for_an_empty_plm_name(api, admin_conn, p
 def test_mail_shows_predecessor_status(api, admin_conn, perf):
     dvfs = publish_system(api, "DVFS", "PR", required())
     trace = publish_system(api, "TRACE", "PR", required())
+    done = publish_system(api, "DONE1", "PR", section("common", text_input("k")))
     api.put(
         f"{SYS}/{perf['system']['id']}/predecessors",
-        json={"systemIds": [dvfs["id"], trace["id"]]},
+        json={"systemIds": [dvfs["id"], trace["id"], done["id"]]},
         headers=ADMIN,
     )
     register(api, dvfs["id"], perf["project"]["id"], perf["rev"]["id"])
+    register(api, done["id"], perf["project"]["id"], perf["rev"]["id"])
     run_job(api, "2026-05-05")
-    body = outbox(admin_conn)[0][2]
+    body = next(m[2] for m in outbox(admin_conn) if m[1].startswith("[등록 알림]"))
     assert "DVFS name: 입력 필요" in body
+    assert "DONE1 name: 등록 완료" in body
     assert "TRACE name: 추가 전" in body
 
 

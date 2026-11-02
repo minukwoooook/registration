@@ -243,7 +243,7 @@ test("adding B registers Z and A first, resumes after a reload, and B shows the 
     again.getByText(`${c.a.name}에서 연결 · 읽기 전용`),
   ).toBeVisible();
   await expect(again.getByLabel(/B 경로/)).toHaveValue("/z/one");
-  await again.getByRole("button", { name: "저장하고 등록" }).click();
+  await again.getByRole("button", { name: "저장하고 추가" }).click();
   await expect(again.getByTestId("reg-header")).toBeVisible();
   await expect(
     again
@@ -348,7 +348,7 @@ test("a blocked Link opens S4 for an unregistered predecessor, then the predeces
   const a = await register(request, c.a, c.pid, c.evt1);
   let app = await open(page, `/registrations/${a.id}`);
   await expect(
-    app.getByRole("link", { name: `${c.z.name} 등록 →` }),
+    app.getByRole("link", { name: `${c.z.name} 추가 →` }),
   ).toHaveAttribute(
     "href",
     `/projects/${c.pid}/systems/new?revision=${c.evt1}&system=${c.z.id}`,

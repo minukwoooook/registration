@@ -215,7 +215,7 @@ describe("SystemAddPage (S4)", () => {
     const card = within(screen.getByRole("region", { name: "추천 System" })).getByRole("button", {
       name: /Portal/,
     });
-    expect(card).toHaveTextContent("선행POM1/2 등록");
+    expect(card).toHaveTextContent("선행POM1/2 추가");
   });
 
   it("recommends a missing predecessor of a registered successor on a card", async () => {
@@ -253,7 +253,9 @@ describe("SystemAddPage (S4)", () => {
   it("lists Systems with description and owners, and dims the ones already registered", async () => {
     show("/projects/1/systems/new");
     const jira = (await screen.findByText("Jira")).closest("tr")!;
-    expect(within(jira).getByText("입력 완료")).toBeInTheDocument();
+    expect(within(jira).getByText("등록 완료")).toBeInTheDocument();
+    expect(screen.getByText(/이미 추가된 System은 흐리게/)).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "상태" })).toBeInTheDocument();
     expect(within(jira).queryByRole("radio")).not.toBeInTheDocument();
     const bus = screen.getByText("Bus Config").closest("tr")!;
     expect(within(bus).getByText("Bus 설정")).toBeInTheDocument();
@@ -267,11 +269,11 @@ describe("SystemAddPage (S4)", () => {
     await userEvent.type(screen.getByLabelText("System 이름 검색"), "bus");
     expect(screen.queryByText("Jira")).not.toBeInTheDocument();
     await userEvent.clear(screen.getByLabelText("System 이름 검색"));
-    await userEvent.click(screen.getByLabelText("등록 단위"));
+    await userEvent.click(screen.getByLabelText("추가 단위"));
     await userEvent.click(await screen.findByTitle("Project 공통"));
     expect(screen.queryByText("Bus Config")).not.toBeInTheDocument();
-    await userEvent.click(screen.getByLabelText("등록 단위"));
-    await userEvent.click(await screen.findByTitle("등록 단위 전체"));
+    await userEvent.click(screen.getByLabelText("추가 단위"));
+    await userEvent.click(await screen.findByTitle("추가 단위 전체"));
     await userEvent.click(screen.getByTitle("내가 담당 1"));
     expect(screen.getByText("Bus Config")).toBeInTheDocument();
     expect(screen.queryByText("Jira")).not.toBeInTheDocument();
@@ -324,7 +326,7 @@ describe("SystemAddPage (S4)", () => {
     );
     show("/projects/1/systems/new?revision=5&system=3");
     await userEvent.type(await screen.findByLabelText(/A 값/), "x");
-    await userEvent.click(screen.getByRole("button", { name: "저장하고 등록" }));
+    await userEvent.click(screen.getByRole("button", { name: "저장하고 추가" }));
     await waitFor(() =>
       expect(body).toEqual({
         systemId: 3,
@@ -338,11 +340,38 @@ describe("SystemAddPage (S4)", () => {
     expect(await screen.findByText("입력 화면")).toBeInTheDocument();
   });
 
+  it("warns when the server unchecked a failed check while adding", async () => {
+    server.use(
+      http.get(`${API}/systems/3/new-form`, () => HttpResponse.json(NEW_FORM)),
+      http.post(`${API}/registrations`, () =>
+        HttpResponse.json(
+          {
+            id: 9,
+            status: "INCOMPLETE",
+            missingCount: 1,
+            invalidated: [
+              { inputKey: "a", item: null, reason: "ACTION_FAIL", message: "권한 없음" },
+            ],
+            linkedUpdated: 0,
+            warnings: [],
+          },
+          { status: 201 },
+        ),
+      ),
+    );
+    show("/projects/1/systems/new?revision=5&system=3");
+    await userEvent.type(await screen.findByLabelText(/A 값/), "x");
+    await userEvent.click(screen.getByRole("button", { name: "저장하고 추가" }));
+    expect(
+      await screen.findByText("확인에 실패한 체크 1건을 해제하고 추가했습니다"),
+    ).toBeInTheDocument();
+  });
+
   it("says how the page works under the title, and that saving is what registers", async () => {
     show("/projects/1/systems/new");
     expect(
       await screen.findByText(
-        "등록할 System을 고르세요. Revision별 System은 Revision도 고릅니다. [정보 입력으로]를 누르면 입력 화면이 열리고, 저장해야 등록됩니다.",
+        "추가할 System을 고르세요. Revision별 System은 Revision도 고릅니다. [정보 입력으로]를 누르면 입력 화면이 열리고, 저장해야 추가됩니다.",
       ),
     ).toBeInTheDocument();
   });
@@ -404,10 +433,10 @@ describe("SystemAddPage (S4)", () => {
 
     const plan = screen.getByRole("region", { name: "선택한 System" });
     await userEvent.click(screen.getByRole("radio", { name: "LibMgr 선택" }));
-    expect(within(plan).getByText("Project 전체에 한 번 등록합니다")).toBeInTheDocument();
+    expect(within(plan).getByText("Project 전체에 한 번 추가합니다")).toBeInTheDocument();
     expect(within(plan).queryByLabelText("Revision")).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("radio", { name: "Bus Config 선택" }));
-    expect(within(plan).getByText("Revision마다 따로 등록합니다")).toBeInTheDocument();
+    expect(within(plan).getByText("Revision마다 따로 추가합니다")).toBeInTheDocument();
     expect(within(plan).getByLabelText("Revision")).toBeInTheDocument();
   });
 
@@ -809,7 +838,7 @@ describe("SystemAddPage (S4) · registration plan", () => {
       ),
     ).toBeInTheDocument();
     expect(
-      within(panel).getByText("Yotta: 발행된 버전이 없어 함께 등록할 수 없습니다"),
+      within(panel).getByText("Yotta: 발행된 버전이 없어 함께 추가할 수 없습니다"),
     ).toBeInTheDocument();
     expect(within(panel).queryByRole("checkbox")).not.toBeInTheDocument();
     expect(within(panel).queryByRole("list", { name: "진행 순서" })).not.toBeInTheDocument();
@@ -831,7 +860,7 @@ describe("SystemAddPage (S4) · registration plan", () => {
     expect(target).toBeChecked();
     expect(target).toBeDisabled();
     expect(
-      within(dialog).getByText("Yotta: 등록할 수 없음 (발행된 버전이 없음)"),
+      within(dialog).getByText("Yotta: 추가할 수 없음 (발행된 버전이 없음)"),
     ).toBeInTheDocument();
     // Nothing moves until the dialog is confirmed.
     expect(router.state.location.search).toBe("?revision=5");
@@ -933,7 +962,7 @@ describe("SystemAddPage (S4) · registration plan", () => {
       "/projects/1/systems/new?system=3&revision=5&plan=11,10,3&step=0",
       posted,
     );
-    const steps = await screen.findByRole("list", { name: "함께 등록" });
+    const steps = await screen.findByRole("list", { name: "함께 추가" });
     expect(
       within(steps)
         .getAllByRole("listitem")
@@ -960,7 +989,7 @@ describe("SystemAddPage (S4) · registration plan", () => {
 
     expect(await screen.findByRole("heading", { name: "Bus Config" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "이 System 제외" })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "저장하고 등록" }));
+    await userEvent.click(screen.getByRole("button", { name: "저장하고 추가" }));
     expect(await screen.findByText("입력 화면")).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/registrations/93");
     // S5 opens with the save-result banner (screens.md → S5).
@@ -971,7 +1000,7 @@ describe("SystemAddPage (S4) · registration plan", () => {
 
   it("says on the input step that nothing is registered until it is saved", async () => {
     showPlan("/projects/1/systems/new?system=3&revision=5&plan=11,10,3&step=0");
-    expect(await screen.findByText("아직 저장 전입니다. 저장해야 등록됩니다")).toBeInTheDocument();
+    expect(await screen.findByText("아직 저장 전입니다. 저장해야 추가됩니다")).toBeInTheDocument();
   });
 
   it("says on a predecessor step why this System comes up, and not on the last step", async () => {
@@ -1067,7 +1096,7 @@ describe("SystemAddPage (S4) · registration plan", () => {
       const plan = screen.getByRole("region", { name: "선택한 System" });
       expect(
         await within(plan).findByText(
-          "POM은 Revision별 System입니다. Revision이 생기면 Revision마다 등록이 필요합니다",
+          "POM은 Revision별 System입니다. Revision이 생기면 Revision마다 추가해야 합니다",
         ),
       ).toBeInTheDocument();
       expect(within(plan).queryByText("등록할 선행 System이 없습니다")).not.toBeInTheDocument();

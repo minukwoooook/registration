@@ -56,7 +56,7 @@ describe("RemainingWork (S3 남은 일 패널)", () => {
   it("shows the 추가 필요 lines from the start, with no fold button", () => {
     const panel = show(0, ADDS);
     const section = within(panel).getByRole("group", { name: "추가 필요" });
-    expect(section.textContent).toMatch(/^추가 필요등록 기한이 다가왔거나, 선행 시스템이 없습니다/);
+    expect(section.textContent).toMatch(/^추가 필요추가 기한이 다가왔거나, 선행 시스템이 없습니다/);
     expect(within(section).getByText("Wiki")).toBeInTheDocument();
     expect(within(section).getByText("Bus Config")).toBeInTheDocument();
     expect(within(panel).queryByRole("button")).not.toBeInTheDocument();

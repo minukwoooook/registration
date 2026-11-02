@@ -77,7 +77,7 @@ describe("PredecessorDialog", () => {
     open(vi.fn(), vi.fn(), [{ name: "Yotta", reason: "발행된 버전이 없음" }]);
     const dialog = await screen.findByRole("dialog");
     expect(
-      within(dialog).getByText("Yotta: 등록할 수 없음 (발행된 버전이 없음)"),
+      within(dialog).getByText("Yotta: 추가할 수 없음 (발행된 버전이 없음)"),
     ).toBeInTheDocument();
     expect(within(dialog).getAllByRole("checkbox")).toHaveLength(3);
   });

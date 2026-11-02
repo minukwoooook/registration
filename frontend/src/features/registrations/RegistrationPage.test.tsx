@@ -106,7 +106,7 @@ describe("RegistrationPage (S5) · 저장 결과", () => {
     patchSaved({ status: "IN_PROGRESS", missingCount: 0 });
     await userEvent.type(await screen.findByLabelText(/Jira/), "DV-A");
     await userEvent.click(screen.getByRole("button", { name: "저장" }));
-    expect(await screen.findByText("✓ 저장했습니다 · 입력 완료 상태입니다")).toBeInTheDocument();
+    expect(await screen.findByText("✓ 저장했습니다 · 등록 완료 상태입니다")).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/registrations/1");
     expect(screen.getByRole("button", { name: "저장됨 ✓" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "첫 빈 칸으로 이동" })).not.toBeInTheDocument();
@@ -132,7 +132,7 @@ describe("RegistrationPage (S5) · 저장 결과", () => {
     );
   });
 
-  it("only says 저장했습니다 for a status that is neither 입력 필요 nor 입력 완료", async () => {
+  it("only says 저장했습니다 for a status that is neither 입력 필요 nor 등록 완료", async () => {
     show();
     patchSaved({ status: "DEACTIVATED", missingCount: 1 });
     await userEvent.type(await screen.findByLabelText(/Jira/), "x");
@@ -146,9 +146,9 @@ describe("RegistrationPage (S5) · 저장 결과", () => {
     patchSaved({ status: "IN_PROGRESS", missingCount: 0 });
     await userEvent.type(await screen.findByLabelText(/Jira/), "DV-A");
     await userEvent.click(screen.getByRole("button", { name: "저장" }));
-    await screen.findByText("✓ 저장했습니다 · 입력 완료 상태입니다");
+    await screen.findByText("✓ 저장했습니다 · 등록 완료 상태입니다");
     await userEvent.type(screen.getByLabelText(/Jira/), "1");
-    expect(screen.queryByText("✓ 저장했습니다 · 입력 완료 상태입니다")).not.toBeInTheDocument();
+    expect(screen.queryByText("✓ 저장했습니다 · 등록 완료 상태입니다")).not.toBeInTheDocument();
   });
 
   it("shows the banner once on arrival from the last System 추가 step", async () => {
@@ -173,7 +173,7 @@ describe("RegistrationPage (S5) · 자동 등록 안내", () => {
     ...FORM,
     registration: { ...FORM.registration!, origin: "DEFAULT_SYS" },
   };
-  const NOTE = "이 System은 기본 System으로 자동 등록되었습니다";
+  const NOTE = "이 System은 기본 System으로 자동 추가되었습니다";
 
   it("tells that a Default System registered it when System 추가 sends the PM here", async () => {
     show(DEFAULT_SYS, { pathname: "/registrations/1", state: { autoRegistered: true } });
@@ -311,6 +311,11 @@ describe("RegistrationPage (S5) · P5", () => {
     );
     await userEvent.click(await screen.findByRole("button", { name: "더보기" }));
     await userEvent.click(await screen.findByText("비활성화"));
+    expect(
+      await screen.findByText(
+        "비활성화하면 이 Project의 지원 대상에서 빠집니다. 언제든 해제할 수 있습니다.",
+      ),
+    ).toBeInTheDocument();
     await userEvent.click(await screen.findByRole("button", { name: "비활성화" }));
     await waitFor(() => expect(called).toBe("deactivate"));
   });
@@ -334,6 +339,9 @@ describe("RegistrationPage (S5) · P5", () => {
     );
     await userEvent.click(await screen.findByRole("button", { name: "더보기" }));
     await userEvent.click(await screen.findByText("삭제"));
+    expect(
+      (await screen.findAllByText("이 Project의 EVT1에서 Bus Config를 삭제할까요?"))[0],
+    ).toBeInTheDocument();
     await userEvent.click(await screen.findByRole("button", { name: "삭제" }));
     expect(await screen.findByText("허브")).toBeInTheDocument();
     expect(deleted).toBe(true);
@@ -361,7 +369,7 @@ describe("RegistrationPage (S5) · P5", () => {
     await userEvent.click(await screen.findByText("삭제"));
     expect(
       await screen.findByText(
-        "이 등록의 값을 Link로 받는 후행 1건은 연결이 끊깁니다: Perf (칠번 / EVT1)",
+        "Bus Config의 값을 Link로 받는 후행 1건은 연결이 끊깁니다: Perf (칠번 / EVT1)",
       ),
     ).toBeInTheDocument();
   });
@@ -408,14 +416,14 @@ describe("RegistrationPage (S5) · P5", () => {
     it("says under the header which Revision lacks it, with a way to register it", async () => {
       const router = show(portal("IN_PROGRESS"));
       const line = await screen.findByText(
-        "EVT2에 POM이 등록되지 않았습니다(Portal의 선행 시스템)",
+        "EVT2에 POM이 추가되지 않았습니다(Portal의 선행 시스템)",
       );
       expect(line).toHaveAttribute(
         "title",
         "이 Revision에 POM이 필요 없으면 추가한 뒤 비활성화하세요",
       );
       expect(screen.queryByText(/EVT1에 POM이/)).not.toBeInTheDocument();
-      await userEvent.click(screen.getByRole("link", { name: "등록하러 가기 →" }));
+      await userEvent.click(screen.getByRole("link", { name: "추가하러 가기 →" }));
       expect(router.state.location.pathname + router.state.location.search).toBe(
         "/projects/7/systems/new?revision=6&system=13",
       );
@@ -424,7 +432,7 @@ describe("RegistrationPage (S5) · P5", () => {
     it("fits the particle to the predecessor's name", async () => {
       show(portal("IN_PROGRESS", { name: "Jira" }));
       const line = await screen.findByText(
-        "EVT2에 Jira가 등록되지 않았습니다(Portal의 선행 시스템)",
+        "EVT2에 Jira가 추가되지 않았습니다(Portal의 선행 시스템)",
       );
       expect(line).toHaveAttribute(
         "title",
@@ -435,13 +443,13 @@ describe("RegistrationPage (S5) · P5", () => {
     it.each(["DONE", "DEACTIVATED"])("says nothing once this registration is %s", async (s) => {
       show(portal(s));
       await screen.findByText("Portal");
-      expect(screen.queryByText(/에 POM이 등록되지 않았습니다/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/에 POM이 추가되지 않았습니다/)).not.toBeInTheDocument();
     });
 
     it("says nothing when the predecessor cannot be registered", async () => {
       show(portal("IN_PROGRESS", { available: false, unavailableReason: "NOT_IN_USE" }));
-      await screen.findByText("등록할 수 없음(사용 중지)");
-      expect(screen.queryByText(/에 POM이 등록되지 않았습니다/)).not.toBeInTheDocument();
+      await screen.findByText("추가할 수 없음(사용 중지)");
+      expect(screen.queryByText(/에 POM이 추가되지 않았습니다/)).not.toBeInTheDocument();
     });
   });
 
@@ -506,7 +514,7 @@ describe("RegistrationPage (S5) · P5", () => {
 
     it("opens S4 for an unregistered predecessor, in this Revision", async () => {
       const router = show(blocked(null));
-      await userEvent.click(await screen.findByRole("link", { name: "TraceX 등록 →" }));
+      await userEvent.click(await screen.findByRole("link", { name: "TraceX 추가 →" }));
       expect(router.state.location.pathname + router.state.location.search).toBe(
         "/projects/7/systems/new?revision=5&system=9",
       );
@@ -542,7 +550,9 @@ describe("RegistrationPage (S5) · P5", () => {
     await userEvent.click(await screen.findByRole("button", { name: "더보기" }));
     await userEvent.click(await screen.findByText("삭제"));
     expect(
-      await screen.findByText("직접 입력하거나 불러온 값이 있는 등록은 ADMIN만 지울 수 있습니다."),
+      await screen.findByText(
+        "직접 입력하거나 불러온 값이 있는 System은 ADMIN만 지울 수 있습니다.",
+      ),
     ).toBeInTheDocument();
   });
 
@@ -742,7 +752,7 @@ describe("RegistrationPage (S5) · 헤더와 정렬 (P9zm)", () => {
   it("aligns the notices, the support period and the form in one column", async () => {
     show(portal);
     await screen.findByLabelText(/Jira/);
-    expect(column()).toContainElement(screen.getByText(/EVT2에 POM이 등록되지 않았습니다/));
+    expect(column()).toContainElement(screen.getByText(/EVT2에 POM이 추가되지 않았습니다/));
     expect(column()).toContainElement(screen.getByLabelText("지원 시작일"));
     expect(column()).toContainElement(document.querySelector(".reg-form-sheet") as HTMLElement);
     expect(column()).not.toContainElement(screen.getByTestId("reg-header"));

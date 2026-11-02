@@ -17,7 +17,7 @@ import {
 import { execute, query } from "../helpers/db";
 import { shell } from "../helpers/shell";
 
-// P7 통합 테스트: Default System 자동 등록, 기존 Project에 적용, Milestone 알람 작업, S1 등록 현황.
+// P7 통합 테스트: Default System 자동 등록, 기존 Project에 적용, Milestone 알람 작업, S1 Project System 현황.
 // Each test makes its own Product Type, so the defaults it sets touch no other test.
 
 const BASE = API.replace(/\/api\/v1$/, "");
@@ -123,7 +123,7 @@ async function origins(pid: number) {
   );
 }
 
-/** The Milestone alarm mails of the Project (not the P9p 입력 완료 mails). */
+/** The Milestone alarm mails of the Project (not the P9p 등록 완료 mails). */
 async function mails(projectName: string) {
   return query<[string, string]>(
     "SELECT RECIPIENT, SUBJECT FROM DEV_MAIL_OUTBOX WHERE SUBJECT LIKE :s ORDER BY MAIL_ID",

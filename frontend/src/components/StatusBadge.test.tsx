@@ -5,7 +5,7 @@ import { StatusBadge } from "./StatusBadge";
 
 describe("StatusBadge", () => {
   it.each([
-    ["IN_PROGRESS", 0, "입력 완료"],
+    ["IN_PROGRESS", 0, "등록 완료"],
     ["INCOMPLETE", 2, "입력 필요 2"],
     ["DONE", 0, "지원 종료"],
     ["DEACTIVATED", 0, "비활성"],
@@ -24,7 +24,7 @@ describe("StatusBadge", () => {
     expect(container.querySelector("[data-status]")).toHaveStyle({ background: bg });
   });
 
-  it("as a hub chip shows the System name, and the status unless it is 입력 완료", () => {
+  it("as a hub chip shows the System name, and the status unless it is 등록 완료", () => {
     const { rerender } = render(<StatusBadge status="IN_PROGRESS" name="JIRA" chip />);
     expect(screen.getByText("JIRA").closest("[data-status]")).toHaveTextContent(/^JIRA$/);
     rerender(<StatusBadge status="INCOMPLETE" missingCount={2} name="BusCfg" chip />);

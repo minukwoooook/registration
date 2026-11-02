@@ -407,7 +407,7 @@ def _bad(field_name: str, reason: str) -> ApiError:
     return ApiError(
         400,
         "VALIDATION_FAILED",
-        "등록 대상을 확인하세요",
+        "추가할 대상을 확인하세요",
         [{"field": field_name, "reason": reason}],
     )
 
@@ -425,7 +425,7 @@ def _target(
     if system.latest_version_id is None:
         raise ApiError(409, "RULE_VIOLATION", "발행된 버전이 없는 System입니다")
     if not system.use:
-        raise ApiError(409, "RULE_VIOLATION", "사용 중지된 System은 새로 등록할 수 없습니다")
+        raise ApiError(409, "RULE_VIOLATION", "사용 중지된 System은 새로 추가할 수 없습니다")
     revision = None
     if system.scope == "P" and revision_id is not None:
         raise _bad("revisionId", "REVISION_NOT_ALLOWED")
@@ -441,7 +441,7 @@ def _target(
 def create(conn, body: RegistrationIn, user: CurrentUser, origin: str = "MANUAL") -> CreateOut:
     system, project, revision = _target(conn, body.system_id, body.project_id, body.revision_id)
     if repo.find(conn, system.id, project.id, body.revision_id) is not None:
-        raise ApiError(409, "RULE_VIOLATION", "이미 등록된 System입니다")
+        raise ApiError(409, "RULE_VIOLATION", "이미 추가된 System입니다")
     ctx = context(conn, system, system.latest_version_id, project, revision)
     reg_id = repo.insert(
         conn,
@@ -780,7 +780,7 @@ def editable_or_409(conn, reg_id: int) -> RegRow:
     (spec → 비활성화 / 해제)."""
     reg = reg_or_404(conn, reg_id)
     if reg.status == "DEACTIVATED":
-        raise ApiError(409, "RULE_VIOLATION", "비활성인 등록은 수정할 수 없습니다")
+        raise ApiError(409, "RULE_VIOLATION", "비활성인 System은 수정할 수 없습니다")
     return reg
 
 

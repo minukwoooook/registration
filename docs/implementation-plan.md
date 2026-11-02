@@ -65,7 +65,8 @@ flowchart LR
     P9zj --> P9zl[P9zl S8 편집 패널 스크롤 · 추가 카드]
     P9zl --> P9zm[P9zm 입력 폼 시트]
     P9zm --> P9zk[P9zk S8 설정 패널]
-    P9zk --> P10
+    P9zk --> P9zn[P9zn 화면 용어: 추가 · 등록 완료]
+    P9zn --> P10
     P10 --> P11[P11 배치 연동 · Airflow]
 ```
 
@@ -169,6 +170,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 | P9zl. S8 편집 패널 스크롤 · 추가 카드 (P9zj 다음, P9zk 앞에 진행) | [plan/P9zl-s8-scroll-and-add-cards.md](plan/P9zl-s8-scroll-and-add-cards.md) |
 | P9zm. 입력 폼 시트 (P9zl 다음, P9zk 앞에 진행) | [plan/P9zm-input-form-sheet.md](plan/P9zm-input-form-sheet.md) |
 | P9zk. S8 설정 패널 | [plan/P9zk-s8-settings-and-review.md](plan/P9zk-s8-settings-and-review.md) |
+| P9zn. 화면 용어: 추가 · 등록 완료 | [plan/P9zn-add-and-registered-wording.md](plan/P9zn-add-and-registered-wording.md) |
 
 ## P10. 이관 준비 · 전체 회귀
 

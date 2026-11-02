@@ -298,7 +298,7 @@ describe("ProjectInfoCard", () => {
     await userEvent.click(await screen.findByRole("menuitem", { name: "Project 삭제" }));
     expect(
       await screen.findByText(
-        "Revision, 관련 팀, 팀별 과제명도 함께 지워집니다. 등록된 System 3건과 입력값도 함께 지워지며 되돌릴 수 없습니다.",
+        "Revision, 관련 팀, 팀별 과제명도 함께 지워집니다. 추가된 System 3건과 입력값도 함께 지워지며 되돌릴 수 없습니다.",
       ),
     ).toBeInTheDocument();
   });
@@ -310,6 +310,6 @@ describe("ProjectInfoCard", () => {
     expect(
       await screen.findByText("Revision, 관련 팀, 팀별 과제명도 함께 지워집니다."),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/등록된 System/)).toBeNull();
+    expect(screen.queryByText(/추가된 System/)).toBeNull();
   });
 });

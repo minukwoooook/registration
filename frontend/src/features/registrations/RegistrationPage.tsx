@@ -38,7 +38,7 @@ import { InputForm } from "./InputForm";
 import { RegistrationHistory } from "./RegistrationHistory";
 import { apiRuntime } from "./runtime";
 
-// S5 등록 입력 (/registrations/:regId?focus=&item=). Values, Items, support period, 값 불러오기,
+// S5 정보 입력 (/registrations/:regId?focus=&item=). Values, Items, support period, 값 불러오기,
 // 변경 이력, 비활성화/해제, 삭제. A blocked Link opens another S5, so each Registration gets a
 // fresh page.
 export function RegistrationPage() {
@@ -145,7 +145,7 @@ function RegistrationScreen({ regId }: { regId: number }) {
     if (!plan.deletable) {
       Modal.warning({
         title: "삭제할 수 없습니다",
-        content: "직접 입력하거나 불러온 값이 있는 등록은 ADMIN만 지울 수 있습니다.",
+        content: "직접 입력하거나 불러온 값이 있는 System은 ADMIN만 지울 수 있습니다.",
         okText: "확인",
       });
       return;
@@ -155,13 +155,13 @@ function RegistrationScreen({ regId }: { regId: number }) {
         `${s.systemName} (${s.projectDisplayName}${s.revisionName ? ` / ${s.revisionName}` : ""})`,
     );
     Modal.confirm({
-      title: "이 등록을 삭제할까요?",
+      title: `이 Project${reg.revision ? `의 ${reg.revision.name}` : ""}에서 ${josa(reg.system.name, "을/를")} 삭제할까요?`,
       content: (
         <Space orientation="vertical" size={6}>
           <span>값, Item, 변경 이력이 함께 지워지고 되돌릴 수 없습니다.</span>
           {successors.length > 0 && (
             <Typography.Text style={{ color: C.incText }}>
-              {`이 등록의 값을 Link로 받는 후행 ${successors.length}건은 연결이 끊깁니다: ${successors.join(", ")}`}
+              {`${reg.system.name}의 값을 Link로 받는 후행 ${successors.length}건은 연결이 끊깁니다: ${successors.join(", ")}`}
             </Typography.Text>
           )}
         </Space>
@@ -250,7 +250,7 @@ function RegistrationScreen({ regId }: { regId: number }) {
                       : Modal.confirm({
                           title: "비활성화할까요?",
                           content:
-                            "비활성인 등록은 지원 대상에서 빠집니다. 언제든 해제할 수 있습니다.",
+                            "비활성화하면 이 Project의 지원 대상에서 빠집니다. 언제든 해제할 수 있습니다.",
                           okText: "비활성화",
                           cancelText: "취소",
                           onOk: () => setActive.mutateAsync(false),
@@ -283,14 +283,14 @@ function RegistrationScreen({ regId }: { regId: number }) {
                         <span
                           title={`이 Revision에 ${josa(p.name, "이/가")} 필요 없으면 추가한 뒤 비활성화하세요`}
                         >
-                          {`${r.revisionName}에 ${josa(p.name, "이/가")} 등록되지 않았습니다(${reg.system.name}의 선행 시스템)`}
+                          {`${r.revisionName}에 ${josa(p.name, "이/가")} 추가되지 않았습니다(${reg.system.name}의 선행 시스템)`}
                         </span>
                       }
                       action={
                         <Link
                           to={`/projects/${reg.project.id}/systems/new?revision=${r.revisionId}&system=${p.systemId}`}
                         >
-                          등록하러 가기 →
+                          추가하러 가기 →
                         </Link>
                       }
                     />
@@ -298,7 +298,7 @@ function RegistrationScreen({ regId }: { regId: number }) {
               : [],
           )}
         {autoRegistered && reg.origin === "DEFAULT_SYS" && (
-          <Alert type="info" showIcon title="이 System은 기본 System으로 자동 등록되었습니다" />
+          <Alert type="info" showIcon title="이 System은 기본 System으로 자동 추가되었습니다" />
         )}
         {deactivated && (
           <Alert
@@ -409,7 +409,7 @@ function SavedBanner({
       type={complete ? "success" : "info"}
       title={
         complete
-          ? "✓ 저장했습니다 · 입력 완료 상태입니다"
+          ? "✓ 저장했습니다 · 등록 완료 상태입니다"
           : left
             ? `저장했습니다 · 필수 항목 ${saved.missingCount}개가 남았습니다`
             : "저장했습니다"

@@ -94,7 +94,8 @@ def test_unpublished_or_unused_predecessors_are_unavailable(api, chain):
 def test_a_pr_target_needs_its_revision(api, chain):
     c = chain
     body = {"systemId": c["b"]["id"], "projectId": c["p"]["id"], "revisionId": None}
-    assert api.post(PLANS, json=body, headers=PM).status_code == 400
+    r = api.post(PLANS, json=body, headers=PM)
+    assert (r.status_code, r.json()["message"]) == (400, "추가할 대상을 확인하세요")
 
 
 def test_a_predecessor_step_is_created_with_origin_predecessor(api, admin_conn, chain):

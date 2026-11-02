@@ -66,7 +66,7 @@ test("an unchecked P predecessor comes back in the hub's 추가 필요 and 추�
     .getByRole("checkbox", { name: new RegExp(`^${base.name}`) })
     .click();
   await dialog.getByRole("button", { name: "정보 입력으로 →" }).click();
-  await app.getByRole("button", { name: "저장하고 등록" }).click();
+  await app.getByRole("button", { name: "저장하고 추가" }).click();
   await expect(page.getByTestId("route")).toContainText("/registrations/");
 
   // the hub asks for it again: `BASE  SUCC의 선행 시스템`, no "Project 공통"

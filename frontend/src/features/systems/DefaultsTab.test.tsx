@@ -101,6 +101,9 @@ describe("DefaultsTab (S8 기본 적용 · 알람)", () => {
     const calls = show();
     const soc = await screen.findByRole("checkbox", { name: "SoC" });
     expect(soc).toBeChecked();
+    expect(
+      screen.getByText("Milestone 도래 전에 추가 전·입력 필요 건을 메일로 알림"),
+    ).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: "Sensor" })).toBeChecked();
     await userEvent.click(soc);
     await waitFor(() =>

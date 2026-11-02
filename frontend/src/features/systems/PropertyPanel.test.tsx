@@ -262,6 +262,7 @@ describe("PropertyPanel", () => {
     expect(
       screen.getByText(/Registration이 만들어질 때 이 칸에 미리 채울 값입니다/),
     ).toBeInTheDocument();
+    expect(screen.getByText(/기본값으로 채워진 칸도 채운 것으로 봅니다\.$/)).toBeInTheDocument();
   });
 
   it("shows a query's first line and edits it in a dialog named for the Input and use", async () => {

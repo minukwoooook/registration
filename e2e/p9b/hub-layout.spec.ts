@@ -123,7 +123,7 @@ test("registered Systems sit in Group → System tables; the hub shows no recomm
   await expect(rows.nth(1)).toContainText(group);
   await expect(rows.nth(1)).toContainText(base.name);
   await expect(rows.nth(1)).toContainText("기준 정보 연동");
-  await expect(rows.nth(1)).toContainText("입력 완료");
+  await expect(rows.nth(1)).toContainText("등록 완료");
   await expect(rows.nth(2)).toContainText("미분류");
   await expect(rows.nth(2)).toContainText(loose.name);
 

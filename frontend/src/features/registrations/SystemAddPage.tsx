@@ -214,7 +214,7 @@ function PlanSteps({
       }}
     >
       <Typography.Text type="secondary" id="plan-steps">
-        함께 등록
+        함께 추가
       </Typography.Text>
       <ol
         aria-labelledby="plan-steps"
@@ -309,10 +309,10 @@ function RecommendCard({
               <span key={p.systemId} style={{ display: "inline-flex", gap: 4 }}>
                 {p.name}
                 {!p.available ? (
-                  <span style={{ color: C.muted }}>등록할 수 없음</span>
+                  <span style={{ color: C.muted }}>추가할 수 없음</span>
                 ) : p.revisions ? (
                   <span style={tag({ border: `1px solid ${C.line}` })}>
-                    {`${p.revisions.filter((r) => r.registrationId != null).length}/${p.revisions.length} 등록`}
+                    {`${p.revisions.filter((r) => r.registrationId != null).length}/${p.revisions.length} 추가`}
                   </span>
                 ) : p.status ? (
                   <StatusBadge status={p.status} missingCount={p.missingCount ?? 0} />
@@ -448,8 +448,8 @@ function Picker({
         type="secondary"
         style={{ display: "block", fontSize: 12, margin: "6px 0 14px" }}
       >
-        등록할 System을 고르세요. Revision별 System은 Revision도 고릅니다. [정보 입력으로]를 누르면
-        입력 화면이 열리고, 저장해야 등록됩니다.
+        추가할 System을 고르세요. Revision별 System은 Revision도 고릅니다. [정보 입력으로]를 누르면
+        입력 화면이 열리고, 저장해야 추가됩니다.
       </Typography.Text>
       <div style={{ display: "flex", gap: 16, alignItems: "flex-start" }}>
         <Space orientation="vertical" size={12} style={{ flexGrow: 1, minWidth: 0 }}>
@@ -464,12 +464,12 @@ function Picker({
               ]}
             />
             <Select
-              aria-label="등록 단위"
+              aria-label="추가 단위"
               style={{ width: 150 }}
               value={scope}
               onChange={setScope}
               options={[
-                { value: "ALL", label: "등록 단위 전체", title: "등록 단위 전체" },
+                { value: "ALL", label: "추가 단위 전체", title: "추가 단위 전체" },
                 { value: "P", label: SCOPE_LABEL.P, title: SCOPE_LABEL.P },
                 { value: "PR", label: SCOPE_LABEL.PR, title: SCOPE_LABEL.PR },
               ]}
@@ -514,7 +514,7 @@ function Picker({
               전체 System
             </Typography.Title>
             <Typography.Text type="secondary">
-              {rows.length} · 이름순 · 이미 등록된 System은 흐리게
+              {rows.length} · 이름순 · 이미 추가된 System은 흐리게
             </Typography.Text>
             <span style={{ flexGrow: 1 }} />
             <SystemGroupFilter groups={groups} value={group} onChange={setGroup} />
@@ -570,7 +570,7 @@ function Picker({
                   ),
               },
               {
-                title: "등록 단위",
+                title: "추가 단위",
                 key: "scope",
                 render: (_, c) => (
                   <span
@@ -589,7 +589,7 @@ function Picker({
               },
               {
                 title:
-                  revision || candidates.every((c) => c.scope === "P") ? "이 Revision" : "등록",
+                  revision || candidates.every((c) => c.scope === "P") ? "이 Revision" : "상태",
                 key: "status",
                 render: (_, c) =>
                   c.registrationId ? (
@@ -637,8 +637,8 @@ function Picker({
             {pick && (
               <Typography.Text type="secondary">
                 {pick.scope === "PR"
-                  ? "Revision마다 따로 등록합니다"
-                  : "Project 전체에 한 번 등록합니다"}
+                  ? "Revision마다 따로 추가합니다"
+                  : "Project 전체에 한 번 추가합니다"}
               </Typography.Text>
             )}
             {pick?.scope === "PR" && (
@@ -764,8 +764,8 @@ function Picker({
 }
 
 const UNAVAILABLE: Record<string, string> = {
-  NOT_PUBLISHED: "발행된 버전이 없어 함께 등록할 수 없습니다",
-  NOT_IN_USE: "사용 중지되어 함께 등록할 수 없습니다",
+  NOT_PUBLISHED: "발행된 버전이 없어 함께 추가할 수 없습니다",
+  NOT_IN_USE: "사용 중지되어 함께 추가할 수 없습니다",
 };
 
 const UNAVAILABLE_SHORT: Record<string, string> = {
@@ -798,7 +798,7 @@ function PredecessorNotice({
           type="secondary"
           style={{ display: "block", marginTop: 6, fontSize: 12 }}
         >
-          {`${josa(n.systemName, "은/는")} Revision별 System입니다. Revision이 생기면 Revision마다 등록이 필요합니다`}
+          {`${josa(n.systemName, "은/는")} Revision별 System입니다. Revision이 생기면 Revision마다 추가해야 합니다`}
         </Typography.Text>
       ))}
       {unavailable.map((u) => (
@@ -874,7 +874,7 @@ function InputStep({
       if (r.warnings.length)
         message.warning(`옵션에 없는 기본값 ${r.warnings.length}건을 채우지 않았습니다`);
       if (r.invalidated.length)
-        message.warning(`확인에 실패한 체크 ${r.invalidated.length}건을 해제하고 등록했습니다`);
+        message.warning(`확인에 실패한 체크 ${r.invalidated.length}건을 해제하고 추가했습니다`);
       qc.invalidateQueries({ queryKey: ["system-candidates"] });
       qc.invalidateQueries({ queryKey: ["hub", projectId] }); // the plan's ✓ (registeredIn)
       setCreated(r);
@@ -903,7 +903,7 @@ function InputStep({
       </div>
       {why && <Typography.Text>{why}</Typography.Text>}
       <Typography.Text style={{ color: C.incText, fontSize: 12 }}>
-        아직 저장 전입니다. 저장해야 등록됩니다
+        아직 저장 전입니다. 저장해야 추가됩니다
       </Typography.Text>
       <InputForm
         form={form.data}
@@ -911,7 +911,7 @@ function InputStep({
         saving={create.isPending}
         errors={errors}
         onDirtyChange={setDirty}
-        saveLabel={predecessorStep ? "저장하고 다음" : "저장하고 등록"}
+        saveLabel={predecessorStep ? "저장하고 다음" : "저장하고 추가"}
         saveUnchanged
         extraActions={
           predecessorStep && (

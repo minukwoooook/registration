@@ -222,8 +222,8 @@ function ListTab({ sid, data }: { sid: number; data: RegistrationList }) {
         ]}
       />
       <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-        행 = 이 System의 등록 건 전체 · 고른 Input 열은 브라우저에 기억 · Item별 Input Group은 Item
-        목록으로 요약
+        행 = 이 System을 추가한 Project·Revision 전체 · 고른 Input 열은 브라우저에 기억 · Item별
+        Input Group은 Item 목록으로 요약
       </Typography.Text>
     </Space>
   );
@@ -358,13 +358,13 @@ function CompareTab({ sid }: { sid: number }) {
         )}
       </div>
       {regs.length === 0 ? (
-        <Typography.Text type="secondary">비교할 등록을 고르세요</Typography.Text>
+        <Typography.Text type="secondary">비교할 Project를 고르세요</Typography.Text>
       ) : !data ? (
         <Spin />
       ) : (
         <>
           {data.columns.length < 2 && (
-            <Typography.Text type="secondary">비교할 등록을 추가하세요</Typography.Text>
+            <Typography.Text type="secondary">비교할 Project를 추가하세요</Typography.Text>
           )}
           <table
             className="cmp"
@@ -437,7 +437,7 @@ function CompareTab({ sid }: { sid: number }) {
           </table>
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
             첫 열이 기준(칩을 눌러 변경) · 기준과 다른 칸을 강조 · Input Key로 행을 맞추므로 버전이
-            달라도 비교 가능 · 값을 누르면 그 등록의 입력 화면
+            달라도 비교 가능 · 값을 누르면 그 Project의 입력 화면
           </Typography.Text>
         </>
       )}
@@ -519,7 +519,7 @@ export function SystemViewPage() {
         items={[
           {
             key: "list",
-            label: `등록 목록 · ${total}`,
+            label: `Project 목록 · ${total}`,
             children: <ListTab sid={sid} data={list.data} />,
           },
           { key: "compare", label: "값 비교", children: <CompareTab sid={sid} /> },

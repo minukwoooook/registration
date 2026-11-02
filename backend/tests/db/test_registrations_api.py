@@ -223,7 +223,7 @@ def test_p_system_takes_no_revision(api, project):
         headers=PM,
         json={"systemId": s["id"], "projectId": project["id"], "revisionId": project["rev"]},
     )
-    assert r.status_code == 400
+    assert (r.status_code, r.json()["message"]) == (400, "추가할 대상을 확인하세요")
     assert r.json()["fields"][0]["reason"] == "REVISION_NOT_ALLOWED"
     assert register(api, s["id"], project["id"])["status"] == "IN_PROGRESS"
 
@@ -239,7 +239,7 @@ def test_the_same_system_twice_is_409(api, project, pr_system):
             "revisionId": project["rev"],
         },
     )
-    assert r.status_code == 409
+    assert (r.status_code, r.json()["message"]) == (409, "이미 추가된 System입니다")
 
 
 def test_unused_or_unpublished_systems_take_no_new_registrations(api, project, pr_system):
@@ -253,7 +253,10 @@ def test_unused_or_unpublished_systems_take_no_new_registrations(api, project, p
             "revisionId": project["rev"],
         },
     )
-    assert r.status_code == 409
+    assert (r.status_code, r.json()["message"]) == (
+        409,
+        "사용 중지된 System은 새로 추가할 수 없습니다",
+    )
     draft_only = api.post(
         "/api/v1/admin/systems",
         headers=ADMIN,

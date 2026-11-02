@@ -1,4 +1,7 @@
-"""S1 등록 현황: GET /overview (spec.md → 등록 현황 페이지; api.md → GET /overview)."""
+"""S1 Project System 현황: GET /overview.
+
+spec.md → Project System 현황 페이지; api.md → GET /overview.
+"""
 
 from datetime import date
 
@@ -262,7 +265,7 @@ def _default(api, *system_ids: int):
 
 
 def test_a_default_only_cell_is_no_chip_and_keeps_no_project(api, world, admin_conn):
-    # S1 shows only 추가 필요 of the unregistered cells (spec.md → 등록 현황 페이지)
+    # S1 shows only 추가 필요 of the unregistered cells (spec.md → Project System 현황 페이지)
     lib = publish_system(api, "LIB", "P", section("common", text_input("x")))
     with admin_conn.cursor() as cur:
         cur.execute(

@@ -1,4 +1,4 @@
-"""The input-complete mail: when it goes out, to whom, and its HTML body (spec.md → 입력 완료 알림).
+"""The input-complete mail: when it goes out, to whom, and its HTML body (spec.md → 등록 완료 알림).
 
 Pure: the caller gathers the facts and inserts the mail.
 """
@@ -123,7 +123,7 @@ def render_body(
     facts = _fact("Project", project)
     if revision is not None:
         facts += _fact("Revision", revision)
-    facts += _fact("System", system) + _fact("입력 완료 시각", completed_at)
+    facts += _fact("System", system) + _fact("등록 완료 시각", completed_at)
     return _page(link, "입력 화면 열기", escape(system), facts, _inputs(sections))
 
 
@@ -135,7 +135,7 @@ def render_bundle_body(
     facts = _fact("Project", project)
     if revision is not None:
         facts += _fact("Revision", revision)
-    facts += _fact("입력 완료 시각", completed_at)
+    facts += _fact("등록 완료 시각", completed_at)
     rows = "".join(
         f'<tr><td style="padding:8px 12px;border-top:1px solid {_LINE_SOFT};font-size:13px;'
         f'color:{_TEXT}">{escape(name)}</td></tr>'
@@ -159,7 +159,7 @@ def _page(link: str, button_label: str, title: str, facts: str, content: str) ->
     )
     badge = (
         '<span style="display:inline-block;padding:3px 10px;border-radius:10px;'
-        'background:#edf3fd;color:#577bb8;font-size:12px;font-weight:bold">입력 완료</span>'
+        'background:#edf3fd;color:#577bb8;font-size:12px;font-weight:bold">등록 완료</span>'
     )
     return (
         f'<table {_GRID} width="100%" style="background:{_BG};{_FONT}"><tr>'
@@ -172,12 +172,12 @@ def _page(link: str, button_label: str, title: str, facts: str, content: str) ->
         f'<tr><td style="padding:24px 28px;color:{_TEXT}">'
         f"{badge}"
         f'<div style="margin:10px 0 4px;font-size:20px;font-weight:bold">{title}</div>'
-        f'<div style="font-size:13px;color:{_SUB}">입력이 완료되었습니다.</div>'
+        f'<div style="font-size:13px;color:{_SUB}">등록이 완료되었습니다.</div>'
         f'<table {_GRID} width="100%" style="margin-top:16px;background:{_HEAD_BG};'
         f'border:1px solid {_LINE}"><tr><td style="padding:10px 16px">'
         f'<table {_GRID} width="100%">{facts}</table></td></tr></table>'
         + content
         + f'</td></tr><tr><td style="padding:14px 28px;border-top:1px solid {_LINE_SOFT};'
-        f'font-size:11px;color:{_FAINT}">System 입력이 처음 완료되면 자동으로 발송되는 메일입니다.'
+        f'font-size:11px;color:{_FAINT}">System이 처음 등록 완료되면 자동으로 발송되는 메일입니다.'
         "</td></tr></table></td></tr></table>"
     )

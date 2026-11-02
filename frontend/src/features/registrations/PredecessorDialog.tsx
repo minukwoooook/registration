@@ -69,7 +69,7 @@ export function PredecessorDialog({
               type="secondary"
               style={{ display: "block", marginTop: 6, fontSize: 12 }}
             >
-              {`${u.name}: 등록할 수 없음 (${u.reason})`}
+              {`${u.name}: 추가할 수 없음 (${u.reason})`}
             </Typography.Text>
           ))}
         </div>

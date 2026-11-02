@@ -85,7 +85,7 @@ const register = (
     itemsAdded: [],
   });
 
-test("S5: a save is answered in place: 남은 필수 N, 첫 빈 칸으로 이동, 입력 완료, 저장됨 ✓", async ({
+test("S5: a save is answered in place: 남은 필수 N, 첫 빈 칸으로 이동, 등록 완료, 저장됨 ✓", async ({
   page,
   request,
 }) => {
@@ -119,7 +119,7 @@ test("S5: a save is answered in place: 남은 필수 N, 첫 빈 칸으로 이동
   await app.getByLabel(/B 값/).fill("y");
   await expect(app.getByText(/저장했습니다/)).toHaveCount(0);
   await app.getByRole("button", { name: "저장", exact: true }).click();
-  await expect(banner("✓ 저장했습니다 · 입력 완료 상태입니다")).toBeVisible();
+  await expect(banner("✓ 저장했습니다 · 등록 완료 상태입니다")).toBeVisible();
   await expect(
     app.getByRole("button", { name: "첫 빈 칸으로 이동" }),
   ).toHaveCount(0);
@@ -138,7 +138,7 @@ test("S4: the page says how it works; the last step opens S5 with the save resul
   await app.getByRole("link", { name: "+ System 추가" }).click();
   await expect(
     app.getByText(
-      "등록할 System을 고르세요. Revision별 System은 Revision도 고릅니다. [정보 입력으로]를 누르면 입력 화면이 열리고, 저장해야 등록됩니다.",
+      "추가할 System을 고르세요. Revision별 System은 Revision도 고릅니다. [정보 입력으로]를 누르면 입력 화면이 열리고, 저장해야 추가됩니다.",
     ),
   ).toBeVisible();
 
@@ -160,9 +160,9 @@ test("S4: the page says how it works; the last step opens S5 with the save resul
 
   // nothing is registered yet: the input step says so, and saving registers it
   await expect(
-    app.getByText("아직 저장 전입니다. 저장해야 등록됩니다"),
+    app.getByText("아직 저장 전입니다. 저장해야 추가됩니다"),
   ).toBeVisible();
-  await app.getByRole("button", { name: "저장하고 등록" }).click();
+  await app.getByRole("button", { name: "저장하고 추가" }).click();
   await expect(page.getByTestId("route")).toContainText("/registrations/");
   await expect(
     app.getByText("저장했습니다 · 필수 항목 2개가 남았습니다", { exact: true }),
@@ -278,7 +278,7 @@ test("S3: a Project with nothing to input says so, without calling anything fini
   page,
   request,
 }) => {
-  const sys = await publish(request, "UXDONE", "P", []); // no required Input: 입력 완료 at once
+  const sys = await publish(request, "UXDONE", "P", []); // no required Input: 등록 완료 at once
   const prj = await localProject(request);
   await register(request, sys.id, prj.id);
 

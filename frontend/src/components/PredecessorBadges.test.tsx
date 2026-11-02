@@ -59,7 +59,7 @@ describe("PredecessorBadges", () => {
       "/registrations/20",
     );
     expect(screen.getByText("TraceX")).toHaveAttribute("title", "트레이스 수집");
-    expect(screen.getByText("입력 완료")).toBeInTheDocument();
+    expect(screen.getByText("등록 완료")).toBeInTheDocument();
   });
 
   it("offers + 추가 for a missing one, in this Revision for a PR predecessor", () => {
@@ -80,8 +80,8 @@ describe("PredecessorBadges", () => {
       pred({ systemId: 2, name: "DVFS", available: false, unavailableReason: "NOT_IN_USE" }),
       pred({ systemId: 3, name: "Y", available: false, unavailableReason: "NOT_PUBLISHED" }),
     ]);
-    expect(screen.getByText("등록할 수 없음(사용 중지)")).toBeInTheDocument();
-    expect(screen.getByText("등록할 수 없음(미발행)")).toBeInTheDocument();
+    expect(screen.getByText("추가할 수 없음(사용 중지)")).toBeInTheDocument();
+    expect(screen.getByText("추가할 수 없음(미발행)")).toBeInTheDocument();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
@@ -97,7 +97,7 @@ describe("PredecessorBadges", () => {
         ],
       }),
     ]);
-    await userEvent.click(screen.getByRole("button", { name: /1\/2 등록/ }));
+    await userEvent.click(screen.getByRole("button", { name: /1\/2 추가/ }));
     expect(await screen.findByRole("link", { name: /EVT1/ })).toHaveAttribute(
       "href",
       "/registrations/30",
@@ -116,7 +116,7 @@ describe("PredecessorBadges", () => {
       ],
       { waiting: { 1: 2 } },
     );
-    expect(screen.getByText("값 필요 2")).toHaveAttribute("title", "이 등록이 기다리는 값 2칸");
+    expect(screen.getByText("값 필요 2")).toHaveAttribute("title", "이 선행에서 받을 값 2칸");
     expect(screen.getAllByText(/값 필요/)).toHaveLength(1);
   });
 

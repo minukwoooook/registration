@@ -60,7 +60,7 @@ System을 묶어 보기 위한 이름. 한 System은 그룹 하나에 속하거�
 _Avoid_: Category, 분류(Sub Category와 혼동된다)
 
 **Scope**:
-System이 등록되는 단위. P([Project]) 또는 PR([Project, Revision]) 중 하나이며 System마다 고정이다.
+System을 추가하는 단위. P([Project]) 또는 PR([Project, Revision]) 중 하나이며 System마다 고정이다.
 
 **Section**:
 System 안에서 Input을 묶는 단위. 공통 Section이거나, Sub Category 하나에 연결된 Section이다. 이 구분은 바뀌지 않는다. 모든 System은 공통 Section을 1개 가진다.
@@ -105,14 +105,14 @@ Checkbox Input을 체크할 때 실행하는 검증 동작(예: Jira에서 Admin
 
 ### 등록과 운영
 
-**Registration (등록)**:
+**Registration**:
 특정 System을 특정 Project(Scope가 PR이면 Project와 Revision)에 지원하기로 하고 필요한 Input 값을 담은 단위.
-PM 화면에서는 Registration을 만드는 일을 **System 추가**, Input 값을 채우는 일을 **정보 입력**이라 부르고, Registration이 없는 곳은 "추가 전"으로 표시한다(빈 칸에 `+ 추가` 버튼이 있으면 버튼만 둔다).
-_Avoid_: 신청, Subscription
+PM 화면에서는 Registration을 만드는 일을 **System 추가**, Input 값을 채우는 일을 **정보 입력**이라 부르고, Registration이 없는 곳은 "추가 전"으로 표시한다(빈 칸에 `+ 추가` 버튼이 있으면 버튼만 둔다). 화면에서 Registration 한 건은 그 System 이름(S12에서는 Project)으로 부르고, 건수는 "건"으로 센다. 화면 문구의 "등록"은 IN_PROGRESS 표시명 "등록 완료"에만 쓴다. 문서 본문의 "등록된", "미등록"은 Registration이 있다/없다는 뜻이다. [ADR-0032](docs/adr/0032-pm-wording-add-and-registered.md)
+_Avoid_: 신청, Subscription, 화면에서 Registration을 만드는 일이나 Registration 한 건을 "등록"이라 부르는 것
 
 **Registration Status**:
-Registration의 상태. INCOMPLETE(필수 입력 누락), IN_PROGRESS(지원 중), DONE(지원 기간 종료), DEACTIVATED(수동 비활성) 중 하나다. 화면 표시명은 INCOMPLETE "입력 필요", IN_PROGRESS "입력 완료", DONE "지원 종료", DEACTIVATED "비활성"이다.
-_Avoid_: Submit, Active, Done을 "준비 완료"의 뜻으로 쓰는 것, IN_PROGRESS를 "지원 중"·DONE을 "완료"로 표시하는 것
+Registration의 상태. INCOMPLETE(필수 입력 누락), IN_PROGRESS(지원 중), DONE(지원 기간 종료), DEACTIVATED(수동 비활성) 중 하나다. 화면 표시명은 INCOMPLETE "입력 필요", IN_PROGRESS "등록 완료", DONE "지원 종료", DEACTIVATED "비활성"이다.
+_Avoid_: Submit, Active, IN_PROGRESS를 "입력 완료"로 표시하는 것(Item 카드의 "입력 완료"는 Item 단위라 따로 쓴다), Done을 "준비 완료"의 뜻으로 쓰는 것, IN_PROGRESS를 "지원 중"·DONE을 "완료"로 표시하는 것
 
 **Support Period (지원 기간)**:
 Registration의 지원 시작일과 종료일. 종료일이 비어 있으면 Project의 PRA Date가 기본 종료일이다.

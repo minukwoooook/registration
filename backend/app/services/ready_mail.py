@@ -1,4 +1,4 @@
-"""The input-complete mail (spec.md → 입력 완료 알림).
+"""The input-complete mail (spec.md → 등록 완료 알림).
 
 Called by `registrations.recompute` in the transaction that records the status change, so a
 rollback takes the mails with it. The recipients of one mail share it (spec.md → 메일 수신자).
@@ -80,7 +80,7 @@ def _one(ready: _Ready, now: str) -> tuple[str, str]:
     body = rules.render_body(
         link, project, ready.revision, name, now, _sections(ready.ctx, ready.state)
     )
-    return f"[입력 완료] {_where(project, ready.revision)} · {name}", body
+    return f"[등록 완료] {_where(project, ready.revision)} · {name}", body
 
 
 def _bundle(readies: list[_Ready], now: str) -> tuple[str, str]:
@@ -92,7 +92,7 @@ def _bundle(readies: list[_Ready], now: str) -> tuple[str, str]:
         r.ctx.system.system_name for r in sorted(readies, key=lambda r: r.ctx.system.system_code)
     ]
     body = rules.render_bundle_body(link, project, first.revision, names, now)
-    return f"[입력 완료] {_where(project, first.revision)} · System {len(names)}건", body
+    return f"[등록 완료] {_where(project, first.revision)} · System {len(names)}건", body
 
 
 def notify(conn, reg: RegRow, ctx: "Ctx", state: "State") -> None:

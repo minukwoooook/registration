@@ -1,5 +1,5 @@
-"""S1 등록 현황 (GET /overview): Project or System view, the alert chips and counts
-(spec.md → 등록 현황 페이지; ADR-0018 screen-level read)."""
+"""S1 Project System 현황 (GET /overview): Project or System view, the alert chips and counts
+(spec.md → Project System 현황 페이지; ADR-0018 screen-level read)."""
 
 from app import clock
 from app.auth.adapter import CurrentUser
@@ -72,8 +72,8 @@ def _successors(reasons) -> list[str]:
 
 
 def _needs_add(reasons, left: int | None) -> bool:
-    """추가 필요 (spec.md → 등록 현황 페이지): the alarm is due (only ALARM_DUE carries `left`) or a
-    registered successor misses this predecessor."""
+    """추가 필요 (spec.md → Project System 현황 페이지): the alarm is due (only ALARM_DUE carries
+    `left`) or a registered successor misses this predecessor."""
     return left is not None or any(r.kind == "PREDECESSOR_OF_REGISTERED" for r in reasons)
 
 

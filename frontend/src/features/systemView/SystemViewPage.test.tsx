@@ -159,7 +159,7 @@ beforeEach(() => {
   );
 });
 
-describe("SystemViewPage (S12) header and 등록 목록", () => {
+describe("SystemViewPage (S12) header and Project 목록", () => {
   it("shows the System, its current version and counts per status", async () => {
     renderAt(tree, "/systems/3");
     expect(await screen.findByRole("heading", { name: "DVFS" })).toBeInTheDocument();
@@ -171,7 +171,9 @@ describe("SystemViewPage (S12) header and 등록 목록", () => {
     expect(screen.getByTestId("count-INCOMPLETE")).toHaveTextContent("2");
     expect(screen.getByTestId("count-DONE")).toHaveTextContent("1");
     // all of the System's Registrations (canvas F6), not just the filtered rows
-    expect(screen.getByRole("tab", { name: "등록 목록 · 12", selected: true })).toBeInTheDocument();
+    expect(
+      screen.getByRole("tab", { name: "Project 목록 · 12", selected: true }),
+    ).toBeInTheDocument();
     expect(listQueries[0].get("team")).toBe("all");
   });
 
@@ -186,6 +188,7 @@ describe("SystemViewPage (S12) header and 등록 목록", () => {
     const c = screen.getByText("C-LSI / EVT1").closest("tr")!;
     expect(within(c).getByText("26-04-01 ~ 26-08-30")).toBeInTheDocument();
     expect(screen.getByText(/Item별 Input Group은 Item 목록으로 요약/)).toBeInTheDocument();
+    expect(screen.getByText(/^행 = 이 System을 추가한 Project·Revision 전체/)).toBeInTheDocument();
     // the first three columns by default
     expect(screen.getByRole("columnheader", { name: "Jira Project Key" })).toBeInTheDocument();
     expect(within(a).getByText("J-31")).toBeInTheDocument();
@@ -251,6 +254,7 @@ describe("SystemViewPage (S12) 값 비교", () => {
     const note = screen.getByText("알림 채널").closest("tr")!;
     expect(within(note).getAllByText("기본값")).toHaveLength(2);
     expect(screen.getByText("다른 값 3 · 한쪽에만 있는 Item 1")).toBeInTheDocument();
+    expect(screen.getByText(/값을 누르면 그 Project의 입력 화면$/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "기준 · A칩/EVT1 · v2" })).toBeInTheDocument();
   });
 
@@ -271,6 +275,11 @@ describe("SystemViewPage (S12) 값 비교", () => {
     await waitFor(() => expect(where()).toContain("regs=52"));
   });
 
+  it("asks for a Project to compare when none is picked", async () => {
+    renderAt(tree, "/systems/3?tab=compare");
+    expect(await screen.findByText("비교할 Project를 고르세요")).toBeInTheDocument();
+  });
+
   it("asks for another Registration when only one is picked, and adds it", async () => {
     server.use(
       http.get(`${API}/systems/3/compare`, () =>
@@ -278,7 +287,7 @@ describe("SystemViewPage (S12) 값 비교", () => {
       ),
     );
     renderAt(tree, "/systems/3?tab=compare&regs=31");
-    expect(await screen.findByText("비교할 등록을 추가하세요")).toBeInTheDocument();
+    expect(await screen.findByText("비교할 Project를 추가하세요")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("combobox", { name: "+ 비교 대상" }));
     await userEvent.click(await screen.findByTitle("B센서 / EVT0"));
     await waitFor(() => expect(where()).toContain("regs=31%2C40"));

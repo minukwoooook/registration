@@ -157,7 +157,7 @@ function AlarmRules({
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <b>Milestone 알람 규칙</b>
           <Typography.Text type="secondary">
-            Milestone 도래 전에 미등록·입력 필요 건을 메일로 알림
+            Milestone 도래 전에 추가 전·입력 필요 건을 메일로 알림
           </Typography.Text>
           <span style={{ flexGrow: 1 }} />
           <Button size="small" onClick={() => setEditing("new")}>

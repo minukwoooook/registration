@@ -331,8 +331,8 @@ test("a PM cannot delete a registration with typed values but an ADMIN can; hist
 
   let app = await open(page, `/registrations/${reg.id}`);
   await app.getByRole("button", { name: "변경 이력" }).click();
-  await expect(app.getByText("등록 생성: 직접 추가")).toBeVisible();
-  await expect(app.getByText("상태: (없음) → 입력 완료 (생성)")).toBeVisible();
+  await expect(app.getByText("추가 방식: 직접 추가")).toBeVisible();
+  await expect(app.getByText("상태: (없음) → 등록 완료 (생성)")).toBeVisible();
   await expect(app.getByText("Item 추가: Core")).toBeVisible();
   await expect(app.getByText("Jira Key: (없음) → DV-A")).toBeVisible();
   await expect(app.getByText("메모 · Core: (없음) → n1")).toBeVisible();
@@ -341,7 +341,7 @@ test("a PM cannot delete a registration with typed values but an ADMIN can; hist
   await app.getByRole("menuitem", { name: "삭제" }).click();
   await expect(
     app.getByText(
-      "직접 입력하거나 불러온 값이 있는 등록은 ADMIN만 지울 수 있습니다.",
+      "직접 입력하거나 불러온 값이 있는 System은 ADMIN만 지울 수 있습니다.",
     ),
   ).toBeVisible();
   await app.getByRole("button", { name: "확인" }).click();
@@ -383,7 +383,7 @@ test("a Revision별 System on a Project without Revisions: add the Revision from
   ).toBeVisible();
   await app.getByRole("radio", { name: `${sys.name} 선택` }).check();
   const plan = app.getByRole("region", { name: "선택한 System" });
-  await expect(plan.getByText("Revision마다 따로 등록합니다")).toBeVisible();
+  await expect(plan.getByText("Revision마다 따로 추가합니다")).toBeVisible();
   await expect(
     plan.getByText("이 Project에는 아직 Revision이 없습니다"),
   ).toBeVisible();
@@ -392,6 +392,6 @@ test("a Revision별 System on a Project without Revisions: add the Revision from
   await app.getByRole("button", { name: "추가", exact: true }).click();
   await plan.getByRole("button", { name: "정보 입력으로 →" }).click();
   await expect(app.getByText(/\/ EVT0$/)).toBeVisible();
-  await app.getByRole("button", { name: "저장하고 등록" }).click();
+  await app.getByRole("button", { name: "저장하고 추가" }).click();
   await expect(page.getByTestId("route")).toHaveText(/^\/registrations\/\d+/);
 });

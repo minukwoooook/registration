@@ -62,14 +62,14 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 ### 화면 단위 조회
 | 메서드 · 경로 | 화면 |
 |---|---|
-| `GET /overview?view=project\|system&team=mine\|all&status=ongoing\|all&system=&systemGroup=&q=` | S1 등록 현황. `team` 기본값은 `all`. `systemGroup`은 그룹 이름이고, 미분류는 `__NONE__`이다 |
+| `GET /overview?view=project\|system&team=mine\|all&status=ongoing\|all&system=&systemGroup=&q=` | S1 Project System 현황. `team` 기본값은 `all`. `systemGroup`은 그룹 이름이고, 미분류는 `__NONE__`이다 |
 | `GET /projects/{id}/hub` | S3 허브 |
 | `GET /projects/{id}/system-candidates?revisionId=` | S4 System 선택: 발행된 System(사용 중이거나 이미 등록됨)마다 Code, 이름, 설명, Scope, System Group(`group`, 미분류면 `null`), 담당자 이름, 이 Project(PR은 그 Revision)의 등록 ID·상태, 비활성이면 비활성화한 사용자 표시명과 시각(`deactivatedBy`, `deactivatedAt`, 아니면 `null`), 내가 담당 여부, 추천 사유(`recommend`, 허브와 같은 객체 목록)와 `daysLeft`, 선행(`predecessors: [ { systemId, name, description, scope, available, unavailableReason, registrationId, status, missingCount, revisions } ]`, 이 Project·Revision 기준. 항목 모양은 아래 등록 입력 폼의 `predecessors`와 같다). `revisionId`가 없으면 PR System의 추천은 모든 Revision의 사유를 합치고 `daysLeft`는 가장 작은 값이다. |
 | `POST /registration-plans` | S4 등록 계획(누락된 선행 System을 순서대로, 아래 예시) |
 | `GET /registrations/{id}/form` | S5 입력 |
 | `GET /systems/{id}/new-form?projectId=&revisionId=` | S4 입력 단계(Registration 생성 전 폼과 기본값 미리보기) |
 | `GET /registrations/{id}/history?cursor=` | S5 변경 이력(값 이력 + 이벤트 이력) |
-| `GET /systems/{id}/registrations?team=mine\|all&status=` | S12 등록 목록(아래 예시, `team` 기본값 `all`). 고를 수 있는 열과 모든 열의 값을 함께 돌려주고, 열 선택은 화면이 한다. |
+| `GET /systems/{id}/registrations?team=mine\|all&status=` | S12 Project 목록(아래 예시, `team` 기본값 `all`). 고를 수 있는 열과 모든 열의 값을 함께 돌려주고, 열 선택은 화면이 한다. |
 | `GET /systems/{id}/compare?regs=&base=` | S12 값 비교(아래 예시). `regs`는 이 System의 Registration ID 목록(1개 이상, 아니면 400), `base`가 없으면 첫 번째 |
 | `GET /health/heatmap?view=project\|revision&team=mine\|all&status=ongoing\|all&state=&projectIds=&systemIds=&systemGroup=` | S6 히트맵(`team` 기본값 `all`). `systemGroup`(미분류는 `__NONE__`)은 `systemIds`와 같은 방식으로 열과 `summary`를 좁히고(둘 다 있으면 둘 다 적용), 그 그룹 System의 칸이 없는 행을 뺀다. `systemIds`도 같아서, 고른 System의 칸이 없는 행을 뺀다. `state`(ERROR/WARNING/…)는 상태별 건수 카드 필터로, 그 상태인 칸만 남긴다(`summary`는 그대로). `projectOptions`는 팀·상태 필터만 적용한 Project 목록(Project 필터용) |
 | `GET /health/{regId}/history?cursor=&limit=` | S6 체크 이력 `{ entries: [{ status, message, checkedAt }], nextCursor }`, 최신순 |
@@ -325,7 +325,7 @@ Section과 Input은 System 정의(Draft 저장 형식)와 같은 모양이다. `
 
 ### `GET /systems/{id}/compare?regs=31,40,52&base=31`
 ```json
-{ "system": { "systemId": 3, "systemCode": "DVFS", "systemName": "DVFS", "scope": "PR", "…": "등록 목록과 같음" },
+{ "system": { "systemId": 3, "systemCode": "DVFS", "systemName": "DVFS", "scope": "PR", "…": "Project 목록과 같음" },
   "base": 31,
   "columns": [ { "registrationId": 31, "label": "A칩/EVT1", "versionNo": 2, "status": "INCOMPLETE", "missingCount": 1 } ],
   "rows": [

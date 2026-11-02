@@ -68,7 +68,7 @@ def test_deactivate_and_reactivate_record_events_and_recompute(api, admin_conn, 
 
 def test_a_deactivated_registration_cannot_be_edited_until_reactivated(api, reg):
     api.post(f"{REG}/{reg}/deactivate", headers=PM)
-    msg = "비활성인 등록은 수정할 수 없습니다"
+    msg = "비활성인 System은 수정할 수 없습니다"
 
     r = api.patch(
         f"{REG}/{reg}/values",

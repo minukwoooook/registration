@@ -154,9 +154,9 @@ test("S1 and S6 narrow rows and counts to the System Group", async ({
   const row = app.getByRole("row", { name: new RegExp(both.code) });
   await expect(row.getByRole("img")).toHaveAttribute(
     "aria-label",
-    "진행: 입력 완료 1, 입력 필요 0, 추가 필요 0",
+    "진행: 등록 완료 1, 입력 필요 0, 추가 필요 0",
   );
-  await expect(row.getByLabel("입력 완료 1", { exact: true })).toBeVisible();
+  await expect(row.getByLabel("등록 완료 1", { exact: true })).toBeVisible();
   await expect(
     app.getByRole("row", { name: new RegExp(otherOnly.code) }),
   ).toHaveCount(0);

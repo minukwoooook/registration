@@ -73,13 +73,13 @@ describe("RevisionHeaders", () => {
     renderAt(<RevisionHeaders revisions={[]} onChanged={vi.fn()} />);
     expect(
       screen.getByText(
-        "아직 Revision이 없습니다 · Revision별 System은 먼저 [+ Revision 추가]로 Revision을 추가한 뒤 등록하세요",
+        "아직 Revision이 없습니다 · Revision별 System은 먼저 [+ Revision 추가]로 Revision을 추가한 뒤 System을 추가하세요",
       ),
     ).toBeInTheDocument();
     cleanup();
     show();
     expect(
-      screen.getByText("Revision별로 등록된 System이 없습니다 · [+ System 추가]에서 추가하세요"),
+      screen.getByText("Revision별로 추가된 System이 없습니다 · [+ System 추가]에서 추가하세요"),
     ).toBeInTheDocument();
   });
 
@@ -132,7 +132,7 @@ describe("RevisionHeaders", () => {
     const dialog = await screen.findByRole("dialog");
     expect(dialog).toHaveTextContent("EVT1을(를) 삭제할까요?");
     expect(
-      within(dialog).getByText("등록된 System 2건과 입력값도 함께 지워지며 되돌릴 수 없습니다."),
+      within(dialog).getByText("추가된 System 2건과 입력값도 함께 지워지며 되돌릴 수 없습니다."),
     ).toBeInTheDocument();
   });
 
@@ -144,6 +144,6 @@ describe("RevisionHeaders", () => {
     await userEvent.click(await screen.findByText("삭제"));
     const dialog = await screen.findByRole("dialog");
     expect(dialog).toHaveTextContent("PROTO을(를) 삭제할까요?");
-    expect(within(dialog).queryByText(/등록된 System/)).toBeNull();
+    expect(within(dialog).queryByText(/추가된 System/)).toBeNull();
   });
 });

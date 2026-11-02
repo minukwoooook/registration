@@ -17,8 +17,8 @@ import { ProjectTable, SystemTable, type Sort, type SortKey } from "./OverviewTa
 
 const SORT_KEYS: SortKey[] = ["registered", "inProgress", "incomplete", "addNeeded"];
 
-// S1 등록 현황 (/overview, canvas F1 · F1b · F2). Filters, sort and scroll live in the URL; the
-// hub's [← 등록 현황] comes back to the last address (app/overviewReturn).
+// S1 Project System 현황 (/overview, canvas F1 · F1b · F2). Filters, sort and scroll live in the
+// URL; the hub's [← Project System 현황] comes back to the last address (app/overviewReturn).
 export function OverviewPage() {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
@@ -204,7 +204,7 @@ export function OverviewPage() {
       ) : (
         <>
           <StatPanel
-            label="등록 요약"
+            label="현황 요약"
             items={[
               {
                 key: "first",
@@ -213,7 +213,7 @@ export function OverviewPage() {
               },
               {
                 key: "inProgress",
-                label: "입력 완료",
+                label: "등록 완료",
                 value: stats.inProgress,
               },
               {
@@ -253,7 +253,7 @@ export function OverviewPage() {
                 style={{ display: "flex", alignItems: "center", gap: 10, padding: "0 23px 14px" }}
               >
                 <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                  {systemName}가 등록되었거나 추가 필요인 Project {data.data.rows.length}건
+                  {systemName}가 추가되었거나 추가 필요인 Project {data.data.rows.length}건
                 </Typography.Text>
                 <span style={{ flexGrow: 1 }} />
                 <Link to={`/systems/${system}`} style={linkButton()}>

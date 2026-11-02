@@ -21,7 +21,7 @@ from app.services.registrations import display_name
 _STATUS_TEXT = {
     None: "추가 전",
     "INCOMPLETE": "입력 필요",
-    "IN_PROGRESS": "입력 완료",
+    "IN_PROGRESS": "등록 완료",
     "DONE": "지원 종료",
     "DEACTIVATED": "비활성",
 }

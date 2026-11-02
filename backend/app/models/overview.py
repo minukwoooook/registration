@@ -1,4 +1,4 @@
-"""Models for S1 등록 현황 (GET /overview)."""
+"""Models for S1 Project System 현황 (GET /overview)."""
 
 from datetime import date
 

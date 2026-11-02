@@ -127,9 +127,14 @@ describe("HealthPage (S6 시스템 현황)", () => {
       team: "all",
       status: "ongoing",
     });
-    const cards = screen.getByRole("region", { name: "상태별 등록 건수" });
+    const cards = screen.getByRole("region", { name: "상태별 건수" });
     expect(within(cards).getAllByRole("button")).toHaveLength(6);
     expect(within(cards).getByRole("button", { name: /입력 필요\s*2/ })).toBeInTheDocument();
+    expect(within(cards).getByText("필수 입력이 빈 건")).toBeInTheDocument();
+    expect(
+      screen.getByText("추가된 System 기준 · 요약 칸을 누르면 그 상태만 필터"),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/정상에는 체크 쿼리 없는 등록 완료 포함/)).toBeInTheDocument();
     expect(within(cards).getByRole("button", { name: /지원 종료\s*0/ })).toBeInTheDocument();
     const legend = screen.getByRole("list", { name: "범례" });
     expect(
