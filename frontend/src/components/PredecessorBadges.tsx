@@ -21,7 +21,7 @@ const UNAVAILABLE: Record<string, string> = { NOT_PUBLISHED: "미발행", NOT_IN
 const addPath = (projectId: number, systemId: number, revisionId: number | null) =>
   `/projects/${projectId}/systems/new?${revisionId != null ? `revision=${revisionId}&` : ""}system=${systemId}`;
 
-// "선행 시스템: TraceX [입력 완료] DVFS [+ 추가]" in the S5 header and the S4 input step
+// "선행 시스템: TraceX [등록 완료] DVFS [+ 추가]" in the S5 header and the S4 input step
 // (screens.md → S5 선행 배지). A registered predecessor links to its input screen; a missing one
 // to S4 with it picked (only `addable`: not in the S4 input step); "값 필요 N" marks one whose
 // status looks fine while this Registration still waits on its values. A PR predecessor of a P

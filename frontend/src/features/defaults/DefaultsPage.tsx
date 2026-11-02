@@ -135,7 +135,7 @@ function ProductTypeDefaults({ code, name }: { code: string; name: string }) {
             columns={[
               { title: "System", key: "name", render: (_, r) => <b>{r.systemName}</b> },
               {
-                title: "등록 단위",
+                title: "추가 단위",
                 key: "scope",
                 render: (_, r) => <span style={chip}>{SCOPE_LABEL[r.scope]}</span>,
               },

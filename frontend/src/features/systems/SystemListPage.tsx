@@ -95,7 +95,7 @@ export function SystemListPage() {
           },
           { title: "담당", render: (_, s) => s.owners.map((o) => o.name).join(", ") || "─" },
           {
-            // 진행 = 입력 필요 + 입력 완료 (screens.md → S7)
+            // 진행 = 입력 필요 + 등록 완료 (screens.md → S7)
             title: "등록 수",
             render: (_, s) => (
               <span
@@ -277,7 +277,7 @@ function AddSystemDialog({
         <Form.Item
           label="Scope"
           required
-          extra="등록 단위입니다. Registration이 생기면 바꿀 수 없습니다"
+          extra="추가 단위입니다. Registration이 생기면 바꿀 수 없습니다"
         >
           <Radio.Group value={scope} onChange={(e) => setScope(e.target.value)}>
             <Radio value="P">Project (P)</Radio>

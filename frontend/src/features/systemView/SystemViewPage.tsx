@@ -87,7 +87,7 @@ function Pick({ on, children, ...rest }: { on: boolean; children: string; onClic
   );
 }
 
-// --- 등록 목록 --------------------------------------------------------------------------------
+// --- Project 목록 ---------------------------------------------------------------------------
 
 function ListTab({ sid, data }: { sid: number; data: RegistrationList }) {
   const [params, setParams] = useSearchParams();
