@@ -139,6 +139,7 @@ function RegistrationScreen({ regId }: { regId: number }) {
   });
 
   const askDelete = async () => {
+    if (!reg) return;
     const plan = await apiFetch<RegDeleteDryRun>(`/registrations/${regId}?dryRun=true`, {
       method: "DELETE",
     });
