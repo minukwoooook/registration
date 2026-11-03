@@ -195,11 +195,8 @@ export function ProjectTable({
             </div>
           ),
         },
-        {
-          title: "Revision 수 · PRA Date",
-          key: "revisions",
-          render: (_, r) => `${r.revisionCount} · ${r.praDate ? r.praDate.slice(2) : "PRA 미정"}`,
-        },
+        { title: "Revision 수", key: "revisions", render: (_, r) => r.revisionCount },
+        { title: "PRA Date", key: "praDate", render: (_, r) => r.praDate ?? "PRA 미정" },
         ...COUNT_COLUMNS.map((c) => ({
           title: c.title,
           key: c.key,

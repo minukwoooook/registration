@@ -52,10 +52,10 @@ describe("ProjectTable", () => {
     const noPlm = screen.getByText("D커스텀").closest("tr")!;
     expect(noPlm.querySelector(".reg-sub")).toBeNull();
     expect(within(row).getByText("SoC")).toBeInTheDocument();
-    expect(
-      screen.getByRole("columnheader", { name: "Revision 수 · PRA Date" }),
-    ).toBeInTheDocument();
-    expect(within(row).getByText("2 · 26-07-22")).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Revision 수" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "PRA Date" })).toBeInTheDocument();
+    expect(within(row).getByRole("cell", { name: "2" })).toBeInTheDocument();
+    expect(within(row).getByRole("cell", { name: "2026-07-22" })).toBeInTheDocument();
     expect(within(row).getByLabelText("등록 완료 6")).toBeInTheDocument();
     expect(within(row).getByLabelText("입력 필요 2")).toBeInTheDocument();
     expect(within(row).getByLabelText("추가 필요 1")).toBeInTheDocument();
@@ -73,7 +73,7 @@ describe("ProjectTable", () => {
       "등록 완료 6 · 입력 필요 2 · 추가 필요 1",
     );
     const empty = screen.getByText("D커스텀").closest("tr")!;
-    expect(within(empty).getByText("0 · PRA 미정")).toBeInTheDocument();
+    expect(within(empty).getByText("PRA 미정")).toBeInTheDocument();
     await userEvent.click(row);
     expect(onOpen).toHaveBeenCalledWith(1);
   });

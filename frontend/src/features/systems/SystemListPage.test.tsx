@@ -83,6 +83,10 @@ describe("SystemListPage (S7)", () => {
     expect(within(bus).getByText("박서연")).toBeInTheDocument();
     expect(within(bus).getByText("v2")).toBeInTheDocument();
     expect(within(bus).getByLabelText("등록 수 진행 11 / 전체 12")).toHaveTextContent("11/12");
+    expect(screen.getByRole("columnheader", { name: "수정일시" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "수정자" })).toBeInTheDocument();
+    expect(within(bus).getByRole("cell", { name: "2026-09-29 10:00:00" })).toBeInTheDocument();
+    expect(within(bus).getByRole("cell", { name: "adm01" })).toBeInTheDocument();
     const jira = screen.getByText("Jira").closest("tr")!;
     expect(within(jira).getByText("미발행")).toBeInTheDocument();
     expect(within(jira).getByText("Draft")).toBeInTheDocument();

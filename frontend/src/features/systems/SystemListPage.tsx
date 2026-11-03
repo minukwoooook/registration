@@ -166,12 +166,16 @@ export function SystemListPage() {
               ),
           },
           {
-            title: "수정",
+            title: "수정일시",
             render: (_, s) => (
               <Typography.Text type="secondary">
-                {s.updatedAt.slice(5, 10)} {s.updatedBy}
+                {s.updatedAt.slice(0, 19).replace("T", " ")}
               </Typography.Text>
             ),
+          },
+          {
+            title: "수정자",
+            render: (_, s) => <Typography.Text type="secondary">{s.updatedBy}</Typography.Text>,
           },
         ]}
       />

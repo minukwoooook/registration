@@ -56,7 +56,7 @@ flowchart LR
 ## PM 화면
 
 ### S1 Project System 현황
-- Project 기준 보기: Project 1줄 요약 표(펼침 없음). System 필터를 걸면 해당 System 상태 열이 추가된다. Project 칸은 큰 글씨 PLM Project Name(없으면 표시명), 아래 작은 글씨 표시명(팀별 과제명, 없으면 Project NickName)이고 Project Code는 쓰지 않는다.
+- Project 기준 보기: Project 1줄 요약 표(펼침 없음). System 필터를 걸면 해당 System 상태 열이 추가된다. Project 칸은 큰 글씨 PLM Project Name(없으면 표시명), 아래 작은 글씨 표시명(팀별 과제명, 없으면 Project NickName)이고 Project Code는 쓰지 않는다. 그 오른쪽에 "Revision 수" 열과 "PRA Date" 열을 따로 두고, PRA Date는 `YYYY-MM-DD`(없으면 "PRA 미정")로 쓴다.
 - System 기준 보기: System 행 + Project 상태 칩(미등록 칸은 추가 필요만).
 - 제목 "Project System 현황", 설명(사용법 안내) "Project를 눌러 System을 추가하고 정보를 입력하세요. 입력 필요 건수는 아래 표에서 확인할 수 있습니다.", 오른쪽 [+ Project](primary).
 - 위에서부터 요약 패널 → 알림 배너 → 데이터 패널(밑줄 탭 [Project 기준 | System 기준] → 필터 행 → 표 → 결과 수 "Project N개" / "System N개"). 필터는 요약·알림·표를 모두 바꾼다(검색어만 알림에 적용하지 않는다, spec.md → 등록 현황 페이지). 탭은 표와 요약 첫 칸을 바꾼다.
@@ -145,7 +145,7 @@ flowchart LR
 
 ### S7 System 목록
 - 상단: System Group 필터(전체 / 그룹들 / 미분류).
-- 열: System Group(비어 있으면 "미분류"), System, Code, Scope, 담당, 버전 상태(Draft 여부 표시), 등록 수(진행/전체, 진행 = 입력 필요 + 등록 완료), 기본 적용 Product Type, 상태 체크 사용 여부, 수정자·수정일.
+- 열: System Group(비어 있으면 "미분류"), System, Code, Scope, 담당, 버전 상태(Draft 여부 표시), 등록 수(진행/전체, 진행 = 입력 필요 + 등록 완료), 기본 적용 Product Type, 상태 체크 사용 여부, 수정일시(`YYYY-MM-DD HH:mm:ss`), 수정자(Knox ID).
 - **새 System** 대화상자: System Group\*, 이름\*, System Code, Scope\*, 설명, 담당자(Knox ID) 순서로 둔다(기본 정보 탭의 사용 여부를 뺀 전부, `*`는 필수 표시). [저장]은 Group·이름·Code·Scope가 채워져야 켜진다. 담당자(Knox ID)는 기본 정보 탭과 같은 입력칸이다. System Group은 필수이고 자동완성 입력칸이다. 이미 쓰이는 그룹을 고르거나 새 이름을 입력한다. 후보는 대소문자를 무시한 부분 일치로 찾고, 대소문자를 무시하고 입력과 같은 그룹을 맨 위에, 나머지는 이름순으로 둔다. 새 이름이면 "새 그룹으로 저장됩니다"를, 기존 그룹과 대소문자만 다르면 "대소문자만 다른 기존 그룹 '<이름>'이 있습니다" 경고를 보여준다(저장은 막지 않는다). 이름을 입력하면 Code가 자동으로 채워지고, 사용자가 고칠 수 있다(spec.md "Key 자동 생성"). Code 칸 안내: "담당자가 View에서 `SYSTEM_CODE = '<code>'`로 이 System의 등록을 조회할 때 쓰는 이름입니다. 만든 뒤에는 바꿀 수 없습니다."
 
 ### S8 System 편집
