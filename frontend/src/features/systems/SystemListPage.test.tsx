@@ -53,6 +53,13 @@ describe("SystemListPage (S7)", () => {
     renderAt(tree, "/admin/systems");
     await screen.findByText("Bus Config");
     expect(screen.getByRole("table")).toHaveStyle({ width: "max-content" });
+    // many columns: narrower side padding, every cell at the body size (style.md → 표)
+    expect(screen.getByRole("table").closest(".ant-table-wrapper")).toHaveClass(
+      "reg-table-compact",
+    );
+    for (const text of ["2026-09-29 10:00:00", "adm01"]) {
+      expect(screen.getByText(text)).not.toHaveClass("ant-typography");
+    }
   });
 
   it("lists systems with scope, owners and version state", async () => {

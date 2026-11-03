@@ -100,6 +100,7 @@
 **표**
 - `width: 100%; border-collapse: collapse; white-space: nowrap`. 헤더는 작고 옅은 글자, 행 사이에 얇은 선(네모 격자 금지).
 - Project 칸은 두 줄(PLM Project Name 13px, 그 아래 표시명 11px. 내용은 [screens.md](screens.md) S1). Registration 상태 배지는 padding `4px 8px`, radius 5px, 점 5px, gap 6px. 진행률은 트랙 85×4px, 채도 낮은 파랑.
+- S7 System 목록은 열이 많아 셀 좌우 padding을 12px로 줄인다(`reg-table-compact`). 셀 글자는 모두 표 본문 크기(12px)다.
 - 빈 결과는 패널 안 가운데에 안내(padding 50px). 하단 결과 수는 11px.
 - 열과 기능(정렬, URL 상태, 스크롤 복원)은 화면 설명을 따른다.
 

@@ -66,6 +66,7 @@ export function SystemListPage() {
         </Button>
       </AdminToolbar>
       <Table
+        className="reg-table-compact"
         rowKey="id"
         loading={systems.isPending}
         dataSource={shown}
@@ -168,14 +169,12 @@ export function SystemListPage() {
           {
             title: "수정일시",
             render: (_, s) => (
-              <Typography.Text type="secondary">
-                {s.updatedAt.slice(0, 19).replace("T", " ")}
-              </Typography.Text>
+              <span style={{ color: C.muted }}>{s.updatedAt.slice(0, 19).replace("T", " ")}</span>
             ),
           },
           {
             title: "수정자",
-            render: (_, s) => <Typography.Text type="secondary">{s.updatedBy}</Typography.Text>,
+            render: (_, s) => <span style={{ color: C.muted }}>{s.updatedBy}</span>,
           },
         ]}
       />
