@@ -17,7 +17,7 @@ def pivot_sql(
     version: int | None = None,
     section: str = "common",
     active_only: bool = Query(False, alias="activeOnly"),
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
 ):
     system = system_or_404(conn, system_id)
     return service.pivot_sql(conn, system, version, section, active_only)

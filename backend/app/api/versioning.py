@@ -28,7 +28,7 @@ router = APIRouter()
 @router.post("/systems/{system_id}/draft", response_model=VersionDefinitionOut, status_code=201)
 def create_draft(
     system_id: int,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     system_or_404(conn, system_id)
@@ -36,7 +36,7 @@ def create_draft(
 
 
 @router.get("/systems/{system_id}/draft", response_model=VersionDefinitionOut)
-def get_draft(system_id: int, conn: oracledb.Connection = Depends(get_conn)):
+def get_draft(system_id: int, conn: oracledb.Connection = Depends(get_conn, scope="function")):
     system_or_404(conn, system_id)
     return service.view_draft(conn, system_id)
 
@@ -45,7 +45,7 @@ def get_draft(system_id: int, conn: oracledb.Connection = Depends(get_conn)):
 def save_draft(
     system_id: int,
     body: Definition,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     s = system_or_404(conn, system_id)
@@ -54,7 +54,7 @@ def save_draft(
 
 
 @router.delete("/systems/{system_id}/draft", status_code=204)
-def discard_draft(system_id: int, conn: oracledb.Connection = Depends(get_conn)):
+def discard_draft(system_id: int, conn: oracledb.Connection = Depends(get_conn, scope="function")):
     system_or_404(conn, system_id)
     service.discard_draft(conn, system_id)
     return Response(status_code=204)
@@ -64,7 +64,7 @@ def discard_draft(system_id: int, conn: oracledb.Connection = Depends(get_conn))
 def publish(
     system_id: int,
     body: PublishIn,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     s = system_or_404(conn, system_id)
@@ -72,13 +72,13 @@ def publish(
 
 
 @router.get("/systems/{system_id}/versions", response_model=list[VersionSummary])
-def list_versions(system_id: int, conn: oracledb.Connection = Depends(get_conn)):
+def list_versions(system_id: int, conn: oracledb.Connection = Depends(get_conn, scope="function")):
     system_or_404(conn, system_id)
     return repo.list_versions(conn, system_id)
 
 
 @router.get("/versions/{version_id}", response_model=VersionDefinitionOut)
-def get_version(version_id: int, conn: oracledb.Connection = Depends(get_conn)):
+def get_version(version_id: int, conn: oracledb.Connection = Depends(get_conn, scope="function")):
     return service.view_version(conn, version_id)
 
 
@@ -86,7 +86,7 @@ def get_version(version_id: int, conn: oracledb.Connection = Depends(get_conn)):
 def apply_preview(
     version_id: int,
     body: VersionApplyPreviewIn,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     return version_apply.preview(conn, version_id, body, user)
@@ -96,7 +96,7 @@ def apply_preview(
 def apply(
     version_id: int,
     body: VersionApplyIn,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     return version_apply.apply(conn, version_id, body, user)
@@ -106,7 +106,7 @@ def apply(
 def patch_display(
     version_id: int,
     body: DisplayPatch,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     service.patch_display(conn, version_id, body, user.user_id)

@@ -49,7 +49,7 @@ def _revision_or_404(conn: oracledb.Connection, revision_id: int) -> RevisionRow
 def add(
     project_id: int,
     body: RevisionIn,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     project_or_404(conn, project_id)
@@ -66,7 +66,7 @@ def add(
 def update(
     revision_id: int,
     body: RevisionPatch,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     r = _revision_or_404(conn, revision_id)
@@ -87,7 +87,7 @@ def update(
 def delete(
     revision_id: int,
     dryRun: bool = False,  # noqa: N803 (query parameter name)
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     """Deletes the Revision with its PR Registrations, only if the requester may delete them."""

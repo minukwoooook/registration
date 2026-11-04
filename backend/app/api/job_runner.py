@@ -11,5 +11,5 @@ router = APIRouter()
 
 
 @router.get("/jobs/{job_id}", response_model=JobOut)
-def get_job(job_id: int, conn: oracledb.Connection = Depends(get_conn)):
+def get_job(job_id: int, conn: oracledb.Connection = Depends(get_conn, scope="function")):
     return service.get(conn, job_id)

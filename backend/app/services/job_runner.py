@@ -11,6 +11,7 @@ from collections.abc import Callable
 import oracledb
 
 from app.api.errors import ApiError
+from app.db import commit, unit_of_work
 from app.models.health import JobOut
 from app.repositories import job_runner as repo
 
@@ -32,32 +33,26 @@ def start(conn, job_type: str, user_id: str) -> tuple[int, bool]:
 
 
 def execute(pool: oracledb.ConnectionPool, job_id: int, work: Work) -> None:
-    conn = pool.acquire()
+    """Each commit also runs the after-commit work registered so far (app.db.commit); a failure
+    rolls back and drops the rest, and is recorded on a fresh connection (the job's may be closed,
+    e.g. by a query timeout)."""
     try:
+        with unit_of_work(pool) as conn:
 
-        def started(total: int) -> None:
-            repo.set_total(conn, job_id, total)
-            conn.commit()
+            def started(total: int) -> None:
+                repo.set_total(conn, job_id, total)
+                commit(conn)
 
-        def checked() -> None:
-            repo.step(conn, job_id)
-            conn.commit()
+            def checked() -> None:
+                repo.step(conn, job_id)
+                commit(conn)
 
-        try:
             work(conn, started, checked)
-        except Exception as e:
-            log.exception("job %s failed", job_id)
-            if conn.is_healthy():
-                conn.rollback()
-            else:  # closed (e.g. by a query timeout): record the failure on a fresh connection
-                pool.release(conn)
-                conn = pool.acquire()
-            repo.finish(conn, job_id, str(e) or type(e).__name__)
-        else:
             repo.finish(conn, job_id)
-        conn.commit()
-    finally:
-        pool.release(conn)
+    except Exception as e:
+        log.exception("job %s failed", job_id)
+        with unit_of_work(pool) as conn:
+            repo.finish(conn, job_id, str(e) or type(e).__name__)
 
 
 def get(conn, job_id: int) -> JobOut:

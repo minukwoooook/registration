@@ -15,7 +15,7 @@ router = APIRouter(prefix="/systems/{system_id}/alarm-rules")
 @router.get("", response_model=list[AlarmRuleOut])
 def list_rules(
     system_id: int,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     system_or_404(conn, system_id)
@@ -26,7 +26,7 @@ def list_rules(
 def create_rule(
     system_id: int,
     body: AlarmRuleIn,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     system_or_404(conn, system_id)
@@ -38,7 +38,7 @@ def update_rule(
     system_id: int,
     rule_id: int,
     body: AlarmRulePatch,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     system_or_404(conn, system_id)
@@ -46,7 +46,9 @@ def update_rule(
 
 
 @router.delete("/{rule_id}", status_code=204)
-def delete_rule(system_id: int, rule_id: int, conn: oracledb.Connection = Depends(get_conn)):
+def delete_rule(
+    system_id: int, rule_id: int, conn: oracledb.Connection = Depends(get_conn, scope="function")
+):
     system_or_404(conn, system_id)
     service.delete(conn, system_id, rule_id)
     return Response(status_code=204)

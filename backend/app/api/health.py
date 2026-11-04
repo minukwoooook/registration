@@ -31,7 +31,7 @@ def get_heatmap(
     project_ids: str = Query("", alias="projectIds"),
     system_ids: str = Query("", alias="systemIds"),
     system_group: str | None = Query(None, alias="systemGroup"),  # __NONE__ = unclassified
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     return heatmap.heatmap(
@@ -43,13 +43,12 @@ def get_heatmap(
 def run_all(
     request: Request,
     background: BackgroundTasks,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     """Every check in the background; a check already running is joined (D6)."""
     job_id, new = job_runner.start(conn, "HEALTH_ALL", user.user_id)
-    conn.commit()  # the job's own connection must see the JOB_RUN row
-    if new:
+    if new:  # background tasks run after the commit, so the job's connection sees the JOB_RUN row
         link_base = request.app.state.settings.mail_link_base
 
         def work(job_conn, started, checked):
@@ -64,7 +63,7 @@ def history(
     reg_id: int,
     cursor: str | None = None,
     limit: int = Query(50, ge=1, le=200),
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
 ):
     return service.history(conn, reg_id, cursor, limit)
 
@@ -73,7 +72,7 @@ def history(
 def run_one(
     reg_id: int,
     request: Request,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     return service.run_one(conn, reg_id, request.app.state.settings.mail_link_base, user.user_id)

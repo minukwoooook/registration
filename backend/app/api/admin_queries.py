@@ -47,14 +47,14 @@ def _get_or_404(conn: oracledb.Connection, query_id: int) -> AdminQueryOut:
 
 
 @router.get("", response_model=list[AdminQueryOut])
-def list_queries(conn: oracledb.Connection = Depends(get_conn)):
+def list_queries(conn: oracledb.Connection = Depends(get_conn, scope="function")):
     return repo.list_all(conn)
 
 
 @router.post("", response_model=AdminQueryOut, status_code=201)
 def create_query(
     body: QueryIn,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     query_executor.validate(body.sql_text, body.purpose)
@@ -65,7 +65,7 @@ def create_query(
 @router.post("/test", response_model=QueryTestOut)
 def test_query(
     body: QueryTestIn,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     binds = {**body.binds, "user_id": user.user_id}
@@ -95,7 +95,7 @@ def test_query(
 
 
 @router.get("/{query_id}", response_model=AdminQueryOut)
-def get_query(query_id: int, conn: oracledb.Connection = Depends(get_conn)):
+def get_query(query_id: int, conn: oracledb.Connection = Depends(get_conn, scope="function")):
     return _get_or_404(conn, query_id)
 
 
@@ -103,7 +103,7 @@ def get_query(query_id: int, conn: oracledb.Connection = Depends(get_conn)):
 def update_query(
     query_id: int,
     body: QueryPatch,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     q = _get_or_404(conn, query_id)
@@ -115,7 +115,7 @@ def update_query(
 
 
 @router.delete("/{query_id}", status_code=204)
-def delete_query(query_id: int, conn: oracledb.Connection = Depends(get_conn)):
+def delete_query(query_id: int, conn: oracledb.Connection = Depends(get_conn, scope="function")):
     q = _get_or_404(conn, query_id)
     if q.references:
         raise ApiError(409, "RULE_VIOLATION", "사용 중인 쿼리는 삭제할 수 없습니다")

@@ -1,6 +1,7 @@
 """Job runner: [지금 체크] runs every Health Check in the background and reports progress through
 JOB_RUN (D6; api.md → POST /health/run-all, GET /jobs/{jobId})."""
 
+from app.db import after_commit
 from app.engine import query_executor
 from app.engine.query_executor import QueryPurpose
 from app.services import health
@@ -92,6 +93,37 @@ def test_a_query_timeout_that_closes_the_connection_fails_the_job(api, admin_con
     assert (got["status"], got["total"], got["done"]) == ("FAILED", 5, 1)
     assert got["error"] == "쿼리 타임아웃으로 DB 연결이 끊겼습니다"
     assert got["finishedAt"]
+
+
+def test_each_commit_of_a_job_runs_the_after_commit_work_registered_so_far(api, monkeypatch):
+    ran = []
+
+    def work(conn, link_base, by, started, checked):
+        after_commit(conn, lambda: ran.append("before total"))
+        started(2)
+        ran.append("total")
+        after_commit(conn, lambda: ran.append("step"))
+        checked()
+        ran.append("checked")
+        after_commit(conn, lambda: ran.append("at finish"))
+
+    monkeypatch.setattr(health, "run_all", work)
+    assert job(api, run_all(api).json()["jobId"])["status"] == "DONE"
+    assert ran == ["before total", "total", "step", "checked", "at finish"]
+
+
+def test_a_failed_job_drops_the_after_commit_work_not_yet_committed(api, monkeypatch):
+    ran = []
+
+    def work(conn, link_base, by, started, checked):
+        started(2)
+        after_commit(conn, lambda: ran.append("lost"))
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(health, "run_all", work)
+    got = job(api, run_all(api).json()["jobId"])
+    assert (got["status"], got["total"], got["error"]) == ("FAILED", 2, "boom")
+    assert ran == []
 
 
 def test_an_unknown_job_is_404(api):

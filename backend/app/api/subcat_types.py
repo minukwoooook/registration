@@ -49,14 +49,14 @@ def _check_name_free(conn: oracledb.Connection, name: str, *, except_id: int | N
 
 
 @router.get("", response_model=list[SubcatTypeOut])
-def list_types(conn: oracledb.Connection = Depends(get_conn)):
+def list_types(conn: oracledb.Connection = Depends(get_conn, scope="function")):
     return repo.list_all(conn)
 
 
 @router.post("", response_model=SubcatTypeOut, status_code=201)
 def create_type(
     body: SubcatTypeIn,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     _check_list_query(conn, body.list_query_id)
@@ -80,7 +80,7 @@ def create_type(
 def update_type(
     type_id: int,
     body: SubcatTypePatch,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     t = _get_or_404(conn, type_id)
@@ -101,7 +101,7 @@ def update_type(
 
 
 @router.delete("/{type_id}", status_code=204)
-def delete_type(type_id: int, conn: oracledb.Connection = Depends(get_conn)):
+def delete_type(type_id: int, conn: oracledb.Connection = Depends(get_conn, scope="function")):
     t = repo.get(conn, type_id)
     if t is not None and t.type_code == USER_DEFINED:
         raise ApiError(409, "RULE_VIOLATION", "User Defined는 삭제할 수 없습니다")

@@ -11,5 +11,5 @@ router = APIRouter()
 
 
 @router.post("/registration-plans", response_model=PlanOut)
-def create_plan(body: PlanIn, conn: oracledb.Connection = Depends(get_conn)):
+def create_plan(body: PlanIn, conn: oracledb.Connection = Depends(get_conn, scope="function")):
     return service.plan(conn, body)

@@ -26,14 +26,14 @@ def _list(conn: oracledb.Connection) -> list[ProjectTeamsOut]:
 
 
 @router.get("", response_model=list[ProjectTeamsOut])
-def list_all(conn: oracledb.Connection = Depends(get_conn)):
+def list_all(conn: oracledb.Connection = Depends(get_conn, scope="function")):
     return _list(conn)
 
 
 @router.put("", response_model=list[ProjectTeamsOut])
 def put_all(
     body: BulkAliasesPut,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     for item in body.projects:

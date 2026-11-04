@@ -64,8 +64,8 @@
 | [P9zm 입력 폼 시트](plan/P9zm-input-form-sheet.md) | 완료 | 2026-10-29 | `p9zm-done` |
 | [P9zk S8 설정 패널](plan/P9zk-s8-settings-and-review.md) | 완료 | 2026-10-29 | `p9zk-done` |
 | [P9zn 화면 용어: 추가 · 등록 완료](plan/P9zn-add-and-registered-wording.md) | 완료 | 2026-11-03 | `p9zn-done` |
-| [P9zp 트랜잭션 경계](plan/P9zp-transaction-boundary.md) | 진행 중 | | |
-| [P9zo Sync Query](plan/P9zo-sync-query.md) | 대기 (P9zp 뒤, 설계 수정 중) | | |
+| [P9zp 트랜잭션 경계](plan/P9zp-transaction-boundary.md) | 완료 | 2026-11-05 | `p9zp-done` |
+| [P9zo Sync Query](plan/P9zo-sync-query.md) | 대기 (설계 수정 중) | | |
 | P10 이관 준비 | 대기 | | |
 | P11 배치 연동 (Airflow) | 대기 | | |
 
@@ -93,6 +93,7 @@ P10(이관 준비) 이전에 정리해 둔 것이다. 각 항목의 출처는 �
 - E2E는 `db-reset` 기준이다. snapshot을 깐 상태에서는 돌려 보지 않았다 ([notes.md](progress/notes.md) 「로컬 DB snapshot」).
 - E2E가 한 번씩 실패하고 원인을 조사하지 않았다: P0 "an ADMIN sees the ADMIN menu"(iframe 5초), P3 "a team's alias …", P4 "a regex mismatch and a value over 4000 bytes …"(P9l 전체 실행에서 실패, 단독 재실행은 통과). 다시 나오면 해당 대기 조건을 본다. P8 상태 체크 탭 대기는 [P9zi](progress/P9zi-s8-form-editor-layout.md)에서 원인을 확인·수정하고 3회 연속 통과했다.
 - Vitest 전체 실행에서 `HealthTab` "shows the binds of this System's check query"가 한 번씩 실패한다(P9ze·P9zf에서 각 1회, 단독 재실행은 통과). 원인은 조사하지 않았다 ([P9zf](progress/P9zf-s6-filters.md)).
+- Vitest 전체 실행이 테스트는 모두 통과했는데 처리되지 않은 오류 1건으로 실패했다: `PivotTab.test.tsx` 실행 중 `ReferenceError: window is not defined`(react-dom scheduler가 환경 정리 뒤 실행). 단독 3회 재실행은 통과. 원인은 조사하지 않았다 ([P9zp](progress/P9zp-transaction-boundary.md)).
 
 **보완이 필요한 오류**
 - S8 Input 라벨이 DB의 200바이트 한도를 넘으면 사전 검증 없이 HTTP 500(`ORA-12899`)이 된다. P9zi E2E에서 한글 포함 282바이트로 확인했다. 별도 단계에서 바이트 길이 검증과 사용자 안내를 보완한다 ([P9zi](progress/P9zi-s8-form-editor-layout.md)).

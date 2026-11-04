@@ -31,7 +31,7 @@ SELECT u.USER_ID, u.USER_NAME, u.TEAM_CODE, u.TEAM_NAME,
 
 def current_user(
     x_user_id: str | None = Header(default=None),
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
 ) -> CurrentUser:
     if x_user_id:
         with conn.cursor() as cur:

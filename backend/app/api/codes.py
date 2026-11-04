@@ -13,7 +13,7 @@ router = APIRouter(prefix="/codes")
 
 
 @router.get("", response_model=list[CodeGroupOut])
-def list_codes(conn: oracledb.Connection = Depends(get_conn)):
+def list_codes(conn: oracledb.Connection = Depends(get_conn, scope="function")):
     return repo.list_groups(conn)
 
 
@@ -21,7 +21,7 @@ def list_codes(conn: oracledb.Connection = Depends(get_conn)):
 def replace_group(
     group: str,
     body: CodeGroupPut,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     if repo.is_system_group(conn, group):

@@ -69,7 +69,7 @@ def _lookup(values: FormValues) -> runtime.Lookup:
 @router.post("/options", response_model=OptionsOut)
 def options(
     body: RuntimeIn,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     ctx = _ctx(conn, body)
@@ -85,7 +85,7 @@ def options(
 @router.post("/action", response_model=ActionOut)
 def action(
     body: RuntimeIn,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     ctx = _ctx(conn, body)
@@ -99,7 +99,7 @@ def action(
 @router.post("/subcat-candidates", response_model=CandidatesOut)
 def subcat_candidates(
     body: RuntimeIn,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     ctx = _ctx(conn, body)

@@ -30,7 +30,7 @@ router = APIRouter()
 @router.post("/registrations", response_model=CreateOut, status_code=201)
 def create(
     body: RegistrationIn,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     return service.create(conn, body, user, body.origin)
@@ -39,7 +39,7 @@ def create(
 @router.get("/registrations/{reg_id}/form", response_model=FormOut)
 def get_form(
     reg_id: int,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     return service.form(conn, reg_id, user)
@@ -49,7 +49,7 @@ def get_form(
 def save_values(
     reg_id: int,
     body: ValuesPatch,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     return service.save_values(conn, reg_id, body, user)
@@ -60,7 +60,7 @@ def history(
     reg_id: int,
     cursor: str | None = None,
     limit: int = Query(50, ge=1, le=200),
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
 ):
     return service.history(conn, reg_id, cursor, limit)
 
@@ -68,7 +68,7 @@ def history(
 @router.post("/registrations/{reg_id}/deactivate", response_model=StatusOut)
 def deactivate(
     reg_id: int,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     return service.set_deactivated(conn, reg_id, True, user)
@@ -77,7 +77,7 @@ def deactivate(
 @router.post("/registrations/{reg_id}/reactivate", response_model=StatusOut)
 def reactivate(
     reg_id: int,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     return service.set_deactivated(conn, reg_id, False, user)
@@ -91,7 +91,7 @@ def reactivate(
 def delete(
     reg_id: int,
     dryRun: bool = False,  # noqa: N803 (query parameter name)
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     plan = service.delete_one(conn, reg_id, user, dry_run_only=dryRun)
@@ -101,7 +101,7 @@ def delete(
 @router.get("/registrations/{reg_id}/copy-sources", response_model=list[CopySource])
 def copy_sources(
     reg_id: int,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     return copy_values.sources(conn, reg_id, user)
@@ -111,7 +111,7 @@ def copy_sources(
 def copy_preview(
     reg_id: int,
     body: CopyPreviewIn,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     return copy_values.preview(conn, reg_id, body.source_id, user)
@@ -121,7 +121,7 @@ def copy_preview(
 def set_support_period(
     reg_id: int,
     body: SupportPeriodPatch,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     return service.set_support_period(conn, reg_id, body, user)
@@ -132,7 +132,7 @@ def new_form(
     system_id: int,
     projectId: int,  # noqa: N803 (query parameter name)
     revisionId: int | None = None,  # noqa: N803
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     return service.new_form(conn, system_id, projectId, revisionId, user)
@@ -142,7 +142,7 @@ def new_form(
 def system_candidates(
     project_id: int,
     revisionId: int | None = None,  # noqa: N803
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     """S4: published Systems (in use, or already registered here) with recommendations."""

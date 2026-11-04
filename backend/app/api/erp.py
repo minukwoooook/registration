@@ -14,13 +14,13 @@ router = APIRouter(prefix="/erp/projects", dependencies=[Depends(current_user)])
 
 
 @router.get("", response_model=ErpSearchOut)
-def search(q: str = "", conn: oracledb.Connection = Depends(get_conn)):
+def search(q: str = "", conn: oracledb.Connection = Depends(get_conn, scope="function")):
     items, total = erp.search(conn, q.strip())
     return ErpSearchOut(items=items, total=total)
 
 
 @router.get("/by-plm-code/{plm_code}", response_model=ErpProjectOut)
-def by_plm_code(plm_code: str, conn: oracledb.Connection = Depends(get_conn)):
+def by_plm_code(plm_code: str, conn: oracledb.Connection = Depends(get_conn, scope="function")):
     row = erp.get_by_plm(conn, plm_code)
     if row is None:
         raise ApiError(404, "NOT_FOUND", "전사 Project가 없습니다")
@@ -28,5 +28,5 @@ def by_plm_code(plm_code: str, conn: oracledb.Connection = Depends(get_conn)):
 
 
 @router.get("/{code}/revisions", response_model=list[RevisionCandidate])
-def revision_candidates(code: str, conn: oracledb.Connection = Depends(get_conn)):
+def revision_candidates(code: str, conn: oracledb.Connection = Depends(get_conn, scope="function")):
     return hub.revision_candidates(conn, code)

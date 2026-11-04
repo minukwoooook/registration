@@ -21,7 +21,7 @@ def get_overview(
     system: int | None = None,
     system_group: str | None = Query(None, alias="systemGroup"),  # __NONE__ = unclassified
     q: str = "",
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     return service.overview(conn, user, view, team, status, system, q, system_group)

@@ -33,20 +33,22 @@ class RecomputeJobOut(CamelModel):
 
 
 @router.post("/recompute-status", response_model=RecomputeJobOut)
-def recompute_status(conn: oracledb.Connection = Depends(get_conn)):
+def recompute_status(conn: oracledb.Connection = Depends(get_conn, scope="function")):
     return RecomputeJobOut(changed=registrations.recompute_daily(conn))
 
 
 @router.post("/milestone-alarm", response_model=AlarmJobOut)
-def milestone_alarm(request: Request, conn: oracledb.Connection = Depends(get_conn)):
+def milestone_alarm(
+    request: Request, conn: oracledb.Connection = Depends(get_conn, scope="function")
+):
     return AlarmJobOut(sent=alarms.run(conn, request.app.state.settings.mail_link_base))
 
 
 @router.post("/health-check", response_model=CheckJobOut)
-def health_check(request: Request, conn: oracledb.Connection = Depends(get_conn)):
+def health_check(request: Request, conn: oracledb.Connection = Depends(get_conn, scope="function")):
     return CheckJobOut(checked=health.run_all(conn, request.app.state.settings.mail_link_base))
 
 
 @router.post("/purge-history", response_model=PurgeOut)
-def purge_history(conn: oracledb.Connection = Depends(get_conn)):
+def purge_history(conn: oracledb.Connection = Depends(get_conn, scope="function")):
     return health.purge(conn)

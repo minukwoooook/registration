@@ -13,7 +13,9 @@ router = APIRouter()
 
 
 @router.get("/systems/{system_id}/predecessors", response_model=PredecessorsOut)
-def get_predecessors(system_id: int, conn: oracledb.Connection = Depends(get_conn)):
+def get_predecessors(
+    system_id: int, conn: oracledb.Connection = Depends(get_conn, scope="function")
+):
     system_or_404(conn, system_id)
     return service.get(conn, system_id)
 
@@ -22,7 +24,7 @@ def get_predecessors(system_id: int, conn: oracledb.Connection = Depends(get_con
 def put_predecessors(
     system_id: int,
     body: PredecessorsPut,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     system_or_404(conn, system_id)
@@ -30,11 +32,11 @@ def put_predecessors(
 
 
 @router.get("/systems/{system_id}/dependents", response_model=DependentsOut)
-def get_dependents(system_id: int, conn: oracledb.Connection = Depends(get_conn)):
+def get_dependents(system_id: int, conn: oracledb.Connection = Depends(get_conn, scope="function")):
     system_or_404(conn, system_id)
     return service.dependents(conn, system_id)
 
 
 @router.get("/graph", response_model=GraphOut)
-def get_graph(conn: oracledb.Connection = Depends(get_conn)):
+def get_graph(conn: oracledb.Connection = Depends(get_conn, scope="function")):
     return service.graph(conn)

@@ -101,7 +101,7 @@ def _out(p: ProjectRow) -> ProjectOut:
 def search(
     q: str = "",
     registered: bool = False,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     return [
@@ -115,7 +115,7 @@ def search(
 @router.get("/by-plm-name", response_model=PlmNameOut)
 def by_plm_name(
     name: str,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     _: CurrentUser = Depends(current_user),
 ):
     """What `/projects/new?plmName=` opens (P9zh). A Project counts when its own PLM name matches
@@ -136,7 +136,7 @@ def by_plm_name(
 @router.post("", response_model=ProjectOut, status_code=201)
 def create(
     body: ProjectIn,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     values = hub.erp_values(conn, body.plm_code)
@@ -164,7 +164,7 @@ def create(
 def update(
     project_id: int,
     body: ProjectPatch,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     p = project_or_404(conn, project_id)
@@ -217,7 +217,7 @@ def _recompute_if_pra_changed(conn, p: ProjectRow, old_pra, user: CurrentUser) -
 def resync(
     project_id: int,
     body: ResyncIn,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     p = project_or_404(conn, project_id)
@@ -246,7 +246,7 @@ def resync(
 def change_code(
     project_id: int,
     body: CodePatch,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     p = project_or_404(conn, project_id)
@@ -265,7 +265,7 @@ def change_code(
 def put_teams(
     project_id: int,
     body: TeamsPut,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(require_admin),
 ):
     p = project_or_404(conn, project_id)
@@ -278,7 +278,7 @@ def put_teams(
 def put_aliases(
     project_id: int,
     body: AliasesPut,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(require_admin),
 ):
     p = project_or_404(conn, project_id)
@@ -291,7 +291,7 @@ def put_aliases(
 def delete(
     project_id: int,
     dryRun: bool = False,  # noqa: N803 (query parameter name)
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     """Deletes the Project with its Registrations, only if the requester may delete them all."""
@@ -307,7 +307,7 @@ def delete(
 @router.get("/{project_id}/hub", response_model=HubOut)
 def get_hub(
     project_id: int,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     return hub.hub(conn, project_id, user.team_code)

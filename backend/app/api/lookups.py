@@ -13,7 +13,7 @@ router = APIRouter()
 
 @router.get("/lookups", response_model=LookupsOut)
 def get_lookups(
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     _: CurrentUser = Depends(current_user),
 ):
     all_systems = systems.list_all(conn)

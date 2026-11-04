@@ -16,7 +16,7 @@ def registrations(
     system_id: int,
     team: str = "all",
     status: str | None = None,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     return service.registration_list(conn, system_id, team, status or None, user)
@@ -27,7 +27,7 @@ def compare(
     system_id: int,
     regs: str = "",
     base: int | None = None,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     return service.compare_values(conn, system_id, regs, base, user)

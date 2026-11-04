@@ -14,7 +14,7 @@ router = APIRouter()
 @router.get("/users", response_model=list[UserOut])
 def search_users(
     q: str = "",
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     _: CurrentUser = Depends(current_user),
 ):
     return users.search(conn, q.strip()) if q.strip() else []

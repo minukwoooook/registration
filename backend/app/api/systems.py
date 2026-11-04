@@ -26,14 +26,14 @@ def system_or_404(conn: oracledb.Connection, system_id: int) -> SystemOut:
 
 
 @router.get("", response_model=list[SystemOut])
-def list_systems(conn: oracledb.Connection = Depends(get_conn)):
+def list_systems(conn: oracledb.Connection = Depends(get_conn, scope="function")):
     return repo.list_all(conn)
 
 
 @router.post("", response_model=SystemOut, status_code=201)
 def create_system(
     body: SystemIn,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     try:
@@ -47,7 +47,7 @@ def create_system(
 
 
 @router.get("/{system_id}", response_model=SystemOut)
-def get_system(system_id: int, conn: oracledb.Connection = Depends(get_conn)):
+def get_system(system_id: int, conn: oracledb.Connection = Depends(get_conn, scope="function")):
     return system_or_404(conn, system_id)
 
 
@@ -55,7 +55,7 @@ def get_system(system_id: int, conn: oracledb.Connection = Depends(get_conn)):
 def update_system(
     system_id: int,
     body: SystemPatch,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     s = system_or_404(conn, system_id)
@@ -80,7 +80,7 @@ def update_system(
 def put_owners(
     system_id: int,
     body: OwnersPut,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     system_or_404(conn, system_id)
@@ -92,7 +92,7 @@ def put_owners(
 @router.get("/{system_id}/health-query", response_model=HealthQueryOut)
 def get_health_query(
     system_id: int,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     system_or_404(conn, system_id)
@@ -104,7 +104,7 @@ def get_health_binds(
     system_id: int,
     project_id: int | None = Query(default=None, alias="projectId"),
     revision_id: int | None = Query(default=None, alias="revisionId"),
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
 ):
     return health.bind_rows(conn, system_or_404(conn, system_id), project_id, revision_id)
 
@@ -113,14 +113,14 @@ def get_health_binds(
 def put_health_query(
     system_id: int,
     body: HealthQueryPut,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     return health.put_query(conn, system_or_404(conn, system_id), body, user)
 
 
 @router.delete("/{system_id}", status_code=204)
-def delete_system(system_id: int, conn: oracledb.Connection = Depends(get_conn)):
+def delete_system(system_id: int, conn: oracledb.Connection = Depends(get_conn, scope="function")):
     system_or_404(conn, system_id)
     if registrations.system_has_registrations(conn, system_id):
         raise ApiError(409, "RULE_VIOLATION", "등록 건이 있는 System은 삭제할 수 없습니다")

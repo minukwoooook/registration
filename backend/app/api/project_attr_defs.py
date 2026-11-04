@@ -20,14 +20,14 @@ def _get_or_404(conn: oracledb.Connection, attr_key: str) -> ProjectAttrDefOut:
 
 
 @router.get("", response_model=list[ProjectAttrDefOut])
-def list_defs(conn: oracledb.Connection = Depends(get_conn)):
+def list_defs(conn: oracledb.Connection = Depends(get_conn, scope="function")):
     return repo.list_all(conn)
 
 
 @router.post("", response_model=ProjectAttrDefOut, status_code=201)
 def create_def(
     body: ProjectAttrDefIn,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     d = ProjectAttrDefOut(**body.model_dump())
@@ -42,7 +42,7 @@ def create_def(
 def update_def(
     attr_key: str,
     body: ProjectAttrDefPatch,
-    conn: oracledb.Connection = Depends(get_conn),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
     d = _get_or_404(conn, attr_key)
@@ -54,7 +54,7 @@ def update_def(
 
 
 @router.delete("/{attr_key}", status_code=204)
-def delete_def(attr_key: str, conn: oracledb.Connection = Depends(get_conn)):
+def delete_def(attr_key: str, conn: oracledb.Connection = Depends(get_conn, scope="function")):
     try:
         deleted = repo.delete(conn, attr_key)
     except oracledb.IntegrityError:  # some Project has a value for it
