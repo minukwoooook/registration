@@ -16,7 +16,7 @@
 | [4. System 정의 (버전 관리 대상이 아님)](#4-system-정의-버전-관리-대상이-아님) | System, Group, 선후행, Sync Query 문장·변경 이력 |
 | [5. System 정의 (버전 관리 대상)](#5-system-정의-버전-관리-대상) | Section·Input 정의, 속성, 옵션, 버전 |
 | [6. Registration](#6-registration) | Registration, 값, 이력 |
-| [7. 운영](#7-운영) | 알람, Health Check, 작업 테이블, Sync 실행 대기·결과 |
+| [7. 운영](#7-운영) | 알람, Health Check, 작업 테이블, Sync 상태·시도 기록 |
 | [8. System 담당자 제공 View](#8-system-담당자-제공-view) | `V_REG_SUMMARY`, `V_REG_VALUE` |
 
 DB 규칙(19c, 30자, `R_`)의 소유자는 [db/CLAUDE.md](../db/CLAUDE.md)다.
@@ -153,9 +153,9 @@ Block과 Label 목록은 `SUBCAT_TYPE.LIST_QUERY_ID`의 ADMIN Query로 조회한
 | `HEALTH_LATEST` | REG_ID(PK), STATUS, MESSAGE, CHECKED_AT, FAIL_COUNT | FAIL_COUNT는 연속 FAIL 횟수. OK·WARN이면 0. 2가 되는 순간 메일을 보낸다. |
 | `HEALTH_HIST` | REG_ID, STATUS, MESSAGE, CHECKED_AT | 90일 보관 |
 | `JOB_RUN` | JOB_ID, JOB_TYPE(HEALTH_ALL), STATUS(RUNNING/DONE/FAILED), TOTAL_CNT, DONE_CNT, STARTED_AT, FINISHED_AT, ERROR_MSG | 화면에서 요청한 장시간 작업(전체 Health Check)의 진행률. uvicorn worker가 여러 개여도 `GET /jobs/{id}`가 같은 값을 읽는다(D6). 같은 종류의 RUNNING이 있으면 새로 만들지 않는다. 시작 후 30분이 지난 RUNNING은 끊긴 작업으로 보고 다음 실행 때 FAILED로 바꾼다. 90일 보관 |
-| `SYNC_JOB` | SYNC_JOB_ID, REG_ID, SYSTEM_ID, EVENT(REGISTERED/CHANGED), STATUS(PENDING/RUNNING/DONE/FAILED/SKIPPED/SUPERSEDED), SKIP_REASON(SYNC_OFF/NOT_IN_PROGRESS/REG_DELETED), TRY_CNT, NEXT_RUN_AT, STARTED_AT, FINISHED_AT, ROW_CNT, LAST_ERROR | Sync Query 실행 대기 행이자 결과(P9zo). 상태 재계산과 같은 트랜잭션에 넣는다. Registration마다 PENDING은 1행뿐이다(`R_UX_SYNC_JOB_PENDING`: `CASE WHEN STATUS = 'PENDING' THEN REG_ID END` 유일 인덱스). REG_ID에는 FK를 걸지 않는다(Registration을 지워도 결과를 남김). ROW_CNT는 성공한 실행의 영향 행 수 합계. 미해결 실패와 상태 전이는 [spec.md](spec.md#sync-query). 90일 보관 |
+| `SYNC_STATE` | REG_ID(PK), SYSTEM_ID, REQ_SEQ, DONE_SEQ, REQ_FP, REQ_EVENT(REGISTERED/CHANGED), REQ_AT, TRY_CNT, NEXT_RUN_AT, FAILED_YN, LAST_RUN_ID | Registration별 Sync 상태(P9zo). REQ_SEQ는 요청 번호, DONE_SEQ는 반영 번호이고 `REQ_SEQ > DONE_SEQ`이면 반영할 것이 남아 있다. REQ_FP는 마지막으로 요청할 때의 반영 대상 값 지문(SHA-256 hex, `VARCHAR2(64)`). REQ_EVENT는 반영되지 않은 요청 중 등록 완료가 있으면 REGISTERED. 저장 트랜잭션은 `R_REGISTRATION` 행을 갱신한 **뒤에** 이 행을 MERGE한다(같은 Registration의 저장끼리는 그 행 잠금으로 줄을 선다). 실행기는 이 행을 넣지 않고 갱신만 하며, 갱신은 조건을 문장 안에 쓴 UPDATE 한 번으로 한다(먼저 읽고 나중에 쓰지 않음). FAILED_YN `Y`이면 NEXT_RUN_AT은 NULL. REG_ID에는 FK를 걸지 않는다(Registration을 지워도 결과를 남김). 상태와 규칙은 [spec.md](spec.md#sync-query) |
 | `SYNC_REG_LOCK` | REG_ID(PK) | 같은 Registration의 Sync 실행을 하나로 줄 세우는 잠금 행. 실행기가 처음 실행할 때 만들고, 실행하는 동안 `FOR UPDATE SKIP LOCKED`로 잡는다. 저장 트랜잭션은 건드리지 않는다. FK 없음 |
-| `SYNC_RUN` | RUN_ID, SYNC_JOB_ID, TRY_NO, DEF_HIST_ID, STATUS(OK/FAIL), ROW_CNT, FAIL_SEQ, FAIL_ITEM_NAME, ERROR_MSG, STARTED_AT, FINISHED_AT | 시도 1번당 1행. DEF_HIST_ID는 그 시도가 쓴 정의(`SYNC_DEF_HIST`). 실패하면 실패한 문장 순번과 Item 이름, ORA 메시지. 90일 보관 |
+| `SYNC_RUN` | RUN_ID, REG_ID, SYSTEM_ID, REQ_SEQ, EVENT(REGISTERED/CHANGED), TRY_NO, DEF_HIST_ID, STATUS(RUNNING/OK/FAIL/SKIPPED), SKIP_REASON(SYNC_OFF/NOT_IN_PROGRESS/REG_DELETED), ROW_CNT, FAIL_SEQ, FAIL_ITEM_NAME, ERROR_MSG, STARTED_AT, FINISHED_AT | 시도 1번당 1행. 시작할 때 RUNNING으로 넣어 바로 커밋하고, 끝나면 결과로 바꾼다. REQ_SEQ는 시작할 때 읽은 요청 번호, DEF_HIST_ID는 그 시도가 쓴 정의(`SYNC_DEF_HIST`). 실패하면 실패한 문장 순번과 Item 이름, ORA 메시지. 90일 보관 |
 
 ## 8. System 담당자 제공 View
 

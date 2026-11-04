@@ -1,6 +1,6 @@
 # backend/ rules
 
-FastAPI service with **sync `def` endpoints**, python-oracledb (thin, sync pool), hand-written SQL repositories, **no ORM** ([ADR-0001](../docs/adr/0001-python-oracledb-without-orm.md)). One request = one connection = one transaction.
+FastAPI service with **sync `def` endpoints**, python-oracledb (thin, sync pool), hand-written SQL repositories, **no ORM** ([ADR-0001](../docs/adr/0001-python-oracledb-without-orm.md)). One request = one connection = one transaction, committed **before** the response: every `Depends(get_conn, scope="function")`, and work after the commit goes through `after_commit(conn, fn)` ([ADR-0034](../docs/adr/0034-commit-before-response-and-after-commit.md)).
 
 - **Python 3.10** (company runtime, [ADR-0023](../docs/adr/0023-python-310-runtime.md)): no 3.11+ features. Use `app.compat.StrEnum` and `datetime.timezone.utc`.
 - The company installs with pip from `requirements.txt`. Run `make requirements` after any dependency change.

@@ -39,5 +39,6 @@
 | [0031](0031-input-group-not-subcategory.md) | Item 반복이 아닌 Input 묶음은 Sub Category가 아니라 Input Group(표시 속성)으로 | domain, ui |
 | [0032](0032-pm-wording-add-and-registered.md) | PM 화면 용어: Registration 생성은 "추가", IN_PROGRESS는 "등록 완료" | ui |
 | [0033](0033-sync-query-writes-to-system-db.md) | Sync Query: 등록 완료·변경을 System 운영 테이블에 쓰는 쿼리를 커밋 후 실행 | domain, backend, db |
+| [0034](0034-commit-before-response-and-after-commit.md) | 응답 전에 커밋하고, 커밋 뒤의 작업은 연결에 등록한다 | backend, api |
 
 [0009](0009-stored-status-single-engine.md)는 "상태는 저장하지 않고 View로 계산"하던 초기 결정을 대체했다.
