@@ -454,9 +454,10 @@ System 담당자가 등록한 쓰기 문장으로, Registration이 등록 완료
 | 등록 완료 | 상태가 다른 상태에서 IN_PROGRESS로 바뀜(생성 직후 IN_PROGRESS, 지원 종료에서 돌아옴, 비활성 해제 포함) | 등록 완료 |
 | 변경 | 상태가 IN_PROGRESS 그대로이고, **반영 대상 값의 지문**이 마지막으로 요청한 때와 다름 | 변경 |
 
-- **반영 대상 값의 지문**: Sync Query가 바인드로 볼 수 있는 값 전체(`project_code`, `revision`, 모든 Section의 Input 값, Item 이름과 순서, Item별 값)를 정해진 순서로 이어 만든 해시. 정의(문장)는 넣지 않는다. 지원 기간 변경, 일일 배치처럼 값이 바뀌지 않는 재계산은 지문이 같으므로 실행하지 않는다.
+- **반영 대상 값의 지문**: Sync Query가 바인드로 볼 수 있는 값 전체(`project_code`, `revision`, 모든 Section의 Input 값, 사용 중인 Item의 이름과 순서, Item별 값)를 정해진 순서로 이어 만든 해시. 정의(문장)는 넣지 않는다. 지원 기간 변경, 일일 배치처럼 값이 바뀌지 않는 재계산은 지문이 같으므로 실행하지 않는다.
 - 요청 번호를 올릴 때 지문도 함께 저장한다.
-- INCOMPLETE·DONE·DEACTIVATED 상태에서의 변경, Item 삭제를 운영 테이블에서 지우는 것, 비활성화·지원 종료·Registration 삭제는 아직 대상이 아니다([progress.md](progress.md) 열린 항목). Item이 삭제되어 남은 Item으로 다시 실행하는 것은 위 "변경"에 해당한다.
+- Item 삭제와 Item 이름 변경(S5에서 이름을 바꾸면 옛 Item 삭제와 새 Item 추가다)은 위 "변경"이다. 운영 테이블에서 빠진 Item의 행까지 맞추려면 아래 「전체 교체」로 쓴다.
+- INCOMPLETE·DONE·DEACTIVATED 상태에서의 변경, 비활성화·지원 종료·Registration 삭제는 아직 대상이 아니다([progress.md](progress.md) 열린 항목).
 - [사용]으로 저장한 뒤 생긴 이벤트부터 실행한다. 사용 안 함에서 [사용]으로 바꿔 저장하면, 그 System의 Registration마다 현재 지문을 기준으로 적어 두고 요청 번호는 올리지 않는다(이미 등록 완료인 건을 한꺼번에 반영하지 않음). 쿼리를 고쳐도 지난 건을 다시 실행하지 않는다.
 
 **Sync 상태** (Registration별, S8 실행 결과와 S7이 이 기준)
@@ -470,8 +471,8 @@ System 담당자가 등록한 쓰기 문장으로, Registration이 등록 완료
 | 실패 | 재시도를 다 썼거나 재시도하지 않는 오류로 멈춤. 요청 번호 > 반영 번호. 메일을 보낸다. **미해결 실패**는 이 상태이고 Registration이 남아 있는 것이다 |
 
 **실행과 재시도**
-- 요청이 **커밋된 뒤에만** 실행기에 넘긴다(롤백되면 넘기지 않음, [ADR-0034](adr/0034-commit-before-response-and-after-commit.md)의 커밋 후 작업). 실행기는 응답과 별도로 background에서 실행한다. 넘기지 못한 건(재시작, 큐가 가득 참)과 재시도는 배치 작업 `sync-retry`(5분마다)가 실행한다. 넘기기는 빨리 실행하기 위한 것이고, 놓쳐도 Sync 상태 행이 남아 있으므로 잃지 않는다.
-- **같은 Registration의 실행은 한 번에 하나다.** 다른 시도가 진행 중이면 기다렸다가 그 시도가 끝난 뒤 실행한다. 그래서 옛 값을 읽은 시도가 최신 값을 읽은 시도보다 나중에 커밋되는 일이 없다. 이 직렬화는 PM의 저장을 기다리게 하지 않는다. 방법은 [architecture.md](architecture.md) → Backend 모듈의 sync runner.
+- 요청이 **커밋된 뒤에만** Backend 프로세스 안의 Sync worker에 넘긴다(롤백되면 넘기지 않음, [ADR-0034](adr/0034-commit-before-response-and-after-commit.md)의 커밋 후 작업). Sync worker는 응답과 별도로 background thread에서 실행한다. 넘기지 못한 건(재시작, queue가 가득 참)과 재시도는 배치 작업 `sync-retry`(5분마다)가 찾아 Sync worker에 다시 넘긴다. 넘기기는 빨리 실행하기 위한 것이고, 놓쳐도 Sync 상태 행이 남아 있으므로 잃지 않는다.
+- **같은 Registration의 실행은 한 번에 하나다.** 다른 시도가 진행 중이면 새로 시작하지 않고, 진행 중인 시도가 끝난 뒤 남은 요청을 이어서 실행한다(늦어지지 않음). 그래서 옛 값을 읽은 시도가 최신 값을 읽은 시도보다 나중에 커밋되는 일이 없다. 이 직렬화는 PM의 저장을 기다리게 하지 않는다. 방법은 [architecture.md](architecture.md) → Backend 모듈의 sync runner.
 - **실행 직전 확인**: Sync 사용 중이고 문장이 있는지, Registration이 있는지, 상태가 IN_PROGRESS인지 다시 확인한다. 아니면 실행하지 않고 반영 번호를 올려 "건너뜀"으로 끝낸다. INCOMPLETE 때문에 건너뛴 건은 다시 IN_PROGRESS가 될 때 "등록 완료"로 새로 실행된다.
 - Sync 문장과 반영 번호 갱신은 같은 트랜잭션에서 커밋한다. 실패하면 롤백하고 시도 기록(`SYNC_RUN`: 시작할 때 읽은 요청 번호, 사용한 정의 이력, 오류 메시지, 실패한 문장 순번, Item)을 따로 남긴다.
 - 실패하면 5분 뒤 다시 실행한다. **3번 실패하면** "실패"로 멈추고 System Owner에게 메일 1통을 보낸다. 권한 없음(ORA-01031), 테이블 없음(ORA-00942), 컬럼 없음(ORA-00904)과 문장 검사 위반은 재시도하지 않고 바로 "실패"로 멈추고 메일을 보낸다.
@@ -479,6 +480,7 @@ System 담당자가 등록한 쓰기 문장으로, Registration이 등록 완료
 - 30분이 지나도록 끝나지 않았고 잠금도 풀린 시도는 끊긴 것으로 보고 실패 1번으로 센다(위 규칙대로 재시도나 실패).
 - **재실행**: S8 Sync 탭에서 미해결 실패 건을 다시 실행하면 요청 번호를 올리고 시도 횟수를 0으로 되돌린다(최신 정의와 값). ADMIN이면 누구나 할 수 있다. 그때 System이 Sync를 사용하지 않거나 Registration이 IN_PROGRESS가 아니면 막는다.
 - 같은 내용이 재시도·재실행으로 여러 번 실행될 수 있으므로 문장은 다시 실행해도 결과가 같게(MERGE 등) 쓴다. S8에 이 안내를 둔다.
+- **전체 교체** (Item 단위 행을 쓸 때 권장하는 작성법, S8 Sync 탭 안내에 예시를 둔다): 문장 1(`Registration당 1번`)로 그 Registration의 행을 지우고(`DELETE FROM <대상> WHERE <프로젝트 컬럼> = :project_code [AND <Revision 컬럼> = :revision]`), 문장 2(`Item마다`)로 지금 Item의 행을 넣는다. 한 트랜잭션이므로 커밋된 운영 테이블은 항상 지금의 Item 집합과 같다. Item 삭제, 이름 변경, Item 0개(문장 2는 건너뛰고 문장 1만 실행)도 맞춰진다. 매번 지우고 다시 넣으므로 운영 테이블의 트리거가 돌고 행의 ID가 바뀔 수 있다. 그게 문제인 테이블이면 담당자가 MERGE만 쓰고, 빠진 Item의 행은 남는다는 것을 받아들인다.
 - 실패는 Registration Status, Health Check와 관계가 없다.
 - Registration이 삭제되어도 Sync 상태 행과 시도 기록은 보관 기간 동안 남는다(결과 화면에는 "(삭제됨)", 미해결 실패 수에서는 뺀다).
 - 다른 시스템이 반영 여부를 알 수 있게 `GET /registrations/{id}/sync`로 Sync 상태를 조회할 수 있다([api.md](api.md) → Registration).

@@ -18,4 +18,4 @@
 - 응답은 커밋 시간만큼 늦어진다(보통 수 ms).
 - `BackgroundTasks`는 커밋 뒤에 돈다. 요청 중간에 커밋해 background 작업에 행을 보이던 코드(`POST /health/run-all`)는 그 커밋이 필요 없다.
 - 새 엔드포인트가 기본 scope로 `get_conn`을 쓰면 테스트가 실패한다.
-- [ADR-0033](0033-sync-query-writes-to-system-db.md)의 실행기 넘기기는 `after_commit`으로 한다.
+- [ADR-0033](0033-sync-query-writes-to-system-db.md)의 Sync worker 넘기기는 `after_commit`으로 한다.

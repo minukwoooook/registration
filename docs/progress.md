@@ -65,7 +65,7 @@
 | [P9zk S8 설정 패널](plan/P9zk-s8-settings-and-review.md) | 완료 | 2026-10-29 | `p9zk-done` |
 | [P9zn 화면 용어: 추가 · 등록 완료](plan/P9zn-add-and-registered-wording.md) | 완료 | 2026-11-03 | `p9zn-done` |
 | [P9zp 트랜잭션 경계](plan/P9zp-transaction-boundary.md) | 완료 | 2026-11-05 | `p9zp-done` |
-| [P9zo Sync Query](plan/P9zo-sync-query.md) | 대기 (설계 수정 중) | | |
+| [P9zo Sync Query](plan/P9zo-sync-query.md) | 대기 (설계 수정 완료, 다른 세션에서 설계 평가) | | |
 | P10 이관 준비 | 대기 | | |
 | P11 배치 연동 (Airflow) | 대기 | | |
 
@@ -99,9 +99,9 @@ P10(이관 준비) 이전에 정리해 둔 것이다. 각 항목의 출처는 �
 - S8 Input 라벨이 DB의 200바이트 한도를 넘으면 사전 검증 없이 HTTP 500(`ORA-12899`)이 된다. P9zi E2E에서 한글 포함 282바이트로 확인했다. 별도 단계에서 바이트 길이 검증과 사용자 안내를 보완한다 ([P9zi](progress/P9zi-s8-form-editor-layout.md)).
 
 **Sync Query에서 미룬 것** ([P9zo](progress/P9zo-sync-query.md), 사용자 결정 2026-11-04)
-- Item 삭제를 운영 테이블에서 지우는 것(삭제 이벤트, 삭제된 Item 이름 바인드).
 - 비활성화, 지원 종료(DONE), Registration 삭제를 Sync 이벤트로 넣을지.
 - Sync Query를 처음 켤 때 이미 등록 완료인 건을 한꺼번에 반영하는 기능.
+- (Item 삭제·이름 변경은 2026-11-05 설계 수정에서 전체 교체 작성법으로 다루기로 해 여기서 뺐다, [spec.md](spec.md#sync-query).)
 
 **알려진 한계 (설계상 남겨 둠)**
 - Link 동기화로 바뀐 값을 `:in_*`로 참조하는 기본값 쿼리는 다시 채우지 않는다 ([P6](progress/P6-link-prefill.md), [P9](progress/P9-bulk-apply.md)).

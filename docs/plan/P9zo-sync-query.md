@@ -1,6 +1,6 @@
 # P9zo. Sync Query
 
-**이 단계 세션의 작업 순서** ([P9zp](P9zp-transaction-boundary.md)가 `완료`된 뒤 시작한다. 설계 리뷰(2026-11-04)로 커밋 후 넘기기를 P9zp의 `after_commit`으로, 대기 행을 변경 번호 방식으로 바꿨다)
+**이 단계 세션의 작업 순서** ([P9zp](P9zp-transaction-boundary.md)는 2026-11-05 `완료`. 설계 리뷰(2026-11-04)로 커밋 후 넘기기를 P9zp의 `after_commit`으로, 대기 행을 변경 번호 방식으로 바꿨다. 2026-11-05 설계 수정으로 lost wakeup 방지, 요청 번호를 값보다 먼저 읽기, Item 삭제의 전체 교체 작성법, `sync-retry`는 넘기기만, Sync worker 크기·종료를 정했다)
 1. 설계 문서([CONTEXT.md](../../CONTEXT.md), [spec.md](../spec.md), [erd.md](../erd.md), [api.md](../api.md), [ui/screens.md](../ui/screens.md), [architecture.md](../architecture.md))를 고치고 [ADR-0033](../adr/0033-sync-query-writes-to-system-db.md)을 추가한다(사용자 확인 2026-11-04).
 2. 테스트를 먼저 쓰고 TDD로 만든다. 순서는 아래 "만드는 순서"를 따른다.
 3. 통합 확인을 한다.
@@ -18,27 +18,29 @@
 - 로컬 대상 스키마: docker-init이 Sync 대상 전용 스키마 `REG_SYNC_T`를 만들고(테이블 몇 개, View 1개, 그 테이블과 `R_` 테이블을 가리키는 synonym), `REG`·`REG_TEST`에 쓰기 권한을 준다. db 테스트와 통합 확인 모두 이 스키마에 쓴다. 앱 스키마(`REG`/`REG_TEST`)에는 쓰기가 막히므로 쓰지 않는다.
 - Query executor: SYNC 용도(허용 형태 검사, DB 사전으로 쓰기 대상 확인, 실행 단위별 바인드 규칙, 문장 목록을 한 트랜잭션에서 실행, 전체 30초, 영향 행 수).
 - 요청 번호 올리기: 상태 재계산(`recompute()`)이 `R_REGISTRATION`을 갱신한 뒤 같은 트랜잭션에서 반영 대상 값의 지문을 계산하고, 트리거 조건(IN_PROGRESS로 바뀜, 또는 IN_PROGRESS 그대로이고 지문이 다름)이면 `SYNC_STATE`를 MERGE한다. 재계산 이유 코드는 보지 않는다. [사용]으로 바꿔 저장하면 기준 지문만 적는다.
-- 커밋 후 넘기기: `after_commit(conn, …)`([P9zp](P9zp-transaction-boundary.md))으로 sync runner에 넘긴다. 큐 크기를 정하고 넘치면 버린다. Sync용 연결은 요청용과 다른 pool(같은 계정).
-- 실행: Registration별 잠금(`SYNC_REG_LOCK`), 실행 직전 확인과 건너뜀, 바인드 값 한 번 읽기, 반영 번호 갱신, 재시도(새 변경이면 시도 횟수 0), 실패 메일, 배치 작업 `POST /internal/jobs/sync-retry`(5분마다).
+- 커밋 후 넘기기: `after_commit(conn, …)`([P9zp](P9zp-transaction-boundary.md))으로 Backend 프로세스 안의 Sync worker에 넘긴다. 기다리지 않는 put, 넘치면 버림, queue에 있는 ID는 다시 넣지 않음. `SYNC_WORKERS`(기본 2)·`SYNC_QUEUE_SIZE`(기본 1000) 설정, Sync용 연결은 요청용과 다른 pool(같은 계정, 최대 worker 수 × 2). lifespan 종료 때 새 넘기기 거부, 진행 중 시도 최대 30초 대기([architecture.md](../architecture.md) → sync runner).
+- 실행: Registration별 잠금(`SYNC_REG_LOCK`), 실행 직전 확인과 건너뜀, 바인드 값 한 번 읽기, 반영 번호 갱신, 잠금을 푼 뒤 남은 요청 다시 확인, 재시도(새 변경이면 시도 횟수 0), 실패 메일, 배치 작업 `POST /internal/jobs/sync-retry`(5분마다, 실행하지 않고 Sync worker에 넘기기만).
 - API: Sync Query 조회·저장·바인드·테스트, 변경 이력, 실행 결과(Registration별 Sync 상태, 시도 기록), 재실행, `GET /registrations/{id}/sync`, S7 목록의 실패 건수, Draft 경고 `SYNC_REF_MISSING`([api.md](../api.md)).
-- 화면: S8 `Sync` 탭, S7 "Sync 실패" 열, 발행 확인의 경고([ui/screens.md](../ui/screens.md)).
+- 화면: S8 `Sync` 탭(전체 교체 예시 포함), S7 "Sync 실패" 열, 발행 확인의 경고([ui/screens.md](../ui/screens.md)).
 
-**범위 밖** ([progress.md](../progress.md) 열린 항목): Item 삭제, 비활성화, 지원 종료(DONE), Registration 삭제를 운영 테이블에 반영하는 것. Sync Query를 처음 켤 때 기존 등록 완료 건을 한꺼번에 반영하는 것.
+**범위 밖** ([progress.md](../progress.md) 열린 항목): 비활성화, 지원 종료(DONE), Registration 삭제를 운영 테이블에 반영하는 것. Sync Query를 처음 켤 때 기존 등록 완료 건을 한꺼번에 반영하는 것.
 
 **만드는 순서** (각 줄이 테스트 → 구현)
 1. executor SYNC 검사(unit): 허용 형태(alias 포함), `INSERT ALL`·`INSERT FIRST`·서브쿼리 대상·DB link·PL/SQL·DDL·COMMIT·끝의 `;` 거부, 실행 단위별 바인드 규칙(`:user_id` 금지, P System `:revision` 금지, 다중 값 `:in_*` 허용, Registration 단위의 `:item_name`·Item `:in_*` 거부, Item 단위의 다른 Section `:in_*` 거부).
    대상 확인(db, `REG_SYNC_T`): 테이블 허용, View 거부, synonym → 테이블 허용, synonym → `R_` 테이블 거부, 없는 이름 거부, 앱 스키마 테이블 거부, 저장 뒤 synonym을 바꾸면 실행 때 거부.
 2. 저장·이력(db): `PUT …/sync-query`가 문장 목록(실행 단위 포함)을 바꾸고 이력 1건을 남김, 검사 실패면 422이고 아무것도 바뀌지 않음, 없는 Item Section이면 400.
 3. 요청 번호(db): 트리거별로 요청 번호가 오르는지(INCOMPLETE → IN_PROGRESS, DONE → IN_PROGRESS, 생성 직후 IN_PROGRESS, 등록 완료 상태의 값 저장·Item 추가·Link 동기화·일괄 적용, 지원 기간만 바꾸면 안 오름, 일일 재계산이면 안 오름, 사용 안 함이면 없음, INCOMPLETE 상태 값 저장이면 없음, 같은 값으로 다시 저장하면 안 오름), [사용]으로 바꾸면 기준 지문만 적고 실행 안 함, 실패로 멈춘 건에 새 변경이 오면 시도 횟수 0.
-   커밋 순서(db): 요청이 커밋되기 전에는 실행기에 넘어가지 않음, 롤백되면 넘어가지 않음, 넘어간 실행기의 별도 연결이 요청 번호를 봄, 큐가 가득 차 버린 건을 `sync-retry`가 실행.
-4. 실행(db, `REG_SYNC_T`): MERGE 반영과 반영 번호 갱신이 같은 트랜잭션, 고른 Section의 Item마다 실행, 다중 값 쉼표 문자열, 모든 문장이 시작할 때 읽은 같은 값을 씀, 실패 시 전부 롤백과 `SYNC_RUN`(`REQ_SEQ`·`DEF_HIST_ID` 포함) 기록, 재시도 판정, 3회 또는 재시도 안 하는 오류에서 메일 1통, 실행 직전 확인의 건너뜀 3가지(Sync 끔, INCOMPLETE, Registration 삭제), 끊긴 시도 처리, 실행 중 정의를 바꾸면 다음 시도가 새 정의와 새 이력 ID를 씀.
-   경쟁(db, 연결 여러 개): 시도 A가 잠금을 잡고 있는 동안 값이 바뀌면 A가 끝난 뒤 한 번 더 실행되어 운영 테이블에 최신 값이 남음, A가 실패하는 동안 값이 바뀌면 다음 시도가 새 값과 시도 횟수 0으로 실행됨(옛 값을 다시 보내지 않음), 실행기 두 개가 같은 Registration을 동시에 실행하지 않음, 실행 중에도 PM 값 저장이 기다리지 않음, 실행기의 실패 처리와 PM 저장이 겹쳐도 PM 저장이 실패하지 않음.
-5. 배치·재실행 API(db), 실행 결과·시도 기록·실패 건수 조회(db), `GET /registrations/{id}/sync`(db), Draft 경고(db).
-6. 화면(Vitest): S8 Sync 탭(문장 편집, 바인드 표, 테스트 결과, 문제 상태 안내, 실행 결과 필터·재실행, 변경 이력), S7 열, 발행 확인 경고.
+   커밋 순서(db): 요청이 커밋되기 전에는 Sync worker에 넘어가지 않음, 롤백되면 넘어가지 않음, 넘겨받은 worker의 별도 연결이 요청 번호를 봄, queue가 가득 차 버린 건을 `sync-retry`가 다시 넘김, queue에 있는 ID는 중복으로 들어가지 않음.
+   Sync worker(unit): 넘기기가 기다리지 않음(가득 차면 False), 종료 뒤 넘기기 거부, 종료가 진행 중 시도를 기다림.
+4. 실행(db, `REG_SYNC_T`): MERGE 반영과 반영 번호 갱신이 같은 트랜잭션, 전체 교체 작성법(Registration 단위 DELETE + Item 단위 INSERT)에서 Item 삭제·이름 변경 뒤 운영 테이블이 지금 Item 집합과 같고 Item 0개면 DELETE만 실행됨, 고른 Section의 Item마다 실행, 다중 값 쉼표 문자열, 모든 문장이 시작할 때 읽은 같은 값을 씀, 실패 시 전부 롤백과 `SYNC_RUN`(`REQ_SEQ`·`DEF_HIST_ID` 포함) 기록, 재시도 판정, 3회 또는 재시도 안 하는 오류에서 메일 1통, 실행 직전 확인의 건너뜀 3가지(Sync 끔, INCOMPLETE, Registration 삭제), 끊긴 시도 처리, 실행 중 정의를 바꾸면 다음 시도가 새 정의와 새 이력 ID를 씀.
+   경쟁(db, 연결 여러 개): 시도 A가 잠금을 잡고 있는 동안 값이 바뀌면 A가 끝난 뒤 한 번 더 실행되어 운영 테이블에 최신 값이 남음, A가 실패하는 동안 값이 바뀌면 다음 시도가 새 값과 시도 횟수 0으로 실행됨(옛 값을 다시 보내지 않음), worker 두 개가 같은 Registration을 동시에 실행하지 않음, 실행 중에도 PM 값 저장이 기다리지 않음, worker의 실패 처리와 PM 저장이 겹쳐도 PM 저장이 실패하지 않음, lost wakeup 없음(A가 마지막 확인을 한 뒤 잠금을 풀기 전에 저장이 커밋되어 넘겨받은 B가 잠금을 못 잡아도, A가 잠금을 푼 뒤 다시 확인해 `sync-retry` 없이 실행), 요청 번호를 읽은 뒤 값을 읽음(두 읽기 사이에 커밋된 저장이 있어도 반영 번호가 그 요청까지 오르지 않고 한 번 더 실행됨), 잠금 행 동시 생성(ORA-00001)이 실패가 아님.
+5. 배치(db: `sync-retry`가 끊긴 시도를 처리하고 실행할 때가 된 건을 빈 자리만큼만 넘긴 뒤 바로 응답 `{ recovered, queued, pending }`, Sync Query를 요청 안에서 실행하지 않음)·재실행 API(db), 실행 결과·시도 기록·실패 건수 조회(db), `GET /registrations/{id}/sync`(db), Draft 경고(db).
+6. 화면(Vitest): S8 Sync 탭(문장 편집, 바인드 표, 테스트 결과, 문제 상태 안내, 전체 교체 예시, 실행 결과 필터·재실행, 변경 이력), S7 열, 발행 확인 경고.
 
 **테스트 시나리오 (통합)**
 - 로컬 대상 스키마 `REG_SYNC_T`의 테이블을 쓴다. Sync Query로 MERGE를 저장한 뒤, PM이 마지막 필수 값을 저장하면 몇 초 안에 그 테이블에 행이 생긴다. 값을 바꾸면 행이 바뀐다.
+- 전체 교체 예시대로 저장한 System에서 PM이 Item을 지우거나 이름을 바꾸면, 운영 테이블의 그 Registration 행이 지금 Item과 같아진다.
 - 권한을 뺀 테이블로 바꾸면 실패가 기록되고 System Owner에게 `[Sync 실패]` 메일 1통이 간다. S7에 실패 건수가 보이고, S8 Sync 탭의 [재실행]으로 다시 실행된다.
 - 새 버전에서 참조 Input을 빼면 발행 확인에 경고가 나오고, 발행 뒤 Sync 탭에 문제 상태가 보인다.
-- `make job JOB=sync-retry`로 반영할 것이 남은 Registration이 처리된다.
+- `make job JOB=sync-retry`가 바로 응답하고, 반영할 것이 남은 Registration이 그 뒤 Sync worker에서 처리된다.
 - E2E는 로컬 DB를 초기화하므로 돌릴지 사용자에게 묻는다.
