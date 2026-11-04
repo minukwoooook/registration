@@ -7,7 +7,7 @@
 | [구성](#구성) | 전체 구성도 |
 | [Frontend](#frontend) | 앱 구조, 포털 iframe |
 | [Backend 모듈](#backend-모듈) | 모듈 책임, 새 모듈의 자리 |
-| [배치 작업 (Airflow → Backend)](#배치-작업-airflow--backend) | `/internal/jobs/*` 4종, 주기 |
+| [배치 작업 (Airflow → Backend)](#배치-작업-airflow--backend) | `/internal/jobs/*` 5종, 주기 |
 | [연동 가정](#연동-가정) | 외부 시스템에 대해 가정한 것 |
 | [개발·검증 환경](#개발검증-환경) | 로컬과 회사 환경의 차이, 이관 |
 
@@ -24,6 +24,7 @@ flowchart LR
     DB -. 읽기 전용 View .- ERP[("전사 Project / Milestone")]
     DB -. 읽기 전용 View .- HR[("인사 테이블")]
     Owners["각 System"] -- "SELECT V_REG_*" --> DB
+    BE -- "Sync Query (INSERT/UPDATE/MERGE)" --> OwnerTbl[("각 System 운영 테이블<br/>(부서 DB의 System 스키마)")]
 ```
 
 | 구성요소 | 선택 | 근거 |
@@ -55,13 +56,14 @@ flowchart LR
 | **auth adapter** | `X-User-Id` 헤더에서 사용자 ID를 꺼내 `V_HR_USER`로 사용자를 조회하고(없으면 401), 사용자 ID가 `R_TMP_ADMIN` 테이블에 있으면 ADMIN으로 판별한다(팀과 무관, 이름은 가정). `/admin/*`은 ADMIN만 호출할 수 있다. ID는 포털이 iframe src 쿼리로 넘긴 값이고 위조 위험은 받아들였다([ADR-0022](adr/0022-portal-integration-contract.md)). 서명된 토큰으로 바뀌면 이 모듈만 바꾼다. |
 | **screen queries** | 화면 단위 조회 API의 조합과 계산(추천, 칸 우선순위, 표시명). [ADR-0018](adr/0018-screen-level-read-apis.md) |
 | **repositories** | 테이블 단위 SQL. 결과는 Pydantic 모델로 변환한다. |
-| **query executor** | ADMIN Query를 실행하는 유일한 경로. SELECT/WITH만 허용하고, 바인드 변수는 화이트리스트 방식, 타임아웃 5초, 최대 1000행으로 제한한다. [ADR-0005](adr/0005-admin-query-execution-policy.md) |
+| **query executor** | ADMIN Query와 Sync Query를 실행하는 유일한 경로. SELECT/WITH만 허용하고(Sync Query의 SYNC 용도만 쓰기 문장 목록, 30초, [ADR-0033](adr/0033-sync-query-writes-to-system-db.md)), 바인드 변수는 화이트리스트 방식, 타임아웃 5초, 최대 1000행으로 제한한다. [ADR-0005](adr/0005-admin-query-execution-policy.md) |
 | **status engine** | `compute_status(reg)` 한 곳에서 상태와 누락 수를 계산하고, 바뀌면 저장과 이력 기록을 함께 한다. [ADR-0009](adr/0009-stored-status-single-engine.md) |
 | **link sync** | 선행 값이 바뀌면 후행 Registration의 Link 값을 갱신하고(연쇄 전파), 비어 있는 Prefill 칸을 채우고, 상태를 다시 계산한다. 호출 경로는 spec의 '동기화 시점'이며, 원래 작업과 같은 트랜잭션에서 실행한다. [ADR-0010](adr/0010-materialize-link-values.md) |
 | **default resolver** | 값 칸이 생길 때 기본값(고정 값 또는 쿼리)을 채운다. 참조 `:in_*`가 비어 채우지 못한 칸은, 저장 시 참조 값이 채워지고 칸이 비어 있으면 채운다. |
 | **action plugins** | Checkbox Action. SQL Action은 query executor를 거치고, 외부 API(Jira 등)는 코드 플러그인으로 처리한다. [ADR-0014](adr/0014-checkbox-actions-sql-and-plugins.md) |
 | **versioning** | System Version의 Draft 생성, 발행, 일괄 적용(미리보기 포함). [ADR-0008](adr/0008-input-definition-versioning.md) |
-| **jobs** | `/internal/jobs/*`: 상태 일일 재계산, Milestone 알람, Health Check, 이력 정리 |
+| **sync runner** | Sync Query 실행([spec.md](spec.md#sync-query), [ADR-0033](adr/0033-sync-query-writes-to-system-db.md)). ① 상태 재계산과 같은 트랜잭션에서 대기 행(`SYNC_JOB`)을 넣거나 합치고, 그 ID를 `request.state`에 모은다. ② `get_conn`이 `commit()`에 성공한 뒤에만 모은 ID를 sync runner의 작은 스레드 풀에 넘긴다(롤백이면 넘기지 않음). FastAPI `BackgroundTasks`는 의존성 종료(커밋)보다 먼저 돌 수 있어 쓰지 않는다. ③ 실행기는 연결 두 개를 쓴다. 실행 연결이 `SYNC_REG_LOCK` 행(없으면 먼저 만들어 커밋)을 `FOR UPDATE SKIP LOCKED`로 잡는다. 못 잡으면 같은 Registration을 다른 실행기가 실행 중이므로 그대로 둔다. 잡으면 관리 연결이 대기 행을 `RUNNING`으로 바꿔 바로 커밋한다(다른 요청이 실행 중임을 보고 새 대기 행을 넣게). ④ 실행 연결이 실행 직전 확인(아니면 `SKIPPED`), 대상 재확인, 최신 정의·값 읽기, query executor SYNC 용도로 실행, 대기 행 `DONE`을 하고 커밋해 잠금을 푼다. 실패하면 롤백하고 관리 연결이 `SYNC_RUN`·재시도·`FAILED`·`SUPERSEDED`·메일을 처리한다. ⑤ 끝나면 같은 Registration에 실행 시각이 된 대기 행이 있으면 이어서 실행한다. 저장 트랜잭션은 잠금 행을 건드리지 않으므로 PM 저장은 기다리지 않는다. 재시도와 넘기지 못한 건은 `sync-retry` 배치 |
+| **jobs** | `/internal/jobs/*`: 상태 일일 재계산, Milestone 알람, Health Check, 이력 정리, Sync 재시도 |
 | **job runner** | 화면에서 요청한 장시간 작업(전체 Health Check)을 백그라운드로 실행하고 `GET /jobs/{id}`로 진행률을 제공한다. 진행률은 `JOB_RUN`에 저장한다(D6). |
 
 ## 배치 작업 (Airflow → Backend)
@@ -71,7 +73,8 @@ flowchart LR
 | `recompute-status` | 매일 00:10 (KST) | 모든 Registration의 상태를 다시 계산한다. 날짜가 지나 DONE이 된 건과 전사 데이터 변경을 반영한다. |
 | `milestone-alarm` | 매일 08:00 (KST) | Alarm Rule과 전사 Milestone을 대조해 대상에게 메일을 INSERT한다. `NOTI_LOG`로 중복을 막는다. |
 | `health-check` | 매시간 | IN_PROGRESS이면서 Health Check 쿼리가 있는 System의 Registration을 체크한다. |
-| `purge-history` | 매일 | 90일이 지난 `HEALTH_HIST`와 `JOB_RUN`을 삭제한다. |
+| `purge-history` | 매일 | 90일이 지난 `HEALTH_HIST`, `JOB_RUN`, `SYNC_JOB`·`SYNC_RUN`을 삭제한다. |
+| `sync-retry` | 5분마다 | 30분이 지난 실행 중 행을 실패 1번으로 처리하고(재시도·`FAILED`·`SUPERSEDED`), 실행 시각이 된 Sync 대기 행(재시도, 실행기에 넘기지 못한 건)을 실행한다. 다시 실행해도 되고, 겹쳐 실행해도 `SYNC_REG_LOCK`으로 한 Registration은 한 번에 하나만 실행된다. |
 
 내부 API는 Airflow만 호출할 수 있도록 공유 토큰으로 보호한다.
 

@@ -11,3 +11,4 @@
 ## Consequences
 
 - 보안 경계가 DB 권한이 아니라 실행기의 검증이다. 따라서 실행기를 우회하는 코드 경로를 만들면 안 된다.
+- SELECT만 허용하는 규칙의 예외는 Sync Query(SYNC 용도) 하나다. 같은 실행기를 거친다. [ADR-0033](0033-sync-query-writes-to-system-db.md)

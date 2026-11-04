@@ -13,10 +13,10 @@
 | [1. 공통 / 확장 기반](#1-공통--확장-기반) | `CODE`, 확장 속성 등 공통 테이블 |
 | [2. 외부 참조 (읽기 전용, 가정한 이름)](#2-외부-참조-읽기-전용-가정한-이름) | 전사 Project·인사·Milestone `V_` View |
 | [3. Project](#3-project) | Project, Revision, 팀 매핑 |
-| [4. System 정의 (버전 관리 대상이 아님)](#4-system-정의-버전-관리-대상이-아님) | System, Group, 선후행 |
+| [4. System 정의 (버전 관리 대상이 아님)](#4-system-정의-버전-관리-대상이-아님) | System, Group, 선후행, Sync Query 문장·변경 이력 |
 | [5. System 정의 (버전 관리 대상)](#5-system-정의-버전-관리-대상) | Section·Input 정의, 속성, 옵션, 버전 |
 | [6. Registration](#6-registration) | Registration, 값, 이력 |
-| [7. 운영](#7-운영) | 알람, Health Check, 작업 테이블 |
+| [7. 운영](#7-운영) | 알람, Health Check, 작업 테이블, Sync 실행 대기·결과 |
 | [8. System 담당자 제공 View](#8-system-담당자-제공-view) | `V_REG_SUMMARY`, `V_REG_VALUE` |
 
 DB 규칙(19c, 30자, `R_`)의 소유자는 [db/CLAUDE.md](../db/CLAUDE.md)다.
@@ -60,7 +60,7 @@ erDiagram
 | 테이블 | 컬럼 | 비고 |
 |---|---|---|
 | `CODE` | CODE_GROUP, CODE, CODE_NAME, SORT_ORDER, USE_YN, SYSTEM_YN | PK(CODE_GROUP, CODE). 그룹: SCOPE, INPUT_TYPE, REG_STATUS, REG_ORIGIN, VALUE_SOURCE, REUSE_MODE, ACTION_TYPE, EVENT_TYPE, QUERY_PURPOSE, JOB_TYPE, JOB_STATUS 등. `SYSTEM_YN='Y'`는 로직이 의존하는 코드로 화면에서 읽기 전용이고, 마이그레이션 SQL로만 바꾼다. |
-| `ADMIN_QUERY` | QUERY_ID, PURPOSE(OPTION/SUBCAT_LIST/HEALTH/ACTION/DEFAULT), SQL_TEXT(CLOB), RESULT_SPEC, LAST_TEST_AT, LAST_TEST_RESULT | ADMIN Query를 모두 모아 둔다. 실행 정책은 [ADR-0005](adr/0005-admin-query-execution-policy.md) |
+| `ADMIN_QUERY` | QUERY_ID, PURPOSE(OPTION/SUBCAT_LIST/HEALTH/ACTION/DEFAULT/SYNC), SQL_TEXT(CLOB), RESULT_SPEC, LAST_TEST_AT, LAST_TEST_RESULT | ADMIN Query를 모두 모아 둔다. 실행 정책은 [ADR-0005](adr/0005-admin-query-execution-policy.md) |
 | `SCHEMA_VERSION` | VERSION, APPLIED_AT | 마이그레이션 이력. VERSION은 파일 이름의 `V00N` |
 | `DEV_SCRIPT_LOG` | SCRIPT, APPLIED_AT | 로컬 전용. 적용기가 `db/dev`의 stub·seed 적용 이력을 남긴다. 회사 환경에는 만들지 않는다. |
 
@@ -93,8 +93,11 @@ Block과 Label 목록은 `SUBCAT_TYPE.LIST_QUERY_ID`의 ADMIN Query로 조회한
 
 | 테이블 | 컬럼 | 비고 |
 |---|---|---|
-| `SYS_SYSTEM` | SYSTEM_ID, SYSTEM_CODE(UK), SYSTEM_NAME, SYSTEM_GROUP, DESCRIPTION, SCOPE(P/PR), HEALTH_QUERY_ID, HEALTH_USE_YN, USE_YN | SYSTEM_GROUP은 VARCHAR2(100), NULL이면 미분류다(그룹 도입 전 System, 도입 직후 ADMIN이 DB에서 직접 채운다). 한 번 정하면 NULL로 되돌리지 않는다. 대소문자는 입력 그대로 저장하며, 대소문자만 다르면 다른 그룹이다. `R_CK_SYS_SYSTEM_GROUP`: `CHECK (SYSTEM_GROUP IS NULL OR (TRIM(SYSTEM_GROUP) IS NOT NULL AND SYSTEM_GROUP = TRIM(SYSTEM_GROUP)))`로 DB에 직접 넣을 때도 앞뒤 공백과 공백만 있는 이름을 막는다(코드값이 아닌 형식 제약. Oracle에서 `TRIM(' ')`은 NULL이라 `SYSTEM_GROUP = TRIM(SYSTEM_GROUP)`만으로는 `' '`이 통과한다). 길이는 바이트 기준이므로 앱은 UTF-8 100바이트로 검사한다. 그룹 목록은 이 컬럼의 DISTINCT 값이며 별도 테이블은 두지 않는다. Registration이 있거나 다른 System이 선행·연결 원본으로 참조하면 물리 삭제를 막는다. Registration이 있으면 SCOPE 변경을 막는다. `USE_YN='N'`(사용 중지)은 신규 등록만 막고 추천·알람에서 제외한다. |
+| `SYS_SYSTEM` | SYSTEM_ID, SYSTEM_CODE(UK), SYSTEM_NAME, SYSTEM_GROUP, DESCRIPTION, SCOPE(P/PR), HEALTH_QUERY_ID, HEALTH_USE_YN, SYNC_USE_YN, USE_YN | SYNC_USE_YN은 Sync Query 사용 여부(기본 `N`, P9zo). `Y`이면 `SYS_SYNC_STMT`가 1행 이상이다(앱이 검사). SYSTEM_GROUP은 VARCHAR2(100), NULL이면 미분류다(그룹 도입 전 System, 도입 직후 ADMIN이 DB에서 직접 채운다). 한 번 정하면 NULL로 되돌리지 않는다. 대소문자는 입력 그대로 저장하며, 대소문자만 다르면 다른 그룹이다. `R_CK_SYS_SYSTEM_GROUP`: `CHECK (SYSTEM_GROUP IS NULL OR (TRIM(SYSTEM_GROUP) IS NOT NULL AND SYSTEM_GROUP = TRIM(SYSTEM_GROUP)))`로 DB에 직접 넣을 때도 앞뒤 공백과 공백만 있는 이름을 막는다(코드값이 아닌 형식 제약. Oracle에서 `TRIM(' ')`은 NULL이라 `SYSTEM_GROUP = TRIM(SYSTEM_GROUP)`만으로는 `' '`이 통과한다). 길이는 바이트 기준이므로 앱은 UTF-8 100바이트로 검사한다. 그룹 목록은 이 컬럼의 DISTINCT 값이며 별도 테이블은 두지 않는다. Registration이 있거나 다른 System이 선행·연결 원본으로 참조하면 물리 삭제를 막는다. Registration이 있으면 SCOPE 변경을 막는다. `USE_YN='N'`(사용 중지)은 신규 등록만 막고 추천·알람에서 제외한다. |
 | `SYS_OWNER` | SYSTEM_ID, USER_ID | |
+| `SYS_SYNC_STMT` | SYSTEM_ID, SEQ, QUERY_ID, SECTION_ID | Sync Query의 문장 목록(P9zo). PK(SYSTEM_ID, SEQ), SEQ는 1부터 실행 순서. QUERY_ID는 `ADMIN_QUERY`(PURPOSE `SYNC`)이며 이 System만 쓴다. SECTION_ID는 실행 단위: NULL이면 Registration당 1번, 있으면 그 Item Section(논리 `SYS_SECTION`)의 Item마다. 저장은 목록 전체를 바꾼다. 규칙은 [spec.md](spec.md#sync-query) |
+| `SYNC_DEF_HIST` | HIST_ID, SYSTEM_ID, USE_YN, CHANGED_BY, CHANGED_AT | Sync Query 변경 이력. 저장할 때마다 1행. 지우지 않는다. |
+| `SYNC_DEF_HIST_STMT` | HIST_ID, SEQ, SECTION_ID, SQL_TEXT(CLOB) | 그 저장 시점의 문장 목록 전체(사본). PK(HIST_ID, SEQ). 실행은 그 System의 가장 최근 이력을 정의로 쓴다. |
 | `SYS_DEP` | SYSTEM_ID(후행), PRE_SYSTEM_ID(선행) | 순환 관계는 앱에서 막는다. PR 선행 → P 후행은 허용하되 Input 연결은 막는다. |
 | `PTYPE_DEFAULT_SYS` | PRODUCT_TYPE_CODE, SYSTEM_ID | |
 | `SUBCAT_TYPE` | SUBCAT_TYPE_ID, TYPE_CODE, TYPE_NAME, LIST_QUERY_ID(User Defined이면 NULL), NEED_REVISION_YN, USE_YN | `USER_DEFINED` 행은 마이그레이션이 넣고, LIST_QUERY_ID가 NULL인 유일한 행이다. 그 밖의 타입(목록형)은 LIST_QUERY_ID가 반드시 있다. TYPE_CODE는 UK, TYPE_NAME은 `UPPER(TYPE_NAME)` 유일 인덱스로 대소문자 구분 없이 겹칠 수 없다. |
@@ -150,6 +153,9 @@ Block과 Label 목록은 `SUBCAT_TYPE.LIST_QUERY_ID`의 ADMIN Query로 조회한
 | `HEALTH_LATEST` | REG_ID(PK), STATUS, MESSAGE, CHECKED_AT, FAIL_COUNT | FAIL_COUNT는 연속 FAIL 횟수. OK·WARN이면 0. 2가 되는 순간 메일을 보낸다. |
 | `HEALTH_HIST` | REG_ID, STATUS, MESSAGE, CHECKED_AT | 90일 보관 |
 | `JOB_RUN` | JOB_ID, JOB_TYPE(HEALTH_ALL), STATUS(RUNNING/DONE/FAILED), TOTAL_CNT, DONE_CNT, STARTED_AT, FINISHED_AT, ERROR_MSG | 화면에서 요청한 장시간 작업(전체 Health Check)의 진행률. uvicorn worker가 여러 개여도 `GET /jobs/{id}`가 같은 값을 읽는다(D6). 같은 종류의 RUNNING이 있으면 새로 만들지 않는다. 시작 후 30분이 지난 RUNNING은 끊긴 작업으로 보고 다음 실행 때 FAILED로 바꾼다. 90일 보관 |
+| `SYNC_JOB` | SYNC_JOB_ID, REG_ID, SYSTEM_ID, EVENT(REGISTERED/CHANGED), STATUS(PENDING/RUNNING/DONE/FAILED/SKIPPED/SUPERSEDED), SKIP_REASON(SYNC_OFF/NOT_IN_PROGRESS/REG_DELETED), TRY_CNT, NEXT_RUN_AT, STARTED_AT, FINISHED_AT, ROW_CNT, LAST_ERROR | Sync Query 실행 대기 행이자 결과(P9zo). 상태 재계산과 같은 트랜잭션에 넣는다. Registration마다 PENDING은 1행뿐이다(`R_UX_SYNC_JOB_PENDING`: `CASE WHEN STATUS = 'PENDING' THEN REG_ID END` 유일 인덱스). REG_ID에는 FK를 걸지 않는다(Registration을 지워도 결과를 남김). ROW_CNT는 성공한 실행의 영향 행 수 합계. 미해결 실패와 상태 전이는 [spec.md](spec.md#sync-query). 90일 보관 |
+| `SYNC_REG_LOCK` | REG_ID(PK) | 같은 Registration의 Sync 실행을 하나로 줄 세우는 잠금 행. 실행기가 처음 실행할 때 만들고, 실행하는 동안 `FOR UPDATE SKIP LOCKED`로 잡는다. 저장 트랜잭션은 건드리지 않는다. FK 없음 |
+| `SYNC_RUN` | RUN_ID, SYNC_JOB_ID, TRY_NO, DEF_HIST_ID, STATUS(OK/FAIL), ROW_CNT, FAIL_SEQ, FAIL_ITEM_NAME, ERROR_MSG, STARTED_AT, FINISHED_AT | 시도 1번당 1행. DEF_HIST_ID는 그 시도가 쓴 정의(`SYNC_DEF_HIST`). 실패하면 실패한 문장 순번과 Item 이름, ORA 메시지. 90일 보관 |
 
 ## 8. System 담당자 제공 View
 

@@ -16,7 +16,7 @@
 | [4-1. System 기준 화면](#4-1-system-기준-화면) | 한 System을 추가한 Project 목록과 값 비교 |
 | [5. 시스템 현황 (Health Check) 페이지](#5-시스템-현황-health-check-페이지) | 상태 체크 실행·판정·히트맵 |
 | [6. Milestone 알람](#6-milestone-알람) | 알람 규칙, 발송, 중복 방지 |
-| [비즈니스 규칙](#비즈니스-규칙) | 아래 9개 절. 화면과 무관하게 적용되는 판정 규칙 |
+| [비즈니스 규칙](#비즈니스-규칙) | 아래 절들. 화면과 무관하게 적용되는 판정 규칙 |
 
 비즈니스 규칙 절:
 
@@ -28,10 +28,11 @@
 | [값의 출처와 기본값](#값의-출처와-기본값) | 기본값 채우기, 값 출처 배지 ([ADR-0012](adr/0012-default-value-counts-as-filled.md)) |
 | [Registration 생성 경로 (`ORIGIN`)](#registration-생성-경로-origin) | Registration이 만들어지는 경로와 ORIGIN 값 |
 | [등록 완료 알림](#등록-완료-알림) | 처음 등록 완료가 될 때 보내는 메일의 대상과 수신자 |
+| [Sync Query](#sync-query) | 등록 완료·변경을 System 운영 테이블에 쓰는 쿼리의 정의, 트리거, 실행, 재시도, 실패 메일 ([ADR-0033](adr/0033-sync-query-writes-to-system-db.md)) |
 | [추천 (Recommendation)](#추천-recommendation) | 기본 System·선행·알람 추천과 사유 문구 |
 | [ADMIN Query 바인드 변수](#admin-query-바인드-변수) | ADMIN이 쓰는 SQL의 바인드, 실행 제한 ([ADR-0005](adr/0005-admin-query-execution-policy.md)) |
 | [저장과 동시 편집](#저장과-동시-편집) | 값 저장 방식, 마지막 저장 우선 ([ADR-0017](adr/0017-changed-fields-last-write-wins.md)) |
-| [결과 규약](#결과-규약) | 쿼리 결과 컬럼 규약(옵션, 기본값, Action, Health Check) |
+| [결과 규약](#결과-규약) | 쿼리 결과 컬럼 규약(옵션, 기본값, Action, Health Check, Sync) |
 
 ## 사용자와 권한
 
@@ -44,7 +45,7 @@
 
 ## 1. 시스템 관리 (ADMIN) 페이지
 
-- System 정의 항목: System Group, System Code(변하지 않음), 이름, 설명, Scope(P/PR), System Owner(여러 명), Health Check 쿼리(선택)
+- System 정의 항목: System Group, System Code(변하지 않음), 이름, 설명, Scope(P/PR), System Owner(여러 명), Health Check 쿼리(선택), Sync Query(선택, 비즈니스 규칙 「Sync Query」)
   - System Owner는 Knox ID로 적는다. 사용자 검색 없이 입력한 값을 앞뒤 공백을 지우고 중복 없이 그대로 저장하며, `V_HR_USER`에 있는지 검사하지 않는다. Knox ID는 포털 사용자 ID(`V_HR_USER.USER_ID`)와 같으므로 이름 표시, 알람·상태 체크 메일 주소, "내 담당" 판정은 이 값으로 HR에서 찾는다. HR에 없는 ID는 화면에 ID 그대로 보이고 메일은 가지 않는다. [ADR-0024](adr/0024-owner-knox-id-free-input.md)
   - 새 System을 만들 때 기본 정보(System Group, 이름, System Code, Scope, 설명, System Owner)를 한 번에 입력한다. System Group·이름·Scope는 필수(System Code는 이름에서 자동으로 채워진다), 설명과 System Owner는 선택이다. 사용 여부는 새 System이면 항상 사용이다.
   - System Group은 이미 쓰이는 그룹 중에서 고르거나 새 이름을 입력한다. 별도로 그룹을 만드는 단계는 없다. 그룹 목록은 System들에 저장된 그룹 이름을 중복 없이 모은 것이므로, 마지막 System이 그룹을 바꾸면 그 그룹은 목록에서 사라진다. 이름은 앞뒤 공백을 지우고 저장하며, 대소문자는 입력한 그대로 둔다. 대소문자만 다른 이름(`Infra`, `infra`)은 서로 다른 그룹이다. 그래서 입력할 때 대소문자를 무시하고 기존 그룹을 먼저 보여 주어 고르게 하고, 대소문자만 다른 새 이름으로 저장하려 하면 경고한다(막지는 않는다). 이름은 UTF-8 100바이트(한글 약 33자) 이내이고, `__NONE__`은 미분류 필터용 예약값이라 쓸 수 없다.
@@ -53,7 +54,7 @@
   - Scope는 Registration이 1건이라도 있으면 바꿀 수 없다. Registration이 없어도, 바꾼 Scope에서 최신 발행 버전이나 Draft가 규칙을 어기면(P System의 Block/Label Section, `:revision` 쿼리, PR→P 선후행) 위반 목록과 함께 막는다.
   - System은 Registration이 없을 때만 삭제할 수 있다. 다른 System이 이 System을 선행으로 지정했거나 Input 연결의 원본으로 쓰고 있으면 참조 목록과 함께 막는다. 이 System에만 속한 것(자신의 선행 지정, 기본 구성, Alarm Rule, 버전)은 함께 지운다.
   - **사용 중지**(`USE_YN='N'`)는 신규 등록만 막는다. 기존 Registration은 그대로 유지하고, 사용 중지된 System은 추천과 알람 대상에서 빠진다.
-  - 기본 정보, Owner, Health Check 쿼리는 버전 관리 대상이 아니므로 바로 저장된다.
+  - 기본 정보, Owner, Health Check 쿼리, Sync Query는 버전 관리 대상이 아니므로 바로 저장된다.
 - Section을 정의한다. [ADR-0020](adr/0020-implicit-common-section-and-list-subcat.md)
   - System을 만들면 **공통 Section 1개**(Key `common`, 이름 `Common`)가 자동으로 생긴다. 공통 Section은 모든 System에 항상 1개 있고, 삭제할 수 없다. Input이 없어도 된다. 이름은 `Common`으로 고정이다(P9zg). 화면에 이름 칸이 없고, API로 다른 이름을 보내도 `Common`으로 저장한다.
   - Input을 Item마다 받으려면 Sub Category Section을 추가한다. Sub Category 단계는 한 단계뿐이다.
@@ -408,11 +409,83 @@
 
 ### 메일 수신자
 
-모든 메일(Milestone 알람, 등록 완료, 상태 체크)에 같은 규칙이 적용된다. 구현은 메일 adapter(`app/mail.py`) 한 곳이다([plan/P9r](plan/P9r-mail-recipients.md)).
+모든 메일(Milestone 알람, 등록 완료, 상태 체크, Sync 실패)에 같은 규칙이 적용된다. 구현은 메일 adapter(`app/mail.py`) 한 곳이다([plan/P9r](plan/P9r-mail-recipients.md)).
 
 - 제목과 본문이 같은 메일은 수신자 전원을 `", "`로 이어 **한 통**으로 보낸다. 수신자끼리 주소가 서로 보인다. 사용자별 발송 기록(`NOTI_LOG`, 등록 완료의 Registration당 1회)은 사용자 단위 그대로다.
 - 한 사용자의 메일 주소 칸에 쉼표로 여러 주소가 있으면 풀어서 각각 처리한다.
 - 보내기 전에 주소를 검증하고, **허용 도메인이 아닌 주소는 수신자에서 뺀다.** 허용 도메인은 `@samsung.com`, `@partner.sec.co.kr`, `@partner.samsung.com`이고 도메인이 정확히 같아야 한다(서브도메인과 유사 도메인은 불허). 형식이 틀린 값(공백·`<>`·세미콜론 포함 등)도 뺀다. 허용 주소가 하나도 없으면 그 메일은 보내지 않는다. 목록은 `MAIL_ALLOWED_DOMAINS`(쉼표 구분)로 바꿀 수 있고 기본값이 위 세 개다.
+
+### Sync Query
+
+System 담당자가 등록한 쓰기 문장으로, Registration이 등록 완료가 되거나 등록 완료 상태에서 값이 바뀌면 Backend가 실행해 System 운영 테이블에 반영한다. 운영 테이블은 부서 DB 안의 각 System 스키마에 있고, 서비스 계정의 쓰기 권한은 담당자가 GRANT한다. [ADR-0033](adr/0033-sync-query-writes-to-system-db.md), [plan/P9zo](plan/P9zo-sync-query.md)
+
+**정의**
+- System마다 사용 여부(`SYNC_USE_YN`, 기본 `N`)와 **문장 목록**(1개 이상, 순서 있음)을 둔다. 문장이 없으면 [사용]으로 저장할 수 없다. System Version에 속하지 않으며 S8 Sync 탭에서 바로 저장한다. ADMIN이면 누구나 고칠 수 있다.
+- 저장할 때마다 저장한 사람, 시각, 사용 여부, 문장 목록 전체(실행 단위 포함)를 **변경 이력**으로 남긴다(삭제하지 않음). 가장 최근 이력이 곧 현재 정의다.
+- 문장마다 **실행 단위**를 고른다: `Registration당 1번` 또는 `Item마다 (<Item Section>)`. Item 단위는 최신 발행 버전(발행 전이면 Draft)의 Item Section 하나를 고른다.
+
+**문장 검사** (저장, [테스트 실행], 실행할 때마다. 위반이면 422 `QUERY_REJECTED`, 실행 중이면 그 시도의 실패)
+- 문장마다 아래 형태 중 하나의 단일 문장이다. 대상 뒤에 alias를 붙일 수 있다.
+  - `INSERT INTO <대상> …`, `UPDATE <대상> …`, `MERGE INTO <대상> …`, `DELETE FROM <대상> …`
+- 받지 않는 것: `INSERT ALL`·`INSERT FIRST`(여러 테이블에 쓰는 INSERT. 문장을 나눈다), 서브쿼리를 대상으로 쓰는 DML(`INSERT INTO (SELECT …)`), DB link(`@`), PL/SQL 블록, DDL, SELECT, COMMIT·ROLLBACK·SAVEPOINT, 끝의 `;`.
+- **대상 확인**: `<대상>`(`[스키마.]이름`)을 DB 사전으로 끝까지 따라간다. synonym이면 가리키는 객체로 이어 간다. 최종 객체는 **TABLE**이어야 하고(View 불가), 앱 스키마가 아니어야 하며, 이름이 `R_`로 시작하면 안 된다. 따라갈 수 없으면(없는 이름, 권한 없음, 판별 불가) 거부한다. synonym은 저장 뒤에 바뀔 수 있으므로 실행할 때도 다시 확인한다.
+- 읽는 쪽(서브쿼리, `USING`)은 제한하지 않는다. 운영 테이블에 걸린 트리거가 하는 일은 검사하지 않는다(ADR-0033 Consequences).
+
+**바인드**
+- `:project_code`, `:revision`(PR System만), `:item_name`(Item 단위 문장만), `:in_<key>`를 쓸 수 있다. `:user_id`는 쓸 수 없다(사용자 없이 실행될 수 있다).
+- `Registration당 1번` 문장은 공통 Section의 `:in_*`만 쓸 수 있다. `Item마다 (<Section>)` 문장은 공통 Section과 **고른 Section**의 `:in_*`를 쓸 수 있고, 고른 Section의 값은 그 Item의 값이다. 다른 Item Section은 참조할 수 없다.
+- **다중 선택 Button도 참조할 수 있고** 값을 고른 순서대로 `,`로 이은 문자열로 바인딩한다(값 사이 공백 없음). 나누어 써야 하면 담당자가 문장 안에서 나눈다.
+- 참조 Input은 **최신 발행 버전**(발행 전이면 Draft)에 있어야 저장할 수 있다. 바인드 표도 같은 기준이다.
+- 값은 실행할 때 **저장되어 있는 최신 값**이다. 비어 있거나 그 Registration의 버전에 없는 Input이면 저장된 값이 있으면 그 값, 없으면 NULL이다.
+
+**실행**: 실행 시점의 **최신 정의**(가장 최근 변경 이력)로 실행하고, 시도마다 그 이력을 기록한다. 문장 목록 순서대로 실행하며, Item 단위 문장은 그 Section의 Item마다(Item 순서대로) 실행한다. Item이 없으면 그 문장은 건너뛴다. 한 Registration의 모든 실행이 **한 트랜잭션**이고 하나라도 실패하면 전부 롤백한다. 제한 시간은 전체 30초다.
+
+**트리거**: 사용 중인 System의 Registration에서 아래 일이 일어나면 실행 대기 행을 넣는다. 상태 재계산(「Registration Status」)과 같은 트랜잭션이다.
+
+| 이벤트 | 조건 | 표시 |
+|---|---|---|
+| 등록 완료 | 상태가 다른 상태에서 IN_PROGRESS로 바뀜(트리거 이유와 무관. 지원 종료에서 돌아옴, 비활성 해제 포함) | 등록 완료 |
+| 변경 | 상태가 IN_PROGRESS이고 그대로인데, 재계산 이유가 `INPUT_CHANGE`·`ITEM_CHANGE`·`LINK_CHANGE`·`VERSION_APPLY` | 변경 |
+
+- 사용자 저장이 아닌 경로(Link 동기화, 버전 일괄 적용)로 값이 바뀌어도 실행한다. 지원 기간 변경, 일일 배치처럼 값이 바뀌지 않는 재계산은 상태가 IN_PROGRESS로 바뀔 때만 실행한다.
+- INCOMPLETE·DONE·DEACTIVATED 상태에서의 변경, Item 삭제를 운영 테이블에서 지우는 것, 비활성화·지원 종료·Registration 삭제는 아직 대상이 아니다([progress.md](progress.md) 열린 항목). Item이 삭제되어 남은 Item으로 다시 실행하는 것은 위 "변경"에 해당한다.
+- [사용]으로 저장한 뒤 생긴 이벤트부터 실행한다. 이미 등록 완료인 건을 한꺼번에 반영하지 않는다. 쿼리를 고쳐도 지난 건을 다시 실행하지 않는다.
+
+**대기 행의 상태**
+
+| 상태 | 뜻 |
+|---|---|
+| `PENDING` | 실행 대기(처음 또는 재시도 대기). Registration마다 1행뿐이다. |
+| `RUNNING` | 실행 중 |
+| `DONE` | 성공 |
+| `FAILED` | 실패로 끝남(재시도 소진 또는 재시도하지 않는 오류). 메일을 보낸다. |
+| `SKIPPED` | 실행 직전 확인에서 조건이 맞지 않아 실행하지 않고 끝남. 사유 `SYNC_OFF`(Sync 사용 안 함·문장 없음), `NOT_IN_PROGRESS`, `REG_DELETED`. 메일 없음 |
+| `SUPERSEDED` | 같은 Registration의 새 대기 행이 최신 값으로 실행할 것이라 이 행은 끝냄. 메일 없음 |
+
+**실행 순서와 합치기**
+- 새 이벤트가 생길 때 그 Registration에 `PENDING` 행이 있으면 새로 넣지 않고 그 행에 합친다(표시는 등록 완료가 하나라도 있으면 등록 완료, 실행 시각은 지금으로 당김). `PENDING`이 없으면(실행 중인 행만 있어도) 새 `PENDING`을 넣는다.
+- **같은 Registration의 실행은 한 번에 하나다.** 다른 실행이 진행 중이면 대기 행은 기다렸다가, 앞 실행이 끝난 뒤 실행된다. 실행은 늘 최신 값을 읽으므로 마지막 실행이 최신 값을 반영한다. 이 직렬화는 PM의 저장을 기다리게 하지 않는다. 방법은 [architecture.md](architecture.md) → Backend 모듈의 sync runner.
+- 실패하거나 끊긴 행을 다시 `PENDING`으로 돌려야 할 때 같은 Registration에 이미 `PENDING`이 있으면, 돌리지 않고 `SUPERSEDED`로 끝낸다.
+
+**실행과 재시도**
+- 요청이 **커밋된 뒤에만** 그 요청이 넣은 대기 행을 실행기에 넘긴다(롤백되면 넘기지 않음). 실행기는 응답과 별도로 background에서 실행한다. 배치 작업 `sync-retry`(5분마다)가 실행 시각이 된 대기 행(재시도, 넘기지 못한 건)을 실행한다.
+- **실행 직전 확인**: Sync 사용 중이고 문장이 있는지, Registration이 있는지, 상태가 IN_PROGRESS인지 다시 확인한다. 아니면 `SKIPPED`로 끝낸다. INCOMPLETE 때문에 건너뛴 건은 다시 IN_PROGRESS가 될 때 "등록 완료" 이벤트로 새로 실행된다.
+- Sync 문장과 대기 행의 완료 표시는 같은 트랜잭션에서 커밋한다. 실패하면 롤백하고 시도 기록(`SYNC_RUN`: 사용한 정의 이력, 오류 메시지, 실패한 문장 순번, Item)을 따로 남긴다.
+- 실패하면 5분 뒤 다시 실행한다. **3번 실패하면** `FAILED`로 끝내고 System Owner에게 메일 1통을 보낸다. 권한 없음(ORA-01031), 테이블 없음(ORA-00942), 컬럼 없음(ORA-00904)과 문장 검사 위반은 재시도하지 않고 바로 `FAILED`로 끝내고 메일을 보낸다. `FAILED`는 자동으로 다시 실행하지 않는다.
+- 30분이 지난 `RUNNING`은 끊긴 것으로 보고 실패 1번으로 센다(위 규칙대로 재시도, `FAILED`, `SUPERSEDED`).
+- **재실행**: S8 Sync 탭에서 미해결 실패 건을 다시 실행하면 그 Registration에 대기 행을 넣는다(최신 정의와 값, 시도 횟수 0부터. `PENDING`이 있으면 합침). ADMIN이면 누구나 할 수 있다. 그때 System이 Sync를 사용하지 않거나 Registration이 IN_PROGRESS가 아니면 막는다.
+- 같은 이벤트가 여러 번 실행될 수 있으므로 문장은 다시 실행해도 결과가 같게(MERGE 등) 쓴다. S8에 이 안내를 둔다.
+- 실패는 Registration Status, Health Check와 관계가 없다.
+- **미해결 실패**: Registration의 대기 행 중 `SKIPPED`·`SUPERSEDED`를 뺀, 끝난 마지막 행이 `FAILED`인 상태. S7 "Sync 실패"와 S8 결과 필터가 이 기준이다. 나중에 같은 Registration이 `DONE`이 되면 해결된 것으로 본다.
+- Registration이 삭제되어도 대기 행과 시도 기록은 보관 기간 동안 남는다(결과 화면에는 "(삭제됨)").
+
+**실패 메일**: 제목 `[Sync 실패] <Project>/<Revision> · <System 이름>`(P System은 Revision 생략, Project 이름은 등록 완료 메일과 같음). 수신자는 System Owner만이다(「메일 수신자」 규칙). 본문에 오류 메시지(ORA 메시지 그대로), 시도 횟수, 실패한 문장 순번과 Item, 마지막 시도 시각, S8 Sync 탭 바로가기(`/admin/systems/{systemId}?tab=sync&result=fail`), 입력 화면 바로가기를 넣는다.
+
+**문제 상태**: 문장이 참조하는 `:in_<key>`나 Item 단위 문장이 고른 Item Section이 최신 발행 버전에 없으면 그 System의 Sync Query는 문제 상태다. 실행은 계속한다. 빠진 Input은 위 바인드 규칙대로 바인딩하고, 빠진 Section의 문장은 그 Section의 남은 Item(사용 중인 Item)으로 실행한다. S8 Sync 탭 위에 빠진 것과 문장 순번을 보여준다. 새 버전 발행으로 이렇게 되면 발행을 막지 않고 Draft 경고(`SYNC_REF_MISSING`)로 알린다.
+
+**테스트 실행**: S8에서 샘플 Project(PR System이면 Revision까지)를 골라 문장 목록 전체를 실제로 실행한 뒤 **롤백**한다. 문장 검사는 실행과 같다. 바인드 값은 그 Project·Revision의 Registration에 저장된 값으로 미리 채우고 고칠 수 있다(저장하지 않음). Item 단위 문장은 Registration의 그 Section Item마다 실행하고, Registration이 없거나 Item이 없으면 `:item_name`을 직접 넣어 한 번 실행한다. 결과는 문장·Item별 영향 행 수이거나 실패한 문장과 오류다. 시퀀스 값과 운영 테이블 트리거의 자율 트랜잭션은 되돌려지지 않는다고 안내한다.
+
+**보관**: `SYNC_JOB`·`SYNC_RUN`은 90일이 지나면 `purge-history`가 지운다. 변경 이력은 지우지 않는다.
 
 ### 추천 (Recommendation)
 
@@ -438,7 +511,7 @@
 
 ### ADMIN Query 바인드 변수
 
-`:project_code`, `:revision`, `:item_name`(Sub Category Section), `:user_id`, `:in_<input_key>`(같은 Registration의 다른 Input 값이며, Link된 선행 값도 포함). 참조하는 Input이 비어 있으면 해당 버튼이나 Action을 비활성화한다.
+`:project_code`, `:revision`, `:item_name`(Sub Category Section), `:user_id`, `:in_<input_key>`(같은 Registration의 다른 Input 값이며, Link된 선행 값도 포함). 참조하는 Input이 비어 있으면 해당 버튼이나 Action을 비활성화한다. Sync Query의 바인드는 「Sync Query」 절의 규칙을 따른다(다중 값 허용, `:user_id` 금지).
 
 - **P System의 쿼리는 `:revision`을 쓸 수 없다.** 쿼리를 저장하거나 [테스트 실행]할 때 검사해서 막는다. 아래의 금지 규칙도 같은 방식으로 검사한다.
 - `:in_<key>`는 **단일 값 Input만** 참조할 수 있다. 다중 선택 Button은 참조할 수 없다.
@@ -479,3 +552,4 @@
 | DEFAULT | `VALUE` |
 | ACTION | `STATUS`('OK'/'FAIL'), `MESSAGE` |
 | HEALTH | `STATUS`('OK'/'WARN'/'FAIL'), `MESSAGE` |
+| SYNC | 결과 컬럼 없음. 문장별 영향 행 수(「Sync Query」) |

@@ -103,6 +103,10 @@ ADMIN 페이지에서 부서원이 입력하는 조회 쿼리. 옵션 목록, Su
 **Action**:
 Checkbox Input을 체크할 때 실행하는 검증 동작(예: Jira에서 Admin 권한 확인). 결과는 OK 또는 FAIL이다.
 
+**Sync Query**:
+System 담당자가 S8에 등록하는 쓰기 문장 목록(INSERT·UPDATE·MERGE·DELETE). Registration이 등록 완료가 되거나 등록 완료 상태에서 값이 바뀌면 Backend가 커밋 뒤에 실행해 그 System의 운영 테이블에 반영한다. 조회 쿼리인 ADMIN Query와 달리 쓰기를 하며, System Version에 속하지 않는다.
+_Avoid_: Action(Checkbox 검증과 혼동), Hook, 반영 쿼리, 연동 쿼리
+
 ### 등록과 운영
 
 **Registration**:
