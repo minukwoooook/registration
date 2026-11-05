@@ -22,7 +22,7 @@
 - 커밋 후 넘기기: `after_commit(conn, …)`([P9zp](P9zp-transaction-boundary.md))으로 Backend 프로세스 안의 Sync worker에 넘긴다. 기다리지 않는 put, 넘치면 버림, queue에 있는 ID는 다시 넣지 않음. `SYNC_WORKERS`(기본 2)·`SYNC_QUEUE_SIZE`(기본 1000) 설정, Sync용 연결은 요청용과 다른 pool(같은 계정, 최대 worker 수 × 2). lifespan 종료 때 새 넘기기 거부, 진행 중 시도 최대 30초 대기([architecture.md](../architecture.md) → sync runner).
 - 실행: Registration별 잠금(`SYNC_REG_LOCK`), 요청 번호를 실행 직전 확인보다 먼저 정하기, 실행 직전 확인과 건너뜀, 바인드 값 한 번 읽기, `SYNC_STATE` 갱신은 커밋 바로 전, 잠금을 푼 뒤 남은 요청 다시 확인, `LAST_RUN_ID` 조건부 실패 처리, 재시도(새 변경이면 시도 횟수 0), 남은 시간 기준 제한 시간, System 멈춤과 `[Sync 멈춤]` 메일, System별로 묶은 `[Sync 실패]` 메일, 배치 작업 `POST /internal/jobs/sync-retry`(5분마다, 실행하지 않고 끊긴 시도 처리·실패 메일·Sync worker에 넘기기만).
 - API: Sync Query 조회·저장·바인드·테스트, 변경 이력, 실행 결과(Registration별 Sync 상태, 시도 기록), 재실행, Sync 멈춤 재개(`POST …/sync-resume`), `GET /registrations/{id}/sync`, S7 목록의 실패 건수, Draft 경고 `SYNC_REF_MISSING`([api.md](../api.md)).
-- 화면: S8 `Sync` 탭(전체 교체 예시, Sync 멈춤 안내와 [재개] 포함), S7 "Sync 실패" 열(멈춤 태그), 발행 확인의 경고([ui/screens.md](../ui/screens.md)).
+- 화면: S8 `Sync` 탭(문장 영역과 샘플로 테스트 2열, 전체 교체 예시와 [이 예시로 작성], Sync 멈춤 안내와 [재개], 실행 결과 검색·건수와 [기록] 대화상자 포함), S7 "Sync 실패" 열(멈춤 태그), 발행 확인의 경고([ui/screens.md](../ui/screens.md)). 배치는 사용자가 준 Sync 탭 시안(2026-11-05, 저장소에 두지 않음)을 따르고, 규칙은 screens.md에 옮겨 두었다.
 
 **범위 밖** ([progress.md](../progress.md) 열린 항목): 비활성화, 지원 종료(DONE), Registration 삭제를 운영 테이블에 반영하는 것. Sync Query를 처음 켤 때 기존 등록 완료 건을 한꺼번에 반영하는 것.
 
@@ -38,8 +38,8 @@
    경쟁(db, 연결 여러 개): 시도 A가 잠금을 잡고 있는 동안 값이 바뀌면 A가 끝난 뒤 한 번 더 실행되어 운영 테이블에 최신 값이 남음, A가 실패하는 동안 값이 바뀌면 다음 시도가 새 값과 시도 횟수 0으로 실행됨(옛 값을 다시 보내지 않음), worker 두 개가 같은 Registration을 동시에 실행하지 않음, 실행 중에도 PM 값 저장이 기다리지 않음, worker의 실패 처리와 PM 저장이 겹쳐도 PM 저장이 실패하지 않음, lost wakeup 없음(A가 마지막 확인을 한 뒤 잠금을 풀기 전에 저장이 커밋되어 넘겨받은 B가 잠금을 못 잡아도, A가 잠금을 푼 뒤 다시 확인해 `sync-retry` 없이 실행), 요청 번호를 읽은 뒤 값을 읽음(두 읽기 사이에 커밋된 저장이 있어도 반영 번호가 그 요청까지 오르지 않고 한 번 더 실행됨), 잠금 행 동시 생성(ORA-00001)이 실패가 아님, 실행 직전 확인이 INCOMPLETE를 본 뒤 IN_PROGRESS 저장이 커밋되어도 그 요청이 건너뜀으로 지워지지 않고 한 번 더 실행됨, A가 롤백한 뒤 실패를 기록하기 전에 B가 같은 요청을 성공시키면 A의 처리가 0행이고 실패·메일이 생기지 않음(끊긴 시도 처리도 같음), 실행 중에 `SYNC_STATE` 행 잠금이 커밋 직전에만 잡힘(PM 저장이 문장 실행 시간만큼 기다리지 않음).
    제한 시간(db): 문장 여러 개의 합이 30초를 넘으면 실패이고 재시도 대상, 끊긴 실행 연결 대신 관리 연결이 실패를 기록.
    System 멈춤(db): ORA-00942·01031·00904·검사 위반이면 System이 멈추고 `[Sync 멈춤]` 메일 1통, 그 요청은 대기로 남고 시도 횟수 그대로, 두 worker가 동시에 같은 오류를 내도 메일 1통, 멈춘 동안 넘기기·`sync-retry`가 그 System을 빼고 worker가 시도 기록 없이 끝냄(건너뜀 아님), 저장이나 [재개]로 풀리면 남은 요청이 실행됨, 데이터 오류(ORA-01400 등)는 멈추지 않고 Registration 단위 재시도.
-5. 배치(db: `sync-retry`가 끊긴 시도를 처리하고, 새로 실패가 된 건을 System별 메일 1통으로 묶고(50건 넘으면 "외 n건", 다음 호출에서 다시 넣지 않음), 실행할 때가 된 건을 빈 자리만큼만 넘긴 뒤 바로 응답 `{ recovered, failMails, queued, pending }`, Sync Query를 요청 안에서 실행하지 않음)·재실행·재개 API(db), 실행 결과·시도 기록·실패 건수 조회(db), `GET /registrations/{id}/sync`(db), Draft 경고(db).
-6. 화면(Vitest): S8 Sync 탭(문장 편집, 바인드 표, 테스트 결과, Sync 멈춤 안내·[재개], 문제 상태 안내, 전체 교체 예시, 실행 결과 필터·재실행, 변경 이력), S7 열(멈춤 태그), 발행 확인 경고.
+5. 배치(db: `sync-retry`가 끊긴 시도를 처리하고, 새로 실패가 된 건을 System별 메일 1통으로 묶고(50건 넘으면 "외 n건", 다음 호출에서 다시 넣지 않음), 실행할 때가 된 건을 빈 자리만큼만 넘긴 뒤 바로 응답 `{ recovered, failMails, queued, pending }`, Sync Query를 요청 안에서 실행하지 않음)·재실행·재개 API(db), 실행 결과(`q` 검색, `counts`)·시도 기록·실패 건수 조회(db), 바인드의 Item별 저장 값과 테스트의 `itemBinds`(db), `GET /registrations/{id}/sync`(db), Draft 경고(db).
+6. 화면(Vitest): S8 Sync 탭(문장 카드 고르기·편집·순서·삭제, 고른 문장 기준 바인드 표와 Item별 값, 전체 문장 테스트 결과, 저장 상태·[변경 취소]·사용 안 함 확인, Sync 멈춤 안내·[재개], 문제 상태 안내·[문장 확인], 전체 교체 예시·[이 예시로 작성], 실행 결과 필터·검색·건수·[기록] 대화상자·재실행(멈춤이면 비활성), 변경 이력), S7 열(멈춤 태그), 발행 확인 경고.
 
 **테스트 시나리오 (통합)**
 - 로컬 대상 스키마 `REG_SYNC_T`의 테이블을 쓴다. Sync Query로 MERGE를 저장한 뒤, PM이 마지막 필수 값을 저장하면 몇 초 안에 그 테이블에 행이 생긴다. 값을 바꾸면 행이 바뀐다.

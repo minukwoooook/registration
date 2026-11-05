@@ -21,6 +21,10 @@
   - 실패 메일은 System별로 묶어 `sync-retry` 때 1통(`SYNC_STATE.FAIL_MAIL_YN`). 응답에 `failMails`.
   - 제한 시간은 남은 시간을 매 호출에 건다. 연결이 끊긴 뒤 DB 세션이 잠금을 늦게 푸는 것은 받아들임. `SYNC_STATE` 갱신은 커밋 바로 전.
   - 고친 문서: spec.md, architecture.md, erd.md, api.md, ui/screens.md, ADR-0033, backend/CLAUDE.md, 계획, progress.md.
+- 2026-11-05: S8 Sync 탭 화면을 사용자가 준 시안(저장소에 두지 않음)에 맞춤(사용자 확인, 코드 없음).
+  - 배치: 머리 줄(상태 태그, 실행 결과·변경 이력 바로가기), Sync 설정 카드(문장 영역 + 샘플로 테스트 2열, 850px 이하 아래로), 저장 상태·[변경 취소]·사용 안 함 확인, 전체 교체 예시의 [이 예시로 작성], 실행 결과 카드, 접힌 변경 이력.
+  - 정한 것: 시도 기록은 행 펼침 대신 [기록] 대화상자, 바인드 표는 문장마다가 아니라 고른 문장 기준 하나, Item 단위 Input 샘플 값은 Item별 칸에서 고칠 수 있음(테스트 `itemBinds`, 바인드 응답 `items`에 저장 값), 실행 결과에 검색 `q`와 `counts { all, fail }`.
+  - 고친 문서: ui/screens.md(S8 Sync), ui/style.md(850px), api.md(sync-query binds·test, sync-states), 계획.
 
 ## 남은 일
 - 계획의 "만드는 순서" 1~6 전부.
