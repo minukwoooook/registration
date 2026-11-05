@@ -111,7 +111,7 @@ Block과 Label 목록은 `SUBCAT_TYPE.LIST_QUERY_ID`의 ADMIN Query로 조회한
 |---|---|---|
 | `SYS_VERSION` | SYS_VERSION_ID, SYSTEM_ID, VERSION_NO, STATE(DRAFT/PUBLISHED/RETIRED), NOTE, PUBLISHED_BY, PUBLISHED_AT | System당 DRAFT는 최대 1개. 따르는 Registration이 0건이 된 옛 버전은 자동으로 RETIRED가 된다. |
 | `SYS_SECTION` | SECTION_ID, SYSTEM_ID, SECTION_KEY, SUBCAT_TYPE_ID(공통 Section이면 NULL) | UK(SYSTEM_ID, SECTION_KEY). Sub Category 타입은 바꿀 수 없다. 공통 Section(`common`)은 System마다 1개이고, 목록형 Sub Category의 Section은 타입별 1개다(앱에서 검사). |
-| `SYS_SECTION_VER` | SYS_VERSION_ID, SECTION_ID, SECTION_NAME, MIN_ITEMS, SORT_ORDER | 버전에 없는 Section은 그 버전에서 삭제된 것이다. |
+| `SYS_SECTION_VER` | SYS_VERSION_ID, SECTION_ID, SECTION_NAME, MIN_ITEMS, SORT_ORDER, ITEM_LABEL, ITEM_DESC, ITEM_PLACEHOLDER | 버전에 없는 Section은 그 버전에서 삭제된 것이다. ITEM_LABEL(100 BYTE)·ITEM_DESC(1000 BYTE)·ITEM_PLACEHOLDER(200 BYTE)는 User Defined Section의 Item 입력 안내이고 모두 NULL 허용이다(그 밖의 Section은 NULL, 앱에서 검사, P9zq `V022`). |
 | `SYS_INPUT` | INPUT_ID, SYSTEM_ID, SECTION_ID, INPUT_KEY, INPUT_TYPE | UK(SYSTEM_ID, INPUT_KEY). 타입과 Section은 바꿀 수 없다. |
 | `SYS_INPUT_VER` | SYS_VERSION_ID, INPUT_ID, LABEL, DESCRIPTION, REQUIRED_YN, SORT_ORDER, SRC_INPUT_ID, REUSE_MODE(LINK/PREFILL), INPUT_GROUP | PK(SYS_VERSION_ID, INPUT_ID). SRC_INPUT_ID는 선행 System의 논리 Input을 가리킨다. INPUT_GROUP은 VARCHAR2(100 BYTE), NULL이면 Input Group 없음(P9zg). 공통 Section의 Input만 값을 가질 수 있다(앱에서 검사). Input Group은 이 컬럼 값으로만 존재하며 별도 테이블은 없다. `R_CK_SYS_INPUT_VER_GROUP`: `CHECK (INPUT_GROUP IS NULL OR (TRIM(INPUT_GROUP) IS NOT NULL AND INPUT_GROUP = TRIM(INPUT_GROUP)))`(System Group과 같은 형식 제약). 같은 Input Group의 Input이 SORT_ORDER상 연속인지, 이름이 다른 구역과 겹치지 않는지는 앱이 검사한다(spec → Input Group). |
 | `SYS_INPUT_ATTR` | SYS_VERSION_ID, INPUT_ID, ATTR_KEY, ATTR_SEQ, ATTR_VALUE | 아래 속성 키 참조 |

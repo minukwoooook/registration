@@ -68,7 +68,8 @@ flowchart LR
     P9zk --> P9zn[P9zn 화면 용어: 추가 · 등록 완료]
     P9zn --> P9zp[P9zp 트랜잭션 경계]
     P9zp --> P9zo[P9zo Sync Query]
-    P9zo --> P10
+    P9zo --> P9zq[P9zq User Defined Item 입력 안내]
+    P9zq --> P10
     P10 --> P11[P11 배치 연동 · Airflow]
 ```
 
@@ -175,6 +176,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 | P9zn. 화면 용어: 추가 · 등록 완료 | [plan/P9zn-add-and-registered-wording.md](plan/P9zn-add-and-registered-wording.md) |
 | P9zp. 트랜잭션 경계: 응답 전 커밋 · 커밋 후 작업 (P9zn 다음, P9zo 앞에 진행) | [plan/P9zp-transaction-boundary.md](plan/P9zp-transaction-boundary.md) |
 | P9zo. Sync Query | [plan/P9zo-sync-query.md](plan/P9zo-sync-query.md) |
+| P9zq. User Defined Item 입력 안내 | [plan/P9zq-user-defined-item-guidance.md](plan/P9zq-user-defined-item-guidance.md) |
 
 ## P10. 이관 준비 · 전체 회귀
 

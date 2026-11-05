@@ -66,6 +66,7 @@
 | [P9zn 화면 용어: 추가 · 등록 완료](plan/P9zn-add-and-registered-wording.md) | 완료 | 2026-11-03 | `p9zn-done` |
 | [P9zp 트랜잭션 경계](plan/P9zp-transaction-boundary.md) | 완료 | 2026-11-05 | `p9zp-done` |
 | [P9zo Sync Query](plan/P9zo-sync-query.md) | 완료 | 2026-11-05 | `p9zo-done` |
+| [P9zq User Defined Item 입력 안내](plan/P9zq-user-defined-item-guidance.md) | 진행 중 | | |
 | P10 이관 준비 | 대기 | | |
 | P11 배치 연동 (Airflow) | 대기 | | |
 
@@ -83,6 +84,7 @@ P10(이관 준비) 이전에 정리해 둔 것이다. 각 항목의 출처는 �
 - 회사 DB에 `V018` 적용, 회사의 `R_V_ERP_PROJECT`에 PRA 컬럼을 `PRA_DATE`로 추가(`db/company/004_pra_date.sql`). 기존 Project의 PRA는 채우지 않는다(사용자 결정, 2026-10-19). 그래서 MTO로 DONE이던 Registration이 다음 재계산에서 IN_PROGRESS로 돌아가고, PM이 허브에서 PRA를 입력하거나 재동기화하면 다시 계산된다. `V_REG_SUMMARY`의 `MTO_DATE`가 `PRA_DATE`로 바뀐 것을 System 담당자에게 알린다 ([P9n](progress/P9n-project-pra-date.md)).
 - 회사 DB에 `V019`를 백엔드 배포보다 먼저 적용한다(없으면 S8 입력 정의·입력 폼이 500 `ORA-00904 INPUT_GROUP`). 적용 전에 이름이 `Common`(대소문자 무시)인 Item별 Input Group(Sub Category Section)이나 공통 Section 이름을 바꾼 System이 있는지 점검한다(있으면 다음 Draft 저장이 400이 되거나 이름이 `Common`으로 돌아간다) ([P9zg](progress/P9zg-input-group.md)).
 - 회사 DB에 `V020` 적용(`R_CODE` IN_PROGRESS 표시명을 '등록 완료'로). 코드표 이름을 읽는 System 담당자에게 알린다 ([P9zn](progress/P9zn-add-and-registered-wording.md)).
+- 회사 DB에 `V022`(Section Item 입력 안내 컬럼)를 백엔드 배포보다 먼저 적용한다 ([P9zq](progress/P9zq-user-defined-item-guidance.md)).
 - 실제 Jira 연결 확인(`jira_project_admin` 플러그인, `JIRA_BASE_URL`, `at.sec` PAT)은 회사 환경에서 한다 ([P5](progress/P5-registration-extensions.md)).
 
 **외부 전달**

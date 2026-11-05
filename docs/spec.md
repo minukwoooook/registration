@@ -60,6 +60,7 @@
   - Input을 Item마다 받으려면 Sub Category Section을 추가한다. Sub Category 단계는 한 단계뿐이다.
     - **목록형 Sub Category**(Block, Label처럼 목록 쿼리가 있는 타입)의 Section은 System마다 타입별로 **1개**만 둘 수 있다. 이름은 Sub Category 타입 이름으로 정해지고, 나중에 바꿀 수 있다. Section Key는 타입 코드를 소문자로 바꾼 값이다(`block`).
     - **User Defined** Section은 여러 개 둘 수 있다. 추가할 때 이름을 입력한다.
+      - **Item 입력 안내**(P9zq, 모두 선택): Item 명칭(`ITEM_LABEL`, UTF-8 100바이트), 입력 안내(`ITEM_DESC`, 1,000바이트, 여러 줄), 이름 입력 예시(`ITEM_PLACEHOLDER`, 200바이트). PM 입력 폼의 Item 추가 영역에 쓴다(아래 '입력 폼'). 앞뒤 공백은 잘라 내고 빈 값은 없음으로 저장한다(Section 이름은 앞뒤 공백을 오류로 막는 것과 다르다. 안내는 여러 줄 글이라 잘라 내는 쪽이 자연스럽다). 바이트를 넘으면 저장을 막는다. 목록형 Section에는 둘 수 없다. System Version에 속하고, 라벨·설명처럼 발행 버전에서 바로 고칠 수 있다(아래 '버전 관리').
     - 한 System이 Block Section과 Label Section을 함께 가질 수 있다.
     - Sub Category Section(Item별 Input Group)의 이름은 `Common`(대소문자 무시)일 수 없다. `Common` 구역과 구별되지 않기 때문이다(P9zg, 아래 'Input Group'의 이름 규칙).
   - Section의 Sub Category 타입(공통 포함)은 바꿀 수 없다. 바꾸려면 새 Section으로 만든다.
@@ -93,7 +94,7 @@
   | Checkbox | 체크할 때 Action을 실행하고, FAIL이면 체크를 막고 메시지를 보여줌 | `Y` + 검증 시각 |
 
 - **버전 관리**: 편집하면 Draft가 생기고, 발행하면 새 System Version이 된다.
-  - 라벨, 설명(도움말 역할), 순서는 새 버전 없이 **최신 발행 버전**을 직접 수정할 수 있다. Draft가 있으면 같은 수정을 Draft에도 반영한다. 옛 버전은 수정하지 않는다.
+  - 라벨, 설명(도움말 역할), 순서, User Defined Section의 Item 입력 안내는 새 버전 없이 **최신 발행 버전**을 직접 수정할 수 있다. Draft가 있으면 같은 수정을 Draft에도 반영한다. 옛 버전은 수정하지 않는다.
   - Input 추가·삭제, 필수 여부, 속성, 옵션, 기본값, 연결, Input Group(만들기·이름 바꾸기·삭제·Input 넣고 빼기·순서)을 바꾸는 것은 새 버전이 필요하다. Input Group은 표시 전용이지만 순서와 함께 바뀌고, 발행 버전 화면에서는 트리를 편집하지 않으므로 Draft에서만 바꾼다. 기존 Registration에 보이게 하려면 버전 일괄 적용을 한다.
   - Input 타입과 소속 Section은 바꿀 수 없다. 바꾸려면 새 Input Key로 만든다.
   - 기존 Registration은 원래 버전을 그대로 따른다. 새 Registration은 System의 **최신 발행 버전**을 따른다. [ADR-0008](adr/0008-input-definition-versioning.md)
@@ -194,7 +195,11 @@
   - Scope는 화면에서 `P`/`PR` 대신 **Project 공통**/**Revision별**로 쓴다. System을 고르면 패널이 추가 단위를 안내한다("Project 전체에 한 번 추가합니다" / "Revision마다 따로 추가합니다"). Project 공통 System이면 Revision 칸을 보이지 않는다.
   - Revision별 System을 고를 때 Revision이 없거나 원하는 Revision이 없으면, 패널의 [+ 새 Revision 추가]로 그 자리에서 만든다(허브의 Revision 추가와 같은 규칙과 API). 만든 Revision이 바로 선택된다.
 - **입력 폼**: Section별로 구성한다. Sub Category Section은 **Item마다 카드(아코디언)**로 보여주고, 카드를 접으면 값 요약과 상태를 표시한다.
-  - Item 카드의 상태("입력 필요 N" / "입력 완료")도 아래 구역 남은 수와 같이 마지막 저장 기준 누락 목록(`missing`)에서 그 Item 몫을 센다. 입력하는 동안에는 바뀌지 않고 [저장]한 뒤에 바뀐다. 아직 저장하지 않은 새 Item, 이름을 바꾸고 아직 저장하지 않은 Item(누락 목록은 저장된 Item 이름으로 짝짓는다)과, 구역 남은 수를 숨기는 상태(비활성, S4 입력 단계, S8 미리보기)에서는 상태를 보이지 않는다. Item 수 부족 경고("Item이 N개 이상 필요합니다")는 Item 개수를 보는 것이라 지금처럼 바로 바뀐다.
+  - Item 카드의 상태("입력 필요 N" / "입력 완료")도 아래 구역 남은 수와 같이 마지막 저장 기준 누락 목록(`missing`)에서 그 Item 몫을 센다. 입력하는 동안에는 바뀌지 않고 [저장]한 뒤에 바뀐다. 아직 저장하지 않은 새 Item, 이름을 바꾸고 아직 저장하지 않은 Item(누락 목록은 저장된 Item 이름으로 짝짓는다)과, 구역 남은 수를 숨기는 상태(비활성, S4 입력 단계, S8 미리보기)에서는 상태를 보이지 않는다. Item 수 부족 문구("`<명칭>` N개 이상 필요")는 Item 개수를 보는 것이라 지금처럼 바로 바뀐다.
+  - **User Defined Item 추가 영역**(P9zq): 명칭은 Section의 Item 명칭, 없으면 `Item`이다. 위에서부터 라벨 "`<명칭>` 이름", 입력 안내(있으면 항상 보임, 입력칸 밖), 이름칸(placeholder는 이름 입력 예시, 없으면 "`<명칭>` 이름")과 [`<명칭>` 추가], 칸 아래 오류, 개수 줄 "최소 N개 · `<명칭>` N개", 그 아래 Item 카드다. Item이 없으면 "추가한 `<명칭>` 없음 · 위에서 이름을 입력해 추가하세요", `MIN_ITEMS`보다 적으면 "`<명칭>` N개 이상 필요"(`MIN_ITEMS`가 0이면 없음). 명칭이 어떤 글자로 끝나도 맞도록 문구에 조사를 붙이지 않는다.
+    - 버튼이나 Enter로 추가한다. 한글 조합 중의 Enter는 추가하지 않는다. 앞뒤 공백을 잘라 낸 이름이 비어 있으면 [추가]가 비활성이고, 같은 구역에 같은 이름이 있으면 칸 아래에 "이미 추가한 이름입니다. 다른 이름을 입력하세요."를 보이고 추가하지 않는다(같은 이름 판정은 `REG_ITEM`의 유일 키처럼 정확히 같은 문자열).
+    - 추가한 카드는 펼치고 첫 Input에 포커스한다. 추가한 Item과 값은 [저장]으로 저장한다(지금과 같음).
+    - Item 입력 안내는 Registration이 따르는 버전의 것을 쓴다. 옛 버전을 따르는 Registration은 일괄 적용 전까지 그 버전의 안내를 본다.
   - Input Group이 있으면 공통 Section을 구역으로 나눈다: `Common`(Input Group 없는 Input) → Input Group들(정의 순서). 그 뒤에 Item별 Input Group(Sub Category Section)이 온다. 모든 구역은 같은 모양이고, 머리에는 이름만 둔다(구역 종류를 설명하는 문구는 없다). Input이 없는 구역은 보이지 않는다. Input Group도 Item별 Input Group도 없으면 지금처럼 머리 없이 Input만 나열한다.
   - 구역 머리에 그 구역의 남은 필수 수를 보인다: 필수 Input이 없으면 표시 없음, 모두 찼으면 ✓, 남았으면 "필수 N개 남음". 셈은 따로 하지 않고, 상태 계산이 돌려준 마지막 저장 기준 누락 목록(입력 폼 응답의 `missing`)을 구역별로 나눈다(Link 선행 원인 포함, Item 수 부족(`MIN_ITEMS`)은 그 Item별 Input Group 구역에 센다). 그래서 구역별 수의 합은 저장 결과 배너의 "필수 항목 N개"와 늘 같고, 입력하는 동안에는 바뀌지 않고 [저장]한 뒤에 바뀐다. 저장 결과 배너를 보이지 않는 상태(비활성, 아직 Registration이 없는 S4 입력 단계, S8 미리보기)에서는 숫자를 숨긴다. 구역은 접지 않는다.
   - Link 값은 "○○에서 연결 · 읽기 전용", 기본값은 "기본값" 배지로 구분한다. 선행 값이 없는 Link 칸은 원인과 바로 가기를 보여준다(아래 비즈니스 규칙 '막힌 Link 안내').

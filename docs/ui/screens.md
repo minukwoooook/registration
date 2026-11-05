@@ -108,6 +108,7 @@ flowchart LR
 - **미등록 Revision 안내 줄**(PR 선행 → P 후행, spec.md → PR 선행 → P 후행): 헤더 아래에 미등록 Revision마다 "EVT2에 POM이 추가되지 않았습니다(Portal의 선행 시스템) [추가하러 가기 →]". 버튼은 그 System·Revision을 미리 고른 S4를 연다. 툴팁: "이 Revision에 POM이 필요 없으면 추가한 뒤 비활성화하세요". 이 등록이 DONE·DEACTIVATED이거나 선행을 등록할 수 없으면 보이지 않는다.
 - 지원 기간 입력, 공통 Section 폼, Sub Category Section은 Item별 카드(아코디언).
   - Item 카드 머리의 "입력 필요 N" / "입력 완료"는 마지막 저장 기준이라 [저장]한 뒤에 바뀐다. 저장 전 새 Item, 이름을 바꾸고 저장하지 않은 Item, 비활성, S4 입력 단계, S8 미리보기에서는 보이지 않는다(spec.md → 입력 폼).
+  - **User Defined 추가 영역**(P9zq, 문구와 규칙은 spec.md → 입력 폼 → User Defined Item 추가 영역): 구역 머리(이름 · 필수 N개 남음/✓, 그대로) 아래에 라벨 "`<명칭>` 이름" → 입력 안내(12px 보조 글자, 여러 줄 그대로) → 이름칸과 [+ `<명칭>` 추가](한 줄, 높이를 맞춤) → 칸 아래 오류 → 얇은 선 → 개수 줄 "최소 N개 · `<명칭>` N개"(보조 글자) → Item 카드들. Item이 없으면 카드 자리에 점선 상자 "추가한 `<명칭>` 없음" / "위에서 이름을 입력해 추가하세요". 부족 문구 "`<명칭>` N개 이상 필요"는 주황(`need`) 12px 글자다(황색 Alert가 아님). S4 입력 단계와 S8 미리보기도 같은 모양이고, 미리보기는 샘플 Project 없이도 추가해 볼 수 있다.
   - **구역**(P9zg, spec.md → 입력 폼): Input Group이나 Item별 Input Group이 있으면 `Common` → Input Group들 → Item별 Input Group들을 같은 모양의 구역으로 나눈다. 구역 머리: 이름 · 오른쪽에 "필수 N개 남음"(주황) 또는 ✓. 필수 Input이 없는 구역은 오른쪽 표시가 없다. 숫자는 마지막 저장 기준이라 [저장]한 뒤에 바뀐다(spec.md → 입력 폼). Input이 없는 구역은 보이지 않는다. 구역은 접지 않는다(그래서 [첫 빈 칸으로 이동]과 `?focus=`가 그대로 동작한다). 둘 다 없으면 지금처럼 머리 없이 Input만 나열한다.
   - **폼 시트**(P9zm): 폼은 가운데 흰 시트(최대 790px)에 Input을 1열로 쌓고, 구역은 시트 안 가로선으로 나눈다(style.md → 입력 폼 시트). 헤더 아래의 안내(미등록 Revision · 자동 등록 · 비활성), 지원 기간, 체크 해제 경고, 저장 결과 배너는 시트 밖에 두되 시트와 같은 790px 폭으로 가운데 정렬한다. [변경 이력] 표는 본문 전체 폭이다. S4 입력 단계는 시트만 같다(헤더는 그대로).
   - Input이 없는 System이면 Section 자리에 "입력 항목이 없는 System입니다. 추가만으로 등록 완료됩니다."를 보여준다. 지원 기간과 하단 버튼은 그대로다.
@@ -169,6 +170,7 @@ flowchart LR
     - 구역 순서: `Common` → Input Group들 → Item별 Input Group들. Input Group도 Item별 Input Group도 없으면 구역 머리 없이 Input 목록만 보인다.
     - 둘 중 하나라도 있으면 `Common`은 비어 있어도 보인다. 맨 위 고정이고 이동·삭제·이름 변경이 없다.
     - 구역 머리: 이름만 쓴다. 이름 옆 보조 글자("한 번 입력"·"Item마다 입력" 등)는 편집·미리보기·PM 화면 어디에도 없다. 구역 종류는 구역을 고르면 설정 영역에서 본다. Item별 Input Group에는 Input 정의를 한 벌만 보인다.
+    - User Defined 구역은 Input 정의 위에 PM 화면의 추가 영역 모양(라벨 · 입력 안내 · 이름칸 · [+ `<명칭>` 추가])을 비활성으로 보이고, 설정에서 편집 중인 Item 입력 안내를 바로 반영한다(P9zq). 눌러서 고르는 대상이 아니다.
     - Input 줄: 라벨과 필수 표시, 입력 모양(Text 입력창, Dropdown 선택창, Button 조회·선택 버튼, Checkbox 체크), 설명, Link 배지. 타입은 작은 보조 글자. Input Key는 줄에 보이지 않는다(설정의 Input Key). 입력 모양은 고르는 대상일 뿐이라 값을 넣을 수 없다. 고른 줄은 옅은 파랑 배경과 테두리로 강조한다. 긴 라벨은 `…`로 줄이고 전체 이름은 툴팁으로 본다.
     - 폼 위 **Group 바로가기** 줄: 구역마다 "이름 Input 수" 버튼. 누르면 그 구역으로 스크롤하고 그 구역을 고른다. 필터가 아니고, 많으면 그 줄 안에서 가로로 스크롤한다. 구역 머리가 없으면 숨긴다.
     - **스크롤(P9zl)**: 851px 이상 편집 모드에서는 편집 패널 몸통 높이를 화면(iframe) 높이에 맞추되 최소 520px을 지키고(iframe이 낮으면 페이지가 스크롤한다), 폼 편집 영역과 설정 영역이 각자 세로로 스크롤한다. 폼이 짧아도 설정 길이만큼 늘어나지 않는다. Group 바로가기 줄은 폼 위에 고정된다. 바로가기·추가 뒤 이동·오류 목록 링크·드래그 자동 스크롤·미리보기에서 돌아올 때의 위치 복원은 폼 영역의 스크롤을 기준으로 한다. 850px 이하는 지금처럼 페이지가 스크롤한다.
@@ -197,6 +199,7 @@ flowchart LR
     - `Common`: 공통 구역 안내와 [Input 추가]. 이름은 `Common`으로 고정이라 이름 칸이 없다(spec.md → Section).
     - Input Group: 이름(이름 규칙을 어기면 칸 아래 오류). 이름을 바꾸면 안의 Input의 소속 이름도 바뀐다.
     - Item별 Input Group: 이름(같은 규칙), "Item Type"(읽기 전용. 추가할 때 정하고 바꿀 수 없다), 최소 Item 수, Section Key.
+      - User Defined이면 그 아래 구분선 뒤 **Item 입력 안내** 묶음(P9zq, spec.md → Section 정의): Item 명칭(선택, placeholder "예: Dashboard", 도움말 "이름 라벨, 추가 버튼과 개수 안내에 사용합니다. 비우면 Item으로 표시합니다."), 입력 안내(선택, 여러 줄, placeholder "사용자가 무엇을 추가하면 되는지 설명하세요.", 도움말 "이름 입력칸 위에 항상 표시합니다."), 이름 입력 예시(선택, placeholder "예: ABC 버그 현황", 도움말 "빈 이름 입력칸 안에 표시합니다. 실제 값으로 저장하지 않습니다."). 바이트를 넘으면 그 칸 아래 "UTF-8 기준 N바이트 이내로 입력하세요."이고 저장을 막는다. 목록형이면 묶음이 없다.
     - **Input**: 기본 설정(항상 보임) 다음에 접히는 상세 설정 네 개를 둔다. 접힌 머리 오른쪽에 지금 설정의 요약을 보인다.
 
       | 순서 | 구역 | 처음 상태 | 내용 | 요약 예 |
@@ -223,7 +226,7 @@ flowchart LR
     - 옵션 출처·기본값 출처를 "쿼리"로, Action 종류를 SQL로 고를 때 SQL이 비어 있으면 예제를 넣고, 고치지 않은 채 다른 값으로 되돌리면 비운다. 옵션 `SELECT <CODE_COLUMN> AS VALUE, <NAME_COLUMN> AS LABEL FROM <YOUR_TABLE> WHERE PROJECT = :project_code`, 기본값 `SELECT <VALUE_COLUMN> AS VALUE FROM <YOUR_TABLE> WHERE PROJECT = :project_code`, Action `SELECT CASE WHEN <CONDITION> THEN 'OK' ELSE 'FAIL' END AS STATUS, <MESSAGE_COLUMN> AS MESSAGE FROM <YOUR_TABLE> WHERE PROJECT = :project_code`. PR System이면 `AND REVISION = :revision`을 붙인다. 자리 표시가 남으면 편집기 아래 "예제에서 바꿀 곳: <…>, <…> ([버전 발행] 전에 바꾸세요)"를 보여준다. [저장]은 되고 발행은 막힌다(spec → 저장과 동시 편집).
   - **미리보기**(머리 줄의 `미리보기` 탭): 설정·추가·핸들·이동·삭제 없이 폼을 넓게 보인다. 폼은 S5와 같은 폼 시트다(P9zm). 저장 전 Draft로 그린다. Input이 없는 Section은 보이지 않는다(PM 화면과 같음). 구역 구성은 S5와 같다(빈 구역은 숨김, 구역 머리는 이름만이고 Item별 구역에도 "Item 예시" 같은 글자가 없음, ↑↓ 없음). Input이 하나도 없으면 PM 화면과 같은 안내를 보여준다. 정적 옵션의 Dropdown·Button은 목록을 펼쳐 골라 볼 수 있고, 고른 값은 미리보기에서만 쓰며 저장하지 않는다(Button 다중 선택도 같음). 미리보기 위에서 샘플 Project(PR System이면 Revision도. 상자를 열면 검색어 없이 Project 앞 20건이 보이고 입력하면 검색)를 고르면 쿼리 옵션 Dropdown·Button과 Block·Label 후보 목록을 실제로 실행한다(쿼리 테스트 API, 미리보기의 입력값을 `:in_*`·`:item_name`으로 바인딩). 샘플 Project를 고르지 않으면 실행하지 않고 그렇게 안내한다. 플러그인 Action은 실행하지 않는다. `편집`과 오가도 미리보기 값·샘플과 편집의 선택·스크롤은 남고, 이탈 경고는 없다.
   - **오류 목록**(Draft 줄 아래): 항목을 누르면 그 구역으로 스크롤해 Input·Group을 고르고, 해당 상세 설정을 펼치고, SQL 오류면 그 SQL 편집 대화상자를 연다(850px 이하는 설정 Drawer도 연다).
-  - 발행 버전을 볼 때는 라벨·설명·Section 이름만 고칠 수 있고 [표시 정보 저장]으로 저장한다. 타입·Key·Input Group·순서는 바꿀 수 없다.
+  - 발행 버전을 볼 때는 라벨·설명·Section 이름·Item 입력 안내만 고칠 수 있고 [표시 정보 저장]으로 저장한다. 타입·Key·Input Group·순서는 바꿀 수 없다.
 
 ### S9 의존 그래프
 - 선행 → 후행 그래프, System 검색과 Scope 필터, 노드를 누르면 선행·후행 경로 강조, 오른쪽 패널(선행, 후행, 연결된 Input, [System 편집 열기]).
