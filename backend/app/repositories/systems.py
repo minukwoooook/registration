@@ -2,7 +2,7 @@
 
 import oracledb
 
-from app.models.systems import Owner, RegCounts, SystemIn, SystemOut
+from app.models.systems import Owner, RegCounts, SyncSummary, SystemIn, SystemOut
 from app.repositories.rows import is_y, yn
 
 _SELECT = """
@@ -18,7 +18,10 @@ SELECT s.SYSTEM_ID, s.SYSTEM_CODE, s.SYSTEM_NAME, s.DESCRIPTION, s.SCOPE, s.USE_
        (SELECT COUNT(*) FROM R_REGISTRATION r
          WHERE r.SYSTEM_ID = s.SYSTEM_ID AND r.STATUS IN ('INCOMPLETE', 'IN_PROGRESS')),
        (SELECT COUNT(*) FROM R_REGISTRATION r WHERE r.SYSTEM_ID = s.SYSTEM_ID),
-       s.SYSTEM_GROUP
+       s.SYSTEM_GROUP,
+       s.SYNC_USE_YN, s.SYNC_STOP_AT,
+       (SELECT COUNT(*) FROM R_SYNC_STATE t JOIN R_REGISTRATION r ON r.REG_ID = t.REG_ID
+         WHERE t.SYSTEM_ID = s.SYSTEM_ID AND t.FAILED_YN = 'Y')
   FROM R_SYS_SYSTEM s
 """
 
@@ -62,6 +65,7 @@ def _rows(conn: oracledb.Connection, where: str = "", **binds) -> list[SystemOut
             draft_version_id=r[10],
             health_check=is_y(r[11]),
             registrations=RegCounts(ongoing=r[12], total=r[13]),
+            sync=SyncSummary(use=is_y(r[15]), stopped=r[16] is not None, unresolved_failures=r[17]),
             owners=owners[r[0]],
         )
         for r in rows

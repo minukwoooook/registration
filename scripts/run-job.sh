@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Stands in for Airflow locally: calls POST /internal/jobs/<job> with the shared token (ADR-0004).
-# Usage: scripts/run-job.sh <recompute-status|milestone-alarm|health-check|purge-history>
+# Usage: scripts/run-job.sh <recompute-status|milestone-alarm|health-check|purge-history|sync-retry>
 set -euo pipefail
 job="${1:?usage: run-job.sh <job-name>}"
 base="${BACKEND_URL:-http://localhost:8000}"

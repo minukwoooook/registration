@@ -15,6 +15,7 @@ def make_settings() -> Settings:
         internal_api_token="test-token",
         dev_plugins_enabled=True,  # the fake plugin (app.actions.dev_fake)
         mail_allowed_domains="samsung.com, @example.com",
+        sync_workers=0,  # tests run Sync attempts themselves (sync_runner.run)
     )
 
 

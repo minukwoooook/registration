@@ -447,7 +447,7 @@ def test_purge_history_drops_results_and_jobs_older_than_90_days(api, admin_conn
     add_old_hist(admin_conn, reg_id, 89)
     r = api.post("/internal/jobs/purge-history", headers=TOKEN)
     assert r.status_code == 200, r.json()
-    assert r.json() == {"healthHist": 1, "jobRuns": 1}
+    assert r.json() == {"healthHist": 1, "jobRuns": 1, "syncRuns": 0, "syncStates": 0}
     counts = (table_count(admin_conn, "R_HEALTH_HIST"), table_count(admin_conn, "R_JOB_RUN"))
     assert counts == (1, 1)
     clock.set_fixed(clock.today() + timedelta(days=2))  # "today" from the clock module only
@@ -455,6 +455,8 @@ def test_purge_history_drops_results_and_jobs_older_than_90_days(api, admin_conn
         assert api.post("/internal/jobs/purge-history", headers=TOKEN).json() == {
             "healthHist": 1,
             "jobRuns": 1,
+            "syncRuns": 0,
+            "syncStates": 0,
         }
     finally:
         clock.set_fixed(None)

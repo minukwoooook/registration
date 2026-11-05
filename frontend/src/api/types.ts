@@ -118,6 +118,18 @@ export type CompareRow = S["CompareRowOut"];
 export type CompareCell = S["CompareCellOut"];
 export type PivotSql = S["PivotOut"];
 
+// Sync Query (P9zo)
+export type SyncQuery = S["SyncQueryOut"];
+export type SyncBinds = S["SyncBindsOut"];
+export type SyncBind = S["SyncBind"];
+export type SyncTestOut = S["SyncTestOut"];
+export type SyncStates = S["SyncStatesOut"];
+export type SyncStateEntry = S["SyncStateEntry"];
+export type SyncRuns = S["SyncRunsOut"];
+export type SyncRunEntry = S["SyncRunEntry"];
+export type SyncHistory = S["SyncHistoryOut"];
+export type SyncHistEntry = S["SyncHistEntry"];
+
 // Runtime (ADMIN Query · Action): the screen's current values, before saving.
 export type FormValues = { common: Record<string, string>; item: Record<string, string> };
 export type RuntimeOption = S["OptionOut"];

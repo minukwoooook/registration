@@ -167,6 +167,34 @@ export function SystemListPage() {
               ),
           },
           {
+            title: "Sync 실패",
+            render: (_, s) => {
+              const { use, stopped, unresolvedFailures: n } = s.sync;
+              if (!use) return "-";
+              const red = { color: STATE.error.fg, fontWeight: 600 };
+              if (stopped)
+                return (
+                  <Link to={`/admin/systems/${s.id}?tab=sync`} style={red}>
+                    <Tag color="error" variant="outlined" style={{ marginInlineEnd: 6 }}>
+                      멈춤
+                    </Tag>
+                    {n}
+                  </Link>
+                );
+              return n > 0 ? (
+                <Link
+                  to={`/admin/systems/${s.id}?tab=sync&result=fail`}
+                  aria-label={`Sync 실패 ${n}건`}
+                  style={red}
+                >
+                  {n}
+                </Link>
+              ) : (
+                "0"
+              );
+            },
+          },
+          {
             title: "수정일시",
             render: (_, s) => (
               <span style={{ color: C.muted }}>{s.updatedAt.slice(0, 19).replace("T", " ")}</span>

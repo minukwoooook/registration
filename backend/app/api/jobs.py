@@ -12,7 +12,8 @@ from app.api.errors import ApiError
 from app.db import get_conn
 from app.models.base import CamelModel
 from app.models.health import CheckJobOut, PurgeOut
-from app.services import alarms, health, registrations
+from app.models.sync import SyncRetryOut
+from app.services import alarms, health, registrations, sync_retry
 
 
 def require_token(request: Request, authorization: str | None = Header(default=None)) -> None:
@@ -47,6 +48,11 @@ def milestone_alarm(
 @router.post("/health-check", response_model=CheckJobOut)
 def health_check(request: Request, conn: oracledb.Connection = Depends(get_conn, scope="function")):
     return CheckJobOut(checked=health.run_all(conn, request.app.state.settings.mail_link_base))
+
+
+@router.post("/sync-retry", response_model=SyncRetryOut)
+def sync_retry_job(conn: oracledb.Connection = Depends(get_conn, scope="function")):
+    return sync_retry.run(conn)
 
 
 @router.post("/purge-history", response_model=PurgeOut)

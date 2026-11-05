@@ -22,6 +22,7 @@ const SYS: SystemInfo = {
   draftVersionId: 3,
   healthCheck: false,
   registrations: { ongoing: 0, total: 0 },
+  sync: { use: false, stopped: false, unresolvedFailures: 0 },
   updatedBy: "adm01",
   updatedAt: "2026-09-29T00:00:00",
 };

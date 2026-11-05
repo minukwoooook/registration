@@ -68,7 +68,7 @@ from app.repositories import registrations as repo
 from app.repositories.projects import ProjectRow
 from app.repositories.registrations import RegRow
 from app.repositories.revisions import RevisionRow
-from app.services import link_sync, ready_mail, runtime
+from app.services import link_sync, ready_mail, runtime, sync_request
 from app.services.predecessors import unavailable_reason
 
 Cell = tuple[str, str | None]  # (input key, item name)
@@ -357,8 +357,10 @@ def recompute(
     deactivated: bool | None = None,
 ) -> RegRow:
     """Recompute and store status and missing count; record a status change (ADR-0009).
-    `deactivated` sets the manual flag (default: keep it, i.e. the stored DEACTIVATED)."""
-    reg = repo.get(conn, reg_id)
+    `deactivated` sets the manual flag (default: keep it, i.e. the stored DEACTIVATED).
+    Locks the row first so a concurrent save is judged from committed values (spec.md →
+    Registration Status)."""
+    reg = repo.lock(conn, reg_id)
     ctx = reg_context(conn, reg)
     flag = reg.status if deactivated is None else ("DEACTIVATED" if deactivated else None)
     state = load_state(conn, reg_id, ctx)
@@ -373,7 +375,9 @@ def recompute(
         repo.add_event(
             conn, reg_id, "STATUS", None if created else reg.status, result.status, reason, user_id
         )
+    before = reg.status
     reg.status, reg.missing_count = result.status, result.missing_count
+    sync_request.on_recompute(conn, reg, ctx, state, before, created, user_id)
     if mail_ready:
         ready_mail.notify(conn, reg, ctx, state)
     return reg

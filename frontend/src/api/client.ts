@@ -6,6 +6,8 @@ export type ErrorField = {
   field?: string;
   inputKey?: string | null;
   item?: string | null;
+  /** Sync Query: the statement it is about (1-based). */
+  seq?: number;
   reason: string;
   detail?: string | null;
 };

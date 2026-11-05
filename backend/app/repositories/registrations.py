@@ -61,6 +61,13 @@ def get(conn: oracledb.Connection, reg_id: int) -> RegRow | None:
     return _reg(row) if row else None
 
 
+def lock(conn: oracledb.Connection, reg_id: int) -> RegRow:
+    """The row, locked until the transaction ends (FOR UPDATE); a recompute reads after this."""
+    with conn.cursor() as cur:
+        cur.execute(f"SELECT {_COLS} FROM R_REGISTRATION WHERE REG_ID = :r FOR UPDATE", r=reg_id)
+        return _reg(cur.fetchone())
+
+
 def ids_where(conn: oracledb.Connection, where: str, **binds) -> list[int]:
     with conn.cursor() as cur:
         cur.execute(f"SELECT REG_ID FROM R_REGISTRATION WHERE {where} ORDER BY REG_ID", binds)

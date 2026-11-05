@@ -10,6 +10,7 @@ import { DepsTab } from "./DepsTab";
 import { HealthTab } from "./HealthTab";
 import { InputsTab } from "./InputsTab";
 import { PivotTab } from "./PivotTab";
+import { SyncTab } from "./SyncTab";
 import { VersionsTab } from "./VersionsTab";
 
 // S8 System 편집 (/admin/systems/:sid?tab=). The tab lives in the URL.
@@ -64,6 +65,7 @@ export function SystemEditPage() {
     { key: "deps", label: "선후행 · 연결", children: <DepsTab system={s} /> },
     { key: "defaults", label: "기본 적용 · 알람", children: <DefaultsTab system={s} /> },
     { key: "health", label: "상태 체크", children: <HealthTab systemId={sid} scope={s.scope} /> },
+    { key: "sync", label: "Sync", children: <SyncTab system={s} /> },
     { key: "versions", label: "버전 · 일괄 적용", children: <VersionsTab systemId={sid} /> },
     { key: "pivot", label: "PIVOT SQL", children: <PivotTab systemId={sid} /> },
   ];

@@ -24,7 +24,15 @@ from app.models.health import (
     PurgeOut,
 )
 from app.models.systems import Definition, Scope, SystemOut
-from app.repositories import admin_queries, projects, revisions, systems, users, versioning
+from app.repositories import (
+    admin_queries,
+    projects,
+    revisions,
+    sync_run,
+    systems,
+    users,
+    versioning,
+)
 from app.repositories import health as repo
 from app.repositories import job_runner as job_runs
 from app.repositories import registrations as reg_repo
@@ -36,7 +44,7 @@ JOB_USER = "health-check"  # who stored a result (no user runs the query, spec â
 TEMPLATE_PLACEHOLDERS = ("<STATUS_COLUMN>", "<MESSAGE_COLUMN>", "<YOUR_STATUS_TABLE>")
 
 
-def _latest_definition(conn, system_id: int) -> Definition | None:
+def latest_definition(conn, system_id: int) -> Definition | None:
     """The latest published version, or the Draft before the first publish."""
     v = versioning.latest_published(conn, system_id)
     vid = v.version_id if v else versioning.draft_id(conn, system_id)
@@ -49,7 +57,7 @@ def check_sql(conn, system: SystemOut, sql: str) -> None:
     if left:
         raise QueryRejected([("TEMPLATE_PLACEHOLDER", p) for p in left])
     binds = query_executor.validate(sql, QueryPurpose.HEALTH)
-    bad = health_bind_violations(binds, _latest_definition(conn, system.id), system.scope)
+    bad = health_bind_violations(binds, latest_definition(conn, system.id), system.scope)
     if bad:
         raise QueryRejected([("BIND_NOT_ALLOWED", b) for b in bad])
 
@@ -63,7 +71,7 @@ def scope_violations(conn, system_id: int, new_scope) -> list[dict]:
         binds = query_executor.validate(q.sql_text, QueryPurpose.HEALTH)
     except QueryRejected:
         return []
-    bad = health_bind_violations(binds, _latest_definition(conn, system_id), new_scope)
+    bad = health_bind_violations(binds, latest_definition(conn, system_id), new_scope)
     return [{"field": "healthQuery", "reason": "BIND_NOT_ALLOWED", "detail": b} for b in bad]
 
 
@@ -246,7 +254,7 @@ def bind_rows(
         rows.append(
             HealthBind(name="revision", label="Revision", value=r and r.name, editable=False)
         )
-    defn = _latest_definition(conn, system.id)
+    defn = latest_definition(conn, system.id)
     for section in defn.sections if defn else []:
         for inp in section.inputs if section.subcat_type is None else []:
             name = f"in_{inp.input_key}"
@@ -279,6 +287,13 @@ def history(conn, reg_id: int, cursor: str | None, limit: int) -> HealthHistoryO
 
 
 def purge(conn) -> PurgeOut:
-    """purge-history: results and finished jobs older than 90 days."""
+    """purge-history: results, finished jobs and Sync attempts older than 90 days, and the Sync
+    states of deleted Registrations untouched for 90 days."""
     before = datetime.combine(clock.today() - timedelta(days=RETENTION_DAYS), time())
-    return PurgeOut(health_hist=repo.purge(conn, before), job_runs=job_runs.purge(conn, before))
+    sync_runs, sync_states = sync_run.purge(conn, before)
+    return PurgeOut(
+        health_hist=repo.purge(conn, before),
+        job_runs=job_runs.purge(conn, before),
+        sync_runs=sync_runs,
+        sync_states=sync_states,
+    )

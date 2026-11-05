@@ -9,10 +9,13 @@ from app.engine.draft_validator import (
     AttrSpec,
     DraftContext,
     SourceInput,
+    SyncRef,
     check_draft,
     draft_warnings,
     health_bind_violations,
     rule_violations,
+    sync_bind_violations,
+    sync_ref_missing,
 )
 from app.engine.query_executor import QueryPurpose
 from app.models.systems import Definition, Scope
@@ -727,6 +730,33 @@ def test_a_link_to_a_missing_source_is_not_also_a_warning():
     assert draft_warnings(d(common(linked(source="nope", required=True))), LINK_CTX) == []
 
 
+# --- Sync Query references (spec.md → Sync Query → 문제 상태) --------------------------------
+
+SYNC_REFS = (
+    SyncRef(1, ("project_code", "in_jira_key"), None, False),  # fine
+    SyncRef(2, ("in_gone", "item_name", "in_spec_path"), "block", True),  # a missing Input
+    SyncRef(3, ("in_spec_path",), "old_block", True),  # its Item Section is gone
+    SyncRef(4, (), None, True),  # its Section row itself is gone
+)
+
+
+def test_sync_references_missing_from_a_definition():
+    defn = d(common(text()), block(text("spec_path")))
+    assert sync_ref_missing(SYNC_REFS, defn) == [
+        (2, "gone", None),
+        (3, None, "old_block"),  # in_spec_path itself is still there
+        (4, None, None),
+    ]
+
+
+def test_missing_sync_references_are_draft_warnings():
+    ctx = replace(CTX, sync_refs=SYNC_REFS[:2])
+    defn = d(common(text()), block(text("spec_path")))
+    assert draft_warnings(defn, ctx) == [
+        {"sectionKey": None, "inputKey": "gone", "reason": "SYNC_REF_MISSING", "detail": "2"}
+    ]
+
+
 # --- Health Check query binds (Registration level: the common Section only) -----------------
 
 
@@ -747,3 +777,56 @@ def test_health_query_of_a_p_system_cannot_bind_revision():
 
 def test_health_query_without_a_definition_knows_no_input():
     assert health_bind_violations(["project_code", "in_x"], None, Scope.PR) == ["in_x"]
+
+
+# --- Sync Query binds (spec.md → Sync Query → 바인드) -----------------------------------------
+
+
+def multi_button(key="tags"):
+    attrs = [{"key": "option_source", "values": ["STATIC"]}, {"key": "multi_yn", "values": ["Y"]}]
+    options = [{"value": "A", "label": "a"}]
+    return {"inputKey": key, "type": "BUTTON", "label": key, "attrs": attrs, "options": options}
+
+
+SYNC_DEFN = d(
+    common(text(), multi_button()),
+    block(text("spec_path"), multi_button("block_tags")),
+    block(text("label_text"), key="label", subcat="LABEL"),
+)
+
+
+def test_sync_registration_unit_may_bind_project_revision_and_common_inputs_even_multi():
+    binds = ["project_code", "revision", "in_jira_key", "in_tags"]
+    assert sync_bind_violations(binds, None, SYNC_DEFN, Scope.PR) == []
+
+
+def test_sync_registration_unit_cannot_bind_item_name_or_item_inputs():
+    binds = ["item_name", "in_spec_path"]
+    assert sync_bind_violations(binds, None, SYNC_DEFN, Scope.PR) == [
+        ("SYNC_UNIT_MISMATCH", "item_name"),
+        ("SYNC_UNIT_MISMATCH", "in_spec_path"),
+    ]
+
+
+def test_sync_item_unit_may_bind_item_name_common_and_its_own_section_inputs():
+    binds = ["item_name", "in_jira_key", "in_spec_path", "in_block_tags"]
+    assert sync_bind_violations(binds, "block", SYNC_DEFN, Scope.PR) == []
+
+
+def test_sync_item_unit_cannot_bind_another_item_sections_inputs():
+    binds = ["in_label_text"]
+    assert sync_bind_violations(binds, "block", SYNC_DEFN, Scope.PR) == [
+        ("SYNC_UNIT_MISMATCH", "in_label_text")
+    ]
+
+
+def test_sync_query_of_a_p_system_cannot_bind_revision():
+    assert sync_bind_violations(["revision"], "block", SYNC_DEFN, Scope.P) == [
+        ("BIND_NOT_ALLOWED", "revision")
+    ]
+
+
+def test_sync_query_cannot_bind_an_input_missing_from_the_definition():
+    assert sync_bind_violations(["in_nope"], None, SYNC_DEFN, Scope.PR) == [
+        ("BIND_NOT_ALLOWED", "in_nope")
+    ]

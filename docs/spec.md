@@ -428,7 +428,7 @@ System 담당자가 등록한 쓰기 문장으로, Registration이 등록 완료
 **문장 검사** (저장, [테스트 실행], 실행할 때마다. 위반이면 422 `QUERY_REJECTED`, 실행 중이면 그 시도의 실패)
 - 문장마다 아래 형태 중 하나의 단일 문장이다. 대상 뒤에 alias를 붙일 수 있다.
   - `INSERT INTO <대상> …`, `UPDATE <대상> …`, `MERGE INTO <대상> …`, `DELETE FROM <대상> …`
-- 받지 않는 것: `INSERT ALL`·`INSERT FIRST`(여러 테이블에 쓰는 INSERT. 문장을 나눈다), 서브쿼리를 대상으로 쓰는 DML(`INSERT INTO (SELECT …)`), DB link(`@`), PL/SQL 블록, DDL, SELECT, COMMIT·ROLLBACK·SAVEPOINT, 끝의 `;`.
+- 받지 않는 것: `INSERT ALL`·`INSERT FIRST`(여러 테이블에 쓰는 INSERT. 문장을 나눈다), 서브쿼리를 대상으로 쓰는 DML(`INSERT INTO (SELECT …)`), DB link(`@`)를 거치는 대상(읽는 쪽의 DB link는 막지 않는다, 사용자 확인 2026-11-05), PL/SQL 블록, DDL, SELECT, COMMIT·ROLLBACK·SAVEPOINT, 끝의 `;`.
 - **대상 확인**: `<대상>`(`[스키마.]이름`)을 DB 사전으로 끝까지 따라간다. synonym이면 가리키는 객체로 이어 간다. 최종 객체는 **TABLE**이어야 하고(View 불가), 앱 스키마가 아니어야 하며, 이름이 `R_`로 시작하면 안 된다. 따라갈 수 없으면(없는 이름, 권한 없음, 판별 불가) 거부한다. synonym은 저장 뒤에 바뀔 수 있으므로 실행할 때도 다시 확인한다.
 - 읽는 쪽(서브쿼리, `USING`)은 제한하지 않는다. 문장 안에서 부른 함수와 운영 테이블에 걸린 트리거가 하는 일은 검사하지 않는다(남는 위험, ADR-0033 Consequences).
 
@@ -492,7 +492,7 @@ System 담당자가 등록한 쓰기 문장으로, Registration이 등록 완료
 - 다른 시스템이 반영 여부를 알 수 있게 `GET /registrations/{id}/sync`로 Sync 상태를 조회할 수 있다([api.md](api.md) → Registration).
 
 **실패 메일**: System마다 묶어 보낸다. 수신자는 System Owner만이다(「메일 수신자」 규칙).
-- **`[Sync 실패]`**: `sync-retry`가 실행될 때마다, 지난 메일 뒤에 새로 "실패"가 된 건을 System별로 모아 1통을 보낸다(최대 5분 늦음). 제목 `[Sync 실패] <System 이름> · <n>건`. 본문은 건마다 Project/Revision(P System은 Revision 생략, Project 이름은 등록 완료 메일과 같음), 오류 메시지(ORA 메시지 그대로), 시도 횟수, 실패한 문장 순번과 Item, 마지막 시도 시각, 입력 화면 바로가기를 한 줄로 넣고(50건까지, 넘으면 "외 n건"), S8 Sync 탭 바로가기(`/admin/systems/{systemId}?tab=sync&result=fail`)를 넣는다. 메일에 넣은 건은 메일 발송과 같은 트랜잭션에서 "보냄"으로 적어 다시 넣지 않는다. 한 건은 "실패"가 될 때마다 한 번 들어간다.
+- **`[Sync 실패]`**: `sync-retry`가 실행될 때마다, 지난 메일 뒤에 새로 "실패"가 된 건을 System별로 모아 1통을 보낸다(최대 5분 늦음). 제목 `[Sync 실패] <System 이름> · <n>건`. 본문은 건마다 Project/Revision(P System은 Revision 생략, Project 이름은 등록 완료 메일과 같음), 오류 메시지(ORA 메시지 그대로), 시도 횟수, 실패한 문장 순번과 Item, 마지막 시도 시각, 입력 화면 바로가기를 한 줄로 넣고(50건까지, 넘으면 "외 n건"), S8 Sync 탭 바로가기(`/admin/systems/{systemId}?tab=sync&result=fail`)를 넣는다. 메일에 넣은 건은 메일 발송과 같은 트랜잭션에서 "보냄"으로 적어 다시 넣지 않는다. 한 건은 "실패"가 될 때마다 한 번 들어간다. 삭제된 Registration의 실패는 줄에 넣지 않고, System Owner가 없으면 메일을 넣지 않는다. 둘 다 "보냄"으로만 적는다.
 - **`[Sync 멈춤]`**: System이 멈출 때 바로 1통. 제목 `[Sync 멈춤] <System 이름>`. 본문에 오류 메시지, 실패한 문장 순번, 그 오류가 난 Registration(Project/Revision), 멈춘 시각, "고친 뒤 Sync 탭에서 [재개]를 누르세요" 안내와 S8 Sync 탭 바로가기(`/admin/systems/{systemId}?tab=sync`)를 넣는다.
 
 **문제 상태**: 문장이 참조하는 `:in_<key>`나 Item 단위 문장이 고른 Item Section이 최신 발행 버전에 없으면 그 System의 Sync Query는 문제 상태다. 실행은 계속한다. 빠진 Input은 위 바인드 규칙대로 바인딩하고, 빠진 Section의 문장은 그 Section의 남은 Item(사용 중인 Item)으로 실행한다. S8 Sync 탭 위에 빠진 것과 문장 순번을 보여준다. 새 버전 발행으로 이렇게 되면 발행을 막지 않고 Draft 경고(`SYNC_REF_MISSING`)로 알린다.

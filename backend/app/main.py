@@ -1,3 +1,5 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
 from app import mail
@@ -26,13 +28,30 @@ from app.api.errors import install_error_handlers
 from app.config import Settings
 from app.db import lifespan
 from app.logging_config import configure_logging
+from app.services import sync_runner
+
+
+def _lifespan(settings: Settings):
+    """The request pool (app.db), then the Sync worker with its own pool (sync_runner)."""
+    base = lifespan(settings)
+
+    @asynccontextmanager
+    async def _run(app: FastAPI):
+        async with base(app):
+            started = sync_runner.start(settings)
+            try:
+                yield
+            finally:
+                sync_runner.stop(started)
+
+    return _run
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     configure_logging()
     settings = settings or Settings()
     mail.configure(settings.mail_link_base, mail.parse_domains(settings.mail_allowed_domains))
-    app = FastAPI(title="Project-System Registration", lifespan=lifespan(settings))
+    app = FastAPI(title="Project-System Registration", lifespan=_lifespan(settings))
     install_error_handlers(app)
     if settings.dev_clock_enabled:  # local only (D7)
         app.include_router(dev.router)

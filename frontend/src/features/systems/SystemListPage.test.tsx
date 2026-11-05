@@ -23,6 +23,7 @@ const sys = (over: Partial<SystemInfo>): SystemInfo => ({
   draftVersionId: null,
   healthCheck: true,
   registrations: { ongoing: 11, total: 12 },
+  sync: { use: false, stopped: false, unresolvedFailures: 0 },
   updatedBy: "adm01",
   updatedAt: "2026-09-29T10:00:00",
   ...over,
@@ -103,6 +104,50 @@ describe("SystemListPage (S7)", () => {
     await userEvent.type(screen.getByLabelText("System 이름 검색"), "jir");
     expect(screen.queryByText("Bus Config")).not.toBeInTheDocument();
     expect(screen.getByText("Jira")).toBeInTheDocument();
+  });
+
+  it("shows Sync failures: '-' when unused, a red count linking to the failures, a stop tag (P9zo)", async () => {
+    server.use(
+      http.get(`${API}/admin/systems`, () =>
+        HttpResponse.json([
+          sys({}),
+          sys({
+            id: 2,
+            systemCode: "JIRA",
+            systemName: "Jira",
+            sync: { use: true, stopped: false, unresolvedFailures: 0 },
+          }),
+          sys({
+            id: 3,
+            systemCode: "POM",
+            systemName: "Pom",
+            sync: { use: true, stopped: false, unresolvedFailures: 4 },
+          }),
+          sys({
+            id: 4,
+            systemCode: "PLM",
+            systemName: "Plm",
+            sync: { use: true, stopped: true, unresolvedFailures: 2 },
+          }),
+        ]),
+      ),
+    );
+    renderAt(tree, "/admin/systems");
+    await screen.findByText("Bus Config");
+    const header = screen.getByRole("columnheader", { name: "Sync 실패" });
+    const col = [...header.parentElement!.children].indexOf(header);
+    const cell = (name: string) => screen.getByText(name).closest("tr")!.children[col];
+    expect(cell("Bus Config")).toHaveTextContent(/^-$/);
+    expect(cell("Jira")).toHaveTextContent(/^0$/);
+    expect(within(cell("Jira") as HTMLElement).queryByRole("link")).not.toBeInTheDocument();
+    const fails = within(cell("Pom") as HTMLElement).getByRole("link", { name: "Sync 실패 4건" });
+    expect(fails).toHaveTextContent("4");
+    expect(within(cell("Plm") as HTMLElement).getByRole("link", { name: /멈춤/ })).toHaveAttribute(
+      "href",
+      "/admin/systems/4?tab=sync",
+    );
+    await userEvent.click(fails);
+    expect(await screen.findByText("at /admin/systems/3?tab=sync&result=fail")).toBeInTheDocument();
   });
 
   it("shows the System Group first and filters by it", async () => {

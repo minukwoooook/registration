@@ -9,6 +9,10 @@ class Settings(BaseSettings):
     db_password: str
     db_pool_min: int = 1
     db_pool_max: int = 10
+    # Sync worker threads and queue (architecture.md → sync runner). 0 workers: none start (the
+    # DB tests run Sync attempts themselves).
+    sync_workers: int = 2
+    sync_queue_size: int = 1000
     internal_api_token: str
     # Mail deep links: this prefix + the app path (the portal's /common/v3/reg in the company).
     mail_link_base: str = ""

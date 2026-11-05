@@ -1,0 +1,39 @@
+-- Runs once when the XE volume is created (gvenzl entrypoint, as SYS).
+-- REG_SYNC_T stands in for a System's own schema, the target of Sync Queries (P9zo,
+-- spec.md → Sync Query). REG and REG_TEST may write to its tables; nobody logs in as it.
+-- On an existing volume, apply it once by hand:
+--   docker compose exec -T oracle sqlplus -s / as sysdba < db/docker-init/03_sync_target.sql
+ALTER SESSION SET CONTAINER = XEPDB1;
+CREATE USER REG_SYNC_T NO AUTHENTICATION QUOTA UNLIMITED ON USERS;
+
+-- once per Registration
+CREATE TABLE REG_SYNC_T.SYNC_REG (
+    PROJECT_CODE VARCHAR2(50)   NOT NULL,
+    REVISION     VARCHAR2(50),
+    SPEC         VARCHAR2(4000) NOT NULL,
+    TAGS         VARCHAR2(4000)
+);
+-- once per Item
+CREATE TABLE REG_SYNC_T.SYNC_ITEM (
+    PROJECT_CODE VARCHAR2(50)   NOT NULL,
+    REVISION     VARCHAR2(50),
+    ITEM_NAME    VARCHAR2(200)  NOT NULL,
+    SPEC_PATH    VARCHAR2(4000),
+    CONSTRAINT SYNC_ITEM_UK UNIQUE (PROJECT_CODE, REVISION, ITEM_NAME)
+);
+-- no grant: a write fails with ORA-00942 / ORA-01031
+CREATE TABLE REG_SYNC_T.SYNC_NOGRANT (PROJECT_CODE VARCHAR2(50));
+-- an R_ name outside the app schema is still not a write target
+CREATE TABLE REG_SYNC_T.R_LEGACY (PROJECT_CODE VARCHAR2(50));
+CREATE VIEW REG_SYNC_T.SYNC_REG_V AS SELECT * FROM REG_SYNC_T.SYNC_REG;
+
+CREATE SYNONYM REG_SYNC_T.SYN_REG FOR REG_SYNC_T.SYNC_REG;
+CREATE SYNONYM REG_SYNC_T.SYN_REG_V FOR REG_SYNC_T.SYNC_REG_V;
+CREATE SYNONYM REG_SYNC_T.SYN_LEGACY FOR REG_SYNC_T.R_LEGACY;
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON REG_SYNC_T.SYNC_REG TO REG, REG_TEST;
+GRANT SELECT, INSERT, UPDATE, DELETE ON REG_SYNC_T.SYNC_ITEM TO REG, REG_TEST;
+GRANT SELECT, INSERT, UPDATE, DELETE ON REG_SYNC_T.R_LEGACY TO REG, REG_TEST;
+GRANT SELECT, INSERT, UPDATE, DELETE ON REG_SYNC_T.SYNC_REG_V TO REG, REG_TEST;
+-- db tests re-point their own synonym to check that a target is resolved again at run time
+GRANT CREATE SYNONYM TO REG_TEST;

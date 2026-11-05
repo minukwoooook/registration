@@ -28,6 +28,11 @@ const WARNING: Record<string, (detail: string) => string> = {
 
 /** A Draft warning: shown with the changes, never blocks publishing. */
 export function warningLabel(w: DraftWarning): string {
+  // A Sync Query statement refers to an Input or Item Section the Draft drops (spec → 문제 상태).
+  if (w.reason === "SYNC_REF_MISSING")
+    return w.inputKey
+      ? `Sync 문장 ${w.detail}: 참조하는 Input :in_${w.inputKey}가 Draft에 없습니다 (발행 뒤 NULL로 실행)`
+      : `Sync 문장 ${w.detail}: 실행 단위 Item Section ${w.sectionKey}가 Draft에 없습니다 (발행 뒤 남은 Item으로 실행)`;
   const text = WARNING[w.reason]?.(w.detail) ?? `${w.reason} (${w.detail})`;
   return `${w.sectionKey} › ${w.inputKey}: ${text}`;
 }

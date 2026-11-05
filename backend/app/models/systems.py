@@ -84,10 +84,11 @@ class Change(CamelModel):
 
 
 class DraftWarning(CamelModel):
-    """A notice that never blocks saving or publishing (LINK_SOURCE_OPTIONAL)."""
+    """A notice that never blocks saving or publishing (LINK_SOURCE_OPTIONAL, SYNC_REF_MISSING:
+    one of the two keys is None, the detail is the statement's seq)."""
 
-    section_key: str
-    input_key: str
+    section_key: str | None
+    input_key: str | None
     reason: str
     detail: str
 
@@ -182,6 +183,12 @@ class RegCounts(CamelModel):
     total: int
 
 
+class SyncSummary(CamelModel):
+    use: bool
+    stopped: bool
+    unresolved_failures: int  # failed and the Registration still exists
+
+
 class SystemOut(CamelModel):
     id: int
     system_code: str
@@ -196,6 +203,7 @@ class SystemOut(CamelModel):
     draft_version_id: int | None
     health_check: bool  # a Health Check query in use (HEALTH_USE_YN and a query)
     registrations: RegCounts
+    sync: SyncSummary
     updated_by: str | None
     updated_at: datetime
 

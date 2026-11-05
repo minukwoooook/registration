@@ -27,7 +27,7 @@ from app.repositories import (
     systems,
 )
 from app.repositories import versioning as repo
-from app.services import health
+from app.services import health, sync_query
 
 COMMON_ONLY = Definition(
     sections=[
@@ -80,6 +80,7 @@ def build_context(
         predecessor_codes=frozenset(p.code for p in preds),
         pr_predecessor_codes=frozenset(p.code for p in preds if p.scope == "PR"),
         sources=sources,
+        sync_refs=sync_query.sync_refs(conn, system_id),
     )
 
 

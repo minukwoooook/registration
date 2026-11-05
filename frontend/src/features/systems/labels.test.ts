@@ -12,6 +12,22 @@ describe("warningLabel", () => {
       }),
     ).toBe("common › path: 필수인데 원본 JIRA.out_path가 선행에서 필수가 아닙니다");
   });
+
+  it("explains a Sync Query reference missing from the Draft by statement (P9zo)", () => {
+    expect(
+      warningLabel({
+        sectionKey: null,
+        inputKey: "jira_key",
+        reason: "SYNC_REF_MISSING",
+        detail: "2",
+      }),
+    ).toBe("Sync 문장 2: 참조하는 Input :in_jira_key가 Draft에 없습니다 (발행 뒤 NULL로 실행)");
+    expect(
+      warningLabel({ sectionKey: "blk", inputKey: null, reason: "SYNC_REF_MISSING", detail: "3" }),
+    ).toBe(
+      "Sync 문장 3: 실행 단위 Item Section blk가 Draft에 없습니다 (발행 뒤 남은 Item으로 실행)",
+    );
+  });
 });
 
 describe("changeLabel", () => {

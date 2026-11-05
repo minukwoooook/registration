@@ -1,10 +1,14 @@
-"""ADMIN_QUERY. SQL_TEXT is only ever run through app.engine.query_executor."""
+"""ADMIN_QUERY. SQL_TEXT is only ever run through app.engine.query_executor.
+
+Sync Query statements are ADMIN_QUERY rows too (PURPOSE 'SYNC'), but they belong to one System
+and are edited only through its sync-query API, so list_all and get leave them out."""
 
 import oracledb
 
 from app.models.admin import AdminQueryOut, QueryRef
 
 _COLS = "QUERY_ID, PURPOSE, SQL_TEXT, UPDATED_BY, UPDATED_AT"
+SYNC_PURPOSE = "SYNC"
 
 
 def _out(row) -> AdminQueryOut:
@@ -15,13 +19,20 @@ def _out(row) -> AdminQueryOut:
 
 def list_all(conn: oracledb.Connection) -> list[AdminQueryOut]:
     with conn.cursor() as cur:
-        cur.execute(f"SELECT {_COLS} FROM R_ADMIN_QUERY ORDER BY QUERY_ID")
+        cur.execute(
+            f"SELECT {_COLS} FROM R_ADMIN_QUERY WHERE PURPOSE <> :sync ORDER BY QUERY_ID",
+            sync=SYNC_PURPOSE,
+        )
         return [_out(r) for r in cur.fetchall()]
 
 
 def get(conn: oracledb.Connection, query_id: int) -> AdminQueryOut | None:
     with conn.cursor() as cur:
-        cur.execute(f"SELECT {_COLS} FROM R_ADMIN_QUERY WHERE QUERY_ID = :id", id=query_id)
+        cur.execute(
+            f"SELECT {_COLS} FROM R_ADMIN_QUERY WHERE QUERY_ID = :id AND PURPOSE <> :sync",
+            id=query_id,
+            sync=SYNC_PURPOSE,
+        )
         row = cur.fetchone()
     return _out(row) if row else None
 

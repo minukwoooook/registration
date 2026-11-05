@@ -21,7 +21,8 @@ from app.models.registrations import (
     SystemCandidate,
     ValuesPatch,
 )
-from app.services import copy_values, hub
+from app.models.sync import RegistrationSyncOut
+from app.services import copy_values, hub, sync_results
 from app.services import registrations as service
 
 router = APIRouter()
@@ -63,6 +64,11 @@ def history(
     conn: oracledb.Connection = Depends(get_conn, scope="function"),
 ):
     return service.history(conn, reg_id, cursor, limit)
+
+
+@router.get("/registrations/{reg_id}/sync", response_model=RegistrationSyncOut)
+def sync_status(reg_id: int, conn: oracledb.Connection = Depends(get_conn, scope="function")):
+    return sync_results.registration_sync(conn, reg_id)
 
 
 @router.post("/registrations/{reg_id}/deactivate", response_model=StatusOut)

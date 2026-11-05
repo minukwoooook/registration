@@ -21,6 +21,7 @@ const SYS = {
   draftVersionId: 3,
   healthCheck: false,
   registrations: { ongoing: 2, total: 3 },
+  sync: { use: false, stopped: false, unresolvedFailures: 0 },
   updatedBy: "adm01",
   updatedAt: "2026-09-29T00:00:00",
 };
@@ -64,6 +65,7 @@ describe("SystemEditPage (S8)", () => {
       "선후행 · 연결",
       "기본 적용 · 알람",
       "상태 체크",
+      "Sync",
       "버전 · 일괄 적용",
       "PIVOT SQL",
     ]) {
@@ -78,6 +80,36 @@ describe("SystemEditPage (S8)", () => {
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole("tab", { name: "기본 정보" }));
     expect(router.state.location.search).toBe("?tab=basic");
+  });
+
+  it("puts the Sync tab right after the Health Check tab (P9zo)", async () => {
+    server.use(
+      http.get(`${API}/admin/systems/1/sync-query`, () =>
+        HttpResponse.json({
+          use: false,
+          statements: [],
+          problems: [],
+          stop: null,
+          updatedBy: null,
+          updatedAt: null,
+        }),
+      ),
+      http.get(`${API}/admin/systems/1/draft`, () => HttpResponse.json({ sections: [] })),
+      http.get(`${API}/admin/systems/1/sync-query/binds`, () =>
+        HttpResponse.json({ registrationId: null, binds: [], items: {} }),
+      ),
+      http.get(`${API}/projects`, () => HttpResponse.json([])),
+      http.get(`${API}/admin/systems/1/sync-states`, () =>
+        HttpResponse.json({ counts: { all: 0, fail: 0 }, entries: [], nextCursor: null }),
+      ),
+      http.get(`${API}/admin/systems/1/sync-query/history`, () =>
+        HttpResponse.json({ entries: [], nextCursor: null }),
+      ),
+    );
+    setup("/admin/systems/1?tab=sync");
+    expect(await screen.findByText("Sync Query")).toBeInTheDocument();
+    const names = screen.getAllByRole("tab").map((t) => t.textContent);
+    expect(names.indexOf("Sync")).toBe(names.indexOf("상태 체크") + 1);
   });
 
   it("shows the PIVOT SQL tab", async () => {

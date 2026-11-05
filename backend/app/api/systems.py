@@ -7,11 +7,13 @@ from app.api.errors import ApiError
 from app.auth.adapter import CurrentUser, current_user
 from app.db import get_conn
 from app.models.health import HealthBindsOut, HealthQueryOut, HealthQueryPut
+from app.models.sync import SyncBindsOut, SyncQueryOut, SyncQueryPut, SyncTestIn, SyncTestOut
 from app.models.systems import OwnersPut, SystemIn, SystemOut, SystemPatch
 from app.repositories import admin_queries, registrations
 from app.repositories import health as health_repo
+from app.repositories import sync_query as sync_query_repo
 from app.repositories import systems as repo
-from app.services import health
+from app.services import health, sync_query
 from app.services import predecessors as predecessors_service
 from app.services import versioning as versioning_service
 
@@ -119,6 +121,45 @@ def put_health_query(
     return health.put_query(conn, system_or_404(conn, system_id), body, user)
 
 
+@router.get("/{system_id}/sync-query", response_model=SyncQueryOut)
+def get_sync_query(
+    system_id: int,
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
+    user: CurrentUser = Depends(current_user),
+):
+    system_or_404(conn, system_id)
+    return sync_query.get_query(conn, system_id, user.team_code)
+
+
+@router.put("/{system_id}/sync-query", response_model=SyncQueryOut)
+def put_sync_query(
+    system_id: int,
+    body: SyncQueryPut,
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
+    user: CurrentUser = Depends(current_user),
+):
+    return sync_query.put_query(conn, system_or_404(conn, system_id), body, user)
+
+
+@router.get("/{system_id}/sync-query/binds", response_model=SyncBindsOut)
+def get_sync_binds(
+    system_id: int,
+    project_id: int | None = Query(default=None, alias="projectId"),
+    revision_id: int | None = Query(default=None, alias="revisionId"),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
+):
+    return sync_query.bind_rows(conn, system_or_404(conn, system_id), project_id, revision_id)
+
+
+@router.post("/{system_id}/sync-query/test", response_model=SyncTestOut)
+def test_sync_query(
+    system_id: int,
+    body: SyncTestIn,
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
+):
+    return sync_query.test_run(conn, system_or_404(conn, system_id), body)
+
+
 @router.delete("/{system_id}", status_code=204)
 def delete_system(system_id: int, conn: oracledb.Connection = Depends(get_conn, scope="function")):
     system_or_404(conn, system_id)
@@ -126,6 +167,7 @@ def delete_system(system_id: int, conn: oracledb.Connection = Depends(get_conn, 
         raise ApiError(409, "RULE_VIOLATION", "등록 건이 있는 System은 삭제할 수 없습니다")
     predecessors_service.check_delete(conn, system_id)  # also drops its own predecessor list
     health_query_id = health_repo.check_query(conn, system_id).query_id
+    sync_query_repo.delete_for_system(conn, system_id)
     repo.delete(conn, system_id)
     if health_query_id is not None:
         admin_queries.delete(conn, health_query_id)

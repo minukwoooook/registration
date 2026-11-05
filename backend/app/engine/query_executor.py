@@ -196,6 +196,164 @@ def validate(sql: str, purpose: QueryPurpose) -> list[str]:
     return binds
 
 
+@dataclass
+class SyncStatement:
+    target: str  # as written, upper case: NAME or SCHEMA.NAME
+    binds: list[str]
+
+
+# SYNC writes, so the DML words are its point; everything else that changes state is still out.
+_SYNC_FORBIDDEN_RES = [
+    (kw, p) for kw, p in _KEYWORD_RES if kw not in ("INSERT", "UPDATE", "DELETE", "MERGE")
+]
+_SYNC_HEAD = re.compile(
+    rf"^(?:INSERT\s+(?P<multi>ALL|FIRST)(?![{_IDENT}])|INSERT\s+INTO|UPDATE|MERGE\s+INTO|"
+    rf"DELETE\s+FROM)(?![{_IDENT}])\s*",
+    re.IGNORECASE,
+)
+_SYNC_TARGET = re.compile(rf"[A-Za-z][{_IDENT}]*(?:\.[A-Za-z][{_IDENT}]*)?")
+_NOT_A_TARGET = {"SET", "VALUES", "WHERE", "USING", "ON", "SELECT"}
+
+
+def _sync_target(body: str) -> tuple[str | None, tuple[str, str | None] | None]:
+    """The write target of a masked statement, or the violation that stops reading it."""
+    head = _SYNC_HEAD.match(body)
+    if not head:
+        return None, ("NOT_DML", None)
+    if head.group("multi"):
+        return None, ("MULTI_TABLE_INSERT", head.group("multi").upper())
+    rest = body[head.end() :]
+    if rest.startswith("("):
+        return None, ("TARGET_NOT_TABLE", "subquery")
+    m = _SYNC_TARGET.match(rest)
+    if not m or m.group(0).upper() in _NOT_A_TARGET:
+        return None, ("NOT_DML", None)
+    target = m.group(0).upper()
+    if rest[m.end() :].lstrip().startswith("@"):
+        return None, ("TARGET_NOT_TABLE", target)
+    return target, None
+
+
+def validate_sync(sql: str) -> SyncStatement:
+    """Check a Sync Query statement without the DB (spec.md → Sync Query → 문장 검사): one
+    INSERT INTO / UPDATE / MERGE INTO / DELETE FROM on a named target, no `;` at all, and the
+    Sync binds (no :user_id). The target still has to pass the DB dictionary check."""
+    try:
+        body = _mask(sql).strip()
+    except _Unterminated:
+        raise QueryRejected([("SQL_ERROR", "unterminated literal or comment")]) from None
+
+    violations: list[tuple[str, str | None]] = []
+    target, problem = _sync_target(body)
+    if problem:
+        violations.append(problem)
+    if ";" in body:
+        violations.append(("MULTIPLE_STATEMENTS", None))
+    for kw, pattern in _SYNC_FORBIDDEN_RES:
+        if pattern.search(body):
+            violations.append(("FORBIDDEN_KEYWORD", kw))
+
+    binds: list[str] = []
+    for m in _BIND.finditer(body):
+        name = m.group(1).lower()
+        if not _WHITELIST.match(name) or name == "user_id":
+            violations.append(("BIND_NOT_ALLOWED", m.group(1)))
+        elif name not in binds:
+            binds.append(name)
+
+    if violations:
+        raise QueryRejected(violations)
+    assert target is not None
+    return SyncStatement(target=target, binds=binds)
+
+
+_MAX_SYNONYM_HOPS = 10
+
+
+def resolve_sync_target(conn: oracledb.Connection, target: str) -> str:
+    """Follow a Sync Query target (from validate_sync) through the DB dictionary, synonyms
+    included, and return the final `OWNER.NAME`. It must be a TABLE outside the app schema whose
+    name does not start with R_. Run it at save and again at every run: synonyms can change.
+    Only objects the service account can see count, so an ungranted table is unresolved."""
+
+    def reject(reason: str, final: str | None = None) -> QueryRejected:
+        detail = target if final in (None, target) else f"{target} → {final}"
+        return QueryRejected([(reason, detail)])
+
+    with conn.cursor() as cur:
+        cur.execute("SELECT SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA') FROM DUAL")
+        (app_schema,) = cur.fetchone()
+        owner, _, name = target.rpartition(".")
+        candidates = [owner] if owner else [app_schema, "PUBLIC"]
+        for _ in range(_MAX_SYNONYM_HOPS):
+            for owner in candidates:
+                # Another schema's synonym is in ALL_SYNONYMS but not in ALL_OBJECTS.
+                cur.execute(
+                    "SELECT TABLE_OWNER, TABLE_NAME, DB_LINK FROM ALL_SYNONYMS"
+                    " WHERE OWNER = :o AND SYNONYM_NAME = :n",
+                    {"o": owner, "n": name},
+                )
+                synonym = cur.fetchone()
+                if synonym:
+                    break
+                cur.execute(
+                    "SELECT OBJECT_TYPE FROM ALL_OBJECTS WHERE OWNER = :o AND OBJECT_NAME = :n"
+                    " AND NAMESPACE = 1 AND SUBOBJECT_NAME IS NULL",
+                    {"o": owner, "n": name},
+                )
+                obj = cur.fetchone()
+                if obj:
+                    break
+            else:
+                raise reject("TARGET_UNRESOLVED")
+            if synonym:
+                if synonym[2] is not None:
+                    raise reject("TARGET_NOT_TABLE")
+                candidates, name = [synonym[0]], synonym[1]
+                continue
+            final = f"{owner}.{name}"
+            if obj[0] != "TABLE":
+                raise reject("TARGET_NOT_TABLE", final)
+            if owner == app_schema or name.startswith("R_"):
+                raise reject("WRITE_TARGET_FORBIDDEN", final)
+            return final
+    raise reject("TARGET_UNRESOLVED")
+
+
+class SyncDbError(Exception):
+    """A Sync statement the DB refused or that ran out of time. `code` is the ORA code (None for
+    a driver error); after a timeout the connection may be closed (check is_healthy)."""
+
+    def __init__(self, code: str | None, message: str, *, timeout: bool):
+        super().__init__(message)
+        self.code, self.message, self.timeout = code, message, timeout
+
+
+def execute_sync(
+    conn: oracledb.Connection, sql: str, binds: dict[str, Any], *, timeout_ms: int
+) -> int:
+    """Check one Sync statement again (static rules and target), then run it in the caller's
+    transaction. Returns the affected row count. Only the binds the SQL uses are passed."""
+    parsed = validate_sync(sql)
+    resolve_sync_target(conn, parsed.target)
+    conn.call_timeout = max(1, timeout_ms)
+    try:
+        with conn.cursor() as cur:
+            cur.execute(sql, {name: binds.get(name) for name in parsed.binds})
+            return cur.rowcount
+    except oracledb.Error as e:
+        (err,) = e.args
+        timeout = err.full_code in _TIMEOUT_CODES or not conn.is_healthy()
+        code = err.full_code if err.full_code.startswith("ORA-") else None
+        # the driver appends "\nHelp: https://docs.oracle.com/…": keep the one-line ORA message
+        message = err.message.split("\nHelp:")[0].strip()
+        raise SyncDbError(None if timeout else code, message, timeout=timeout) from None
+    finally:
+        # see execute(): only a live connection may be touched
+        if conn.is_healthy():
+            conn.call_timeout = 0
+
+
 def _json_value(v: Any) -> Any:
     if isinstance(v, datetime | date):
         return v.isoformat()

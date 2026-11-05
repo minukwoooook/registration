@@ -69,6 +69,8 @@ class CheckJobOut(CamelModel):
 class PurgeOut(CamelModel):
     health_hist: int
     job_runs: int
+    sync_runs: int
+    sync_states: int  # of deleted Registrations
 
 
 class HistoryEntry(CamelModel):

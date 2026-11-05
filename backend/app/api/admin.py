@@ -13,6 +13,7 @@ from app.api import (
     predecessors,
     project_attr_defs,
     subcat_types,
+    sync,
     systems,
     versioning,
 )
@@ -26,6 +27,7 @@ for sub in (
     project_attr_defs,
     codes,
     systems,
+    sync,
     versioning,
     predecessors,
     defaults,

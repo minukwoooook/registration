@@ -58,6 +58,16 @@ class SourceInput:
 
 
 @dataclass(frozen=True)
+class SyncRef:
+    """What one saved Sync Query statement refers to (spec.md → Sync Query → 문제 상태)."""
+
+    seq: int
+    binds: tuple[str, ...]
+    section_key: str | None  # its Item Section; None for once per Registration or a gone row
+    per_item: bool
+
+
+@dataclass(frozen=True)
 class DraftContext:
     scope: Scope
     subcat_need_revision: dict[str, bool]  # SUBCAT_TYPE.TYPE_CODE -> NEED_REVISION_YN
@@ -71,6 +81,7 @@ class DraftContext:
     predecessor_codes: frozenset[str] = frozenset()  # SYSTEM_CODE of the listed predecessors
     pr_predecessor_codes: frozenset[str] = frozenset()  # those of them with Scope PR
     sources: dict[tuple[str, str], SourceInput] = field(default_factory=dict)  # (code, key)
+    sync_refs: tuple[SyncRef, ...] = ()  # the System's Sync Query statements
 
 
 Field = dict[str, str | None]
@@ -431,6 +442,29 @@ def health_bind_violations(binds: list[str], defn: Definition | None, scope: Sco
     return [b for b in binds if _bind_not_allowed(b, "", True, where, multi, scope)]
 
 
+def sync_bind_violations(
+    binds: list[str], section_key: str | None, defn: Definition, scope: Scope
+) -> list[tuple[str, str]]:
+    """(reason, bind) for the binds a Sync Query statement may not use. `section_key` is the
+    Item Section it runs for, None for once per Registration; `defn` is the latest definition.
+    Unlike other queries, multi-value Buttons may be bound (spec.md → Sync Query → 바인드)."""
+    where, _ = _input_places(defn)
+    out: list[tuple[str, str]] = []
+    for b in binds:
+        if b == "revision" and scope == Scope.P:
+            out.append(("BIND_NOT_ALLOWED", b))
+        elif b == "item_name" and section_key is None:
+            out.append(("SYNC_UNIT_MISMATCH", b))
+        elif b.startswith("in_"):
+            if b[3:] not in where:
+                out.append(("BIND_NOT_ALLOWED", b))
+                continue
+            target_section, target_common = where[b[3:]]
+            if not target_common and target_section != section_key:
+                out.append(("SYNC_UNIT_MISMATCH", b))
+    return out
+
+
 def _bind_not_allowed(
     bind: str,
     section_key: str,
@@ -480,6 +514,26 @@ def draft_warnings(defn: Definition, ctx: DraftContext) -> list[Field]:
             if src is not None and not src.required:
                 detail = f"{r.system_code}.{r.input_key}"
                 out.append(_f(s.section_key, inp.input_key, "LINK_SOURCE_OPTIONAL", detail))
+    for seq, input_key, section_key in sync_ref_missing(ctx.sync_refs, defn):
+        out.append(_f(section_key, input_key, "SYNC_REF_MISSING", str(seq)))
+    return out
+
+
+def sync_ref_missing(
+    refs: tuple[SyncRef, ...], defn: Definition
+) -> list[tuple[int, str | None, str | None]]:
+    """(seq, Input key, Section key) of each `:in_*` Input and each per-Item Section the
+    statements refer to that `defn` does not have. Runs go on regardless (spec.md → Sync Query →
+    문제 상태)."""
+    inputs = {i.input_key for s in defn.sections for i in s.inputs}
+    item_sections = {s.section_key for s in defn.sections if s.subcat_type is not None}
+    out: list[tuple[int, str | None, str | None]] = []
+    for r in refs:
+        out += [
+            (r.seq, b[3:], None) for b in r.binds if b.startswith("in_") and b[3:] not in inputs
+        ]
+        if r.per_item and r.section_key not in item_sections:
+            out.append((r.seq, None, r.section_key))
     return out
 
 

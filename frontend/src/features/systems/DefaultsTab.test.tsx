@@ -22,6 +22,7 @@ const DVFS = {
   draftVersionId: null,
   healthCheck: false,
   registrations: { ongoing: 0, total: 0 },
+  sync: { use: false, stopped: false, unresolvedFailures: 0 },
   updatedBy: null,
   updatedAt: "2026-10-01T00:00:00",
 } as SystemInfo;
