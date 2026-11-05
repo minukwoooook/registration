@@ -826,6 +826,42 @@ describe("InputsTab (S8 입력 정의)", () => {
     );
   });
 
+  it("saves Item guidance edits on the published version directly, null when cleared", async () => {
+    base({ draft: null });
+    const ud = {
+      sectionKey: "ud",
+      name: "Dashboards",
+      subcatType: "USER_DEFINED",
+      minItems: 1,
+      itemLabel: null,
+      itemDescription: null,
+      itemPlaceholder: "예: ABC",
+      inputs: [{ ...V1.sections[0].inputs[0], inputKey: "jql", label: "JQL" }],
+    };
+    const v1 = { sections: [V1.sections[0], ud] };
+    let body: unknown;
+    server.use(
+      http.get(`${API}/admin/versions/10`, () => HttpResponse.json(version(v1, {}))),
+      http.patch(`${API}/admin/versions/10/display`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json(version(v1, {}));
+      }),
+    );
+    renderTab(system());
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Dashboards", pressed: false }),
+    );
+    await userEvent.type(screen.getByLabelText(/^Item 명칭/), "Dashboard");
+    await userEvent.clear(screen.getByLabelText(/^이름 입력 예시/));
+    await userEvent.click(screen.getByRole("button", { name: "표시 정보 저장" }));
+    await waitFor(() =>
+      expect(body).toEqual({
+        sections: [{ sectionKey: "ud", itemLabel: "Dashboard", itemPlaceholder: null }],
+        inputs: [],
+      }),
+    );
+  });
+
   it("with a Draft open, the published version can still be shown for label edits", async () => {
     base({ draft: V1 });
     let patched = false;

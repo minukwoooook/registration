@@ -70,6 +70,70 @@ describe("PreviewPane", () => {
     expect(screen.getByText(/미리보기에서는 실행하지 않음/)).toBeInTheDocument();
   });
 
+  it("adds a User Defined Item without a sample Project, worded by the guidance being edited (P9zq)", async () => {
+    const ud = fromDefinition({
+      sections: [
+        STATE[0],
+        {
+          sectionKey: "dash",
+          name: "Dashboards",
+          subcatType: "USER_DEFINED",
+          minItems: 1,
+          itemLabel: "Dashboard",
+          itemPlaceholder: "예: ABC 버그 현황",
+          inputs: [
+            { inputKey: "jql", type: "TEXT", label: "JQL", required: true, attrs: [], options: [] },
+          ],
+        },
+      ],
+    });
+    const types: SubcatType[] = [
+      {
+        id: 1,
+        typeCode: "USER_DEFINED",
+        typeName: "User Defined",
+        listQueryId: null,
+        needRevision: false,
+        use: true,
+        userDefined: true,
+      },
+    ];
+    renderAt(<PreviewPane state={ud} querySqlById={SQL} subcatTypes={types} />);
+    expect(screen.getByText("추가한 Dashboard 없음")).toBeInTheDocument();
+    expect(screen.getByLabelText(/Power Domain/)).toBeInTheDocument(); // the rest as before
+    const name = screen.getByLabelText("Dashboard 이름");
+    expect(name).toHaveAttribute("placeholder", "예: ABC 버그 현황");
+    await userEvent.type(name, "버그{Enter}");
+    expect(screen.getByText("버그", { selector: "b" })).toBeInTheDocument();
+    expect(screen.getByLabelText(/JQL/)).toHaveFocus();
+  });
+
+  it("shows a listed Item zone's Inputs once without a sample Project", () => {
+    const blk = fromDefinition({
+      sections: [
+        STATE[0],
+        {
+          sectionKey: "blk",
+          name: "Block별",
+          subcatType: "BLOCK",
+          minItems: 1,
+          inputs: [
+            {
+              inputKey: "path",
+              type: "TEXT",
+              label: "Config Path",
+              required: false,
+              attrs: [],
+              options: [],
+            },
+          ],
+        },
+      ],
+    });
+    renderAt(<PreviewPane state={blk} querySqlById={SQL} subcatTypes={SUBCATS} />);
+    expect(screen.getByLabelText(/Config Path/)).toBeInTheDocument();
+  });
+
   it("runs a query option with the sample Project and the values typed in the preview", async () => {
     let body: unknown;
     server.use(

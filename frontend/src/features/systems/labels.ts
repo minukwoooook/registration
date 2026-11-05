@@ -70,6 +70,8 @@ const VIOLATION: Record<string, string> = {
   DUPLICATE_GROUP_NAME: "다른 구역(Common, Input Group, Item별 Input Group)과 같은 이름",
   INPUT_GROUP_NOT_COMMON: "Input Group은 공통 Section의 Input에만 지정할 수 있음",
   INPUT_GROUP_ORDER: "Input Group 순서: Common의 Input 다음에 Input Group마다 한 묶음",
+  ITEM_GUIDE_TOO_LONG: "Item 입력 안내가 UTF-8 바이트 한도를 넘음",
+  ITEM_GUIDE_NOT_ALLOWED: "Item 입력 안내는 User Defined Item별 Input Group에만 둘 수 있음",
 };
 
 export function violationLabel(f: ErrorField & { sectionKey?: string | null }): string {

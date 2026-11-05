@@ -609,6 +609,90 @@ describe("PropertyPanel · 타입·플러그인 변경 확인 (P9zk)", () => {
   });
 });
 
+describe("PropertyPanel · Item 입력 안내 (P9zq)", () => {
+  const types = [
+    {
+      id: 1,
+      typeCode: "BLOCK",
+      typeName: "Block",
+      listQueryId: 5,
+      needRevision: true,
+      use: true,
+      userDefined: false,
+    },
+    {
+      id: 2,
+      typeCode: "USER_DEFINED",
+      typeName: "User Defined",
+      listQueryId: null,
+      needRevision: false,
+      use: true,
+      userDefined: true,
+    },
+  ];
+  const ud: ESection = {
+    ...saved[0],
+    sectionKey: "ud",
+    name: "Dashboards",
+    subcatType: "USER_DEFINED",
+    minItems: 1,
+    itemLabel: "Dashboard",
+  };
+  const panel = (section: ESection, mode: "edit" | "display" | "readonly" = "edit") => {
+    const onSectionChange = vi.fn();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <PropertyPanel
+          scope="P"
+          section={section}
+          attrDefs={DEFS}
+          codes={CODES}
+          subcatTypes={types}
+          querySqlById={{}}
+          mode={mode}
+          onSectionChange={onSectionChange}
+          onInputChange={() => {}}
+        />
+      </QueryClientProvider>,
+    );
+    return onSectionChange;
+  };
+
+  it("shows the three guidance fields with their help for a User Defined section only", () => {
+    panel(ud);
+    expect(screen.getByText("Item 입력 안내")).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Item 명칭/)).toHaveValue("Dashboard");
+    expect(screen.getByLabelText(/^Item 명칭/)).toHaveAttribute("placeholder", "예: Dashboard");
+    expect(screen.getByLabelText(/^입력 안내/).tagName).toBe("TEXTAREA");
+    expect(screen.getByText("이름 입력칸 위에 항상 표시합니다.")).toBeInTheDocument();
+    expect(screen.getByLabelText(/^이름 입력 예시/)).toHaveValue("");
+    cleanup();
+    panel({ ...ud, sectionKey: "block", subcatType: "BLOCK" });
+    expect(screen.queryByLabelText(/^Item 명칭/)).not.toBeInTheDocument();
+  });
+
+  it("puts the typed guidance into the section, null when emptied", async () => {
+    const onSectionChange = panel(ud);
+    await userEvent.type(screen.getByLabelText(/^이름 입력 예시/), "예");
+    expect(onSectionChange).toHaveBeenLastCalledWith({ itemPlaceholder: "예" });
+    await userEvent.clear(screen.getByLabelText(/^Item 명칭/));
+    expect(onSectionChange).toHaveBeenLastCalledWith({ itemLabel: null });
+  });
+
+  it("tells when a field is over its UTF-8 byte limit", async () => {
+    panel({ ...ud, itemLabel: "가".repeat(34) });
+    expect(screen.getByText("UTF-8 기준 100바이트 이내로 입력하세요.")).toBeInTheDocument();
+  });
+
+  it("can be edited on a published version, not when read only", () => {
+    panel(ud, "display");
+    expect(screen.getByLabelText(/^Item 명칭/)).toBeEnabled();
+    cleanup();
+    panel(ud, "readonly");
+    expect(screen.getByLabelText(/^Item 명칭/)).toBeDisabled();
+  });
+});
+
 describe("PropertyPanel · Input Group (P9zg)", () => {
   const checkZoneName = (name: string) =>
     name.toLowerCase() === "common"

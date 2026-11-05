@@ -1,5 +1,6 @@
-import { Alert, Button, Checkbox, Input, Modal, Space, Spin, Typography } from "antd";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { PlusOutlined } from "@ant-design/icons";
+import { Button, Checkbox, Input, Modal, Space, Spin, Typography } from "antd";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ErrorField } from "../../api/client";
 import type {
   CopyPreview,
@@ -391,7 +392,91 @@ function Left({ n }: { n: number }) {
   );
 }
 
-function ItemSection({
+/** What a User Defined Section calls its Items (spec.md → Section 정의). */
+const itemLabelOf = (s: Pick<FormSection, "itemLabel">) => s.itemLabel ?? "Item";
+
+/** The User Defined add area: label, guidance, name and [+ <명칭> 추가] (spec.md → 입력 폼).
+ * `disabled` draws its look only (S8 form editor). */
+export function ItemAdder({
+  section,
+  taken = [],
+  onAdd,
+  disabled = false,
+}: {
+  section: Pick<FormSection, "itemLabel" | "itemDescription" | "itemPlaceholder">;
+  taken?: string[];
+  onAdd?: (name: string) => void;
+  disabled?: boolean;
+}) {
+  const [name, setName] = useState("");
+  const id = useId();
+  const label = itemLabelOf(section);
+  const trimmed = name.trim();
+  const duplicate = trimmed !== "" && taken.includes(trimmed);
+  const add = () => {
+    if (!trimmed || duplicate) return;
+    onAdd?.(trimmed);
+    setName("");
+  };
+  return (
+    <div>
+      <label
+        htmlFor={`${id}-name`}
+        style={{ display: "block", fontSize: 12, fontWeight: 600, color: C.textStrong }}
+      >
+        {`${label} 이름`}
+      </label>
+      {section.itemDescription && (
+        <div
+          id={`${id}-guide`}
+          style={{ marginTop: 6, fontSize: 12, color: C.textSub, whiteSpace: "pre-wrap" }}
+        >
+          {section.itemDescription}
+        </div>
+      )}
+      <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+        <Input
+          id={`${id}-name`}
+          value={name}
+          disabled={disabled}
+          placeholder={section.itemPlaceholder ?? `${label} 이름`}
+          autoComplete="off"
+          status={duplicate ? "error" : undefined}
+          aria-invalid={duplicate}
+          aria-describedby={
+            [section.itemDescription && `${id}-guide`, duplicate && `${id}-error`]
+              .filter(Boolean)
+              .join(" ") || undefined
+          }
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => {
+            // An Enter that ends a Korean composition is not an add.
+            if (e.key !== "Enter" || e.nativeEvent.isComposing || e.keyCode === 229) return;
+            e.preventDefault();
+            add();
+          }}
+        />
+        <Button
+          aria-label={`${label} 추가`}
+          icon={<PlusOutlined />}
+          disabled={disabled || !trimmed || duplicate}
+          onClick={add}
+        >
+          {`${label} 추가`}
+        </Button>
+      </div>
+      {duplicate && (
+        <Typography.Text id={`${id}-error`} type="danger" style={{ fontSize: 12 }}>
+          이미 추가한 이름입니다. 다른 이름을 입력하세요.
+        </Typography.Text>
+      )}
+    </div>
+  );
+}
+
+/** One Item zone's body: count, add or pick, and the Item cards. Also the S8 preview's User
+ * Defined zone before a sample is chosen (P9zq). */
+export function ItemSection({
   section,
   items,
   initiallyOpen,
@@ -419,8 +504,9 @@ function ItemSection({
   onAdd: (name: string) => void;
   onRemove: (name: string) => void;
 }) {
-  const [name, setName] = useState("");
   const typeName = subcat?.typeName ?? section.subcatType ?? "";
+  const userDefined = subcat?.userDefined === true;
+  const label = itemLabelOf(section);
   const [open, setOpen] = useState<Set<string>>(
     () => new Set(initiallyOpen ? [initiallyOpen] : []),
   );
@@ -431,46 +517,67 @@ function ItemSection({
       else next.add(item);
       return next;
     });
+  // A new User Defined card opens and takes the focus on its first Input.
+  // A new object per add, so adding a removed name again focuses again.
+  const [justAdded, setJustAdded] = useState<{ name: string }>();
+  const newCard = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (justAdded)
+      newCard.current?.querySelector<HTMLElement>(".reg-form-fields input, textarea")?.focus();
+  }, [justAdded]);
+  const add = (name: string) => {
+    onAdd(name);
+    setOpen((s) => new Set(s).add(name));
+    setJustAdded({ name });
+  };
   const short = section.minItems - items.length;
-  // Drawn inside its zone, whose head carries the name and the type.
+  const count = (
+    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+      {`최소 ${section.minItems}개 · ${label} ${items.length}개`}
+    </Typography.Text>
+  );
+  // Drawn inside its zone, whose head carries the name and the remaining count.
   return (
     <Space orientation="vertical" size={10} style={{ width: "100%" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <Typography.Text type="secondary">
-          {`최소 ${section.minItems}개 · Item ${items.length}개`}
-        </Typography.Text>
-        <span style={{ flexGrow: 1 }} />
-        {subcat && !subcat.userDefined && (
-          <CandidatePicker
-            typeName={typeName}
-            chosen={items}
-            load={loadCandidates}
-            onAdd={(names) => names.forEach(onAdd)}
-          />
-        )}
-        {subcat?.userDefined && (
-          <Space.Compact>
-            <Input
-              size="small"
-              aria-label={`${section.name} Item 이름`}
-              placeholder="Item 이름"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
+      {userDefined ? (
+        <>
+          <ItemAdder section={section} taken={items} onAdd={add} />
+          <div style={{ borderTop: `1px solid ${C.lineSoft}`, paddingTop: 12 }}>{count}</div>
+        </>
+      ) : (
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          {count}
+          <span style={{ flexGrow: 1 }} />
+          {subcat && (
+            <CandidatePicker
+              typeName={typeName}
+              chosen={items}
+              load={loadCandidates}
+              onAdd={(names) => names.forEach(onAdd)}
             />
-            <Button
-              size="small"
-              onClick={() => {
-                onAdd(name.trim());
-                setName("");
-              }}
-            >
-              Item 추가
-            </Button>
-          </Space.Compact>
-        )}
-      </div>
+          )}
+        </div>
+      )}
+      {userDefined && items.length === 0 && (
+        <div
+          style={{
+            textAlign: "center",
+            padding: "24px 12px",
+            border: `1px dashed ${C.control}`,
+            borderRadius: 7,
+            background: C.headBg,
+          }}
+        >
+          <div style={{ fontSize: 13, color: C.textSub }}>{`추가한 ${label} 없음`}</div>
+          <div style={{ fontSize: 12, color: C.muted, marginTop: 4 }}>
+            위에서 이름을 입력해 추가하세요
+          </div>
+        </div>
+      )}
       {short > 0 && (
-        <Alert type="warning" showIcon message={`Item이 ${section.minItems}개 이상 필요합니다`} />
+        <span style={{ fontSize: 12, color: STATE.need.fg }}>
+          {`${label} ${section.minItems}개 이상 필요`}
+        </span>
       )}
       {items.map((item) => {
         const missing = stateOf(item);
@@ -478,6 +585,7 @@ function ItemSection({
         return (
           <div
             key={item}
+            ref={item === justAdded?.name ? newCard : undefined}
             data-item
             style={{
               border: `1px solid ${expanded ? C.primary : C.line}`,

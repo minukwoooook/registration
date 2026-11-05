@@ -55,7 +55,7 @@ export function DraftBar(p: Props) {
           {p.versionNo != null ? `v${p.versionNo} · 읽기 전용` : "읽기 전용"}
         </Typography.Text>
         <Typography.Text type="secondary">
-          라벨·설명·이름은 바로 고칠 수 있고, 그 밖의 변경은 Draft에서 합니다.
+          라벨·설명·이름·Item 입력 안내는 바로 고칠 수 있고, 그 밖의 변경은 Draft에서 합니다.
         </Typography.Text>
         {p.dirty && (
           <Button type="primary" loading={p.busy} onClick={p.onSaveDisplay}>

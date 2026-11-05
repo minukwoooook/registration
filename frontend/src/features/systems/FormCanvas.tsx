@@ -19,6 +19,7 @@ import { Button, Dropdown, Tag } from "antd";
 import { useRef, useState } from "react";
 import { C } from "../../app/theme";
 import { SourceBadge } from "../../components/SourceBadge";
+import { ItemAdder } from "../registrations/InputForm";
 import { ZoneBox } from "../registrations/ZoneBox";
 import { COMMON, zonesOf, type Zone } from "../registrations/zones";
 import {
@@ -44,6 +45,8 @@ type Props = {
   onRemove: (uid: string) => void;
   onRemoveGroup: (name: string) => void;
   onReorder: (state: EditorState) => void;
+  /** Type codes of User Defined Item Types: their zones show the PM's add area (P9zq). */
+  userDefinedTypes?: string[];
 };
 type CanvasZone = Zone<ESection, EInput>;
 type CanvasProps = Props & { dragNode?: Node; dropRejected?: boolean };
@@ -338,8 +341,16 @@ function ZoneNode({
 }
 
 function Inputs({ zone: z, props }: { zone: CanvasZone; props: CanvasProps }) {
+  const userDefined =
+    z.kind === "item" && (props.userDefinedTypes ?? []).includes(z.section.subcatType ?? "");
   return (
     <>
+      {/* Its look only, with the Item guidance being edited (screens.md → S8 폼 편집 영역). */}
+      {userDefined && (
+        <div style={{ paddingBottom: 12, marginBottom: 4, borderBottom: `1px solid ${C.line}` }}>
+          <ItemAdder section={z.section} disabled />
+        </div>
+      )}
       {z.inputs.map((i, n) => (
         <InputNode
           key={i.uid}

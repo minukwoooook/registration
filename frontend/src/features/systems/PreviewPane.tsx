@@ -3,6 +3,7 @@ import { useState } from "react";
 import { apiFetch } from "../../api/client";
 import type {
   Form,
+  FormSection,
   FormValues,
   QueryPurpose,
   QueryTestResult,
@@ -11,11 +12,17 @@ import type {
 } from "../../api/types";
 import { InputRenderer } from "../../components/InputRenderer";
 import { SampleProjectPicker, type Sample } from "../../components/SampleProjectPicker";
-import { InputForm, NO_INPUTS } from "../registrations/InputForm";
+import { InputForm, ItemSection, NO_INPUTS } from "../registrations/InputForm";
 import type { Runtime } from "../registrations/runtime";
 import { ZoneBox } from "../registrations/ZoneBox";
 import { zonesOf } from "../registrations/zones";
-import { getAttr, type EInput, type ESection, type EditorState } from "./definitionModel";
+import {
+  getAttr,
+  itemGuideOf,
+  type EInput,
+  type ESection,
+  type EditorState,
+} from "./definitionModel";
 
 type Props = {
   state: EditorState;
@@ -43,7 +50,7 @@ export function PreviewPane({ state, querySqlById, subcatTypes }: Props) {
       {shown.length === 0 ? (
         <Typography.Text type="secondary">{NO_INPUTS}</Typography.Text>
       ) : sample.projectId == null ? (
-        <StaticPreview state={shown} />
+        <StaticPreview state={shown} subcatTypes={subcatTypes} />
       ) : (
         <InputForm
           key={`${sample.projectId}-${sample.revisionId}`}
@@ -59,7 +66,7 @@ export function PreviewPane({ state, querySqlById, subcatTypes }: Props) {
   );
 }
 
-function StaticPreview({ state }: { state: EditorState }) {
+function StaticPreview({ state, subcatTypes }: { state: EditorState; subcatTypes: SubcatType[] }) {
   const zones = zonesOf<EInput, ESection>(state, { keepEmpty: false });
   const inputs = (list: EInput[]) => (
     <div className="reg-form-fields">
@@ -68,6 +75,9 @@ function StaticPreview({ state }: { state: EditorState }) {
       ))}
     </div>
   );
+  const sections = new Map(toForm(state).sections.map((s) => [s.sectionKey, s]));
+  const userDefined = (s: ESection) =>
+    subcatTypes.find((t) => t.typeCode === s.subcatType)?.userDefined === true;
   // The same sheet as the PM's form (ui/style.md → 입력 폼 시트).
   return (
     <div className="reg-form-sheet">
@@ -75,12 +85,44 @@ function StaticPreview({ state }: { state: EditorState }) {
         {zones
           ? zones.map((z) => (
               <ZoneBox key={z.kind === "item" ? z.section.uid : `g:${z.name}`} name={z.name}>
-                {inputs(z.inputs)}
+                {z.kind === "item" && userDefined(z.section) ? (
+                  <PreviewItems
+                    section={sections.get(z.section.sectionKey)!}
+                    subcatTypes={subcatTypes}
+                  />
+                ) : (
+                  inputs(z.inputs)
+                )}
               </ZoneBox>
             ))
           : state.map((s) => <div key={s.uid}>{inputs(s.inputs)}</div>)}
       </div>
     </div>
+  );
+}
+
+/** A User Defined zone without a sample: Items can be added and tried, as on the PM screen
+ * (P9zq); nothing runs and nothing is saved. */
+function PreviewItems({
+  section,
+  subcatTypes,
+}: {
+  section: FormSection;
+  subcatTypes: SubcatType[];
+}) {
+  const [items, setItems] = useState<string[]>([]);
+  return (
+    <ItemSection
+      section={section}
+      items={items}
+      subcat={subcatTypes.find((t) => t.typeCode === section.subcatType)}
+      stateOf={() => undefined}
+      summaryOf={() => ""}
+      field={(inp) => <InputRenderer key={inp.inputKey} input={inp} />}
+      notInList={new Set()}
+      onAdd={(name) => setItems((x) => [...x, name])}
+      onRemove={(name) => setItems((x) => x.filter((n) => n !== name))}
+    />
   );
 }
 
@@ -96,6 +138,7 @@ function toForm(state: EditorState): Form {
       name: s.name,
       subcatType: s.subcatType,
       minItems: s.minItems,
+      ...itemGuideOf(s),
       inputs: s.inputs.map((i) => ({
         inputKey: i.inputKey,
         type: i.type,

@@ -66,7 +66,7 @@
 | [P9zn 화면 용어: 추가 · 등록 완료](plan/P9zn-add-and-registered-wording.md) | 완료 | 2026-11-03 | `p9zn-done` |
 | [P9zp 트랜잭션 경계](plan/P9zp-transaction-boundary.md) | 완료 | 2026-11-05 | `p9zp-done` |
 | [P9zo Sync Query](plan/P9zo-sync-query.md) | 완료 | 2026-11-05 | `p9zo-done` |
-| [P9zq User Defined Item 입력 안내](plan/P9zq-user-defined-item-guidance.md) | 진행 중 | | |
+| [P9zq User Defined Item 입력 안내](plan/P9zq-user-defined-item-guidance.md) | 완료 | 2026-11-05 | `p9zq-done` |
 | P10 이관 준비 | 대기 | | |
 | P11 배치 연동 (Airflow) | 대기 | | |
 

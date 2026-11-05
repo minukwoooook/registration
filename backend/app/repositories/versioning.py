@@ -172,14 +172,23 @@ def touch(conn: oracledb.Connection, version_id: int, user_id: str) -> None:
 def load_definition(conn: oracledb.Connection, version_id: int) -> Definition:
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT s.SECTION_ID, s.SECTION_KEY, sv.SECTION_NAME, t.TYPE_CODE, sv.MIN_ITEMS"
+            "SELECT s.SECTION_ID, s.SECTION_KEY, sv.SECTION_NAME, t.TYPE_CODE, sv.MIN_ITEMS,"
+            " sv.ITEM_LABEL, sv.ITEM_DESC, sv.ITEM_PLACEHOLDER"
             " FROM R_SYS_SECTION_VER sv JOIN R_SYS_SECTION s ON s.SECTION_ID = sv.SECTION_ID"
             " LEFT JOIN R_SUBCAT_TYPE t ON t.SUBCAT_TYPE_ID = s.SUBCAT_TYPE_ID"
             " WHERE sv.SYS_VERSION_ID = :v ORDER BY sv.SORT_ORDER, s.SECTION_KEY",
             v=version_id,
         )
         sections = {
-            r[0]: SectionDef(section_key=r[1], name=r[2], subcat_type=r[3], min_items=r[4])
+            r[0]: SectionDef(
+                section_key=r[1],
+                name=r[2],
+                subcat_type=r[3],
+                min_items=r[4],
+                item_label=r[5],
+                item_description=r[6],
+                item_placeholder=r[7],
+            )
             for r in cur.fetchall()
         }
         cur.execute(
@@ -294,13 +303,16 @@ def replace_definition(
             sid = section_ids[s.section_key]
             cur.execute(
                 "INSERT INTO R_SYS_SECTION_VER (SYS_VERSION_ID, SECTION_ID, SECTION_NAME,"
-                " MIN_ITEMS, SORT_ORDER, CREATED_BY, UPDATED_BY)"
-                " VALUES (:v, :s, :n, :m, :o, :u, :u)",
+                " MIN_ITEMS, SORT_ORDER, ITEM_LABEL, ITEM_DESC, ITEM_PLACEHOLDER, CREATED_BY,"
+                " UPDATED_BY) VALUES (:v, :s, :n, :m, :o, :il, :id, :ip, :u, :u)",
                 v=version_id,
                 s=sid,
                 n=s.name if s.subcat_type else COMMON_SECTION_NAME,
                 m=s.min_items,
                 o=s_pos,
+                il=s.item_label,
+                id=s.item_description,
+                ip=s.item_placeholder,
                 u=user_id,
             )
             for i_pos, inp in enumerate(s.inputs, start=1):
@@ -409,14 +421,25 @@ def patch_display(
     with conn.cursor() as cur:
         for v in version_ids:
             for s in patch.sections:
+                guide = s.item_guide_set()  # sent attributes only: left out = kept
                 cur.execute(
                     "UPDATE R_SYS_SECTION_VER sv SET SECTION_NAME = NVL(:n, SECTION_NAME),"
-                    " SORT_ORDER = NVL(:o, SORT_ORDER), UPDATED_BY = :u, UPDATED_AT = SYSTIMESTAMP"
+                    " SORT_ORDER = NVL(:o, SORT_ORDER),"
+                    " ITEM_LABEL = CASE WHEN :set_il = 1 THEN :il ELSE ITEM_LABEL END,"
+                    " ITEM_DESC = CASE WHEN :set_id = 1 THEN :id ELSE ITEM_DESC END,"
+                    " ITEM_PLACEHOLDER = CASE WHEN :set_ip = 1 THEN :ip ELSE ITEM_PLACEHOLDER END,"
+                    " UPDATED_BY = :u, UPDATED_AT = SYSTIMESTAMP"
                     " WHERE sv.SYS_VERSION_ID = :v AND sv.SECTION_ID = (SELECT s.SECTION_ID"
                     "   FROM R_SYS_SECTION s JOIN R_SYS_VERSION x ON x.SYSTEM_ID = s.SYSTEM_ID"
                     "  WHERE x.SYS_VERSION_ID = :v AND s.SECTION_KEY = :k)",
                     n=s.name,
                     o=s.sort_order,
+                    set_il=1 if "itemLabel" in guide else 0,
+                    il=s.item_label,
+                    set_id=1 if "itemDescription" in guide else 0,
+                    id=s.item_description,
+                    set_ip=1 if "itemPlaceholder" in guide else 0,
+                    ip=s.item_placeholder,
                     u=user_id,
                     v=v,
                     k=s.section_key,

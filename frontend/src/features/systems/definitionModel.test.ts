@@ -82,6 +82,32 @@ describe("definitionModel", () => {
     expect(toDefinition(fromDefinition(DEFN), DEFS)).toEqual(DEFN);
   });
 
+  it("keeps the Item guidance of a User Defined Section and drops what is not set", () => {
+    const ud = {
+      sectionKey: "ud",
+      name: "Dashboards",
+      subcatType: "USER_DEFINED",
+      minItems: 1,
+      itemLabel: "Dashboard",
+      itemDescription: "JQL별로 추가하세요.",
+      itemPlaceholder: null,
+      inputs: [],
+    };
+    const [, got] = toDefinition(
+      fromDefinition({ sections: [DEFN.sections[0], ud] }),
+      DEFS,
+    ).sections;
+    expect(got).toEqual({
+      sectionKey: "ud",
+      name: "Dashboards",
+      subcatType: "USER_DEFINED",
+      minItems: 1,
+      itemLabel: "Dashboard",
+      itemDescription: "JQL별로 추가하세요.",
+      inputs: [],
+    });
+  });
+
   it("marks loaded items as saved and added ones as new", () => {
     let s = fromDefinition(DEFN);
     expect(s[0].isNew).toBe(false);

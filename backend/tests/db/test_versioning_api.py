@@ -92,7 +92,15 @@ def _normalized(sections):
             }
             for i in s["inputs"]
         ]
-        out.append({**s, "inputs": inputs})
+        out.append(
+            {
+                "itemLabel": None,
+                "itemDescription": None,
+                "itemPlaceholder": None,
+                **s,
+                "inputs": inputs,
+            }
+        )
     return out
 
 
@@ -118,7 +126,14 @@ def test_invalid_draft_is_rejected_and_the_saved_draft_is_kept(api):
 def test_a_new_system_starts_with_a_common_section(api):
     s = create_system(api)
     assert _draft(api, s["id"]).json()["sections"] == [
-        {"sectionKey": "common", "name": "Common", "subcatType": None, "minItems": 0, "inputs": []}
+        {
+            "sectionKey": "common",
+            "name": "Common",
+            "subcatType": None,
+            "minItems": 0,
+            **NO_GUIDE,
+            "inputs": [],
+        }
     ]
 
 
@@ -562,3 +577,147 @@ def test_an_input_group_with_surrounding_spaces_is_refused_by_the_db(api, admin_
     with pytest.raises(oracledb.IntegrityError, match="R_CK_SYS_INPUT_VER_GROUP"):
         _set_input_group(admin_conn, s["id"], group)
     admin_conn.rollback()
+
+
+# --- Item 입력 안내 (P9zq) ----------------------------------------------------------------------
+
+GUIDE = {
+    "itemLabel": "Dashboard",
+    "itemDescription": "같은 Jira Project라도\nJQL별로 Dashboard를 추가하세요.",
+    "itemPlaceholder": "예: ABC 버그 현황",
+}
+NO_GUIDE = dict.fromkeys(GUIDE)
+
+
+def _guide(defn: dict, key: str = "ud") -> dict:
+    s = next(s for s in defn["sections"] if s["sectionKey"] == key)
+    return {k: s[k] for k in GUIDE}
+
+
+def _guided(**guide) -> dict:
+    return {**section("ud", text_input("jql"), subcat="USER_DEFINED", name="Dashboards"), **guide}
+
+
+def test_item_guidance_goes_through_draft_publish_and_the_next_draft(api):
+    s = create_system(api)
+    assert put_draft(api, s["id"], section("common"), _guided(**GUIDE)).status_code == 200
+    assert _guide(_draft(api, s["id"]).json()) == GUIDE
+    v1 = _publish(api, s["id"]).json()["versionId"]
+    assert _guide(api.get(f"/api/v1/admin/versions/{v1}", headers=ADMIN).json()) == GUIDE
+    api.post(f"{SYS}/{s['id']}/draft", headers=ADMIN)  # copied from v1
+    assert _guide(_draft(api, s["id"]).json()) == GUIDE
+
+
+def test_sections_without_item_guidance_return_null(api):
+    s = create_system(api)
+    put_draft(api, s["id"], section("common", text_input("a")), _guided())
+    got = _draft(api, s["id"]).json()
+    assert _guide(got, "common") == NO_GUIDE
+    assert _guide(got) == NO_GUIDE
+
+
+def test_the_registration_form_carries_item_guidance(api):
+    s = publish_system(api, "S", "P", section("common"), _guided(**GUIDE))
+    p = create_project(api, "PRJ1", "One")
+    reg = register(api, s["id"], p["id"])
+    form = api.get(f"/api/v1/registrations/{reg['id']}/form", headers=PM).json()
+    assert _guide(form) == GUIDE
+
+
+def test_draft_with_too_long_item_guidance_is_400_and_keeps_the_saved_draft(api):
+    s = create_system(api)
+    put_draft(api, s["id"], section("common"), _guided(**GUIDE))
+    r = put_draft(api, s["id"], section("common"), _guided(itemLabel="가" * 34))
+    assert r.status_code == 400
+    assert [(f["sectionKey"], f["reason"], f["detail"]) for f in r.json()["fields"]] == [
+        ("ud", "ITEM_GUIDE_TOO_LONG", "itemLabel")
+    ]
+    assert _guide(_draft(api, s["id"]).json()) == GUIDE
+
+
+def test_a_listed_section_cannot_take_item_guidance(api):
+    create_subcat(api, "BLOCK", need_revision=False)
+    s = create_system(api)
+    blk = {**section("block", text_input("x"), subcat="BLOCK"), "itemLabel": "Block"}
+    r = put_draft(api, s["id"], section("common"), blk)
+    assert r.status_code == 400
+    assert r.json()["fields"][0]["reason"] == "ITEM_GUIDE_NOT_ALLOWED"
+
+
+def test_the_db_holds_item_guidance_at_its_byte_limits(api):
+    s = create_system(api)
+    full = {
+        "itemLabel": "가" * 33 + "a",
+        "itemDescription": "가" * 333 + "a",
+        "itemPlaceholder": "가" * 66 + "ab",
+    }
+    assert put_draft(api, s["id"], section("common"), _guided(**full)).status_code == 200
+    assert _guide(_draft(api, s["id"]).json()) == full
+
+
+def _guided_v2(api):
+    """v1 and v2 both have ud with GUIDE; v2 is the latest published and a Draft follows it."""
+    s = create_system(api)
+    put_draft(api, s["id"], section("common"), _guided(**GUIDE))
+    v1 = _publish(api, s["id"]).json()["versionId"]
+    api.post(f"{SYS}/{s['id']}/draft", headers=ADMIN)
+    put_draft(api, s["id"], section("common", text_input("a")), _guided(**GUIDE))
+    v2 = _publish(api, s["id"]).json()["versionId"]
+    api.post(f"{SYS}/{s['id']}/draft", headers=ADMIN)
+    return s, v1, v2
+
+
+def _version(api, vid):
+    return api.get(f"/api/v1/admin/versions/{vid}", headers=ADMIN).json()
+
+
+def test_display_edit_sets_item_guidance_on_the_latest_version_and_the_draft_only(api):
+    s, v1, v2 = _guided_v2(api)
+    r = _display(api, v2, sections=[{"sectionKey": "ud", "itemDescription": " 새 안내 "}])
+    assert r.status_code == 200, r.json()
+    changed = {**GUIDE, "itemDescription": "새 안내"}  # the others are kept
+    assert _guide(_version(api, v2)) == changed
+    assert _guide(_draft(api, s["id"]).json()) == changed
+    assert _guide(_version(api, v1)) == GUIDE  # an old version is not edited
+
+
+@pytest.mark.parametrize("cleared", [None, "  "])
+def test_display_edit_clears_item_guidance_with_null_or_blank(api, cleared):
+    s, _, v2 = _guided_v2(api)
+    r = _display(api, v2, sections=[{"sectionKey": "ud", "itemPlaceholder": cleared}])
+    assert r.status_code == 200, r.json()
+    assert _guide(_version(api, v2)) == {**GUIDE, "itemPlaceholder": None}
+    assert _guide(_draft(api, s["id"]).json()) == {**GUIDE, "itemPlaceholder": None}
+
+
+def test_display_edit_of_the_name_keeps_item_guidance(api):
+    _, _, v2 = _guided_v2(api)
+    assert _display(api, v2, sections=[{"sectionKey": "ud", "name": "보드"}]).status_code == 200
+    assert _guide(_version(api, v2)) == GUIDE
+
+
+def test_display_edit_skips_a_draft_without_the_section(api):
+    s, _, v2 = _guided_v2(api)
+    put_draft(api, s["id"], section("common", text_input("a")))  # the Draft dropped ud
+    r = _display(api, v2, sections=[{"sectionKey": "ud", "itemLabel": "보드"}])
+    assert r.status_code == 200, r.json()
+    assert _guide(_version(api, v2))["itemLabel"] == "보드"
+    assert [x["sectionKey"] for x in _draft(api, s["id"]).json()["sections"]] == ["common"]
+
+
+def test_display_edit_with_too_long_item_guidance_changes_nothing(api):
+    s, _, v2 = _guided_v2(api)
+    r = _display(api, v2, sections=[{"sectionKey": "ud", "itemPlaceholder": "가" * 67}])
+    assert r.status_code == 400
+    assert [(f["sectionKey"], f["reason"], f["detail"]) for f in r.json()["fields"]] == [
+        ("ud", "ITEM_GUIDE_TOO_LONG", "itemPlaceholder")
+    ]
+    assert _guide(_version(api, v2)) == GUIDE
+    assert _guide(_draft(api, s["id"]).json()) == GUIDE
+
+
+def test_display_edit_cannot_give_the_common_section_item_guidance(api):
+    _, _, v2 = _guided_v2(api)
+    r = _display(api, v2, sections=[{"sectionKey": "common", "itemLabel": "x"}])
+    assert r.status_code == 400
+    assert r.json()["fields"][0]["reason"] == "ITEM_GUIDE_NOT_ALLOWED"

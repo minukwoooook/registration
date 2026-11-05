@@ -47,6 +47,7 @@ import {
   relabelInput,
   removeInput,
   removeSection,
+  ITEM_GUIDE_KEYS,
   renameSection,
   setAttr,
   templateCandidates,
@@ -434,9 +435,16 @@ function Editor(p: EditorProps) {
       const beforeInputs = new Map(
         baseline.sections.flatMap((s) => s.inputs.map((i) => [i.inputKey, i] as const)),
       );
-      const sections = current.sections
-        .filter((s) => before.get(s.sectionKey)?.name !== s.name)
-        .map((s) => ({ sectionKey: s.sectionKey, name: s.name }));
+      // Each Section sends what changed: its name, and the Item guidance (null when cleared).
+      const sections = current.sections.flatMap((s) => {
+        const b = before.get(s.sectionKey);
+        const guide = ITEM_GUIDE_KEYS.filter((k) => (b?.[k] ?? null) !== (s[k] ?? null));
+        const changed = {
+          ...(b?.name !== s.name ? { name: s.name } : {}),
+          ...Object.fromEntries(guide.map((k) => [k, s[k] ?? null])),
+        };
+        return Object.keys(changed).length ? [{ sectionKey: s.sectionKey, ...changed }] : [];
+      });
       const inputs = current.sections
         .flatMap((s) => s.inputs)
         .filter((i) => {
@@ -739,6 +747,9 @@ function Editor(p: EditorProps) {
                       onMoveGroup={(name, dir) => edit(moveGroup(state, name, dir))}
                       onRemoveGroup={(name) => remove(groupNodeId(name), name)}
                       onRemove={(uid) => remove(uid)}
+                      userDefinedTypes={p.lookups.subcatTypes
+                        .filter((t) => t.userDefined)
+                        .map((t) => t.typeCode)}
                     />
                   </section>
                   {!compact && (

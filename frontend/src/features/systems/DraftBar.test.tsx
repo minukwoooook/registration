@@ -26,6 +26,9 @@ describe("DraftBar", () => {
       />,
     );
     expect(screen.getByText(/v2 · 읽기 전용/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/라벨·설명·이름·Item 입력 안내는 바로 고칠 수 있고/),
+    ).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "편집 시작" }));
     expect(h.onStartEdit).toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: "표시 정보 저장" })).not.toBeInTheDocument();

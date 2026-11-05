@@ -40,6 +40,16 @@ describe("changeLabel", () => {
 });
 
 describe("violationLabel", () => {
+  it("explains Item guidance violations (P9zq)", () => {
+    const f = { sectionKey: "ud", inputKey: null, detail: "itemLabel" };
+    expect(violationLabel({ ...f, reason: "ITEM_GUIDE_TOO_LONG" })).toBe(
+      "ud: Item 입력 안내가 UTF-8 바이트 한도를 넘음 (itemLabel)",
+    );
+    expect(violationLabel({ ...f, reason: "ITEM_GUIDE_NOT_ALLOWED" })).toBe(
+      "ud: Item 입력 안내는 User Defined Item별 Input Group에만 둘 수 있음 (itemLabel)",
+    );
+  });
+
   it("explains draft violations with where they are", () => {
     expect(
       violationLabel({

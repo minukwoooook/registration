@@ -99,6 +99,13 @@ def test_display_changes():
     ]
 
 
+def test_item_guidance_change_is_a_display_change_of_the_section():
+    old = d(sec("ud", inp("a"), name="Dashboards", subcat="USER_DEFINED", min_items=1))
+    for attr in ("itemLabel", "itemDescription", "itemPlaceholder"):
+        new = d({**old.sections[0].model_dump(by_alias=True), attr: "x"})
+        assert kinds(old, new) == [("DISPLAY_CHANGED", "ud", None)]
+
+
 def test_input_group_change_alone():
     old = d(sec("common", inp("a"), inp("b", inputGroup="Env")))
     new = d(sec("common", inp("a"), inp("b", inputGroup="Regression")))

@@ -32,6 +32,7 @@ import {
   visibleAttrs,
   type EInput,
   type ESection,
+  type ItemGuideKey,
   type LinkEnd,
 } from "./definitionModel";
 import { KeyHelp } from "./KeyHelp";
@@ -207,7 +208,104 @@ function SectionPanel({
           />
         </Form.Item>
       )}
+      {userDefined && (
+        <ItemGuideFields
+          section={section}
+          disabled={mode === "readonly"}
+          onChange={onSectionChange}
+        />
+      )}
     </Form>
+  );
+}
+
+// Item guidance of a User Defined Section (screens.md → S8 설정 영역, spec.md → Section 정의).
+const ITEM_GUIDE_FIELDS: {
+  key: ItemGuideKey;
+  label: string;
+  placeholder: string;
+  help: ReactNode;
+  bytes: number;
+  multiline?: boolean;
+}[] = [
+  {
+    key: "itemLabel",
+    label: "Item 명칭",
+    placeholder: "예: Dashboard",
+    help: (
+      <>
+        이름 라벨, 추가 버튼과 개수 안내에 사용합니다.
+        <br />
+        비우면 Item으로 표시합니다.
+      </>
+    ),
+    bytes: 100,
+  },
+  {
+    key: "itemDescription",
+    label: "입력 안내",
+    placeholder: "사용자가 무엇을 추가하면 되는지 설명하세요.",
+    help: "이름 입력칸 위에 항상 표시합니다.",
+    bytes: 1000,
+    multiline: true,
+  },
+  {
+    key: "itemPlaceholder",
+    label: "이름 입력 예시",
+    placeholder: "예: ABC 버그 현황",
+    help: "빈 이름 입력칸 안에 표시합니다. 실제 값으로 저장하지 않습니다.",
+    bytes: 200,
+  },
+];
+
+const utf8Bytes = (s: string) => new TextEncoder().encode(s.trim()).length;
+
+function ItemGuideFields({
+  section,
+  disabled,
+  onChange,
+}: {
+  section: ESection;
+  disabled: boolean;
+  onChange: (patch: Partial<ESection>) => void;
+}) {
+  return (
+    <div style={{ borderTop: `1px solid ${C.line}`, paddingTop: 16, marginTop: 8 }}>
+      <Typography.Title level={5} style={{ fontSize: 13, marginTop: 0 }}>
+        Item 입력 안내
+      </Typography.Title>
+      {ITEM_GUIDE_FIELDS.map((f) => {
+        const value = section[f.key] ?? "";
+        const tooLong = utf8Bytes(value) > f.bytes;
+        const Field = f.multiline ? Input.TextArea : Input;
+        return (
+          <Form.Item
+            key={f.key}
+            label={
+              <>
+                {f.label}
+                <span style={{ marginLeft: 5, fontSize: 10, fontWeight: 400, color: C.muted }}>
+                  선택
+                </span>
+              </>
+            }
+            htmlFor={`sec-${f.key}`}
+            validateStatus={tooLong ? "error" : undefined}
+            help={tooLong ? `UTF-8 기준 ${f.bytes}바이트 이내로 입력하세요.` : undefined}
+            extra={f.help}
+          >
+            <Field
+              id={`sec-${f.key}`}
+              value={value}
+              placeholder={f.placeholder}
+              disabled={disabled}
+              {...(f.multiline ? { rows: 3 } : {})}
+              onChange={(e) => onChange({ [f.key]: e.target.value === "" ? null : e.target.value })}
+            />
+          </Form.Item>
+        );
+      })}
+    </div>
   );
 }
 

@@ -200,25 +200,24 @@ test("MIN_ITEMS=1 with no Item is 입력 필요 1; a removed Item added back get
   await expect(
     app.getByText("입력 필요 1", { exact: true }).first(),
   ).toBeVisible();
-  await expect(app.getByText("Item이 1개 이상 필요합니다")).toBeVisible();
+  await expect(app.getByText("Item 1개 이상 필요")).toBeVisible();
 
-  await app.getByLabel("모듈별 Item 이름").fill("CPU");
+  await app.getByLabel("Item 이름").fill("CPU");
   await app.getByRole("button", { name: "Item 추가" }).click();
-  await app.getByText("CPU", { exact: true }).click(); // open the card
-  await app.getByLabel(/Spec/).fill("/cpu");
+  await app.getByLabel(/Spec/).fill("/cpu"); // a new card opens by itself (P9zq)
   await saveButton.click();
   await expect(header(app).getByText("등록 완료")).toBeVisible();
 
   await app.getByRole("button", { name: "CPU 삭제", exact: true }).click();
   await saveButton.click();
-  await expect(app.getByText("Item이 1개 이상 필요합니다")).toBeVisible();
+  await expect(app.getByText("Item 1개 이상 필요")).toBeVisible();
   await expect(header(app).getByText("입력 필요 1")).toBeVisible();
 
-  await app.getByLabel("모듈별 Item 이름").fill("CPU");
+  await app.getByLabel("Item 이름").fill("CPU");
   await app.getByRole("button", { name: "Item 추가" }).click();
   await saveButton.click();
   await expect(header(app).getByText("등록 완료")).toBeVisible();
-  await app.getByText("CPU", { exact: true }).click();
+  await app.getByText("CPU", { exact: true }).click(); // reloaded cards start closed
   await expect(app.getByLabel(/Spec/)).toHaveValue("/cpu");
 });
 

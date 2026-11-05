@@ -241,9 +241,7 @@ def test_a_version_that_only_groups_inputs_applies_without_touching_values_or_st
     p = create_project(api, "PRJ1", "One")
     reg = register(api, s["id"], p["id"])["id"]
     save(api, reg, cell("a", ["x"]))
-    grouped = section(
-        "common", text_input("a", required=True, inputGroup="Env"), text_input("b")
-    )
+    grouped = section("common", text_input("a", required=True, inputGroup="Env"), text_input("b"))
     grouped["inputs"].reverse()  # b (Common) first, then the Env block
     v2 = new_version(api, s["id"], grouped)
     assert [c["kind"] for c in v2["changes"]] == [
@@ -259,6 +257,30 @@ def test_a_version_that_only_groups_inputs_applies_without_touching_values_or_st
         ("b", None),
         ("a", "Env"),
     ]
+
+
+def test_a_version_that_only_changes_item_guidance_applies_without_touching_values(api):
+    ud = section("ud", text_input("jql", required=True), subcat="USER_DEFINED", name="Dashboards")
+    s = publish_system(api, "S", "P", section("common"), ud)
+    p = create_project(api, "PRJ1", "One")
+    reg = register(api, s["id"], p["id"])["id"]
+    r = api.patch(
+        f"/api/v1/registrations/{reg}/values",
+        json={
+            "changes": [{"inputKey": "jql", "item": "버그", "values": ["project = A"]}],
+            "itemsAdded": [{"sectionKey": "ud", "name": "버그"}],
+        },
+        headers=PM,
+    )
+    assert r.status_code == 200, r.json()
+    v2 = new_version(api, s["id"], section("common"), {**ud, "itemLabel": "Dashboard"})
+    assert [(c["kind"], c["sectionKey"]) for c in v2["changes"]] == [("DISPLAY_CHANGED", "ud")]
+    assert apply(api, v2["versionId"], reg).status_code == 200
+    got = form(api, reg)
+    assert (got["registration"]["versionNo"], got["registration"]["status"]) == (2, "IN_PROGRESS")
+    ud_form = next(s for s in got["sections"] if s["sectionKey"] == "ud")
+    assert ud_form["itemLabel"] == "Dashboard"
+    assert [i["name"] for i in got["items"]] == ["버그"]
 
 
 def test_apply_syncs_links_of_the_moved_registration_and_its_successors(api):

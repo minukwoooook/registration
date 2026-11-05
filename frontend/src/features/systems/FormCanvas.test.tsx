@@ -81,6 +81,23 @@ async function menu(label: string, action: string) {
 afterEach(() => vi.restoreAllMocks());
 
 describe("FormCanvas", () => {
+  it("draws the PM's add area, disabled, above a User Defined zone's Inputs (P9zq)", () => {
+    const ud = {
+      ...blockSection("ud", "Dashboards", text("jql", "JQL")),
+      subcatType: "USER_DEFINED",
+      itemLabel: "Dashboard",
+      itemDescription: "JQL별로 추가하세요.",
+    };
+    setup({
+      state: fromDefinition({ sections: [commonSection(), ud, blockSection("blk", "Block별")] }),
+      userDefinedTypes: ["USER_DEFINED"],
+    });
+    expect(zone("Dashboards").getByLabelText("Dashboard 이름")).toBeDisabled();
+    expect(zone("Dashboards").getByRole("button", { name: "Dashboard 추가" })).toBeDisabled();
+    expect(zone("Dashboards").getByText("JQL별로 추가하세요.")).toBeInTheDocument();
+    expect(zone("Block별").queryByText(/이름$/)).not.toBeInTheDocument();
+  });
+
   it("heads zones by name only, with one set of Inputs per Item zone and no Keys", () => {
     setup();
     expect(zone("Common").queryByText(/한 번 입력/)).not.toBeInTheDocument();

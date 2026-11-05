@@ -197,6 +197,16 @@ export function hasStaticOptions(input: InputDef): boolean {
   );
 }
 
+/** A User Defined Section's Item guidance (P9zq), its set fields only. */
+export const ITEM_GUIDE_KEYS = ["itemLabel", "itemDescription", "itemPlaceholder"] as const;
+export type ItemGuideKey = (typeof ITEM_GUIDE_KEYS)[number];
+
+export function itemGuideOf(
+  s: Pick<SectionDef, ItemGuideKey>,
+): Partial<Record<ItemGuideKey, string>> {
+  return Object.fromEntries(ITEM_GUIDE_KEYS.flatMap((k) => (s[k] ? [[k, s[k]]] : [])));
+}
+
 export function toDefinition(state: EditorState, defs: InputTypeAttrDef[]): Definition {
   return {
     sections: state.map((s) => ({
@@ -204,6 +214,7 @@ export function toDefinition(state: EditorState, defs: InputTypeAttrDef[]): Defi
       name: s.name,
       subcatType: s.subcatType,
       minItems: s.minItems,
+      ...itemGuideOf(s),
       inputs: s.inputs.map((i) => {
         const shown = new Set(visibleAttrs(i, defs).map((d) => d.attrKey));
         const plugin = getAttr(i, "action_type")[0] === "PLUGIN";

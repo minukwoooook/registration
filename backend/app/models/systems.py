@@ -65,11 +65,23 @@ class InputDef(CamelModel):
 COMMON_SECTION_NAME = "Common"
 
 
+def _clean_guide(raw: str | None) -> str | None:
+    """Item guidance is stored trimmed; blank means none (spec.md → Section 정의)."""
+    return (raw or "").strip() or None
+
+
+ItemGuide = Annotated[str | None, AfterValidator(_clean_guide)]
+
+
 class SectionDef(CamelModel):
     section_key: str
     name: str = Field(min_length=1, max_length=200)
     subcat_type: str | None = None  # SUBCAT_TYPE.TYPE_CODE; None = common Section
     min_items: int = Field(default=1, ge=0)
+    # Item guidance of a User Defined Section (P9zq); the validator checks bytes and the type.
+    item_label: ItemGuide = None
+    item_description: ItemGuide = None
+    item_placeholder: ItemGuide = None
     inputs: list[InputDef] = []
 
 
@@ -127,6 +139,15 @@ class DisplaySection(CamelModel):
     section_key: str
     name: str | None = Field(default=None, min_length=1, max_length=200)
     sort_order: int | None = None
+    # Item guidance: left out = kept, null or blank = cleared (docs/api.md → PATCH …/display).
+    item_label: ItemGuide = None
+    item_description: ItemGuide = None
+    item_placeholder: ItemGuide = None
+
+    def item_guide_set(self) -> dict[str, str | None]:
+        """The Item guidance attributes this patch sends, by API name."""
+        sent = {"item_label", "item_description", "item_placeholder"} & self.model_fields_set
+        return {type(self).model_fields[f].alias or f: getattr(self, f) for f in sorted(sent)}
 
 
 class DisplayInput(CamelModel):

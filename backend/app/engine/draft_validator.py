@@ -22,6 +22,7 @@ from app.models.systems import (
     InputType,
     ReuseMode,
     Scope,
+    SectionDef,
 )
 
 KEY_FORMAT = re.compile(r"^[a-z][a-z0-9_]{0,29}$")
@@ -242,7 +243,34 @@ def format_violations(defn: Definition, ctx: DraftContext) -> list[Field]:
             g = inp.input_group
             if g is not None and not _group_name_ok(g):
                 out.append(_f(sk, inp.input_key, "INPUT_GROUP_FORMAT", g))
+        user_defined = s.subcat_type is not None and s.subcat_type not in ctx.listed_subcats
+        out += item_guide_violations(sk, item_guide_of(s), user_defined)
     return out + zone_name_violations(defn)
+
+
+# Item guidance attribute (API name) -> UTF-8 byte limit (spec.md → Section 정의, P9zq).
+ITEM_GUIDE_BYTES = {"itemLabel": 100, "itemDescription": 1000, "itemPlaceholder": 200}
+
+
+def item_guide_of(s: SectionDef) -> dict[str, str | None]:
+    return {
+        "itemLabel": s.item_label,
+        "itemDescription": s.item_description,
+        "itemPlaceholder": s.item_placeholder,
+    }
+
+
+def item_guide_violations(sk: str, guide: dict[str, str | None], user_defined: bool) -> list[Field]:
+    """Only a User Defined Section takes Item guidance, each within its byte limit."""
+    out: list[Field] = []
+    for attr, value in guide.items():
+        if value is None:
+            continue
+        if not user_defined:
+            out.append(_f(sk, None, "ITEM_GUIDE_NOT_ALLOWED", attr))
+        elif len(value.encode()) > ITEM_GUIDE_BYTES[attr]:
+            out.append(_f(sk, None, "ITEM_GUIDE_TOO_LONG", attr))
+    return out
 
 
 def _group_name_ok(name: str) -> bool:

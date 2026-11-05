@@ -46,7 +46,8 @@ def diff(old: Definition | None, new: Definition) -> list[Change]:
         old_pos, o = old_s[key]
         if o.min_items != s.min_items:
             add("MIN_ITEMS_CHANGED", key)
-        if o.name != s.name or old_pos != pos:
+        guide = ("item_label", "item_description", "item_placeholder")
+        if o.name != s.name or old_pos != pos or any(getattr(o, g) != getattr(s, g) for g in guide):
             add("DISPLAY_CHANGED", key)
     for key in old_s.keys() - new_s.keys():
         add("SECTION_REMOVED", key)

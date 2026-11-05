@@ -231,6 +231,18 @@ def patch_display(
     ]
     if fields:
         raise ApiError(400, "VALIDATION_FAILED", "같은 이름의 구역이 있습니다", fields)
+    # Item guidance: only a User Defined Section, within the byte limits (spec.md → Section 정의).
+    user_defined = {t.type_code for t in subcat_types.list_all(conn) if t.user_defined}
+    subcat_of = {s.section_key: s.subcat_type for s in defn.sections}
+    fields = [
+        f
+        for s in patch.sections
+        for f in draft_validator.item_guide_violations(
+            s.section_key, s.item_guide_set(), subcat_of[s.section_key] in user_defined
+        )
+    ]
+    if fields:
+        raise ApiError(400, "VALIDATION_FAILED", "Item 입력 안내를 확인하세요", fields)
     repo.patch_display(conn, targets, patch, user_id)
     # A new order must keep each Input Group in one block; the transaction rolls back if not.
     fields = []

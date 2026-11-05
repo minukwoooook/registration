@@ -172,16 +172,104 @@ describe("InputForm", () => {
 
   it("adds a User Defined Item and saves its values with it", async () => {
     const { onSave } = show();
-    await userEvent.type(screen.getByLabelText("모듈별 Item 이름"), "GPU");
+    await userEvent.type(screen.getByLabelText("Item 이름"), "GPU");
     await userEvent.click(screen.getByRole("button", { name: "Item 추가" }));
     const gpu = screen.getByText("GPU").closest("[data-item]")!;
-    await userEvent.click(within(gpu as HTMLElement).getByText("GPU"));
+    // A new card opens by itself (spec.md → 입력 폼 → User Defined Item 추가 영역).
     await userEvent.type(within(gpu as HTMLElement).getByLabelText(/Spec/), "/gpu");
     await userEvent.click(screen.getByRole("button", { name: "저장" }));
     expect(onSave).toHaveBeenCalledWith({
       changes: [{ inputKey: "spec", item: "GPU", values: ["/gpu"] }],
       itemsAdded: [{ sectionKey: "items", name: "GPU" }],
       itemsRemoved: [],
+    });
+  });
+
+  describe("User Defined Item guidance (P9zq)", () => {
+    const guided = (guide: Partial<Form["sections"][number]>, items = FORM.items): Form => ({
+      ...FORM,
+      sections: [FORM.sections[0], { ...FORM.sections[1], ...guide }],
+      items,
+    });
+    const DASHBOARD = {
+      itemLabel: "Dashboard",
+      itemDescription: "같은 Jira Project라도\nJQL별로 추가하세요.",
+      itemPlaceholder: "예: ABC 버그 현황",
+    };
+
+    it("words the add area with the Item label, shows the guidance and the example", () => {
+      show(guided(DASHBOARD));
+      const name = screen.getByLabelText("Dashboard 이름");
+      expect(name).toHaveAttribute("placeholder", "예: ABC 버그 현황");
+      expect(name).toHaveAccessibleDescription(/같은 Jira Project라도/);
+      expect(screen.getByText(/JQL별로 추가하세요/)).toBeVisible();
+      expect(screen.getByRole("button", { name: "Dashboard 추가" })).toBeInTheDocument();
+      expect(screen.getByText("최소 1개 · Dashboard 1개")).toBeInTheDocument();
+    });
+
+    it("falls back to Item and '<label> 이름' when the guidance is not set", () => {
+      show(guided({ itemLabel: "Board" }));
+      expect(screen.getByLabelText("Board 이름")).toHaveAttribute("placeholder", "Board 이름");
+      show(guided({}), {});
+      expect(screen.getAllByLabelText("Item 이름").at(-1)).toHaveAttribute(
+        "placeholder",
+        "Item 이름",
+      );
+    });
+
+    it("tells what is missing without particles, from minItems", () => {
+      show(guided({ ...DASHBOARD, minItems: 2 }, []));
+      expect(screen.getByText("추가한 Dashboard 없음")).toBeInTheDocument();
+      expect(screen.getByText("위에서 이름을 입력해 추가하세요")).toBeInTheDocument();
+      expect(screen.getByText("Dashboard 2개 이상 필요")).toBeInTheDocument();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    it("has no shortage line when no Item is required", () => {
+      show(guided({ ...DASHBOARD, minItems: 0 }, []));
+      expect(screen.queryByText(/개 이상 필요/)).not.toBeInTheDocument();
+    });
+
+    it("adds with Enter, but not while a Korean word is being composed", async () => {
+      const { onSave } = show(guided(DASHBOARD));
+      const name = screen.getByLabelText("Dashboard 이름");
+      await userEvent.type(name, "버그");
+      name.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Enter", bubbles: true, isComposing: true }),
+      );
+      expect(screen.queryByText("버그", { selector: "b" })).not.toBeInTheDocument();
+      await userEvent.type(name, "{Enter}");
+      expect(screen.getByText("버그", { selector: "b" })).toBeInTheDocument();
+      expect(name).toHaveValue("");
+      await userEvent.click(screen.getByRole("button", { name: "저장" }));
+      expect(onSave.mock.calls[0][0].itemsAdded).toEqual([{ sectionKey: "items", name: "버그" }]);
+    });
+
+    it("cannot add a blank name and says why a duplicate is not added", async () => {
+      show(guided(DASHBOARD));
+      const add = screen.getByRole("button", { name: "Dashboard 추가" });
+      expect(add).toBeDisabled();
+      await userEvent.type(screen.getByLabelText("Dashboard 이름"), "   ");
+      expect(add).toBeDisabled();
+      await userEvent.clear(screen.getByLabelText("Dashboard 이름"));
+      await userEvent.type(screen.getByLabelText("Dashboard 이름"), " CPU ");
+      expect(screen.getByText("이미 추가한 이름입니다. 다른 이름을 입력하세요.")).toBeVisible();
+      expect(add).toBeDisabled();
+      expect(screen.getByLabelText("Dashboard 이름")).toHaveAttribute("aria-invalid", "true");
+    });
+
+    it("opens the new card and focuses its first Input", async () => {
+      show(guided(DASHBOARD));
+      await userEvent.type(screen.getByLabelText("Dashboard 이름"), "버그{Enter}");
+      const card = screen.getByText("버그", { selector: "b" }).closest("[data-item]")!;
+      expect(within(card as HTMLElement).getByRole("button", { expanded: true })).toBeVisible();
+      expect(within(card as HTMLElement).getByLabelText(/Spec/)).toHaveFocus();
+    });
+
+    it("adds an Item in the preview without a sample Project", async () => {
+      show(guided(DASHBOARD), { preview: true });
+      await userEvent.type(screen.getByLabelText("Dashboard 이름"), "버그{Enter}");
+      expect(screen.getByText("버그", { selector: "b" })).toBeInTheDocument();
     });
   });
 
@@ -631,7 +719,7 @@ describe("InputForm zones (P9zg)", () => {
 
   it("shows no state on an Item card not saved yet", async () => {
     show(ZONED);
-    await userEvent.type(screen.getByLabelText("모듈별 Item 이름"), "GPU");
+    await userEvent.type(screen.getByLabelText("Item 이름"), "GPU");
     await userEvent.click(screen.getByRole("button", { name: "Item 추가" }));
     const gpu = screen.getByText("GPU").closest("[data-item]") as HTMLElement;
     expect(within(gpu).queryByText(/입력 (필요|완료)/)).not.toBeInTheDocument();

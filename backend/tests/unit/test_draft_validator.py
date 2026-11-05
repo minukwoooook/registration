@@ -443,6 +443,50 @@ def test_an_item_section_cannot_be_named_common():
     assert fails(d(common(), item)) == (400, [("block", None, "DUPLICATE_GROUP_NAME", "COMMON")])
 
 
+def test_item_guidance_is_trimmed_and_blank_is_none():
+    ud = {
+        **block(text("x"), key="dash", subcat="UD"),
+        "itemLabel": "  Dashboard ",
+        "itemDescription": "\n같은 Project라도\nJQL별로 추가하세요.  ",
+        "itemPlaceholder": "   ",
+    }
+    s = d(common(), ud).sections[1]
+    assert (s.item_label, s.item_description, s.item_placeholder) == (
+        "Dashboard",
+        "같은 Project라도\nJQL별로 추가하세요.",
+        None,
+    )
+    assert d(common(), block(text("x"))).sections[1].item_label is None
+
+
+def test_item_guidance_within_its_byte_limits_passes():
+    ud = {
+        **block(text("x"), key="dash", subcat="UD"),
+        "itemLabel": "가" * 33 + "a",  # 100 bytes
+        "itemDescription": "가" * 333 + "a",  # 1000 bytes
+        "itemPlaceholder": "가" * 66 + "ab",  # 200 bytes
+    }
+    check_draft(d(common(), ud), CTX)
+
+
+@pytest.mark.parametrize(
+    "attr, value",
+    [("itemLabel", "가" * 34), ("itemDescription", "가" * 334), ("itemPlaceholder", "가" * 67)],
+    ids=["label", "description", "placeholder"],
+)
+def test_item_guidance_over_its_byte_limit(attr, value):
+    ud = {**block(text("x"), key="dash", subcat="UD"), attr: value}
+    assert fails(d(common(), ud)) == (400, [("dash", None, "ITEM_GUIDE_TOO_LONG", attr)])
+
+
+@pytest.mark.parametrize("attr", ["itemLabel", "itemDescription", "itemPlaceholder"])
+def test_only_a_user_defined_section_takes_item_guidance(attr):
+    listed = {**block(text("x")), attr: "Block"}
+    assert fails(d(common(), listed)) == (400, [("block", None, "ITEM_GUIDE_NOT_ALLOWED", attr)])
+    common_section = {**common(), attr: "x"}
+    assert fails(d(common_section)) == (400, [("common", None, "ITEM_GUIDE_NOT_ALLOWED", attr)])
+
+
 def test_only_common_section_inputs_take_an_input_group():
     defn = d(common(), block(text("x", inputGroup="Env")))
     assert fails(defn) == (409, [("block", "x", "INPUT_GROUP_NOT_COMMON", None)])

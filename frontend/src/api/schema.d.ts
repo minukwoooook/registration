@@ -2134,6 +2134,12 @@ export interface components {
             name?: string | null;
             /** Sortorder */
             sortOrder?: number | null;
+            /** Itemlabel */
+            itemLabel?: string | null;
+            /** Itemdescription */
+            itemDescription?: string | null;
+            /** Itemplaceholder */
+            itemPlaceholder?: string | null;
         };
         /**
          * DraftWarning
@@ -2317,6 +2323,12 @@ export interface components {
              * @default 1
              */
             minItems: number;
+            /** Itemlabel */
+            itemLabel?: string | null;
+            /** Itemdescription */
+            itemDescription?: string | null;
+            /** Itemplaceholder */
+            itemPlaceholder?: string | null;
             /**
              * Inputs
              * @default []
@@ -3608,6 +3620,12 @@ export interface components {
              * @default 1
              */
             minItems: number;
+            /** Itemlabel */
+            itemLabel?: string | null;
+            /** Itemdescription */
+            itemDescription?: string | null;
+            /** Itemplaceholder */
+            itemPlaceholder?: string | null;
             /**
              * Inputs
              * @default []
