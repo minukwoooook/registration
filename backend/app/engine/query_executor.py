@@ -272,8 +272,8 @@ _MAX_SYNONYM_HOPS = 10
 
 def resolve_sync_target(conn: oracledb.Connection, target: str) -> str:
     """Follow a Sync Query target (from validate_sync) through the DB dictionary, synonyms
-    included, and return the final `OWNER.NAME`. It must be a TABLE outside the app schema whose
-    name does not start with R_. Run it at save and again at every run: synonyms can change.
+    included, and return the final `OWNER.NAME`. It must be a TABLE; its owner and name are the
+    ADMIN's responsibility (ADR-0036). Run it at save and again at every run: synonyms can change.
     Only objects the service account can see count, so an ungranted table is unresolved."""
 
     def reject(reason: str, final: str | None = None) -> QueryRejected:
@@ -314,8 +314,6 @@ def resolve_sync_target(conn: oracledb.Connection, target: str) -> str:
             final = f"{owner}.{name}"
             if obj[0] != "TABLE":
                 raise reject("TARGET_NOT_TABLE", final)
-            if owner == app_schema or name.startswith("R_"):
-                raise reject("WRITE_TARGET_FORBIDDEN", final)
             return final
     raise reject("TARGET_UNRESOLVED")
 

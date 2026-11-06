@@ -423,19 +423,19 @@
 
 ### Sync Query
 
-System 담당자가 등록한 쓰기 문장으로, Registration이 등록 완료가 되거나 등록 완료 상태에서 값이 바뀌면 Backend가 실행해 System 운영 테이블에 반영한다. 운영 테이블은 부서 DB 안의 각 System 스키마에 있고, 서비스 계정의 쓰기 권한은 담당자가 GRANT한다. [ADR-0033](adr/0033-sync-query-writes-to-system-db.md), [plan/P9zo](plan/P9zo-sync-query.md)
+System 담당자가 등록한 쓰기 문장으로, Registration이 등록 완료가 되거나 등록 완료 상태에서 값이 바뀌면 Backend가 실행해 System 운영 테이블에 반영한다. 운영 테이블은 부서 DB 안에 있다. 각 System 스키마에 있으면 서비스 계정의 쓰기 권한을 담당자가 GRANT하고, 앱과 같은 스키마에 있을 수도 있다. [ADR-0033](adr/0033-sync-query-writes-to-system-db.md), [plan/P9zo](plan/P9zo-sync-query.md)
 
 **정의**
 - System마다 사용 여부(`SYNC_USE_YN`, 기본 `N`)와 **문장 목록**(1개 이상, 순서 있음)을 둔다. 문장이 없으면 [사용]으로 저장할 수 없다. System Version에 속하지 않으며 S8 Sync 탭에서 바로 저장한다. ADMIN이면 누구나 고칠 수 있다.
-- 저장할 때마다 저장한 사람, 시각, 사용 여부, 문장 목록 전체(실행 단위 포함)를 **변경 이력**으로 남긴다(삭제하지 않음). 가장 최근 이력이 곧 현재 정의다.
+- 저장할 때마다 저장한 사람, 시각, 사용 여부, 문장 목록 전체(실행 단위 포함)를 **변경 이력**으로 남긴다(삭제하지 않음). DB 트리거가 이력의 UPDATE·DELETE를 막으므로 Sync 문장으로도 고칠 수 없다(ORA-20901, 재시도하는 실패). 가장 최근 이력이 곧 현재 정의다.
 - 문장마다 **실행 단위**를 고른다: `Registration당 1번` 또는 `Item마다 (<Item Section>)`. Item 단위는 최신 발행 버전(발행 전이면 Draft)의 Item Section 하나를 고른다.
 
 **문장 검사** (저장, [테스트 실행], 실행할 때마다. 위반이면 422 `QUERY_REJECTED`, 실행 중이면 그 시도의 실패)
 - 문장마다 아래 형태 중 하나의 단일 문장이다. 대상 뒤에 alias를 붙일 수 있다.
   - `INSERT INTO <대상> …`, `UPDATE <대상> …`, `MERGE INTO <대상> …`, `DELETE FROM <대상> …`
 - 받지 않는 것: `INSERT ALL`·`INSERT FIRST`(여러 테이블에 쓰는 INSERT. 문장을 나눈다), 서브쿼리를 대상으로 쓰는 DML(`INSERT INTO (SELECT …)`), DB link(`@`)를 거치는 대상(읽는 쪽의 DB link는 막지 않는다, 사용자 확인 2026-11-05), PL/SQL 블록, DDL, SELECT, COMMIT·ROLLBACK·SAVEPOINT, 끝의 `;`.
-- **대상 확인**: `<대상>`(`[스키마.]이름`)을 DB 사전으로 끝까지 따라간다. synonym이면 가리키는 객체로 이어 간다. 최종 객체는 **TABLE**이어야 하고(View 불가), 앱 스키마가 아니어야 하며, 이름이 `R_`로 시작하면 안 된다. 따라갈 수 없으면(없는 이름, 권한 없음, 판별 불가) 거부한다. synonym은 저장 뒤에 바뀔 수 있으므로 실행할 때도 다시 확인한다.
-- 읽는 쪽(서브쿼리, `USING`)은 제한하지 않는다. 문장 안에서 부른 함수와 운영 테이블에 걸린 트리거가 하는 일은 검사하지 않는다(남는 위험, ADR-0033 Consequences).
+- **대상 확인**: `<대상>`(`[스키마.]이름`)을 DB 사전으로 끝까지 따라간다. synonym이면 가리키는 객체로 이어 간다. 최종 객체는 **TABLE**이어야 한다(View 불가). 소유자와 이름은 제한하지 않아 앱 스키마 테이블과 `R_` 테이블도 대상이 될 수 있고, 무엇에 쓸지는 작성한 ADMIN의 책임이다([ADR-0036](adr/0036-sync-target-admin-responsibility.md)). `R_` 테이블을 직접 바꾸면 상태 재계산과 Link 동기화가 돌지 않는다. 따라갈 수 없으면(없는 이름, 권한 없음, 판별 불가) 거부한다. synonym은 저장 뒤에 바뀔 수 있으므로 실행할 때도 다시 확인한다.
+- 읽는 쪽(서브쿼리, `USING`)도 제한하지 않는다. 문장 안에서 부른 함수와 운영 테이블에 걸린 트리거가 하는 일은 검사하지 않는다(남는 위험, ADR-0033 Consequences).
 
 **바인드**
 - `:project_code`, `:revision`(PR System만), `:item_name`(Item 단위 문장만), `:in_<key>`를 쓸 수 있다. `:user_id`는 쓸 수 없다(사용자 없이 실행될 수 있다).

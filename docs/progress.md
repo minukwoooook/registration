@@ -68,6 +68,7 @@
 | [P9zo Sync Query](plan/P9zo-sync-query.md) | 완료 | 2026-11-05 | `p9zo-done` |
 | [P9zq User Defined Item 입력 안내](plan/P9zq-user-defined-item-guidance.md) | 완료 | 2026-11-05 | `p9zq-done` |
 | [P9zr PLM_PROJECT_CODE 삭제 · PLM Project Code 이름 정리](plan/P9zr-remove-plm-project-code.md) | 완료 | 2026-11-06 | `p9zr-done` |
+| [P9zs Sync 대상 제한 해제 · 변경 이력 보호](plan/P9zs-sync-target-rules.md) | 진행 중 | | |
 | P10 이관 준비 | 대기 | | |
 | P11 배치 연동 (Airflow) | 대기 | | |
 

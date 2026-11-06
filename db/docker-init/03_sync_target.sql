@@ -23,7 +23,7 @@ CREATE TABLE REG_SYNC_T.SYNC_ITEM (
 );
 -- no grant: a write fails with ORA-00942 / ORA-01031
 CREATE TABLE REG_SYNC_T.SYNC_NOGRANT (PROJECT_CODE VARCHAR2(50));
--- an R_ name outside the app schema is still not a write target
+-- an R_ name is a write target too (ADR-0036)
 CREATE TABLE REG_SYNC_T.R_LEGACY (PROJECT_CODE VARCHAR2(50));
 CREATE VIEW REG_SYNC_T.SYNC_REG_V AS SELECT * FROM REG_SYNC_T.SYNC_REG;
 

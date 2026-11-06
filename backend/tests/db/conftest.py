@@ -24,6 +24,8 @@ TEST_DB = {
 # applier record tables and migration-seeded reference data stay; only rows tests add go.
 _KEEP = {"R_SCHEMA_VERSION", "DEV_SCRIPT_LOG", "R_INPUT_TYPE_ATTR_DEF"}
 _DELETE_WHERE = {"R_CODE": "SYSTEM_YN = 'N'", "R_SUBCAT_TYPE": "TYPE_CODE <> 'USER_DEFINED'"}
+# They refuse every DELETE (V024), so they are off while a test's history is cleaned up.
+_HISTORY_TRIGGERS = ("R_TRG_SYNC_DEF_HIST_RO", "R_TRG_SYNC_DEF_STMT_RO")
 
 
 @pytest.fixture(scope="session")
@@ -71,6 +73,8 @@ def clean_tables(request):
         return
     conn = request.getfixturevalue("admin_conn")
     with conn.cursor() as cur:
+        for trigger in _HISTORY_TRIGGERS:
+            cur.execute(f"ALTER TRIGGER {trigger} DISABLE")
         cur.execute("SELECT TABLE_NAME FROM USER_TABLES")
         pending = [r[0] for r in cur.fetchall() if r[0] not in _KEEP]
         # Children must go before parents; retry tables blocked by a foreign key.
@@ -85,5 +89,7 @@ def clean_tables(request):
             if len(blocked) == len(pending):
                 raise RuntimeError(f"cannot clean tables: {blocked}")
             pending = blocked
+        for trigger in _HISTORY_TRIGGERS:
+            cur.execute(f"ALTER TRIGGER {trigger} ENABLE")
     conn.commit()
     yield

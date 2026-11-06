@@ -83,6 +83,11 @@ def test_save_replaces_the_statement_list_and_keeps_one_history_entry_per_save(a
     assert count(admin_conn, "SELECT COUNT(*) FROM R_ADMIN_QUERY WHERE PURPOSE = 'SYNC'") == 2
 
 
+def test_a_table_of_the_app_schema_can_be_saved_as_a_target(api):
+    statement = "DELETE FROM DEV_BLOCK WHERE PROJECT_CODE = :project_code"
+    assert put_sync(api, sync_system(api)["id"], [(statement, None)]).status_code == 200
+
+
 def test_saving_as_not_used_keeps_the_statements(api):
     s = sync_system(api)
     r = put_sync(api, s["id"], [(MERGE, None)], use=False)

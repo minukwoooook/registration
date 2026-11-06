@@ -47,25 +47,19 @@ def test_a_synonym_to_a_view_is_not_a_target(admin_conn):
     ]
 
 
-def test_an_r_table_is_forbidden_even_outside_the_app_schema(admin_conn):
-    assert rejected(admin_conn, "REG_SYNC_T.SYN_LEGACY") == [
-        ("WRITE_TARGET_FORBIDDEN", "REG_SYNC_T.SYN_LEGACY → REG_SYNC_T.R_LEGACY")
-    ]
+def test_an_r_table_outside_the_app_schema_is_a_target(admin_conn):
+    assert resolve_sync_target(admin_conn, "REG_SYNC_T.SYN_LEGACY") == "REG_SYNC_T.R_LEGACY"
 
 
-@pytest.mark.parametrize(
-    ("target", "detail"),
-    [("DEV_BLOCK", "DEV_BLOCK → REG_TEST.DEV_BLOCK"), ("REG_TEST.DEV_BLOCK", "REG_TEST.DEV_BLOCK")],
-)
-def test_a_table_of_the_app_schema_is_forbidden(admin_conn, target, detail):
-    assert rejected(admin_conn, target) == [("WRITE_TARGET_FORBIDDEN", detail)]
+@pytest.mark.parametrize("target", ["DEV_BLOCK", "REG_TEST.DEV_BLOCK", "R_CODE"])
+def test_a_table_of_the_app_schema_is_a_target(admin_conn, target):
+    name = target.rpartition(".")[2]
+    assert resolve_sync_target(admin_conn, target) == f"REG_TEST.{name}"
 
 
-def test_a_synonym_into_the_app_schema_is_forbidden(admin_conn, own_synonym):
+def test_a_synonym_into_the_app_schema_is_a_target(admin_conn, own_synonym):
     own_synonym("R_CODE")
-    assert rejected(admin_conn, "SYNC_SYN") == [
-        ("WRITE_TARGET_FORBIDDEN", "SYNC_SYN → REG_TEST.R_CODE")
-    ]
+    assert resolve_sync_target(admin_conn, "SYNC_SYN") == "REG_TEST.R_CODE"
 
 
 @pytest.mark.parametrize(
