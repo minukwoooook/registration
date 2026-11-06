@@ -16,6 +16,7 @@ import { fillBinds, usedBinds } from "./bindPreview";
 import { HealthBadge } from "./HealthBadge";
 import { INPUT_QUERY_PLACEHOLDERS } from "./queryExamples";
 import { SampleProjectPicker, type Sample } from "./SampleProjectPicker";
+import { indentOnTab } from "./sqlIndent";
 
 // Result columns per purpose (docs/spec.md → 결과 규약).
 const COLUMNS: Record<QueryPurpose, string> = {
@@ -165,6 +166,7 @@ export function QueryEditor({
         value={value}
         readOnly={readOnly}
         onChange={(e) => changed(onChange)(e.target.value)}
+        onKeyDown={indentOnTab(changed(onChange))}
         autoSize={{ minRows: 4, maxRows: 16 }}
         style={{ fontFamily: "monospace" }}
       />

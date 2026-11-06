@@ -193,6 +193,7 @@ export function SyncTestPanel({
             </Typography.Text>
           </div>
           <Table
+            className="reg-bind-table"
             size="small"
             rowKey="name"
             pagination={false}

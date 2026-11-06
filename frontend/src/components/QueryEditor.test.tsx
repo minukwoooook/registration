@@ -131,6 +131,26 @@ describe("QueryEditor", () => {
     expect(screen.getByRole("button", { name: "테스트 실행" })).toBeEnabled();
   });
 
+  it("indents with Tab and keeps the focus, while Shift+Tab leaves the box", async () => {
+    renderAt(<Harness initial="SELECT 1" />);
+    const sql = screen.getByLabelText("SQL");
+    await userEvent.click(sql);
+    await userEvent.keyboard("{Tab}");
+    expect(sql).toHaveValue("SELECT 1  ");
+    expect(sql).toHaveFocus();
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+    expect(sql).toHaveValue("SELECT 1  ");
+    expect(sql).not.toHaveFocus();
+  });
+
+  it("does not indent a read-only query", async () => {
+    renderAt(<QueryEditor purpose="OPTION" value="SELECT 1" onChange={() => {}} readOnly />);
+    await userEvent.click(screen.getByLabelText("SQL"));
+    await userEvent.keyboard("{Tab}");
+    expect(screen.getByLabelText("SQL")).toHaveValue("SELECT 1");
+    expect(screen.getByLabelText("SQL")).not.toHaveFocus();
+  });
+
   it("cannot test an empty query", () => {
     renderAt(<Harness />);
     expect(screen.getByRole("button", { name: "테스트 실행" })).toBeDisabled();

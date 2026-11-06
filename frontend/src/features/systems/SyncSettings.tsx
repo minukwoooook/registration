@@ -17,6 +17,7 @@ import { apiFetch } from "../../api/client";
 import type { Scope, SyncQuery } from "../../api/types";
 import { C, MONO } from "../../app/theme";
 import { useLeaveGuard } from "../../app/useLeaveGuard";
+import { indentOnTab } from "../../components/sqlIndent";
 import {
   type ItemSection,
   problemLines,
@@ -396,6 +397,7 @@ function StatementCard({
             aria-label={`문장 ${n} SQL`}
             value={row.sqlText}
             onChange={(e) => onChange({ sqlText: e.target.value })}
+            onKeyDown={indentOnTab((sqlText) => onChange({ sqlText }))}
             autoSize={{ minRows: 3, maxRows: 14 }}
             style={{ fontFamily: MONO, fontSize: 12 }}
           />

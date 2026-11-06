@@ -111,6 +111,12 @@ describe("SyncTestPanel (S8 Sync 샘플로 테스트)", () => {
     expect(screen.queryByText(":in_owner")).not.toBeInTheDocument();
   });
 
+  it("keeps the bind table inside the panel (page.css wraps and scrolls it)", async () => {
+    show({ selected: 0 });
+    await screen.findByText(":in_jira");
+    expect(screen.getByRole("table").closest(".reg-bind-table")).not.toBeNull();
+  });
+
   it("needs a sample before the test, and fills the Items' saved values per Item", async () => {
     show();
     const run = await screen.findByRole("button", { name: "전체 문장 테스트 실행" });

@@ -104,6 +104,15 @@ describe("SyncSettings (S8 Sync 설정)", () => {
     expect(within(card(2)).getByText("선택한 Section의 Item마다 실행")).toBeInTheDocument();
   });
 
+  it("indents a statement with Tab", async () => {
+    show();
+    const sql = screen.getByLabelText("문장 1 SQL");
+    await userEvent.click(sql);
+    await userEvent.keyboard("{Tab}");
+    expect(sql).toHaveValue(`${DEL}  `);
+    expect(sql).toHaveFocus();
+  });
+
   it("says saved, and enables saving only after a change", async () => {
     show();
     expect(screen.getByText("저장됨 · 11-05 10:30")).toBeInTheDocument();
