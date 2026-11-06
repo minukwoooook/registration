@@ -2177,8 +2177,6 @@ export interface components {
             plmName: string | null;
             /** Producttype */
             productType: string | null;
-            /** Plmprojectcode */
-            plmProjectCode: string | null;
             /** Pradate */
             praDate?: string | null;
             /** Registeredprojectid */
@@ -3131,8 +3129,6 @@ export interface components {
             plmCode: string | null;
             /** Plmname */
             plmName: string | null;
-            /** Plmprojectcode */
-            plmProjectCode: string | null;
             /** Pradate */
             praDate: string | null;
             source: components["schemas"]["ProjectSource"];
@@ -3166,8 +3162,6 @@ export interface components {
             plmCode: string;
             /** Plmname */
             plmName: string;
-            /** Plmprojectcode */
-            plmProjectCode: string;
             /**
              * Pradate
              * Format: date
@@ -3202,8 +3196,6 @@ export interface components {
             plmCode?: string | null;
             /** Plmname */
             plmName?: string | null;
-            /** Plmprojectcode */
-            plmProjectCode?: string | null;
             /** Pradate */
             praDate?: string | null;
             status?: components["schemas"]["ProjectStatus"] | null;

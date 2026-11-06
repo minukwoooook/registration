@@ -89,7 +89,7 @@ def group_mails(
 
 def project_label(project: Any) -> str:
     """The Project name in a mail: the same for every team, so no Team Alias."""
-    for value in (project.plm_name, project.plm_project_code, project.name):
+    for value in (project.plm_name, project.name):
         if value and value.strip():
             return value.strip()
     return project.name

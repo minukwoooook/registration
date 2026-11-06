@@ -90,16 +90,14 @@ def test_a_mail_with_no_allowed_recipient_is_not_made():
     assert got == [(["a@samsung.com"], "T", "B")]
 
 
-def project(name="Nick", plm_name=None, plm_project_code=None):
-    return SimpleNamespace(name=name, plm_name=plm_name, plm_project_code=plm_project_code)
+def project(name="Nick", plm_name=None):
+    return SimpleNamespace(name=name, plm_name=plm_name)
 
 
 def test_the_project_label_is_the_plm_name():
-    assert mail.project_label(project(plm_name="A Platform", plm_project_code="PPC-1")) == (
-        "A Platform"
-    )
+    assert mail.project_label(project(plm_name="A Platform")) == "A Platform"
 
 
-def test_the_project_label_falls_back_to_the_plm_project_code_then_the_name():
-    assert mail.project_label(project(plm_name=" ", plm_project_code="PPC-1")) == "PPC-1"
-    assert mail.project_label(project(plm_name=None, plm_project_code=None)) == "Nick"
+def test_the_project_label_falls_back_to_the_name():
+    assert mail.project_label(project(plm_name=" ")) == "Nick"
+    assert mail.project_label(project(plm_name=None)) == "Nick"

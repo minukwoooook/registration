@@ -12,7 +12,6 @@ type Fields = {
   productType: string | null;
   plmCode: string | null;
   plmName: string | null;
-  plmProjectCode: string | null;
   praDate: string | null;
 };
 const EMPTY: Fields = {
@@ -21,25 +20,22 @@ const EMPTY: Fields = {
   productType: null,
   plmCode: null,
   plmName: null,
-  plmProjectCode: null,
   praDate: null,
 };
 
 // The searched values, in this order; the company table has rows without some of them.
-const erpLabel = (e: ErpProject) =>
-  [e.plmName, e.plmProjectCode, e.name, e.plmCode].filter(Boolean).join(" · ");
-const SEARCHED =
-  "PLM Project Name, PLM Project Code, Project NickName, PLM Functional Project Code";
+const erpLabel = (e: ErpProject) => [e.plmName, e.plmCode, e.name].filter(Boolean).join(" · ");
+const SEARCHED = "PLM Project Name, PLM Project Code, Project NickName";
 const IN_USE_MESSAGE: Record<string, string> = {
   code: "이미 다른 Project가 쓰는 Project Code입니다",
-  plmCode: "이미 등록된 PLM Functional Project Code입니다",
+  plmCode: "이미 등록된 PLM Project Code입니다",
 };
 // One option per ERP row: a code repeats for variants of a Project and the PLM code is unique
 // (ADR-0025). Keying by code left stale rows on screen.
 const rowKey = (e: ErpProject, i: number) => e.plmCode ?? `${e.code}#${i}`;
 
 // S3 신규 모드 (/projects/new): pick an ERP Project to fill the form (its PLM values are locked
-// unless the row lacks them; NickName and code stay editable), or enter a LOCAL one. All seven
+// unless the row lacks them; NickName and code stay editable), or enter a LOCAL one. All six
 // are required. The PRA Date starts from the ERP row's and is never locked (ADR-0028). Saving
 // opens the hub. `?plmCode=` starts with that ERP row chosen (a link from another system, P9s).
 // `?plmName=` opens the Project with that name, or starts with its ERP rows (P9zh).
@@ -119,7 +115,6 @@ function NewProject() {
       productType: e.productType,
       plmCode: e.plmCode,
       plmName: e.plmName,
-      plmProjectCode: e.plmProjectCode,
       praDate: e.praDate ?? null,
     });
   };
@@ -153,8 +148,7 @@ function NewProject() {
   const alreadyRegistered = !local && picked?.row.registeredProjectId != null;
   const editing = local || picked != null;
   // An ERP value is locked where the chosen row has one.
-  const locked = (k: "productType" | "plmName" | "plmProjectCode" | "plmCode") =>
-    !local && !!picked?.row[k];
+  const locked = (k: "productType" | "plmName" | "plmCode") => !local && !!picked?.row[k];
   const complete = Object.values(fields).every((v) => !!v?.trim());
 
   // Replaced, so going back does not land on the link again.
@@ -176,7 +170,7 @@ function NewProject() {
               id="erp-search"
               showSearch
               filterOption={false}
-              placeholder={`${SEARCHED}로 검색`}
+              placeholder={`${SEARCHED}으로 검색`}
               disabled={named.isLoading}
               loading={named.isLoading}
               value={picked?.key}
@@ -205,7 +199,7 @@ function NewProject() {
                       type="secondary"
                       style={{ display: "block", padding: "4px 12px", fontSize: 12 }}
                     >
-                      전체 {total}개 중 {items.length}개 표시 · {SEARCHED}를 입력해 좁히세요
+                      전체 {total}개 중 {items.length}개 표시 · {SEARCHED}을 입력해 좁히세요
                     </Typography.Text>
                   )}
                 </>
@@ -285,12 +279,12 @@ function NewProject() {
                 onChange={(e) => set({ plmName: e.target.value || null })}
               />
             </Form.Item>
-            <Form.Item label="PLM Project Code" htmlFor="p-plm-project-code" required>
+            <Form.Item label="PLM Project Code" htmlFor="p-plm-code" required>
               <Input
-                id="p-plm-project-code"
-                value={fields.plmProjectCode ?? ""}
-                disabled={locked("plmProjectCode")}
-                onChange={(e) => set({ plmProjectCode: e.target.value || null })}
+                id="p-plm-code"
+                value={fields.plmCode ?? ""}
+                disabled={locked("plmCode")}
+                onChange={(e) => set({ plmCode: e.target.value || null })}
               />
             </Form.Item>
             <Form.Item label="Project NickName" htmlFor="p-name" required>
@@ -305,14 +299,6 @@ function NewProject() {
                 id="p-code"
                 value={fields.code}
                 onChange={(e) => set({ code: e.target.value })}
-              />
-            </Form.Item>
-            <Form.Item label="PLM Functional Project Code" htmlFor="p-plm-code" required>
-              <Input
-                id="p-plm-code"
-                value={fields.plmCode ?? ""}
-                disabled={locked("plmCode")}
-                onChange={(e) => set({ plmCode: e.target.value || null })}
               />
             </Form.Item>
             <Form.Item

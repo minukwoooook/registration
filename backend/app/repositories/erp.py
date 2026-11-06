@@ -10,7 +10,7 @@ MAX_RESULTS = 20
 
 _SELECT = (
     "SELECT e.PROJECT_CODE, e.PROJECT_NAME, e.PLM_CODE, e.PLM_NAME, e.PRODUCT_TYPE,"
-    " e.PLM_PROJECT_CODE, p.PROJECT_ID, e.PRA_DATE"
+    " p.PROJECT_ID, e.PRA_DATE"
     " FROM R_V_ERP_PROJECT e LEFT JOIN R_PROJECT p ON p.PLM_CODE = e.PLM_CODE"
 )
 
@@ -22,9 +22,8 @@ def _out(r) -> ErpProjectOut:
         plm_code=r[2],
         plm_name=r[3],
         product_type=r[4],
-        plm_project_code=r[5],
-        registered_project_id=r[6],
-        pra_date=r[7].date() if r[7] else None,
+        registered_project_id=r[5],
+        pra_date=r[6].date() if r[6] else None,
     )
 
 
@@ -33,7 +32,6 @@ _MATCH = (
     " WHERE UPPER(e.PLM_NAME) LIKE '%' || UPPER(:q) || '%'"
     " OR UPPER(e.PROJECT_NAME) LIKE '%' || UPPER(:q) || '%'"
     " OR UPPER(e.PLM_CODE) LIKE '%' || UPPER(:q) || '%'"
-    " OR UPPER(e.PLM_PROJECT_CODE) LIKE '%' || UPPER(:q) || '%'"
 )
 
 

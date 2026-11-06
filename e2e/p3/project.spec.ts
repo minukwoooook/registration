@@ -18,7 +18,7 @@ async function pickErp(app: FrameLocator, q: string, title: string) {
   await app.getByTitle(title, { exact: true }).click();
 }
 
-// "Project Code" is also part of "PLM Project Code" and "PLM Functional Project Code".
+// "Project Code" is also part of "PLM Project Code".
 const codeBox = (app: FrameLocator) =>
   app.getByLabel("Project Code", { exact: true });
 
@@ -35,14 +35,10 @@ test("an ERP project locks its PLM values, keeps our NickName, and resyncs only 
   page,
 }) => {
   const app = await newProject(page);
-  await pickErp(
-    app,
-    "sensor",
-    "B-Sensor Line · PPC-0020 · B-Sensor · PLM-0020",
-  );
+  await pickErp(app, "sensor", "B-Sensor Line · PLM-0020 · B-Sensor");
   for (const l of ["PLM Project Name", "PLM Project Code"])
     await expect(app.getByLabel(l, { exact: true })).toBeDisabled();
-  await expect(app.getByLabel("PLM Functional Project Code")).toBeDisabled();
+  await expect(app.getByLabel("PLM Project Code")).toHaveValue("PLM-0020");
   await app.getByLabel("Project NickName").fill("B센서");
   // The seeded B-Sensor row has no PRA date: the PM must pick one (P9n).
   await expect(app.getByLabel("PRA Date")).toHaveValue("");
@@ -57,7 +53,7 @@ test("an ERP project locks its PLM values, keeps our NickName, and resyncs only 
   await expect(app.getByText("전사 값과 다름")).toBeHidden(); // the NickName is ours
 
   await execute(
-    "UPDATE DEV_ERP_PROJECT SET PLM_NAME = 'B-Sensor Line v2', PLM_PROJECT_CODE = 'PPC-0021'" +
+    "UPDATE DEV_ERP_PROJECT SET PLM_NAME = 'B-Sensor Line v2', PRA_DATE = DATE '2027-05-31'" +
       " WHERE PLM_CODE = 'PLM-0020'",
   );
   await page.reload();
@@ -74,7 +70,7 @@ test("an ERP project locks its PLM values, keeps our NickName, and resyncs only 
   await expect(
     again.getByRole("heading", { name: "B-Sensor Line v2" }),
   ).toBeVisible(); // resynced
-  await expect(again.getByText("PPC-0020")).toBeVisible(); // PLM Project Code kept ours
+  await expect(again.getByText("2027-04-30")).toBeVisible(); // PRA Date kept ours
   await expect(again.getByText("B센서", { exact: true })).toBeVisible();
   await expect(again.getByText("전사 값과 다름 1")).toBeVisible();
 });
@@ -86,29 +82,30 @@ test("a variant of a repeated ERP code is found, filled from its row, and regist
   page,
 }) => {
   await execute(
-    "INSERT INTO DEV_ERP_PROJECT (PROJECT_CODE, PROJECT_NAME, PLM_CODE, PLM_NAME, PRODUCT_TYPE," +
-      " PRA_DATE) VALUES ('PRJ3', 'Uly', 'PLM-ULY', 'Uly Line', 'LSI', DATE '2027-06-30')",
+    "INSERT INTO DEV_ERP_PROJECT (PROJECT_CODE, PROJECT_NAME, PLM_CODE, PLM_NAME," +
+      " PRA_DATE) VALUES ('PRJ3', 'Uly', 'PLM-ULY', 'Uly Line', DATE '2027-06-30')",
   );
   try {
     const app = await newProject(page);
     await app.getByLabel("전사 Project 검색").click();
     await expect(
-      app.getByTitle("C-LSI Family · PPC-0031 · C-LSI · PLM-0031", {
+      app.getByTitle("C-LSI Family · PLM-0031 · C-LSI", {
         exact: true,
       }),
     ).toBeVisible();
     await app.getByLabel("전사 Project 검색").fill("uly");
     const rows = app.locator(".ant-select-item-option");
-    await expect(rows).toHaveText(["Uly Line · Uly · PLM-ULY"]);
+    await expect(rows).toHaveText(["Uly Line · PLM-ULY · Uly"]);
     await rows.first().click();
     await expect(app.getByLabel("Project NickName")).toHaveValue("Uly");
     await expect(app.getByLabel("PLM Project Name")).toHaveValue("Uly Line");
     await expect(app.getByLabel("PRA Date")).toHaveValue("2027-06-30"); // from the ERP row
-    // The row has no PLM Project Code, so the PM types it; saving waits for it.
-    const ppc = app.getByLabel("PLM Project Code", { exact: true });
-    await expect(ppc).toBeEnabled();
+    // The row has no Product Type, so the PM picks it; saving waits for it.
+    const productType = app.getByLabel("Product Type");
+    await expect(productType).toBeEnabled();
     await expect(app.getByRole("button", { name: "저장" })).toBeDisabled();
-    await ppc.fill("PPC-ULY");
+    await productType.click();
+    await app.getByTitle("SoC", { exact: true }).click();
     await codeBox(app).fill("PRJ3-U");
     await app.getByRole("button", { name: "저장" }).click();
     await expect(app.getByRole("heading", { name: "Uly Line" })).toBeVisible();
@@ -118,7 +115,7 @@ test("a variant of a repeated ERP code is found, filled from its row, and regist
   }
 });
 
-test("a LOCAL project needs all seven fields, cannot take a code in use, and a code change is recorded", async ({
+test("a LOCAL project needs all six fields, cannot take a code in use, and a code change is recorded", async ({
   page,
 }) => {
   const n = Date.now() % 100000;
@@ -129,10 +126,9 @@ test("a LOCAL project needs all seven fields, cannot take a code in use, and a c
   await app.getByLabel("Product Type").click();
   await app.getByTitle("SoC", { exact: true }).click();
   await app.getByLabel("PLM Project Name").fill("로컬 라인");
-  await app.getByLabel("PLM Project Code", { exact: true }).fill(`PPC-L${n}`);
+  await app.getByLabel("PLM Project Code", { exact: true }).fill(`PLM-L${n}`);
   await app.getByLabel("Project NickName").fill("로컬 과제");
   await codeBox(app).fill(`LOCAL-${n}`);
-  await app.getByLabel("PLM Functional Project Code").fill(`PLM-L${n}`);
   await expect(app.getByRole("button", { name: "저장" })).toBeDisabled();
   await app.getByLabel("PRA Date").fill("2027-12-31");
   await app.getByRole("button", { name: "저장" }).click();
@@ -173,11 +169,7 @@ test("an ERP row already registered by its PLM code points to that project", asy
 }) => {
   const app = await newProject(page);
   // The seed registered PRJ1 from the PLM-0012 row.
-  await pickErp(
-    app,
-    "PLM-0012",
-    "A-Chip Platform · PPC-0012 · A-Chip · PLM-0012",
-  );
+  await pickErp(app, "PLM-0012", "A-Chip Platform · PLM-0012 · A-Chip");
   const [[a칩]] = await query<[number]>(
     "SELECT PROJECT_ID FROM R_PROJECT WHERE PLM_CODE = 'PLM-0012'",
   );
@@ -191,11 +183,7 @@ test("Revision 'evt 1' is stored as EVT1 and shows its ERP milestones, with no M
   page,
 }) => {
   const app = await newProject(page);
-  await pickErp(
-    app,
-    "PLM-0044",
-    "D-Chip Platform · PPC-0044 · D-Chip · PLM-0044",
-  );
+  await pickErp(app, "PLM-0044", "D-Chip Platform · PLM-0044 · D-Chip");
   await expect(app.getByLabel("PRA Date")).toHaveValue("2027-03-31"); // the ERP row's
   await app.getByRole("button", { name: "저장" }).click();
   await expect(

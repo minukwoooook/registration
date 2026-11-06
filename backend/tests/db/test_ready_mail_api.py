@@ -111,15 +111,15 @@ def test_the_project_name_is_the_plm_name_whatever_the_teams_alias(api, admin_co
     ]
 
 
-def test_an_empty_plm_name_falls_back_to_the_plm_project_code(api, admin_conn):
+def test_an_empty_plm_name_falls_back_to_the_nickname(api, admin_conn):
     s = publish_system(api, "SYS1", "P", needs_k())
     p = create_project(api, "PRJ1", "One", plmName="x")
     with admin_conn.cursor() as cur:
-        cur.execute("UPDATE R_PROJECT SET PLM_NAME = NULL, PLM_PROJECT_CODE = 'PPC-7'")
+        cur.execute("UPDATE R_PROJECT SET PLM_NAME = NULL")
     admin_conn.commit()
     reg = register(api, s["id"], p["id"])
     fill(api, reg["id"], "k", "kv")
-    assert [m[1] for m in outbox(admin_conn)] == ["[등록 완료] PPC-7 · SYS1 name"]
+    assert [m[1] for m in outbox(admin_conn)] == ["[등록 완료] One · SYS1 name"]
 
 
 def test_an_address_outside_the_allowed_domains_is_not_mailed(api, admin_conn):

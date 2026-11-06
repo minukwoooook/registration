@@ -26,11 +26,10 @@ import { removesRegistrations } from "./hubRows";
 const FIELD_LABEL: Record<string, string> = {
   plmName: "PLM Project Name",
   productType: "Product Type",
-  plmProjectCode: "PLM Project Code",
   praDate: "PRA Date",
 };
 
-type ErpField = "productType" | "plmName" | "plmProjectCode" | "plmCode";
+type ErpField = "productType" | "plmName" | "plmCode";
 
 // A linked ERP Project takes these from its ERP row, so they are locked where the row has a value
 // (ADR-0027). The row's value is ours unless erpDiff says otherwise; the PLM code is the link.
@@ -133,7 +132,7 @@ export function ProjectInfoCard({ card, lookups, registrationCount, onChanged, o
           {/* The ERP row is found by our PLM code (ADR-0025); without it nothing is compared. */}
           {card.erpRowMissing && (
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              전사에서 PLM Functional Project Code를 찾을 수 없음 · 편집에서 고치면 비교합니다
+              전사에서 PLM Project Code를 찾을 수 없음 · 편집에서 고치면 비교합니다
             </Typography.Text>
           )}
           {card.erpDiff.length > 0 && (
@@ -179,8 +178,7 @@ export function ProjectInfoCard({ card, lookups, registrationCount, onChanged, o
           </Dropdown>
         </div>
         <div style={{ display: "flex", gap: 18, flexWrap: "wrap", fontSize: 12, color: C.muted }}>
-          <span>PLM Project Code {strong(card.plmProjectCode)}</span>
-          <span>PLM Functional Project Code {strong(card.plmCode)}</span>
+          <span>PLM Project Code {strong(card.plmCode)}</span>
           {/* The default support end of every Registration (ADR-0028). */}
           <span>
             PRA Date{" "}
@@ -281,7 +279,6 @@ function EditDialog({ card, lookups, onDone, onCancel }: DialogProps & { lookups
     productType: card.productType,
     plmCode: card.plmCode,
     plmName: card.plmName,
-    plmProjectCode: card.plmProjectCode,
     praDate: card.praDate,
   });
   const [attrs, setAttrs] = useState<Record<string, string>>(
@@ -342,12 +339,12 @@ function EditDialog({ card, lookups, onDone, onCancel }: DialogProps & { lookups
             onChange={(e) => set({ plmName: e.target.value || null })}
           />
         </Form.Item>
-        <Form.Item label="PLM Project Code" htmlFor="e-plm-project-code">
+        <Form.Item label="PLM Project Code" htmlFor="e-plm-code">
           <Input
-            id="e-plm-project-code"
-            value={v.plmProjectCode ?? ""}
-            disabled={lockedInEdit(card, "plmProjectCode")}
-            onChange={(e) => set({ plmProjectCode: e.target.value || null })}
+            id="e-plm-code"
+            value={v.plmCode ?? ""}
+            disabled={lockedInEdit(card, "plmCode")}
+            onChange={(e) => set({ plmCode: e.target.value || null })}
           />
         </Form.Item>
         <Form.Item label="Project NickName" htmlFor="e-name" required>
@@ -355,14 +352,6 @@ function EditDialog({ card, lookups, onDone, onCancel }: DialogProps & { lookups
         </Form.Item>
         <Form.Item label="Project Code" htmlFor="e-code" required extra="변경 이력이 남습니다.">
           <Input id="e-code" value={code} onChange={(e) => setCode(e.target.value)} />
-        </Form.Item>
-        <Form.Item label="PLM Functional Project Code" htmlFor="e-plm-code">
-          <Input
-            id="e-plm-code"
-            value={v.plmCode ?? ""}
-            disabled={lockedInEdit(card, "plmCode")}
-            onChange={(e) => set({ plmCode: e.target.value || null })}
-          />
         </Form.Item>
         <Form.Item
           label="PRA Date"

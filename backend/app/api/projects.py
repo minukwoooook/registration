@@ -34,7 +34,6 @@ router = APIRouter(prefix="/projects")
 _FIELD_ATTR = {
     "plmName": "plm_name",
     "productType": "product_type",
-    "plmProjectCode": "plm_project_code",
     "praDate": "pra_date",
 }
 
@@ -77,7 +76,7 @@ def _check_plm_code_free(conn: oracledb.Connection, plm_code: str, project_id: i
         raise ApiError(
             409,
             "RULE_VIOLATION",
-            "이미 다른 Project가 쓰는 PLM Functional Project Code입니다",
+            "이미 다른 Project가 쓰는 PLM Project Code입니다",
             [{"field": "plmCode", "reason": "IN_USE", "detail": str(existing)}],
         )
 
@@ -145,7 +144,7 @@ def create(
             raise ApiError(
                 400,
                 "VALIDATION_FAILED",
-                "전사에 없는 PLM Functional Project Code입니다",
+                "전사에 없는 PLM Project Code입니다",
                 [{"field": "plmCode", "reason": "NOT_IN_ERP", "detail": body.plm_code}],
             )
         _check_locked(values, body.model_dump(by_alias=True), values)

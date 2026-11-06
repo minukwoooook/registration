@@ -79,14 +79,14 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 | 메서드 · 경로 | 용도 |
 |---|---|
 | `GET /projects?q=&registered=` | 우리 Project 검색(공통명·모든 Alias·코드, 최대 20건). 이름은 조회자 팀의 표시명이다. Project 선택 상자(쿼리 테스트의 샘플 Project 등)에 쓴다. `q`가 비어 있으면 코드순 앞 20건(상자를 열면 바로 보이는 목록). `registered=true`이면 어느 System이든 Registration이 1건 이상 있는 Project만 준다(상태 체크 테스트의 샘플 Project). |
-| `GET /erp/projects?q=` | 전사 검색(PLM 이름·PLM Project Code·이름·PLM 코드, 코드·PLM 코드순 최대 20건) `{ items, total }`. 코드로는 찾지 않는다. 항목은 전사 행 하나이고, 같은 코드의 행(변형)이 여러 건 나올 수 있다(PLM 코드로 구분). `registeredProjectId`는 같은 PLM 코드로 등록된 우리 Project다. 전사 이름이 비어 있으면 `name`은 null. `praDate`는 전사 PRA(`YYYY-MM-DD`, 없으면 null)다. `q`가 비어 있으면 전체에서 앞 20건. `total`은 조건에 맞는 전체 건수 |
+| `GET /erp/projects?q=` | 전사 검색(PLM 이름·이름·PLM 코드, 코드·PLM 코드순 최대 20건) `{ items, total }`. 코드로는 찾지 않는다. 항목은 전사 행 하나이고, 같은 코드의 행(변형)이 여러 건 나올 수 있다(PLM 코드로 구분). `registeredProjectId`는 같은 PLM 코드로 등록된 우리 Project다. 전사 이름이 비어 있으면 `name`은 null. `praDate`는 전사 PRA(`YYYY-MM-DD`, 없으면 null)다. `q`가 비어 있으면 전체에서 앞 20건. `total`은 조건에 맞는 전체 건수 |
 | `GET /erp/projects/by-plm-code/{plmCode}` | 전사 행 하나(`GET /erp/projects` 항목과 같은 모양). PLM 코드는 전사 행의 유일 키다. 없으면 404 `NOT_FOUND`. S3 신규 모드의 `?plmCode=` 미리 선택에 쓴다 |
 | `GET /erp/projects/{code}/revisions` | Revision 후보 |
 | `GET /projects/by-plm-name?name=` | PLM Project Name 판정 `{ projectIds, erpRows }`. 이름은 앞뒤 공백·대소문자만 무시하고 완전히 같아야 한다. `projectIds`는 PLM Project Name이 같은 우리 Project(LOCAL·종료 포함)와 `erpRows`의 `registeredProjectId`를 합친 것(중복 없음, 오름차순). `erpRows`는 이름이 같은 전사 행(`GET /erp/projects` 항목과 같은 모양, 코드·PLM 코드순). `name`이 비거나 공백뿐이면 400 `VALIDATION_FAILED`. S3 신규 모드의 `?plmName=`에 쓴다 |
-| `POST /projects` | 생성. `code`·`name`·`productType`·`plmCode`·`plmName`·`plmProjectCode`·`praDate` 모두 필수. `praDate`는 전사 값과 달라도 된다(잠그지 않음). `source: ERP`이면 `plmCode`가 전사에 있어야 하고(아니면 400 `VALIDATION_FAILED`, reason `NOT_IN_ERP`), `productType`·`plmName`·`plmProjectCode`는 그 전사 행에 값이 있으면 같아야 한다(아니면 400 `VALIDATION_FAILED`, 필드마다 reason `ERP_LOCKED`). 코드나 PLM 코드를 다른 Project가 쓰면 409 `IN_USE`(`field`가 `code` 또는 `plmCode`, `detail`은 그 Project ID). P Default System을 자동 등록한다. |
+| `POST /projects` | 생성. `code`·`name`·`productType`·`plmCode`·`plmName`·`praDate` 모두 필수. `praDate`는 전사 값과 달라도 된다(잠그지 않음). `source: ERP`이면 `plmCode`가 전사에 있어야 하고(아니면 400 `VALIDATION_FAILED`, reason `NOT_IN_ERP`), `productType`·`plmName`은 그 전사 행에 값이 있으면 같아야 한다(아니면 400 `VALIDATION_FAILED`, 필드마다 reason `ERP_LOCKED`). 코드나 PLM 코드를 다른 Project가 쓰면 409 `IN_USE`(`field`가 `code` 또는 `plmCode`, `detail`은 그 Project ID). P Default System을 자동 등록한다. |
 | `DELETE /projects/{id}` | 삭제. 남은 Registration이 모두 요청자가 삭제할 수 있는 건이면 함께 지우고, 아니면 409 |
-| `PATCH /projects/{id}` | 메타데이터, 상태(진행/종료). ERP Project의 `productType`·`plmName`·`plmProjectCode`·`plmCode`는 연결된 전사 행에 값이 있으면 바꿀 수 없다(400 `VALIDATION_FAILED`, 필드마다 reason `ERP_LOCKED`). 연결된 전사 행이 없으면 모두 바꿀 수 있다. LOCAL의 `plmCode`를 전사에 있는 값으로 바꾸면 SOURCE가 ERP가 된다. PLM 코드를 다른 Project가 쓰면 409 `IN_USE`(`field: plmCode`). `praDate`는 언제나 바꿀 수 있고 null은 400 `VALIDATION_FAILED`다. 바뀌면 그 Project의 모든 Registration 상태를 다시 계산한다(`PRA_CHANGE`). |
-| `POST /projects/{id}/resync` | 전사 값 재동기화(`fields`: `plmName`·`productType`·`plmProjectCode`·`praDate` 중 선택). 우리 PLM 코드와 같은 전사 행의 값으로 바꾼다. 그 행이 없으면 409 `RULE_VIOLATION`. 전사 PRA가 비어 있으면 `praDate`는 비교·재동기화하지 않는다. `praDate`가 바뀌면 상태를 다시 계산한다(`PRA_CHANGE`). |
+| `PATCH /projects/{id}` | 메타데이터, 상태(진행/종료). ERP Project의 `productType`·`plmName`·`plmCode`는 연결된 전사 행에 값이 있으면 바꿀 수 없다(400 `VALIDATION_FAILED`, 필드마다 reason `ERP_LOCKED`). 연결된 전사 행이 없으면 모두 바꿀 수 있다. LOCAL의 `plmCode`를 전사에 있는 값으로 바꾸면 SOURCE가 ERP가 된다. PLM 코드를 다른 Project가 쓰면 409 `IN_USE`(`field: plmCode`). `praDate`는 언제나 바꿀 수 있고 null은 400 `VALIDATION_FAILED`다. 바뀌면 그 Project의 모든 Registration 상태를 다시 계산한다(`PRA_CHANGE`). |
+| `POST /projects/{id}/resync` | 전사 값 재동기화(`fields`: `plmName`·`productType`·`praDate` 중 선택). 우리 PLM 코드와 같은 전사 행의 값으로 바꾼다. 그 행이 없으면 409 `RULE_VIOLATION`. 전사 PRA가 비어 있으면 `praDate`는 비교·재동기화하지 않는다. `praDate`가 바뀌면 상태를 다시 계산한다(`PRA_CHANGE`). |
 | `PATCH /projects/{id}/code` | Project Code 변경(이력 기록). 다른 Project가 쓰는 코드면 409와 그 Project ID. SOURCE는 바뀌지 않는다([ADR-0027](adr/0027-erp-link-by-plm-code-free-project-code.md)). |
 | `PUT /projects/{id}/teams` · `PUT /projects/{id}/aliases` | 관련 팀, 팀별 과제명. **ADMIN만**(아니면 403). `POST /projects`는 관련 팀을 넣지 않는다(생성 직후 비어 있음). |
 | `POST /projects/{id}/revisions` | Revision 추가(`name`). PR Default System을 자동 등록한다. |
@@ -200,7 +200,7 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 ### `GET /projects/{id}/hub`
 ```json
 { "project": { "id": 1, "code": "PRJ1", "name": "A-Chip", "displayName": "A칩", "productType": "SoC",
-               "plmCode": "PLM-0012", "plmName": "A-Chip Platform", "plmProjectCode": "PPC-77", "praDate": "2026-07-22", "source": "ERP", "status": "ONGOING",
+               "plmCode": "PLM-0012", "plmName": "A-Chip Platform", "praDate": "2026-07-22", "source": "ERP", "status": "ONGOING",
                "erpDiff": [ { "field": "plmName", "ours": "A-Chip Platform", "erp": "A-Chip Platform v2" } ], "erpRowMissing": false,
                "teams": ["SOC_DEV", "VERIFY"], "aliases": [ { "teamCode": "VERIFY", "alias": "A칩" } ] },
   "revisions": [ { "id": 5, "name": "EVT1",

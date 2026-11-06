@@ -6,6 +6,7 @@ import pytest
 
 from app.engine.project_rules import (
     ERP_FIELDS,
+    LOCKED_FIELDS,
     display_name,
     erp_diff,
     locked_changes,
@@ -38,7 +39,6 @@ OURS = {
     "plmCode": "PLM-0012",
     "plmName": "A-Chip Platform",
     "productType": "SOC",
-    "plmProjectCode": "PPC-77",
 }
 
 
@@ -47,10 +47,10 @@ def test_no_difference_when_the_values_match():
 
 
 def test_lists_each_field_that_differs():
-    erp = {**OURS, "plmName": "A-Chip Platform v2", "plmProjectCode": None}
+    erp = {**OURS, "plmName": None, "productType": "SENSOR"}
     assert erp_diff(OURS, erp) == [
-        {"field": "plmName", "ours": "A-Chip Platform", "erp": "A-Chip Platform v2"},
-        {"field": "plmProjectCode", "ours": "PPC-77", "erp": None},
+        {"field": "plmName", "ours": "A-Chip Platform", "erp": None},
+        {"field": "productType", "ours": "SOC", "erp": "SENSOR"},
     ]
 
 
@@ -61,7 +61,11 @@ def test_no_erp_record_means_nothing_to_compare():
 def test_compared_fields():
     # The PLM code links our Project to its ERP row, so it is not compared (ADR-0025).
     # The NickName is ours, not the company's (ADR-0027).
-    assert ERP_FIELDS == ("plmName", "productType", "plmProjectCode", "praDate")
+    assert ERP_FIELDS == ("plmName", "productType", "praDate")
+
+
+def test_locked_fields():
+    assert LOCKED_FIELDS == ("productType", "plmName", "plmCode")
 
 
 def test_pra_date_differs_only_when_the_erp_row_has_one():
@@ -89,8 +93,8 @@ def test_unchanged_values_are_not_locked_even_when_the_erp_row_moved_on():
 
 
 def test_a_value_empty_in_the_erp_row_can_be_typed():
-    erp = {**OURS, "plmProjectCode": None, "productType": ""}
-    assert locked_changes(OURS, {"plmProjectCode": "PPC-1", "productType": "SENSOR"}, erp) == []
+    erp = {**OURS, "plmName": None, "productType": ""}
+    assert locked_changes(OURS, {"plmName": "mine", "productType": "SENSOR"}, erp) == []
 
 
 def test_nothing_is_locked_without_a_linked_erp_row():

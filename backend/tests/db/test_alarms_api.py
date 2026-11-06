@@ -276,12 +276,12 @@ def test_no_allowed_recipient_sends_nothing(api, admin_conn, perf):
     assert outbox(admin_conn) == []
 
 
-def test_the_plm_project_code_stands_in_for_an_empty_plm_name(api, admin_conn, perf):
+def test_the_nickname_stands_in_for_an_empty_plm_name(api, admin_conn, perf):
     with admin_conn.cursor() as cur:
-        cur.execute("UPDATE R_PROJECT SET PLM_NAME = NULL, PLM_PROJECT_CODE = 'PPC-7'")
+        cur.execute("UPDATE R_PROJECT SET PLM_NAME = NULL")
     admin_conn.commit()
     run_job(api, "2026-05-05")
-    assert "PPC-7/EVT1" in outbox(admin_conn)[0][1]
+    assert "A-Chip/EVT1" in outbox(admin_conn)[0][1]
 
 
 def test_mail_shows_predecessor_status(api, admin_conn, perf):

@@ -1,5 +1,7 @@
 # PROJECT.BOI_CODE를 지우고 PLM_PROJECT_CODE를 둔다
 
+> **일부 대체됨**: `PLM_PROJECT_CODE`는 [ADR-0035](0035-drop-plm-project-code.md)에서 지웠다. 이 문서의 'PLM Project Code'는 그 예전 값(PPC-0012)을 뜻한다.
+
 **배경**: 전사 Project View(`V_ERP_PROJECT`)에서 BOI_CODE가 없어지고 PLM_PROJECT_CODE가 생겼다. 우리 `PROJECT`는 전사 값의 스냅샷([ADR-0003](0003-snapshot-erp-project.md))이고 BOI_CODE를 비교·재동기화 필드로 써 왔다. 회사 DB에는 이미 마이그레이션을 적용했으므로 V004를 고치지 않고 새 파일을 추가한다(D3).
 
 **결정**:

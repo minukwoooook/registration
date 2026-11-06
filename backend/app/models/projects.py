@@ -28,7 +28,6 @@ class ErpProjectOut(CamelModel):
     plm_code: str | None
     plm_name: str | None
     product_type: str | None
-    plm_project_code: str | None
     pra_date: date | None = None
     registered_project_id: int | None = None
 
@@ -65,7 +64,6 @@ class ProjectIn(CamelModel):
     product_type: str = Field(min_length=1, max_length=50)
     plm_code: str = Field(min_length=1, max_length=50)
     plm_name: str = Field(min_length=1, max_length=200)
-    plm_project_code: str = Field(min_length=1, max_length=50)
     pra_date: date
 
 
@@ -74,7 +72,6 @@ class ProjectPatch(CamelModel):
     product_type: str | None = Field(default=None, max_length=50)
     plm_code: str | None = Field(default=None, max_length=50)
     plm_name: str | None = Field(default=None, max_length=200)
-    plm_project_code: str | None = Field(default=None, max_length=50)
     pra_date: date | None = None  # only applied when sent; null is refused (required)
     status: ProjectStatus | None = None
     attrs: dict[str, str | None] | None = None  # None value clears the attribute
@@ -158,7 +155,6 @@ class ProjectCard(CamelModel):
     product_type: str | None
     plm_code: str | None
     plm_name: str | None
-    plm_project_code: str | None
     pra_date: date | None  # None: made before P9n (PRA 미정)
     source: ProjectSource
     status: ProjectStatus

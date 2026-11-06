@@ -41,7 +41,6 @@ def test_pm_creates_an_erp_project_with_no_related_team(api, erp):
         productType="SOC",
         plmCode="PLM-1",
         plmName="A-Chip Platform",
-        plmProjectCode="PPC-1",
     )
     assert p["source"] == "ERP"
     assert p["status"] == "ONGOING"
@@ -58,20 +57,18 @@ def _body(code, name="x", source="LOCAL", **fields):
         "productType": "SOC",
         "plmCode": f"LPLM-{code}",
         "plmName": "Platform",
-        "plmProjectCode": "PPC-1",
         "praDate": "2026-12-01",
         **fields,
     }
 
 
-def test_new_project_needs_all_seven_fields(api):
+def test_new_project_needs_all_six_fields(api):
     r = api.post(BASE, json={"code": "L1", "name": "x", "source": "LOCAL"}, headers=PM)
     assert r.status_code == 400
     assert {f["field"] for f in r.json()["fields"]} == {
         "productType",
         "plmCode",
         "plmName",
-        "plmProjectCode",
         "praDate",
     }
     r = api.post(BASE, json=_body("L1", plmName=""), headers=PM)
@@ -81,6 +78,7 @@ def test_new_project_needs_all_seven_fields(api):
 def test_erp_source_needs_an_erp_plm_code(api, erp):
     r = api.post(BASE, json=_body("PRJ1", source="ERP", plmCode="NOPE"), headers=PM)
     assert r.status_code == 400
+    assert r.json()["message"] == "전사에 없는 PLM Project Code입니다"
     assert r.json()["fields"] == [{"field": "plmCode", "reason": "NOT_IN_ERP", "detail": "NOPE"}]
 
 
@@ -104,9 +102,9 @@ def test_erp_values_must_match_the_erp_row(api, erp):
 
 
 def test_a_value_empty_in_the_erp_row_is_typed_by_the_pm(api, admin_conn):
-    add_erp_project(admin_conn, "PRJ1", "A-Chip", plm_project_code=None)
-    p = create_project(api, "PRJ1", "A-Chip", source="ERP", plmProjectCode="PPC-TYPED")
-    assert _hub(api, p["id"])["plmProjectCode"] == "PPC-TYPED"
+    add_erp_project(admin_conn, "PRJ1", "A-Chip", plm_name=None)
+    p = create_project(api, "PRJ1", "A-Chip", source="ERP", plmName="Typed")
+    assert _hub(api, p["id"])["plmName"] == "Typed"
 
 
 def test_an_erp_row_registers_once(api, erp):
@@ -116,6 +114,7 @@ def test_an_erp_row_registers_once(api, erp):
     body = _body("PRJ1-B", source="ERP", plmCode="PLM-1", plmName="A-Chip Platform")
     r = api.post(BASE, json=body, headers=PM)
     assert r.status_code == 409
+    assert r.json()["message"] == "이미 다른 Project가 쓰는 PLM Project Code입니다"
     assert r.json()["fields"] == [
         {"field": "plmCode", "reason": "IN_USE", "detail": str(first["id"])}
     ]
@@ -178,14 +177,14 @@ def test_patch_values_status_and_extension_attributes(api):
         headers=PM,
         json={
             "name": "새 이름",
-            "plmProjectCode": "PPC-9",
+            "plmName": "새 PLM",
             "status": "CLOSED",
             "attrs": {"owner_div": "System LSI"},
         },
     )
     assert r.status_code == 200
     card = _hub(api, p["id"])
-    assert (card["name"], card["plmProjectCode"], card["status"]) == ("새 이름", "PPC-9", "CLOSED")
+    assert (card["name"], card["plmName"], card["status"]) == ("새 이름", "새 PLM", "CLOSED")
     assert card["attrs"] == [{"key": "owner_div", "label": "담당 사업부", "value": "System LSI"}]
     api.patch(f"{BASE}/{p['id']}", json={"attrs": {"owner_div": None}}, headers=PM)
     assert _hub(api, p["id"])["attrs"] == [
@@ -209,24 +208,23 @@ def test_erp_changes_show_as_a_diff_and_only_chosen_fields_resync(api, admin_con
         productType="SOC",
         plmCode="PLM-1",
         plmName="A-Chip Platform",
-        plmProjectCode="PPC-1",
     )
     assert _hub(api, p["id"])["erpDiff"] == []
     with admin_conn.cursor() as cur:
         cur.execute(
-            "UPDATE DEV_ERP_PROJECT SET PLM_NAME = 'v2', PLM_PROJECT_CODE = 'PPC-2'"
+            "UPDATE DEV_ERP_PROJECT SET PLM_NAME = 'v2', PRA_DATE = DATE '2026-12-15'"
             " WHERE PROJECT_CODE = 'PRJ1'"
         )
     admin_conn.commit()
     assert _hub(api, p["id"])["erpDiff"] == [
         {"field": "plmName", "ours": "A-Chip Platform", "erp": "v2"},
-        {"field": "plmProjectCode", "ours": "PPC-1", "erp": "PPC-2"},
+        {"field": "praDate", "ours": "2099-12-31", "erp": "2026-12-15"},
     ]
     r = api.post(f"{BASE}/{p['id']}/resync", json={"fields": ["plmName"]}, headers=PM)
     assert r.status_code == 200
     card = _hub(api, p["id"])
     assert card["plmName"] == "v2"
-    assert card["erpDiff"] == [{"field": "plmProjectCode", "ours": "PPC-1", "erp": "PPC-2"}]
+    assert card["erpDiff"] == [{"field": "praDate", "ours": "2099-12-31", "erp": "2026-12-15"}]
 
 
 def test_pra_date_is_stored_and_may_differ_from_the_erp_row(api, admin_conn):
@@ -290,6 +288,23 @@ def test_resync_rejects_unknown_fields_and_the_nickname(api, erp):
         assert r.status_code == 400, field
 
 
+def test_resync_refuses_the_removed_plm_project_code(api, erp):
+    # Only a screen opened before the deployment can still send it (P9zr).
+    p = create_project(
+        api, "PRJ1", "A-Chip", source="ERP", plmCode="PLM-1", plmName="A-Chip Platform"
+    )
+    r = api.post(f"{BASE}/{p['id']}/resync", json={"fields": ["plmProjectCode"]}, headers=PM)
+    assert r.status_code == 400
+    assert r.json()["fields"][0]["reason"] == "UNKNOWN_FIELD"
+
+
+def test_create_and_patch_ignore_the_removed_plm_project_code(api):
+    p = create_project(api, plmProjectCode="PPC-OLD")
+    r = api.patch(f"{BASE}/{p['id']}", json={"plmProjectCode": "PPC-NEW"}, headers=PM)
+    assert r.status_code == 200
+    assert "plmProjectCode" not in _hub(api, p["id"])
+
+
 def test_erp_project_cannot_edit_what_its_erp_row_has(api, erp):
     p = create_project(
         api, "PRJ1", "A-Chip", source="ERP", plmCode="PLM-1", plmName="A-Chip Platform"
@@ -304,21 +319,17 @@ def test_erp_project_cannot_edit_what_its_erp_row_has(api, erp):
 
 
 def test_erp_project_fills_what_its_erp_row_lacks(api, admin_conn):
-    add_erp_project(admin_conn, "PRJ1", "A-Chip", plm_project_code=None)
-    p = create_project(api, "PRJ1", "A-Chip", source="ERP", plmProjectCode="PPC-A")
-    r = api.patch(f"{BASE}/{p['id']}", json={"plmProjectCode": "PPC-B"}, headers=PM)
+    add_erp_project(admin_conn, "PRJ1", "A-Chip", plm_name=None)
+    p = create_project(api, "PRJ1", "A-Chip", source="ERP", plmName="A")
+    r = api.patch(f"{BASE}/{p['id']}", json={"plmName": "B"}, headers=PM)
     assert r.status_code == 200
-    assert _hub(api, p["id"])["plmProjectCode"] == "PPC-B"
+    assert _hub(api, p["id"])["plmName"] == "B"
 
 
 def _project_of_a_repeated_code(api, admin_conn):
     """PRJ1 has two ERP rows (variants); ours was registered from the PLM-0013 one."""
-    add_erp_project(
-        admin_conn, "PRJ1", "A-Chip", plm_code="PLM-0012", plm_name="A", plm_project_code="PPC-1"
-    )
-    add_erp_project(
-        admin_conn, "PRJ1", "Uly", plm_code="PLM-0013", plm_name="U", plm_project_code="PPC-2"
-    )
+    add_erp_project(admin_conn, "PRJ1", "A-Chip", plm_code="PLM-0012", plm_name="A")
+    add_erp_project(admin_conn, "PRJ1", "Uly", plm_code="PLM-0013", plm_name="U")
     return create_project(
         api,
         "PRJ1",
@@ -327,7 +338,6 @@ def _project_of_a_repeated_code(api, admin_conn):
         productType="SOC",
         plmCode="PLM-0013",
         plmName="U",
-        plmProjectCode="PPC-2",
     )
 
 
@@ -337,16 +347,12 @@ def test_hub_compares_with_the_erp_row_of_our_plm_code(api, admin_conn):
     assert card["erpDiff"] == []  # the other variant's values are not a difference
     assert card["erpRowMissing"] is False
     with admin_conn.cursor() as cur:
-        cur.execute(
-            "UPDATE DEV_ERP_PROJECT SET PLM_PROJECT_CODE = 'PPC-3' WHERE PLM_CODE = 'PLM-0013'"
-        )
+        cur.execute("UPDATE DEV_ERP_PROJECT SET PLM_NAME = 'U2' WHERE PLM_CODE = 'PLM-0013'")
     admin_conn.commit()
-    assert _hub(api, p["id"])["erpDiff"] == [
-        {"field": "plmProjectCode", "ours": "PPC-2", "erp": "PPC-3"}
-    ]
-    r = api.post(f"{BASE}/{p['id']}/resync", json={"fields": ["plmProjectCode"]}, headers=PM)
+    assert _hub(api, p["id"])["erpDiff"] == [{"field": "plmName", "ours": "U", "erp": "U2"}]
+    r = api.post(f"{BASE}/{p['id']}/resync", json={"fields": ["plmName"]}, headers=PM)
     assert r.status_code == 200
-    assert _hub(api, p["id"])["plmProjectCode"] == "PPC-3"
+    assert _hub(api, p["id"])["plmName"] == "U2"
 
 
 def test_plm_code_is_the_link_so_it_cannot_be_resynced(api, admin_conn):
@@ -363,7 +369,7 @@ def test_hub_says_when_no_erp_row_has_our_plm_code_and_the_pm_relinks(api, admin
     card = _hub(api, p["id"])
     assert card["erpRowMissing"] is True
     assert card["erpDiff"] == []
-    r = api.post(f"{BASE}/{p['id']}/resync", json={"fields": ["plmProjectCode"]}, headers=PM)
+    r = api.post(f"{BASE}/{p['id']}/resync", json={"fields": ["plmName"]}, headers=PM)
     assert r.status_code == 409
     # Nothing is locked without a linked row, so the PM can enter the new PLM code.
     r = api.patch(f"{BASE}/{p['id']}", json={"plmCode": "PLM-NEW"}, headers=PM)

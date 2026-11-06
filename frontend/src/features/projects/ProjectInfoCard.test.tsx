@@ -66,10 +66,7 @@ describe("ProjectInfoCard", () => {
     expect(screen.getByText("SoC")).toBeInTheDocument();
     expect(screen.getByText("System LSI")).toBeInTheDocument();
     expect(screen.getByText("진행 중")).toBeInTheDocument();
-    expect(screen.getByText("PLM-0012").parentElement).toHaveTextContent(
-      "PLM Functional Project Code",
-    );
-    expect(screen.getByText("PPC-0012").parentElement).toHaveTextContent("PLM Project Code");
+    expect(screen.getByText("PLM-0012").parentElement).toHaveTextContent("PLM Project Code");
     expect(screen.queryByText(/전사 값과 다름/)).not.toBeInTheDocument();
   });
 
@@ -99,7 +96,7 @@ describe("ProjectInfoCard", () => {
       ...CARD,
       erpDiff: [
         { field: "plmName", ours: "A-Chip Platform", erp: "v2" },
-        { field: "plmProjectCode", ours: "PPC-0012", erp: "PPC-0013" },
+        { field: "praDate", ours: "2026-12-15", erp: "2027-01-31" },
       ],
     });
     expect(screen.getByText("전사 값과 다름 2")).toBeInTheDocument();
@@ -122,9 +119,7 @@ describe("ProjectInfoCard", () => {
   it("says when no ERP row has our PLM code, instead of comparing", () => {
     show({ ...CARD, source: "ERP", erpRowMissing: true });
     expect(
-      screen.getByText(
-        "전사에서 PLM Functional Project Code를 찾을 수 없음 · 편집에서 고치면 비교합니다",
-      ),
+      screen.getByText("전사에서 PLM Project Code를 찾을 수 없음 · 편집에서 고치면 비교합니다"),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "비교·재동기화" })).not.toBeInTheDocument();
   });
@@ -135,7 +130,6 @@ describe("ProjectInfoCard", () => {
     "PLM Project Code",
     "Project NickName",
     "Project Code",
-    "PLM Functional Project Code",
     "PRA Date",
   ];
   const LOCKED = EDIT_LABELS.filter(
@@ -151,7 +145,7 @@ describe("ProjectInfoCard", () => {
   it("lists the edit fields in form order with Project NickName, Project Code and PRA Date required", async () => {
     const dialog = await openEdit();
     const labels = [...dialog.querySelectorAll("label")].map((l) => l.textContent);
-    expect(labels.slice(0, 7)).toEqual(EDIT_LABELS);
+    expect(labels.slice(0, 6)).toEqual(EDIT_LABELS);
     const required = [...dialog.querySelectorAll("label.ant-form-item-required")];
     expect(required.map((l) => l.textContent)).toEqual([
       "Project NickName",
@@ -182,10 +176,10 @@ describe("ProjectInfoCard", () => {
   it("unlocks a value the ERP row lacks", async () => {
     const dialog = await openEdit({
       ...CARD,
-      erpDiff: [{ field: "plmProjectCode", ours: "PPC-0012", erp: null }],
+      erpDiff: [{ field: "plmName", ours: "A-Chip Platform", erp: null }],
     });
-    expect(within(dialog).getByLabelText("PLM Project Code")).toBeEnabled();
-    expect(within(dialog).getByLabelText("PLM Project Name")).toBeDisabled();
+    expect(within(dialog).getByLabelText("PLM Project Name")).toBeEnabled();
+    expect(within(dialog).getByLabelText("Product Type")).toBeDisabled();
   });
 
   it.each([
@@ -201,8 +195,8 @@ describe("ProjectInfoCard", () => {
     const dialog = await openEdit({ ...CARD, source: "LOCAL" });
     await userEvent.clear(within(dialog).getByLabelText("Project NickName"));
     await userEvent.type(within(dialog).getByLabelText("Project NickName"), "A-Chip 2");
-    await userEvent.clear(within(dialog).getByLabelText("PLM Project Code"));
-    await userEvent.type(within(dialog).getByLabelText("PLM Project Code"), "PPC-0099");
+    await userEvent.clear(within(dialog).getByLabelText("PLM Project Name"));
+    await userEvent.type(within(dialog).getByLabelText("PLM Project Name"), "A-Chip v2");
     await userEvent.clear(within(dialog).getByLabelText("담당 사업부"));
     await userEvent.click(within(dialog).getByRole("button", { name: "저장" }));
     await waitFor(() =>
@@ -210,8 +204,7 @@ describe("ProjectInfoCard", () => {
         name: "A-Chip 2",
         productType: "SOC",
         plmCode: "PLM-0012",
-        plmName: "A-Chip Platform",
-        plmProjectCode: "PPC-0099",
+        plmName: "A-Chip v2",
         praDate: "2026-12-15",
         attrs: { owner_div: null },
       }),

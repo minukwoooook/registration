@@ -150,10 +150,10 @@
 ## 3. Project 허브 (Project와 Revision 추가)
 
 - 신규 Project: 전사 목록에서 검색해 선택하면 값이 자동으로 채워진다. 목록에 없으면 직접 입력한다(LOCAL). [ADR-0027](adr/0027-erp-link-by-plm-code-free-project-code.md)
-  - 입력 항목(순서대로)은 Product Type, PLM Project Name, PLM Project Code, Project NickName, Project Code, PLM Functional Project Code, PRA Date(달력)이고 ERP·LOCAL 모두 7개 필수다.
+  - 입력 항목(순서대로)은 Product Type, PLM Project Name, PLM Project Code, Project NickName, Project Code, PRA Date(달력)이고 ERP·LOCAL 모두 6개 필수다.
   - PRA Date는 지원 기간의 기본 종료일이다(4장 '지원 기간'). 전사 행을 고르면 그 행의 PRA로 미리 채우고 고칠 수 있다(잠그지 않는다). 전사 값이 비어 있으면 빈 달력이고 입력해야 저장된다. [ADR-0028](adr/0028-support-end-by-project-pra-date.md)
-  - 전사 행을 고르면 Product Type, PLM Project Name, PLM Project Code, PLM Functional Project Code는 전사 값으로 고정되고(그 칸의 전사 값이 비어 있으면 입력한다), Project NickName과 Project Code는 고칠 수 있다.
-  - 전사 행이 이미 등록되었는지는 PLM Functional Project Code로 판단한다. 같은 PLM Functional Project Code는 두 Project가 쓸 수 없다. 같은 Project Code의 변형은 각각 등록할 수 있다(Project Code는 다르게).
+  - 전사 행을 고르면 Product Type, PLM Project Name, PLM Project Code는 전사 값으로 고정되고(그 칸의 전사 값이 비어 있으면 입력한다), Project NickName과 Project Code는 고칠 수 있다.
+  - 전사 행이 이미 등록되었는지는 PLM Project Code로 판단한다. 같은 PLM Project Code는 두 Project가 쓸 수 없다. 같은 Project Code의 변형은 각각 등록할 수 있다(Project Code는 다르게).
   - Milestone·Revision 후보·알람은 우리 Project Code로 전사 데이터를 찾는다. Project Code를 전사와 다르게 고치면 그 Project에는 전사 Milestone이 없다. Related Team은 자동으로 정하지 않는다. 생성 직후에는 비어 있고, ADMIN이 매핑하면 그때부터 그 팀의 "내 팀" Project가 된다.
 - 전사 Project에서 가져온 값과 전사의 현재 값이 다르면 "전사 값과 다름"을 표시하고 [재동기화]를 제공한다. [ADR-0003](adr/0003-snapshot-erp-project.md)
 - 상단에 [← Project System 현황]을 둔다. 누르면 목록의 필터, 정렬, 스크롤이 복원된다.
@@ -176,9 +176,9 @@
   - 알람, 축약(S1 Project System 현황의 작은 칩): `알람 <Milestone> D-N`(지났으면 `D+N`). S1은 "추가 필요" 열과 함께 보이므로 축약형을 쓴다.
 - Revision 이름은 전사 목록을 먼저 보여주고, 없으면 직접 입력한다. 저장할 때 대문자로 바꾸고 공백을 없앤다('evt 1' → 'EVT1'). 전사 Milestone과 맞출 때는 전사 쪽 이름도 같은 방식으로 정규화한다.
 - Project Code 변경은 코드와 이력만 바꾸고 SOURCE는 바꾸지 않는다. 그 코드를 이미 다른 Project가 쓰고 있으면 막고, 그 Project로 가는 링크를 보여준다. System 담당자에게 따로 알리지는 않는다.
-- 연결된 전사 행은 우리 PLM Functional Project Code와 같은 PLM_CODE의 행이다(전사 Table에는 같은 PROJECT_CODE의 변형 행이 여러 개 있을 수 있고 PLM_CODE가 유일하다). 비교·재동기화는 그 행과만 한다. PLM Functional Project Code는 연결 키라 비교하지 않는다. 그 행이 없으면 비교하지 않고 "전사에서 PLM Functional Project Code를 찾을 수 없음"을 안내한다. [ADR-0025](adr/0025-erp-row-by-plm-code.md)
-  - 전사 값과 비교·재동기화하는 필드는 PLM Project Name, Product Type, PLM Project Code, PRA Date다. PRA Date는 편집에서도 늘 고칠 수 있고 필수다(비울 수 없다). 전사 PRA가 비어 있으면 PRA Date는 비교하지 않는다. Project NickName과 Project Code는 우리 값이라 비교하지 않는다.
-  - 편집: ERP Project의 Product Type, PLM Project Name, PLM Project Code, PLM Functional Project Code는 연결된 전사 행에 값이 있으면 고칠 수 없고 [재동기화]로만 바뀐다. 전사 행을 찾지 못하면 모두 고칠 수 있다(PLM Functional Project Code를 고쳐 다시 연결한다). LOCAL은 모두 고칠 수 있고, PLM Functional Project Code를 전사에 있는 값으로 바꾸면 ERP가 된다(우리 값은 덮어쓰지 않고 차이는 "전사 값과 다름"으로 보인다). [ADR-0027](adr/0027-erp-link-by-plm-code-free-project-code.md)
+- 연결된 전사 행은 우리 PLM Project Code와 같은 PLM_CODE의 행이다(전사 Table에는 같은 PROJECT_CODE의 변형 행이 여러 개 있을 수 있고 PLM_CODE가 유일하다). 비교·재동기화는 그 행과만 한다. PLM Project Code는 연결 키라 비교하지 않는다. 그 행이 없으면 비교하지 않고 "전사에서 PLM Project Code를 찾을 수 없음"을 안내한다. [ADR-0025](adr/0025-erp-row-by-plm-code.md)
+  - 전사 값과 비교·재동기화하는 필드는 PLM Project Name, Product Type, PRA Date다. PRA Date는 편집에서도 늘 고칠 수 있고 필수다(비울 수 없다). 전사 PRA가 비어 있으면 PRA Date는 비교하지 않는다. Project NickName과 Project Code는 우리 값이라 비교하지 않는다.
+  - 편집: ERP Project의 Product Type, PLM Project Name, PLM Project Code는 연결된 전사 행에 값이 있으면 고칠 수 없고 [재동기화]로만 바뀐다. 전사 행을 찾지 못하면 모두 고칠 수 있다(PLM Project Code를 고쳐 다시 연결한다). LOCAL은 모두 고칠 수 있고, PLM Project Code를 전사에 있는 값으로 바꾸면 ERP가 된다(우리 값은 덮어쓰지 않고 차이는 "전사 값과 다름"으로 보인다). [ADR-0027](adr/0027-erp-link-by-plm-code-free-project-code.md)
 - Revision 이름은 바꿀 수 있고 이력을 남긴다.
 - Revision과 Project는 남은 Registration이 모두 요청자가 삭제할 수 있는 건(아래 '삭제' 규칙)일 때만 삭제할 수 있다. 확인을 받은 뒤 그 Registration들과 함께 지운다. 확인 창에는 함께 지워지는 Registration 수를 보여준다(상태와 상관없이 센다. Revision 삭제에는 P 등록을 넣지 않는다). 하나라도 삭제할 수 없는 건이 있으면 막는다.
 - Project Status(진행/종료): PRA Date가 지나면 "종료 제안" 배지를 보여주고, 전환은 수동으로 한다.
@@ -294,7 +294,7 @@
 - 수신자는 Project 생성자, 해당 Project에 System을 등록한 이력이 있는 사람, System Owner다. Registration이 이미 있으면 그 Registration을 만든 사람도 포함한다.
 - 알람 대상은 **미등록이거나 INCOMPLETE인** System이다. Registration이 IN_PROGRESS, DONE, DEACTIVATED 중 하나가 되면 그 System의 알람을 멈춘다.
 - 화면 표시: 미등록 건은 "추가 필요"(추천, 알림 칩 → System 추가 화면)로, INCOMPLETE 건은 "입력 필요" 칩에 D-N을 덧붙여(→ 입력 화면) 보여준다. Project System 현황의 알림 줄에는 알람이 도래한 INCOMPLETE 건만 칩으로 나온다. 한 건이 두 칩으로 중복되지 않는다.
-- 메일에는 선행 System의 상태와 딥링크를 넣는다. 미등록이면 `/projects/{id}/systems/new?revision={rev}&system={sid}`(P System이면 `revision` 생략), INCOMPLETE이면 `/registrations/{regId}`다. 제목과 본문의 Project 이름은 PLM Project Name을 쓴다(비면 PLM Project Code, 그것도 비면 Project NickName). 팀 Alias는 메일에 쓰지 않는다.
+- 메일에는 선행 System의 상태와 딥링크를 넣는다. 미등록이면 `/projects/{id}/systems/new?revision={rev}&system={sid}`(P System이면 `revision` 생략), INCOMPLETE이면 `/registrations/{regId}`다. 제목과 본문의 Project 이름은 PLM Project Name을 쓴다(비면 Project NickName). 팀 Alias는 메일에 쓰지 않는다.
 - 같은 대상(규칙, Project, Revision, 단계)의 메일은 수신자 전원을 한 통에 담는다(→ 메일 수신자).
 - `NOTI_LOG`의 UK(규칙, Project, Revision, 일수, 수신자)로 중복 발송을 막는다. P System은 Revision을 NULL로 기록해, 기준 Revision이 바뀌어도 같은 단계는 한 번만 보낸다.
 
@@ -406,7 +406,7 @@
 - **Default System 자동 등록**(Project 생성, Revision 생성, "기존 진행 중 Project에 적용")으로 만들어지자마자 등록 완료가 된 건은 **수신자별, Project·Revision별로 묶어** 한 통으로 보낸다. 묶을 건이 그 수신자에게 1개뿐이면 건별 메일과 같다. 같은 요청에서 입력이 남아 INCOMPLETE로 만들어진 건은 묶음에 넣지 않고, 나중에 처음 등록 완료가 될 때 건별로 보낸다.
   - 제목 `[등록 완료] <Project>/<Revision> · System <N>건`(P System은 Revision 생략, Project 이름은 PLM Project Name).
   - 본문은 맨 위에 그 Project의 허브(`/projects/{projectId}`) 바로가기, 이어서 Project·Revision 요약과 System 이름 목록이다. 입력 값은 넣지 않는다.
-- 제목은 `[등록 완료] <Project>/<Revision> · <System 이름>`(P System은 Revision 생략)이다. Project 이름은 PLM Project Name을 쓴다(비면 PLM Project Code, 그것도 비면 Project NickName).
+- 제목은 `[등록 완료] <Project>/<Revision> · <System 이름>`(P System은 Revision 생략)이다. Project 이름은 PLM Project Name을 쓴다(비면 Project NickName).
 - 본문은 **HTML**이다(메일 인프라가 HTML 본문을 그대로 발송한다). 인라인 스타일과 표 레이아웃만 쓴다. 위에서 아래로 다음 순서다.
   1. 입력 화면 바로가기(`/registrations/{regId}`의 Direct Access URL)를 **맨 위**에 둔다.
   2. 한 줄 요약과 정보 표: Project, Revision(P System은 생략), System, 등록 완료 시각.

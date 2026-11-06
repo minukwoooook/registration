@@ -67,6 +67,7 @@
 | [P9zp 트랜잭션 경계](plan/P9zp-transaction-boundary.md) | 완료 | 2026-11-05 | `p9zp-done` |
 | [P9zo Sync Query](plan/P9zo-sync-query.md) | 완료 | 2026-11-05 | `p9zo-done` |
 | [P9zq User Defined Item 입력 안내](plan/P9zq-user-defined-item-guidance.md) | 완료 | 2026-11-05 | `p9zq-done` |
+| [P9zr PLM_PROJECT_CODE 삭제 · PLM Project Code 이름 정리](plan/P9zr-remove-plm-project-code.md) | 완료 | 2026-11-06 | `p9zr-done` |
 | P10 이관 준비 | 대기 | | |
 | P11 배치 연동 (Airflow) | 대기 | | |
 
@@ -75,16 +76,14 @@
 P10(이관 준비) 이전에 정리해 둔 것이다. 각 항목의 출처는 괄호 안의 기록이다.
 
 **P10 이관 문서에 넣을 것**
-- `V_` View(`R_V_ERP_*`, `R_V_HR_USER`)를 회사 실제 테이블 위에 다시 정의할 때 새 이름을 쓴다 ([notes.md](progress/notes.md) 「DB 객체 `R_` 접두어」).
+- `R_V_ERP_MILESTONE`을 회사 실제 테이블 위에 다시 정의한다(`R_V_ERP_PROJECT`, `R_V_HR_USER`는 연계 완료) ([notes.md](progress/notes.md) 「DB 객체 `R_` 접두어」).
 - `VITE_PORTAL_ORIGIN`, `MAIL_LINK_BASE` 값 ([notes.md](progress/notes.md) 「포털 연동 확정」).
-- 회사 DB에 `V013`을 적용한 뒤 기존 System의 `SYSTEM_GROUP`을 ADMIN이 DB에서 채운다 ([P9a](progress/P9a-system-group.md)).
-- 회사 DB에 `V014` 적용 ([P9c](progress/P9c-system-edit.md)).
-- 회사 DB에 `V016` 적용, 회사의 `R_V_ERP_PROJECT`를 BOI_CODE 대신 PLM_PROJECT_CODE로 다시 정의 ([P9l](progress/P9l-plm-project-code.md)).
-- 회사 DB에 `V017` 적용 전 `R_PROJECT.PLM_CODE` 중복 점검·정리(`db/company/003_plm_code_duplicates.sql`) ([P9m](progress/P9m-plm-first-project-form.md)).
-- 회사 DB에 `V018` 적용, 회사의 `R_V_ERP_PROJECT`에 PRA 컬럼을 `PRA_DATE`로 추가(`db/company/004_pra_date.sql`). 기존 Project의 PRA는 채우지 않는다(사용자 결정, 2026-10-19). 그래서 MTO로 DONE이던 Registration이 다음 재계산에서 IN_PROGRESS로 돌아가고, PM이 허브에서 PRA를 입력하거나 재동기화하면 다시 계산된다. `V_REG_SUMMARY`의 `MTO_DATE`가 `PRA_DATE`로 바뀐 것을 System 담당자에게 알린다 ([P9n](progress/P9n-project-pra-date.md)).
-- 회사 DB에 `V019`를 백엔드 배포보다 먼저 적용한다(없으면 S8 입력 정의·입력 폼이 500 `ORA-00904 INPUT_GROUP`). 적용 전에 이름이 `Common`(대소문자 무시)인 Item별 Input Group(Sub Category Section)이나 공통 Section 이름을 바꾼 System이 있는지 점검한다(있으면 다음 Draft 저장이 400이 되거나 이름이 `Common`으로 돌아간다) ([P9zg](progress/P9zg-input-group.md)).
-- 회사 DB에 `V020` 적용(`R_CODE` IN_PROGRESS 표시명을 '등록 완료'로). 코드표 이름을 읽는 System 담당자에게 알린다 ([P9zn](progress/P9zn-add-and-registered-wording.md)).
-- 회사 DB에 `V022`(Section Item 입력 안내 컬럼)를 백엔드 배포보다 먼저 적용한다 ([P9zq](progress/P9zq-user-defined-item-guidance.md)).
+- 회사 DB `V023` 적용([P9zr](plan/P9zr-remove-plm-project-code.md) → 이관):
+  - 적용 전에 `SELECT QUERY_ID, PURPOSE FROM R_ADMIN_QUERY WHERE UPPER(SQL_TEXT) LIKE '%PLM_PROJECT_CODE%'`로 저장된 SQL을 점검하고, 행이 나오면 그 SQL을 고친다(Sync Query도 함께 찾아진다). 그대로 두면 실행할 때 `ORA-00904`가 난다.
+  - 배포 순서는 백엔드·프론트 → `V023`이다(`V019`, `V022`와 반대). 구버전 백엔드는 이 컬럼을 조회하므로 `V023`을 먼저 적용하면 Project 조회 전체가 실패한다. 프론트는 백엔드와 함께 배포하고, 열려 있던 화면은 새로고침해야 한다.
+  - 회사 `R_V_ERP_PROJECT`에서 컬럼이 이미 빠졌다면 현재 배포본의 전사 조회(전사 검색, ERP Project 허브, 수정, 재동기화)가 `ORA-00904`로 실패한다. 먼저 확인하고, 실패하면 이 단계를 우선 배포한다.
+  - 사용자에게 공지한다: 'PLM Project Code'가 이제 PLM-0012 같은 값을 보여 주고, 예전 PPC-0012 값은 없어진다.
+  - `docs/db-guide.html`의 옛 컬럼·화면 이름은 사용자가 고친다(에이전트 접근 막힘).
 - 실제 Jira 연결 확인(`jira_project_admin` 플러그인, `JIRA_BASE_URL`, `at.sec` PAT)은 회사 환경에서 한다 ([P5](progress/P5-registration-extensions.md)).
 
 **외부 전달**

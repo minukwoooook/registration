@@ -7,10 +7,10 @@ from typing import Any
 # The PLM code links our Project to its ERP row, so it is never a difference (ADR-0025).
 # The NickName (projectName) is ours (ADR-0027). The PRA Date is a default the PM may change
 # and is compared only when the ERP row has one (ADR-0028).
-ERP_FIELDS = ("plmName", "productType", "plmProjectCode", "praDate")
+ERP_FIELDS = ("plmName", "productType", "praDate")
 
 # Fields an ERP Project takes from its ERP row; the PM fills them only where the row is empty.
-LOCKED_FIELDS = ("productType", "plmName", "plmProjectCode", "plmCode")
+LOCKED_FIELDS = ("productType", "plmName", "plmCode")
 
 
 def normalize_revision(name: str) -> str:

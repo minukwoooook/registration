@@ -19,7 +19,6 @@ class ProjectRow:
     product_type: str | None
     plm_code: str | None
     plm_name: str | None
-    plm_project_code: str | None
     pra_date: date | None  # the default support end (ADR-0028)
     source: str
     status: str
@@ -28,13 +27,13 @@ class ProjectRow:
 
 _COLS = (
     "PROJECT_ID, PROJECT_CODE, PROJECT_NAME, PRODUCT_TYPE_CODE, PLM_CODE, PLM_NAME,"
-    " PLM_PROJECT_CODE, PRA_DATE, SOURCE, STATUS, CREATED_BY"
+    " PRA_DATE, SOURCE, STATUS, CREATED_BY"
 )
 
 
 def _row(r) -> ProjectRow:
-    pra = r[7]
-    return ProjectRow(*r[:7], pra.date() if pra else None, *r[8:])
+    pra = r[6]
+    return ProjectRow(*r[:6], pra.date() if pra else None, *r[7:])
 
 
 def get(conn: oracledb.Connection, project_id: int) -> ProjectRow | None:
@@ -73,15 +72,14 @@ def insert(conn: oracledb.Connection, p: ProjectIn, user_id: str) -> int:
         new_id = cur.var(int)
         cur.execute(
             "INSERT INTO R_PROJECT (PROJECT_CODE, PROJECT_NAME, PRODUCT_TYPE_CODE, PLM_CODE,"
-            " PLM_NAME, PLM_PROJECT_CODE, PRA_DATE, SOURCE, CREATED_BY, UPDATED_BY)"
-            " VALUES (:code, :name, :pt, :pc, :pn, :ppc, :pra, :src, :u, :u)"
+            " PLM_NAME, PRA_DATE, SOURCE, CREATED_BY, UPDATED_BY)"
+            " VALUES (:code, :name, :pt, :pc, :pn, :pra, :src, :u, :u)"
             " RETURNING PROJECT_ID INTO :new_id",
             code=p.code,
             name=p.name,
             pt=p.product_type,
             pc=p.plm_code,
             pn=p.plm_name,
-            ppc=p.plm_project_code,
             pra=p.pra_date,
             src=p.source,
             u=user_id,
@@ -95,7 +93,7 @@ def update(conn: oracledb.Connection, p: ProjectRow, user_id: str) -> None:
         cur.execute(
             "UPDATE R_PROJECT SET PROJECT_CODE = :code, PROJECT_NAME = :name,"
             " PRODUCT_TYPE_CODE = :pt, PLM_CODE = :pc, PLM_NAME = :pn,"
-            " PLM_PROJECT_CODE = :ppc, PRA_DATE = :pra,"
+            " PRA_DATE = :pra,"
             " SOURCE = :src, STATUS = :st, UPDATED_BY = :u, UPDATED_AT = SYSTIMESTAMP"
             " WHERE PROJECT_ID = :id",
             code=p.code,
@@ -103,7 +101,6 @@ def update(conn: oracledb.Connection, p: ProjectRow, user_id: str) -> None:
             pt=p.product_type,
             pc=p.plm_code,
             pn=p.plm_name,
-            ppc=p.plm_project_code,
             pra=p.pra_date,
             src=p.source,
             st=p.status,

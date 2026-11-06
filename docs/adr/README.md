@@ -40,5 +40,8 @@
 | [0032](0032-pm-wording-add-and-registered.md) | PM 화면 용어: Registration 생성은 "추가", IN_PROGRESS는 "등록 완료" | ui |
 | [0033](0033-sync-query-writes-to-system-db.md) | Sync Query: 등록 완료·변경을 System 운영 테이블에 쓰는 쿼리를 커밋 후 실행 | domain, backend, db |
 | [0034](0034-commit-before-response-and-after-commit.md) | 응답 전에 커밋하고, 커밋 뒤의 작업은 연결에 등록한다 | backend, api |
+| [0035](0035-drop-plm-project-code.md) | `PROJECT.PLM_PROJECT_CODE`를 지우고 `PLM_CODE`의 화면 이름을 PLM Project Code로 바꾼다 | db, integration, ui |
+
+[0035](0035-drop-plm-project-code.md)는 [0026](0026-plm-project-code-replaces-boi.md)의 `PLM_PROJECT_CODE`와 [0027](0027-erp-link-by-plm-code-free-project-code.md)의 잠금 필드 중 그 값을 대체했다.
 
 [0009](0009-stored-status-single-engine.md)는 "상태는 저장하지 않고 View로 계산"하던 초기 결정을 대체했다.

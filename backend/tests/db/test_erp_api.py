@@ -13,7 +13,6 @@ def erp(admin_conn):
         "A-Chip",
         plm_code="PLM-0012",
         plm_name="A-Chip Platform",
-        plm_project_code="PPC-77",
         pra_date="2026-12-15",
         milestones=[
             ("EVT0", "ML1", "2026-02-01"),
@@ -33,7 +32,6 @@ def _register_prj1(api, code="PRJ1"):
         source="ERP",
         plmCode="PLM-0012",
         plmName="A-Chip Platform",
-        plmProjectCode="PPC-77",
     )
 
 
@@ -46,7 +44,6 @@ def test_search_by_nickname(api, erp):
         "plmCode": "PLM-0012",
         "plmName": "A-Chip Platform",
         "productType": "SOC",
-        "plmProjectCode": "PPC-77",
         "praDate": "2026-12-15",  # the PRA Date the new Project form starts from
         "registeredProjectId": None,
     }
@@ -92,12 +89,6 @@ def test_search_works_when_an_erp_name_is_null(api, erp, admin_conn):
 
 def test_search_by_plm_code(api, erp):
     got = api.get("/api/v1/erp/projects?q=plm-0012", headers=PM).json()
-    assert [p["code"] for p in got["items"]] == ["PRJ1"]
-    assert got["total"] == 1
-
-
-def test_search_by_plm_project_code(api, erp):
-    got = api.get("/api/v1/erp/projects?q=ppc-77", headers=PM).json()
     assert [p["code"] for p in got["items"]] == ["PRJ1"]
     assert got["total"] == 1
 
