@@ -105,24 +105,27 @@ export function SyncTestPanel({
     {
       title: "바인드",
       key: "name",
+      width: "28%",
       render: (_: unknown, b: SyncBind) => <span style={{ fontFamily: MONO }}>:{b.name}</span>,
     },
-    { title: "뜻", dataIndex: "label", key: "label" },
+    { title: "뜻", dataIndex: "label", key: "label", width: "20%" },
     {
       title: "Section",
       key: "section",
+      width: "20%",
       render: (_: unknown, b: SyncBind) => itemSectionOf(b)?.name ?? "",
     },
     {
       title: "값",
       key: "value",
+      width: "32%",
       render: (_: unknown, b: SyncBind) => {
         if (!used.has(b.name)) return "쿼리에서 안 씀";
         if (b.name === "item_name" && items.length > 0)
           return `Item마다 실행 · ${items.map((i) => i.itemName).join(", ")}`;
         if (perItem(b))
           return (
-            <Space orientation="vertical" size={4}>
+            <Space orientation="vertical" size={4} style={{ width: "100%" }}>
               {items.map((i) => {
                 const k = cellKey(section!.sectionKey, i.itemName, b.name);
                 return (
@@ -193,7 +196,7 @@ export function SyncTestPanel({
             </Typography.Text>
           </div>
           <Table
-            className="reg-bind-table"
+            tableLayout="fixed"
             size="small"
             rowKey="name"
             pagination={false}

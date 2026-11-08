@@ -325,13 +325,6 @@ button.reg-stat[aria-pressed="true"] {
   gap: 14px;
   align-items: start;
 }
-/* S8 Sync: a long value wraps in its cell; what still does not fit scrolls inside the table. */
-.reg-bind-table {
-  overflow-x: auto;
-}
-.reg-bind-table.ant-table-wrapper .ant-table-tbody > tr > td:last-child {
-  overflow-wrap: anywhere;
-}
 
 /* S8: one panel, form | settings; compact settings use a Drawer (style.md → 반응형). */
 .reg-definition-panel > .ant-tabs > .ant-tabs-nav {

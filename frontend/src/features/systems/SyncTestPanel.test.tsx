@@ -111,10 +111,13 @@ describe("SyncTestPanel (S8 Sync 샘플로 테스트)", () => {
     expect(screen.queryByText(":in_owner")).not.toBeInTheDocument();
   });
 
-  it("keeps the bind table inside the panel (page.css wraps and scrolls it)", async () => {
+  it("keeps the bind table inside the panel with fixed column shares", async () => {
     show({ selected: 0 });
     await screen.findByText(":in_jira");
-    expect(screen.getByRole("table").closest(".reg-bind-table")).not.toBeNull();
+    const table = screen.getByRole("table");
+    expect(table).toHaveStyle({ tableLayout: "fixed" });
+    const shares = [...table.querySelectorAll("col")].map((c) => c.style.width);
+    expect(shares).toEqual(["28%", "20%", "20%", "32%"]);
   });
 
   it("needs a sample before the test, and fills the Items' saved values per Item", async () => {
@@ -129,6 +132,10 @@ describe("SyncTestPanel (S8 Sync 샘플로 테스트)", () => {
     expect(itemRow).toHaveTextContent("Item마다 실행");
     expect(screen.getByLabelText(":in_owner 값 (CPU)")).toHaveValue("kim");
     expect(screen.getByLabelText(":in_owner 값 (GPU)")).toHaveValue("lee");
+    // the Items' inputs take the cell's width, not their own
+    expect(screen.getByLabelText(":in_owner 값 (CPU)").closest(".ant-space")).toHaveStyle({
+      width: "100%",
+    });
     // the unused bind of this statement is dimmed
     expect(screen.getByText(":in_jira").closest("tr")).toHaveTextContent("쿼리에서 안 씀");
     expect(run).toBeEnabled();
