@@ -68,8 +68,8 @@
 | [P9zo Sync Query](plan/P9zo-sync-query.md) | 완료 | 2026-11-05 | `p9zo-done` |
 | [P9zq User Defined Item 입력 안내](plan/P9zq-user-defined-item-guidance.md) | 완료 | 2026-11-05 | `p9zq-done` |
 | [P9zr PLM_PROJECT_CODE 삭제 · PLM Project Code 이름 정리](plan/P9zr-remove-plm-project-code.md) | 완료 | 2026-11-06 | `p9zr-done` |
-| [P9zs Sync 대상 제한 해제 · 변경 이력 보호](plan/P9zs-sync-target-rules.md) | 진행 중 | | |
-| [P9zt SQL 입력 Tab 들여쓰기 · Sync 바인드 표 넘침](plan/P9zt-query-editor-tab-and-sync-panel.md) | 진행 중 | | |
+| [P9zs Sync 대상 제한 해제 · 변경 이력 보호](plan/P9zs-sync-target-rules.md) | 완료 | 2026-11-08 | `p9zs-done` |
+| [P9zt SQL 입력 Tab 들여쓰기 · Sync 바인드 표 넘침](plan/P9zt-query-editor-tab-and-sync-panel.md) | 완료 | 2026-11-08 | `p9zt-done` |
 | P10 이관 준비 | 대기 | | |
 | P11 배치 연동 (Airflow) | 대기 | | |
 
@@ -86,6 +86,7 @@ P10(이관 준비) 이전에 정리해 둔 것이다. 각 항목의 출처는 �
   - 회사 `R_V_ERP_PROJECT`에서 컬럼이 이미 빠졌다면 현재 배포본의 전사 조회(전사 검색, ERP Project 허브, 수정, 재동기화)가 `ORA-00904`로 실패한다. 먼저 확인하고, 실패하면 이 단계를 우선 배포한다.
   - 사용자에게 공지한다: 'PLM Project Code'가 이제 PLM-0012 같은 값을 보여 주고, 예전 PPC-0012 값은 없어진다.
   - `docs/db-guide.html`의 옛 컬럼·화면 이름은 사용자가 고친다(에이전트 접근 막힘).
+- 회사 DB `V024` 적용([P9zs](progress/P9zs-sync-target-rules.md)): Sync Query 변경 이력 보호 트리거 2개라 `CREATE TRIGGER` 권한이 필요하다. 이 단계의 백엔드(앱 스키마·`R_` 테이블에도 쓸 수 있음)와 함께 배포한다.
 - 실제 Jira 연결 확인(`jira_project_admin` 플러그인, `JIRA_BASE_URL`, `at.sec` PAT)은 회사 환경에서 한다 ([P5](progress/P5-registration-extensions.md)).
 
 **외부 전달**

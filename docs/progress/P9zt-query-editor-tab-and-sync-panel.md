@@ -9,10 +9,7 @@
 - Tab 들여쓰기: `components/sqlIndent.ts`, `QueryEditor`, Sync 문장 입력칸
 - 바인드 표: 처음에는 값 열에만 `overflow-wrap: anywhere`를 줬다. 사용자 확인에서 Item 단위 문장의 값 열이 40px까지 줄어 글자가 세로로 쌓이는 문제가 나왔다(그 값이 열의 최소 폭을 없앤다). `tableLayout="fixed"`와 열 비율(28/20/20/32%)로 바꾸고 CSS 규칙은 지웠다. Item별 입력칸을 묶는 `Space`도 칸 폭을 따르게 했다.
 - Playwright 1440 / 1100 / 820px: Item 단위 문장, Item 3개(mock 응답), 긴 값과 긴 Item 이름에서 표와 입력칸이 칸 안에 있다. 긴 대상 이름의 오류 안내도 넘치지 않는다. Tab은 실제 브라우저에서 커서·여러 줄·Shift+Tab을 확인했다.
-
-## 남은 일
-
-- 사용자 확인
+- 사용자 확인 후 완료(2026-11-08).
 
 ## 알려진 한계
 
