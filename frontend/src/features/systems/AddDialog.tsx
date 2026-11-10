@@ -361,7 +361,7 @@ function useSuggestedKey(suggest: (name: string) => string) {
     },
     setKey: (value: string) => {
       setKey(value);
-      setEdited(true);
+      setEdited(value !== "");
     },
   };
 }

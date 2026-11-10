@@ -301,7 +301,7 @@ function AddSystemDialog({
             maxLength={30}
             onChange={(e) => {
               setCode(e.target.value);
-              setCodeTyped(true);
+              setCodeTyped(e.target.value !== "");
             }}
           />
         </Form.Item>

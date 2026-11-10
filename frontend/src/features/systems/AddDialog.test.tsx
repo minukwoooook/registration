@@ -161,6 +161,15 @@ describe("AddDialog", () => {
     );
   });
 
+  it("follows the label again once the edited Input Key is cleared", async () => {
+    setup();
+    await choose("Input 추가");
+    await userEvent.type(screen.getByLabelText("Input Key"), "abc");
+    await userEvent.clear(screen.getByLabelText("Input Key"));
+    await userEvent.type(screen.getByLabelText("라벨"), "Owner Email");
+    expect(screen.getByLabelText("Input Key")).toHaveValue("owner_email");
+  });
+
   it("checks Group name clashes and creates a once-only Group with just a name", async () => {
     const p = setup();
     await choose("Group 추가");
@@ -185,6 +194,10 @@ describe("AddDialog", () => {
     expect(screen.getByText("P System에서 쓸 수 없음")).toBeInTheDocument();
     await userEvent.click(screen.getByTitle("User Defined"));
     await userEvent.type(screen.getByLabelText("이름"), "Repository List");
+    expect(screen.getByLabelText("Section Key")).toHaveValue("repository_list");
+    await userEvent.clear(screen.getByLabelText("Section Key"));
+    await userEvent.type(screen.getByLabelText("이름"), "x");
+    await userEvent.type(screen.getByLabelText("이름"), "{Backspace}");
     expect(screen.getByLabelText("Section Key")).toHaveValue("repository_list");
     await choose("추가");
     expect(p.onAddSection).toHaveBeenCalledWith({

@@ -203,6 +203,17 @@ describe("SystemListPage (S7)", () => {
     expect(await screen.findByText("at /admin/systems/1")).toBeInTheDocument();
   });
 
+  it("follows the name again once the edited System Code is cleared", async () => {
+    server.use(http.get(`${API}/admin/systems`, () => HttpResponse.json([])));
+    renderAt(tree, "/admin/systems");
+    await userEvent.click(await screen.findByRole("button", { name: "+ System" }));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.type(within(dialog).getByLabelText("System Code"), "ABC");
+    await userEvent.clear(within(dialog).getByLabelText("System Code"));
+    await userEvent.type(within(dialog).getByLabelText("이름"), "DVFS");
+    expect(within(dialog).getByLabelText("System Code")).toHaveValue("DVFS");
+  });
+
   it("adds a system and goes to its input definition", async () => {
     let body: unknown;
     server.use(
