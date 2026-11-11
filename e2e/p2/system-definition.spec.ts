@@ -254,18 +254,21 @@ test("a P System cannot take a Block Section or a :revision query", async ({
   ).toBeVisible();
 });
 
+// P9zv: moving between tabs keeps the edits and does not ask; leaving the page does.
 test("leaving with unsaved changes asks first", async ({ page, request }) => {
   const s = await createSystem(request, unique("LEAVE"), "PR");
   const app = await openSystem(page, s.id);
   await addInput(app, null, "Text", "A");
-  await app.getByRole("tab", { name: "기본 정보" }).click();
+  await app.getByRole("tab", { name: /^기본 정보/ }).click();
+  await expect(
+    app.getByRole("tab", { name: /^기본 정보/, selected: true }),
+  ).toBeVisible();
+  await app.getByText("← System 목록").click();
   const ask = app.getByRole("dialog", {
     name: "저장하지 않은 변경이 있습니다",
   });
   await expect(ask).toBeVisible();
   await ask.getByRole("button", { name: "계속 편집" }).click();
-  await expect(
-    app.getByRole("tab", { name: "입력 정의", selected: true }),
-  ).toBeVisible();
+  await app.getByRole("tab", { name: /^입력 정의/ }).click();
   await expect(app.getByText("저장 안 됨")).toBeVisible();
 });

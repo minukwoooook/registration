@@ -560,7 +560,7 @@ System 담당자가 등록한 쓰기 문장으로, Registration이 등록 완료
 - 편집 잠금은 두지 않는다. 같은 칸을 두 사람이 고치면 **마지막 저장이 이긴다.** 모든 변경은 `REG_VALUE_HIST`에 남는다. [ADR-0017](adr/0017-changed-fields-last-write-wins.md)
 - 형식 오류(정규식 불일치, 옵션에 없는 값, 값 하나가 4000바이트 초과)는 저장을 막는다. 필수 누락은 저장을 허용하고 상태만 INCOMPLETE가 된다.
   - 쿼리 옵션(Dropdown·Button의 옵션 출처가 QUERY)은 서버가 옵션 쿼리를 다시 실행해 확인한다. 대상은 이번 저장에서 바뀐 칸(값 불러오기 포함)과, 값이 있고 옵션 쿼리가 참조하는 Input(`:in_*`)이 이번 저장에서 바뀐 칸이다(Checkbox Action 재실행과 같은 기준). `:in_*`에는 이번 저장을 반영한 값을 바인딩한다. 목록에 없으면 막고, 옵션 쿼리가 실패해도 막는다. 참조 칸이 바뀌어도 화면은 고른 값을 비우지 않으며, 저장할 때 이 확인으로 걸러진다.
-- System Draft는 편집기의 [저장] 버튼으로 Draft 전체를 저장한다. 저장하지 않은 변경이 있으면 "저장 안 됨"을 표시하고, 떠날 때 경고한다. [버전 발행]을 누르면 먼저 저장한 뒤 발행한다.
+- System Draft는 편집기의 [저장] 버튼으로 Draft 전체를 저장한다. 저장하지 않은 변경이 있으면 "저장 안 됨"을 표시하고, 떠날 때 경고한다(같은 System 편집 화면 안의 탭 이동은 떠나는 것이 아니다). [버전 발행]을 누르면 먼저 저장한 뒤 발행한다.
 - Input 쿼리(옵션·기본값·Action)의 예제: 옵션 출처·기본값 출처를 쿼리로, Action 종류를 SQL로 고를 때 SQL이 비어 있으면 S8이 용도별 예제를 넣는다(문장은 [ui/screens.md](ui/screens.md) → S8 System 편집). 예제의 자리 표시 `<CODE_COLUMN>`·`<NAME_COLUMN>`·`<VALUE_COLUMN>`·`<CONDITION>`·`<MESSAGE_COLUMN>`·`<YOUR_TABLE>`이 남은 쿼리는 Draft 저장은 되지만 **발행을 막는다**(422 `QUERY_REJECTED`, 남은 문구마다 `TEMPLATE_PLACEHOLDER`). Draft 저장은 다른 칸의 변경도 함께 담으므로 막지 않는다.
 - Draft 저장에는 충돌 검사가 없다. 두 사람이 같은 Draft를 고치면 마지막 저장이 이긴다(ADMIN 수가 적어 드물다고 본다).
 - Draft를 폐기하면, 어느 발행 버전에도 쓰인 적 없는 논리 Input·Section(그 Draft에서 새로 만든 것)도 함께 지운다. 그 Key는 다시 쓸 수 있다.

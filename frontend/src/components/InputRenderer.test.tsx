@@ -93,7 +93,7 @@ describe("InputRenderer (preview)", () => {
     expect(field).toHaveTextContent("Mod 2");
   });
 
-  it("says query options are not run in the preview", () => {
+  it("holds back query options in the preview with the given reason (P9zv)", () => {
     const input: InputDef = {
       ...base,
       inputKey: "mods",
@@ -104,10 +104,11 @@ describe("InputRenderer (preview)", () => {
         { key: "multi_yn", values: ["Y"] },
       ],
     };
-    render(<InputRenderer input={input} />);
-    expect(screen.getByRole("button", { name: /목록에서 선택/ })).toBeInTheDocument();
+    render(<InputRenderer input={input} unavailable="샘플 Project를 고르면 조회합니다" />);
+    expect(screen.getByRole("button", { name: /목록에서 선택/ })).toBeDisabled();
     expect(screen.getByText(/여러 개 선택/)).toBeInTheDocument();
     expect(screen.getByText(/쿼리 결과/)).toBeInTheDocument();
+    expect(screen.getByText("샘플 Project를 고르면 조회합니다")).toBeInTheDocument();
   });
 
   it("edits a Text value", async () => {

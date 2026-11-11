@@ -804,6 +804,35 @@ describe("InputsTab (S8 입력 정의)", () => {
     expect(onPublished).toHaveBeenCalled();
   });
 
+  it("reloads the Draft after publishing, since the tab stays mounted (P9zv)", async () => {
+    base({ draft: V1 });
+    let published = false;
+    server.use(
+      http.get(`${API}/admin/systems/1/draft`, () =>
+        published
+          ? HttpResponse.json(
+              { code: "NOT_FOUND", message: "Draft이(가) 없습니다", fields: [] },
+              { status: 404 },
+            )
+          : HttpResponse.json(version(V1, { versionId: 11, versionNo: null, state: "DRAFT" })),
+      ),
+      http.post(`${API}/admin/systems/1/draft/publish`, () => {
+        published = true;
+        return HttpResponse.json({ versionId: 11, versionNo: 2, changes: [], warnings: [] });
+      }),
+    );
+    renderTab(system({ draftVersionId: 11 }));
+    await userEvent.click(await screen.findByRole("button", { name: "버전 발행" }));
+    await screen.findByRole("dialog", { name: "v2를 발행했습니다" });
+    await waitFor(
+      async () => {
+        await userEvent.click(screen.getAllByRole("button", { name: "확인" }).at(-1)!);
+      },
+      { timeout: 5000 },
+    );
+    expect(await screen.findByRole("button", { name: "편집 시작" })).toBeInTheDocument();
+  });
+
   it("saves label edits on the published version directly", async () => {
     base({ draft: null });
     let body: unknown;

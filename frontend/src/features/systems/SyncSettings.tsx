@@ -12,11 +12,10 @@ import {
   Space,
   Typography,
 } from "antd";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { apiFetch } from "../../api/client";
 import type { Scope, SyncQuery } from "../../api/types";
 import { C, MONO } from "../../app/theme";
-import { useLeaveGuard } from "../../app/useLeaveGuard";
 import { indentOnTab } from "../../components/sqlIndent";
 import {
   type ItemSection,
@@ -46,11 +45,12 @@ type Props = {
   /** Item Sections of the latest definition (the Draft before the first publish). */
   sections: ItemSection[];
   onSaved: (next: SyncQuery) => void;
+  onDirtyChange?: (dirty: boolean) => void;
 };
 
 // S8 Sync → 문제 상태 안내 + Sync 설정 카드 (ui/screens.md → S8 Sync). Saved at once, not
 // versioned; the parent remounts it on each save.
-export function SyncSettings({ systemId, scope, data, sections, onSaved }: Props) {
+export function SyncSettings({ systemId, scope, data, sections, onSaved, onDirtyChange }: Props) {
   const [initial] = useState(() => rows(data.statements));
   const [list, setList] = useState<Row[]>(initial);
   const [use, setUse] = useState(data.use);
@@ -62,7 +62,7 @@ export function SyncSettings({ systemId, scope, data, sections, onSaved }: Props
       JSON.stringify(
         data.statements.map((s) => ({ sqlText: s.sqlText, sectionKey: s.sectionKey })),
       );
-  useLeaveGuard(dirty);
+  useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
 
   const save = useMutation({
     meta: { silent: true },

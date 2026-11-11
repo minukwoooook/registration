@@ -1,9 +1,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Space, Spin, Tabs, Tag, Typography } from "antd";
+import { useCallback, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { apiFetch } from "../../api/client";
 import type { SystemInfo } from "../../api/types";
 import { C, TITLE } from "../../app/theme";
+import { useLeaveGuard } from "../../app/useLeaveGuard";
 import { BasicTab } from "./BasicTab";
 import { DefaultsTab } from "./DefaultsTab";
 import { DepsTab } from "./DepsTab";
@@ -12,6 +14,10 @@ import { InputsTab } from "./InputsTab";
 import { PivotTab } from "./PivotTab";
 import { SyncTab } from "./SyncTab";
 import { VersionsTab } from "./VersionsTab";
+
+/** Tabs whose edits survive moving to another tab (screens.md → S8). The others load afresh
+ * each time they are shown. */
+const KEPT = new Set(["basic", "inputs", "sync"]);
 
 // S8 System 편집 (/admin/systems/:sid?tab=). The tab lives in the URL.
 export function SystemEditPage() {
@@ -28,17 +34,49 @@ export function SystemEditPage() {
     qc.invalidateQueries({ queryKey: key });
     qc.invalidateQueries({ queryKey: ["admin", "systems"] });
   };
+  // Tabs stay mounted, so each keeps its edits; the page knows which ones are unsaved.
+  const [dirty, setDirty] = useState<Record<string, boolean>>({});
+  const reportDirty = useCallback(
+    (tab: string) => (d: boolean) => setDirty((x) => (x[tab] === d ? x : { ...x, [tab]: d })),
+    [],
+  );
+  const basicDirty = useMemo(() => reportDirty("basic"), [reportDirty]);
+  const inputsDirty = useMemo(() => reportDirty("inputs"), [reportDirty]);
+  const syncDirty = useMemo(() => reportDirty("sync"), [reportDirty]);
+  // One guard for the page: moving between tabs keeps the edits, so it is not leaving.
+  useLeaveGuard(Object.values(dirty).some(Boolean), { allowSearchChange: true });
 
   if (!system.data) return <Spin />;
   const s = system.data;
+  const label = (tab: string, text: string) => (
+    <>
+      {text}
+      {dirty[tab] && (
+        <span
+          role="img"
+          aria-label="저장하지 않은 변경"
+          style={{
+            display: "inline-block",
+            width: 6,
+            height: 6,
+            borderRadius: "50%",
+            background: C.warn,
+            marginLeft: 6,
+            verticalAlign: "middle",
+          }}
+        />
+      )}
+    </>
+  );
   const items = [
     {
       key: "basic",
-      label: "기본 정보",
+      label: label("basic", "기본 정보"),
       children: (
         <BasicTab
           key={s.updatedAt}
           system={s}
+          onDirtyChange={basicDirty}
           onSaved={reload}
           onDeleted={() => {
             qc.invalidateQueries({ queryKey: ["admin", "systems"] });
@@ -49,10 +87,11 @@ export function SystemEditPage() {
     },
     {
       key: "inputs",
-      label: "입력 정의",
+      label: label("inputs", "입력 정의"),
       children: (
         <InputsTab
           system={s}
+          onDirtyChange={inputsDirty}
           onChanged={reload}
           onPublished={() => {
             reload();
@@ -65,10 +104,14 @@ export function SystemEditPage() {
     { key: "deps", label: "선후행 · 연결", children: <DepsTab system={s} /> },
     { key: "defaults", label: "기본 적용 · 알람", children: <DefaultsTab system={s} /> },
     { key: "health", label: "상태 체크", children: <HealthTab systemId={sid} scope={s.scope} /> },
-    { key: "sync", label: "Sync", children: <SyncTab system={s} /> },
+    {
+      key: "sync",
+      label: label("sync", "Sync"),
+      children: <SyncTab system={s} onDirtyChange={syncDirty} />,
+    },
     { key: "versions", label: "버전 · 일괄 적용", children: <VersionsTab systemId={sid} /> },
     { key: "pivot", label: "PIVOT SQL", children: <PivotTab systemId={sid} /> },
-  ];
+  ].map((t) => ({ ...t, destroyOnHidden: !KEPT.has(t.key) }));
   const tab = items.some((t) => t.key === params.get("tab")) ? params.get("tab")! : "basic";
 
   return (
@@ -90,13 +133,7 @@ export function SystemEditPage() {
           } · ${s.latestVersionNo != null ? `발행 v${s.latestVersionNo}` : "미발행"}`}
         </Typography.Text>
       </div>
-      <Tabs
-        type="card"
-        activeKey={tab}
-        onChange={(t) => setParams({ tab: t })}
-        items={items}
-        destroyOnHidden
-      />
+      <Tabs type="card" activeKey={tab} onChange={(t) => setParams({ tab: t })} items={items} />
     </Space>
   );
 }

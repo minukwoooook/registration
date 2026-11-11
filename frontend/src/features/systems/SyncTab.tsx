@@ -21,7 +21,14 @@ const scrollTo = (id: string) =>
   document.getElementById(id)?.scrollIntoView?.({ behavior: "smooth" });
 
 // S8 → Sync (ui/screens.md → S8 Sync, spec → Sync Query). Saved in the tab, apart from the Draft.
-export function SyncTab({ system }: { system: SystemInfo }) {
+export function SyncTab({
+  system,
+  onDirtyChange,
+}: {
+  system: SystemInfo;
+  /** Whether the Sync settings have unsaved changes (the page marks the tab and guards leaving). */
+  onDirtyChange?: (dirty: boolean) => void;
+}) {
   const qc = useQueryClient();
   const [params] = useSearchParams();
   const key = ["admin", "sync-query", system.id];
@@ -142,6 +149,7 @@ export function SyncTab({ system }: { system: SystemInfo }) {
         scope={system.scope}
         data={q}
         sections={sections}
+        onDirtyChange={onDirtyChange}
         onSaved={(next) => {
           qc.setQueryData(key, next);
           changed();

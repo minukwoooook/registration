@@ -27,25 +27,28 @@ type Props = {
   linkIssue?: string | null;
   /** Where to fix that: the predecessor's field or its S4 (spec.md → 막힌 Link 안내). */
   linkExit?: { label: string; to: string };
+  /** S8 preview: the field needs a sample Project to try; it is disabled with this reason. */
+  unavailable?: string;
 };
+
+/** The status the S8 preview's runAction gives for a plugin Action: checked, not verified. */
+export const NOT_CHECKED_IN_PREVIEW = "SKIPPED";
 
 const LINK_ISSUE: Record<string, string> = {
   PRED_EMPTY: "선행 값 없음 · 선행 System에서 입력하세요",
   PRED_DEACTIVATED: "선행이 비활성 · 연결이 끊겼습니다",
 };
 
-// One Input as the PM sees it. In the S8 preview it shows static options and defaults; static
-// option lists can be opened and tried there, without saving anything (screens.md →
-// 미리보기). In the input form it edits the cell. Query options and Checkbox Actions run through
-// loadOptions / runAction with the values on screen, saved or not (spec.md → 바인드 변수).
+// One Input as the PM sees it. In the S8 preview without a sample it shows static defaults and
+// can be tried there (Text, static options, Checkboxes), without saving anything; a field that
+// needs a sample is `unavailable` (screens.md → 미리보기). In the input form it edits the cell.
+// Query options and Checkbox Actions run through loadOptions / runAction with the values on
+// screen, saved or not (spec.md → 바인드 변수).
 export function InputRenderer(props: Props) {
   const [tried, setTried] = useState<string[]>();
-  const { input } = props;
-  const tryable =
-    props.onChange === undefined &&
-    (input.type === "DROPDOWN" || input.type === "BUTTON") &&
-    attr(input, "option_source")[0] === "STATIC";
+  const tryable = props.onChange === undefined && props.unavailable === undefined;
   if (!tryable) return <Field {...props} />;
+  const { input } = props;
   const staticDefaults =
     attr(input, "default_source")[0] === "STATIC" ? attr(input, "default_value") : [];
   return (
@@ -69,8 +72,10 @@ function Field({
   runAction,
   linkIssue,
   linkExit,
+  unavailable,
 }: Props) {
   const id = useId();
+  const off = unavailable !== undefined;
   const editing = onChange !== undefined;
   // A Link follows its predecessor: shown, never edited (spec.md → Link / Prefill).
   const link = input.reuse?.mode === "LINK" ? input.reuse : null;
@@ -114,6 +119,7 @@ function Field({
         id={id}
         value={shown[0] ?? ""}
         readOnly={!editing}
+        disabled={off || undefined /* undefined: the form's disabled state still applies */}
         status={status}
         placeholder={missing ? "필수 입력" : undefined}
         onChange={(e) => set(e.target.value ? [e.target.value] : [])}
@@ -124,7 +130,7 @@ function Field({
       <ActionCheckbox
         input={input}
         checked={shown[0] === "Y"}
-        disabled={blocked}
+        disabled={blocked || off}
         onChange={editing ? set : undefined}
         runAction={runAction}
       />
@@ -160,15 +166,10 @@ function Field({
         mode={many ? "multiple" : undefined}
         allowClear={editing}
         open={editing ? undefined : false}
+        disabled={off || undefined}
         status={status}
         value={many ? shown : shown[0]}
-        placeholder={
-          fromQuery
-            ? "쿼리 결과에서 고릅니다 (미리보기에서는 실행하지 않음)"
-            : missing
-              ? "필수 입력"
-              : "선택"
-        }
+        placeholder={fromQuery ? "쿼리 결과에서 고릅니다" : missing ? "필수 입력" : "선택"}
         options={options}
         onChange={(v?: string | string[]) =>
           // Static options set the saved order (spec.md → 다중 선택 값의 순서).
@@ -180,13 +181,9 @@ function Field({
     // BUTTON preview in S8
     control = (
       <Space wrap>
-        <Button>목록에서 선택</Button>
+        <Button disabled={off || undefined}>목록에서 선택</Button>
         {multi && <Typography.Text type="secondary">(여러 개 선택)</Typography.Text>}
-        {fromQuery && (
-          <Typography.Text type="secondary">
-            쿼리 결과에서 고릅니다 (미리보기에서는 실행하지 않음)
-          </Typography.Text>
-        )}
+        {fromQuery && <Typography.Text type="secondary">쿼리 결과에서 고릅니다</Typography.Text>}
         {shown.map((v) => (
           <Tag key={v}>{input.options.find((o) => o.value === v)?.label ?? v}</Tag>
         ))}
@@ -212,6 +209,11 @@ function Field({
       {blocked && (
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
           {`${blockedBy.join(", ")}을(를) 먼저 입력하세요`}
+        </Typography.Text>
+      )}
+      {off && (
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          {unavailable}
         </Typography.Text>
       )}
       {input.description && (
@@ -375,10 +377,12 @@ function ActionCheckbox({
 }) {
   const [running, setRunning] = useState(false);
   const [message, setMessage] = useState<string>();
+  const [note, setNote] = useState<string>();
   const hasAction = attr(input, "action_type").length > 0;
   const toggle = async (on: boolean) => {
     if (!onChange) return;
     setMessage(undefined);
+    setNote(undefined);
     if (!on || !runAction) {
       onChange(on ? ["Y"] : []);
       return;
@@ -387,7 +391,10 @@ function ActionCheckbox({
     try {
       const r = await runAction();
       if (r.status === "OK") onChange(["Y"]);
-      else setMessage(r.message || "확인에 실패했습니다");
+      else if (r.status === NOT_CHECKED_IN_PREVIEW) {
+        onChange(["Y"]);
+        setNote("미리보기에서는 검증하지 않음");
+      } else setMessage(r.message || "확인에 실패했습니다");
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "확인에 실패했습니다");
     } finally {
@@ -411,6 +418,7 @@ function ActionCheckbox({
         )}
       </Space>
       {message && <Typography.Text type="danger">{message}</Typography.Text>}
+      {note && <Typography.Text type="secondary">{note}</Typography.Text>}
     </Space>
   );
 }

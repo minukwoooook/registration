@@ -10,8 +10,9 @@ import {
   Space,
   Switch,
   Typography,
+  message,
 } from "antd";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ApiError, apiFetch } from "../../api/client";
 import { useLookups } from "../../api/lookups";
 import type { Scope, SystemInfo } from "../../api/types";
@@ -20,10 +21,15 @@ import { violationLabel } from "./labels";
 import { OwnerInput } from "./OwnerInput";
 import { SystemGroupInput } from "./SystemGroupInput";
 
-type Props = { system: SystemInfo; onSaved: () => void; onDeleted: () => void };
+type Props = {
+  system: SystemInfo;
+  onSaved: () => void;
+  onDeleted: () => void;
+  onDirtyChange?: (dirty: boolean) => void;
+};
 
 // S8 → 기본 정보. Not versioned: saved at once (spec → System 정의 항목).
-export function BasicTab({ system, onSaved, onDeleted }: Props) {
+export function BasicTab({ system, onSaved, onDeleted, onDirtyChange }: Props) {
   const qc = useQueryClient();
   const lookups = useLookups();
   const [systemName, setName] = useState(system.systemName);
@@ -35,6 +41,14 @@ export function BasicTab({ system, onSaved, onDeleted }: Props) {
   const [use, setUse] = useState(system.use);
   const [owners, setOwners] = useState(system.owners.map((o) => o.userId));
   const [errors, setErrors] = useState<string[]>([]);
+  const dirty =
+    systemName !== system.systemName ||
+    systemGroup !== (system.systemGroup ?? "") ||
+    description !== (system.description ?? "") ||
+    scope !== system.scope ||
+    use !== system.use ||
+    owners.join() !== system.owners.map((o) => o.userId).join();
+  useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
 
   const save = useMutation({
     meta: { silent: true },
@@ -60,6 +74,7 @@ export function BasicTab({ system, onSaved, onDeleted }: Props) {
     onSuccess: () => {
       setErrors([]);
       qc.invalidateQueries({ queryKey: ["lookups"] }); // the group list may change
+      message.success("기본 정보를 저장했습니다. Input Draft는 별도로 저장합니다.");
       onSaved();
     },
     onError: (e) =>

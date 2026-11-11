@@ -38,6 +38,33 @@ describe("useLeaveGuard", () => {
     expect(router.state.location.pathname).toBe("/edit");
   });
 
+  it("with allowSearchChange, a change of only the query (a tab kept in the URL) is not leaving", async () => {
+    function Tabs() {
+      useLeaveGuard(true, { allowSearchChange: true });
+      return (
+        <>
+          <Link to="/edit?tab=b">다른 탭</Link>
+          <Link to="/elsewhere">떠나기</Link>
+        </>
+      );
+    }
+    const router = createMemoryRouter(
+      [
+        { path: "/edit", element: <Tabs /> },
+        { path: "/elsewhere", element: <p>다른 화면</p> },
+      ],
+      { initialEntries: ["/edit"] },
+    );
+    render(<RouterProvider router={router} />);
+    await userEvent.click(screen.getByText("다른 탭"));
+    expect(router.state.location.search).toBe("?tab=b");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByText("떠나기"));
+    expect(
+      await screen.findByRole("dialog", { name: "저장하지 않은 변경이 있습니다" }),
+    ).toBeInTheDocument();
+  });
+
   it("leaves when confirmed", async () => {
     setup(true);
     await userEvent.click(screen.getByText("떠나기"));

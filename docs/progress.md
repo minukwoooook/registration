@@ -71,7 +71,7 @@
 | [P9zs Sync 대상 제한 해제 · 변경 이력 보호](plan/P9zs-sync-target-rules.md) | 완료 | 2026-11-08 | `p9zs-done` |
 | [P9zt SQL 입력 Tab 들여쓰기 · Sync 바인드 표 넘침](plan/P9zt-query-editor-tab-and-sync-panel.md) | 완료 | 2026-11-08 | `p9zt-done` |
 | [P9zu 정적 옵션 순서 · 고정 기본값 선택](plan/P9zu-static-option-order.md) | 완료 | 2026-11-11 | `p9zu-done` |
-| [P9zv S8 편집 내용 보존 · 미리보기 정확성](plan/P9zv-s8-edit-keep-and-preview.md) | 진행 중 | | |
+| [P9zv S8 편집 내용 보존 · 미리보기 정확성](plan/P9zv-s8-edit-keep-and-preview.md) | 완료 | 2026-11-11 | `p9zv-done` |
 | [P9zw S8 입력 정의 폼 구성 UI](plan/P9zw-s8-form-builder-ui.md) | 대기 | | |
 | [P9zx S7·S8 발행 검토 · 안내 · 작업 재개](plan/P9zx-s8-publish-review-and-resume.md) | 대기 | | |
 | P10 이관 준비 | 대기 | | |
@@ -105,6 +105,7 @@ P10(이관 준비) 이전에 정리해 둔 것이다. 각 항목의 출처는 �
 
 **보완이 필요한 오류**
 - S8 Input 라벨이 DB의 200바이트 한도를 넘으면 사전 검증 없이 HTTP 500(`ORA-12899`)이 된다. P9zi E2E에서 한글 포함 282바이트로 확인했다. 별도 단계에서 바이트 길이 검증과 사용자 안내를 보완한다 ([P9zi](progress/P9zi-s8-form-editor-layout.md)).
+- S8 상태 체크 탭에서 저장하지 않은 SQL·사용 여부는 탭을 옮기면 경고 없이 사라진다(P9zv 이전과 같음). 미저장 판정이 없어 탭 점·이탈 경고 대상이 아니고, 최근 결과를 다시 불러오려고 숨길 때 내린다. 보존하려면 미저장 판정과 점을 넣고, 내용은 남기되 최근 결과는 다시 불러오게 해야 한다(사용자 결정 2026-11-11: 열린 항목으로 남김) ([P9zv](progress/P9zv-s8-edit-keep-and-preview.md)).
 
 **Sync Query에서 미룬 것** ([P9zo](progress/P9zo-sync-query.md), 사용자 결정 2026-11-04)
 - 비활성화, 지원 종료(DONE), Registration 삭제를 Sync 이벤트로 넣을지.

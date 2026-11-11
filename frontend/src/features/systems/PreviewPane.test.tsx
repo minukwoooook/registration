@@ -56,18 +56,109 @@ describe("PreviewPane", () => {
     const empty = fromDefinition({
       sections: [{ sectionKey: "common", name: "공통", subcatType: null, minItems: 0, inputs: [] }],
     });
-    renderAt(<PreviewPane state={empty} querySqlById={SQL} subcatTypes={SUBCATS} />);
+    renderAt(<PreviewPane state={empty} querySqlById={SQL} subcatTypes={SUBCATS} scope="PR" />);
     expect(
       screen.getByText("입력 항목이 없는 System입니다. 추가만으로 등록 완료됩니다."),
     ).toBeInTheDocument();
   });
 
-  it("runs no query until a sample Project is chosen", () => {
-    renderAt(<PreviewPane state={STATE} querySqlById={SQL} subcatTypes={SUBCATS} />);
-    expect(
-      screen.getByText("샘플 Project를 고르면 쿼리 옵션과 Block 목록을 실행해 봅니다"),
-    ).toBeInTheDocument();
-    expect(screen.getByText(/미리보기에서는 실행하지 않음/)).toBeInTheDocument();
+  it("takes Text input without a sample, and holds back a query option with the reason (P9zv)", async () => {
+    let ran = false;
+    server.use(
+      http.post(`${API}/admin/queries/test`, () => {
+        ran = true;
+        return HttpResponse.json({ columns: [], rows: [], truncated: false });
+      }),
+    );
+    renderAt(<PreviewPane state={STATE} querySqlById={SQL} subcatTypes={SUBCATS} scope="PR" />);
+    await userEvent.type(screen.getByLabelText(/Jira/), "DV-A");
+    expect(screen.getByLabelText(/Jira/)).toHaveValue("DV-A");
+    expect(screen.getByLabelText(/Power Domain/)).toBeDisabled();
+    expect(screen.getByText("샘플 Project와 Revision을 고르면 조회합니다")).toBeInTheDocument();
+    expect(screen.getByText("샘플을 바꾸면 시험 값이 초기화됩니다")).toBeInTheDocument();
+    expect(ran).toBe(false);
+  });
+
+  it("has no sample Revision for a P System, and words the reason by Project only (P9zv)", () => {
+    renderAt(<PreviewPane state={STATE} querySqlById={SQL} subcatTypes={SUBCATS} scope="P" />);
+    expect(screen.getByLabelText("샘플 Project")).toBeInTheDocument();
+    expect(screen.queryByLabelText("샘플 Revision")).not.toBeInTheDocument();
+    expect(screen.getByText("샘플 Project를 고르면 조회합니다")).toBeInTheDocument();
+  });
+
+  it("checks Checkboxes without a sample: none or a plugin Action, but not a SQL Action (P9zv)", async () => {
+    const box = (inputKey: string, label: string, action?: string) => ({
+      inputKey,
+      type: "CHECKBOX" as const,
+      label,
+      required: false,
+      attrs: action ? [{ key: "action_type", values: [action] }] : [],
+      options: [],
+    });
+    const state = fromDefinition({
+      sections: [
+        {
+          sectionKey: "common",
+          name: "공통",
+          subcatType: null,
+          minItems: 0,
+          inputs: [
+            box("ok", "확인함"),
+            box("jira", "Jira 확인", "PLUGIN"),
+            box("sql", "SQL 확인", "SQL"),
+          ],
+        },
+      ],
+    });
+    renderAt(<PreviewPane state={state} querySqlById={SQL} subcatTypes={SUBCATS} scope="P" />);
+    await userEvent.click(screen.getByRole("checkbox", { name: "확인함" }));
+    expect(screen.getByRole("checkbox", { name: "확인함" })).toBeChecked();
+    expect(screen.queryByText("미리보기에서는 검증하지 않음")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Jira 확인" }));
+    expect(screen.getByRole("checkbox", { name: "Jira 확인" })).toBeChecked();
+    expect(screen.getByText("미리보기에서는 검증하지 않음")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "SQL 확인" })).toBeDisabled();
+    expect(screen.getByText("샘플 Project를 고르면 조회합니다")).toBeInTheDocument();
+  });
+
+  it("does not run or pass a plugin Action with a sample either (P9zv)", async () => {
+    let ran = false;
+    server.use(
+      http.get(`${API}/projects`, () =>
+        HttpResponse.json([{ id: 1, code: "PRJ1", displayName: "A칩" }]),
+      ),
+      http.post(`${API}/admin/queries/test`, () => {
+        ran = true;
+        return HttpResponse.json({ columns: [], rows: [], truncated: false });
+      }),
+    );
+    const state = fromDefinition({
+      sections: [
+        {
+          sectionKey: "common",
+          name: "공통",
+          subcatType: null,
+          minItems: 0,
+          inputs: [
+            {
+              inputKey: "jira",
+              type: "CHECKBOX",
+              label: "Jira 확인",
+              required: false,
+              attrs: [{ key: "action_type", values: ["PLUGIN"] }],
+              options: [],
+            },
+          ],
+        },
+      ],
+    });
+    renderAt(<PreviewPane state={state} querySqlById={SQL} subcatTypes={SUBCATS} scope="P" />);
+    await userEvent.click(screen.getByLabelText("샘플 Project"));
+    await userEvent.click(await screen.findByTitle("PRJ1 · A칩"));
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Jira 확인" }));
+    expect(screen.getByRole("checkbox", { name: "Jira 확인" })).toBeChecked();
+    expect(screen.getByText("미리보기에서는 검증하지 않음")).toBeInTheDocument();
+    expect(ran).toBe(false);
   });
 
   it("adds a User Defined Item without a sample Project, worded by the guidance being edited (P9zq)", async () => {
@@ -98,7 +189,7 @@ describe("PreviewPane", () => {
         userDefined: true,
       },
     ];
-    renderAt(<PreviewPane state={ud} querySqlById={SQL} subcatTypes={types} />);
+    renderAt(<PreviewPane state={ud} querySqlById={SQL} subcatTypes={types} scope="PR" />);
     expect(screen.getByText("추가한 Dashboard 없음")).toBeInTheDocument();
     expect(screen.getByLabelText(/Power Domain/)).toBeInTheDocument(); // the rest as before
     const name = screen.getByLabelText("Dashboard 이름");
@@ -130,7 +221,7 @@ describe("PreviewPane", () => {
         },
       ],
     });
-    renderAt(<PreviewPane state={blk} querySqlById={SQL} subcatTypes={SUBCATS} />);
+    renderAt(<PreviewPane state={blk} querySqlById={SQL} subcatTypes={SUBCATS} scope="PR" />);
     expect(screen.getByLabelText(/Config Path/)).toBeInTheDocument();
   });
 
@@ -150,7 +241,7 @@ describe("PreviewPane", () => {
         });
       }),
     );
-    renderAt(<PreviewPane state={STATE} querySqlById={SQL} subcatTypes={SUBCATS} />);
+    renderAt(<PreviewPane state={STATE} querySqlById={SQL} subcatTypes={SUBCATS} scope="PR" />);
     await userEvent.type(screen.getByLabelText("샘플 Project"), "A");
     await userEvent.click(await screen.findByTitle("PRJ1 · A칩"));
     await userEvent.click(screen.getByLabelText("샘플 Revision"));
@@ -200,7 +291,7 @@ describe("PreviewPane zones (P9zg)", () => {
   const zoneNames = () => screen.getAllByRole("group").map((g) => g.getAttribute("aria-label"));
 
   it("draws PM zones without definition editing controls, including for a Draft", () => {
-    renderAt(<PreviewPane state={GROUPED} querySqlById={SQL} subcatTypes={SUBCATS} />);
+    renderAt(<PreviewPane state={GROUPED} querySqlById={SQL} subcatTypes={SUBCATS} scope="PR" />);
     expect(zoneNames()).toEqual(["Common", "Regression", "Environment"]);
     expect(screen.queryByText("한 번 입력")).not.toBeInTheDocument();
     expect(
@@ -210,7 +301,7 @@ describe("PreviewPane zones (P9zg)", () => {
 
   it("draws the static preview as the PM's form sheet, zones or not (P9zm)", () => {
     const { unmount } = renderAt(
-      <PreviewPane state={GROUPED} querySqlById={SQL} subcatTypes={SUBCATS} />,
+      <PreviewPane state={GROUPED} querySqlById={SQL} subcatTypes={SUBCATS} scope="PR" />,
     );
     const sheet = () => document.querySelector(".reg-form-sheet") as HTMLElement;
     expect(sheet()).toContainElement(screen.getByRole("group", { name: "Regression" }));
@@ -218,7 +309,7 @@ describe("PreviewPane zones (P9zg)", () => {
       screen.getByRole("group", { name: "Environment" }).querySelector(".reg-form-fields"),
     ).not.toBeNull();
     unmount();
-    renderAt(<PreviewPane state={STATE} querySqlById={SQL} subcatTypes={SUBCATS} />);
+    renderAt(<PreviewPane state={STATE} querySqlById={SQL} subcatTypes={SUBCATS} scope="PR" />);
     expect(sheet()).toContainElement(screen.getByLabelText(/Jira/));
     expect(screen.getByLabelText(/Jira/).closest(".reg-form-fields")).not.toBeNull();
   });
@@ -242,20 +333,25 @@ describe("PreviewPane zones (P9zg)", () => {
         },
       ],
     });
-    renderAt(<PreviewPane state={state} querySqlById={SQL} subcatTypes={SUBCATS} />);
+    renderAt(<PreviewPane state={state} querySqlById={SQL} subcatTypes={SUBCATS} scope="PR" />);
     expect(zoneNames()).toEqual(["Common", "Block별"]);
     expect(screen.queryByText("Item 예시")).not.toBeInTheDocument();
   });
 
   it("hides empty Input Groups", () => {
     renderAt(
-      <PreviewPane state={addGroup(GROUPED, "Empty")} querySqlById={SQL} subcatTypes={SUBCATS} />,
+      <PreviewPane
+        state={addGroup(GROUPED, "Empty")}
+        querySqlById={SQL}
+        subcatTypes={SUBCATS}
+        scope="PR"
+      />,
     );
     expect(zoneNames()).toEqual(["Common", "Regression", "Environment"]);
   });
 
   it("has no move buttons for a published version", () => {
-    renderAt(<PreviewPane state={GROUPED} querySqlById={SQL} subcatTypes={SUBCATS} />);
+    renderAt(<PreviewPane state={GROUPED} querySqlById={SQL} subcatTypes={SUBCATS} scope="PR" />);
     expect(zoneNames()).toEqual(["Common", "Regression", "Environment"]);
     expect(screen.queryByRole("button", { name: /위로|아래로/ })).not.toBeInTheDocument();
   });

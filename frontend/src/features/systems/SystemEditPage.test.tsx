@@ -1,13 +1,14 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { server } from "../../mocks/server";
-import { API, newQueryClient } from "../../test/render";
+import { ADMIN_ME, API, meHandler, newQueryClient } from "../../test/render";
 import { SystemEditPage } from "./SystemEditPage";
 
+vi.mock("./useCompactEditor", () => ({ useCompactEditor: vi.fn(() => false) }));
 const SYS = {
   id: 1,
   systemCode: "BUSCFG",
@@ -26,9 +27,89 @@ const SYS = {
   updatedAt: "2026-09-29T00:00:00",
 };
 
-function setup(path: string) {
+/** The Sync tab's requests: Sync not used, no statements yet. */
+function syncMocks() {
   server.use(
-    http.get(`${API}/admin/systems/1`, () => HttpResponse.json(SYS)),
+    http.get(`${API}/admin/systems/1/sync-query`, () =>
+      HttpResponse.json({
+        use: false,
+        statements: [],
+        problems: [],
+        stop: null,
+        updatedBy: null,
+        updatedAt: null,
+      }),
+    ),
+    http.get(`${API}/admin/systems/1/draft`, () => HttpResponse.json({ sections: [] })),
+    http.get(`${API}/admin/systems/1/sync-query/binds`, () =>
+      HttpResponse.json({ registrationId: null, binds: [], items: {} }),
+    ),
+    http.get(`${API}/projects`, () => HttpResponse.json([])),
+    http.get(`${API}/admin/systems/1/sync-states`, () =>
+      HttpResponse.json({ counts: { all: 0, fail: 0 }, entries: [], nextCursor: null }),
+    ),
+    http.get(`${API}/admin/systems/1/sync-query/history`, () =>
+      HttpResponse.json({ entries: [], nextCursor: null }),
+    ),
+  );
+}
+
+/** The Input definition tab's requests: a Draft (version 3) with one Text Input. */
+function inputsMocks() {
+  server.use(
+    meHandler(ADMIN_ME),
+    http.get(`${API}/lookups`, () =>
+      HttpResponse.json({
+        systems: [],
+        systemGroups: [],
+        productTypes: [],
+        codes: { INPUT_TYPE: [{ code: "TEXT", name: "Text" }] },
+        subcatTypes: [],
+        inputTypeAttrDefs: [],
+        projectAttrDefs: [],
+        teams: [],
+      }),
+    ),
+    http.get(`${API}/admin/queries`, () => HttpResponse.json([])),
+    http.get(`${API}/admin/systems/1/dependents`, () =>
+      HttpResponse.json({ successors: [], references: [] }),
+    ),
+    http.get(`${API}/admin/systems/1/predecessors`, () => HttpResponse.json({ predecessors: [] })),
+    http.get(`${API}/admin/systems`, () => HttpResponse.json([SYS])),
+    http.get(`${API}/admin/systems/1/draft`, () =>
+      HttpResponse.json({
+        versionId: 3,
+        systemId: 1,
+        versionNo: null,
+        state: "DRAFT",
+        changes: [],
+        warnings: [],
+        sections: [
+          {
+            sectionKey: "common",
+            name: "공통",
+            subcatType: null,
+            minItems: 0,
+            inputs: [
+              {
+                inputKey: "jira_key",
+                type: "TEXT",
+                label: "Jira Key",
+                required: false,
+                attrs: [],
+                options: [],
+              },
+            ],
+          },
+        ],
+      }),
+    ),
+  );
+}
+
+function setup(path: string, system: () => object = () => SYS) {
+  server.use(
+    http.get(`${API}/admin/systems/1`, () => HttpResponse.json(system())),
     http.get(`${API}/admin/systems/1/versions`, () => HttpResponse.json([])),
   );
   const router = createMemoryRouter(
@@ -82,30 +163,21 @@ describe("SystemEditPage (S8)", () => {
     expect(router.state.location.search).toBe("?tab=basic");
   });
 
+  it("marks the Sync tab while its settings are unsaved, without asking on a tab change (P9zv)", async () => {
+    syncMocks();
+    setup("/admin/systems/1?tab=sync");
+    await userEvent.click(await screen.findByRole("button", { name: "+ 문장 추가" }));
+    await userEvent.type(screen.getByLabelText("문장 1 SQL"), "DELETE FROM T");
+    const syncTab = () => screen.getByRole("tab", { name: /^Sync/ });
+    expect(within(syncTab()).getByLabelText("저장하지 않은 변경")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("tab", { name: "PIVOT SQL" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await userEvent.click(syncTab());
+    expect(screen.getByLabelText("문장 1 SQL")).toHaveValue("DELETE FROM T");
+  });
+
   it("puts the Sync tab right after the Health Check tab (P9zo)", async () => {
-    server.use(
-      http.get(`${API}/admin/systems/1/sync-query`, () =>
-        HttpResponse.json({
-          use: false,
-          statements: [],
-          problems: [],
-          stop: null,
-          updatedBy: null,
-          updatedAt: null,
-        }),
-      ),
-      http.get(`${API}/admin/systems/1/draft`, () => HttpResponse.json({ sections: [] })),
-      http.get(`${API}/admin/systems/1/sync-query/binds`, () =>
-        HttpResponse.json({ registrationId: null, binds: [], items: {} }),
-      ),
-      http.get(`${API}/projects`, () => HttpResponse.json([])),
-      http.get(`${API}/admin/systems/1/sync-states`, () =>
-        HttpResponse.json({ counts: { all: 0, fail: 0 }, entries: [], nextCursor: null }),
-      ),
-      http.get(`${API}/admin/systems/1/sync-query/history`, () =>
-        HttpResponse.json({ entries: [], nextCursor: null }),
-      ),
-    );
+    syncMocks();
     setup("/admin/systems/1?tab=sync");
     expect(await screen.findByText("Sync Query")).toBeInTheDocument();
     const names = screen.getAllByRole("tab").map((t) => t.textContent);
@@ -115,6 +187,105 @@ describe("SystemEditPage (S8)", () => {
   it("shows the PIVOT SQL tab", async () => {
     setup("/admin/systems/1?tab=pivot");
     expect(await screen.findByText("발행된 버전이 없습니다")).toBeInTheDocument();
+  });
+
+  it("keeps an unsaved basic-info edit across a tab change (P9zv)", async () => {
+    setup("/admin/systems/1");
+    await userEvent.type(await screen.findByLabelText("설명"), "새 설명");
+    await userEvent.click(screen.getByRole("tab", { name: "버전 · 일괄 적용" }));
+    await userEvent.click(screen.getByRole("tab", { name: /^기본 정보/ }));
+    expect(screen.getByLabelText("설명")).toHaveValue("새 설명");
+  });
+
+  it("marks the basic-info tab while it has unsaved changes, until it is saved (P9zv)", async () => {
+    let saved = { ...SYS, systemGroup: "Board" };
+    setup("/admin/systems/1", () => saved);
+    server.use(
+      http.patch(`${API}/admin/systems/1`, async ({ request }) => {
+        const body = (await request.json()) as object;
+        saved = { ...saved, ...body, updatedAt: "2026-09-30T00:00:00" };
+        return HttpResponse.json(saved);
+      }),
+    );
+    const basic = () => screen.getByRole("tab", { name: /^기본 정보/ });
+    expect(await screen.findByDisplayValue("Board")).toBeInTheDocument();
+    expect(within(basic()).queryByLabelText("저장하지 않은 변경")).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("설명"), "새 설명");
+    expect(within(basic()).getByLabelText("저장하지 않은 변경")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(
+      await screen.findByText("기본 정보를 저장했습니다. Input Draft는 별도로 저장합니다."),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(within(basic()).queryByLabelText("저장하지 않은 변경")).not.toBeInTheDocument(),
+    );
+    expect(screen.getByLabelText("설명")).toHaveValue("새 설명");
+  });
+
+  it("warns before leaving the page with unsaved basic info (P9zv)", async () => {
+    const router = setup("/admin/systems/1");
+    await userEvent.type(await screen.findByLabelText("설명"), "새 설명");
+    await userEvent.click(screen.getByText("← System 목록"));
+    await waitFor(
+      async () => {
+        await userEvent.click(screen.getAllByRole("button", { name: "계속 편집" }).at(-1)!);
+      },
+      { timeout: 5000 },
+    );
+    expect(router.state.location.pathname).toBe("/admin/systems/1");
+    expect(screen.getByLabelText("설명")).toHaveValue("새 설명");
+  });
+
+  it("keeps the Input Draft edits and their mark while basic info is edited and saved (P9zv)", async () => {
+    let saved = { ...SYS, systemGroup: "Board" };
+    inputsMocks();
+    server.use(
+      http.patch(`${API}/admin/systems/1`, async ({ request }) => {
+        saved = { ...saved, ...((await request.json()) as object), updatedAt: "2026-09-30" };
+        return HttpResponse.json(saved);
+      }),
+    );
+    setup("/admin/systems/1?tab=inputs", () => saved);
+    const settings = within(await screen.findByRole("region", { name: "설정 영역" }));
+    await userEvent.type(settings.getByLabelText("라벨"), " edited");
+    const inputsTab = () => screen.getByRole("tab", { name: /^입력 정의/ });
+    expect(within(inputsTab()).getByLabelText("저장하지 않은 변경")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("tab", { name: /^기본 정보/ }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    const basic = within(screen.getByRole("tabpanel", { name: /^기본 정보/ }));
+    await userEvent.type(basic.getByLabelText("설명"), "새 설명");
+    await userEvent.click(basic.getByRole("button", { name: "저장" }));
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole("tab", { name: /^기본 정보/ })).queryByLabelText(
+          "저장하지 않은 변경",
+        ),
+      ).not.toBeInTheDocument(),
+    );
+    expect(saved.description).toBe("새 설명");
+
+    await userEvent.click(inputsTab());
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(settings.getByLabelText("라벨")).toHaveValue("Jira Key edited");
+    expect(screen.getByRole("button", { name: "Jira Key edited", pressed: true })).toBeVisible();
+    expect(within(inputsTab()).getByLabelText("저장하지 않은 변경")).toBeInTheDocument();
+  });
+
+  it("loads the tabs without edits to keep afresh each time they are shown (P9zv)", async () => {
+    let loads = 0;
+    setup("/admin/systems/1?tab=pivot");
+    server.use(
+      http.get(`${API}/admin/systems/1/versions`, () => {
+        loads += 1;
+        return HttpResponse.json([]);
+      }),
+    );
+    expect(await screen.findByText("발행된 버전이 없습니다")).toBeInTheDocument();
+    const first = loads;
+    await userEvent.click(screen.getByRole("tab", { name: /^기본 정보/ }));
+    await userEvent.click(screen.getByRole("tab", { name: "PIVOT SQL" }));
+    await waitFor(() => expect(loads).toBeGreaterThan(first));
   });
 
   it("goes back to the list", async () => {

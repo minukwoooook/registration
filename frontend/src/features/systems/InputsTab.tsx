@@ -16,7 +16,6 @@ import type {
   SystemInfo,
   VersionDefinition,
 } from "../../api/types";
-import { useLeaveGuard } from "../../app/useLeaveGuard";
 import { C } from "../../app/theme";
 import { zonesOf } from "../registrations/zones";
 import { FormCanvas } from "./FormCanvas";
@@ -69,6 +68,8 @@ type Props = {
   onPublished: () => void;
   /** After a Draft is created or discarded (the page reloads the System). */
   onChanged: () => void;
+  /** Whether the editor has unsaved changes (the page marks the tab and guards leaving). */
+  onDirtyChange?: (dirty: boolean) => void;
 };
 
 const draftKey = (id: number) => ["admin", "draft", id];
@@ -112,10 +113,11 @@ function useLinkSources(systemId: number): LinkSource[] | undefined {
 }
 
 // S8 → 입력 정의: Draft editor, or the latest published version read-only (labels editable).
-export function InputsTab({ system, onPublished, onChanged }: Props) {
+export function InputsTab({ system, onPublished, onChanged, onDirtyChange }: Props) {
   const qc = useQueryClient();
   const [view, setView] = useState<"draft" | "published">("draft");
   const [editorDirty, setEditorDirty] = useState(false);
+  useEffect(() => onDirtyChange?.(editorDirty), [editorDirty, onDirtyChange]);
   const lookups = useLookups();
   const linkSources = useLinkSources(system.id);
   const dependents = useQuery({
@@ -212,7 +214,11 @@ export function InputsTab({ system, onPublished, onChanged }: Props) {
         referencedBy={referencedBy}
         onStartEdit={() => startEdit.mutate()}
         startingEdit={startEdit.isPending}
-        onPublished={onPublished}
+        onPublished={() => {
+          // The tab stays mounted (P9zv): the published Draft is gone.
+          qc.invalidateQueries({ queryKey: draftKey(system.id) });
+          onPublished();
+        }}
         onDirtyChange={setEditorDirty}
         onDisplaySaved={() => qc.invalidateQueries({ queryKey: draftKey(system.id) })}
         onChanged={() => {
@@ -321,7 +327,6 @@ function Editor(p: EditorProps) {
       trigger?.focus({ preventScroll: true });
     });
   };
-  useLeaveGuard(dirty);
   const { onDirtyChange } = p;
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
 
@@ -769,6 +774,7 @@ function Editor(p: EditorProps) {
                     state={state}
                     querySqlById={p.querySqlById}
                     subcatTypes={p.lookups.subcatTypes}
+                    scope={p.system.scope}
                   />
                 </div>
               ),

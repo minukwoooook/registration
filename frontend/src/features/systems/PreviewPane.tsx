@@ -5,12 +5,14 @@ import type {
   Form,
   FormSection,
   FormValues,
+  InputDef,
   QueryPurpose,
   QueryTestResult,
   RuntimeOption,
+  Scope,
   SubcatType,
 } from "../../api/types";
-import { InputRenderer } from "../../components/InputRenderer";
+import { InputRenderer, NOT_CHECKED_IN_PREVIEW } from "../../components/InputRenderer";
 import { SampleProjectPicker, type Sample } from "../../components/SampleProjectPicker";
 import { InputForm, ItemSection, NO_INPUTS } from "../registrations/InputForm";
 import type { Runtime } from "../registrations/runtime";
@@ -29,28 +31,35 @@ type Props = {
   /** SQL of saved ADMIN Queries, by id (unsaved edits are on each input's querySql). */
   querySqlById: Record<number, string>;
   subcatTypes: SubcatType[];
+  /** A P System has no sample Revision. */
+  scope: Scope;
 };
 
-// S8 미리보기 (screens.md). Without a sample Project it shows static options and
-// defaults only. With one, it is the PM's input form whose queries run through the ADMIN query
-// test (POST /admin/queries/test), with the values typed here bound as :in_* and :item_name.
-// Nothing is saved.
-export function PreviewPane({ state, querySqlById, subcatTypes }: Props) {
+// S8 미리보기 (screens.md). Without a sample Project, Text, static options and Checkboxes can
+// be tried; an Input that needs a query waits for a sample, with the reason. With one, it is
+// the PM's input form whose queries run through the ADMIN query test (POST
+// /admin/queries/test), with the values typed here bound as :in_* and :item_name. Plugin
+// Actions never run here. Nothing is saved.
+export function PreviewPane({ state, querySqlById, subcatTypes, scope }: Props) {
   const [sample, setSample] = useState<Sample>({ projectId: null, revisionId: null });
   // Like the PM screen, a Section without Inputs is not shown.
   const shown = state.filter((s) => s.inputs.length > 0);
+  const waiting =
+    scope === "PR"
+      ? "샘플 Project와 Revision을 고르면 조회합니다"
+      : "샘플 Project를 고르면 조회합니다";
   return (
     <Space orientation="vertical" style={{ width: "100%" }}>
-      <SampleProjectPicker value={sample} onChange={setSample} />
-      {sample.projectId == null && (
-        <Typography.Text type="secondary">
-          샘플 Project를 고르면 쿼리 옵션과 Block 목록을 실행해 봅니다
+      <Space wrap>
+        <SampleProjectPicker value={sample} onChange={setSample} withRevision={scope === "PR"} />
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          샘플을 바꾸면 시험 값이 초기화됩니다
         </Typography.Text>
-      )}
+      </Space>
       {shown.length === 0 ? (
         <Typography.Text type="secondary">{NO_INPUTS}</Typography.Text>
       ) : sample.projectId == null ? (
-        <StaticPreview state={shown} subcatTypes={subcatTypes} />
+        <StaticPreview state={shown} subcatTypes={subcatTypes} waiting={waiting} />
       ) : (
         <InputForm
           key={`${sample.projectId}-${sample.revisionId}`}
@@ -66,14 +75,46 @@ export function PreviewPane({ state, querySqlById, subcatTypes }: Props) {
   );
 }
 
-function StaticPreview({ state, subcatTypes }: { state: EditorState; subcatTypes: SubcatType[] }) {
+const SKIPPED = { status: NOT_CHECKED_IN_PREVIEW, message: "" };
+
+/** An Input whose query (options, default or SQL Action) needs a sample Project to run. */
+function needsSample(i: InputDef): boolean {
+  return (
+    getAttr(i, "option_source")[0] === "QUERY" ||
+    getAttr(i, "default_source")[0] === "QUERY" ||
+    getAttr(i, "action_type")[0] === "SQL"
+  );
+}
+
+const isPlugin = (i: InputDef) => {
+  const action = getAttr(i, "action_type")[0];
+  return action !== undefined && action !== "SQL";
+};
+
+/** One Input of the preview without a sample. */
+function tryField(i: InputDef, waiting: string, key: string) {
+  return (
+    <InputRenderer
+      key={key}
+      input={i}
+      unavailable={needsSample(i) ? waiting : undefined}
+      runAction={isPlugin(i) ? () => Promise.resolve(SKIPPED) : undefined}
+    />
+  );
+}
+
+function StaticPreview({
+  state,
+  subcatTypes,
+  waiting,
+}: {
+  state: EditorState;
+  subcatTypes: SubcatType[];
+  waiting: string;
+}) {
   const zones = zonesOf<EInput, ESection>(state, { keepEmpty: false });
   const inputs = (list: EInput[]) => (
-    <div className="reg-form-fields">
-      {list.map((i) => (
-        <InputRenderer key={i.uid} input={i} />
-      ))}
-    </div>
+    <div className="reg-form-fields">{list.map((i) => tryField(i, waiting, i.uid))}</div>
   );
   const sections = new Map(toForm(state).sections.map((s) => [s.sectionKey, s]));
   const userDefined = (s: ESection) =>
@@ -89,6 +130,7 @@ function StaticPreview({ state, subcatTypes }: { state: EditorState; subcatTypes
                   <PreviewItems
                     section={sections.get(z.section.sectionKey)!}
                     subcatTypes={subcatTypes}
+                    waiting={waiting}
                   />
                 ) : (
                   inputs(z.inputs)
@@ -106,9 +148,11 @@ function StaticPreview({ state, subcatTypes }: { state: EditorState; subcatTypes
 function PreviewItems({
   section,
   subcatTypes,
+  waiting,
 }: {
   section: FormSection;
   subcatTypes: SubcatType[];
+  waiting: string;
 }) {
   const [items, setItems] = useState<string[]>([]);
   return (
@@ -118,7 +162,7 @@ function PreviewItems({
       subcat={subcatTypes.find((t) => t.typeCode === section.subcatType)}
       stateOf={() => undefined}
       summaryOf={() => ""}
-      field={(inp) => <InputRenderer key={inp.inputKey} input={inp} />}
+      field={(inp) => tryField(inp, waiting, inp.inputKey)}
       notInList={new Set()}
       onAdd={(name) => setItems((x) => [...x, name])}
       onRemove={(name) => setItems((x) => x.filter((n) => n !== name))}
@@ -210,7 +254,7 @@ function previewRuntime(
     },
     action: async (key, item, values) => {
       if (getAttr(inputs.get(key)!, "action_type")[0] !== "SQL") {
-        return { status: "OK", message: "" }; // plugins run only on the PM screen
+        return SKIPPED; // plugins run only on the PM screen
       }
       const r = await run("ACTION", sqlOf(key, "action_query_id"), item, values);
       const row = r.rows[0];
