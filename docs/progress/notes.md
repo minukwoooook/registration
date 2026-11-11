@@ -145,3 +145,7 @@
 - 바로가기 줄은 `top: -20px`(폼 영역 padding만큼)로 틈 없이 맨 위에 붙는다. p9zl e2e가 스크롤 뒤 두 top이 1px 안인지 본다.
 - 틈을 없애자 p9zj 드래그가 Common 구역 머리를 바로가기 줄 아래에서 찾지 못했다(전에는 틈으로 보여서 통과했다). 구역·Input에만 있던 `scroll-margin-top: 64px`를 폼 영역의 `scroll-padding-top: 64px`로 바꿔, 바로가기·포커스·드래그 등 무엇으로 스크롤해도 바로가기 줄 아래에 멈춘다. 850px 이하는 0.
 - 쓰는 곳이 없어진 `FormCanvas`의 `subcatTypes` prop과 `ZoneBox`의 `description` prop을 지웠다.
+
+## P0 ADMIN 메뉴 E2E flake (2026-11-12)
+
+사용자 전환(`selectOption`)이 iframe의 앱 전체를 다시 띄우는데 그 로드를 기다리지 않아, Vite 개발 서버 콜드 부팅(약 5초)이 기본 expect 5초를 넘겼다(10회 중 2회 실패, trace 확인). 전환 뒤 첫 확인만 15초로 늘렸고 20회 반복 통과했다.

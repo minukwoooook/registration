@@ -26,7 +26,10 @@ test("an ADMIN sees the ADMIN menu", async ({ page }) => {
   await page.goto(shell("pm01"));
   await page.getByTestId("user-select").selectOption("adm01");
   const app = page.frameLocator("#app");
-  await expect(app.getByText("박서연")).toBeVisible();
+  // Switching the user reloads the whole app in the iframe, and nothing awaits that load (goto
+  // only awaited the first one): a cold boot on the Vite dev server took up to ~5 s, past the
+  // default 5 s expect timeout (2 of 10 runs failed).
+  await expect(app.getByText("박서연")).toBeVisible({ timeout: 15_000 });
   await expect(app.getByText("ADMIN ▾", { exact: true })).toBeVisible();
 });
 

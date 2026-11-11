@@ -99,7 +99,7 @@ P10(이관 준비) 이전에 정리해 둔 것이다. 각 항목의 출처는 �
 
 **확인하지 못한 것**
 - P9e에서 사용자 피드백 4가지를 고쳤지만 실제 사용자가 풀렸다고 보는지는 아직 모른다. 같은 사용자에게 다시 보여 주고 막히는 곳을 확인한다 ([P9e](progress/P9e-ux-clarity.md)).
-- E2E가 한 번씩 실패하고 원인을 조사하지 않았다: P0 "an ADMIN sees the ADMIN menu"(iframe 5초), P3 "a team's alias …", P4 "a regex mismatch and a value over 4000 bytes …"(P9l 전체 실행에서 실패, 단독 재실행은 통과). 다시 나오면 해당 대기 조건을 본다. P8 상태 체크 탭 대기는 [P9zi](progress/P9zi-s8-form-editor-layout.md)에서 원인을 확인·수정하고 3회 연속 통과했다.
+- E2E가 한 번씩 실패하고 원인을 조사하지 않았다: P3 "a team's alias …", P4 "a regex mismatch and a value over 4000 bytes …"(P9l 전체 실행에서 실패, 단독 재실행은 통과. 2026-11-12 단독 10회 반복에서는 재현되지 않았다). 다시 나오면 해당 대기 조건을 본다. P0 "an ADMIN sees the ADMIN menu"는 원인을 확인·수정했다([notes.md](progress/notes.md) 「P0 ADMIN 메뉴 E2E flake」). P8 상태 체크 탭 대기는 [P9zi](progress/P9zi-s8-form-editor-layout.md)에서 원인을 확인·수정하고 3회 연속 통과했다.
 - Vitest 전체 실행에서 `HealthTab` "shows the binds of this System's check query"가 한 번씩 실패한다(P9ze·P9zf에서 각 1회, 단독 재실행은 통과). 원인은 조사하지 않았다 ([P9zf](progress/P9zf-s6-filters.md)).
 - Vitest 전체 실행이 테스트는 모두 통과했는데 처리되지 않은 오류 1건으로 실패했다: `PivotTab.test.tsx` 실행 중 `ReferenceError: window is not defined`(react-dom scheduler가 환경 정리 뒤 실행). 단독 3회 재실행은 통과. 원인은 조사하지 않았다 ([P9zp](progress/P9zp-transaction-boundary.md)).
 
