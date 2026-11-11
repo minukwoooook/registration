@@ -73,7 +73,10 @@ flowchart LR
     P9zr --> P9zs[P9zs Sync 대상 제한 해제]
     P9zs --> P9zt[P9zt SQL 입력 Tab · Sync 표 넘침]
     P9zt --> P9zu[P9zu 정적 옵션 순서 · 고정 기본값]
-    P9zu --> P10
+    P9zu --> P9zv[P9zv S8 편집 보존 · 미리보기 정확성]
+    P9zv --> P9zw[P9zw S8 폼 구성 UI]
+    P9zw --> P9zx[P9zx S7·S8 발행 검토 · 작업 재개]
+    P9zx --> P10
     P10 --> P11[P11 배치 연동 · Airflow]
 ```
 
@@ -185,6 +188,9 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 | P9zs. Sync 대상 제한 해제 · 변경 이력 보호 | [plan/P9zs-sync-target-rules.md](plan/P9zs-sync-target-rules.md) |
 | P9zt. SQL 입력 Tab 들여쓰기 · Sync 바인드 표 넘침 | [plan/P9zt-query-editor-tab-and-sync-panel.md](plan/P9zt-query-editor-tab-and-sync-panel.md) |
 | P9zu. 정적 옵션 순서 · 고정 기본값 선택 | [plan/P9zu-static-option-order.md](plan/P9zu-static-option-order.md) |
+| P9zv. S8 편집 내용 보존 · 미리보기 정확성 | [plan/P9zv-s8-edit-keep-and-preview.md](plan/P9zv-s8-edit-keep-and-preview.md) |
+| P9zw. S8 입력 정의 폼 구성 UI (시안 적용) | [plan/P9zw-s8-form-builder-ui.md](plan/P9zw-s8-form-builder-ui.md) |
+| P9zx. S7·S8 발행 검토 · 안내 · 작업 재개 (시안 적용) | [plan/P9zx-s8-publish-review-and-resume.md](plan/P9zx-s8-publish-review-and-resume.md) |
 
 ## P10. 이관 준비 · 전체 회귀
 
