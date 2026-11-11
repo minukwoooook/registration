@@ -133,6 +133,26 @@ export function visibleAttrs(input: InputDef, defs: InputTypeAttrDef[]): InputTy
  * an untouched example out when it hides it again (ui/screens.md → S8 입력 정의). */
 export function chooseAttr(input: EInput, key: string, values: string[], scope: Scope): EInput {
   const next = setAttr(input, key, values);
+  // A default source the new option source does not allow goes back to 없음 (P9zu).
+  const source = getAttr(next, "default_source")[0];
+  if (key === "option_source" && source && !defaultSources(next).includes(source))
+    return chooseAttr(withExamples(next, key, values, scope), "default_source", [], scope);
+  return withExamples(next, key, values, scope);
+}
+
+/** Default sources an Input may take: a Dropdown·Button's follow its option source (spec.md →
+ * 값의 출처와 기본값). */
+export function defaultSources(input: InputDef): string[] {
+  const options =
+    input.type === "DROPDOWN" || input.type === "BUTTON"
+      ? getAttr(input, "option_source")[0]
+      : undefined;
+  if (options === "STATIC") return ["NONE", "STATIC"];
+  if (options === "QUERY") return ["NONE", "QUERY"];
+  return ["NONE", "STATIC", "QUERY"];
+}
+
+function withExamples(next: EInput, key: string, values: string[], scope: Scope): EInput {
   const querySql = { ...next.querySql };
   for (const [attr, [on, value]] of Object.entries(SHOWN_WHEN)) {
     const purpose = QUERY_ATTR_PURPOSE[attr];

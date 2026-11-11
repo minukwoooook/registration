@@ -53,6 +53,8 @@ const VIOLATION: Record<string, string> = {
   MISSING_OPTIONS: "정적 옵션이 없음",
   OPTIONS_NOT_ALLOWED: "정적 옵션을 쓸 수 없음",
   DUPLICATE_OPTION: "옵션 값 중복",
+  DEFAULT_SOURCE_MISMATCH:
+    "기본값 출처가 옵션 출처와 맞지 않음 (정적 목록은 정적 목록 기본값, 쿼리는 쿼리 기본값만)",
   SECTION_COUNT: "Section 구성: 공통 Section은 1개, 목록형 Item Type은 System마다 1개",
   SUBCAT_NOT_ALLOWED: "P System에서 쓸 수 없는 Item Type",
   TYPE_CHANGED: "발행된 Input의 타입은 바꿀 수 없음",
@@ -78,8 +80,10 @@ export function violationLabel(f: ErrorField & { sectionKey?: string | null }): 
   const where = [f.sectionKey, f.inputKey].filter(Boolean).join(" › ");
   // Query-context reasons (BIND_NOT_ALLOWED, …) share the executor's wording; unknown reasons
   // come back from it as "REASON: detail", shown as "REASON (detail)".
+  // The label already says what DEFAULT_SOURCE_MISMATCH's detail (a source code) would.
+  const detail = f.detail && f.reason !== "DEFAULT_SOURCE_MISMATCH" ? ` (${f.detail})` : "";
   const text = VIOLATION[f.reason]
-    ? VIOLATION[f.reason] + (f.detail ? ` (${f.detail})` : "")
+    ? VIOLATION[f.reason] + detail
     : rejectionMessages([f])[0].replace(/^([A-Z_]+): (.*)$/, "$1 ($2)");
   return where ? `${where}: ${text}` : text;
 }

@@ -3,6 +3,7 @@ import { useId, useState } from "react";
 import { Link } from "react-router";
 import type { ActionResult, InputDef, RuntimeOption } from "../api/types";
 import { C } from "../app/theme";
+import { inOptionOrder } from "./optionOrder";
 import { SourceBadge } from "./SourceBadge";
 
 const attr = (input: InputDef, key: string) => input.attrs.find((a) => a.key === key)?.values ?? [];
@@ -169,7 +170,10 @@ function Field({
               : "선택"
         }
         options={options}
-        onChange={(v?: string | string[]) => set(v == null ? [] : Array.isArray(v) ? v : [v])}
+        onChange={(v?: string | string[]) =>
+          // Static options set the saved order (spec.md → 다중 선택 값의 순서).
+          set(v == null ? [] : Array.isArray(v) ? inOptionOrder(v, input.options) : [v])
+        }
       />
     );
   } else {

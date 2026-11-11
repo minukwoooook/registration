@@ -1,7 +1,7 @@
 // Summaries on the folded detail settings of an S8 Input (plan P9zk → 접힌 머리의 요약).
 import type { InputTypeAttrDef } from "../../api/types";
 import { usedBinds } from "../../components/bindPreview";
-import { PARAM_PREFIX, getAttr, type EInput } from "./definitionModel";
+import { PARAM_PREFIX, getAttr, hasStaticOptions, type EInput } from "./definitionModel";
 
 export type SettingArea = "rules" | "link" | "default" | "key";
 
@@ -56,6 +56,7 @@ const REASON_AREA: Record<string, SettingArea> = {
   KEY_FORMAT: "key",
   DUPLICATE_KEY: "key",
   DEFAULT_NOT_ALLOWED: "default",
+  DEFAULT_SOURCE_MISMATCH: "default",
 };
 
 /** Where a save or publish refusal of `input` points: its detail area and, for a query, the
@@ -125,7 +126,8 @@ function linkText(input: EInput, ctx: SummaryContext): string {
 function defaultText(input: EInput): string {
   if (input.reuse?.mode === "LINK") return "Link로 사용 안 함";
   const source = getAttr(input, "default_source")[0];
-  if (source === "STATIC") return `고정 값 · ${getAttr(input, "default_value").length}개`;
+  if (source === "STATIC")
+    return `${hasStaticOptions(input) ? "정적 목록" : "고정 값"} · ${getAttr(input, "default_value").length}개`;
   if (source === "QUERY") return "쿼리 사용";
   return "없음";
 }

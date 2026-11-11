@@ -328,6 +328,46 @@ def test_default_value_without_default_source_is_rejected():
     assert reasons(d(common(t))) == (400, {"MISSING_ATTR"})
 
 
+# The default source follows the option source (spec.md → 값의 출처와 기본값, P9zu).
+def test_static_options_take_no_query_default():
+    dd = {
+        "inputKey": "dd",
+        "type": "DROPDOWN",
+        "label": "x",
+        "attrs": [
+            {"key": "option_source", "values": ["STATIC"]},
+            {"key": "default_source", "values": ["QUERY"]},
+            {"key": "default_query_id", "values": [str(Q_DEFAULT)]},
+        ],
+        "options": [{"value": "A", "label": "a"}],
+    }
+    assert fails(d(common(dd)))[1] == [("common", "dd", "DEFAULT_SOURCE_MISMATCH", "QUERY")]
+
+
+def test_query_options_take_no_fixed_default():
+    dd = dropdown(
+        attrs=[
+            {"key": "option_source", "values": ["QUERY"]},
+            {"key": "option_query_id", "values": [str(Q_OPTION)]},
+            {"key": "default_source", "values": ["STATIC"]},
+            {"key": "default_value", "values": ["A"]},
+        ]
+    )
+    assert fails(d(common(dd)))[1] == [("common", "dd", "DEFAULT_SOURCE_MISMATCH", "STATIC")]
+
+
+def test_query_options_take_a_query_default():
+    dd = dropdown(
+        attrs=[
+            {"key": "option_source", "values": ["QUERY"]},
+            {"key": "option_query_id", "values": [str(Q_OPTION)]},
+            {"key": "default_source", "values": ["QUERY"]},
+            {"key": "default_query_id", "values": [str(Q_DEFAULT)]},
+        ]
+    )
+    check_draft(d(common(dd)), CTX)
+
+
 @pytest.mark.parametrize(
     ("attrs", "missing"),
     [

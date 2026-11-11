@@ -200,6 +200,14 @@ def _check_pairing(sk: str, inp: InputDef) -> list[Field]:
         need("default_query_id")
     elif ("default_value" in attrs or "default_query_id" in attrs) and default_source != "NONE":
         out.append(_f(sk, key, "MISSING_ATTR", "default_source"))
+    # The default source follows the option source (spec.md → 값의 출처와 기본값).
+    if (
+        has_options
+        and default_source in ("STATIC", "QUERY")
+        and option_source in ("STATIC", "QUERY")
+    ):
+        if default_source != option_source:
+            out.append(_f(sk, key, "DEFAULT_SOURCE_MISMATCH", default_source))
 
     action_type = _first(attrs, "action_type")
     if action_type == "SQL":

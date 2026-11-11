@@ -7,6 +7,7 @@ import {
   canLink,
   canMoveInput,
   chooseAttr,
+  defaultSources,
   emptyGroups,
   fromDefinition,
   getAttr,
@@ -725,5 +726,39 @@ describe("chooseAttr (예제 쿼리, screens.md → S8 입력 정의)", () => {
     expect(chooseAttr(typed, "option_source", ["STATIC"], "P").querySql).toEqual(typed.querySql);
     const saved = setAttr(added("DROPDOWN"), "option_query_id", ["42"]);
     expect(chooseAttr(saved, "option_source", ["QUERY"], "P").querySql).toEqual({});
+  });
+});
+
+describe("defaultSources (기본값 출처는 옵션 출처를 따른다, P9zu)", () => {
+  const dd = (source?: string) => {
+    const [sec] = addSection([], { sectionKey: "common", name: "Common", subcatType: null });
+    const i = addInput([sec], sec.uid, { inputKey: "mod", type: "DROPDOWN", label: "모듈" })[0]
+      .inputs[0];
+    return source ? setAttr(i, "option_source", [source]) : i;
+  };
+
+  it("offers the source that matches the options", () => {
+    expect(defaultSources(dd("STATIC"))).toEqual(["NONE", "STATIC"]);
+    expect(defaultSources(dd("QUERY"))).toEqual(["NONE", "QUERY"]);
+    const text = { ...dd(), type: "TEXT" as InputType };
+    expect(defaultSources(text)).toEqual(["NONE", "STATIC", "QUERY"]);
+  });
+
+  it("goes back to 없음 when the option source no longer allows the default", () => {
+    const fixed = setAttr(dd("STATIC"), "default_source", ["STATIC"]);
+    expect(getAttr(chooseAttr(fixed, "option_source", ["QUERY"], "P"), "default_source")).toEqual(
+      [],
+    );
+    const query = chooseAttr(dd("QUERY"), "default_source", ["QUERY"], "P");
+    const back = chooseAttr(query, "option_source", ["STATIC"], "P");
+    expect(getAttr(back, "default_source")).toEqual([]);
+    expect(back.querySql).toEqual({});
+  });
+
+  it("keeps a default the new option source allows", () => {
+    const query = setAttr(dd("QUERY"), "default_source", ["QUERY"]);
+    expect(getAttr(chooseAttr(query, "option_source", ["QUERY"], "P"), "default_source")).toEqual([
+      "QUERY",
+    ]);
   });
 });

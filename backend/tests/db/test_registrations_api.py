@@ -175,7 +175,7 @@ def test_query_default_waiting_for_an_input_is_filled_once_that_input_is_saved(a
 
 
 def test_a_default_not_in_the_options_is_dropped_with_a_warning(api, project):
-    q = create_query(api, "DEFAULT", "SELECT 'X' VALUE FROM DUAL")
+    # A static default outside the options (the Draft check does not compare them, P9zu).
     s = publish_system(
         api,
         "BADQ",
@@ -188,8 +188,8 @@ def test_a_default_not_in_the_options_is_dropped_with_a_warning(api, project):
                 "label": "pd",
                 "attrs": [
                     {"key": "option_source", "values": ["STATIC"]},
-                    {"key": "default_source", "values": ["QUERY"]},
-                    {"key": "default_query_id", "values": [str(q)]},
+                    {"key": "default_source", "values": ["STATIC"]},
+                    {"key": "default_value", "values": ["X"]},
                 ],
                 "options": [{"value": "M", "label": "M"}],
             },
@@ -466,6 +466,67 @@ def test_static_options_are_checked(api, project):
     r = register(api, s["id"], project["id"], project["rev"])
     s2 = _values(api, r["id"], [{"inputKey": "pd", "item": None, "values": ["X"]}])
     assert s2.json()["fields"] == [{"inputKey": "pd", "item": None, "reason": "NOT_IN_OPTIONS"}]
+
+
+def multi_button(key, options, *, default=None):
+    attrs = [
+        {"key": "option_source", "values": ["STATIC"]},
+        {"key": "multi_yn", "values": ["Y"]},
+    ]
+    if default:
+        attrs += [
+            {"key": "default_source", "values": ["STATIC"]},
+            {"key": "default_value", "values": default},
+        ]
+    return {
+        "inputKey": key,
+        "type": "BUTTON",
+        "label": key,
+        "attrs": attrs,
+        "options": [{"value": o, "label": o} for o in options],
+    }
+
+
+def test_a_static_multi_button_saves_in_the_option_order(api, project):
+    s = publish_system(api, "ORD", "PR", section("common", multi_button("mods", ["A", "B", "C"])))
+    r = register(api, s["id"], project["id"], project["rev"])
+    for source in ("USER", "COPY"):
+        saved = _values(
+            api,
+            r["id"],
+            [{"inputKey": "mods", "item": None, "values": ["C", "A", "B"], "source": source}],
+        )
+        assert saved.status_code == 200, saved.json()
+        assert _cell(_form(api, r["id"]), "mods")["values"] == ["A", "B", "C"]
+        _values(api, r["id"], [{"inputKey": "mods", "item": None, "values": []}])
+
+
+def test_a_static_default_fills_in_the_option_order(api, project):
+    button = multi_button("mods", ["A", "B", "C"], default=["C", "A"])
+    s = publish_system(api, "ORDD", "PR", section("common", button))
+    r = register(api, s["id"], project["id"], project["rev"])
+    assert _cell(_form(api, r["id"]), "mods")["values"] == ["A", "C"]
+
+
+def test_a_query_multi_button_keeps_the_chosen_order(api, project):
+    q = create_query(
+        api, "OPTION", "SELECT CHR(64 + LEVEL) VALUE, 'x' LABEL FROM DUAL CONNECT BY LEVEL <= 3"
+    )
+    button = {
+        "inputKey": "mods",
+        "type": "BUTTON",
+        "label": "mods",
+        "attrs": [
+            {"key": "option_source", "values": ["QUERY"]},
+            {"key": "option_query_id", "values": [str(q)]},
+            {"key": "multi_yn", "values": ["Y"]},
+        ],
+    }
+    s = publish_system(api, "ORDQ", "PR", section("common", button))
+    r = register(api, s["id"], project["id"], project["rev"])
+    saved = _values(api, r["id"], [{"inputKey": "mods", "item": None, "values": ["C", "A"]}])
+    assert saved.status_code == 200, saved.json()
+    assert _cell(_form(api, r["id"]), "mods")["values"] == ["C", "A"]
 
 
 def test_copy_is_the_only_other_source_accepted(api, project, pr_system):

@@ -118,6 +118,14 @@ describe("settingSummary — 기본값", () => {
     expect(settingSummary(query, ctx).default?.text).toBe("쿼리 사용");
   });
 
+  it("정적 목록 Dropdown의 고정 값은 정적 목록 개수 (P9zu)", () => {
+    const fixed = input("DROPDOWN", {
+      attrs: attrs({ option_source: ["STATIC"], default_source: ["STATIC"], default_value: ["A"] }),
+      options: opts("A", "B"),
+    });
+    expect(settingSummary(fixed, ctx).default?.text).toBe("정적 목록 · 1개");
+  });
+
   it("Link면 Link로 사용 안 함", () => {
     const link = input("TEXT", {
       attrs: attrs({ default_source: ["STATIC"], default_value: ["linux"] }),
@@ -181,6 +189,7 @@ describe("violationArea — 서버 오류가 가리키는 구역", () => {
     expect(at("KEY_FORMAT")).toEqual({ area: "key" });
     expect(at("DUPLICATE_KEY")).toEqual({ area: "key" });
     expect(at("DEFAULT_NOT_ALLOWED")).toEqual({ area: "default" });
+    expect(at("DEFAULT_SOURCE_MISMATCH", "STATIC")).toEqual({ area: "default" });
     expect(at("LINK_TYPE_MISMATCH", "JIRA.out")).toEqual({ area: "link" });
   });
 

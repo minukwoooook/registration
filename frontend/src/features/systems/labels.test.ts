@@ -67,6 +67,16 @@ describe("violationLabel", () => {
         detail: "revision",
       }),
     ).toBe("common › dd: 허용되지 않는 바인드 변수: :revision");
+    expect(
+      violationLabel({
+        sectionKey: "common",
+        inputKey: "dd",
+        reason: "DEFAULT_SOURCE_MISMATCH",
+        detail: "STATIC",
+      }),
+    ).toBe(
+      "common › dd: 기본값 출처가 옵션 출처와 맞지 않음 (정적 목록은 정적 목록 기본값, 쿼리는 쿼리 기본값만)",
+    );
     expect(violationLabel({ reason: "SECTION_COUNT" })).toBe(
       "Section 구성: 공통 Section은 1개, 목록형 Item Type은 System마다 1개",
     );

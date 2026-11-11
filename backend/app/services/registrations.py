@@ -23,7 +23,13 @@ from app.engine.status_engine import (
     StatusResult,
     compute_status,
 )
-from app.engine.value_rules import InputRules, clean_values, static_default, validate_values
+from app.engine.value_rules import (
+    InputRules,
+    clean_values,
+    in_option_order,
+    static_default,
+    validate_values,
+)
 from app.models.registrations import (
     CreateOut,
     DeletableRegistration,
@@ -184,6 +190,13 @@ def _static_options(inp: InputDef) -> set[str] | None:
     return None
 
 
+def _in_option_order(inp: InputDef, values: list[str]) -> list[str]:
+    """Static options set the saved order; query options keep the chosen one."""
+    if _attr(inp, "option_source")[:1] == ["STATIC"]:
+        return in_option_order(values, [o.value for o in inp.options])
+    return values
+
+
 def _query_options(inp: InputDef) -> bool:
     return _attr(inp, "option_source")[:1] == ["QUERY"]
 
@@ -215,7 +228,7 @@ def _default(
     else:
         return [], False
     if not _query_options(inp):
-        return static_default(found, _static_options(inp))
+        return static_default(_in_option_order(inp, found), _static_options(inp))
     # Query options: keep only the defaults the option query lists (spec → 값의 출처와 기본값).
     try:
         pairs, _ = runtime.options(conn, ctx, inp, item, _lookup(state), user_id)
@@ -556,7 +569,7 @@ def _apply(
         if reason:
             errors.append({**where, "reason": reason})
             continue
-        changes.append((c, values))
+        changes.append((c, _in_option_order(inp, values)))
     if errors:
         raise ApiError(400, "VALIDATION_FAILED", "입력값을 확인하세요", errors)
 

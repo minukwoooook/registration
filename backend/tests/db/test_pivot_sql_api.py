@@ -90,7 +90,7 @@ def test_common_section_sql_gives_one_wide_row_per_registration(api, system):
     ]
     cols, rows = _as_owner(body["sql"])
     assert cols == ["PROJECT_CODE", "REVISION_NAME", "jira_key", "mods"]
-    assert rows == [("PRJ1", "EVT0", "DVFS-A", "m2, m1"), ("PRJ1", "EVT1", None, None)]
+    assert rows == [("PRJ1", "EVT0", "DVFS-A", "m1, m2"), ("PRJ1", "EVT1", None, None)]
 
 
 def test_item_section_sql_gives_one_row_per_item(api, system):

@@ -107,9 +107,9 @@ test("ADMIN sets an Input up through folded areas and a SQL dialog, then fixes a
   await pick(app, "옵션 출처", "정적 목록");
 
   await openArea(app, "기본값");
-  await pick(app, "기본값 출처", "고정 값");
-  await app.getByLabel("기본값", { exact: true }).fill("linux");
-  await expect(header(app, "기본값")).toContainText("고정 값 · 1개");
+  await pick(app, "기본값 출처", "정적 목록");
+  await pick(app, "기본값", "Linux");
+  await expect(header(app, "기본값")).toContainText("정적 목록 · 1개");
 
   // A Link drops the default, and the summaries say so.
   await app

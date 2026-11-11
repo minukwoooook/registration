@@ -2,7 +2,13 @@
 
 import pytest
 
-from app.engine.value_rules import InputRules, clean_values, static_default, validate_values
+from app.engine.value_rules import (
+    InputRules,
+    clean_values,
+    in_option_order,
+    static_default,
+    validate_values,
+)
 
 TEXT = InputRules(type="TEXT", regex=None, multi=False, options=None)
 
@@ -76,3 +82,11 @@ def test_default_values_not_in_the_options_are_dropped_with_a_warning():
 
 def test_no_default():
     assert static_default([], None) == ([], False)
+
+
+def test_values_follow_the_static_option_order():
+    assert in_option_order(["C", "A"], ["A", "B", "C"]) == ["A", "C"]
+
+
+def test_values_not_in_the_options_stay_at_the_end_in_their_order():
+    assert in_option_order(["X", "C", "Y"], ["A", "C"]) == ["C", "X", "Y"]

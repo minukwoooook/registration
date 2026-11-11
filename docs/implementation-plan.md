@@ -72,7 +72,8 @@ flowchart LR
     P9zq --> P9zr[P9zr PLM_PROJECT_CODE 삭제]
     P9zr --> P9zs[P9zs Sync 대상 제한 해제]
     P9zs --> P9zt[P9zt SQL 입력 Tab · Sync 표 넘침]
-    P9zt --> P10
+    P9zt --> P9zu[P9zu 정적 옵션 순서 · 고정 기본값]
+    P9zu --> P10
     P10 --> P11[P11 배치 연동 · Airflow]
 ```
 
@@ -183,6 +184,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 | P9zr. PLM_PROJECT_CODE 삭제 · PLM Project Code 이름 정리 | [plan/P9zr-remove-plm-project-code.md](plan/P9zr-remove-plm-project-code.md) |
 | P9zs. Sync 대상 제한 해제 · 변경 이력 보호 | [plan/P9zs-sync-target-rules.md](plan/P9zs-sync-target-rules.md) |
 | P9zt. SQL 입력 Tab 들여쓰기 · Sync 바인드 표 넘침 | [plan/P9zt-query-editor-tab-and-sync-panel.md](plan/P9zt-query-editor-tab-and-sync-panel.md) |
+| P9zu. 정적 옵션 순서 · 고정 기본값 선택 | [plan/P9zu-static-option-order.md](plan/P9zu-static-option-order.md) |
 
 ## P10. 이관 준비 · 전체 회귀
 

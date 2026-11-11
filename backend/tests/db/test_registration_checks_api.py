@@ -145,9 +145,11 @@ def test_an_option_with_its_reference_empty_is_not_in_the_options(api, project, 
 
 def test_a_default_outside_the_option_query_is_dropped_with_a_warning(api, project):
     opts = create_query(api, "OPTION", "SELECT 'PD_MAIN' VALUE, 'Main' LABEL FROM DUAL")
+    old = create_query(api, "DEFAULT", "SELECT 'PD_OLD' VALUE FROM DUAL")
+    # Query options take a query default only (spec.md → 값의 출처와 기본값, P9zu).
     default = [
-        {"key": "default_source", "values": ["STATIC"]},
-        {"key": "default_value", "values": ["PD_OLD"]},
+        {"key": "default_source", "values": ["QUERY"]},
+        {"key": "default_query_id", "values": [str(old)]},
     ]
     s = publish_system(
         api, "PD", "PR", section("common", query_dropdown("pd", opts, attrs=default))

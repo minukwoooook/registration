@@ -41,6 +41,13 @@ def validate_values(rules: InputRules, values: list[str]) -> str | None:
     return None
 
 
+def in_option_order(values: list[str], options: list[str]) -> list[str]:
+    """Values in the static option order; any not in the options keep their order at the end
+    (spec.md → 다중 선택 값의 순서)."""
+    listed = [o for o in options if o in values]
+    return listed + [v for v in values if v not in options]
+
+
 def static_default(values: list[str], options: set[str] | None) -> tuple[list[str], bool]:
     """(values to fill, whether some were dropped for not being in the static options)."""
     if options is None:

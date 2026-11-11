@@ -1,3 +1,21 @@
+import { CloseOutlined, HolderOutlined } from "@ant-design/icons";
+import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  arrayMove,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import { useQuery } from "@tanstack/react-query";
 import { Fragment, useState, type ReactNode } from "react";
 import {
@@ -20,12 +38,14 @@ import { Link } from "react-router";
 import { apiFetch } from "../../api/client";
 import type { ActionPlugin, InputType, InputTypeAttrDef, Scope, SubcatType } from "../../api/types";
 import { C, STATE } from "../../app/theme";
+import { inOptionOrder } from "../../components/optionOrder";
 import { INPUT_QUERY_PLACEHOLDERS } from "../../components/queryExamples";
 import {
   PARAM_PREFIX,
   QUERY_ATTR_PURPOSE,
   canLink,
   chooseAttr,
+  defaultSources,
   getAttr,
   hasStaticOptions,
   setAttr,
@@ -45,9 +65,18 @@ type CodeList = Record<string, { code: string; name: string }[]>;
 const ATTR_HELP: Record<string, string> = {
   regex:
     "이 칸에 입력한 값을 저장할 때 형식을 검사합니다. 맞지 않으면 저장되지 않습니다. 정규식으로 적고, 값 전체를 검사하려면 ^로 시작해 $로 끝내세요. 예: ^[A-Z]{3}-\\d+$ → ABC-12 통과, abc-12 막힘. 비우면 검사하지 않습니다.",
-  default_source:
-    "Registration이 만들어질 때 이 칸에 미리 채울 값입니다. 고정 값은 직접 적은 값, 쿼리는 ADMIN Query 결과의 VALUE 컬럼입니다. 입력할 때 바꿀 수 있고, 기본값으로 채워진 칸도 채운 것으로 봅니다.",
 };
+
+/** Help under 기본값 출처: its second sentence follows the option source (screens.md → S8, P9zu). */
+function defaultHelp(input: EInput): string {
+  const sources = defaultSources(input);
+  const what = !sources.includes("QUERY")
+    ? "정적 목록은 위 옵션 중 고른 값입니다."
+    : !sources.includes("STATIC")
+      ? "쿼리는 ADMIN Query 결과의 VALUE 컬럼입니다."
+      : "고정 값은 직접 적은 값, 쿼리는 ADMIN Query 결과의 VALUE 컬럼입니다.";
+  return `Registration이 만들어질 때 이 칸에 미리 채울 값입니다. ${what} 입력할 때 바꿀 수 있고, 기본값으로 채워진 칸도 채운 것으로 봅니다.`;
+}
 
 /** A predecessor System and the Inputs of its latest published version (link sources). */
 export type LinkSource = {
@@ -399,7 +428,11 @@ function InputPanel(props: Props & { input: EInput }) {
   const isDefault = (d: InputTypeAttrDef) => d.attrKey.startsWith("default_");
   const attrItem = (d: InputTypeAttrDef) => (
     <Fragment key={d.attrKey}>
-      <Form.Item label={d.label} htmlFor={`attr-${d.attrKey}`} extra={ATTR_HELP[d.attrKey]}>
+      <Form.Item
+        label={d.label}
+        htmlFor={`attr-${d.attrKey}`}
+        extra={d.attrKey === "default_source" ? defaultHelp(input) : ATTR_HELP[d.attrKey]}
+      >
         {d.attrKey === "action_key" ? (
           <PluginFields
             input={input}
@@ -691,7 +724,11 @@ function AttrField({
   // No default source saved means none: show 없음 and offer no way to empty it.
   const noneByDefault = def.attrKey === "default_source";
   switch (def.valueKind) {
-    case "CODE":
+    case "CODE": {
+      // The default source follows the option source; a fixed one is 정적 목록 there (P9zu).
+      const allowed = noneByDefault ? defaultSources(input) : null;
+      const name = (c: { code: string; name: string }) =>
+        noneByDefault && c.code === "STATIC" && hasStaticOptions(input) ? "정적 목록" : c.name;
       return (
         <Select
           id={id}
@@ -699,13 +736,12 @@ function AttrField({
           disabled={disabled}
           value={values[0] ?? (noneByDefault ? "NONE" : undefined)}
           onChange={(v?: string) => set(v ? [v] : [])}
-          options={(codes[def.attrKey.toUpperCase()] ?? []).map((c) => ({
-            value: c.code,
-            label: c.name,
-            title: c.name,
-          }))}
+          options={(codes[def.attrKey.toUpperCase()] ?? [])
+            .filter((c) => !allowed || allowed.includes(c.code) || c.code === values[0])
+            .map((c) => ({ value: c.code, label: name(c), title: name(c) }))}
         />
       );
+    }
     case "YN":
       return (
         <Switch
@@ -747,6 +783,27 @@ function AttrField({
       );
     }
     default:
+      if (def.attrKey === "default_value" && hasStaticOptions(input)) {
+        // A fixed default comes from the static options (screens.md → S8, P9zu).
+        const many = input.type === "BUTTON" && getAttr(input, "multi_yn")[0] === "Y";
+        const options = input.options
+          .filter((o) => o.value)
+          .map((o) => ({ value: o.value, label: o.label || o.value, title: o.label || o.value }));
+        return (
+          <Select
+            id={id}
+            mode={many ? "multiple" : undefined}
+            allowClear
+            disabled={disabled}
+            placeholder="정적 옵션에서 선택"
+            value={many ? values : values[0]}
+            options={options}
+            onChange={(v?: string | string[]) =>
+              set(v == null ? [] : Array.isArray(v) ? inOptionOrder(v, input.options) : [v])
+            }
+          />
+        );
+      }
       return def.multi ? (
         <Select id={id} mode="tags" disabled={disabled} value={values} onChange={set} />
       ) : (
@@ -865,43 +922,63 @@ function PluginFields({
   );
 }
 
+type Option = EInput["options"][number];
+
+/** New options; fixed defaults follow their order and go when no longer listed
+ * (screens.md → S8, P9zu). */
+function withOptions(input: EInput, options: Option[]): EInput {
+  const defaults = getAttr(input, "default_value");
+  const next = { ...input, options };
+  if (defaults.length === 0) return next;
+  const kept = options.map((o) => o.value).filter((v) => defaults.includes(v));
+  return setAttr(next, "default_value", [...new Set(kept)]);
+}
+
 function OptionsEditor({
   input,
   onInputChange: change,
   disabled,
 }: Props & { input: EInput; disabled: boolean }) {
-  const setOption = (i: number, patch: Partial<{ value: string; label: string }>) =>
-    change({
-      ...input,
-      options: input.options.map((o, j) => (j === i ? { ...o, ...patch } : o)),
-    });
+  const setOption = (i: number, patch: Partial<Option>) =>
+    change(
+      withOptions(
+        input,
+        input.options.map((o, j) => (j === i ? { ...o, ...patch } : o)),
+      ),
+    );
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+  const ids = input.options.map((_, i) => String(i));
+  const onDragEnd = ({ active, over }: DragEndEvent) => {
+    if (!over || active.id === over.id) return;
+    change(withOptions(input, arrayMove(input.options, Number(active.id), Number(over.id))));
+  };
   return (
     <Space orientation="vertical" style={{ width: "100%" }}>
       <Typography.Text strong>정적 옵션</Typography.Text>
-      {input.options.map((o, i) => (
-        <Space key={i}>
-          <Input
-            aria-label="옵션 값"
-            placeholder="값"
-            value={o.value}
-            disabled={disabled}
-            onChange={(e) => setOption(i, { value: e.target.value })}
-          />
-          <Input
-            aria-label="옵션 이름"
-            placeholder="표시 이름"
-            value={o.label}
-            disabled={disabled}
-            onChange={(e) => setOption(i, { label: e.target.value })}
-          />
-          <Button
-            disabled={disabled}
-            onClick={() => change({ ...input, options: input.options.filter((_, j) => j !== i) })}
-          >
-            빼기
-          </Button>
-        </Space>
-      ))}
+      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+        <SortableContext items={ids} strategy={verticalListSortingStrategy}>
+          {input.options.map((o, i) => (
+            <OptionRow
+              key={i}
+              id={ids[i]}
+              option={o}
+              disabled={disabled}
+              onChange={(patch) => setOption(i, patch)}
+              onDelete={() =>
+                change(
+                  withOptions(
+                    input,
+                    input.options.filter((_, j) => j !== i),
+                  ),
+                )
+              }
+            />
+          ))}
+        </SortableContext>
+      </DndContext>
       <Button
         disabled={disabled}
         onClick={() => change({ ...input, options: [...input.options, { value: "", label: "" }] })}
@@ -909,5 +986,70 @@ function OptionsEditor({
         옵션 추가
       </Button>
     </Space>
+  );
+}
+
+function OptionRow({
+  id,
+  option,
+  disabled,
+  onChange,
+  onDelete,
+}: {
+  id: string;
+  option: Option;
+  disabled: boolean;
+  onChange: (patch: Partial<Option>) => void;
+  onDelete: () => void;
+}) {
+  const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition } =
+    useSortable({ id, disabled });
+  return (
+    <div
+      ref={setNodeRef}
+      data-option-row
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: 4,
+        transform: CSS.Translate.toString(transform),
+        transition,
+      }}
+    >
+      {!disabled && (
+        <Button
+          size="small"
+          type="text"
+          icon={<HolderOutlined />}
+          {...attributes}
+          {...listeners}
+          ref={setActivatorNodeRef}
+          aria-label="옵션 옮기기"
+        />
+      )}
+      <Input
+        aria-label="옵션 값"
+        placeholder="값"
+        value={option.value}
+        disabled={disabled}
+        onChange={(e) => onChange({ value: e.target.value })}
+      />
+      <Input
+        aria-label="옵션 이름"
+        placeholder="표시 이름"
+        value={option.label}
+        disabled={disabled}
+        onChange={(e) => onChange({ label: e.target.value })}
+      />
+      {!disabled && (
+        <Button
+          size="small"
+          type="text"
+          icon={<CloseOutlined />}
+          aria-label="옵션 삭제"
+          onClick={onDelete}
+        />
+      )}
+    </div>
   );
 }

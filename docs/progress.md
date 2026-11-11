@@ -70,6 +70,7 @@
 | [P9zr PLM_PROJECT_CODE 삭제 · PLM Project Code 이름 정리](plan/P9zr-remove-plm-project-code.md) | 완료 | 2026-11-06 | `p9zr-done` |
 | [P9zs Sync 대상 제한 해제 · 변경 이력 보호](plan/P9zs-sync-target-rules.md) | 완료 | 2026-11-08 | `p9zs-done` |
 | [P9zt SQL 입력 Tab 들여쓰기 · Sync 바인드 표 넘침](plan/P9zt-query-editor-tab-and-sync-panel.md) | 완료 | 2026-11-08 | `p9zt-done` |
+| [P9zu 정적 옵션 순서 · 고정 기본값 선택](plan/P9zu-static-option-order.md) | 완료 | 2026-11-11 | `p9zu-done` |
 | P10 이관 준비 | 대기 | | |
 | P11 배치 연동 (Airflow) | 대기 | | |
 

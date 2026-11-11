@@ -140,6 +140,29 @@ describe("InputRenderer (preview)", () => {
     expect(onChange).toHaveBeenLastCalledWith(["m1", "m2"]);
   });
 
+  it("keeps a static multi Button in the option order, not the pick order", async () => {
+    const onChange = vi.fn();
+    const input: InputDef = {
+      ...base,
+      inputKey: "mods",
+      type: "BUTTON",
+      label: "담당 모듈",
+      attrs: [
+        { key: "option_source", values: ["STATIC"] },
+        { key: "multi_yn", values: ["Y"] },
+      ],
+      options: [
+        { value: "m1", label: "Mod 1" },
+        { value: "m2", label: "Mod 2" },
+        { value: "m3", label: "Mod 3" },
+      ],
+    };
+    render(<InputRenderer input={input} values={["m3"]} onChange={onChange} />);
+    await userEvent.click(screen.getByLabelText(/담당 모듈/));
+    await userEvent.click(await screen.findByTitle("Mod 1"));
+    expect(onChange).toHaveBeenLastCalledWith(["m1", "m3"]);
+  });
+
   it("ticks a Checkbox as Y and clears it", async () => {
     const onChange = vi.fn();
     const input: InputDef = { ...base, inputKey: "ok", type: "CHECKBOX", label: "확인" };

@@ -9,7 +9,13 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { http, HttpResponse } from "msw";
 import { server } from "../../mocks/server";
 import { PropertyPanel, type LinkSource } from "./PropertyPanel";
-import { addInput, fromDefinition, type EInput, type ESection } from "./definitionModel";
+import {
+  addInput,
+  fromDefinition,
+  getAttr as getAttrOf,
+  type EInput,
+  type ESection,
+} from "./definitionModel";
 
 const d = (
   inputType: string,
@@ -38,6 +44,8 @@ const DEFS = [
   d("BUTTON", "option_query_id", "옵션 쿼리", "QUERY_REF", 2),
   d("BUTTON", "multi_yn", "다중 선택", "YN", 3),
   d("BUTTON", "default_source", "기본값 출처", "CODE", 10),
+  { ...d("BUTTON", "default_value", "기본값", "TEXT", 11), multi: true },
+  d("DROPDOWN", "default_value", "기본값", "TEXT", 11),
   d("CHECKBOX", "action_type", "Action 방식", "CODE", 1),
   d("CHECKBOX", "action_query_id", "Action 쿼리", "QUERY_REF", 2),
   d("CHECKBOX", "action_key", "플러그인", "TEXT", 3),
@@ -205,6 +213,132 @@ describe("PropertyPanel", () => {
           els[i - 1].compareDocumentPosition(els[i]) & Node.DOCUMENT_POSITION_FOLLOWING,
         ).toBeTruthy();
     }
+  });
+
+  describe("static options (P9zu)", () => {
+    const opt = (value: string) => ({ value, label: value });
+    const button = (attrs: { key: string; values: string[] }[], ...values: string[]): EInput => {
+      const s = addInput(saved, saved[0].uid, { inputKey: "bt", type: "BUTTON", label: "BT" });
+      return {
+        ...s[0].inputs[1],
+        attrs: [{ key: "option_source", values: ["STATIC"] }, ...attrs],
+        options: values.map(opt),
+      };
+    };
+    const MULTI = { key: "multi_yn", values: ["Y"] };
+    const STATIC_DEFAULT = { key: "default_source", values: ["STATIC"] };
+    const last = (onChange: ReturnType<typeof vi.fn>) => onChange.mock.calls.at(-1)![0] as EInput;
+
+    it("deletes an option with its × icon", async () => {
+      const onChange = vi.fn();
+      render(<InputHarness start={button([], "A", "B")} onChange={onChange} />);
+      await openArea("값 규칙");
+      await userEvent.click(screen.getAllByRole("button", { name: "옵션 삭제" })[0]);
+      expect(last(onChange).options).toEqual([opt("B")]);
+      expect(screen.queryByRole("button", { name: "빼기" })).not.toBeInTheDocument();
+    });
+
+    it("moves an option with the keyboard on its handle, and the fixed defaults follow", async () => {
+      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        const rows = [...document.querySelectorAll("[data-option-row]")];
+        const at = Math.max(0, rows.indexOf(this.closest("[data-option-row]") ?? this));
+        return {
+          top: at * 40,
+          bottom: at * 40 + 32,
+          left: 0,
+          right: 300,
+          width: 300,
+          height: 32,
+          x: 0,
+          y: at * 40,
+          toJSON() {},
+        };
+      });
+      const onChange = vi.fn();
+      const start = button(
+        [MULTI, STATIC_DEFAULT, { key: "default_value", values: ["A", "B"] }],
+        "A",
+        "B",
+        "C",
+      );
+      render(<InputHarness start={start} onChange={onChange} />);
+      await openArea("값 규칙");
+      screen.getAllByRole("button", { name: "옵션 옮기기" })[0].focus();
+      await userEvent.keyboard(" ");
+      await userEvent.keyboard("{ArrowDown}");
+      await userEvent.keyboard(" ");
+      await waitFor(() => expect(last(onChange).options).toEqual(["B", "A", "C"].map(opt)));
+      expect(getAttrOf(last(onChange), "default_value")).toEqual(["B", "A"]);
+      vi.restoreAllMocks();
+    });
+
+    it("drops a default that leaves the options", async () => {
+      const onChange = vi.fn();
+      const start = button(
+        [MULTI, STATIC_DEFAULT, { key: "default_value", values: ["A", "B"] }],
+        "A",
+        "B",
+      );
+      render(<InputHarness start={start} onChange={onChange} />);
+      await openArea("값 규칙");
+      await userEvent.click(screen.getAllByRole("button", { name: "옵션 삭제" })[0]);
+      expect(getAttrOf(last(onChange), "default_value")).toEqual(["B"]);
+      await userEvent.type(screen.getAllByLabelText("옵션 값")[0], "X");
+      expect(getAttrOf(last(onChange), "default_value")).toEqual([]);
+    });
+
+    it("picks a fixed default from the options, in the option order", async () => {
+      const onChange = vi.fn();
+      render(
+        <InputHarness start={button([MULTI, STATIC_DEFAULT], "A", "B", "C")} onChange={onChange} />,
+      );
+      await openArea("값 규칙", "기본값");
+      await userEvent.click(screen.getByLabelText("기본값"));
+      await userEvent.click(await screen.findByTitle("C"));
+      await userEvent.click(await screen.findByTitle("A"));
+      expect(getAttrOf(last(onChange), "default_value")).toEqual(["A", "C"]);
+    });
+
+    it("picks one fixed default for a Dropdown", async () => {
+      const onChange = vi.fn();
+      const s = addInput(saved, saved[0].uid, { inputKey: "dd", type: "DROPDOWN", label: "DD" });
+      const start: EInput = {
+        ...s[0].inputs[1],
+        attrs: [{ key: "option_source", values: ["STATIC"] }, STATIC_DEFAULT],
+        options: [opt("A"), opt("B")],
+      };
+      render(<InputHarness start={start} onChange={onChange} />);
+      await openArea("값 규칙", "기본값");
+      await userEvent.click(screen.getByLabelText("기본값"));
+      await userEvent.click(await screen.findByTitle("B"));
+      expect(getAttrOf(last(onChange), "default_value")).toEqual(["B"]);
+    });
+
+    // The default source follows the option source (spec.md → 값의 출처와 기본값).
+    const sourcesOffered = async () => {
+      await userEvent.click(screen.getByLabelText("기본값 출처"));
+      await screen.findAllByRole("option");
+      return [...document.querySelectorAll(".ant-select-item-option")].map((e) => e.textContent);
+    };
+
+    it("offers 없음 / 정적 목록 for static options and says where the value comes from", async () => {
+      render(<InputHarness start={button([], "A")} />);
+      await openArea("기본값");
+      expect(await sourcesOffered()).toEqual(["없음", "정적 목록"]);
+      expect(screen.getByText(/정적 목록은 위 옵션 중 고른 값입니다/)).toBeInTheDocument();
+      expect(screen.queryByText(/직접 적은 값/)).not.toBeInTheDocument();
+    });
+
+    it("offers 없음 / 쿼리 for query options", async () => {
+      const start = { ...button([]), attrs: [{ key: "option_source", values: ["QUERY"] }] };
+      render(<InputHarness start={start} />);
+      await openArea("기본값");
+      expect(await sourcesOffered()).toEqual(["없음", "쿼리"]);
+      expect(screen.getByText(/쿼리는 ADMIN Query 결과의 VALUE 컬럼입니다/)).toBeInTheDocument();
+      expect(screen.queryByText(/고정 값|직접 적은 값/)).not.toBeInTheDocument();
+    });
   });
 
   it("orders the unfolded fields: rules, link, default, then the key", async () => {
