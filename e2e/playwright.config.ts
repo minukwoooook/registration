@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
-// Runs against the full compose stack (make up). Stage scenarios live in e2e/<stage>/.
+// Runs against the compose profile e2e (frontend-e2e → backend-e2e → schema REG_E2E, P9zy);
+// make e2e* starts it. Stage scenarios live in e2e/<stage>/.
 export default defineConfig({
   testDir: ".",
   testMatch: "*/**/*.spec.ts",
@@ -11,7 +12,7 @@ export default defineConfig({
   fullyParallel: false,
   reporter: [["list"]],
   use: {
-    baseURL: process.env.E2E_BASE_URL ?? "http://localhost:5173",
+    baseURL: process.env.E2E_BASE_URL ?? "http://localhost:5174",
     trace: "retain-on-failure",
   },
   // The dev-shell header plus its 800px iframe must fit on screen, or dialog buttons near the

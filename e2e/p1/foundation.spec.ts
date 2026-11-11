@@ -1,9 +1,9 @@
 import { expect, test, type FrameLocator } from "@playwright/test";
+import { API } from "../helpers/api";
 import { shell } from "../helpers/shell";
 
 // P1 통합 테스트: 권한 경계, ADMIN Query 실행기, 기준 정보(S11).
 
-const API = "http://localhost:8000/api/v1";
 const BLOCK_SQL =
   "SELECT BLOCK_NAME VALUE, BLOCK_DESC LABEL FROM DEV_BLOCK" +
   " WHERE PROJECT_CODE = 'PRJ1' AND REVISION = 'EVT0' ORDER BY 1";

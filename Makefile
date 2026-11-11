@@ -7,7 +7,7 @@ up:
 	$(COMPOSE) up -d --build --wait
 
 down:
-	$(COMPOSE) down
+	$(COMPOSE) --profile e2e down
 
 # Drops everything in the app schema, then applies migrations, db/dev stubs and seed.
 db-reset:
@@ -33,14 +33,21 @@ test-db:
 test-frontend:
 	cd frontend && npm test -- --run
 
+# P9zy: E2E runs on compose profile e2e (backend-e2e, frontend-e2e, schema REG_E2E) and resets
+# only REG_E2E. Needs make up first (frontend-e2e shares frontend's node_modules).
+E2E_UP := $(COMPOSE) --profile e2e up -d --wait backend-e2e frontend-e2e
+
 e2e:
+	$(E2E_UP)
 	cd e2e && npx playwright test
 
-# Same DB reset as make e2e. Example: make e2e-stage S=p9zv
+# Example: make e2e-stage S=p9zv
 e2e-stage:
+	$(E2E_UP)
 	cd e2e && npx playwright test $(S)/
 
 e2e-smoke:
+	$(E2E_UP)
 	cd e2e && npx playwright test --grep @smoke
 
 lint:

@@ -6,7 +6,7 @@
 
 - **환경 셋업(P0)을 먼저 끝낸 뒤** 기능 단계(P1~P10)를 진행한다. Airflow 배치 연동(P11)은 회사 환경에 Backend·DB가 올라간 뒤 따로 진행한다.
 - 각 단계는 DB · Backend · Frontend를 함께 만드는 **세로 조각**이다. 단계가 끝나면 docker compose로 전체를 띄워 통합 테스트를 통과해야 다음 단계로 넘어간다.
-- 단계마다 마이그레이션 파일을 하나 이상 추가한다(`V00N__<단계>.sql`). 앞 단계의 테이블은 뒤 단계에서 필요한 만큼만 확장한다.
+- 스키마가 바뀌는 단계만 마이그레이션 파일을 추가한다(`V00N__<단계>.sql`, 규칙은 [db/CLAUDE.md](../db/CLAUDE.md)). 앞 단계의 테이블은 뒤 단계에서 필요한 만큼만 확장한다.
 - 설계 문서와 다르게 구현해야 하는 것이 생기면 먼저 문서를 고친다. 되돌리기 어려운 결정이면 ADR을 추가한다.
 - 각 단계의 화면은 [ui/screens.md](ui/screens.md)를 기준으로 구현하고, 색·글꼴·크기·배지 모양은 [ui/style.md](ui/style.md)를 따른다. 뒤 단계 기능이 들어갈 자리(추천 카드, [다른 Project에서 불러오기] 등)는 그 단계에서 채운다.
 - 아래 **결정 필요** 항목(D1~D10)은 표시한 단계를 시작하기 전에 정한다.
@@ -74,7 +74,8 @@ flowchart LR
     P9zs --> P9zt[P9zt SQL 입력 Tab · Sync 표 넘침]
     P9zt --> P9zu[P9zu 정적 옵션 순서 · 고정 기본값]
     P9zu --> P9zv[P9zv S8 편집 보존 · 미리보기 정확성]
-    P9zv --> P9zw[P9zw S8 폼 구성 UI]
+    P9zv --> P9zy[P9zy E2E 전용 schema]
+    P9zy --> P9zw[P9zw S8 폼 구성 UI]
     P9zw --> P9zx[P9zx S7·S8 발행 검토 · 작업 재개]
     P9zx --> P10
     P10 --> P11[P11 배치 연동 · Airflow]
@@ -124,7 +125,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 | 배치 | `scripts/run-job.sh` + pytest | 날짜를 고정하고 내부 API 호출 후 결과 테이블 확인 |
 
 - **시각 고정**: DONE, D-N, 기한 지남은 날짜에 의존한다. Backend의 "오늘"은 clock 모듈 한 곳에서만 얻고, 로컬에서는 고정할 수 있게 한다(D7).
-- **테스트 데이터**: seed는 화면 확인용 기본 시나리오(A칩 등)만 둔다. E2E 시나리오는 시작할 때 API로 필요한 데이터를 만들고, 스위트 시작 전에 DB를 초기화한다.
+- **테스트 데이터**: seed는 화면 확인용 기본 시나리오(A칩 등)만 둔다. E2E 시나리오는 시작할 때 API로 필요한 데이터를 만들고, 스위트 시작 전에 E2E 전용 스키마 `REG_E2E`를 초기화한다. 로컬 `REG`는 건드리지 않는다([P9zy](plan/P9zy-e2e-schema.md)).
 
 ---
 
@@ -194,6 +195,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 | P9zt. SQL 입력 Tab 들여쓰기 · Sync 바인드 표 넘침 | [plan/P9zt-query-editor-tab-and-sync-panel.md](plan/P9zt-query-editor-tab-and-sync-panel.md) |
 | P9zu. 정적 옵션 순서 · 고정 기본값 선택 | [plan/P9zu-static-option-order.md](plan/P9zu-static-option-order.md) |
 | P9zv. S8 편집 내용 보존 · 미리보기 정확성 | [plan/P9zv-s8-edit-keep-and-preview.md](plan/P9zv-s8-edit-keep-and-preview.md) |
+| P9zy. E2E 전용 schema (REG_E2E) | [plan/P9zy-e2e-schema.md](plan/P9zy-e2e-schema.md) |
 | P9zw. S8 입력 정의 폼 구성 UI (시안 적용) | [plan/P9zw-s8-form-builder-ui.md](plan/P9zw-s8-form-builder-ui.md) |
 | P9zx. S7·S8 발행 검토 · 안내 · 작업 재개 (시안 적용) | [plan/P9zx-s8-publish-review-and-resume.md](plan/P9zx-s8-publish-review-and-resume.md) |
 

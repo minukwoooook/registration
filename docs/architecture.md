@@ -95,6 +95,9 @@ flowchart LR
 | `db-init` | 마이그레이션(`db/migrations`) 적용 후, 개발용 stub(`db/dev`)과 seed 적용 | stub은 외부 테이블(`V_ERP_*`, `V_HR_USER`, `PRODUCT_TYPE`, 메일 발송 테이블)을 흉내 낸다. |
 | `backend` | FastAPI (uvicorn), Python 3.10 | 접속 정보, 내부 API 토큰은 환경 변수로 받는다. |
 | `frontend` | Vite 개발 서버, 또는 빌드 결과를 정적 서빙 | 포털이 없으므로 사용자 ID를 고르는 개발용 셸 페이지가 iframe으로 앱을 띄운다. |
+| `backend-e2e` · `frontend-e2e` | 위와 같은 앱, 스키마 `REG_E2E`, 포트 8001 · 5174 (compose profile `e2e`) | E2E 전용. `make e2e*`가 띄우고, E2E는 `REG_E2E`만 초기화한다([P9zy](plan/P9zy-e2e-schema.md)). |
+
+- **로컬 스키마**: `REG`(화면 확인, `make db-reset`), `REG_TEST`(Backend DB 테스트, D9), `REG_E2E`(E2E), `REG_OWNER`(owner View 확인용 계정), `REG_SYNC_T`(Sync Query 대상). `REG` 밖의 계정은 `db/docker-init/`이 XE 볼륨을 처음 만들 때 만든다.
 
 - **19c 호환 규칙**: JSON 데이터 타입, SQL 매크로, Blockchain 테이블처럼 20c 이후에 나온 기능은 쓰지 않는다. 식별자는 30자 이내로 짓는다([erd.md](erd.md)).
 - **Python 3.10 호환 규칙**: 회사 Backend 런타임이 Python 3.10이다. 3.11 이후에 나온 기능(`enum.StrEnum`, `datetime.UTC`, `tomllib`, `typing.Self`, `except*`, `asyncio.TaskGroup`, `type X = …` 같은 문법)은 쓰지 않는다. `StrEnum`은 `app.compat.StrEnum`을 쓴다. ruff `target-version`은 `py310`이다. [ADR-0023](adr/0023-python-310-runtime.md)

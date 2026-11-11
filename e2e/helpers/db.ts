@@ -1,12 +1,15 @@
 import oracledb from "oracledb";
 
-// Direct DB access (app schema in the compose XE): assertions the UI cannot show, and changes
-// to the local stubs of external tables (e.g. an ERP value changing).
+// Direct DB access (the E2E schema REG_E2E in the compose XE, P9zy): assertions the UI cannot
+// show, and changes to the local stubs of external tables (e.g. an ERP value changing).
+// Not DB_USER: .env sets that to REG for the app, and E2E must never touch REG.
+export const E2E_DB_USER = process.env.E2E_DB_USER ?? "REG_E2E";
+export const E2E_DB_PASSWORD = process.env.E2E_DB_PASSWORD ?? "reg_e2e";
 
 async function connect() {
   return oracledb.getConnection({
-    user: process.env.DB_USER ?? "REG",
-    password: process.env.DB_PASSWORD ?? "reg",
+    user: E2E_DB_USER,
+    password: E2E_DB_PASSWORD,
     connectString: process.env.E2E_DB_DSN ?? "localhost:1521/XEPDB1",
   });
 }
@@ -47,7 +50,7 @@ export async function queryAsOwner(sql: string) {
   });
   try {
     await conn.execute(
-      `ALTER SESSION SET CURRENT_SCHEMA = ${process.env.DB_USER ?? "REG"}`,
+      `ALTER SESSION SET CURRENT_SCHEMA = ${E2E_DB_USER}`,
     );
     const result = await conn.execute(sql);
     return {

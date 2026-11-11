@@ -11,7 +11,7 @@ This file owns the DB rules. Other docs link here instead of repeating them; `ma
 
 ## Migrations
 
-- `migrations/V00N__<stage>.sql`, numbered, applied by `tools/migrate.py` and recorded in `SCHEMA_VERSION`. Each implementation stage adds at least one.
+- `migrations/V00N__<stage>.sql`, numbered, applied by `tools/migrate.py` and recorded in `SCHEMA_VERSION`. Add one only when a stage changes the schema; a stage without schema changes adds none.
 - Before the first company application you may edit existing V-files (local uses `make db-reset`). After the first company application, add new files only (D3 in [implementation-plan.md](../docs/implementation-plan.md)).
 - Layout: `dev/stub` stubs the external views locally, `dev/seed` is the default seed, `dev/snapshot` holds saved screen data, `company/` is applied by hand in the company DB only, `grants/owner_views.sql` grants the owner views.
 - `make db-reset` must give the same result when run twice.

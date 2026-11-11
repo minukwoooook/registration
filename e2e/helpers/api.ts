@@ -1,7 +1,8 @@
 import type { APIRequestContext } from "@playwright/test";
 
 // Test-data setup through the backend API (docs/implementation-plan.md → 테스트 데이터).
-export const API = process.env.E2E_API_URL ?? "http://localhost:8000/api/v1";
+// backend-e2e (compose profile e2e, schema REG_E2E, P9zy).
+export const API = process.env.E2E_API_URL ?? "http://localhost:8001/api/v1";
 const ADMIN = { "X-User-Id": "adm01" };
 
 async function call<T>(

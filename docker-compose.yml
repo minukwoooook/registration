@@ -36,7 +36,7 @@ services:
   backend:
     build: ./backend
     command: ["uvicorn", "--factory", "app.main:create_app","--host", "0.0.0.0", "--port", "8000", "--reload"]
-    environment:
+    environment: &backend-env
       <<: *db-env
       INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-local-dev-token}
       MAIL_LINK_BASE: http://localhost:5173/dev-shell/reg  # mail deep links (portal /common/v3/reg in the company, ADR-0022)
@@ -69,6 +69,54 @@ services:
       - frontend-node-modules:/app/node_modules
     depends_on:
       backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:5173/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 60
+
+  # E2E only (P9zy, profile e2e; make e2e* starts them): the same app on the REG_E2E schema,
+  # so a Playwright run never resets REG. global-setup.ts resets REG_E2E before each run.
+  backend-e2e:
+    profiles: ["e2e"]
+    build: ./backend
+    command: ["uvicorn", "--factory", "app.main:create_app","--host", "0.0.0.0", "--port", "8000", "--reload"]
+    environment:
+      <<: *backend-env
+      DB_USER: REG_E2E
+      DB_PASSWORD: reg_e2e
+      MAIL_LINK_BASE: http://localhost:5174/dev-shell/reg
+    ports:
+      - "8001:8000"
+    volumes:
+      - ./backend/app:/app/app
+    depends_on:
+      oracle:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Shares frontend's node_modules volume, so it skips npm ci and waits for frontend.
+  frontend-e2e:
+    profiles: ["e2e"]
+    image: node:24-slim
+    working_dir: /app
+    command: ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
+    environment:
+      BACKEND_URL: http://backend-e2e:8000
+    ports:
+      - "5174:5173"
+    volumes:
+      - ./frontend:/app
+      - frontend-node-modules:/app/node_modules
+    depends_on:
+      frontend:
+        condition: service_healthy
+      backend-e2e:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:5173/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]

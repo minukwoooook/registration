@@ -1,11 +1,10 @@
 # e2e/ rules
 
-Playwright scenarios per stage (`pN/…spec.ts`), run against the full compose stack through the dev-shell iframe (`helpers/shell.ts` builds the dev-shell URL for a user).
+Playwright scenarios per stage (`pN/…spec.ts`), run through the dev-shell iframe (`helpers/shell.ts` builds the dev-shell URL for a user) against compose profile `e2e`: `frontend-e2e` (5174) → `backend-e2e` (8001) → schema `REG_E2E` ([P9zy](../docs/plan/P9zy-e2e-schema.md)).
 
-- **`global-setup.ts` runs `migrate.py reset --dev` before every run, so any E2E run (even one stage) empties the local `REG` schema**, including data entered by hand. DB tests use `REG_TEST` and are safe.
-  - Before running E2E, tell the user it resets the local DB and suggest `make db-snapshot` first. Restore with `make db-load-snapshot`.
-  - Never say local data is safe after an E2E run.
-- `make up` first. Three tiers, chosen by the stage done criteria in [implementation-plan.md](../docs/implementation-plan.md) → 단계 완료 기준:
+- `global-setup.ts` resets **only `REG_E2E`** before every run. The local `REG` schema (data entered by hand) is not touched, so no snapshot is needed before E2E.
+- `helpers/db.ts` connects as `E2E_DB_USER` (default `REG_E2E`), not `DB_USER`: `.env` sets `DB_USER` to `REG` for the app. Keep new DB helpers on `E2E_DB_USER`.
+- `make up` first; `make e2e*` then starts the `e2e` profile. Three tiers, chosen by the stage done criteria in [implementation-plan.md](../docs/implementation-plan.md) → 단계 완료 기준:
   - `make e2e-stage S=pN`: the stage's own folder, while working and at the end.
   - `make e2e-smoke`: tests tagged `@smoke`, every stage.
   - `make e2e`: full regression, only when the done criteria call for it.

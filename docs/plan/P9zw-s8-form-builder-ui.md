@@ -1,6 +1,6 @@
 # P9zw. S8 입력 정의 폼 구성 UI (시안 적용)
 
-**진행 순서**: [P9zv](P9zv-s8-edit-keep-and-preview.md) 다음, [P9zx](P9zx-s8-publish-review-and-resume.md) 앞. 공통 배경과 사용자 결정(UI만 시안 기준, 동작은 기존대로)은 [P9zv → 배경](P9zv-s8-edit-keep-and-preview.md#배경-세-단계-공통)에 있다. 시작할 때 그 절, 이 파일, [진행 기록](../progress/P9zw-s8-form-builder-ui.md)을 읽는다.
+**진행 순서**: [P9zv](P9zv-s8-edit-keep-and-preview.md)와 [P9zy](P9zy-e2e-schema.md) 다음, [P9zx](P9zx-s8-publish-review-and-resume.md) 앞. 공통 배경과 사용자 결정(UI만 시안 기준, 동작은 기존대로)은 [P9zv → 배경](P9zv-s8-edit-keep-and-preview.md#배경-세-단계-공통)에 있다. 시작할 때 그 절, 이 파일, [진행 기록](../progress/P9zw-s8-form-builder-ui.md)을 읽는다.
 
 ## 목표
 
