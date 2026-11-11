@@ -106,7 +106,7 @@ test.afterEach(async ({ request }) => {
   await request.post(CLOCK, { data: { date: null } });
 });
 
-test("hub + 추가 → S4 → save: two required fields missing is 입력 필요 2, filled is 등록 완료", async ({
+test("hub + 추가 → S4 → save: two required fields missing is 입력 필요 2, filled is 등록 완료 @smoke", async ({
   page,
   request,
 }) => {

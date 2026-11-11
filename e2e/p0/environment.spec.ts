@@ -11,7 +11,7 @@ test("migrations are recorded in R_SCHEMA_VERSION", async () => {
   expect(rows.map((r) => r[0])).toContain("V001");
 });
 
-test("a PM sees their name and team and no ADMIN menu", async ({ page }) => {
+test("a PM sees their name and team and no ADMIN menu @smoke", async ({ page }) => {
   await page.goto(shell("pm01"));
   const app = page.frameLocator("#app");
   await expect(app.getByText("김하늘")).toBeVisible();
@@ -39,7 +39,7 @@ test("the app reports route changes to the portal", async ({ page }) => {
 });
 
 // Portal contract (ADR-0022), with the dev-shell standing in for the portal.
-test("a portal address opens that app path, and the address follows the app", async ({
+test("a portal address opens that app path, and the address follows the app @smoke", async ({
   page,
 }) => {
   await page.goto(shell("pm01", "/health?x=1"));

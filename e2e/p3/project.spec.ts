@@ -31,7 +31,7 @@ async function hubIdFromUrl(page: Page) {
   );
 }
 
-test("an ERP project locks its PLM values, keeps our NickName, and resyncs only chosen fields", async ({
+test("an ERP project locks its PLM values, keeps our NickName, and resyncs only chosen fields @smoke", async ({
   page,
 }) => {
   const app = await newProject(page);

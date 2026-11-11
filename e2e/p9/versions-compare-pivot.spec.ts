@@ -116,7 +116,7 @@ async function open(page: Page, path: string, user = "pm01"): Promise<FrameLocat
   return page.frameLocator("#app");
 }
 
-test("publish v2 → bulk apply preview → apply: defaults filled, dropped values kept, v1 retired", async ({
+test("publish v2 → bulk apply preview → apply: defaults filled, dropped values kept, v1 retired @smoke", async ({
   page,
   request,
 }) => {

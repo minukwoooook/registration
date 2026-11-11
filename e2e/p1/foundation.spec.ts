@@ -48,7 +48,7 @@ test("ADMIN creates a Block type and its list query shows the stub Block list", 
   await expect(row.getByText("Revision 필요")).toBeVisible();
 });
 
-test("DELETE statements and :foo binds are rejected with the reason", async ({
+test("DELETE statements and :foo binds are rejected with the reason @smoke", async ({
   page,
 }) => {
   const app = await openSettings(page, "adm01");

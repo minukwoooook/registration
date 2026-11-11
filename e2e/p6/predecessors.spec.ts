@@ -263,7 +263,7 @@ test("adding B registers Z and A first, resumes after a reload, and B shows the 
   ]);
 });
 
-test("a Z change reaches A and B in every Revision; deactivating A breaks B until reactivated", async ({
+test("a Z change reaches A and B in every Revision; deactivating A breaks B until reactivated @smoke", async ({
   page,
   request,
 }) => {

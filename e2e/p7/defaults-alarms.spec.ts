@@ -254,7 +254,7 @@ test("milestone-alarm: one D-14 mail for all recipients, once, and none after IN
   expect(sent).toHaveLength(1);
 });
 
-test("S1: alert chips and counts lead to the right screen; the hub returns to the same list", async ({
+test("S1: alert chips and counts lead to the right screen; the hub returns to the same list @smoke", async ({
   page,
   request,
 }) => {

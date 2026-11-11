@@ -227,7 +227,7 @@ test("a check query that times out is a FAIL with its reason", async ({
   }
 });
 
-test("S6: a PR cell shows its worst Revision, no query is green; [지금 체크] refreshes", async ({
+test("S6: a PR cell shows its worst Revision, no query is green; [지금 체크] refreshes @smoke", async ({
   page,
   request,
 }) => {

@@ -149,7 +149,7 @@ test("ADMIN defines a PR System with all four input types and the Draft survives
   ]);
 });
 
-test("publishing makes v1 with a change summary; a label fixed on v1 also reaches the Draft", async ({
+test("publishing makes v1 with a change summary; a label fixed on v1 also reaches the Draft @smoke", async ({
   page,
   request,
 }) => {

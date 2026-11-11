@@ -1,7 +1,7 @@
 COMPOSE := docker compose
 PYTEST  := cd backend && uv run pytest -c pyproject.toml
 
-.PHONY: up down db-reset db-load-snapshot db-snapshot test test-unit test-db test-frontend e2e lint job gen-api check-api requirements
+.PHONY: up down db-reset db-load-snapshot db-snapshot test test-unit test-db test-frontend e2e e2e-stage e2e-smoke lint job gen-api check-api requirements
 
 up:
 	$(COMPOSE) up -d --build --wait
@@ -35,6 +35,13 @@ test-frontend:
 
 e2e:
 	cd e2e && npx playwright test
+
+# Same DB reset as make e2e. Example: make e2e-stage S=p9zv
+e2e-stage:
+	cd e2e && npx playwright test $(S)/
+
+e2e-smoke:
+	cd e2e && npx playwright test --grep @smoke
 
 lint:
 	uv run --project backend python db/tools/check_rules.py db/migrations db/dev db/company

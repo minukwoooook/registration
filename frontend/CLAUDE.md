@@ -19,6 +19,7 @@ React + TypeScript (Vite, Ant Design, TanStack Query, React Router, react-hook-f
 ## Tests
 
 - Vitest + Testing Library next to the component (`Foo.test.tsx`). `make test-frontend`, `npm run lint` (eslint + prettier).
+- Which changes need a new test and which are presentation-only: root [CLAUDE.md](../CLAUDE.md) → Development workflow: TDD.
 - **antd dialogs flake under full-suite load**: a newly opened dialog (esp. `Modal.confirm`) can sit in `ant-zoom-appear-prepare` with `pointer-events: none`. No global motion-off works (tried and rejected). Retry the click per test:
   `await waitFor(async () => { await userEvent.click(screen.getAllByRole("button", { name }).at(-1)!) }, { timeout: 5000 })` (see `InputsTab` tests).
 - UI changes: check with the Playwright MCP at 1440 / 1100 / 820 px, and watch the console for errors. Nobody opens the app on a phone, so 390px (phone width) problems are out of scope unless the user asks ([P9i](../docs/plan/P9i-s4-responsive.md)).

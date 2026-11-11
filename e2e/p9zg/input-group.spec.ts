@@ -52,7 +52,7 @@ const zones = (part: FrameLocator | ReturnType<FrameLocator["locator"]>) =>
     .locator('div[role="group"]:has(> [data-zone-head])')
     .evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
 
-test("Input Groups made in S8 show as zones with remaining counts on S5 after a bulk apply", async ({
+test("Input Groups made in S8 show as zones with remaining counts on S5 after a bulk apply @smoke", async ({
   page,
   request,
 }) => {
