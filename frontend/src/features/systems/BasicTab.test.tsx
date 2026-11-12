@@ -39,7 +39,7 @@ describe("BasicTab (S8 기본 정보)", () => {
   it("shows the system with a read-only code", () => {
     renderAt(<BasicTab system={SYS} onSaved={vi.fn()} onDeleted={vi.fn()} />);
     expect(screen.getByLabelText("System Code")).toBeDisabled();
-    expect(screen.getByLabelText("이름")).toHaveValue("Bus Config");
+    expect(screen.getByLabelText("System 이름")).toHaveValue("Bus Config");
     expect(screen.getByLabelText("System Group")).toHaveValue("Infra");
     expect(screen.getByText("박서연 (adm01)")).toBeInTheDocument();
   });
@@ -58,7 +58,7 @@ describe("BasicTab (S8 기본 정보)", () => {
     await userEvent.clear(group);
     await userEvent.type(group, "too");
     await userEvent.click(await screen.findByTitle("Tools"));
-    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    await userEvent.click(screen.getByRole("button", { name: "기본 정보 저장" }));
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
     expect(patch.systemGroup).toBe("Tools");
   });
@@ -66,8 +66,8 @@ describe("BasicTab (S8 기본 정보)", () => {
   it("cannot empty a group once set", async () => {
     renderAt(<BasicTab system={SYS} onSaved={vi.fn()} onDeleted={vi.fn()} />);
     await userEvent.clear(screen.getByLabelText("System Group"));
-    expect(screen.getByText("System Group은 비울 수 없습니다")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "저장" })).toBeDisabled();
+    expect(screen.getByText("System Group을 선택하거나 새 이름을 입력하세요.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "기본 정보 저장" })).toBeDisabled();
   });
 
   it("saves other info of an unclassified System without a group", async () => {
@@ -82,8 +82,8 @@ describe("BasicTab (S8 기본 정보)", () => {
     const loose = { ...SYS, systemGroup: null };
     renderAt(<BasicTab system={loose} onSaved={onSaved} onDeleted={vi.fn()} />);
     expect(screen.getByLabelText("System Group")).toHaveValue("");
-    await userEvent.type(screen.getByLabelText("이름"), "2");
-    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    await userEvent.type(screen.getByLabelText("System 이름"), "2");
+    await userEvent.click(screen.getByRole("button", { name: "기본 정보 저장" }));
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
     expect(patch.systemGroup).toBeNull();
   });
@@ -103,11 +103,11 @@ describe("BasicTab (S8 기본 정보)", () => {
     );
     const onSaved = vi.fn();
     renderAt(<BasicTab system={SYS} onSaved={onSaved} onDeleted={vi.fn()} />);
-    await userEvent.clear(screen.getByLabelText("이름"));
-    await userEvent.type(screen.getByLabelText("이름"), "Bus");
-    await userEvent.click(screen.getByRole("switch", { name: "사용" }));
-    await userEvent.type(screen.getByLabelText("담당자(Knox ID)"), "kim01{enter}");
-    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    await userEvent.clear(screen.getByLabelText("System 이름"));
+    await userEvent.type(screen.getByLabelText("System 이름"), "Bus");
+    await userEvent.click(screen.getByRole("switch", { name: "System 사용" }));
+    await userEvent.type(screen.getByLabelText("담당자 · Knox ID"), "kim01{enter}");
+    await userEvent.click(screen.getByRole("button", { name: "기본 정보 저장" }));
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
     expect(patch).toEqual({
       systemName: "Bus",
@@ -135,11 +135,40 @@ describe("BasicTab (S8 기본 정보)", () => {
       ),
     );
     renderAt(<BasicTab system={SYS} onSaved={vi.fn()} onDeleted={vi.fn()} />);
-    await userEvent.click(screen.getByLabelText("Project (P)"));
-    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    await userEvent.click(screen.getByRole("radio", { name: /Project마다 한 번/ }));
+    await userEvent.click(screen.getByRole("button", { name: "기본 정보 저장" }));
     expect(
-      await screen.findByText("blk: P System에서 쓸 수 없는 Item Type (BLOCK)"),
+      await screen.findByText(
+        "blk · Project마다 한 번(P) System에서는 이 Item Type을 쓸 수 없습니다.",
+      ),
     ).toBeInTheDocument();
+  });
+
+  it("says whether basic info is saved, and points an unpublished System to its inputs (P9zx)", async () => {
+    const goInputs = vi.fn();
+    renderAt(<BasicTab system={SYS} onSaved={vi.fn()} onDeleted={vi.fn()} onGoInputs={goInputs} />);
+    expect(screen.getByText("기본 정보 저장됨")).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("System 이름"), "2");
+    expect(screen.getByText("기본 정보 변경 · 저장 안 됨")).toBeInTheDocument();
+    expect(screen.queryByText("기본 정보 저장됨")).not.toBeInTheDocument();
+
+    expect(screen.getByText("다음은 입력 정의입니다")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "입력 정의로 이동 →" }));
+    expect(goInputs).toHaveBeenCalled();
+  });
+
+  it("tells a published System where its form is, without a move button (P9zx)", () => {
+    renderAt(
+      <BasicTab
+        system={{ ...SYS, latestVersionId: 10, latestVersionNo: 1 }}
+        onSaved={vi.fn()}
+        onDeleted={vi.fn()}
+        onGoInputs={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("입력 폼을 확인하려면")).toBeInTheDocument();
+    expect(screen.queryByText("다음은 입력 정의입니다")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "입력 정의로 이동 →" })).not.toBeInTheDocument();
   });
 
   it("deletes after confirmation", async () => {

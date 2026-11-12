@@ -27,6 +27,7 @@ import {
   unitLabel,
 } from "./syncModel";
 import { SyncTestPanel } from "./SyncTestPanel";
+import { SavedUseTag } from "./TabIntro";
 
 type Row = Statement & { uid: number };
 
@@ -190,6 +191,7 @@ export function SyncSettings({ systemId, scope, data, sections, onSaved, onDirty
               { value: false, label: "사용 안 함" },
             ]}
           />
+          <SavedUseTag use={data.use} />
         </div>
         <div className="reg-side-layout" style={{ padding: 16 }}>
           <Space orientation="vertical" size={10} style={{ width: "100%" }}>

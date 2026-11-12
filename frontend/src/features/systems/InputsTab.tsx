@@ -66,18 +66,28 @@ import {
   type ESection,
   type InputTarget,
 } from "./definitionModel";
-import { changeLabel, violationLabel } from "./labels";
+import { changeLabel, violationLabel, violationTitle, warningLabel } from "./labels";
+import { NextStep } from "./NextStep";
+import { PublishReview } from "./PublishReview";
+import { draftProblems, publishCounts } from "./reviewModel";
 import { cardSummary, violationArea, type SettingArea } from "./settingSummary";
 import { useCompactEditor } from "./useCompactEditor";
 
 type Props = {
   system: SystemInfo;
   /** After a version is published (the page moves to the versions tab). */
-  onPublished: () => void;
+  onPublished: (versionNo: number) => void;
   /** After a Draft is created or discarded (the page reloads the System). */
   onChanged: () => void;
   /** Whether the editor has unsaved changes (the page marks the tab and guards leaving). */
   onDirtyChange?: (dirty: boolean) => void;
+  /** The basic info tab has unsaved edits (the review dialog says they are not published). */
+  basicDirty?: boolean;
+  /** Go to the basic info tab (the review dialog's [수정]). */
+  onGoBasic?: () => void;
+  /** Show the published version's preview (버전 탭 → [발행한 폼 확인]); cleared by onPreviewShown. */
+  previewPublished?: boolean;
+  onPreviewShown?: () => void;
 };
 
 const draftKey = (id: number) => ["admin", "draft", id];
@@ -121,7 +131,16 @@ function useLinkSources(systemId: number): LinkSource[] | undefined {
 }
 
 // S8 → 입력 정의: Draft editor, or the latest published version read-only (labels editable).
-export function InputsTab({ system, onPublished, onChanged, onDirtyChange }: Props) {
+export function InputsTab({
+  system,
+  onPublished,
+  onChanged,
+  onDirtyChange,
+  basicDirty,
+  onGoBasic,
+  previewPublished,
+  onPreviewShown,
+}: Props) {
   const qc = useQueryClient();
   const [view, setView] = useState<"draft" | "published">("draft");
   const [editorDirty, setEditorDirty] = useState(false);
@@ -182,14 +201,13 @@ export function InputsTab({ system, onPublished, onChanged, onDirtyChange }: Pro
         mode="readonly"
         versionNo={null}
         dirty={false}
-        changes={[]}
         errors={[]}
         busy={startEdit.isPending}
         onStartEdit={() => startEdit.mutate()}
         onSaveDisplay={() => {}}
         onSave={() => {}}
         onDiscard={() => {}}
-        onPublish={() => {}}
+        onReview={() => {}}
       />
     );
   }
@@ -222,13 +240,17 @@ export function InputsTab({ system, onPublished, onChanged, onDirtyChange }: Pro
         referencedBy={referencedBy}
         onStartEdit={() => startEdit.mutate()}
         startingEdit={startEdit.isPending}
-        onPublished={() => {
+        onPublished={(versionNo) => {
           // The tab stays mounted (P9zv): the published Draft is gone.
           qc.invalidateQueries({ queryKey: draftKey(system.id) });
-          onPublished();
+          onPublished(versionNo);
         }}
         onDirtyChange={setEditorDirty}
         onDisplaySaved={() => qc.invalidateQueries({ queryKey: draftKey(system.id) })}
+        basicDirty={basicDirty}
+        onGoBasic={onGoBasic}
+        previewNow={!!previewPublished && shown.state !== "DRAFT"}
+        onPreviewShown={onPreviewShown}
         onChanged={() => {
           qc.invalidateQueries({ queryKey: draftKey(system.id) });
           onChanged();
@@ -248,16 +270,21 @@ type EditorProps = {
   referencedBy: Record<string, string[]>;
   onStartEdit: () => void;
   startingEdit: boolean;
-  onPublished: () => void;
+  onPublished: (versionNo: number) => void;
   onChanged: () => void;
   onDirtyChange: (dirty: boolean) => void;
   onDisplaySaved: () => void;
+  basicDirty?: boolean;
+  onGoBasic?: () => void;
+  previewNow?: boolean;
+  onPreviewShown?: () => void;
 };
 
 /** One reason a save or publish failed, with where it points: `attr` is the query attribute
- * when an ADMIN Query save failed. */
-type Issue = ErrorField & { sectionKey?: string | null; attr?: string; text: string };
-type Rejection = { errors: Issue[]; keys: Set<string> };
+ * when an ADMIN Query save failed. `text` is set for a failure without a reason; the others are
+ * worded when shown, with the Input's current name (labels → violationLabel). */
+type Issue = ErrorField & { sectionKey?: string | null; attr?: string; text?: string };
+type Rejection = { errors: Issue[]; keys: Set<string>; publish?: boolean };
 
 function toRejection(
   e: unknown,
@@ -266,12 +293,12 @@ function toRejection(
   if (!(e instanceof ApiError))
     return { errors: [{ reason: "", text: String(e) }], keys: new Set() };
   if (e.fields.length === 0) return { errors: [{ reason: "", text: e.message }], keys: new Set() };
-  const fields = e.fields.map((f) => ({ ...where, ...f }) as Omit<Issue, "text">);
+  const fields = e.fields.map((f) => ({ ...where, ...f }) as Issue);
   // Mark the most specific place: the Input if there is one, else the Section.
   const keys = new Set(
     fields.map((f) => f.inputKey ?? f.sectionKey).filter((k): k is string => !!k),
   );
-  return { errors: fields.map((f) => ({ ...f, text: violationLabel(f) })), keys };
+  return { errors: fields, keys };
 }
 
 function Editor(p: EditorProps) {
@@ -302,6 +329,12 @@ function Editor(p: EditorProps) {
     return () => cancelAnimationFrame(frame);
   }, [revealAdded, drawerOpen]);
   const [mode, setMode] = useState("edit");
+  // 버전 탭 → [발행한 폼 확인]: the published version's preview (screens.md → 버전 · 일괄 적용).
+  const { previewNow, onPreviewShown } = p;
+  if (previewNow && mode !== "preview") setMode("preview");
+  useEffect(() => {
+    if (previewNow) onPreviewShown?.();
+  }, [previewNow, onPreviewShown]);
   // Like the tabs before (P9zv), the preview mounts on its first visit and then stays.
   const [previewSeen, setPreviewSeen] = useState(false);
   if (mode === "preview" && !previewSeen) setPreviewSeen(true);
@@ -333,6 +366,8 @@ function Editor(p: EditorProps) {
   });
   const [changes, setChanges] = useState<Change[]>(p.version.changes);
   const [warnings, setWarnings] = useState<DraftWarning[]>(p.version.warnings);
+  // The API keeps no Draft save time: the bar shows the time of a save made here.
+  const [savedAt, setSavedAt] = useState<string | null>(null);
   const [rejection, setRejection] = useState<Rejection>({ errors: [], keys: new Set() });
   const [jump, setJump] = useState<{
     uid: string;
@@ -440,6 +475,7 @@ function Editor(p: EditorProps) {
       });
       setChanges(saved.changes);
       setWarnings(saved.warnings);
+      setSavedAt(new Date().toTimeString().slice(0, 5));
       // An Input Group exists through its Inputs, so the saved Draft has no empty ones.
       setState(emptyGroups(s).reduce((x, g) => removeGroup(x, g), s));
       setDirty(false);
@@ -463,7 +499,7 @@ function Editor(p: EditorProps) {
           body: {},
         });
       } catch (e) {
-        throw { rejection: toRejection(e) };
+        throw { rejection: { ...toRejection(e), publish: true } };
       }
     },
     onError: onFail,
@@ -482,7 +518,7 @@ function Editor(p: EditorProps) {
             <WarningList warnings={r.warnings} />
           </>
         ),
-        onOk: p.onPublished,
+        onOk: () => p.onPublished(r.versionNo),
       });
     },
   });
@@ -573,6 +609,28 @@ function Editor(p: EditorProps) {
       setJump((j) => ({ uid, ...where, seq: (j?.seq ?? 0) + 1 }));
     }
     if (compact) setDrawerOpen(true);
+  };
+  const [reviewing, setReviewing] = useState(false);
+  const problems = isDraft ? draftProblems(state, defs) : [];
+  const inputName = (key?: string | null) =>
+    state.flatMap((s) => s.inputs).find((i) => i.inputKey === key)?.label || undefined;
+  /** Back in the form: select the Input and open the settings area its problem points at. */
+  const reveal = (uid: string) => {
+    if (mode !== "edit") switchMode("edit");
+    focusSelection(uid);
+    const area = problems.find((x) => x.uid === uid)?.area;
+    setJump((j) => ({ uid, area, seq: (j?.seq ?? 0) + 1 }));
+    if (compact) setDrawerOpen(true);
+  };
+  // A refusal in words, naming the Input (or Item별 Input Group) as it is now called.
+  const issueText = (issue: Issue) => {
+    if (!issue.reason) return issue.text ?? "";
+    const inp = state.flatMap((s) => s.inputs).find((i) => i.inputKey === issue.inputKey);
+    const sec = state.find((s) => s.sectionKey === issue.sectionKey);
+    return violationLabel(issue, {
+      where: inp ? inp.label || undefined : sec?.subcatType ? sec.name : undefined,
+      attrLabel: (key) => defs.find((d) => d.inputType === inp?.type && d.attrKey === key)?.label,
+    });
   };
   // Errors of the selected Input from the last save, counted by detail area.
   const selectedIssues: Partial<Record<SettingArea, { errors: number }>> = {};
@@ -787,21 +845,83 @@ function Editor(p: EditorProps) {
     <Space orientation="vertical" style={{ width: "100%" }} size="middle">
       <DraftBar
         mode={isDraft ? "draft" : "readonly"}
-        versionNo={p.version.versionNo ?? null}
+        versionNo={isDraft ? (p.published?.versionNo ?? null) : (p.version.versionNo ?? null)}
         dirty={dirty}
-        changes={changes}
+        savedAt={savedAt}
         warnings={warnings}
         errors={rejection.errors.map((issue) => ({
-          text: issue.text,
+          text: issueText(issue),
+          title: issue.reason ? violationTitle(issue) : undefined,
           go: issue.inputKey || issue.sectionKey ? () => goTo(issue) : undefined,
         }))}
+        errorTitle={rejection.publish ? "발행하지 못했습니다" : undefined}
         busy={busy || p.startingEdit}
         onStartEdit={p.onStartEdit}
         onSaveDisplay={() => saveDisplay.mutate()}
         onSave={() => confirmEmptyGroups(() => save.mutate())}
         onDiscard={() => discard.mutate()}
-        onPublish={() => confirmEmptyGroups(() => publish.mutate())}
+        onReview={() => setReviewing(true)}
       />
+      {isDraft && !p.published && (
+        <NextStep
+          problem={problems[0]}
+          inputCount={inputCount}
+          mode={mode === "preview" ? "preview" : "edit"}
+          onResume={() => reveal(problems[0].uid)}
+          onAdd={() => {
+            if (mode !== "edit") switchMode("edit");
+            startAdding("input");
+          }}
+          onPreview={() => switchMode("preview")}
+          onReview={() => setReviewing(true)}
+        />
+      )}
+      {isDraft && (
+        <PublishReview
+          open={reviewing}
+          versionNo={(p.published?.versionNo ?? 0) + 1}
+          first={!p.published}
+          system={p.system}
+          inputs={state.flatMap((s) =>
+            s.inputs.map((i) => ({
+              uid: i.uid,
+              name: i.label || "이름 없는 Input",
+              required: i.required ?? false,
+              kind: `${typeNames[i.type] ?? i.type} · ${
+                s.subcatType ? s.name : (i.inputGroup ?? "별도 Group 없음")
+              }`,
+              summary: cardSummary(i, { attrDefs: defs, pluginLabel }).text,
+            })),
+          )}
+          problems={problems}
+          emptyGroups={emptyGroups(state)}
+          basicDirty={p.basicDirty ?? false}
+          draftDirty={dirty}
+          changes={changes.map(changeLabel)}
+          warnings={warnings.map((w) => warningLabel(w, inputName(w.inputKey)))}
+          queries={publishCounts(state).queries}
+          actions={publishCounts(state).actions}
+          publishing={publish.isPending}
+          onClose={() => setReviewing(false)}
+          // Empty Input Groups were told in the dialog: no second question (P9zx 결정 2).
+          onPublish={() => {
+            setReviewing(false);
+            publish.mutate();
+          }}
+          onEditBasic={() => {
+            setReviewing(false);
+            p.onGoBasic?.();
+          }}
+          onEditInput={(uid) => {
+            setReviewing(false);
+            reveal(uid);
+          }}
+          onEditForm={() => {
+            setReviewing(false);
+            switchMode("edit");
+          }}
+        />
+      )}
       <div className="reg-panel reg-definition-panel">
         <div className="reg-def-head">
           <Segmented

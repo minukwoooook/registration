@@ -241,7 +241,8 @@ async function openGroup() {
 }
 
 async function openInput() {
-  await userEvent.click(await screen.findByRole("button", { name: "Input 추가" }));
+  // The head row's button; a first form's guide also has one before it (P9zx).
+  await userEvent.click((await screen.findAllByRole("button", { name: "Input 추가" })).at(-1)!);
   return screen.findByRole("dialog", { name: "Input 추가" });
 }
 
@@ -257,6 +258,13 @@ async function switchTo(mode: "폼 구성" | "미리보기") {
 async function menuAction(label: string, action: string) {
   await userEvent.click(await screen.findByRole("button", { name: `${label} 더보기` }));
   await userEvent.click(await screen.findByRole("menuitem", { name: action }));
+}
+
+/** [발행 전 검토 →], then the dialog's [vN 발행하기] (P9zx). */
+async function publishViaReview(button: string) {
+  await userEvent.click(await screen.findByRole("button", { name: "발행 전 검토 →" }));
+  await screen.findByRole("dialog", { name: "발행 전 검토" });
+  await clickLast(button);
 }
 
 async function clickLast(name: string) {
@@ -282,7 +290,7 @@ describe("InputsTab (S8 입력 정의)", () => {
       }),
     );
     const { onChanged } = renderTab(system());
-    expect(await screen.findByText(/v1 · 읽기 전용/)).toBeInTheDocument();
+    expect(await screen.findByText("v1 · 발행됨")).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Item별 Input Group 추가" }),
     ).not.toBeInTheDocument();
@@ -573,8 +581,8 @@ describe("InputsTab (S8 입력 정의)", () => {
     expect(within(dialog).queryByLabelText("Input Key")).not.toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole("button", ADD_INPUT));
 
-    expect(screen.getByText("저장 안 됨")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(screen.getByText("저장하지 않은 변경")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Draft 저장" }));
     await waitFor(() =>
       expect(body).toEqual({
         sections: [
@@ -597,8 +605,8 @@ describe("InputsTab (S8 입력 정의)", () => {
         ],
       }),
     );
-    expect(await screen.findByText("저장됨")).toBeInTheDocument();
-    expect(screen.getByText("변경 1건")).toBeInTheDocument();
+    // A save made here shows its time; the change count moved to the review (P9zx 결정 1).
+    expect(await screen.findByText(/Draft 저장됨 · \d\d:\d\d/)).toBeInTheDocument();
   });
 
   describe("after adding (P9zw)", () => {
@@ -674,7 +682,7 @@ describe("InputsTab (S8 입력 정의)", () => {
     expect(await screen.findByRole("group", { name: "Block" })).toBeInTheDocument();
     expect(screen.getByRole("group", { name: "Common" })).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    await userEvent.click(screen.getByRole("button", { name: "Draft 저장" }));
     await waitFor(() =>
       expect(body.saved!.sections.map((s) => [s.sectionKey, s.name, s.subcatType])).toEqual([
         ["common", "Common", null],
@@ -703,7 +711,7 @@ describe("InputsTab (S8 입력 정의)", () => {
     await userEvent.click((await screen.findAllByTitle("User Defined")).at(-1)!);
     await userEvent.click(within(dialog).getByRole("button", ADD_GROUP));
 
-    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    await userEvent.click(screen.getByRole("button", { name: "Draft 저장" }));
     await waitFor(() =>
       expect(body.saved!.sections.map((s) => [s.sectionKey, s.subcatType, s.minItems])).toEqual([
         ["common", null, 0],
@@ -763,12 +771,14 @@ describe("InputsTab (S8 입력 정의)", () => {
     renderTab(system({ draftVersionId: 11 }));
     await userEvent.click(await screen.findByText("Jira Key", { selector: "span" }));
     await userEvent.type(screen.getByLabelText("Input 이름"), "!");
-    await userEvent.click(screen.getByRole("button", { name: "저장" }));
-    expect(
-      await screen.findByText("common › jira_key: 발행된 Input의 타입은 바꿀 수 없음"),
-    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Draft 저장" }));
+    // Named by the Input as it is now called, with the keys in the tooltip (P9zx).
+    const refusal = await screen.findByRole("button", {
+      name: "Jira Key! · 발행한 Input의 타입은 바꿀 수 없습니다. 새 Input으로 추가하세요.",
+    });
+    expect(refusal).toHaveAttribute("title", "common › jira_key · TYPE_CHANGED");
     expect(screen.getByText("설정 확인 필요")).toBeInTheDocument();
-    expect(screen.getByText("저장 안 됨")).toBeInTheDocument();
+    expect(screen.getByText("저장하지 않은 변경")).toBeInTheDocument();
   });
 
   describe("오류 목록 바로가기 (P9zk)", () => {
@@ -825,15 +835,19 @@ describe("InputsTab (S8 입력 정의)", () => {
       refusePublish();
       renderTab(system({ draftVersionId: 11 }));
       await screen.findByRole("button", { name: "Jira Key", pressed: true });
-      await userEvent.click(screen.getByRole("button", { name: "버전 발행" }));
+      await publishViaReview("v2 발행하기");
+      expect(await screen.findByText("발행하지 못했습니다")).toBeInTheDocument();
       const link = await screen.findByRole("button", {
-        name: "common › os: 예제에서 바꿀 곳: <YOUR_TABLE>",
+        name: "OS · 예제에서 바꿀 곳: <YOUR_TABLE>",
       });
       await userEvent.click(link);
       expect(screen.getByRole("button", { name: "OS", pressed: true })).toBeInTheDocument();
       // A Dropdown's option settings are never folded (P9zw).
       expect(screen.getByRole("region", { name: "선택지 설정" })).toBeVisible();
-      expect(await screen.findByRole("dialog", { name: "OS · 조회 쿼리" })).toBeInTheDocument();
+      // The closed review dialog stays in the DOM; dialog names collide in tests (one id).
+      expect(
+        await screen.findByText("OS · 조회 쿼리", { selector: ".ant-modal-title" }),
+      ).toBeInTheDocument();
     });
 
     it("opens the settings Drawer first on a narrow screen", async () => {
@@ -842,9 +856,9 @@ describe("InputsTab (S8 입력 정의)", () => {
       refusePublish();
       renderTab(system({ draftVersionId: 11 }));
       await screen.findByRole("button", { name: "Jira Key", pressed: true });
-      await userEvent.click(screen.getByRole("button", { name: "버전 발행" }));
+      await publishViaReview("v2 발행하기");
       await userEvent.click(
-        await screen.findByRole("button", { name: "common › os: 예제에서 바꿀 곳: <YOUR_TABLE>" }),
+        await screen.findByRole("button", { name: "OS · 예제에서 바꿀 곳: <YOUR_TABLE>" }),
       );
       // Both dialogs are open; their accessible names collide in tests (one aria-labelledby id).
       expect(await screen.findByText("OS 설정", { selector: ".ant-drawer-title" })).toBeVisible();
@@ -892,7 +906,7 @@ describe("InputsTab (S8 입력 정의)", () => {
     expect(
       screen.getAllByText("SELECT 1 VALUE, 1 LABEL FROM DUAL").some((e) => !sqlDialog.contains(e)),
     ).toBe(true);
-    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    await userEvent.click(screen.getByRole("button", { name: "Draft 저장" }));
 
     await waitFor(() => expect(calls).toHaveLength(2));
     expect(calls[0]).toBe(
@@ -938,8 +952,19 @@ describe("InputsTab (S8 입력 정의)", () => {
     const { onPublished } = renderTab(system({ draftVersionId: 11 }));
     await userEvent.click(await screen.findByText("Jira Key", { selector: "span" }));
     await userEvent.type(screen.getByLabelText("Input 이름"), "!");
-    await userEvent.click(screen.getByRole("button", { name: "버전 발행" }));
-    const done = await screen.findByRole("dialog", { name: "v2를 발행했습니다" });
+    // Opening the review sends nothing (screens.md → 발행 전 검토 대화상자).
+    await userEvent.click(screen.getByRole("button", { name: "발행 전 검토 →" }));
+    const review = await screen.findByRole("dialog", { name: "발행 전 검토" });
+    expect(within(review).getByText("Jira Key!")).toBeInTheDocument();
+    expect(
+      within(review).getByText("저장하지 않은 변경은 발행할 때 저장된 뒤 반영됩니다"),
+    ).toBeInTheDocument();
+    expect(calls).toEqual([]);
+    await clickLast("v2 발행하기");
+    // Two dialogs share one aria-labelledby id in tests: find the result by its title.
+    const done = (
+      await screen.findByText("v2를 발행했습니다", { selector: ".ant-modal-title" })
+    ).closest<HTMLElement>(".ant-modal")!;
     expect(
       within(done).getByText(
         "common › jira_key: 필수인데 원본 JIRA.out_path가 선행에서 필수가 아닙니다",
@@ -947,7 +972,90 @@ describe("InputsTab (S8 입력 정의)", () => {
     ).toBeInTheDocument();
     expect(calls).toEqual(["PUT", "PUBLISH"]);
     await userEvent.click(screen.getByRole("button", { name: "확인" }));
-    expect(onPublished).toHaveBeenCalled();
+    expect(onPublished).toHaveBeenCalledWith(2);
+  });
+
+  it("guides a first form step by step (P9zx)", async () => {
+    base({ draft: COMMON_ONLY });
+    renderTab(system({ latestVersionId: null, latestVersionNo: null, draftVersionId: 11 }));
+    const guide = () => screen.getByRole("status", { name: "다음 할 일" });
+    expect(
+      await screen.findByText("사용자에게 받을 정보를 Input으로 추가하세요."),
+    ).toBeInTheDocument();
+    await userEvent.click(within(guide()).getByRole("button", { name: "Input 추가" }));
+    const dialog = await screen.findByRole("dialog", { name: "Input 추가" });
+    await userEvent.type(within(dialog).getByLabelText("Input 이름"), "실행 환경");
+    // A Korean-only name makes no key: type it (screens.md → 추가).
+    await userEvent.type(within(dialog).getByLabelText("Input Key"), "env");
+    await userEvent.click(within(dialog).getByRole("radio", { name: /Dropdown/ }));
+    await clickLast(ADD_INPUT.name);
+    expect(
+      await screen.findByText("실행 환경 · 선택지를 직접 작성할지, 쿼리로 가져올지 고르세요."),
+    ).toBeInTheDocument();
+    expect(within(guide()).getByRole("button", { name: "설정 이어하기" })).toBeInTheDocument();
+  });
+
+  it("has no first-form guide on a published System's Draft (P9zx)", async () => {
+    base({ draft: V1 });
+    renderTab(system({ draftVersionId: 11 }));
+    await screen.findByRole("button", { name: "Jira Key", pressed: true });
+    expect(screen.queryByRole("status", { name: "다음 할 일" })).not.toBeInTheDocument();
+  });
+
+  it("leads from a problem in the review to the Input's settings (P9zx)", async () => {
+    const env = {
+      inputKey: "env",
+      type: "DROPDOWN" as const,
+      label: "실행 환경",
+      required: true,
+      attrs: [],
+      options: [],
+    };
+    base({ draft: { sections: [{ ...V1.sections[0], inputs: [...V1.sections[0].inputs, env] }] } });
+    renderTab(system({ draftVersionId: 11 }));
+    await screen.findByRole("button", { name: "Jira Key", pressed: true });
+    await userEvent.click(screen.getByRole("button", { name: "발행 전 검토 →" }));
+    const review = await screen.findByRole("dialog", { name: "발행 전 검토" });
+    expect(within(review).getByText("1가지 설정을 먼저 확인해 주세요")).toBeInTheDocument();
+    expect(
+      within(review).getByText("선택지를 직접 작성할지, 쿼리로 가져올지 고르세요."),
+    ).toBeInTheDocument();
+    await clickLast("수정하기 ›");
+    expect(
+      await screen.findByRole("button", { name: "실행 환경", pressed: true }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "선택지 설정" })).toBeVisible();
+  });
+
+  it("tells about an empty Input Group in the review instead of asking again (P9zx 결정 2)", async () => {
+    base({ draft: COMMON_ONLY });
+    const calls: string[] = [];
+    server.use(
+      http.put(`${API}/admin/systems/1/draft`, async ({ request }) => {
+        calls.push("PUT");
+        return HttpResponse.json(
+          version((await request.json()) as Definition, {
+            versionId: 11,
+            versionNo: null,
+            state: "DRAFT",
+          }),
+        );
+      }),
+      http.post(`${API}/admin/systems/1/draft/publish`, () => {
+        calls.push("PUBLISH");
+        return HttpResponse.json({ versionId: 11, versionNo: 2, changes: [], warnings: [] });
+      }),
+    );
+    renderTab(system({ draftVersionId: 11 }));
+    await userEvent.click(within(await addInputGroup("QA")).getByRole("button", ADD_GROUP));
+    await userEvent.click(screen.getByRole("button", { name: "발행 전 검토 →" }));
+    const review = await screen.findByRole("dialog", { name: "발행 전 검토" });
+    expect(within(review).getByText("Input이 없는 Group 1개")).toBeInTheDocument();
+    await clickLast("v2 발행하기");
+    await waitFor(() => expect(calls).toEqual(["PUT", "PUBLISH"]));
+    expect(
+      screen.queryByText(/Input이 없는 Input Group은 저장되지 않습니다/),
+    ).not.toBeInTheDocument();
   });
 
   it("reloads the Draft after publishing, since the tab stays mounted (P9zv)", async () => {
@@ -968,8 +1076,8 @@ describe("InputsTab (S8 입력 정의)", () => {
       }),
     );
     renderTab(system({ draftVersionId: 11 }));
-    await userEvent.click(await screen.findByRole("button", { name: "버전 발행" }));
-    await screen.findByRole("dialog", { name: "v2를 발행했습니다" });
+    await publishViaReview("v2 발행하기");
+    await screen.findByText("v2를 발행했습니다", { selector: ".ant-modal-title" });
     await waitFor(
       async () => {
         await userEvent.click(screen.getAllByRole("button", { name: "확인" }).at(-1)!);
@@ -1047,15 +1155,15 @@ describe("InputsTab (S8 입력 정의)", () => {
       }),
     );
     renderTab(system({ draftVersionId: 11 }));
-    expect(await screen.findByText("저장됨")).toBeInTheDocument();
+    expect(await screen.findByText(/^ ?Draft 저장됨/)).toBeInTheDocument();
     await userEvent.click(screen.getByText("발행 버전 v1"));
-    expect(await screen.findByText(/v1 · 읽기 전용/)).toBeInTheDocument();
+    expect(await screen.findByText("v1 · 발행됨")).toBeInTheDocument();
     await userEvent.click(await screen.findByText("Jira Key", { selector: "span" }));
     await userEvent.type(screen.getByLabelText("Input 이름"), "!");
     await userEvent.click(screen.getByRole("button", { name: "표시 정보 저장" }));
     await waitFor(() => expect(patched).toBe(true));
     await userEvent.click(screen.getByText("Draft"));
-    expect(await screen.findByText("저장됨")).toBeInTheDocument();
+    expect(await screen.findByText(/^ ?Draft 저장됨/)).toBeInTheDocument();
   });
 
   it("cannot switch views while the Draft has unsaved edits", async () => {
@@ -1121,7 +1229,7 @@ describe("InputsTab (S8 입력 정의)", () => {
     await userEvent.click(screen.getByRole("button", { name: /^선행 연결/ }));
     await userEvent.click(await screen.findByLabelText("연결 원본"));
     await userEvent.click(await screen.findByTitle("Jira · 출력 (out_path)"));
-    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    await userEvent.click(screen.getByRole("button", { name: "Draft 저장" }));
     await waitFor(() =>
       expect(box.saved?.sections[0].inputs[0].reuse).toEqual({
         mode: "LINK",
@@ -1326,7 +1434,7 @@ describe("InputsTab · Input Group (P9zg)", () => {
     expect(
       screen.getByRole("button", { name: "Environment Path", pressed: true }),
     ).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    await userEvent.click(screen.getByRole("button", { name: "Draft 저장" }));
     await waitFor(() =>
       expect(body.saved?.sections[0].inputs.map((i) => [i.inputKey, i.inputGroup ?? null])).toEqual(
         [
@@ -1346,11 +1454,11 @@ describe("InputsTab · Input Group (P9zg)", () => {
     );
     renderTab(system({ draftVersionId: 11 }));
     await userEvent.click(within(await addInputGroup("QA")).getByRole("button", ADD_GROUP));
-    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    await userEvent.click(screen.getByRole("button", { name: "Draft 저장" }));
     await clickLast("저장");
     expect(await screen.findByText("다시 시도하세요")).toBeInTheDocument();
     expect(screen.getByRole("group", { name: "QA" })).toBeInTheDocument();
-    expect(screen.getByText("저장 안 됨")).toBeInTheDocument();
+    expect(screen.getByText("저장하지 않은 변경")).toBeInTheDocument();
   });
   it("adds an Input Group by name, checked while typing, and an Input into it", async () => {
     base({ draft: { sections: [{ ...COMMON_ONLY.sections[0], inputs: V1.sections[0].inputs }] } });
@@ -1379,7 +1487,7 @@ describe("InputsTab · Input Group (P9zg)", () => {
     expect(within(add).getByText("이 Group의 Input으로 추가합니다.")).toBeInTheDocument();
     await userEvent.type(within(add).getByLabelText("Input 이름"), "Env Path");
     await userEvent.click(within(add).getByRole("button", ADD_INPUT));
-    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    await userEvent.click(screen.getByRole("button", { name: "Draft 저장" }));
     await waitFor(() =>
       expect(body.saved!.sections[0].inputs.map((i) => [i.inputKey, i.inputGroup ?? null])).toEqual(
         [
@@ -1397,7 +1505,7 @@ describe("InputsTab · Input Group (P9zg)", () => {
     const dialog = await addInputGroup("QA");
     await userEvent.click(within(dialog).getByRole("button", ADD_GROUP));
     const question = "Input이 없는 Input Group은 저장되지 않습니다: QA";
-    await userEvent.click(await screen.findByRole("button", { name: "저장" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Draft 저장" }));
     expect((await screen.findAllByText(question)).length).toBeGreaterThan(0);
     await clickLast("취소");
     // the closing animation never ends in jsdom, so the question stays in the DOM: check effects
@@ -1405,8 +1513,8 @@ describe("InputsTab · Input Group (P9zg)", () => {
     expect(body.saved).toBeUndefined();
     expect(screen.getByRole("group", { name: "QA" })).toBeInTheDocument();
 
-    const saves = screen.getAllByRole("button", { name: "저장" }).length;
-    await userEvent.click(screen.getAllByRole("button", { name: "저장" })[0]); // the Draft bar's
+    const saves = screen.queryAllByRole("button", { name: "저장" }).length;
+    await userEvent.click(screen.getByRole("button", { name: "Draft 저장" }));
     await waitFor(() =>
       expect(screen.getAllByRole("button", { name: "저장" })).toHaveLength(saves + 1),
     );
@@ -1444,7 +1552,7 @@ describe("InputsTab · Input Group (P9zg)", () => {
     await userEvent.clear(field);
     await userEvent.type(field, "Environment{Enter}");
     expect(await tree().findByRole("group", { name: "Environment" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    await userEvent.click(screen.getByRole("button", { name: "Draft 저장" }));
     await waitFor(() => expect(body.saved!.sections[0].inputs[0].inputGroup).toBe("Environment"));
   });
 

@@ -1,10 +1,10 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Space, Spin, Tabs, Tag, Typography } from "antd";
 import { useCallback, useMemo, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { apiFetch } from "../../api/client";
 import type { SystemInfo } from "../../api/types";
-import { C, TITLE } from "../../app/theme";
+import { C, STATE, TITLE } from "../../app/theme";
 import { useLeaveGuard } from "../../app/useLeaveGuard";
 import { BasicTab } from "./BasicTab";
 import { DefaultsTab } from "./DefaultsTab";
@@ -43,6 +43,9 @@ export function SystemEditPage() {
   const basicDirty = useMemo(() => reportDirty("basic"), [reportDirty]);
   const inputsDirty = useMemo(() => reportDirty("inputs"), [reportDirty]);
   const syncDirty = useMemo(() => reportDirty("sync"), [reportDirty]);
+  const location = useLocation();
+  const [previewPublished, setPreviewPublished] = useState(false);
+  const previewShown = useCallback(() => setPreviewPublished(false), []);
   // One guard for the page: moving between tabs keeps the edits, so it is not leaving.
   useLeaveGuard(Object.values(dirty).some(Boolean), { allowSearchChange: true });
 
@@ -76,6 +79,7 @@ export function SystemEditPage() {
         <BasicTab
           key={s.updatedAt}
           system={s}
+          onGoInputs={() => setParams({ tab: "inputs" })}
           onDirtyChange={basicDirty}
           onSaved={reload}
           onDeleted={() => {
@@ -92,12 +96,17 @@ export function SystemEditPage() {
         <InputsTab
           system={s}
           onDirtyChange={inputsDirty}
+          basicDirty={dirty.basic ?? false}
+          onGoBasic={() => setParams({ tab: "basic" })}
           onChanged={reload}
-          onPublished={() => {
+          onPublished={(versionNo) => {
             reload();
             qc.invalidateQueries({ queryKey: ["admin", "versions", sid] });
-            setParams({ tab: "versions" });
+            // Only this move shows the first-publish box (screens.md → 버전 · 일괄 적용).
+            setParams({ tab: "versions" }, { state: { firstPublished: versionNo === 1 } });
           }}
+          previewPublished={previewPublished}
+          onPreviewShown={previewShown}
         />
       ),
     },
@@ -109,7 +118,21 @@ export function SystemEditPage() {
       label: label("sync", "Sync"),
       children: <SyncTab system={s} onDirtyChange={syncDirty} />,
     },
-    { key: "versions", label: "버전 · 일괄 적용", children: <VersionsTab systemId={sid} /> },
+    {
+      key: "versions",
+      label: "버전 · 일괄 적용",
+      children: (
+        <VersionsTab
+          systemId={sid}
+          firstPublished={!!(location.state as { firstPublished?: boolean } | null)?.firstPublished}
+          inUse={s.use}
+          onGo={(to) => {
+            if (to === "inputs-preview") setPreviewPublished(true);
+            setParams({ tab: to === "inputs-preview" ? "inputs" : to });
+          }}
+        />
+      ),
+    },
     { key: "pivot", label: "PIVOT SQL", children: <PivotTab systemId={sid} /> },
   ].map((t) => ({ ...t, destroyOnHidden: !KEPT.has(t.key) }));
   const tab = items.some((t) => t.key === params.get("tab")) ? params.get("tab")! : "basic";
@@ -127,12 +150,25 @@ export function SystemEditPage() {
           {s.systemCode}
         </span>
         <Tag variant="filled">{s.scope}</Tag>
-        <Typography.Text type="secondary">
-          {`담당 ${s.owners.map((o) => o.name).join(", ") || "없음"} · 등록 ${
-            s.registrations.total
-          } · ${s.latestVersionNo != null ? `발행 v${s.latestVersionNo}` : "미발행"}`}
-        </Typography.Text>
+        {s.latestVersionNo != null ? (
+          <Tag variant="filled" style={{ background: STATE.ok.bg, color: STATE.ok.fg }}>
+            {`발행 v${s.latestVersionNo}`}
+          </Tag>
+        ) : (
+          <Tag variant="filled" style={{ background: STATE.need.bg, color: STATE.need.fg }}>
+            미발행
+          </Tag>
+        )}
       </div>
+      <Typography.Text type="secondary" style={{ fontSize: 13, marginTop: -6 }}>
+        {[
+          `담당 ${s.owners.map((o) => o.name).join(", ") || "없음"}`,
+          `등록 ${s.registrations.total}`,
+          ...(s.systemGroup ? [s.systemGroup] : []),
+          ...(s.latestVersionNo == null ? ["아직 사용자가 사용할 수 없습니다"] : []),
+          ...(s.use ? [] : ["사용 중지"]),
+        ].join(" · ")}
+      </Typography.Text>
       <Tabs type="card" activeKey={tab} onChange={(t) => setParams({ tab: t })} items={items} />
     </Space>
   );

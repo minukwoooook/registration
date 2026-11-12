@@ -138,8 +138,13 @@ describe("SystemEditPage (S8)", () => {
     setup("/admin/systems/1");
     expect(await screen.findByText("Bus Config")).toBeInTheDocument();
     expect(screen.getByText("BUSCFG")).toBeInTheDocument();
-    expect(screen.getByText("PR")).toBeInTheDocument();
-    expect(screen.getByText("담당 없음 · 등록 3 · 미발행")).toBeInTheDocument();
+    const head = screen.getByRole("heading", { name: "Bus Config" }).parentElement!;
+    expect(within(head).getByText("PR")).toBeInTheDocument();
+    // An unpublished System: an orange state tag, and nobody can use it yet (P9zx).
+    expect(screen.getByText("미발행")).toBeInTheDocument();
+    expect(
+      screen.getByText("담당 없음 · 등록 3 · 아직 사용자가 사용할 수 없습니다"),
+    ).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "기본 정보", selected: true })).toBeInTheDocument();
     for (const name of [
       "입력 정의",
@@ -152,6 +157,92 @@ describe("SystemEditPage (S8)", () => {
     ]) {
       expect(screen.getByRole("tab", { name })).toBeInTheDocument();
     }
+  });
+
+  it("shows a published System's version, group and stopped use in the header (P9zx)", async () => {
+    setup("/admin/systems/1", () => ({
+      ...SYS,
+      systemGroup: "Infra",
+      latestVersionId: 10,
+      latestVersionNo: 2,
+      use: false,
+      owners: [{ userId: "adm01", name: "박서연" }],
+    }));
+    expect(await screen.findByText("발행 v2")).toBeInTheDocument();
+    expect(screen.getByText("담당 박서연 · 등록 3 · Infra · 사용 중지")).toBeInTheDocument();
+    expect(screen.queryByText("미발행")).not.toBeInTheDocument();
+  });
+
+  it("after the first publish, shows the published form from the versions tab (P9zx)", async () => {
+    inputsMocks();
+    const router = setup("/admin/systems/1", () => ({
+      ...SYS,
+      latestVersionId: 10,
+      latestVersionNo: 1,
+      draftVersionId: null,
+    }));
+    server.use(
+      http.get(`${API}/admin/systems/1/versions`, () =>
+        HttpResponse.json([
+          {
+            versionId: 10,
+            versionNo: 1,
+            state: "PUBLISHED",
+            note: null,
+            publishedBy: "adm01",
+            publishedAt: "2026-11-12T10:00:00",
+            registrationCount: 0,
+          },
+        ]),
+      ),
+      http.get(`${API}/admin/systems/1/draft`, () =>
+        HttpResponse.json({ code: "NOT_FOUND", message: "x", fields: [] }, { status: 404 }),
+      ),
+      http.get(`${API}/admin/versions/10`, () =>
+        HttpResponse.json({
+          versionId: 10,
+          systemId: 1,
+          versionNo: 1,
+          state: "PUBLISHED",
+          changes: [],
+          warnings: [],
+          sections: [
+            {
+              sectionKey: "common",
+              name: "Common",
+              subcatType: null,
+              minItems: 0,
+              inputs: [
+                {
+                  inputKey: "memo",
+                  type: "TEXT",
+                  label: "메모",
+                  required: false,
+                  attrs: [],
+                  options: [],
+                },
+              ],
+            },
+          ],
+        }),
+      ),
+    );
+    await screen.findByRole("heading", { name: "Bus Config" });
+    // InputsTab publishes v1 and moves here with this state.
+    await router.navigate("/admin/systems/1?tab=versions", { state: { firstPublished: true } });
+    expect(await screen.findByText("첫 폼을 v1으로 발행했습니다")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "발행한 폼 확인" }));
+    expect(
+      await screen.findByRole("tab", { name: "입력 정의", selected: true }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole("radio", { name: /미리보기/, checked: true }),
+    ).toBeInTheDocument();
+
+    // Coming back to the tab later shows no first-publish box.
+    await userEvent.click(screen.getByRole("tab", { name: "버전 · 일괄 적용" }));
+    await screen.findByRole("tab", { name: "버전 · 일괄 적용", selected: true });
+    expect(screen.queryByText("첫 폼을 v1으로 발행했습니다")).not.toBeInTheDocument();
   });
 
   it("keeps the tab in the URL", async () => {
@@ -191,10 +282,10 @@ describe("SystemEditPage (S8)", () => {
 
   it("keeps an unsaved basic-info edit across a tab change (P9zv)", async () => {
     setup("/admin/systems/1");
-    await userEvent.type(await screen.findByLabelText("설명"), "새 설명");
+    await userEvent.type(await screen.findByLabelText("설명 · 선택"), "새 설명");
     await userEvent.click(screen.getByRole("tab", { name: "버전 · 일괄 적용" }));
     await userEvent.click(screen.getByRole("tab", { name: /^기본 정보/ }));
-    expect(screen.getByLabelText("설명")).toHaveValue("새 설명");
+    expect(screen.getByLabelText("설명 · 선택")).toHaveValue("새 설명");
   });
 
   it("marks the basic-info tab while it has unsaved changes, until it is saved (P9zv)", async () => {
@@ -210,21 +301,21 @@ describe("SystemEditPage (S8)", () => {
     const basic = () => screen.getByRole("tab", { name: /^기본 정보/ });
     expect(await screen.findByDisplayValue("Board")).toBeInTheDocument();
     expect(within(basic()).queryByLabelText("저장하지 않은 변경")).not.toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText("설명"), "새 설명");
+    await userEvent.type(screen.getByLabelText("설명 · 선택"), "새 설명");
     expect(within(basic()).getByLabelText("저장하지 않은 변경")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    await userEvent.click(screen.getByRole("button", { name: "기본 정보 저장" }));
     expect(
       await screen.findByText("기본 정보를 저장했습니다. Input Draft는 별도로 저장합니다."),
     ).toBeInTheDocument();
     await waitFor(() =>
       expect(within(basic()).queryByLabelText("저장하지 않은 변경")).not.toBeInTheDocument(),
     );
-    expect(screen.getByLabelText("설명")).toHaveValue("새 설명");
+    expect(screen.getByLabelText("설명 · 선택")).toHaveValue("새 설명");
   });
 
   it("warns before leaving the page with unsaved basic info (P9zv)", async () => {
     const router = setup("/admin/systems/1");
-    await userEvent.type(await screen.findByLabelText("설명"), "새 설명");
+    await userEvent.type(await screen.findByLabelText("설명 · 선택"), "새 설명");
     await userEvent.click(screen.getByText("← System 목록"));
     await waitFor(
       async () => {
@@ -233,7 +324,7 @@ describe("SystemEditPage (S8)", () => {
       { timeout: 5000 },
     );
     expect(router.state.location.pathname).toBe("/admin/systems/1");
-    expect(screen.getByLabelText("설명")).toHaveValue("새 설명");
+    expect(screen.getByLabelText("설명 · 선택")).toHaveValue("새 설명");
   });
 
   it("keeps the Input Draft edits and their mark while basic info is edited and saved (P9zv)", async () => {
@@ -254,8 +345,8 @@ describe("SystemEditPage (S8)", () => {
     await userEvent.click(screen.getByRole("tab", { name: /^기본 정보/ }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     const basic = within(screen.getByRole("tabpanel", { name: /^기본 정보/ }));
-    await userEvent.type(basic.getByLabelText("설명"), "새 설명");
-    await userEvent.click(basic.getByRole("button", { name: "저장" }));
+    await userEvent.type(basic.getByLabelText("설명 · 선택"), "새 설명");
+    await userEvent.click(basic.getByRole("button", { name: "기본 정보 저장" }));
     await waitFor(() =>
       expect(
         within(screen.getByRole("tab", { name: /^기본 정보/ })).queryByLabelText(

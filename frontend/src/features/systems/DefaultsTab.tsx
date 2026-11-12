@@ -20,6 +20,7 @@ import { useLookups } from "../../api/lookups";
 import type { AlarmRule, DefaultPtypes, SystemInfo } from "../../api/types";
 import { C } from "../../app/theme";
 import { ApplyExistingDialog } from "./ApplyExistingDialog";
+import { TabIntro } from "./TabIntro";
 
 const dayChip = {
   display: "inline-flex",
@@ -64,6 +65,11 @@ export function DefaultsTab({ system }: { system: SystemInfo }) {
 
   return (
     <Space orientation="vertical" size={12} style={{ width: "100%" }}>
+      <TabIntro
+        title="기본 적용 · 알람"
+        desc="새 Project에 기본으로 추가할 System과 미리 알려 줄 시점을 정합니다."
+        note="필요할 때 설정하는 별도 운영 규칙입니다. Input 정의의 발행 여부와 저장 범위가 다릅니다."
+      />
       <Card size="small">
         <Space orientation="vertical" size={10} style={{ width: "100%" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>

@@ -89,15 +89,17 @@ describe("SystemListPage (S7)", () => {
     expect(within(bus).getByText("BUSCFG")).toBeInTheDocument();
     expect(within(bus).getByText("PR")).toBeInTheDocument();
     expect(within(bus).getByText("박서연")).toBeInTheDocument();
-    expect(within(bus).getByText("v2")).toBeInTheDocument();
+    expect(within(bus).getByText("발행 v2")).toBeInTheDocument();
     expect(within(bus).getByLabelText("등록 수 진행 11 / 전체 12")).toHaveTextContent("11/12");
     expect(screen.getByRole("columnheader", { name: "수정일시" })).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "수정자" })).toBeInTheDocument();
     expect(within(bus).getByRole("cell", { name: "2026-09-29 10:00:00" })).toBeInTheDocument();
     expect(within(bus).getByRole("cell", { name: "adm01" })).toBeInTheDocument();
     const jira = screen.getByText("Jira").closest("tr")!;
-    expect(within(jira).getByText("미발행")).toBeInTheDocument();
-    expect(within(jira).getByText("Draft")).toBeInTheDocument();
+    // No published version: one tag says both (screens.md → S7)
+    expect(within(jira).getByText("미발행 · Draft")).toBeInTheDocument();
+    expect(within(jira).queryByText("Draft")).not.toBeInTheDocument();
+    expect(within(bus).queryByText(/Draft/)).not.toBeInTheDocument();
     expect(within(jira).getByText("사용 중지")).toBeInTheDocument();
     expect(within(jira).queryByLabelText("상태 체크 사용")).not.toBeInTheDocument();
 
@@ -203,14 +205,72 @@ describe("SystemListPage (S7)", () => {
     expect(await screen.findByText("at /admin/systems/1")).toBeInTheDocument();
   });
 
+  it("opens an unpublished system at its input definition to resume it (P9zx)", async () => {
+    server.use(
+      http.get(`${API}/admin/systems`, () =>
+        HttpResponse.json([
+          sys({ id: 3, systemName: "New One", latestVersionId: null, latestVersionNo: null }),
+        ]),
+      ),
+    );
+    renderAt(tree, "/admin/systems");
+    await userEvent.click(await screen.findByText("New One"));
+    expect(await screen.findByText("at /admin/systems/3?tab=inputs")).toBeInTheDocument();
+  });
+
+  it("says what to do when there is no System yet", async () => {
+    server.use(http.get(`${API}/admin/systems`, () => HttpResponse.json([])));
+    renderAt(tree, "/admin/systems");
+    expect(
+      await screen.findByText(
+        "담당 System을 추가해 보세요. 기본 정보를 저장하면 입력 정의 탭으로 이어집니다.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("부서에서 관리하는 System을 정의하고 운영 설정을 관리합니다."),
+    ).toBeInTheDocument();
+  });
+
+  it("explains a code it cannot make and why saving is off (P9zx)", async () => {
+    server.use(http.get(`${API}/admin/systems`, () => HttpResponse.json([])));
+    renderAt(tree, "/admin/systems");
+    await userEvent.click(await screen.findByRole("button", { name: "+ 새 System" }));
+    const dialog = await screen.findByRole("dialog");
+    const save = within(dialog).getByRole("button", { name: "저장하고 입력 정의로 →" });
+    expect(save).toBeDisabled();
+    expect(
+      within(dialog).getByText(
+        "System Group, System 이름, System Code, Scope를 입력하면 저장할 수 있습니다.",
+      ),
+    ).toBeInTheDocument();
+
+    await userEvent.type(within(dialog).getByLabelText("System 이름"), "회귀 관리");
+    expect(within(dialog).getByLabelText("System Code")).toHaveValue("");
+    expect(
+      within(dialog).getByText(
+        "이름에 영문이 없어 Code를 자동으로 만들 수 없습니다. 직접 입력하세요.",
+      ),
+    ).toBeInTheDocument();
+    await userEvent.type(within(dialog).getByLabelText("System Group"), "Infra");
+    await userEvent.click(within(dialog).getByRole("radio", { name: /Project마다 한 번/ }));
+    expect(
+      within(dialog).getByText("System Code를 입력하면 저장할 수 있습니다."),
+    ).toBeInTheDocument();
+
+    await userEvent.type(within(dialog).getByLabelText("System Code"), "REG_MGR");
+    expect(save).toBeEnabled();
+    expect(within(dialog).queryByText(/입력하면 저장할 수 있습니다/)).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(/자동으로 만들 수 없습니다/)).not.toBeInTheDocument();
+  });
+
   it("follows the name again once the edited System Code is cleared", async () => {
     server.use(http.get(`${API}/admin/systems`, () => HttpResponse.json([])));
     renderAt(tree, "/admin/systems");
-    await userEvent.click(await screen.findByRole("button", { name: "+ System" }));
+    await userEvent.click(await screen.findByRole("button", { name: "+ 새 System" }));
     const dialog = await screen.findByRole("dialog");
     await userEvent.type(within(dialog).getByLabelText("System Code"), "ABC");
     await userEvent.clear(within(dialog).getByLabelText("System Code"));
-    await userEvent.type(within(dialog).getByLabelText("이름"), "DVFS");
+    await userEvent.type(within(dialog).getByLabelText("System 이름"), "DVFS");
     expect(within(dialog).getByLabelText("System Code")).toHaveValue("DVFS");
   });
 
@@ -224,16 +284,16 @@ describe("SystemListPage (S7)", () => {
       }),
     );
     renderAt(tree, "/admin/systems");
-    await userEvent.click(await screen.findByRole("button", { name: "+ System" }));
+    await userEvent.click(await screen.findByRole("button", { name: "+ 새 System" }));
     const dialog = await screen.findByRole("dialog");
-    await userEvent.type(within(dialog).getByLabelText("이름"), "DVFS");
+    await userEvent.type(within(dialog).getByLabelText("System 이름"), "DVFS");
     expect(within(dialog).getByLabelText("System Code")).toHaveValue("DVFS");
-    await userEvent.click(within(dialog).getByLabelText("Project · Revision (PR)"));
-    const save = within(dialog).getByRole("button", { name: "저장" });
+    await userEvent.click(within(dialog).getByRole("radio", { name: /Revision마다 각각/ }));
+    const save = within(dialog).getByRole("button", { name: "저장하고 입력 정의로 →" });
     expect(save).toBeDisabled(); // the group is required
     await userEvent.type(within(dialog).getByLabelText("System Group"), " Power ");
-    await userEvent.type(within(dialog).getByLabelText("설명"), "전력 설정");
-    await userEvent.type(within(dialog).getByLabelText("담당자(Knox ID)"), "kim01 ghost{enter}");
+    await userEvent.type(within(dialog).getByLabelText("설명 · 선택"), "전력 설정");
+    await userEvent.type(within(dialog).getByLabelText("담당자 · Knox ID"), "kim01 ghost{enter}");
     await userEvent.click(save);
     await waitFor(() =>
       expect(body).toEqual({
@@ -256,7 +316,7 @@ describe("SystemListPage (S7)", () => {
       ),
     );
     renderAt(tree, "/admin/systems");
-    await userEvent.click(await screen.findByRole("button", { name: "+ System" }));
+    await userEvent.click(await screen.findByRole("button", { name: "+ 새 System" }));
     const dialog = await screen.findByRole("dialog");
     await userEvent.type(within(dialog).getByLabelText("System Group"), "infra");
     expect(await screen.findByTitle("Infra")).toBeInTheDocument();
@@ -272,28 +332,29 @@ describe("SystemListPage (S7)", () => {
       ),
     );
     renderAt(tree, "/admin/systems");
-    await userEvent.click(await screen.findByRole("button", { name: "+ System" }));
+    await userEvent.click(await screen.findByRole("button", { name: "+ 새 System" }));
     const dialog = await screen.findByRole("dialog");
     const labels = [...dialog.querySelectorAll(".ant-form-item-label > label")];
     expect(labels.map((e) => e.textContent)).toEqual([
       "System Group",
-      "이름",
+      "System 이름",
       "System Code",
-      "Scope",
-      "설명",
-      "담당자(Knox ID)",
+      "사용 단위 · Scope",
+      "설명 · 선택",
+      "담당자 · Knox ID",
     ]);
-    // Group, name and Scope are required (System Code fills itself from the name).
+    // System Code is marked required too: it fills itself from the name, but cannot be empty.
     expect(
       labels
         .filter((e) => e.classList.contains("ant-form-item-required"))
         .map((e) => e.textContent),
-    ).toEqual(["System Group", "이름", "Scope"]);
-    const name = within(dialog).getByLabelText("이름");
+    ).toEqual(["System Group", "System 이름", "System Code", "사용 단위 · Scope"]);
+    const name = within(dialog).getByLabelText("System 이름");
     const code = within(dialog).getByLabelText("System Code");
     await userEvent.type(name, "Bus Config");
     expect(code).toHaveValue("BUS_CONFIG_2");
-    expect(within(dialog).getByText(/SYSTEM_CODE = 'BUS_CONFIG_2'/)).toBeInTheDocument();
+    await userEvent.hover(within(dialog).getByLabelText("System Code 안내"));
+    expect(await screen.findByText(/SYSTEM_CODE = 'BUS_CONFIG_2'/)).toBeInTheDocument();
     await userEvent.clear(code);
     await userEvent.type(code, "BUSCFG");
     await userEvent.type(name, " X");

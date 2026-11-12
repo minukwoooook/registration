@@ -6,15 +6,17 @@ type Props = {
   groups: string[];
   value: string;
   onChange: (value: string) => void;
+  placeholder?: string;
 };
 
 // System Group: pick a group in use or type a new name (S7 새 System, S8 기본 정보).
-export function SystemGroupInput({ id, groups, value, onChange }: Props) {
+export function SystemGroupInput({ id, groups, value, onChange, placeholder }: Props) {
   const hint = groupHint(groups, value);
   return (
     <>
       <AutoComplete
         id={id}
+        placeholder={placeholder}
         value={value}
         onChange={onChange}
         options={groupMatches(groups, value).map((g) => ({ value: g, label: g }))}

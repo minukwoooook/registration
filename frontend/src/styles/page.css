@@ -350,6 +350,13 @@ button.reg-stat[aria-pressed="true"] {
 .reg-canvas-end {
   margin: 12px 0 0;
 }
+/* 발행 전 검토: review | what publishing changes (style.md → S8 Draft 줄 · 검토 대화상자) */
+.reg-review-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 14px;
+  align-items: start;
+}
 .reg-def-foot {
   display: flex;
   flex-wrap: wrap;
@@ -886,6 +893,9 @@ button.reg-stat[aria-pressed="true"] {
   .reg-form-sheet,
   .reg-task {
     max-width: none;
+  }
+  .reg-review-body {
+    grid-template-columns: minmax(0, 1fr);
   }
   .reg-add-type-cards {
     grid-template-columns: minmax(0, 1fr);

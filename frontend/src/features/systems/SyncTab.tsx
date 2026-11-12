@@ -10,7 +10,7 @@ import type {
   SystemInfo,
   VersionDefinition,
 } from "../../api/types";
-import { MONO, STATE } from "../../app/theme";
+import { C, MONO, STATE } from "../../app/theme";
 import { type ItemSection } from "./syncModel";
 import { StatementList, SyncResults } from "./SyncResults";
 import { SyncSettings } from "./SyncSettings";
@@ -110,6 +110,19 @@ export function SyncTab({
             변경 이력
           </Button>
         </Space>
+      </div>
+      <div
+        style={{
+          padding: "8px 12px",
+          borderRadius: 7,
+          background: C.headBg,
+          border: `1px solid ${C.line}`,
+          fontSize: 12,
+          color: C.muted,
+        }}
+      >
+        Sync는 System 단위 설정입니다. 이 탭에서 별도로 저장하며 Input Draft 저장·버전 발행에
+        포함되지 않습니다.
       </div>
       {stop && (
         <Alert

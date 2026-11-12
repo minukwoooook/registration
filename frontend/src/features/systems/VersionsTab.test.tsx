@@ -74,7 +74,60 @@ describe("VersionsTab (S8 버전 · 일괄 적용)", () => {
     expect(within(v2).getByText(/둘째/)).toBeInTheDocument();
     expect(screen.getByText("종료")).toBeInTheDocument();
     expect(screen.getByText("작성 중")).toBeInTheDocument();
+    // No Registration at all (P9zx)
+    expect(
+      await screen.findByText(
+        "기존 Registration이 없습니다. 이후 새 버전을 발행하면 적용할 대상을 여기서 선택할 수 있습니다.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("says when Registrations exist but none follows an old version", async () => {
+    mockVersions([version(2, 2, "PUBLISHED", 4), version(1, 1, "RETIRED")]);
+    renderAt(<VersionsTab systemId={1} />);
     expect(await screen.findByText("적용할 옛 버전의 등록이 없습니다")).toBeInTheDocument();
+  });
+
+  it("sends a System with no version to its input definition (P9zx)", async () => {
+    mockVersions([version(3, null, "DRAFT")]);
+    const go: string[] = [];
+    renderAt(<VersionsTab systemId={1} onGo={(t) => go.push(t)} />);
+    expect(
+      await screen.findByText(
+        "아직 발행한 버전이 없습니다. 입력 정의에서 폼을 구성하고 발행하세요.",
+      ),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "입력 정의로 이동 →" }));
+    expect(go).toEqual(["inputs"]);
+  });
+
+  it("tells right after the first publish what the ADMIN can do next (P9zx)", async () => {
+    mockVersions([version(1, 1, "PUBLISHED")]);
+    const go: string[] = [];
+    const first = renderAt(
+      <VersionsTab systemId={1} firstPublished inUse onGo={(t) => go.push(t)} />,
+    );
+    expect(await screen.findByText("첫 폼을 v1으로 발행했습니다")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "사용자가 이 System을 추가하고 정보를 입력할 수 있습니다. 처음 발행한 버전이라 기존 Registration에 일괄 적용할 내용은 없습니다.",
+      ),
+    ).toBeInTheDocument();
+    for (const name of ["발행한 폼 확인", "Sync 설정으로 ›", "상태 체크로 ›"])
+      await userEvent.click(screen.getByRole("button", { name }));
+    expect(go).toEqual(["inputs-preview", "sync", "health"]);
+
+    first.unmount();
+    const stopped = renderAt(<VersionsTab systemId={1} firstPublished inUse={false} />);
+    expect(
+      await screen.findByText(
+        "현재 사용 중지 상태입니다. 기본 정보에서 사용으로 바꾸면 사용자가 새로 추가할 수 있습니다.",
+      ),
+    ).toBeInTheDocument();
+    stopped.unmount();
+    renderAt(<VersionsTab systemId={1} />);
+    await screen.findByRole("button", { name: /v1/ });
+    expect(screen.queryByText("첫 폼을 v1으로 발행했습니다")).not.toBeInTheDocument();
   });
 
   it("shows the change summary of the version picked", async () => {

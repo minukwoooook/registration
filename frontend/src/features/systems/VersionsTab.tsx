@@ -10,7 +10,7 @@ import type {
   VersionDefinition,
   VersionSummary,
 } from "../../api/types";
-import { C } from "../../app/theme";
+import { C, STATE as TONE } from "../../app/theme";
 import { StatusBadge } from "../../components/StatusBadge";
 import { statusText } from "../../components/statusText";
 import { changeLabel } from "./labels";
@@ -269,7 +269,30 @@ function ApplyPreviewCard({
 }
 
 // S8 → 버전 · 일괄 적용 (spec.md → 버전 관리, 일괄 적용; canvas A8). Publishing lands here.
-export function VersionsTab({ systemId }: { systemId: number }) {
+type Props = {
+  systemId: number;
+  /** Just came here from publishing v1 (router state, screens.md → 버전 · 일괄 적용). */
+  firstPublished?: boolean;
+  /** The System is in use (사용): new Registrations can be added. */
+  inUse?: boolean;
+  /** Go to another tab: "inputs", "inputs-preview" (the published form), "sync", "health". */
+  onGo?: (tab: string) => void;
+};
+
+const STATE_OK = TONE.ok;
+
+const box = (tone: { bg: string; fg: string }): React.CSSProperties => ({
+  display: "flex",
+  alignItems: "center",
+  gap: 12,
+  flexWrap: "wrap",
+  padding: "10px 14px",
+  borderRadius: 7,
+  background: tone.bg,
+  fontSize: 12,
+});
+
+export function VersionsTab({ systemId, firstPublished, inUse = true, onGo }: Props) {
   const versions = useQuery({
     queryKey: ["admin", "versions", systemId],
     queryFn: () => apiFetch<VersionSummary[]>(`/admin/systems/${systemId}/versions`),
@@ -287,8 +310,52 @@ export function VersionsTab({ systemId }: { systemId: number }) {
     (v) => v !== latest && v.state === "PUBLISHED" && v.registrationCount > 0,
   );
 
+  const head = (
+    <div>
+      <Typography.Title level={2} style={{ fontSize: 16, margin: 0 }}>
+        버전 · 일괄 적용
+      </Typography.Title>
+      <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+        발행한 System Version을 확인하고, 기존 Registration에 적용할 버전을 관리합니다.
+      </Typography.Text>
+    </div>
+  );
+  if (published.length === 0)
+    return (
+      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        {head}
+        <div style={box({ bg: C.primarySoft, fg: C.text })}>
+          <span style={{ flexGrow: 1 }}>
+            아직 발행한 버전이 없습니다. 입력 정의에서 폼을 구성하고 발행하세요.
+          </span>
+          <Button onClick={() => onGo?.("inputs")}>입력 정의로 이동 →</Button>
+        </div>
+      </div>
+    );
+  const noRegistration = published.every((v) => v.registrationCount === 0);
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      {head}
+      {firstPublished && latest?.versionNo === 1 && (
+        <div role="status" style={box(STATE_OK)}>
+          <div style={{ flexGrow: 1, minWidth: 0, color: STATE_OK.fg }}>
+            <div style={{ fontWeight: 600 }}>첫 폼을 v1으로 발행했습니다</div>
+            <div>
+              {inUse
+                ? "사용자가 이 System을 추가하고 정보를 입력할 수 있습니다. 처음 발행한 버전이라 기존 Registration에 일괄 적용할 내용은 없습니다."
+                : "현재 사용 중지 상태입니다. 기본 정보에서 사용으로 바꾸면 사용자가 새로 추가할 수 있습니다."}
+            </div>
+          </div>
+          <Button onClick={() => onGo?.("inputs-preview")}>발행한 폼 확인</Button>
+          <Button type="link" onClick={() => onGo?.("sync")}>
+            Sync 설정으로 ›
+          </Button>
+          <Button type="link" onClick={() => onGo?.("health")}>
+            상태 체크로 ›
+          </Button>
+        </div>
+      )}
       {latest && sources.length > 0 && (
         <div
           style={{
@@ -361,7 +428,9 @@ export function VersionsTab({ systemId }: { systemId: number }) {
           <ApplyPreviewCard key={latest.versionId} latest={latest} sources={sources} />
         ) : (
           <div style={{ ...card, flexGrow: 1, color: C.muted }}>
-            적용할 옛 버전의 등록이 없습니다
+            {noRegistration
+              ? "기존 Registration이 없습니다. 이후 새 버전을 발행하면 적용할 대상을 여기서 선택할 수 있습니다."
+              : "적용할 옛 버전의 등록이 없습니다"}
           </div>
         )}
       </div>

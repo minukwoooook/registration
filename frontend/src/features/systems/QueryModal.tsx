@@ -56,7 +56,22 @@ export function QueryModal({
         title={title}
         width="min(760px, calc(100vw - 32px))"
         onCancel={() => setOpen(false)}
-        footer={<Button onClick={() => setOpen(false)}>닫기</Button>}
+        // The SQL goes into the Draft being edited, saved by [Draft 저장] (screens.md → SQL 편집
+        // 대화상자). A read-only version only closes.
+        footer={
+          readOnly ? (
+            <Button onClick={() => setOpen(false)}>닫기</Button>
+          ) : (
+            <Space wrap>
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                Draft 저장을 눌러야 저장됩니다
+              </Typography.Text>
+              <Button type="primary" onClick={() => setOpen(false)}>
+                작성 내용 적용
+              </Button>
+            </Space>
+          )
+        }
         styles={{ body: { maxHeight: "calc(100vh - 220px)", overflowY: "auto" } }}
       >
         <QueryEditor

@@ -76,11 +76,23 @@ describe("QueryModal", () => {
     // In jsdom antd's dialog motion never ends: its pointer-events stay off, so the button is
     // pressed from the keyboard, and the dialog only starts leaving (frontend/CLAUDE.md). Focus
     // going back to the button is checked in the browser.
-    within(dialog).getByRole("button", { name: "닫기" }).focus();
+    // It applies the edit to the Draft and says saving is [Draft 저장]'s (P9zx).
+    expect(within(dialog).getByText("Draft 저장을 눌러야 저장됩니다")).toBeInTheDocument();
+    within(dialog).getByRole("button", { name: "작성 내용 적용" }).focus();
     await userEvent.keyboard("{Enter}");
     await waitFor(() => expect(dialog).toHaveClass("ant-zoom-leave"));
     const summary = screen.getAllByText("SELECT 2 VALUE, 2 LABEL FROM DUAL")[0];
     expect(dialog).not.toContainElement(summary);
+  });
+
+  it("only closes a read-only query (P9zx)", async () => {
+    renderAt(<Harness initial="SELECT 1 VALUE, 1 LABEL FROM DUAL" readOnly />);
+    await userEvent.click(screen.getByRole("button", { name: "SQL 편집 · 테스트" }));
+    const dialog = await screen.findByRole("dialog", { name: "실행 환경 · 옵션 쿼리" });
+    expect(within(dialog).getByRole("button", { name: "닫기" })).toBeInTheDocument();
+    expect(
+      within(dialog).queryByRole("button", { name: "작성 내용 적용" }),
+    ).not.toBeInTheDocument();
   });
 
   it("opens when asked from outside, e.g. from an error link", async () => {

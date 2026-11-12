@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Form, Input, Modal, Radio, Space, Table, Tag, Typography } from "antd";
+import { Button, Form, Input, Modal, Space, Table, Tag, Typography } from "antd";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { apiFetch } from "../../api/client";
@@ -9,6 +9,7 @@ import { AdminToolbar } from "../../app/AdminLayout";
 import { C, STATE } from "../../app/theme";
 import { codeFromName } from "./keyGen";
 import { OwnerInput } from "./OwnerInput";
+import { CodeLabel, ScopeCards } from "./SystemFields";
 import { SystemGroupFilter } from "./SystemGroupFilter";
 import { SystemGroupInput } from "./SystemGroupInput";
 import { inGroup } from "./systemGroup";
@@ -62,14 +63,23 @@ export function SystemListPage() {
           onChange={(e) => setQ(e.target.value)}
         />
         <Button type="primary" onClick={() => setAdding(true)}>
-          + System
+          + 새 System
         </Button>
       </AdminToolbar>
+      <Typography.Text type="secondary" style={{ fontSize: 13 }}>
+        부서에서 관리하는 System을 정의하고 운영 설정을 관리합니다.
+      </Typography.Text>
       <Table
         className="reg-table-compact"
         rowKey="id"
         loading={systems.isPending}
         dataSource={shown}
+        locale={{
+          emptyText:
+            systems.data?.length === 0
+              ? "담당 System을 추가해 보세요. 기본 정보를 저장하면 입력 정의 탭으로 이어집니다."
+              : undefined,
+        }}
         pagination={false}
         scroll={{ x: "max-content" }}
         columns={[
@@ -81,7 +91,11 @@ export function SystemListPage() {
           {
             title: "System",
             render: (_, s) => (
-              <Link to={`/admin/systems/${s.id}`} style={{ fontWeight: 600, color: C.text }}>
+              // An unpublished System resumes at its input definition (screens.md → S7).
+              <Link
+                to={`/admin/systems/${s.id}${s.latestVersionNo == null ? "?tab=inputs" : ""}`}
+                style={{ fontWeight: 600, color: C.text }}
+              >
                 {s.systemName}
               </Link>
             ),
@@ -115,28 +129,27 @@ export function SystemListPage() {
           },
           {
             title: "버전",
-            render: (_, s) => (
-              <Space size={6}>
-                {s.latestVersionNo != null ? (
-                  `v${s.latestVersionNo}`
-                ) : (
-                  <span style={pill({ border: `1px dashed ${C.primaryDashed}`, color: C.primary })}>
-                    미발행
-                  </span>
-                )}
-                {s.draftVersionId != null && (
-                  <span
-                    style={pill({
-                      background: C.incBg,
-                      color: C.incText,
-                      border: `1px solid ${C.incLine}`,
-                    })}
-                  >
-                    Draft
-                  </span>
-                )}
-              </Space>
-            ),
+            render: (_, s) =>
+              s.latestVersionNo == null ? (
+                <span style={pill({ background: STATE.need.bg, color: STATE.need.fg })}>
+                  미발행 · Draft
+                </span>
+              ) : (
+                <Space size={6}>
+                  {`발행 v${s.latestVersionNo}`}
+                  {s.draftVersionId != null && (
+                    <span
+                      style={pill({
+                        background: C.incBg,
+                        color: C.incText,
+                        border: `1px solid ${C.incLine}`,
+                      })}
+                    >
+                      Draft
+                    </span>
+                  )}
+                </Space>
+              ),
           },
           {
             title: "상태",
@@ -258,31 +271,61 @@ function AddSystemDialog({
     },
   });
 
+  const missing = [
+    !systemGroup.trim() && "System Group",
+    !systemName.trim() && "System 이름",
+    !systemCode.trim() && "System Code",
+    !scope && "Scope",
+  ].filter((m): m is string => !!m);
+  // The name has no letter or digit to build a code from (keyGen → codeFromName).
+  const noAutoCode = !codeTyped && systemName.trim() !== "" && systemCode === "";
+
   return (
     <Modal
       open
-      title="System 추가"
-      okText="저장"
-      cancelText="취소"
-      onOk={() => create.mutate()}
-      okButtonProps={{
-        loading: create.isPending,
-        disabled: !systemGroup.trim() || !systemCode.trim() || !systemName.trim() || !scope,
-      }}
+      title="새 System"
       onCancel={onClose}
+      footer={
+        <Space wrap style={{ justifyContent: "flex-end" }}>
+          {missing.length > 0 && (
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              {`${missing.join(", ")}${OBJECT_PARTICLE[missing.at(-1)!]} 입력하면 저장할 수 있습니다.`}
+            </Typography.Text>
+          )}
+          <Button onClick={onClose}>취소</Button>
+          <Button
+            type="primary"
+            loading={create.isPending}
+            disabled={missing.length > 0}
+            onClick={() => create.mutate()}
+          >
+            저장하고 입력 정의로 →
+          </Button>
+        </Space>
+      }
     >
+      <Typography.Paragraph type="secondary" style={{ fontSize: 12 }}>
+        기본 정보를 저장한 뒤, 입력 정의 탭에서 사용자에게 받을 정보를 구성합니다.
+      </Typography.Paragraph>
       <Form layout="vertical">
-        <Form.Item label="System Group" htmlFor="sys-group" required>
+        <Form.Item
+          label="System Group"
+          htmlFor="sys-group"
+          required
+          extra="System 목록에서 묶어 볼 이름입니다. Input을 묶는 Group과는 별개입니다."
+        >
           <SystemGroupInput
             id="sys-group"
             groups={groups}
             value={systemGroup}
             onChange={setGroup}
+            placeholder="기존 Group 선택 또는 새 이름 입력"
           />
         </Form.Item>
-        <Form.Item label="이름" htmlFor="sys-name" required>
+        <Form.Item label="System 이름" htmlFor="sys-name" required>
           <Input
             id="sys-name"
+            placeholder="예: Regression Manager"
             value={systemName}
             onChange={(e) => {
               setName(e.target.value);
@@ -291,9 +334,19 @@ function AddSystemDialog({
           />
         </Form.Item>
         <Form.Item
-          label="System Code"
+          label={<CodeLabel code={systemCode} />}
           htmlFor="sys-code"
-          extra={`담당자가 View에서 SYSTEM_CODE = '${systemCode || "<code>"}'로 이 System의 등록을 조회할 때 쓰는 이름입니다. 만든 뒤에는 바꿀 수 없습니다.`}
+          required
+          extra={
+            <>
+              {noAutoCode && (
+                <div style={{ color: STATE.need.fg }}>
+                  이름에 영문이 없어 Code를 자동으로 만들 수 없습니다. 직접 입력하세요.
+                </div>
+              )}
+              {CODE_HELP}
+            </>
+          }
         >
           <Input
             id="sys-code"
@@ -306,25 +359,27 @@ function AddSystemDialog({
           />
         </Form.Item>
         <Form.Item
-          label="Scope"
+          label="사용 단위 · Scope"
           required
-          extra="추가 단위입니다. Registration이 생기면 바꿀 수 없습니다"
+          extra="Registration이 생기면 Scope를 바꿀 수 없습니다."
         >
-          <Radio.Group value={scope} onChange={(e) => setScope(e.target.value)}>
-            <Radio value="P">Project (P)</Radio>
-            <Radio value="PR">Project · Revision (PR)</Radio>
-          </Radio.Group>
+          <ScopeCards value={scope} onChange={setScope} />
         </Form.Item>
-        <Form.Item label="설명" htmlFor="sys-desc" extra="System 추가 화면의 표에 표시됩니다">
+        <Form.Item
+          label="설명 · 선택"
+          htmlFor="sys-desc"
+          extra="System 추가 화면의 표에 표시됩니다"
+        >
           <Input.TextArea
             id="sys-desc"
+            placeholder="어떤 용도로 사용하는 System인지 적어 주세요."
             value={description}
             autoSize={{ minRows: 2 }}
             onChange={(e) => setDescription(e.target.value)}
           />
         </Form.Item>
         <Form.Item
-          label="담당자(Knox ID)"
+          label="담당자 · Knox ID"
           htmlFor="sys-owners"
           extra="알람·상태 체크 메일을 받습니다 · 입력한 ID 그대로 저장됩니다"
         >
@@ -334,3 +389,13 @@ function AddSystemDialog({
     </Modal>
   );
 }
+
+// 을/를 after the last missing field (the readings end in a consonant or a vowel).
+const OBJECT_PARTICLE: Record<string, string> = {
+  "System Group": "을",
+  "System 이름": "을",
+  "System Code": "를",
+  Scope: "를",
+};
+
+const CODE_HELP = "영문 대문자로 시작 · 대문자, 숫자, 밑줄만 사용 · 30자 이내";
