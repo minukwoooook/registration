@@ -149,3 +149,11 @@
 ## P0 ADMIN 메뉴 E2E flake (2026-11-12)
 
 사용자 전환(`selectOption`)이 iframe의 앱 전체를 다시 띄우는데 그 로드를 기다리지 않아, Vite 개발 서버 콜드 부팅(약 5초)이 기본 expect 5초를 넘겼다(10회 중 2회 실패, trace 확인). 전환 뒤 첫 확인만 15초로 늘렸고 20회 반복 통과했다.
+
+## 개발 Harness 통합: 작업 분류 · 변경 유형별 검증 · `scripts/verify.py` (2026-11-12)
+
+루트 CLAUDE.md에 QUICK/STANDARD/COMPLEX(=단계) 분류, 변경 유형별 테스트 표, 완료 보고 규칙을 넣고 `scripts/verify.py` + `harness/commands.json`을 추가했다. 상세는 [harness.md](../harness.md), CI는 `harness/ci/`에 비활성 제안으로만 둔다.
+
+**결과**: `scripts/tests/test_verify.py` 16개 통과. `verify.py full` 17개 중 16개 통과(Backend 단위 517 · DB 통합 704(15분) · DB 도구 25 · scripts 50 · lint·typecheck·check-api·build·md 링크). Vitest 전체 실행에서 `InputsTab` "confirms deleting an Item group …"과 "confirms Group deletion …" 2건이 `waitFor` 시간 초과로 실패했다(전체 890초, 단독 재실행 46/46 통과). frontend 코드는 바꾸지 않았고 원인은 조사하지 않았다.
+
+Agent hook은 쓰지 않기로 했다(사용자 결정): `.claude/settings.json`에서 TDD guard 등록을 빼고, Codex는 `features.hooks = false`. `scripts/tdd-guard.sh`, Codex 어댑터와 그 테스트, `.codex/hooks.json`을 지웠다. 테스트 선택은 CLAUDE.md 변경 유형 표에 따른 에이전트 판단이다. `verify.py quick` 통과.

@@ -1,19 +1,5 @@
 {
   "permissions": {
     "deny": ["Read(./docs/db-guide.html)"]
-  },
-  "hooks": {
-    "PreToolUse": [
-      {
-        "matcher": "Edit|MultiEdit|Write",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/tdd-guard.sh",
-            "timeout": 10
-          }
-        ]
-      }
-    ]
   }
 }

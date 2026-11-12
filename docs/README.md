@@ -13,6 +13,7 @@
 | [architecture.md](architecture.md) | 시스템 구성, Backend 모듈, 배치, 외부 연동, 개발·검증 환경 | 새 모듈·배치·연동을 만들 때, 환경 차이를 확인할 때 |
 | [ui/screens.md](ui/screens.md) | 라우트, 화면 간 이동, S1~S12 화면별 동작 | 화면을 만들거나 고칠 때 (해당 화면 절만) |
 | [ui/style.md](ui/style.md) | 시각 규칙(글꼴, 상태 표시, 컴포넌트, 반응형). 색 값은 `frontend/src/app/theme.ts` | 화면 모양을 만지거나 새 컴포넌트를 만들 때 |
+| [harness.md](harness.md) | 작업 분류 예시, `scripts/verify.py` 모드와 컴포넌트, 테스트 품질, CI 제안 | 분류가 애매할 때, 검증 명령을 고르거나 바꿀 때 |
 | [adr/README.md](adr/README.md) | 설계 결정 25개의 한 줄 요약과 태그 | 결정의 이유가 궁금할 때, 결정을 뒤집기 전 |
 | [progress/](progress/) | 단계별 진행 기록(`PN-*.md`)과 날짜별 메모(`notes.md`) | 그 단계의 일이 어떻게 달라졌는지 알아야 할 때만 |
 | [plan/](plan/) | 끝난 단계(P0~P9e)의 계획과 통합 테스트 시나리오 | 그 단계의 시나리오를 다시 돌리거나 고칠 때만 |

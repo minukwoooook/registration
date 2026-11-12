@@ -24,4 +24,4 @@ Each is owned by the doc linked here. Do not restate the rules elsewhere.
 ## Tests
 
 - `tests/unit`: pure logic. `tests/db`: repositories, services and APIs against XE (schema `REG_TEST`, needs `make up`). `make test-unit`, `make test-db`.
-- A bug fix starts with a test that reproduces it (root [CLAUDE.md](../CLAUDE.md) → TDD).
+- A bug fix starts with a test that reproduces it (root [CLAUDE.md](../CLAUDE.md) → Tests and verification by change type).

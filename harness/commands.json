@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "components": {
+    "backend": {
+      "root": "backend",
+      "detect_any": ["backend/pyproject.toml"],
+      "exclude": ["*.md"],
+      "quick": [
+        ["uv", "--directory", "backend", "run", "ruff", "check", "."],
+        ["make", "-s", "check-api"]
+      ],
+      "focused": [
+        ["uv", "--directory", "backend", "run", "pytest", "-c", "pyproject.toml", "-q", "tests/unit"]
+      ],
+      "full": [
+        ["uv", "--directory", "backend", "run", "pytest", "-c", "pyproject.toml", "-q", "tests/db"]
+      ]
+    },
+    "db": {
+      "root": "db",
+      "detect_any": ["db/migrations"],
+      "exclude": ["*.md"],
+      "quick": [
+        ["uv", "run", "--project", "backend", "python", "db/tools/check_rules.py", "db/migrations", "db/dev", "db/company"],
+        ["uv", "--directory", "backend", "run", "ruff", "check", "../db/tools"]
+      ],
+      "focused": [
+        ["uv", "--directory", "backend", "run", "pytest", "-c", "pyproject.toml", "-q", "../db/tools/tests"]
+      ],
+      "full": [
+        ["uv", "--directory", "backend", "run", "pytest", "-c", "pyproject.toml", "-q", "tests/db"]
+      ]
+    },
+    "frontend": {
+      "root": "frontend",
+      "detect_any": ["frontend/package.json"],
+      "exclude": ["*.md"],
+      "quick": [
+        ["npm", "--prefix", "frontend", "run", "lint"],
+        ["npm", "--prefix", "frontend", "run", "typecheck"]
+      ],
+      "focused": [["npm", "--prefix", "frontend", "test", "--", "--run"]],
+      "full": [["npm", "--prefix", "frontend", "run", "build"]]
+    },
+    "e2e": {
+      "root": "e2e",
+      "detect_any": ["e2e/playwright.config.ts"],
+      "exclude": ["*.md"],
+      "quick": [["npx", "--prefix", "e2e", "playwright", "test", "-c", "e2e/playwright.config.ts", "--list"]],
+      "focused": [],
+      "full": []
+    },
+    "tooling": {
+      "root": "scripts",
+      "detect_any": ["scripts/verify.py"],
+      "paths": ["scripts/*", "harness/*"],
+      "exclude": ["*.md"],
+      "quick": [["uv", "--directory", "backend", "run", "ruff", "check", "../scripts"]],
+      "focused": [["uv", "--directory", "backend", "run", "pytest", "-c", "pyproject.toml", "-q", "../scripts/tests"]],
+      "full": []
+    },
+    "docs": {
+      "root": "docs",
+      "detect_any": ["docs/README.md"],
+      "paths": ["*.md"],
+      "quick": [["uv", "run", "--project", "backend", "python", "scripts/check_md_links.py"]],
+      "focused": [],
+      "full": []
+    }
+  },
+  "review_paths": [
+    "backend/app/auth/*",
+    "backend/app/engine/status_engine.py",
+    "backend/app/engine/query_executor.py",
+    "backend/app/engine/sync_rules.py",
+    "backend/app/services/link_sync.py",
+    "backend/app/services/sync_*.py",
+    "backend/app/services/versioning.py",
+    "backend/app/clock.py",
+    "backend/app/db.py",
+    "backend/app/api/jobs.py",
+    "db/migrations/*",
+    "db/company/*",
+    "db/grants/*",
+    "db/docker-init/*"
+  ],
+  "shared_paths": ["Makefile", "docker-compose.yml", ".env.example"]
+}

@@ -9,5 +9,6 @@ __pycache__/
 # Codex (local only)
 AGENTS.md
 .codex/
-scripts/codex_tdd_guard.py
-scripts/tests/test_codex_tdd_guard.py
+
+# Harness reports (scripts/verify.py --json-report)
+.harness-reports/
