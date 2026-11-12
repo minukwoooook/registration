@@ -27,7 +27,7 @@
 - 8번 버전 탭: Red 3개 → Green 7개. 탭 머리, 발행 버전 없음 안내와 [입력 정의로 이동 →], Registration이 하나도 없을 때 문구(있지만 옛 버전 대상이 없으면 기존 문구 유지), 첫 발행 완료 상자. "직후"는 router state `firstPublished`(InputsTab `onPublished(versionNo)` → SystemEditPage가 v1이면 state를 넣어 이동). [발행한 폼 확인]은 입력 정의 탭의 발행 버전 미리보기(`previewPublished` → Editor가 미리보기 모드로). SystemEditPage 통합 테스트 1개(구현 뒤에 써서 Red는 보지 않았다).
 - 11번 SQL 창: [작성 내용 적용] + "Draft 저장을 눌러야 저장됩니다"(읽기 전용 버전은 [닫기]만). 테스트 7개.
 - 9번 운영 탭 안내(화면 표시만): `TabIntro.tsx`(탭 머리·회색 안내, `SavedUseTag`, 짧은 렌더 테스트 2개). 선후행·기본 적용·상태 체크·PIVOT SQL 머리와 안내, Sync는 기존 머리 아래 회색 안내, 상태 체크·Sync 사용 선택 옆 "저장된 설정 · 사용/사용 안 함".
-- 확인(2026-11-12): `npm run lint` 통과(처음엔 eslint `setMode` 선언 전 사용, `set-state-in-effect`를 고침), `npm run typecheck` 통과, Vitest 전체 98개 파일 922개 통과(직접 실행 exit 0). `verify.py focused`는 두 번 모두 frontend.focused가 922개 통과인데 exit 1로 실패했다(원인 확인 중, P9zw의 Vitest `window is not defined` 열린 항목과 같은지 본다).
+- 확인(2026-11-12): `npm run lint` 통과(처음엔 eslint `setMode` 선언 전 사용, `set-state-in-effect`를 고침), `npm run typecheck` 통과, Vitest 전체 98개 파일 922개 통과(직접 실행 exit 0). `verify.py focused`는 두 번 모두 frontend.focused가 922개 통과인데 exit 1로 실패했다(같은 원인이었고 고쳤다: [notes.md](notes.md) 「Vitest `window is not defined`」).
 
 ## 다음에 할 일
 

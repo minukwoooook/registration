@@ -170,6 +170,12 @@ class ProjectConfigTests(unittest.TestCase):
         changed = {"CLAUDE.md", "backend/CLAUDE.md", "docs/spec.md", "frontend/CLAUDE.md"}
         self.assertEqual(verify.choose_components(cfg, active, changed, "focused"), ["docs"])
 
+    def test_full_runs_the_whole_vitest_suite(self):
+        # focused runs only the Vitest files related to changes; full (= CI) must run them all.
+        cfg = verify.load_config(ROOT)
+        planned = [cmd for _, _, cmd in verify.commands_for(cfg, ["frontend"], "full")]
+        self.assertIn(["npm", "--prefix", "frontend", "test", "--", "--run"], planned)
+
     def test_review_paths_cover_the_cross_module_invariants(self):
         cfg = verify.load_config(ROOT)
         for path in (

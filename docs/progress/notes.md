@@ -157,3 +157,14 @@
 **결과**: `scripts/tests/test_verify.py` 16개 통과. `verify.py full` 17개 중 16개 통과(Backend 단위 517 · DB 통합 704(15분) · DB 도구 25 · scripts 50 · lint·typecheck·check-api·build·md 링크). Vitest 전체 실행에서 `InputsTab` "confirms deleting an Item group …"과 "confirms Group deletion …" 2건이 `waitFor` 시간 초과로 실패했다(전체 890초, 단독 재실행 46/46 통과). frontend 코드는 바꾸지 않았고 원인은 조사하지 않았다.
 
 Agent hook은 쓰지 않기로 했다(사용자 결정): `.claude/settings.json`에서 TDD guard 등록을 빼고, Codex는 `features.hooks = false`. `scripts/tdd-guard.sh`, Codex 어댑터와 그 테스트, `.codex/hooks.json`을 지웠다. 테스트 선택은 CLAUDE.md 변경 유형 표에 따른 에이전트 판단이다. `verify.py quick` 통과.
+
+## `verify.py focused`의 frontend를 바뀐 파일 관련 테스트로 (2026-11-12)
+
+frontend `focused`를 Vitest 전체(98파일, 515~722초, 부하로 antd 대화상자 시간 초과)에서 `vitest --run --changed HEAD`로 바꾸고 Vitest 전체는 `full`로 옮겼다([harness.md](../harness.md) → 검증 명령). Vitest 5.0.2의 `--changed`는 untracked 파일도 잡고(probe 테스트로 확인), 관련 테스트가 없으면 exit 0이라 `--passWithNoTests`는 넣지 않았다.
+
+**결과**: `scripts/tests` 26 통과(`full`에 Vitest 전체가 들어 있는지 보는 테스트 추가), `verify.py quick`·링크 통과. `KeyHelp.tsx` 한 파일을 바꾼 상태의 `verify.py focused` 8/8 통과: Vitest 5파일 152개 215초(lint 64초, typecheck 37초 별도).
+
+## Vitest `window is not defined`: antd 정적 message를 act 안에서 (2026-11-12)
+
+원인: `message.success()`는 컴포넌트 트리 밖의 별도 React root를 `act` 밖에서 그린다. 그 렌더가 끝나기 전에 테스트가 끝나면(`PivotTab` "copies the SQL"은 `writeText` 호출 확인으로 끝난다), React scheduler가 Node `setImmediate`(jsdom 정리가 지우지 않는다)로 남은 작업을 jsdom 환경 정리 뒤에 실행해 `react-dom-client.development.js:19555`의 `window.event`에서 오류가 났다. 실패 기록: 2026-11-12 `verify.py focused` 로그의 "ReferenceError: window is not defined … originated in PivotTab.test.tsx"(파일마다 worker 1개라 그 파일의 정리 중). 단독 실행으로는 재현되지 않았다.
+수정: `src/test/setup.ts`에서 antd 테스트 hook `actWrapper`(`antd/lib/message`, 테스트는 antd CJS 빌드를 읽는다)로 정적 message 렌더를 `act`로 감싸고, `afterEach`에서 `message.destroy()`. 테스트는 고치지 않았다. **결과**: Vitest 전체 3회 연속 98파일 922개 통과, 처리되지 않은 오류 0(421~459초). 함께 실패하던 `InputsTab` P9zv 테스트도 3회 모두 통과해 고치지 않았다. message를 쓰는 11파일 124개, typecheck·eslint·prettier 통과.

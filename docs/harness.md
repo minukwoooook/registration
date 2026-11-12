@@ -38,13 +38,14 @@
 |---|---|---|---|
 | backend | ruff, `make check-api` | `tests/unit` | `tests/db` |
 | db | `check_rules.py`, ruff(`db/tools`) | `db/tools/tests` | `tests/db` |
-| frontend | `npm run lint`, `npm run typecheck` | Vitest 전체 | `npm run build` |
+| frontend | `npm run lint`, `npm run typecheck` | Vitest `--changed HEAD`(바뀐 파일과 그 파일을 import하는 테스트) | Vitest 전체, `npm run build` |
 | e2e | `playwright test --list`(시나리오가 읽히는지만) | 없음 | 없음 |
 | tooling (`scripts/`, `harness/`) | ruff(`scripts`) | `scripts/tests` | 없음 |
 | docs (모든 `*.md`) | `check_md_links.py` | 없음 | 없음 |
 
 - `full` = `make lint` + `make test` + `npm run build`. 같은 명령이 두 컴포넌트에 있으면(`tests/db`) 한 번만 돈다.
 - 바뀐 파일은 `git diff HEAD`와 untracked 파일로 찾는다. 앱 컴포넌트는 `*.md`를 제외하므로 문서만 바꾸면 링크 검사만 돈다. `Makefile`, `docker-compose.yml`, `.env.example`이 바뀌면 모든 컴포넌트를 돈다. Git으로 찾지 못하거나 바뀐 파일이 없으면 모두 돈다.
+- Vitest 전체는 9~12분이 걸리고 부하로 antd 대화상자 테스트가 가끔 시간 초과되어 `full`에만 둔다. `focused`의 `--changed HEAD`는 커밋하지 않은 변경(untracked 포함)과 그 파일을 import하는 테스트만 돌리고, `src/test/setup.ts`·`package.json`·`vite.config.*`가 바뀌면 전체를 돈다. 관련 테스트가 없으면 0개로 통과한다. `full`은 focused 단계도 포함하므로 바뀐 테스트가 한 번 더 돈다.
 - `tests/db` 전체는 약 15분이 걸려 `full`에만 둔다. STANDARD에서 backend·SQL을 바꾸면 관련 `tests/db/test_<영역>*.py`를 직접 지정해 돌린다(`make up` 필요). 이 선택은 사람이 하는 속도 최적화이며 `full`과 CI를 대신하지 않는다.
 - 실행 파일이 없거나 명령이 실패하면 실패다(종료 코드 1). 컴포넌트가 하나도 감지되지 않으면 종료 코드 2. `--dry-run`은 통과로 보고하지 않는다. `--json-report .harness-reports/<이름>.json`으로 결과를 남길 수 있다.
 - `verify.py`에 넣지 않은 것: `make db-reset`(로컬 `REG` 데이터를 지운다), E2E 실행(compose `e2e` 프로필 필요). 둘 다 단계 완료 기준을 따른다.

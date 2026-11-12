@@ -39,8 +39,11 @@
         ["npm", "--prefix", "frontend", "run", "lint"],
         ["npm", "--prefix", "frontend", "run", "typecheck"]
       ],
-      "focused": [["npm", "--prefix", "frontend", "test", "--", "--run"]],
-      "full": [["npm", "--prefix", "frontend", "run", "build"]]
+      "focused": [["npm", "--prefix", "frontend", "test", "--", "--run", "--changed", "HEAD"]],
+      "full": [
+        ["npm", "--prefix", "frontend", "test", "--", "--run"],
+        ["npm", "--prefix", "frontend", "run", "build"]
+      ]
     },
     "e2e": {
       "root": "e2e",
