@@ -39,6 +39,25 @@ describe("QueryModal", () => {
     expect(screen.queryByLabelText("SQL")).not.toBeInTheDocument();
   });
 
+  it("names its button as the caller says, and opens the dialog from it (P9zw)", async () => {
+    renderAt(
+      <QueryModal
+        title="실행 환경 · 조회 쿼리"
+        purpose="OPTION"
+        value=""
+        onChange={() => {}}
+        readOnly={false}
+        inputBinds={BINDS}
+        buttonLabel="조회 쿼리 작성"
+      />,
+    );
+    expect(screen.queryByRole("button", { name: "SQL 편집 · 테스트" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "조회 쿼리 작성" }));
+    expect(
+      await screen.findByRole("dialog", { name: "실행 환경 · 조회 쿼리" }),
+    ).toBeInTheDocument();
+  });
+
   it("asks for a query when there is none", () => {
     renderAt(<Harness />);
     expect(screen.getByText("쿼리를 입력하세요")).toBeInTheDocument();

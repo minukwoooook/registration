@@ -54,7 +54,7 @@ def test_returns_reference_data_to_a_pm(api, admin_conn):
     assert regex == {
         "inputType": "TEXT",
         "attrKey": "regex",
-        "label": "입력값 형식 검사",
+        "label": "입력 검증 · 정규식",
         "valueKind": "TEXT",
         "required": False,
         "multi": False,
@@ -66,6 +66,19 @@ def test_default_source_is_labelled_as_a_source(api):
     defs = api.get("/api/v1/lookups", headers=PM).json()["inputTypeAttrDefs"]
     labels = {d["label"] for d in defs if d["attrKey"] == "default_source"}
     assert labels == {"기본값 출처"}
+
+
+def test_form_builder_labels_follow_the_s8_wording(api):
+    """P9zw: the S8 settings panel shows these DB labels with the form-builder wording."""
+    body = api.get("/api/v1/lookups", headers=PM).json()
+    labels = {(d["inputType"], d["attrKey"]): d["label"] for d in body["inputTypeAttrDefs"]}
+    assert labels[("DROPDOWN", "option_query_id")] == "조회 쿼리"
+    assert labels[("BUTTON", "option_query_id")] == "조회 쿼리"
+    assert labels[("BUTTON", "multi_yn")] == "여러 개 선택 허용"
+    assert {c["code"]: c["name"] for c in body["codes"]["OPTION_SOURCE"]} == {
+        "STATIC": "직접 목록 작성",
+        "QUERY": "쿼리로 가져오기",
+    }
 
 
 def test_systems_are_the_published_ones(api):

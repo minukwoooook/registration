@@ -247,7 +247,7 @@ describe("SystemEditPage (S8)", () => {
     );
     setup("/admin/systems/1?tab=inputs", () => saved);
     const settings = within(await screen.findByRole("region", { name: "설정 영역" }));
-    await userEvent.type(settings.getByLabelText("라벨"), " edited");
+    await userEvent.type(settings.getByLabelText("Input 이름"), " edited");
     const inputsTab = () => screen.getByRole("tab", { name: /^입력 정의/ });
     expect(within(inputsTab()).getByLabelText("저장하지 않은 변경")).toBeInTheDocument();
 
@@ -267,7 +267,7 @@ describe("SystemEditPage (S8)", () => {
 
     await userEvent.click(inputsTab());
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(settings.getByLabelText("라벨")).toHaveValue("Jira Key edited");
+    expect(settings.getByLabelText("Input 이름")).toHaveValue("Jira Key edited");
     expect(screen.getByRole("button", { name: "Jira Key edited", pressed: true })).toBeVisible();
     expect(within(inputsTab()).getByLabelText("저장하지 않은 변경")).toBeInTheDocument();
   });

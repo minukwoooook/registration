@@ -355,8 +355,8 @@ export function canMoveInput(
     return {
       allowed: false,
       reason: source.subcatType
-        ? "Item별 Input Group의 Input은 다른 구역으로 옮길 수 없습니다"
-        : "공통 Input은 Item별 Input Group으로 옮길 수 없습니다",
+        ? "Item별 Input은 같은 Group 안에서만 순서를 바꿀 수 있습니다."
+        : "Item별 Input Group에는 기존 Input을 옮길 수 없습니다. 이 Group에서 새 Input을 추가하세요.",
     };
   if (
     target.beforeUid &&

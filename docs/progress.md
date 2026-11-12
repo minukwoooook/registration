@@ -73,7 +73,7 @@
 | [P9zu 정적 옵션 순서 · 고정 기본값 선택](plan/P9zu-static-option-order.md) | 완료 | 2026-11-11 | `p9zu-done` |
 | [P9zv S8 편집 내용 보존 · 미리보기 정확성](plan/P9zv-s8-edit-keep-and-preview.md) | 완료 | 2026-11-11 | `p9zv-done` |
 | [P9zy E2E 전용 schema (REG_E2E)](plan/P9zy-e2e-schema.md) | 완료 | 2026-11-12 | `p9zy-done` |
-| [P9zw S8 입력 정의 폼 구성 UI](plan/P9zw-s8-form-builder-ui.md) | 대기 | | |
+| [P9zw S8 입력 정의 폼 구성 UI](plan/P9zw-s8-form-builder-ui.md) | 완료 | 2026-11-12 | `p9zw-done` |
 | [P9zx S7·S8 발행 검토 · 안내 · 작업 재개](plan/P9zx-s8-publish-review-and-resume.md) | 대기 | | |
 | P10 이관 준비 | 대기 | | |
 | P11 배치 연동 (Airflow) | 대기 | | |
@@ -92,6 +92,7 @@ P10(이관 준비) 이전에 정리해 둔 것이다. 각 항목의 출처는 �
   - 사용자에게 공지한다: 'PLM Project Code'가 이제 PLM-0012 같은 값을 보여 주고, 예전 PPC-0012 값은 없어진다.
   - `docs/db-guide.html`의 옛 컬럼·화면 이름은 사용자가 고친다(에이전트 접근 막힘).
 - 회사 DB `V024` 적용([P9zs](progress/P9zs-sync-target-rules.md)): Sync Query 변경 이력 보호 트리거 2개라 `CREATE TRIGGER` 권한이 필요하다. 이 단계의 백엔드(앱 스키마·`R_` 테이블에도 쓸 수 있음)와 함께 배포한다.
+- 회사 DB `V025` 적용([P9zw](progress/P9zw-s8-form-builder-ui.md)): S8 속성 라벨·옵션 출처 이름만 바꾸는 `UPDATE`라 배포 순서와 상관없다. 적용 전에는 S8에 옛 라벨("정적 목록/쿼리", "옵션 쿼리" 등)이 보인다.
 - 실제 Jira 연결 확인(`jira_project_admin` 플러그인, `JIRA_BASE_URL`, `at.sec` PAT)은 회사 환경에서 한다 ([P5](progress/P5-registration-extensions.md)).
 
 **외부 전달**
@@ -101,7 +102,7 @@ P10(이관 준비) 이전에 정리해 둔 것이다. 각 항목의 출처는 �
 - P9e에서 사용자 피드백 4가지를 고쳤지만 실제 사용자가 풀렸다고 보는지는 아직 모른다. 같은 사용자에게 다시 보여 주고 막히는 곳을 확인한다 ([P9e](progress/P9e-ux-clarity.md)).
 - E2E가 한 번씩 실패하고 원인을 조사하지 않았다: P3 "a team's alias …", P4 "a regex mismatch and a value over 4000 bytes …"(P9l 전체 실행에서 실패, 단독 재실행은 통과. 2026-11-12 단독 10회 반복에서는 재현되지 않았다). 다시 나오면 해당 대기 조건을 본다. P0 "an ADMIN sees the ADMIN menu"는 원인을 확인·수정했다([notes.md](progress/notes.md) 「P0 ADMIN 메뉴 E2E flake」). P8 상태 체크 탭 대기는 [P9zi](progress/P9zi-s8-form-editor-layout.md)에서 원인을 확인·수정하고 3회 연속 통과했다.
 - Vitest 전체 실행에서 `HealthTab` "shows the binds of this System's check query"가 한 번씩 실패한다(P9ze·P9zf에서 각 1회, 단독 재실행은 통과). 원인은 조사하지 않았다 ([P9zf](progress/P9zf-s6-filters.md)).
-- Vitest 전체 실행이 테스트는 모두 통과했는데 처리되지 않은 오류 1건으로 실패했다: `PivotTab.test.tsx` 실행 중 `ReferenceError: window is not defined`(react-dom scheduler가 환경 정리 뒤 실행). 단독 3회 재실행은 통과. 원인은 조사하지 않았다 ([P9zp](progress/P9zp-transaction-boundary.md)).
+- Vitest 전체 실행이 테스트는 모두 통과했는데 처리되지 않은 오류 1건으로 실패했다: `PivotTab.test.tsx` 실행 중 `ReferenceError: window is not defined`(react-dom scheduler가 환경 정리 뒤 실행). 단독 3회 재실행은 통과. 원인은 조사하지 않았다 ([P9zp](progress/P9zp-transaction-boundary.md)). 2026-11-12 P9zw에서 전체 실행 2회 모두 같은 오류가 `VersionsTab.test.tsx` 실행 중에 났다(단독 3회는 오류 없음) ([P9zw](progress/P9zw-s8-form-builder-ui.md)).
 
 **보완이 필요한 오류**
 - S8 Input 라벨이 DB의 200바이트 한도를 넘으면 사전 검증 없이 HTTP 500(`ORA-12899`)이 된다. P9zi E2E에서 한글 포함 282바이트로 확인했다. 별도 단계에서 바이트 길이 검증과 사용자 안내를 보완한다 ([P9zi](progress/P9zi-s8-form-editor-layout.md)).

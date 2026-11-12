@@ -14,6 +14,7 @@ import {
   textInput,
   unique,
 } from "../helpers/api";
+import { showMode } from "../helpers/s8";
 import { shell } from "../helpers/shell";
 
 // P9zq 통합 테스트: User Defined Item 입력 안내. ADMIN이 S8에서 Item 명칭·입력 안내·이름 입력
@@ -58,7 +59,7 @@ test("Item guidance set in S8 words the PM's add area, and a display edit reache
 
   // S8 Draft: without guidance the add area says Item; the settings change it at once
   let app = await open(page, `/admin/systems/${id}?tab=inputs`, "adm01");
-  const canvas = app.getByRole("region", { name: "폼 편집 영역" });
+  const canvas = app.getByRole("region", { name: "폼 구성 영역" });
   const zone = canvas.getByRole("group", { name: "Dashboards", exact: true });
   await expect(zone.getByLabel("Item 이름")).toBeDisabled();
   await zone.getByRole("button", { name: "Dashboards", exact: true }).click();
@@ -73,12 +74,12 @@ test("Item guidance set in S8 words the PM's add area, and a display edit reache
   );
 
   // the preview adds an Item without a sample Project
-  await app.getByRole("tab", { name: "미리보기" }).click();
-  const preview = app.getByRole("tabpanel", { name: "미리보기", exact: true });
+  await showMode(app, "미리보기");
+  const preview = app.getByRole("region", { name: "미리보기", exact: true });
   await preview.getByLabel("Dashboard 이름").fill("시험");
   await preview.getByLabel("Dashboard 이름").press("Enter");
   await expect(preview.getByText("시험", { exact: true })).toBeVisible();
-  await app.getByRole("tab", { name: "편집", exact: true }).click();
+  await showMode(app, "폼 구성");
 
   await app.getByRole("button", { name: "버전 발행" }).click();
   await app
@@ -123,7 +124,7 @@ test("Item guidance set in S8 words the PM's add area, and a display edit reache
   // a display edit on the published version: S5 shows it after a reload, values kept
   app = await open(page, `/admin/systems/${id}?tab=inputs`, "adm01");
   await app
-    .getByRole("region", { name: "폼 편집 영역" })
+    .getByRole("region", { name: "폼 구성 영역" })
     .getByRole("button", { name: "Dashboards", exact: true })
     .click();
   await app.getByLabel(/^입력 안내/).fill("JQL마다 하나씩 추가하세요.");

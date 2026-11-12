@@ -327,12 +327,39 @@ button.reg-stat[aria-pressed="true"] {
 }
 
 /* S8: one panel, form | settings; compact settings use a Drawer (style.md → 반응형). */
-.reg-definition-panel > .ant-tabs > .ant-tabs-nav {
-  margin: 0;
-  padding: 0 20px;
+/* Head row: mode switch, then the count and the add buttons (style.md → S8 편집기 패널). */
+.reg-def-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 20px;
+  border-bottom: 1px solid #e3e7ed;
 }
-.reg-definition-panel > .ant-tabs > .ant-tabs-nav .ant-tabs-tab {
-  padding: 20px 0;
+.reg-def-canvas-head {
+  margin-bottom: 10px;
+  font-size: 13px;
+}
+.reg-canvas-hint,
+.reg-canvas-end {
+  margin: 0 0 10px;
+  color: #7a8291;
+  font-size: 12px;
+}
+.reg-canvas-end {
+  margin: 12px 0 0;
+}
+.reg-def-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 20px;
+  border-top: 1px solid #e3e7ed;
+  color: #535c6c;
+  font-size: 12px;
 }
 .reg-def-editor {
   display: grid;
@@ -362,11 +389,91 @@ button.reg-stat[aria-pressed="true"] {
   scroll-padding-top: 64px;
 }
 .reg-def-settings-title {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
   margin-bottom: 18px;
   overflow-wrap: anywhere;
 }
-.reg-def-settings-title > div + div {
+.reg-def-settings-title > div > div + div {
   margin-top: 4px;
+}
+/* S8 설정 영역 (ui/style.md → S8 폼 구성, P9zw): 안내 상자, 타입별 구역, 아래 이동·삭제 줄. */
+.reg-setting-note {
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border-radius: 7px;
+  font-size: 12px;
+}
+.reg-setting-note-title {
+  margin-bottom: 2px;
+  font-weight: 600;
+}
+.reg-setting-area {
+  margin-bottom: 16px;
+  padding-top: 14px;
+  border-top: 1px solid #e3e7ed;
+}
+.reg-setting-area-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 13px;
+}
+.reg-setting-area-head > span {
+  font-size: 11px;
+  color: #7a8291;
+}
+/* 선택지 편집기: 머리 `표시 이름 | 저장 값`, 행 = 핸들 · 두 칸 · ×. */
+.reg-option-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+.reg-option-note,
+.reg-option-foot > span {
+  font-size: 11px;
+  color: #7a8291;
+}
+.reg-option-head {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 0 28px;
+  font-size: 11px;
+  color: #7a8291;
+}
+.reg-option-empty {
+  padding: 14px 12px;
+  border: 1px dashed #e3e7ed;
+  border-radius: 7px;
+  text-align: center;
+  font-size: 12px;
+  color: #7a8291;
+}
+.reg-option-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.reg-option-foot > .ant-btn {
+  padding-inline: 0;
+}
+.reg-setting-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid #e3e7ed;
+  font-size: 12px;
+  color: #7a8291;
 }
 /* 입력 폼 시트 · 입력 구역 (ui/style.md, P9zm): S5·S4, S8 편집 영역과 PM 미리보기. */
 .reg-def-canvas {
@@ -445,7 +552,8 @@ button.reg-stat[aria-pressed="true"] {
   background: #fafbfc;
   border-bottom: 1px solid #e3e7ed;
   padding: 12px 20px;
-  margin: -20px -20px 20px;
+  /* 폼 구성 머리·안내 줄 아래에 둔다(P9zw). 좌우만 padding만큼 넓힌다. */
+  margin: 0 -20px 20px;
 }
 .reg-canvas-shortcuts > button {
   flex-shrink: 0;
@@ -508,6 +616,11 @@ button.reg-stat[aria-pressed="true"] {
 .reg-canvas-zone-wrapper {
   position: relative;
 }
+/* 폼 구성은 S5 입력 구역의 구분선 대신 상자 사이 간격만 둔다(style.md → S8 폼 구성). */
+.reg-canvas-zones .reg-zones > * + * {
+  padding-top: 0;
+  border-top: 0;
+}
 .reg-canvas-group-end {
   position: absolute;
   bottom: -8px;
@@ -532,13 +645,17 @@ button.reg-stat[aria-pressed="true"] {
   color: #7a8291;
   overflow-wrap: anywhere;
 }
-.reg-add-choices,
-.reg-add-group-kind {
+/* Add dialogs: type cards (2 × 2) and stacked Group radio cards (style.md → S8 편집기 패널). */
+.reg-add-type-cards {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 10px;
 }
-.reg-add-choice,
+.reg-add-group-kind {
+  display: grid;
+  gap: 10px;
+}
+.reg-add-type-cards > label,
 .reg-add-group-kind > label {
   border: 1px solid #e3e7ed;
   border-radius: 7px;
@@ -546,84 +663,43 @@ button.reg-stat[aria-pressed="true"] {
   margin-inline-end: 0;
   align-items: flex-start;
 }
-.reg-add-choices > .reg-add-choice {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 12px;
-  background: #fff;
-  color: #242a35;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  padding: 20px;
-  height: auto;
-  white-space: normal;
-}
-.reg-add-choice:hover,
-.reg-add-choice:focus-visible {
-  border-color: #315baf;
-  background: #f1f5fc;
-}
-.reg-add-choice > .anticon {
-  font-size: 24px;
-  color: #315baf;
-}
-.reg-add-choice > span:last-child,
-.reg-add-kind-description {
-  font-size: 12px;
-  color: #7a8291;
-}
+.reg-add-type-cards > label > .ant-radio-label,
 .reg-add-group-kind > label > .ant-radio-label {
   flex: 1;
   min-width: 0;
 }
+.reg-add-type-cards > label.ant-radio-wrapper-checked,
 .reg-add-group-kind > label.ant-radio-wrapper-checked {
   border-color: #315baf;
   background: #f1f5fc;
 }
-.reg-add-kind-name {
+.reg-add-type-icon {
+  margin-right: 6px;
+  color: #535c6c;
+}
+.reg-add-kind-description {
   margin-top: 4px;
   font-size: 12px;
   color: #7a8291;
 }
-.reg-add-kind-description {
-  margin-top: 8px;
+.reg-add-fixed-zone {
+  margin-bottom: 16px;
+  padding: 10px 12px;
+  border-radius: 7px;
+  background: #f1f5fc;
+  font-size: 12px;
 }
-.reg-add-example {
-  display: flex;
-  gap: 6px;
-  margin-top: 12px;
-  font-size: 10px;
-}
-.reg-add-example-box {
-  flex: 1;
-  min-width: 0;
-  padding: 8px;
-  border: 1px solid #e3e7ed;
-  border-radius: 4px;
-  background: #fafbfc;
-  color: #535c6c;
-}
-.reg-add-example-input {
-  margin-top: 6px;
-  padding: 5px;
-  border: 1px solid #e3e7ed;
-  border-radius: 4px;
-  background: #fff;
-  color: #7a8291;
-}
+/* S8 폼 구성: an Input is a settings card, not an input shape (style.md → S8 폼 구성). */
 .reg-canvas-select {
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 6px;
+  align-items: center;
+  gap: 12px;
   flex: 1;
   min-width: 0;
-  border: 1px solid transparent;
-  border-radius: 7px;
-  padding: 12px;
-  background: transparent;
+  border: 1px solid #e3e7ed;
+  border-radius: 8px;
+  padding: 10px 14px;
+  background: #fff;
   color: #242a35;
   font: inherit;
   text-align: left;
@@ -632,40 +708,164 @@ button.reg-stat[aria-pressed="true"] {
 .reg-canvas-select:hover {
   border-color: #315baf;
 }
+.reg-canvas-card-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+  background: #f2f4f8;
+  color: #535c6c;
+  font-size: 15px;
+}
+.reg-canvas-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+}
 .reg-canvas-label {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   min-width: 0;
 }
-.reg-canvas-control {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 10px;
-  border: 1px solid #e1e5ec;
-  border-radius: 6px;
-  background: #fff;
+.reg-canvas-card-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+}
+.reg-canvas-card-type {
   color: #7a8291;
+  font-size: 11px;
+}
+.reg-canvas-card-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  color: #535c6c;
   font-size: 12px;
 }
-.reg-canvas-control[data-input-type="BUTTON"],
-.reg-canvas-control[data-input-type="CHECKBOX"] {
-  align-self: flex-start;
+.reg-canvas-tag {
+  margin: 0;
+  font-size: 11px;
+  line-height: 18px;
 }
-.reg-canvas-control[data-input-type="CHECKBOX"] {
+.reg-canvas-box {
+  border: 1px solid #e3e7ed;
+  border-radius: 10px;
+  background: #fff;
+  overflow: hidden;
+}
+.reg-canvas-zone-common > .reg-canvas-box {
   border: 0;
-  padding: 0;
   background: transparent;
 }
-.reg-canvas-checkbox {
-  height: 16px;
-  width: 16px;
-  border: 1px solid #e1e5ec;
-  border-radius: 4px;
-  background: #fff;
+.reg-canvas-box-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: #fafbfc;
+  border-bottom: 1px solid #e3e7ed;
+}
+.reg-canvas-zone-common .reg-canvas-box-head {
+  padding: 0 0 6px;
+  background: transparent;
+  border-bottom: 0;
+}
+.reg-canvas-selected > .reg-canvas-box > .reg-canvas-box-head {
+  background: #f1f5fc;
+}
+.reg-canvas-selected > .reg-canvas-box {
+  border-color: #315baf;
+}
+.reg-canvas-box-icon {
+  color: #535c6c;
+  font-size: 15px;
+}
+.reg-canvas-box-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.reg-canvas-box-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.reg-canvas-box-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 8px 28px;
+}
+.reg-canvas-zone-common .reg-canvas-box-body {
+  padding: 0;
+}
+.reg-canvas-empty {
+  padding: 14px;
+  border: 1px dashed #e3e7ed;
+  border-radius: 8px;
+  color: #7a8291;
+  font-size: 12px;
+  text-align: center;
+}
+.reg-canvas-empty-note {
+  margin-top: 4px;
+  font-size: 11px;
+}
+.reg-canvas-empty-form {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 60px 20px;
+  text-align: center;
+}
+.reg-canvas-empty-form-icon {
+  color: #9299a5;
+  font-size: 32px;
+}
+.reg-canvas-empty-form-title {
+  color: #242a35;
+  font-size: 15px;
+  font-weight: 600;
+}
+.reg-canvas-empty-form-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+.reg-canvas-box-add {
+  align-self: flex-start;
+  padding-left: 0;
+  font-size: 12px;
+}
+.reg-canvas-card-go {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #315baf;
+  font-size: 12px;
+  white-space: nowrap;
 }
 @media (max-width: 1199px) {
   .reg-def-editor {
@@ -687,8 +887,7 @@ button.reg-stat[aria-pressed="true"] {
   .reg-task {
     max-width: none;
   }
-  .reg-add-choices,
-  .reg-add-group-kind {
+  .reg-add-type-cards {
     grid-template-columns: minmax(0, 1fr);
   }
   .ant-layout .ant-layout-header {

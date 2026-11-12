@@ -7,6 +7,7 @@ import {
   textInput,
   unique,
 } from "../helpers/api";
+import { addInputGroup, fillInputDialog, showMode } from "../helpers/s8";
 import { shell } from "../helpers/shell";
 
 async function drag(page: Page, source: Locator, target: Locator) {
@@ -71,7 +72,7 @@ test("S8 adds, drags and deletes through one dialog and menus, preserving saved 
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(shell("adm01", `/admin/systems/${id}?tab=inputs`));
   const app = page.frameLocator("#app");
-  const canvas = app.getByRole("region", { name: "폼 편집 영역" });
+  const canvas = app.getByRole("region", { name: "폼 구성 영역" });
   const group = (name: string) =>
     canvas.getByRole("group", { name, exact: true });
   const order = () =>
@@ -81,14 +82,7 @@ test("S8 adds, drags and deletes through one dialog and menus, preserving saved 
         heads.map((head) => head.parentElement!.getAttribute("aria-label")),
       );
 
-  await app.getByRole("button", { name: "+ 추가", exact: true }).click();
-  await app.getByRole("button", { name: "Group 추가", exact: true }).click();
-  const addGroup = app.getByRole("dialog", { name: "Group 추가" });
-  await expect(
-    addGroup.getByRole("radio", { name: /한 번 입력받기/ }),
-  ).toBeChecked();
-  await addGroup.getByLabel("이름").fill("Environment");
-  await addGroup.getByRole("button", { name: "추가", exact: true }).click();
+  await addInputGroup(app, "Environment");
   await expect(
     group("Environment").getByRole("button", {
       name: "Environment",
@@ -96,13 +90,11 @@ test("S8 adds, drags and deletes through one dialog and menus, preserving saved 
     }),
   ).toHaveAttribute("aria-pressed", "true");
   await group("Environment")
-    .getByRole("button", { name: "첫 Input 추가" })
+    .getByRole("button", { name: "이 Group에 Input 추가" })
     .click();
   const input = app.getByRole("dialog", { name: "Input 추가" });
-  await input.getByLabel("라벨").fill("Owner Email");
-  await expect(input.getByLabel("Input Key")).toHaveValue("owner_email");
   await expect(input.getByText("Environment", { exact: true })).toBeVisible();
-  await input.getByRole("button", { name: "추가", exact: true }).click();
+  await fillInputDialog(app, "Owner Email");
   await expect(
     group("Environment").getByRole("button", {
       name: "Owner Email",
@@ -127,7 +119,7 @@ test("S8 adds, drags and deletes through one dialog and menus, preserving saved 
     if (width === 820) {
       const drawer = app.getByRole("dialog", { name: "Owner Email 설정" });
       await expect(drawer).toBeVisible();
-      await drawer.getByLabel("라벨").press("Escape");
+      await drawer.getByLabel("Input 이름").press("Escape");
       await expect(drawer).toBeHidden();
       await expect(select).toBeFocused();
     }
@@ -148,7 +140,7 @@ test("S8 adds, drags and deletes through one dialog and menus, preserving saved 
     group("Common").locator("[data-zone-head]"),
   );
   await expect(canvas.getByRole("status", { name: "이동 안내" })).toContainText(
-    "다른 구역으로 옮길 수 없습니다",
+    "Item별 Input은 같은 Group 안에서만 순서를 바꿀 수 있습니다.",
   );
   await expect(
     group("Block별").getByRole("button", { name: "Config Path", exact: true }),
@@ -161,11 +153,8 @@ test("S8 adds, drags and deletes through one dialog and menus, preserving saved 
   await expect
     .poll(order)
     .toEqual(["Common", "Environment", "Regression", "Block별"]);
-  await app.getByRole("tab", { name: "미리보기" }).click();
-  const preview = app.getByRole("tabpanel", {
-    name: "미리보기",
-    exact: true,
-  });
+  await showMode(app, "미리보기");
+  const preview = app.getByRole("region", { name: "미리보기", exact: true });
   await expect(preview.getByRole("group")).toHaveCount(3);
   expect(
     await preview
@@ -177,7 +166,7 @@ test("S8 adds, drags and deletes through one dialog and menus, preserving saved 
   await expect(
     preview.getByRole("button", { name: /더보기|옮기기|첫 Input 추가/ }),
   ).toHaveCount(0);
-  await app.getByRole("tab", { name: "편집", exact: true }).click();
+  await showMode(app, "폼 구성");
   await group("Environment")
     .getByRole("button", { name: "Environment 더보기" })
     .click();

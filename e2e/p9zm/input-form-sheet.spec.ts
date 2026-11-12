@@ -15,6 +15,7 @@ import {
   textInput,
   unique,
 } from "../helpers/api";
+import { showMode } from "../helpers/s8";
 import { shell } from "../helpers/shell";
 
 // P9zm 통합 테스트: 입력 폼 시트. S5와 S8 폼 편집 영역·PM 미리보기가 가운데 790px 이하
@@ -169,20 +170,16 @@ test("S5 and S8 draw the input form as one centred sheet with one column", async
     "모듈 메모",
   );
 
-  // 4. S8: the edit area and the PM preview use the same sheet
+  // 4. S8: the PM preview uses the same sheet; the form builder shows cards instead (P9zw)
   app = await open(page, `/admin/systems/${id}?tab=inputs`, "adm01");
-  const canvas = app.getByRole("region", { name: "폼 편집 영역" });
-  const canvasSheet = canvas.locator(".reg-form-sheet");
+  const canvas = app.getByRole("region", { name: "폼 구성 영역" });
   await expect(
-    canvasSheet.getByRole("group", { name: "Regression", exact: true }),
+    canvas.getByRole("group", { name: "Regression", exact: true }),
   ).toBeVisible();
-  expect((await sheetBox(canvasSheet)).width).toBeLessThanOrEqual(790);
-  await expect(
-    canvasSheet.getByRole("navigation", { name: "Group 바로가기" }),
-  ).toHaveCount(0);
-  await app.getByRole("tab", { name: "미리보기" }).click();
+  await expect(canvas.locator(".reg-form-sheet")).toHaveCount(0);
+  await showMode(app, "미리보기");
   const preview = app
-    .getByRole("tabpanel", { name: "미리보기", exact: true })
+    .getByRole("region", { name: "미리보기", exact: true })
     .locator(".reg-form-sheet");
   await expect(preview.getByLabel(/Env OS/)).toBeVisible();
   expect((await sheetBox(preview)).width).toBeLessThanOrEqual(790);

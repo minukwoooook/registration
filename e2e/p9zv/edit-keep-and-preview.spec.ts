@@ -7,6 +7,7 @@ import {
   textInput,
   unique,
 } from "../helpers/api";
+import { showMode } from "../helpers/s8";
 import { shell } from "../helpers/shell";
 
 // P9zv: S8 keeps each tab's edits across tab changes, marks unsaved tabs, warns only on leaving
@@ -67,7 +68,7 @@ test("tab edits stay, unsaved tabs are marked, and the preview needs no sample f
   await tab(/^입력 정의/).click();
   await app.getByRole("button", { name: "Jira Key", exact: true }).click();
   const settings = app.getByRole("region", { name: "설정 영역" });
-  await settings.getByLabel("라벨").fill("Jira Key edited");
+  await settings.getByLabel("Input 이름").fill("Jira Key edited");
   await expect(dot(/^입력 정의/)).toBeVisible();
   await tab(/^기본 정보/).click();
   await basic.getByRole("button", { name: "저장", exact: true }).click();
@@ -76,15 +77,17 @@ test("tab edits stay, unsaved tabs are marked, and the preview needs no sample f
   ).toBeVisible();
   await expect(dot(/^기본 정보/)).toHaveCount(0);
   await tab(/^입력 정의/).click();
-  await expect(settings.getByLabel("라벨")).toHaveValue("Jira Key edited");
+  await expect(settings.getByLabel("Input 이름")).toHaveValue(
+    "Jira Key edited",
+  );
   await expect(
     app.getByRole("button", { name: "Jira Key edited", pressed: true }),
   ).toBeVisible();
   await expect(dot(/^입력 정의/)).toBeVisible();
 
   // 4. the preview takes Text without a sample; the query option waits with the reason
-  await app.getByRole("tab", { name: "미리보기" }).click();
-  const preview = app.getByRole("tabpanel", { name: "미리보기" });
+  await showMode(app, "미리보기");
+  const preview = app.getByRole("region", { name: "미리보기", exact: true });
   await preview.getByLabel(/Jira Key edited/).fill("DV-A");
   await expect(preview.getByLabel(/Jira Key edited/)).toHaveValue("DV-A");
   await expect(preview.getByLabel(/Power Domain/)).toBeDisabled();

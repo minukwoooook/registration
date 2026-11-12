@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { InputType, InputTypeAttrDef } from "../../api/types";
 import type { EInput } from "./definitionModel";
-import { settingSummary, violationArea, type SummaryContext } from "./settingSummary";
+import { cardSummary, settingSummary, violationArea, type SummaryContext } from "./settingSummary";
 
 const def = (inputType: string, attrKey: string, sortOrder: number) =>
   ({
@@ -53,10 +53,10 @@ const ctx: SummaryContext = {
 };
 
 describe("settingSummary — 값 규칙", () => {
-  it("Text: 형식 검사 없음 / 사용", () => {
-    expect(settingSummary(input("TEXT"), ctx).rules?.text).toBe("형식 검사 없음");
+  it("Text: 없음 / 입력 검증 규칙 있음 (P9zw)", () => {
+    expect(settingSummary(input("TEXT"), ctx).rules?.text).toBe("없음");
     const withRegex = input("TEXT", { attrs: attrs({ regex: ["^A$"] }) });
-    expect(settingSummary(withRegex, ctx).rules?.text).toBe("형식 검사 사용");
+    expect(settingSummary(withRegex, ctx).rules?.text).toBe("입력 검증 규칙 있음");
   });
 
   it("Dropdown: 정적 목록 개수, 쿼리, 미설정", () => {
@@ -228,5 +228,69 @@ describe("settingSummary — 오류·경고 표시", () => {
     expect(s.link?.issue).toBe("경고");
     expect(s.key.issue).toBe("오류 1 · 경고");
     expect(s.default?.issue).toBeUndefined();
+  });
+});
+
+describe("cardSummary (P9zw Input 카드)", () => {
+  const card = (i: EInput, rejected = false) => cardSummary(i, { ...ctx, rejected });
+  const named = (...pairs: [string, string][]) =>
+    pairs.map(([value, label], i) => ({ value, label, sortOrder: i }));
+
+  it("asks for options while a Dropdown or Button has none", () => {
+    expect(card(input("DROPDOWN")).needs).toBe("선택지 설정 필요");
+    const emptyList = input("BUTTON", { attrs: attrs({ option_source: ["STATIC"] }) });
+    expect(card(emptyList).needs).toBe("선택지 설정 필요");
+    const noQuery = input("DROPDOWN", { attrs: attrs({ option_source: ["QUERY"] }) });
+    expect(card(noQuery).needs).toBe("선택지 설정 필요");
+    const typedQuery = { ...noQuery, querySql: { option_query_id: "SELECT 1 FROM DUAL" } };
+    expect(card(typedQuery).needs).toBeUndefined();
+  });
+
+  it("joins the display names of a direct list in order, and marks a query", () => {
+    const list = input("DROPDOWN", {
+      attrs: attrs({ option_source: ["STATIC"] }),
+      options: named(["dev", "개발"], ["prd", "운영"]),
+    });
+    expect(card(list)).toEqual({ text: "개발 · 운영" });
+    const query = input("BUTTON", {
+      attrs: attrs({ option_source: ["QUERY"], option_query_id: ["7"] }),
+    });
+    expect(card(query)).toEqual({ text: "선택지를 쿼리로 가져옴", query: true });
+  });
+
+  it("names the default by its option's display name", () => {
+    const list = input("DROPDOWN", {
+      attrs: attrs({
+        option_source: ["STATIC"],
+        default_source: ["STATIC"],
+        default_value: ["prd"],
+      }),
+      options: named(["dev", "개발"], ["prd", "운영"]),
+    });
+    expect(card(list).defaultName).toBe("운영");
+    const text = input("TEXT", {
+      attrs: attrs({ default_source: ["STATIC"], default_value: ["abc"] }),
+    });
+    expect(card(text).defaultName).toBe("abc");
+    const none = input("TEXT", { attrs: attrs({ default_source: ["NONE"] }) });
+    expect(card(none).defaultName).toBeUndefined();
+  });
+
+  it("describes a Checkbox by its Action and a Text by its check", () => {
+    expect(card(input("CHECKBOX")).text).toBe("확인 여부만 입력");
+    const plugin = input("CHECKBOX", {
+      attrs: attrs({ action_type: ["PLUGIN"], action_key: ["jira_project_admin"] }),
+    });
+    expect(card(plugin).text).toBe("Jira 프로젝트 관리자 연결 · 미리보기에서는 검증하지 않음");
+    expect(card(input("TEXT")).text).toBe("텍스트 직접 입력");
+    expect(card(input("TEXT", { attrs: attrs({ regex: ["^A$"] }) })).text).toBe(
+      "입력 검증 규칙 있음",
+    );
+  });
+
+  it("asks to check an Input the last save refused or that misses a required attribute", () => {
+    expect(card(input("TEXT"), true).needs).toBe("설정 확인 필요");
+    const required = { ...ctx, attrDefs: [{ ...def("TEXT", "regex", 1), required: true }] };
+    expect(cardSummary(input("TEXT"), required).needs).toBe("설정 확인 필요");
   });
 });

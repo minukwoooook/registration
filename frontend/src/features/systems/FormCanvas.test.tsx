@@ -98,10 +98,19 @@ describe("FormCanvas", () => {
     expect(zone("Block별").queryByText(/이름$/)).not.toBeInTheDocument();
   });
 
-  it("heads zones by name only, with one set of Inputs per Item zone and no Keys", () => {
+  it("heads each zone with its kind and count, with one set of Inputs per Item zone and no Keys", () => {
+    setup({ state: grouped });
+    expect(zone("Common").getByText("별도 Group에 속하지 않은 Input")).toBeInTheDocument();
+    expect(zone("Env").getByText("Input Group · 아래 정보를 한 번 입력")).toBeInTheDocument();
+    expect(zone("Env").getByText("2개")).toBeInTheDocument();
+    expect(
+      zone("Block별").getByText("Item별 Input Group · 사용자가 이름 붙인 Item마다 입력"),
+    ).toBeInTheDocument();
+    expect(zone("Block별").getByText("1개")).toBeInTheDocument();
+  });
+
+  it("names each Input once and shows no Keys", () => {
     setup();
-    expect(zone("Common").queryByText(/한 번 입력/)).not.toBeInTheDocument();
-    expect(zone("Block별").queryByText(/Item마다 입력/)).not.toBeInTheDocument();
     expect(screen.getAllByText("Jira Key")).toHaveLength(1);
     expect(screen.getByTitle("Jira Key")).toHaveTextContent("Jira Key");
     expect(screen.queryByText("jira_key")).not.toBeInTheDocument();
@@ -120,32 +129,125 @@ describe("FormCanvas", () => {
     expect(p.onSelect).not.toHaveBeenCalled();
   });
 
-  it("shows inert type shapes, required, description and Link source", () => {
-    const inputs = ["TEXT", "DROPDOWN", "BUTTON", "CHECKBOX"].map((type, n) => ({
+  it("draws each Input as a settings card, not as an input shape (P9zw)", () => {
+    const types = { TEXT: "Text", DROPDOWN: "Dropdown", BUTTON: "Button", CHECKBOX: "Checkbox" };
+    const inputs = Object.keys(types).map((type, n) => ({
       ...text(`key_${n}`, `Label ${n}`),
       type: type as InputDef["type"],
-      required: true,
+      required: n === 0,
       description: `Help ${n}`,
       ...(n === 0 ? { reuse: { mode: "LINK" as const, systemCode: "SRC", inputKey: "out" } } : {}),
     }));
-    setup({ state: fromDefinition({ sections: [commonSection(...inputs)] }) });
-    for (const [n, input] of inputs.entries()) {
-      const row = screen.getByRole("button", { name: input.label });
-      expect(within(row).getByText(input.type)).toBeInTheDocument();
-      expect(within(row).getByText("*")).toBeInTheDocument();
-      expect(within(row).getByText(`Help ${n}`)).toBeInTheDocument();
-      expect(row.querySelector(`[data-input-type="${input.type}"]`)).toBeInTheDocument();
-      expect(row.querySelector("input, select, textarea, button")).toBeNull();
+    const s = fromDefinition({ sections: [commonSection(...inputs)] });
+    setup({ state: s, typeNames: types, selected: s[0].inputs[1].uid });
+    const card = (n: number) => within(screen.getByRole("button", { name: `Label ${n}` }));
+    expect(card(0).getByText("Text · 직접 적는 짧은 텍스트")).toBeInTheDocument();
+    expect(card(1).getByText("Dropdown · 목록에서 하나 선택")).toBeInTheDocument();
+    expect(card(2).getByText("Button · 선택지를 버튼으로 표시")).toBeInTheDocument();
+    expect(card(3).getByText("Checkbox · 확인 여부를 체크")).toBeInTheDocument();
+    expect(card(0).getByText("필수 입력")).toBeInTheDocument();
+    expect(card(1).queryByText("필수 입력")).not.toBeInTheDocument();
+    expect(card(0).getByText("설정하기")).toBeInTheDocument();
+    expect(card(1).getByText("설정 중")).toBeInTheDocument();
+    expect(card(0).getByText("텍스트 직접 입력")).toBeInTheDocument();
+    expect(card(1).getByText("선택지 설정 필요")).toBeInTheDocument();
+    expect(card(3).getByText("확인 여부만 입력")).toBeInTheDocument();
+    expect(card(0).getByText("SRC에서 연결 · 읽기 전용")).toBeInTheDocument();
+    for (const n of [0, 1, 2, 3]) {
+      const row = screen.getByRole("button", { name: `Label ${n}` });
+      expect(row.querySelector("[data-input-type], input, select, textarea, button")).toBeNull();
+      expect(card(n).queryByText(`Help ${n}`)).not.toBeInTheDocument();
     }
-    expect(screen.getByText("SRC에서 연결 · 읽기 전용")).toBeInTheDocument();
   });
 
-  it("has only the first-Input entry in empty zones, and keeps empty Common", async () => {
-    const p = setup({ state: addGroup(fromDefinition({ sections: [commonSection()] }), "Empty") });
-    expect(screen.getAllByText("아직 Input이 없습니다")).toHaveLength(2);
-    await userEvent.click(zone("Empty").getByRole("button", { name: "첫 Input 추가" }));
+  it("names a multi-select Button and tags a query and a default", () => {
+    const button: InputDef = {
+      ...text("env", "Env"),
+      type: "BUTTON",
+      attrs: [
+        { key: "option_source", values: ["STATIC"] },
+        { key: "multi_yn", values: ["Y"] },
+        { key: "default_source", values: ["STATIC"] },
+        { key: "default_value", values: ["prd"] },
+      ],
+      options: [
+        { value: "dev", label: "개발" },
+        { value: "prd", label: "운영" },
+      ],
+    };
+    const query: InputDef = {
+      ...text("team", "Team"),
+      type: "DROPDOWN",
+      attrs: [
+        { key: "option_source", values: ["QUERY"] },
+        { key: "option_query_id", values: ["7"] },
+      ],
+    };
+    setup({
+      state: fromDefinition({ sections: [commonSection(button, query)] }),
+      typeNames: { BUTTON: "Button", DROPDOWN: "Dropdown" },
+    });
+    const env = within(screen.getByRole("button", { name: "Env" }));
+    expect(env.getByText("Button · 여러 개 선택")).toBeInTheDocument();
+    expect(env.getByText("개발 · 운영")).toBeInTheDocument();
+    expect(env.getByText("기본값 운영")).toBeInTheDocument();
+    const team = within(screen.getByRole("button", { name: "Team" }));
+    expect(team.getByText("조회 쿼리")).toBeInTheDocument();
+    expect(team.getByText("선택지를 쿼리로 가져옴")).toBeInTheDocument();
+  });
+
+  it("says what an empty zone takes, and keeps empty Common as a place to drop", async () => {
+    const p = setup({
+      state: addGroup(
+        fromDefinition({ sections: [commonSection(), blockSection("blk", "Block별")] }),
+        "Empty",
+      ),
+    });
+    expect(
+      zone("Common").getByText("Group에 속하지 않을 Input을 여기에 놓으세요."),
+    ).toBeInTheDocument();
+    expect(zone("Empty").getByText("아직 Input이 없습니다")).toBeInTheDocument();
+    expect(
+      zone("Empty").getByText("기존 Input을 여기에 끌어 놓거나, 아래에서 새로 추가하세요."),
+    ).toBeInTheDocument();
+    expect(zone("Empty").getByText("Input이 없는 Group은 저장되지 않습니다")).toBeInTheDocument();
+    expect(
+      zone("Block별").getByText("이 Group에서 Item마다 받을 Input을 새로 추가하세요."),
+    ).toBeInTheDocument();
+    expect(zone("Common").queryByRole("button", { name: /Input 추가/ })).not.toBeInTheDocument();
+    await userEvent.click(zone("Empty").getByRole("button", { name: "이 Group에 Input 추가" }));
     expect(p.onAddInput).toHaveBeenCalledWith(p.state[0].uid, "Empty");
-    expect(screen.queryByRole("button", { name: "Input Group 추가" })).not.toBeInTheDocument();
+    await userEvent.click(zone("Block별").getByRole("button", { name: "이 Group에 Input 추가" }));
+    expect(p.onAddInput).toHaveBeenLastCalledWith(p.state[1].uid, undefined);
+  });
+
+  it("asks what to collect on an empty form, with first-Input and Group buttons", async () => {
+    const onAddGroup = vi.fn();
+    const p = setup({ state: fromDefinition({ sections: [commonSection()] }), onAddGroup });
+    expect(screen.getByText("사용자에게 어떤 정보를 받을까요?")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Input을 추가하거나 Group을 먼저 만들어 보세요. Input은 나중에 드래그해서 Group으로 옮길 수 있어요.",
+      ),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "첫 Input 추가" }));
+    expect(p.onAddInput).toHaveBeenCalledWith(p.state[0].uid, undefined);
+    await userEvent.click(screen.getByRole("button", { name: "Group 먼저 만들기" }));
+    expect(onAddGroup).toHaveBeenCalled();
+  });
+
+  it("has no buttons on an empty read-only form", () => {
+    setup({ state: fromDefinition({ sections: [commonSection()] }), readOnly: true });
+    expect(screen.getByText("사용자에게 어떤 정보를 받을까요?")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("ends a Group with its add link even when it has Inputs, and selects it from the pencil", async () => {
+    const p = setup({ state: grouped });
+    expect(zone("Env").getByRole("button", { name: "이 Group에 Input 추가" })).toBeInTheDocument();
+    await userEvent.click(zone("Env").getByRole("button", { name: "Env Group 설정" }));
+    expect(p.onSelect).toHaveBeenCalledWith(groupNodeId("Env"));
+    expect(zone("Common").queryByRole("button", { name: /Group 설정/ })).not.toBeInTheDocument();
   });
 
   it("has no zone headers for a plain common list and no add button in a nonempty zone", () => {
@@ -176,12 +278,10 @@ describe("FormCanvas", () => {
     ]);
   });
 
-  it("draws the zones in the PM's form sheet, with the shortcuts outside it (P9zm)", () => {
+  it("draws settings cards, not the PM's form sheet (P9zw replaces P9zm here)", () => {
     setup({ state: grouped });
-    const sheet = document.querySelector(".reg-form-sheet") as HTMLElement;
-    for (const name of ["Common", "Env", "Reg", "Block별"])
-      expect(sheet).toContainElement(screen.getByRole("group", { name }));
-    expect(sheet).not.toContainElement(screen.getByRole("navigation", { name: "Group 바로가기" }));
+    expect(document.querySelector(".reg-form-sheet")).toBeNull();
+    expect(zone("Env").getByRole("button", { name: "B" })).toBeInTheDocument();
   });
 
   it("disables boundary menu moves and moves only inside the zone", async () => {
@@ -226,7 +326,9 @@ describe("FormCanvas", () => {
     expect(
       screen.queryByRole("button", { name: /옮기기|더보기|Input 추가/ }),
     ).not.toBeInTheDocument();
-    expect(within(screen.getByRole("button", { name: "A" })).getByText("오류")).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("button", { name: "A" })).getByText("설정 확인 필요"),
+    ).toBeInTheDocument();
   });
 
   function measureTargets() {
@@ -282,6 +384,27 @@ describe("FormCanvas", () => {
     await userEvent.keyboard(" ");
     await waitFor(() => expect(p.onReorder).toHaveBeenCalled());
     expect(vi.mocked(p.onReorder).mock.calls.at(-1)![0][0].inputs[0].inputGroup).toBe("Empty");
+    expect(screen.getByRole("status", { name: "이동 안내" })).toHaveTextContent(
+      "A · Empty의 1번째로 이동했어요.",
+    );
+  });
+
+  it("says why a common Input cannot go into an Item별 Input Group", async () => {
+    measureTargets();
+    const s = fromDefinition({
+      sections: [commonSection(text("a", "A")), blockSection("blk", "Block", text("path", "Path"))],
+    });
+    const p = setup({ state: s });
+    screen.getByRole("button", { name: "A 옮기기" }).focus();
+    await userEvent.keyboard(" ");
+    await userEvent.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}");
+    await waitFor(() =>
+      expect(screen.getByRole("status", { name: "이동 안내" })).toHaveTextContent(
+        "Item별 Input Group에는 기존 Input을 옮길 수 없습니다. 이 Group에서 새 Input을 추가하세요.",
+      ),
+    );
+    await userEvent.keyboard(" ");
+    expect(p.onReorder).not.toHaveBeenCalled();
   });
 
   it("rejects a keyboard drop across Sections and Escape never changes state", async () => {
@@ -295,7 +418,7 @@ describe("FormCanvas", () => {
     await userEvent.keyboard("{ArrowUp}{ArrowUp}{ArrowUp}");
     await waitFor(() =>
       expect(screen.getByRole("status", { name: "이동 안내" })).toHaveTextContent(
-        "다른 구역으로 옮길 수 없습니다",
+        "Item별 Input은 같은 Group 안에서만 순서를 바꿀 수 있습니다.",
       ),
     );
     await userEvent.keyboard(" ");

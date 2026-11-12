@@ -63,11 +63,11 @@ test("reordered static options set the default and the saved order", async ({
   await page.goto(shell("adm01", `/admin/systems/${id}?tab=inputs`));
   let app = page.frameLocator("#app");
   await app.getByRole("button", { name: "Mods", exact: true }).click();
-  await openArea(app, "값 규칙");
-  const values = app.getByLabel("옵션 값");
+  // 선택지 설정 is not folded (P9zw).
+  const values = app.getByLabel(/^선택지 \d+ 저장 값$/);
   await expect(values).toHaveCount(3);
   // dnd-kit measures between keys: wait for the pick-up, then its announcement per move.
-  const handle = app.getByRole("button", { name: "옵션 옮기기" }).nth(2);
+  const handle = app.getByRole("button", { name: "선택지 3 이동" });
   const announced = app.locator("[id^=DndLiveRegion]");
   await handle.focus();
   await page.keyboard.press("Space");

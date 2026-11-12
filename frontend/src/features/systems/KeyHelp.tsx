@@ -16,7 +16,7 @@ export function KeyHelp({ kind, value }: { kind: "input" | "section"; value: str
   }
   return (
     <Text type="secondary" style={{ fontSize: 12 }}>
-      SQL과 조회에서 이 Input을 가리키는 이름입니다. 발행 후에는 바꿀 수 없습니다.
+      자동으로 부여한 내부 식별자입니다. 영문 소문자로 시작하며 발행 후에는 바꿀 수 없습니다.
       <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>
         <li>
           쿼리(옵션·기본값·Action): <Text code>{`:in_${key}`}</Text>

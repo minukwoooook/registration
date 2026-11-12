@@ -11,6 +11,8 @@ const lookups = {
     INPUT_TYPE: [
       { code: "TEXT", name: "Text" },
       { code: "DROPDOWN", name: "Dropdown" },
+      { code: "BUTTON", name: "Button" },
+      { code: "CHECKBOX", name: "Checkbox" },
     ],
   },
   subcatTypes: [
@@ -18,6 +20,9 @@ const lookups = {
     { typeCode: "USER_DEFINED", typeName: "User Defined", needRevision: false, userDefined: true },
   ],
 } as unknown as Lookups;
+const commonOnly = fromDefinition({
+  sections: [{ sectionKey: "common", name: "Common", subcatType: null, minItems: 0, inputs: [] }],
+});
 const state = addGroup(
   fromDefinition({
     sections: [
@@ -44,6 +49,7 @@ const state = addGroup(
 );
 function setup(over: Partial<Parameters<typeof AddDialog>[0]> = {}) {
   const props = {
+    kind: "input" as const,
     state,
     lookups,
     scope: "PR" as const,
@@ -61,71 +67,68 @@ function setup(over: Partial<Parameters<typeof AddDialog>[0]> = {}) {
   );
   return props;
 }
-async function choose(name: string) {
-  await userEvent.click(screen.getByRole("button", { name }));
-  return screen.getByRole("dialog");
-}
+const name = () => screen.getByLabelText("Input 이름");
+const addInput = () => userEvent.click(screen.getByRole("button", { name: "추가하고 설정하기" }));
 
-describe("AddDialog", () => {
-  it.each([
-    [null, "Common"],
-    [state[0].uid, "Common"],
-    [state[0].inputs[0].uid, "Env"],
-    [groupNodeId("QA"), "QA"],
-  ])("shows the current destination for selection %s on the choice cards", (selected, name) => {
-    setup({ selected });
-    const dialog = screen.getByRole("dialog", { name: "무엇을 추가할까요?" });
-    expect(within(dialog).getByText(`현재 위치: ${name}`)).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Input 추가" })).toHaveAccessibleDescription(
-      "텍스트, 목록 선택, 조회 후 선택, 체크로 받을 정보를 만듭니다.",
+describe("AddDialog · Input 추가 (P9zw)", () => {
+  it("opens straight on the Input form with type cards and guidance", async () => {
+    const p = setup();
+    const dialog = screen.getByRole("dialog", { name: "Input 추가" });
+    expect(
+      within(dialog).getByText("사용자에게 받을 정보 한 가지를 만듭니다."),
+    ).toBeInTheDocument();
+    expect(name()).toHaveAttribute("placeholder", "예: 실행 환경, Jira Project Key");
+    expect(within(dialog).getByText("어떤 방식으로 받을까요?")).toBeInTheDocument();
+    expect(within(dialog).getByRole("radio", { name: /Text 직접 적는 짧은 텍스트/ })).toBeChecked();
+    for (const card of [
+      /Dropdown 목록에서 하나 선택/,
+      /Button 선택지를 버튼으로 표시/,
+      /Checkbox 확인 여부를 체크/,
+    ])
+      expect(within(dialog).getByRole("radio", { name: card })).toBeInTheDocument();
+    expect(
+      within(dialog).getByText("추가한 뒤 오른쪽에서 이름과 필요한 값 규칙을 정할 수 있어요."),
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByText("무엇을 추가할까요?")).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", { name: "뒤로" })).not.toBeInTheDocument();
+    await userEvent.type(name(), "실행 환경 Env");
+    await userEvent.click(within(dialog).getByRole("radio", { name: /Dropdown/ }));
+    await addInput();
+    expect(p.onAddInput).toHaveBeenCalledWith(
+      { zone: state[0].uid },
+      expect.objectContaining({ label: "실행 환경 Env", type: "DROPDOWN", inputKey: "env" }),
     );
-    expect(within(dialog).getByRole("button", { name: "Group 추가" })).toHaveAccessibleDescription(
-      "공통 Input을 묶거나, Item마다 같은 Input을 받습니다.",
-    );
-    expect(within(dialog).queryByRole("button", { name: "취소" })).not.toBeInTheDocument();
   });
 
-  it("offers Group cards with decorative structure examples and preserves the Group name", async () => {
-    setup();
-    const dialog = await choose("Group 추가");
-    expect(within(dialog).getByText("이 정보는 몇 번 입력받나요?")).toBeInTheDocument();
-    const once = within(dialog).getByRole("radio", { name: /한 번 입력받기/ });
-    const item = within(dialog).getByRole("radio", { name: /Item마다 입력받기/ });
-    expect(once).toHaveAccessibleName("한 번 입력받기 Input Group 한 번만 입력할 정보를 묶습니다.");
-    expect(item).toHaveAccessibleName(
-      "Item마다 입력받기 Item별 Input Group Item마다 같은 정보를 반복해서 받습니다.",
-    );
-    for (const text of ["Environment", "Workspace Path", "CPU", "GPU"])
-      expect(within(dialog).getByText(text).closest('[aria-hidden="true"]')).not.toBeNull();
-    expect(within(dialog).getAllByText("Config Path")).toHaveLength(2);
-    expect(within(dialog).getAllByRole("textbox")).toHaveLength(1);
-    await userEvent.type(within(dialog).getByLabelText("이름"), "Review");
-    await choose("뒤로");
-    await choose("Group 추가");
-    expect(screen.getByLabelText("이름")).toHaveValue("Review");
+  it("asks for no location when Common is the only place", () => {
+    setup({ state: commonOnly });
+    expect(screen.queryByLabelText("추가할 위치")).not.toBeInTheDocument();
   });
 
-  it("keeps a single Modal and preserves typed Input values through Back", async () => {
+  it("names Common as no Group among several places", async () => {
     setup();
-    const dialog = await choose("Input 추가");
-    await userEvent.type(within(dialog).getByLabelText("라벨"), "Owner Email");
-    expect(within(dialog).getByLabelText("Input Key")).toHaveValue("owner_email");
-    await choose("뒤로");
-    await choose("Group 추가");
-    expect(screen.getAllByRole("dialog")).toHaveLength(1);
-    expect(screen.getByRole("radio", { name: /한 번 입력받기/ })).toBeChecked();
-    await choose("뒤로");
-    await choose("Input 추가");
-    expect(screen.getByLabelText("라벨")).toHaveValue("Owner Email");
+    await userEvent.click(screen.getByLabelText("추가할 위치"));
+    // The chosen value and its option both carry the title.
+    expect((await screen.findAllByTitle("Common · 별도 Group 없음")).length).toBeGreaterThan(0);
+    expect(screen.getByTitle("Env")).toBeInTheDocument();
+  });
+
+  it("fixes the Group it was started from instead of asking", async () => {
+    const p = setup({ initial: { zone: groupNodeId("QA") } });
+    expect(screen.queryByLabelText("추가할 위치")).not.toBeInTheDocument();
+    expect(screen.getByText("QA")).toBeInTheDocument();
+    expect(screen.getByText("이 Group의 Input으로 추가합니다.")).toBeInTheDocument();
+    await userEvent.type(name(), "Email");
+    await addInput();
+    expect(p.onAddInput).toHaveBeenCalledWith({ zone: "group:QA" }, expect.anything());
   });
 
   it.each([null, state[0].uid, state[0].inputs[0].uid, groupNodeId("QA")])(
     "defaults the destination from selection %s",
     async (selected) => {
       const p = setup({ selected });
-      await choose("Input 추가");
-      await userEvent.type(screen.getByLabelText("라벨"), "Email");
-      await choose("추가");
+      await userEvent.type(name(), "Email");
+      await addInput();
       const zone =
         selected === state[0].inputs[0].uid
           ? "group:Env"
@@ -139,67 +142,89 @@ describe("AddDialog", () => {
     },
   );
 
-  it("explains a Korean-only label, validates keys and keeps a manually edited key", async () => {
+  it("hides the Key it can make and shows it only when it cannot", async () => {
     const p = setup();
-    await choose("Input 추가");
-    await userEvent.type(screen.getByLabelText("라벨"), "담당자");
+    await userEvent.type(name(), "Owner Email");
+    expect(screen.queryByLabelText("Input Key")).not.toBeInTheDocument();
+    await userEvent.clear(name());
+    await userEvent.type(name(), "담당자");
     expect(screen.getByText(/Input Key를 직접 입력하세요/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "추가" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "추가하고 설정하기" })).toBeDisabled();
     await userEvent.type(screen.getByLabelText("Input Key"), "owner");
     expect(screen.getByText("이미 쓰는 Key입니다")).toBeInTheDocument();
     await userEvent.clear(screen.getByLabelText("Input Key"));
     await userEvent.type(screen.getByLabelText("Input Key"), "Bad-Key");
-    expect(screen.getByRole("button", { name: "추가" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "추가하고 설정하기" })).toBeDisabled();
     await userEvent.clear(screen.getByLabelText("Input Key"));
-    await userEvent.type(screen.getByLabelText("Input Key"), "email");
-    await userEvent.type(screen.getByLabelText("라벨"), " Email");
-    expect(screen.getByLabelText("Input Key")).toHaveValue("email");
-    await choose("추가");
+    await userEvent.type(screen.getByLabelText("Input Key"), "manager");
+    await userEvent.type(name(), " 이름");
+    expect(screen.getByLabelText("Input Key")).toHaveValue("manager");
+    await addInput();
     expect(p.onAddInput).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ keyFollowsName: false }),
+      expect.objectContaining({ inputKey: "manager", keyFollowsName: false }),
     );
   });
+});
 
-  it("follows the label again once the edited Input Key is cleared", async () => {
-    setup();
-    await choose("Input 추가");
-    await userEvent.type(screen.getByLabelText("Input Key"), "abc");
-    await userEvent.clear(screen.getByLabelText("Input Key"));
-    await userEvent.type(screen.getByLabelText("라벨"), "Owner Email");
-    expect(screen.getByLabelText("Input Key")).toHaveValue("owner_email");
+describe("AddDialog · Group 추가 (P9zw)", () => {
+  const group = (over: Partial<Parameters<typeof AddDialog>[0]> = {}) =>
+    setup({ kind: "group", ...over });
+
+  it("asks how to group, with no structure examples", () => {
+    group();
+    const dialog = screen.getByRole("dialog", { name: "Input을 Group으로 묶기" });
+    expect(
+      within(dialog).getByText(
+        "Group은 관련된 Input을 묶는 영역입니다. 실제로 받을 정보는 Group 안의 Input으로 만듭니다.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByText("어떻게 묶을까요?")).toBeInTheDocument();
+    expect(
+      within(dialog).getByRole("radio", { name: /관련된 Input을 한곳에 모으기/ }),
+    ).toHaveAccessibleName(
+      "관련된 Input을 한곳에 모으기 Input Group · 실행 환경과 실행 모드를 '실행 설정'으로 묶습니다. 값은 한 번 입력합니다.",
+    );
+    expect(
+      within(dialog).getByRole("radio", { name: /Item마다 같은 Input 받기/ }),
+    ).toHaveAccessibleName(
+      "Item마다 같은 Input 받기 Item별 Input Group · 사용자가 이름 붙인 각 Item에 같은 정보를 받습니다.",
+    );
+    expect(within(dialog).queryByText("Workspace Path")).not.toBeInTheDocument();
+    expect(
+      within(dialog).getByText("Group만 먼저 만들 수 있습니다. 기존 Input은 나중에 끌어 놓으세요."),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "취소" })).toBeInTheDocument();
   });
 
-  it("checks Group name clashes and creates a once-only Group with just a name", async () => {
-    const p = setup();
-    await choose("Group 추가");
+  it("checks Group name clashes and creates an Input Group with just a name", async () => {
+    const p = group();
     expect(screen.queryByLabelText("Section Key")).not.toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText("이름"), "env");
+    await userEvent.type(screen.getByLabelText("Group 이름"), "env");
     expect(screen.getByText("같은 이름의 구역이 있습니다")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "추가" })).toBeDisabled();
-    await userEvent.clear(screen.getByLabelText("이름"));
-    await userEvent.type(screen.getByLabelText("이름"), "Regression");
-    await choose("추가");
+    expect(screen.getByRole("button", { name: "Group 만들기" })).toBeDisabled();
+    await userEvent.clear(screen.getByLabelText("Group 이름"));
+    await userEvent.type(screen.getByLabelText("Group 이름"), "Regression");
+    await userEvent.click(screen.getByRole("button", { name: "Group 만들기" }));
     expect(p.onAddGroup).toHaveBeenCalledWith("Regression");
   });
 
   it("disables Revision-dependent Item Types for P and preserves User Defined keys", async () => {
-    const p = setup({ scope: "P" });
-    await choose("Group 추가");
-    await userEvent.click(screen.getByRole("radio", { name: /Item마다 입력받기/ }));
+    const p = group({ scope: "P" });
+    await userEvent.click(screen.getByRole("radio", { name: /Item마다 같은 Input 받기/ }));
     await userEvent.click(screen.getByLabelText("Item Type"));
     expect(screen.getByTitle("Block").closest(".ant-select-item")).toHaveClass(
       "ant-select-item-option-disabled",
     );
     expect(screen.getByText("P System에서 쓸 수 없음")).toBeInTheDocument();
     await userEvent.click(screen.getByTitle("User Defined"));
-    await userEvent.type(screen.getByLabelText("이름"), "Repository List");
+    await userEvent.type(screen.getByLabelText("Group 이름"), "Repository List");
     expect(screen.getByLabelText("Section Key")).toHaveValue("repository_list");
     await userEvent.clear(screen.getByLabelText("Section Key"));
-    await userEvent.type(screen.getByLabelText("이름"), "x");
-    await userEvent.type(screen.getByLabelText("이름"), "{Backspace}");
+    await userEvent.type(screen.getByLabelText("Group 이름"), "x");
+    await userEvent.type(screen.getByLabelText("Group 이름"), "{Backspace}");
     expect(screen.getByLabelText("Section Key")).toHaveValue("repository_list");
-    await choose("추가");
+    await userEvent.click(screen.getByRole("button", { name: "Group 만들기" }));
     expect(p.onAddSection).toHaveBeenCalledWith({
       name: "Repository List",
       sectionKey: "repository_list",

@@ -1,9 +1,17 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Drawer, Modal, Segmented, Space, Spin, Tabs } from "antd";
+import {
+  AppstoreOutlined,
+  ArrowRightOutlined,
+  EyeOutlined,
+  HolderOutlined,
+  PlusOutlined,
+} from "@ant-design/icons";
+import { Button, Drawer, Modal, Segmented, Space, Spin, Tag } from "antd";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ApiError, apiFetch, type ErrorField } from "../../api/client";
 import { useLookups } from "../../api/lookups";
 import type {
+  ActionPlugin,
   AdminQuery,
   Change,
   Definition,
@@ -59,7 +67,7 @@ import {
   type InputTarget,
 } from "./definitionModel";
 import { changeLabel, violationLabel } from "./labels";
-import { violationArea, type SettingArea } from "./settingSummary";
+import { cardSummary, violationArea, type SettingArea } from "./settingSummary";
 import { useCompactEditor } from "./useCompactEditor";
 
 type Props = {
@@ -276,7 +284,27 @@ function Editor(p: EditorProps) {
     if (!drawerOpen && compact && opener.current?.isConnected)
       opener.current.focus({ preventScroll: true });
   }, [drawerOpen, compact]);
+  // A just-added Input: once its settings are drawn, bring its option settings into view
+  // (screens.md → S8 → 추가). Inputs without that area keep the settings at the top.
+  const [revealAdded, setRevealAdded] = useState<string | null>(null);
+  useEffect(() => {
+    if (!revealAdded) return;
+    const frame = requestAnimationFrame(() => {
+      setRevealAdded(null);
+      // Scroll the settings pane (or the Drawer body) only: scrollIntoView would also move the
+      // page when the pane runs past the bottom of the iframe.
+      const area = document.querySelector('section[aria-label="선택지 설정"]');
+      const pane = area?.closest(".reg-def-settings, .ant-drawer-body");
+      if (!area || !pane) return;
+      const offset = area.getBoundingClientRect().top - pane.getBoundingClientRect().top;
+      pane.scrollTo?.({ top: pane.scrollTop + offset - 12, behavior: "smooth" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [revealAdded, drawerOpen]);
   const [mode, setMode] = useState("edit");
+  // Like the tabs before (P9zv), the preview mounts on its first visit and then stays.
+  const [previewSeen, setPreviewSeen] = useState(false);
+  if (mode === "preview" && !previewSeen) setPreviewSeen(true);
   const formCanvas = useRef<HTMLElement>(null);
   const formScroll = useRef<{ top: number; left: number } | null>(null);
   useLayoutEffect(() => {
@@ -312,13 +340,45 @@ function Editor(p: EditorProps) {
     attr?: string;
     seq: number;
   } | null>(null);
-  const [adding, setAdding] = useState<{ initial?: InputTarget } | null>(null);
+  const [adding, setAdding] = useState<{
+    kind: "input" | "group";
+    initial?: InputTarget;
+  } | null>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const addOpener = useRef<HTMLElement | null>(null);
-  const startAdding = (initial?: InputTarget) => {
+  const startAdding = (kind: "input" | "group", initial?: InputTarget) => {
     addOpener.current = document.activeElement as HTMLElement;
-    setAdding({ initial });
+    setAdding({ kind, initial });
   };
+  const switchMode = (next: string) => {
+    if (mode === "edit")
+      formScroll.current = compact
+        ? { top: window.scrollY, left: window.scrollX }
+        : {
+            top: formCanvas.current?.scrollTop ?? 0,
+            left: formCanvas.current?.scrollLeft ?? 0,
+          };
+    setMode(next);
+  };
+  const inputCount = state.reduce((n, s) => n + s.inputs.length, 0);
+  // Cards name a plugin Action by its label; the settings panel shares this query.
+  const plugins = useQuery({
+    queryKey: ["action-plugins"],
+    queryFn: () => apiFetch<ActionPlugin[]>("/admin/action-plugins"),
+    enabled: state.some((s) => s.inputs.some((i) => getAttr(i, "action_type")[0] === "PLUGIN")),
+  });
+  const pluginLabel = (key: string) => plugins.data?.find((x) => x.key === key)?.label;
+  // Inputs whose card asks for more settings (screens.md → S8 → 패널 아래 줄).
+  const needing = state
+    .flatMap((s) => s.inputs)
+    .filter(
+      (i) =>
+        cardSummary(i, {
+          attrDefs: defs,
+          pluginLabel,
+          rejected: rejection.keys.has(i.inputKey),
+        }).needs,
+    ).length;
   const cancelAdding = () => {
     setAdding(null);
     // The Modal unmounts on cancel, before its own after-close focus restoration.
@@ -613,17 +673,46 @@ function Editor(p: EditorProps) {
       },
     });
   };
+  const typeNames = Object.fromEntries(
+    (p.lookups.codes.INPUT_TYPE ?? []).map((c) => [c.code, c.name]),
+  );
+  // The selected Input's zone peers: the bottom row's [↑] [↓] stop at its ends.
+  const peers = selectedInput
+    ? (state
+        .find((s) => s.inputs.includes(selectedInput))
+        ?.inputs.filter((i) => (i.inputGroup ?? null) === (selectedInput.inputGroup ?? null)) ?? [])
+    : [];
+  const removeSelected = !isDraft
+    ? undefined
+    : selectedInput
+      ? () => remove(selectedInput.uid)
+      : selectedGroup
+        ? () => remove(groupNodeId(selectedGroup), selectedGroup)
+        : selectedSection?.subcatType
+          ? () => remove(selectedSection.uid)
+          : undefined;
   const settings = (
     <>
       <div className="reg-def-settings-title">
-        <div style={{ fontSize: 11, color: C.muted }}>
-          {selectedInput
-            ? "Input 설정"
-            : selectedSection?.subcatType
-              ? "Item별 Input Group 설정"
-              : "Input Group 설정"}
+        <div>
+          <div style={{ fontSize: 16, fontWeight: 600 }}>
+            {selectedInput
+              ? "Input 설정"
+              : selectedSection?.subcatType
+                ? "Item별 Input Group 설정"
+                : "Input Group 설정"}
+          </div>
+          {(selectedInput || selectedGroup || selectedSection) && (
+            <div style={{ fontSize: 12, color: C.muted }}>
+              {selectedInput?.required ? `${selectedName} · 필수 입력` : selectedName}
+            </div>
+          )}
         </div>
-        <div style={{ fontSize: 16, fontWeight: 600 }}>{selectedName}</div>
+        {selectedInput && (
+          <Tag className="reg-canvas-tag">
+            {typeNames[selectedInput.type] ?? selectedInput.type}
+          </Tag>
+        )}
       </div>
       {selectedSection && !selectedSection.subcatType ? (
         <Space orientation="vertical">
@@ -632,7 +721,7 @@ function Editor(p: EditorProps) {
             <Button
               onClick={() => {
                 setDrawerOpen(false);
-                startAdding({ zone: selectedSection.uid });
+                startAdding("input", { zone: selectedSection.uid });
               }}
             >
               Input 추가
@@ -666,6 +755,14 @@ function Editor(p: EditorProps) {
           subcatTypes={p.lookups.subcatTypes}
           querySqlById={p.querySqlById}
           mode={isDraft ? "edit" : "display"}
+          onMove={
+            selectedInput && isDraft
+              ? (dir) => edit(moveInput(state, selectedInput.uid, dir))
+              : undefined
+          }
+          first={peers[0] === selectedInput}
+          last={peers.at(-1) === selectedInput}
+          onRemove={removeSelected}
           onSectionChange={(patch) => {
             if (!selectedSection) return;
             const uid = selectedSection.uid;
@@ -706,81 +803,143 @@ function Editor(p: EditorProps) {
         onPublish={() => confirmEmptyGroups(() => publish.mutate())}
       />
       <div className="reg-panel reg-definition-panel">
-        <Tabs
-          activeKey={mode}
-          onChange={(next) => {
-            if (mode === "edit")
-              formScroll.current = compact
-                ? { top: window.scrollY, left: window.scrollX }
-                : {
-                    top: formCanvas.current?.scrollTop ?? 0,
-                    left: formCanvas.current?.scrollLeft ?? 0,
-                  };
-            setMode(next);
-          }}
-          destroyOnHidden={false}
-          tabBarExtraContent={
-            <Space>
-              <span style={{ fontSize: 11, color: C.muted }}>
-                Input {state.reduce((n, s) => n + s.inputs.length, 0)}개
-              </span>
-              {isDraft && mode === "edit" && (
-                <Button ref={addButton} aria-label="+ 추가" onClick={() => startAdding()}>
-                  + 추가
+        <div className="reg-def-head">
+          <Segmented
+            value={mode}
+            onChange={(next) => switchMode(next as string)}
+            options={[
+              {
+                value: "edit",
+                label: (
+                  <span>
+                    <AppstoreOutlined /> 폼 구성
+                  </span>
+                ),
+              },
+              {
+                value: "preview",
+                label: (
+                  <span>
+                    <EyeOutlined /> 미리보기
+                  </span>
+                ),
+              },
+            ]}
+          />
+          <Space className="reg-def-head-actions">
+            <span style={{ fontSize: 11, color: C.muted }}>Input {inputCount}개</span>
+            {isDraft && mode === "edit" && (
+              <>
+                <Button onClick={() => startAdding("group")}>Group 추가</Button>
+                <Button
+                  type="primary"
+                  ref={addButton}
+                  icon={<PlusOutlined />}
+                  aria-label="Input 추가"
+                  onClick={() => startAdding("input")}
+                >
+                  Input 추가
                 </Button>
+              </>
+            )}
+          </Space>
+        </div>
+        <div hidden={mode !== "edit"}>
+          <div className="reg-def-editor">
+            <section ref={formCanvas} aria-label="폼 구성 영역" className="reg-def-canvas">
+              <div className="reg-def-canvas-head">
+                <strong>폼 구성</strong> <Tag className="reg-canvas-tag">{`${inputCount}개`}</Tag>
+                <div className="reg-canvas-card-type">
+                  Input을 선택하면 설정 패널이 열립니다. 실제 값은 &apos;미리보기&apos;에서
+                  입력하세요.
+                </div>
+              </div>
+              {isDraft && inputCount > 0 && (
+                <div className="reg-canvas-hint">
+                  <HolderOutlined aria-hidden="true" /> 왼쪽 핸들을 끌어 순서를 바꾸거나 Group으로
+                  옮기세요.
+                </div>
               )}
-            </Space>
-          }
-          items={[
-            {
-              key: "edit",
-              label: "편집",
-              children: (
-                <div className="reg-def-editor">
-                  <section ref={formCanvas} aria-label="폼 편집 영역" className="reg-def-canvas">
-                    <FormCanvas
-                      state={state}
-                      selected={selected}
-                      onSelect={select}
-                      readOnly={!isDraft}
-                      errorKeys={rejection.keys}
-                      onAddInput={(uid, group) =>
-                        startAdding({ zone: group ? groupNodeId(group) : uid })
-                      }
-                      onReorder={edit}
-                      onMove={(uid, dir) => edit(moveInput(moveSection(state, uid, dir), uid, dir))}
-                      onMoveGroup={(name, dir) => edit(moveGroup(state, name, dir))}
-                      onRemoveGroup={(name) => remove(groupNodeId(name), name)}
-                      onRemove={(uid) => remove(uid)}
-                      userDefinedTypes={p.lookups.subcatTypes
-                        .filter((t) => t.userDefined)
-                        .map((t) => t.typeCode)}
-                    />
-                  </section>
-                  {!compact && (
-                    <section aria-label="설정 영역" className="reg-def-settings">
-                      {settings}
-                    </section>
+              <FormCanvas
+                state={state}
+                selected={selected}
+                onSelect={select}
+                readOnly={!isDraft}
+                errorKeys={rejection.keys}
+                onAddInput={(uid, group) =>
+                  startAdding("input", { zone: group ? groupNodeId(group) : uid })
+                }
+                onAddGroup={() => startAdding("group")}
+                onReorder={edit}
+                onMove={(uid, dir) => edit(moveInput(moveSection(state, uid, dir), uid, dir))}
+                onMoveGroup={(name, dir) => edit(moveGroup(state, name, dir))}
+                onRemoveGroup={(name) => remove(groupNodeId(name), name)}
+                onRemove={(uid) => remove(uid)}
+                userDefinedTypes={p.lookups.subcatTypes
+                  .filter((t) => t.userDefined)
+                  .map((t) => t.typeCode)}
+                typeNames={typeNames}
+                attrDefs={defs}
+                pluginLabel={pluginLabel}
+              />
+              {inputCount > 0 && (
+                <div className="reg-canvas-end">
+                  실제 값은 &apos;미리보기&apos;에서 시험하세요.
+                  {isDraft && (
+                    <Button
+                      type="link"
+                      size="small"
+                      aria-label="폼 끝에 Input 추가"
+                      onClick={() => startAdding("input")}
+                    >
+                      + Input 추가
+                    </Button>
                   )}
                 </div>
-              ),
-            },
-            {
-              key: "preview",
-              label: "미리보기",
-              children: (
-                <div className="reg-def-preview">
-                  <PreviewPane
-                    state={state}
-                    querySqlById={p.querySqlById}
-                    subcatTypes={p.lookups.subcatTypes}
-                    scope={p.system.scope}
-                  />
-                </div>
-              ),
-            },
-          ]}
-        />
+              )}
+            </section>
+            {!compact && (
+              <section aria-label="설정 영역" className="reg-def-settings">
+                {settings}
+              </section>
+            )}
+          </div>
+          <div className="reg-def-foot">
+            <div role="status" aria-label="폼 구성 상태">
+              {inputCount === 0 ? (
+                "사용자에게 받을 정보를 하나씩 추가하세요."
+              ) : needing > 0 ? (
+                <>
+                  <strong>{`${needing}개 Input`}</strong>에 설정이 더 필요해요. 미리보기에서도
+                  확인할 수 있습니다.
+                </>
+              ) : (
+                <>
+                  Input <strong>{`${inputCount}개`}</strong>를 구성했어요. 다음은 입력 화면에서 직접
+                  입력해 보세요.
+                </>
+              )}
+            </div>
+            <Button
+              aria-label="미리보기로 이동"
+              icon={<ArrowRightOutlined />}
+              iconPlacement="end"
+              onClick={() => switchMode("preview")}
+            >
+              미리보기
+            </Button>
+          </div>
+        </div>
+        {previewSeen && (
+          <section aria-label="미리보기" hidden={mode !== "preview"} className="reg-def-preview">
+            <PreviewPane
+              state={state}
+              querySqlById={p.querySqlById}
+              subcatTypes={p.lookups.subcatTypes}
+              scope={p.system.scope}
+            />
+          </section>
+        )}
       </div>
       <Drawer
         title={`${selectedName} 설정`}
@@ -800,6 +959,7 @@ function Editor(p: EditorProps) {
           scope={p.system.scope}
           state={state}
           selected={selected}
+          kind={adding.kind}
           initial={adding.initial}
           onCancel={cancelAdding}
           onAddSection={(s) => {
@@ -821,6 +981,8 @@ function Editor(p: EditorProps) {
             edit(next);
             focusSelection(added.uid);
             setAdding(null);
+            setRevealAdded(added.uid);
+            if (compact) setDrawerOpen(true);
           }}
         />
       )}

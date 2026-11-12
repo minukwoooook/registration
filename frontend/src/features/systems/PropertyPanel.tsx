@@ -1,4 +1,13 @@
-import { CloseOutlined, HolderOutlined } from "@ant-design/icons";
+import {
+  ArrowDownOutlined,
+  ArrowUpOutlined,
+  CloseOutlined,
+  DeleteOutlined,
+  EditOutlined,
+  HolderOutlined,
+  InfoCircleOutlined,
+  PlusOutlined,
+} from "@ant-design/icons";
 import {
   DndContext,
   KeyboardSensor,
@@ -57,15 +66,58 @@ import {
 } from "./definitionModel";
 import { KeyHelp } from "./KeyHelp";
 import { QueryModal } from "./QueryModal";
-import { settingSummary, type SettingArea, type SummaryContext } from "./settingSummary";
+import {
+  cardSummary,
+  settingSummary,
+  type SettingArea,
+  type SummaryContext,
+} from "./settingSummary";
 
 type CodeList = Record<string, { code: string; name: string }[]>;
 
 /** Help under an attribute field, by attribute key (screens.md → S8 속성 패널). */
 const ATTR_HELP: Record<string, string> = {
-  regex:
-    "이 칸에 입력한 값을 저장할 때 형식을 검사합니다. 맞지 않으면 저장되지 않습니다. 정규식으로 적고, 값 전체를 검사하려면 ^로 시작해 $로 끝내세요. 예: ^[A-Z]{3}-\\d+$ → ABC-12 통과, abc-12 막힘. 비우면 검사하지 않습니다.",
+  option_query_id: "선택지의 표시 이름과 저장 값을 반환하는 쿼리가 필요합니다.",
+  regex: "특정한 형식만 허용할 때 사용합니다. 비워 두어도 됩니다.",
 };
+
+/** The full input-check guidance, in a tooltip next to its label (screens.md → 입력 검증). */
+const REGEX_GUIDE =
+  "이 칸에 입력한 값을 저장할 때 형식을 검사합니다. 맞지 않으면 저장되지 않습니다. 정규식으로 적고, 값 전체를 검사하려면 ^로 시작해 $로 끝내세요. 예: ^[A-Z]{3}-\\d+$ → ABC-12 통과, abc-12 막힘. 비우면 검사하지 않습니다.";
+
+/** Help under an attribute field; some follow what is set so far (screens.md → S8 설정 영역). */
+function attrHelp(key: string, input: EInput): string | undefined {
+  if (key === "default_source") return defaultHelp(input);
+  if (key === "default_value" && hasStaticOptions(input))
+    return input.options.length === 0
+      ? "선택지를 먼저 추가하면 기본값을 고를 수 있어요."
+      : "사용자가 나중에 바꿀 수 있습니다. 지정하지 않아도 발행할 수 있어요.";
+  if (key === "action_type") {
+    const type = getAttr(input, "action_type")[0];
+    if (!type) return "외부 검증이 필요한 경우에만 Action을 연결하세요.";
+    if (type === "PLUGIN") return "미리보기에서는 검증하지 않습니다.";
+    return undefined;
+  }
+  return ATTR_HELP[key];
+}
+
+/** A field's label; a Text's fixed default reads as the value shown at first. */
+function attrLabel(d: InputTypeAttrDef, input: EInput): ReactNode {
+  if (d.attrKey === "default_value" && input.type === "TEXT") return "처음 보여 줄 값";
+  if (d.attrKey === "regex")
+    return (
+      <>
+        {d.label}
+        <Tooltip title={REGEX_GUIDE}>
+          <InfoCircleOutlined
+            aria-label="입력 검증 안내"
+            style={{ marginLeft: 6, color: C.muted }}
+          />
+        </Tooltip>
+      </>
+    );
+  return d.label;
+}
 
 /** Help under 기본값 출처: its second sentence follows the option source (screens.md → S8, P9zu). */
 function defaultHelp(input: EInput): string {
@@ -125,6 +177,12 @@ type Props = {
   checkZoneName?: (name: string, kind: "group" | "item", own: string) => string | null;
   onInputGroupChange?: (inputUid: string, inputGroup: string | null) => void;
   onGroupRename?: (from: string, to: string) => void;
+  /** Given in a Draft: [↑] [↓] move the selected Input within its zone (disabled at its ends). */
+  onMove?: (dir: -1 | 1) => void;
+  first?: boolean;
+  last?: boolean;
+  /** Given in a Draft: deletes the selected Input or Group (asks first, screens.md → 삭제). */
+  onRemove?: () => void;
 };
 
 // Right pane of the S8 editor: properties of the selected Section, Input Group or Input. The
@@ -135,11 +193,40 @@ export function PropertyPanel(props: Props) {
   if (props.group !== undefined)
     return <GroupPanel key={props.group} {...props} group={props.group} />;
   if (props.input) return <InputPanel key={props.input.uid} {...props} input={props.input} />;
-  return <Empty description="폼에서 Input이나 Group을 고르세요" />;
+  return (
+    <Empty
+      image={<EditOutlined style={{ fontSize: 32, color: C.muted }} />}
+      description="Input을 추가하거나 선택하면 이곳에서 이름과 값 규칙을 정할 수 있어요."
+    />
+  );
+}
+
+/** The kind line on top of a Group panel and its [Group 삭제] at the end. */
+function GroupKind({ text }: { text: string }) {
+  return (
+    <Typography.Paragraph type="secondary" style={{ fontSize: 12 }}>
+      {text}
+    </Typography.Paragraph>
+  );
+}
+
+function RemoveGroup({ mode, onRemove }: Pick<Props, "mode" | "onRemove">) {
+  if (mode !== "edit" || !onRemove) return null;
+  return (
+    <Button danger icon={<DeleteOutlined />} aria-label="Group 삭제" onClick={onRemove}>
+      Group 삭제
+    </Button>
+  );
 }
 
 /** An Input Group's name: checked while typing, renamed on leaving the field or Enter. */
-function GroupPanel({ group, mode, checkZoneName, onGroupRename }: Props & { group: string }) {
+function GroupPanel({
+  group,
+  mode,
+  checkZoneName,
+  onGroupRename,
+  onRemove,
+}: Props & { group: string }) {
   const [name, setName] = useState(group);
   const error = name === group ? null : (checkZoneName?.(name, "group", group) ?? null);
   const commit = () => {
@@ -147,8 +234,9 @@ function GroupPanel({ group, mode, checkZoneName, onGroupRename }: Props & { gro
   };
   return (
     <Form layout="vertical">
+      <GroupKind text="Input Group · 한 번 입력" />
       <Form.Item
-        label="Input Group 이름"
+        label="Group 이름"
         htmlFor="grp-name"
         validateStatus={error ? "error" : undefined}
         help={error}
@@ -162,6 +250,7 @@ function GroupPanel({ group, mode, checkZoneName, onGroupRename }: Props & { gro
           onPressEnter={commit}
         />
       </Form.Item>
+      <RemoveGroup mode={mode} onRemove={onRemove} />
     </Form>
   );
 }
@@ -172,6 +261,7 @@ function SectionPanel({
   mode,
   onSectionChange,
   checkZoneName,
+  onRemove,
 }: Props & { section: ESection }) {
   const edit = mode === "edit";
   // Common and listed Sections get their key from the type; only User Defined names its own.
@@ -182,6 +272,7 @@ function SectionPanel({
     name === section.name ? null : (checkZoneName?.(name, "item", section.name) ?? null);
   return (
     <Form layout="vertical">
+      {section.subcatType && <GroupKind text="Item별 Input Group · Item마다 입력" />}
       <Form.Item
         label="Section Key"
         htmlFor="sec-key"
@@ -197,7 +288,7 @@ function SectionPanel({
       {/* The common Section is always named Common (spec.md → Section). */}
       {section.subcatType && (
         <Form.Item
-          label="이름"
+          label="Group 이름"
           htmlFor="sec-name"
           validateStatus={nameError ? "error" : undefined}
           help={nameError}
@@ -244,6 +335,7 @@ function SectionPanel({
           onChange={onSectionChange}
         />
       )}
+      {section.subcatType && <RemoveGroup mode={mode} onRemove={onRemove} />}
     </Form>
   );
 }
@@ -366,24 +458,37 @@ function optionalLinkSource(input: EInput, sources: LinkSource[]): boolean {
 
 /** The SQL dialog's title after the Input label, by what the query is for. */
 const QUERY_TITLE: Partial<Record<string, string>> = {
-  OPTION: "옵션 쿼리",
+  OPTION: "조회 쿼리",
   DEFAULT: "기본값 쿼리",
   ACTION: "Action 쿼리",
 };
 
+/** Folded areas in their order; a Text's value rules fold as 입력 검증 (screens.md → S8 설정
+ * 영역). The area keys stay as the error links use them. */
 const AREA_TITLE: Record<SettingArea, string> = {
-  rules: "값 규칙",
   link: "선행 연결",
   default: "기본값",
-  key: "Input Key",
+  rules: "입력 검증",
+  key: "위치와 Input Key",
 };
+
+/** A note box of the settings: what is left to set (orange) or ready (green). */
+function SettingNote({ tone, title, body }: { tone: "need" | "ok"; title: string; body: string }) {
+  return (
+    <div className="reg-setting-note" style={{ background: STATE[tone].bg, color: STATE[tone].fg }}>
+      <div className="reg-setting-note-title">{title}</div>
+      <div>{body}</div>
+    </div>
+  );
+}
 
 function InputPanel(props: Props & { input: EInput }) {
   const { input, mode, codes, onInputChange: change } = props;
   const edit = mode === "edit";
-  // Basic settings stay in view; the rest folds into areas with a summary, the link ahead of
-  // the default because a Link drops the default (plan P9zk → Input 설정의 구성).
+  // Basic settings stay in view, then the settings the type needs, then folded areas with a
+  // summary; the link ahead of the default because a Link drops the default (screens.md → S8).
   const attrs = visibleAttrs(input, props.attrDefs);
+  const text = input.type === "TEXT";
   const plugins = useQuery({
     queryKey: ["action-plugins"],
     queryFn: () => apiFetch<ActionPlugin[]>("/admin/action-plugins"),
@@ -406,11 +511,12 @@ function InputPanel(props: Props & { input: EInput }) {
     pluginLabel: (key) => plugins.data?.find((p) => p.key === key)?.label,
     issues,
   });
-  // A new Dropdown, Button or Checkbox needs its value rules set; an area with an error or a
-  // warning opens when it is drawn and whenever a new one comes in.
+  // A set default or a Text's pattern opens its area; an area with an error or a warning opens
+  // when it is drawn and whenever a new one comes in.
   const flagged = Object.keys(issues).join(",");
   const [open, setOpen] = useState<string[]>(() => [
-    ...(input.isNew && input.type !== "TEXT" ? ["rules"] : []),
+    ...(text && getAttr(input, "regex")[0] ? ["rules"] : []),
+    ...(["STATIC", "QUERY"].includes(getAttr(input, "default_source")[0]) ? ["default"] : []),
     ...Object.keys(issues),
   ]);
   const [seenFlagged, setSeenFlagged] = useState(flagged);
@@ -428,10 +534,19 @@ function InputPanel(props: Props & { input: EInput }) {
   const isDefault = (d: InputTypeAttrDef) => d.attrKey.startsWith("default_");
   const attrItem = (d: InputTypeAttrDef) => (
     <Fragment key={d.attrKey}>
+      {d.attrKey === "option_query_id" && (
+        <Typography.Paragraph style={{ fontSize: 12, marginBottom: 8 }}>
+          ADMIN Query로 선택 목록을 가져옵니다.
+        </Typography.Paragraph>
+      )}
       <Form.Item
-        label={d.label}
+        // The option source is a switch whose two choices name themselves, and the option
+        // query is introduced by the sentence above.
+        label={
+          ["option_source", "option_query_id"].includes(d.attrKey) ? undefined : attrLabel(d, input)
+        }
         htmlFor={`attr-${d.attrKey}`}
-        extra={d.attrKey === "default_source" ? defaultHelp(input) : ATTR_HELP[d.attrKey]}
+        extra={attrHelp(d.attrKey, input)}
       >
         {d.attrKey === "action_key" ? (
           <PluginFields
@@ -455,6 +570,14 @@ function InputPanel(props: Props & { input: EInput }) {
       )}
     </Fragment>
   );
+  const typeField = (
+    <TypeField
+      input={input}
+      codes={codes}
+      disabled={!edit || !input.isNew}
+      onInputChange={change}
+    />
+  );
   const areas: Partial<Record<SettingArea, ReactNode>> = {
     rules: attrs.filter((d) => !isDefault(d)).map(attrItem),
     link: props.linkSources && (
@@ -476,20 +599,46 @@ function InputPanel(props: Props & { input: EInput }) {
         attrs.filter(isDefault).map(attrItem)
       ),
     key: (
-      <Form.Item
-        label="Input Key"
-        htmlFor="in-key"
-        extra={<KeyHelp kind="input" value={input.inputKey} />}
-      >
-        <Input
-          id="in-key"
-          value={input.inputKey}
-          disabled={!edit || !input.isNew}
-          onChange={(e) => change({ ...input, inputKey: e.target.value })}
-        />
-      </Form.Item>
+      <>
+        {props.inputSubcat != null && props.ownerName !== undefined && (
+          <div style={{ marginBottom: 16, fontSize: 12 }}>
+            <div>{`${props.ownerName} · Item별 Input Group`}</div>
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              생성 후에는 소속 Section을 바꿀 수 없습니다.
+            </Typography.Text>
+          </div>
+        )}
+        {props.groups && props.inputSubcat == null && (
+          <Form.Item label="Input 위치" htmlFor="in-group">
+            <Select
+              id="in-group"
+              value={input.inputGroup ?? ""}
+              disabled={!edit}
+              onChange={(g: string) => props.onInputGroupChange?.(input.uid, g || null)}
+              options={[
+                { value: "", label: "Common · 별도 Group 없음" },
+                ...props.groups.map((g) => ({ value: g, label: g })),
+              ]}
+            />
+          </Form.Item>
+        )}
+        {typeField}
+        <Form.Item
+          label="Input Key"
+          htmlFor="in-key"
+          extra={<KeyHelp kind="input" value={input.inputKey} />}
+        >
+          <Input
+            id="in-key"
+            value={input.inputKey}
+            disabled={!edit || !input.isNew}
+            onChange={(e) => change({ ...input, inputKey: e.target.value })}
+          />
+        </Form.Item>
+      </>
     ),
   };
+  const rulesIssue = summary.rules?.issue;
   return (
     <Form layout="vertical">
       {props.referencedBy && props.referencedBy.length > 0 && (
@@ -497,7 +646,7 @@ function InputPanel(props: Props & { input: EInput }) {
           {`후행이 참조합니다: ${props.referencedBy.join(", ")}`}
         </Typography.Paragraph>
       )}
-      <Form.Item label="라벨" htmlFor="in-label">
+      <Form.Item label="Input 이름" htmlFor="in-label" required>
         <Input
           id="in-label"
           value={input.label}
@@ -505,86 +654,131 @@ function InputPanel(props: Props & { input: EInput }) {
           onChange={(e) => change({ ...input, label: e.target.value })}
         />
       </Form.Item>
-      <Form.Item label="타입" htmlFor="in-type">
-        <Select
-          id="in-type"
-          value={input.type}
-          disabled={!edit || !input.isNew}
-          onChange={(type: InputType) => {
-            // Rules and defaults belong to the type, so a new type starts without them.
-            const apply = () => change({ ...input, type, attrs: [], options: [], querySql: {} });
-            const set =
-              input.attrs.length > 0 ||
-              input.options.length > 0 ||
-              Object.keys(input.querySql).length > 0;
-            if (!set) return apply();
-            Modal.confirm({
-              title: "타입을 바꾸면 값 규칙·기본값 설정이 지워집니다",
-              okText: "바꾸기",
-              cancelText: "취소",
-              onOk: apply,
-            });
-          }}
-          options={(codes.INPUT_TYPE ?? []).map((c) => ({ value: c.code, label: c.name }))}
-        />
-      </Form.Item>
-      {props.inputSubcat != null && props.ownerName !== undefined && (
-        <Form.Item label="소속" htmlFor="in-owner">
-          <Input id="in-owner" value={props.ownerName} disabled />
-        </Form.Item>
-      )}
-      {props.groups && props.inputSubcat == null && (
-        <Form.Item label="Input Group" htmlFor="in-group">
-          <Select
-            id="in-group"
-            value={input.inputGroup ?? ""}
-            disabled={!edit}
-            onChange={(g: string) => props.onInputGroupChange?.(input.uid, g || null)}
-            options={[
-              { value: "", label: "없음(Common)" },
-              ...props.groups.map((g) => ({ value: g, label: g })),
-            ]}
-          />
-        </Form.Item>
-      )}
-      <Form.Item label="설명" htmlFor="in-desc">
+      <Form.Item
+        label="설명 · Description"
+        htmlFor="in-desc"
+        extra="입력 화면에서 사용자에게 보이는 안내입니다."
+      >
         <Input.TextArea
           id="in-desc"
           value={input.description ?? ""}
+          placeholder="어떤 정보인지, 어떻게 입력하면 되는지 알려 주세요."
           disabled={mode === "readonly"}
-          autoSize={{ minRows: 1, maxRows: 4 }}
+          autoSize={{ minRows: 2, maxRows: 4 }}
           onChange={(e) => change({ ...input, description: e.target.value || null })}
         />
       </Form.Item>
-      <Space style={{ marginBottom: 16 }}>
+      <Space style={{ marginBottom: 8 }}>
         <Switch
-          aria-label="필수"
+          aria-label="필수 입력"
           checked={input.required}
           disabled={!edit}
           onChange={(required) => change({ ...input, required })}
         />
-        필수
+        필수 입력
       </Space>
+      <Typography.Paragraph type="secondary" style={{ fontSize: 12 }}>
+        Input 설정은 Draft 저장 후 발행해야 적용됩니다.
+      </Typography.Paragraph>
+      {text ? (
+        <SettingNote
+          tone="ok"
+          title="바로 사용할 수 있는 Input이에요"
+          body="텍스트를 직접 받습니다. 필요하면 설명이나 기본값을 더해 주세요."
+        />
+      ) : (
+        summary.rules && (
+          <section className="reg-setting-area" aria-label={typeAreaTitle(input)}>
+            <div className="reg-setting-area-head">
+              <strong>{typeAreaTitle(input)}</strong>
+              <span>이 타입에 필요한 설정</span>
+            </div>
+            {input.type !== "CHECKBOX" &&
+              (cardSummary(input, {
+                attrDefs: props.attrDefs,
+                pluginLabel: () => undefined,
+              }).needs === "선택지 설정 필요" ? (
+                <SettingNote
+                  tone="need"
+                  title="다음으로, 선택지를 정해 주세요"
+                  body="사용자가 고를 수 있는 목록이 있어야 이 Input을 사용할 수 있어요."
+                />
+              ) : (
+                <SettingNote
+                  tone="ok"
+                  title="선택지가 준비되었어요"
+                  body="기본값은 아래에서 선택적으로 지정할 수 있어요."
+                />
+              ))}
+            {areas.rules}
+            {rulesIssue && (
+              <div
+                style={{
+                  fontSize: 12,
+                  color: rulesIssue.startsWith("오류") ? STATE.error.fg : C.warn,
+                }}
+              >
+                {rulesIssue}
+              </div>
+            )}
+          </section>
+        )
+      )}
       <Collapse
         size="small"
         activeKey={open}
         onChange={(keys) => setOpen(typeof keys === "string" ? [keys] : keys)}
         items={(Object.keys(AREA_TITLE) as SettingArea[])
-          .filter((key) => summary[key] && areas[key] !== undefined)
+          .filter((key) => summary[key] && areas[key] !== undefined && (key !== "rules" || text))
           .map((key) => ({
             key,
             label: AREA_TITLE[key],
-            extra: <AreaSummary {...summary[key]!} />,
+            extra: <AreaSummary {...summary[key]!} kind={key === "key" ? "상세" : "선택 사항"} />,
             children: areas[key],
           }))}
       />
+      {edit && props.onMove && (
+        <div className="reg-setting-foot">
+          <Space size={4}>
+            <Button
+              size="small"
+              icon={<ArrowUpOutlined />}
+              aria-label="위로"
+              disabled={props.first}
+              onClick={() => props.onMove?.(-1)}
+            />
+            <Button
+              size="small"
+              icon={<ArrowDownOutlined />}
+              aria-label="아래로"
+              disabled={props.last}
+              onClick={() => props.onMove?.(1)}
+            />
+            <span>같은 구역 안에서 이동</span>
+          </Space>
+          {props.onRemove && (
+            <Button
+              size="small"
+              type="text"
+              danger
+              icon={<DeleteOutlined />}
+              aria-label="삭제"
+              onClick={props.onRemove}
+            />
+          )}
+        </div>
+      )}
     </Form>
   );
 }
 
-function AreaSummary({ text, issue }: { text: string; issue?: string }) {
+const typeAreaTitle = (input: EInput) =>
+  input.type === "CHECKBOX" ? "체크할 때의 동작" : "선택지 설정";
+
+function AreaSummary({ text, issue, kind }: { text: string; issue?: string; kind: string }) {
   return (
     <span style={{ fontSize: 11, color: C.muted }}>
+      <span style={{ marginRight: 6 }}>{kind}</span>
       {issue && (
         <b
           style={{
@@ -597,6 +791,44 @@ function AreaSummary({ text, issue }: { text: string; issue?: string }) {
       )}
       {text}
     </span>
+  );
+}
+
+function TypeField({
+  input,
+  codes,
+  disabled,
+  onInputChange: change,
+}: {
+  input: EInput;
+  codes: CodeList;
+  disabled: boolean;
+  onInputChange: (next: EInput) => void;
+}) {
+  return (
+    <Form.Item label="타입" htmlFor="in-type">
+      <Select
+        id="in-type"
+        value={input.type}
+        disabled={disabled}
+        onChange={(type: InputType) => {
+          // Rules and defaults belong to the type, so a new type starts without them.
+          const apply = () => change({ ...input, type, attrs: [], options: [], querySql: {} });
+          const set =
+            input.attrs.length > 0 ||
+            input.options.length > 0 ||
+            Object.keys(input.querySql).length > 0;
+          if (!set) return apply();
+          Modal.confirm({
+            title: "타입을 바꾸면 선택지·기본값 설정이 지워집니다",
+            okText: "바꾸기",
+            cancelText: "취소",
+            onOk: apply,
+          });
+        }}
+        options={(codes.INPUT_TYPE ?? []).map((c) => ({ value: c.code, label: c.name }))}
+      />
+    </Form.Item>
   );
 }
 
@@ -725,6 +957,18 @@ function AttrField({
   const noneByDefault = def.attrKey === "default_source";
   switch (def.valueKind) {
     case "CODE": {
+      if (def.attrKey === "option_source")
+        // [직접 목록 작성] [쿼리로 가져오기]; nothing is picked until the ADMIN picks one.
+        return (
+          <Segmented<string>
+            id={id}
+            aria-label={def.label}
+            disabled={disabled}
+            value={values[0] ?? (null as unknown as string)}
+            onChange={(v) => set([v])}
+            options={(codes.OPTION_SOURCE ?? []).map((c) => ({ value: c.code, label: c.name }))}
+          />
+        );
       // The default source follows the option source; a fixed one is 정적 목록 there (P9zu).
       const allowed = noneByDefault ? defaultSources(input) : null;
       const name = (c: { code: string; name: string }) =>
@@ -734,6 +978,8 @@ function AttrField({
           id={id}
           allowClear={!noneByDefault}
           disabled={disabled}
+          // A Checkbox without an Action only records whether it was checked.
+          placeholder={def.attrKey === "action_type" ? "확인 여부만 받기" : undefined}
           value={values[0] ?? (noneByDefault ? "NONE" : undefined)}
           onChange={(v?: string) => set(v ? [v] : [])}
           options={(codes[def.attrKey.toUpperCase()] ?? [])
@@ -779,6 +1025,13 @@ function AttrField({
             inputs: templateInputs ?? [],
           }}
           openSeq={openSeq}
+          buttonLabel={
+            def.attrKey === "option_query_id"
+              ? values[0]
+                ? "조회 쿼리 편집"
+                : "조회 쿼리 작성"
+              : undefined
+          }
         />
       );
     }
@@ -795,7 +1048,7 @@ function AttrField({
             mode={many ? "multiple" : undefined}
             allowClear
             disabled={disabled}
-            placeholder="정적 옵션에서 선택"
+            placeholder="기본값 없음"
             value={many ? values : values[0]}
             options={options}
             onChange={(v?: string | string[]) =>
@@ -810,6 +1063,7 @@ function AttrField({
         <Input
           id={id}
           disabled={disabled}
+          placeholder={def.attrKey === "regex" ? "예: ^[A-Z][A-Z0-9_]*$" : undefined}
           value={values[0] ?? ""}
           onChange={(e) => set(e.target.value ? [e.target.value] : [])}
         />
@@ -955,48 +1209,78 @@ function OptionsEditor({
     if (!over || active.id === over.id) return;
     change(withOptions(input, arrayMove(input.options, Number(active.id), Number(over.id))));
   };
+  // A direct list (screens.md → S8 → 선택지 설정): display name first, the saved value second.
   return (
-    <Space orientation="vertical" style={{ width: "100%" }}>
-      <Typography.Text strong>정적 옵션</Typography.Text>
-      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-        <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-          {input.options.map((o, i) => (
-            <OptionRow
-              key={i}
-              id={ids[i]}
-              option={o}
-              disabled={disabled}
-              onChange={(patch) => setOption(i, patch)}
-              onDelete={() =>
-                change(
-                  withOptions(
-                    input,
-                    input.options.filter((_, j) => j !== i),
-                  ),
-                )
-              }
-            />
-          ))}
-        </SortableContext>
-      </DndContext>
-      <Button
-        disabled={disabled}
-        onClick={() => change({ ...input, options: [...input.options, { value: "", label: "" }] })}
-      >
-        옵션 추가
-      </Button>
-    </Space>
+    <div className="reg-option-editor">
+      {input.options.length === 0 ? (
+        <div className="reg-option-empty">
+          <div>아직 선택지가 없습니다.</div>
+          <div>선택지를 추가하고 표시 이름과 저장 값을 작성하세요.</div>
+        </div>
+      ) : (
+        <>
+          {!disabled && <div className="reg-option-note">핸들을 끌어 표시 순서를 바꾸세요.</div>}
+          <div className="reg-option-head" aria-hidden="true">
+            <span>표시 이름</span>
+            <span>저장 값</span>
+          </div>
+          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+            <SortableContext items={ids} strategy={verticalListSortingStrategy}>
+              {input.options.map((o, i) => (
+                <OptionRow
+                  key={i}
+                  id={ids[i]}
+                  n={i + 1}
+                  option={o}
+                  disabled={disabled}
+                  onChange={(patch) => setOption(i, patch)}
+                  onDelete={() =>
+                    change(
+                      withOptions(
+                        input,
+                        input.options.filter((_, j) => j !== i),
+                      ),
+                    )
+                  }
+                />
+              ))}
+            </SortableContext>
+          </DndContext>
+        </>
+      )}
+      <div className="reg-option-foot">
+        <Button
+          type="link"
+          size="small"
+          icon={<PlusOutlined />}
+          disabled={disabled}
+          aria-label="선택지 추가"
+          onClick={() =>
+            change({ ...input, options: [...input.options, { value: "", label: "" }] })
+          }
+        >
+          선택지 추가
+        </Button>
+        <span>위에서부터 표시됩니다</span>
+      </div>
+      <div className="reg-option-note">
+        표시 이름은 사용자에게 보이고, 저장 값은 내부에서 사용됩니다.
+      </div>
+    </div>
   );
 }
 
 function OptionRow({
   id,
+  n,
   option,
   disabled,
   onChange,
   onDelete,
 }: {
   id: string;
+  /** 1-based position, in the row's accessible names ("선택지 2 삭제"). */
+  n: number;
   option: Option;
   disabled: boolean;
   onChange: (patch: Partial<Option>) => void;
@@ -1024,29 +1308,29 @@ function OptionRow({
           {...attributes}
           {...listeners}
           ref={setActivatorNodeRef}
-          aria-label="옵션 옮기기"
+          aria-label={`선택지 ${n} 이동`}
         />
       )}
       <Input
-        aria-label="옵션 값"
-        placeholder="값"
-        value={option.value}
-        disabled={disabled}
-        onChange={(e) => onChange({ value: e.target.value })}
-      />
-      <Input
-        aria-label="옵션 이름"
+        aria-label={`선택지 ${n} 표시 이름`}
         placeholder="표시 이름"
         value={option.label}
         disabled={disabled}
         onChange={(e) => onChange({ label: e.target.value })}
+      />
+      <Input
+        aria-label={`선택지 ${n} 저장 값`}
+        placeholder="저장 값"
+        value={option.value}
+        disabled={disabled}
+        onChange={(e) => onChange({ value: e.target.value })}
       />
       {!disabled && (
         <Button
           size="small"
           type="text"
           icon={<CloseOutlined />}
-          aria-label="옵션 삭제"
+          aria-label={`선택지 ${n} 삭제`}
           onClick={onDelete}
         />
       )}

@@ -14,6 +14,8 @@ type Props = {
   inputBinds: InputBinds;
   /** A new number opens the dialog (an error link points at this query). */
   openSeq?: number;
+  /** The open button's name; the option query says 조회 쿼리 작성/편집 (P9zw). */
+  buttonLabel?: string;
 };
 
 // A query attribute of an S8 Input: the SQL's first line in the panel, the editor in a wide
@@ -27,6 +29,7 @@ export function QueryModal({
   readOnly,
   inputBinds,
   openSeq,
+  buttonLabel = "SQL 편집 · 테스트",
 }: Props) {
   const [open, setOpen] = useState(false);
   const [seenSeq, setSeenSeq] = useState<number>();
@@ -45,7 +48,7 @@ export function QueryModal({
         {firstLine || "쿼리를 입력하세요"}
       </Typography.Text>
       <Button size="small" onClick={() => setOpen(true)}>
-        SQL 편집 · 테스트
+        {buttonLabel}
       </Button>
       <Modal
         open={open}

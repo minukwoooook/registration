@@ -6,11 +6,12 @@ import {
   textInput,
   unique,
 } from "../helpers/api";
-import { openArea } from "../helpers/s8";
+import { addInput, openArea } from "../helpers/s8";
 import { shell } from "../helpers/shell";
 
-// P9zk: the Input settings fold into areas with summaries, queries are edited in a SQL dialog,
-// and an error link leads to the place to fix it (plan P9zk → 통합 시나리오).
+// P9zk: the Input settings fold their details into areas with summaries, queries are edited in
+// a SQL dialog, and an error link leads to the place to fix it (plan P9zk → 통합 시나리오).
+// Since P9zw the options (선택지 설정) are not folded and the card sums them up.
 
 const header = (app: FrameLocator, title: string) =>
   app
@@ -18,20 +19,23 @@ const header = (app: FrameLocator, title: string) =>
     .locator(".ant-collapse-header")
     .filter({ hasText: new RegExp(`^${title}`) });
 
+const options = (app: FrameLocator) =>
+  app
+    .getByRole("region", { name: "설정 영역" })
+    .getByRole("region", { name: "선택지 설정" });
+
+const card = (app: FrameLocator, name: string) =>
+  app
+    .getByRole("region", { name: "폼 구성 영역" })
+    .getByRole("button", { name, exact: true });
+
 async function pick(app: FrameLocator, label: string, option: string) {
   await app.getByLabel(label, { exact: true }).click();
   await app.getByTitle(option, { exact: true }).last().click();
 }
 
-async function addDropdown(app: FrameLocator, label: string) {
-  await app.getByRole("button", { name: "+ 추가", exact: true }).click();
-  await app.getByRole("button", { name: "Input 추가", exact: true }).click();
-  const d = app.getByRole("dialog", { name: "Input 추가" });
-  await d.getByLabel("라벨").fill(label);
-  await d.getByLabel("타입").click();
-  await app.getByTitle("Dropdown", { exact: true }).click();
-  await d.getByRole("button", { name: "추가" }).click();
-  await expect(d).toBeHidden();
+async function source(app: FrameLocator, name: string) {
+  await options(app).getByText(name, { exact: true }).click();
 }
 
 async function save(app: FrameLocator) {
@@ -41,6 +45,8 @@ async function save(app: FrameLocator) {
     .click();
   await expect(app.getByText("저장됨")).toBeVisible();
 }
+
+const queryButton = /^조회 쿼리 (작성|편집)$/;
 
 test("ADMIN sets an Input up through folded areas and a SQL dialog, then fixes a refusal from its link", async ({
   page,
@@ -65,25 +71,25 @@ test("ADMIN sets an Input up through folded areas and a SQL dialog, then fixes a
   await page.goto(shell("adm01", `/admin/systems/${id}?tab=inputs`));
   const app = page.frameLocator("#app");
 
-  // A new Dropdown opens its value rules; the static list is summed up in the header.
-  await addDropdown(app, "Run Env");
-  await expect(header(app, "값 규칙")).toHaveAttribute("aria-expanded", "true");
-  await pick(app, "옵션 출처", "정적 목록");
-  for (const [value, name] of [
-    ["linux", "Linux"],
-    ["windows", "Windows"],
-  ]) {
-    await app.getByRole("button", { name: "옵션 추가" }).click();
-    await app.getByLabel("옵션 값").last().fill(value);
-    await app.getByLabel("옵션 이름").last().fill(name);
+  // A new Dropdown shows its options area; the card sums the direct list up.
+  await addInput(app, "Run Env", { type: "Dropdown" });
+  await expect(options(app)).toContainText("다음으로, 선택지를 정해 주세요");
+  await source(app, "직접 목록 작성");
+  for (const [n, value, name] of [
+    [1, "linux", "Linux"],
+    [2, "windows", "Windows"],
+  ] as const) {
+    await app.getByRole("button", { name: "선택지 추가" }).click();
+    await app.getByLabel(`선택지 ${n} 저장 값`).fill(value);
+    await app.getByLabel(`선택지 ${n} 표시 이름`).fill(name);
   }
-  await expect(header(app, "값 규칙")).toContainText("정적 목록 · 2개");
+  await expect(card(app, "Run Env")).toContainText("Linux · Windows");
 
   // The query is edited and tested in its dialog; the SQL stays while the source goes back and forth.
-  await pick(app, "옵션 출처", "쿼리");
-  await app.getByRole("button", { name: "SQL 편집 · 테스트" }).click();
+  await source(app, "쿼리로 가져오기");
+  await app.getByRole("button", { name: queryButton }).click();
   const sqlDialog = app.locator(".ant-modal-wrap:visible").last();
-  await expect(sqlDialog.getByText("Run Env · 옵션 쿼리")).toBeVisible();
+  await expect(sqlDialog.getByText("Run Env · 조회 쿼리")).toBeVisible();
   await sqlDialog
     .getByLabel("SQL")
     .fill("SELECT 'linux' VALUE, 'Linux' LABEL FROM DUAL");
@@ -95,16 +101,14 @@ test("ADMIN sets an Input up through folded areas and a SQL dialog, then fixes a
     .getByRole("button", { name: "닫기" })
     .click();
   await expect(sqlDialog).toBeHidden();
-  await expect(
-    app.getByRole("button", { name: "SQL 편집 · 테스트" }),
-  ).toBeFocused();
-  await pick(app, "옵션 출처", "정적 목록");
-  await expect(header(app, "값 규칙")).toContainText("정적 목록 · 2개");
-  await pick(app, "옵션 출처", "쿼리");
+  await expect(app.getByRole("button", { name: queryButton })).toBeFocused();
+  await source(app, "직접 목록 작성");
+  await expect(card(app, "Run Env")).toContainText("Linux · Windows");
+  await source(app, "쿼리로 가져오기");
   await expect(
     app.getByText("SELECT 'linux' VALUE, 'Linux' LABEL FROM DUAL"),
   ).toBeVisible();
-  await pick(app, "옵션 출처", "정적 목록");
+  await source(app, "직접 목록 작성");
 
   await openArea(app, "기본값");
   await pick(app, "기본값 출처", "정적 목록");
@@ -112,10 +116,7 @@ test("ADMIN sets an Input up through folded areas and a SQL dialog, then fixes a
   await expect(header(app, "기본값")).toContainText("정적 목록 · 1개");
 
   // A Link drops the default, and the summaries say so.
-  await app
-    .getByRole("region", { name: "폼 편집 영역" })
-    .getByRole("button", { name: "Spec Path", exact: true })
-    .click();
+  await card(app, "Spec Path").click();
   await openArea(app, "선행 연결");
   await app.getByLabel("연결 원본").click();
   await app
@@ -145,31 +146,24 @@ test("ADMIN sets an Input up through folded areas and a SQL dialog, then fixes a
   // the query's SQL dialog.
   await app.getByRole("tab", { name: "입력 정의" }).click();
   await app.getByRole("button", { name: "편집 시작" }).click();
-  await addDropdown(app, "Target");
-  await pick(app, "옵션 출처", "쿼리");
-  await expect(header(app, "값 규칙")).toContainText("오류 1");
+  await addInput(app, "Target", { type: "Dropdown" });
+  await source(app, "쿼리로 가져오기");
+  await expect(options(app)).toContainText("오류 1");
   await save(app);
   await app.getByRole("button", { name: "버전 발행" }).click();
   const link = app
     .getByRole("button", { name: /^common › target: 예제에서 바꿀 곳/ })
     .first();
-  await app
-    .getByRole("region", { name: "폼 편집 영역" })
-    .getByRole("button", { name: "Run Env", exact: true })
-    .click();
+  await card(app, "Run Env").click();
   await link.click();
-  await expect(
-    app
-      .getByRole("region", { name: "폼 편집 영역" })
-      .getByRole("button", { name: "Target", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true");
+  await expect(card(app, "Target")).toHaveAttribute("aria-pressed", "true");
   const target = app.locator(".ant-modal-wrap:visible").last();
-  await expect(target.getByText("Target · 옵션 쿼리")).toBeVisible();
+  await expect(target.getByText("Target · 조회 쿼리")).toBeVisible();
   await target.getByLabel("SQL").fill("SELECT 'a' VALUE, 'A' LABEL FROM DUAL");
   await target
     .locator(".ant-modal-footer")
     .getByRole("button", { name: "닫기" })
     .click();
-  await expect(header(app, "값 규칙")).not.toContainText("오류");
+  await expect(options(app)).not.toContainText("오류");
   expect(errors).toEqual([]);
 });

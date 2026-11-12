@@ -8,6 +8,7 @@ import {
   textInput,
   unique,
 } from "../helpers/api";
+import { showMode } from "../helpers/s8";
 import { shell } from "../helpers/shell";
 
 test("S8 scrolls each editor region and restores the form, with accessible add cards", async ({
@@ -53,10 +54,10 @@ test("S8 scrolls each editor region and restores the form, with accessible add c
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(shell("adm01", `/admin/systems/${id}?tab=inputs`));
   const app = page.frameLocator("#app");
-  const canvas = app.getByRole("region", { name: "폼 편집 영역" });
+  const canvas = app.getByRole("region", { name: "폼 구성 영역" });
   const settings = app.getByRole("region", { name: "설정 영역" });
   const shortcuts = app.getByRole("navigation", { name: "Group 바로가기" });
-  await expect(settings.getByLabel("라벨")).toHaveValue("실행 환경");
+  await expect(settings.getByLabel("Input 이름")).toHaveValue("실행 환경");
 
   for (const width of [1440, 1100]) {
     await page.setViewportSize({ width, height: 1000 });
@@ -118,8 +119,8 @@ test("S8 scrolls each editor region and restores the form, with accessible add c
       (await shortcuts.boundingBox())!.y - (await canvas.boundingBox())!.y,
     ),
   ).toBeLessThanOrEqual(1);
-  await app.getByRole("tab", { name: "미리보기" }).click();
-  await app.getByRole("tab", { name: "편집", exact: true }).click();
+  await showMode(app, "미리보기");
+  await showMode(app, "폼 구성");
   await expect.poll(() => canvas.evaluate((node) => node.scrollTop)).toBe(400);
 
   const handle = canvas.getByRole("button", {
@@ -148,41 +149,24 @@ test("S8 scrolls each editor region and restores the form, with accessible add c
   await page.mouse.up();
   expect(await canvas.evaluate(() => scrollY)).toBe(pageY);
 
-  const add = app.getByRole("button", { name: "+ 추가", exact: true });
-  await add.click();
-  const choices = app.getByRole("dialog", { name: "무엇을 추가할까요?" });
-  await expect(choices.getByText("현재 위치: Block별")).toBeVisible();
-  await expect(choices.getByRole("button", { name: "취소" })).toHaveCount(0);
-  await choices
-    .getByRole("button", { name: "Input 추가", exact: true })
-    .focus();
-  await page.keyboard.press("Tab");
-  await expect(
-    choices.getByRole("button", { name: "Group 추가", exact: true }),
-  ).toBeFocused();
+  // The head row opens each dialog directly (P9zw); the Group's kinds are radio cards.
+  const addGroup = app.getByRole("button", { name: "Group 추가", exact: true });
+  const addInput = app.getByRole("button", { name: "Input 추가", exact: true });
+  await addGroup.focus();
   await page.keyboard.press("Enter");
-  const group = app.getByRole("dialog", { name: "Group 추가" });
-  await expect(group.getByText("이 정보는 몇 번 입력받나요?")).toBeVisible();
-  // Each example box is its name followed by a small input, so match the box's whole text.
-  await expect(group.locator(".reg-add-example-box")).toHaveText([
-    /^Environment\s*Workspace Path$/,
-    /^CPU\s*Config Path$/,
-    /^GPU\s*Config Path$/,
-  ]);
-  await expect(
-    group.getByText("Workspace Path", { exact: true }),
-  ).toBeVisible();
-  await expect(group.getByText("Config Path", { exact: true })).toHaveCount(2);
-  await group.getByLabel("이름", { exact: true }).fill("Review");
-  await group.getByRole("button", { name: "추가", exact: true }).click();
+  const group = app.getByRole("dialog", { name: "Input을 Group으로 묶기" });
+  await expect(group.getByText("어떻게 묶을까요?")).toBeVisible();
+  await group.getByLabel("Group 이름").fill("Review");
+  await group.getByRole("button", { name: "Group 만들기" }).click();
   const review = canvas.getByRole("button", { name: "Review", exact: true });
   await expect(review).toHaveAttribute("aria-pressed", "true");
   await expect(review).toBeInViewport();
-  await add.click();
-  await expect(choices.getByText("현재 위치: Review")).toBeVisible();
-  await choices.press("Escape");
-  await expect(choices).toBeHidden();
-  await expect(add).toBeFocused();
+  await addInput.click();
+  const input = app.getByRole("dialog", { name: "Input 추가" });
+  await expect(input.locator(".ant-select")).toContainText("Review");
+  await input.press("Escape");
+  await expect(input).toBeHidden();
+  await expect(addInput).toBeFocused();
 
   await page.setViewportSize({ width: 820, height: 1000 });
   expect(
@@ -193,21 +177,23 @@ test("S8 scrolls each editor region and restores the form, with accessible add c
   await expect(drawer).toBeVisible();
   await drawer.press("Escape");
   await expect(drawer).toBeHidden();
-  await add.click();
-  await choices
-    .getByRole("button", { name: "Group 추가", exact: true })
-    .click();
+  await addGroup.click();
   const once = group
-    .getByRole("radio", { name: /한 번 입력받기/ })
+    .getByRole("radio", { name: /관련된 Input을 한곳에 모으기/ })
     .locator("..")
     .locator("..");
   const item = group
-    .getByRole("radio", { name: /Item마다 입력받기/ })
+    .getByRole("radio", { name: /Item마다 같은 Input 받기/ })
     .locator("..")
     .locator("..");
-  const onceBox = await once.boundingBox();
-  const itemBox = await item.boundingBox();
-  expect(itemBox!.y).toBeGreaterThanOrEqual(onceBox!.y + onceBox!.height);
+  // The dialog zooms in as it opens; measure until the cards stack once it has settled.
+  await expect
+    .poll(async () => {
+      const onceBox = await once.boundingBox();
+      const itemBox = await item.boundingBox();
+      return itemBox!.y >= onceBox!.y + onceBox!.height;
+    })
+    .toBe(true);
   expect(
     await app
       .locator("html")

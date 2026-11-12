@@ -94,8 +94,7 @@ export function violationArea(
 }
 
 function rulesText(input: EInput, ctx: SummaryContext): string {
-  if (input.type === "TEXT")
-    return getAttr(input, "regex")[0] ? "형식 검사 사용" : "형식 검사 없음";
+  if (input.type === "TEXT") return getAttr(input, "regex")[0] ? "입력 검증 규칙 있음" : "없음";
   if (input.type === "CHECKBOX") {
     const type = getAttr(input, "action_type")[0];
     if (type === "SQL") return "SQL 검증";
@@ -114,6 +113,64 @@ function rulesText(input: EInput, ctx: SummaryContext): string {
         : "옵션 출처 미설정";
   if (input.type !== "BUTTON") return text;
   return `${text} · ${getAttr(input, "multi_yn")[0] === "Y" ? "다중 선택" : "단일 선택"}`;
+}
+
+export type CardSummary = {
+  /** An orange tag: what the ADMIN still has to set. */
+  needs?: "선택지 설정 필요" | "설정 확인 필요";
+  text?: string;
+  /** The options come from a query (the `조회 쿼리` tag). */
+  query?: boolean;
+  /** The default's display name (the purple `기본값 <이름>` tag). */
+  defaultName?: string;
+};
+
+/** The summary line of an S8 Input card (screens.md → S8 → 폼 구성 영역). What is missing
+ * follows the refusals of a save (draft_validator) and adds no rule of its own. */
+export function cardSummary(
+  input: EInput,
+  ctx: Pick<SummaryContext, "attrDefs" | "pluginLabel"> & { rejected?: boolean },
+): CardSummary {
+  const has = (key: string) => getAttr(input, key).length > 0 || key in input.querySql;
+  const missingRequired = ctx.attrDefs.some(
+    (d) => d.inputType === input.type && d.required && !has(d.attrKey),
+  );
+  const defaultName = cardDefault(input);
+  const tags = defaultName ? { defaultName } : {};
+  if (input.type === "DROPDOWN" || input.type === "BUTTON") {
+    const source = getAttr(input, "option_source")[0];
+    if (
+      !source ||
+      (source === "STATIC" && input.options.length === 0) ||
+      (source === "QUERY" && !has("option_query_id"))
+    )
+      return { needs: "선택지 설정 필요" };
+    const needs = ctx.rejected || missingRequired ? { needs: "설정 확인 필요" as const } : {};
+    if (source === "QUERY")
+      return { ...needs, text: "선택지를 쿼리로 가져옴", query: true, ...tags };
+    return { ...needs, text: input.options.map((o) => o.label).join(" · "), ...tags };
+  }
+  const needs = ctx.rejected || missingRequired ? { needs: "설정 확인 필요" as const } : {};
+  if (input.type === "CHECKBOX") {
+    const type = getAttr(input, "action_type")[0];
+    if (!type) return { ...needs, text: "확인 여부만 입력", ...tags };
+    const key = getAttr(input, "action_key")[0];
+    const name =
+      type === "PLUGIN" ? (key && (ctx.pluginLabel(key) ?? key)) || "플러그인" : "SQL 검증";
+    return { ...needs, text: `${name} 연결 · 미리보기에서는 검증하지 않음`, ...tags };
+  }
+  const text = getAttr(input, "regex")[0] ? "입력 검증 규칙 있음" : "텍스트 직접 입력";
+  return { ...needs, text, ...tags };
+}
+
+function cardDefault(input: EInput): string | undefined {
+  if (input.reuse?.mode === "LINK") return undefined;
+  const source = getAttr(input, "default_source")[0];
+  if (source === "QUERY") return "쿼리";
+  if (source !== "STATIC") return undefined;
+  const values = getAttr(input, "default_value");
+  if (!values.length) return undefined;
+  return values.map((v) => input.options.find((o) => o.value === v)?.label ?? v).join(" · ");
 }
 
 function linkText(input: EInput, ctx: SummaryContext): string {

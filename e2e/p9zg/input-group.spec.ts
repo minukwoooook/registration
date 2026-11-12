@@ -14,9 +14,10 @@ import {
   textInput,
   unique,
 } from "../helpers/api";
+import { addInputGroup, fillInputDialog, showMode } from "../helpers/s8";
 import { shell } from "../helpers/shell";
 
-// P9zg 통합 테스트: Input Group. ADMIN이 S8에서 Input Group을 만들고 폼 편집 영역에서 순서를
+// P9zg 통합 테스트: Input Group. ADMIN이 S8에서 Input Group을 만들고 폼 구성 영역에서 순서를
 // 바꿔 발행하고, 기존 Registration을 일괄 적용하면 PM S5가 같은 구역과 남은 수를 보인다.
 
 const PM = { "X-User-Id": "pm01" };
@@ -89,29 +90,17 @@ test("Input Groups made in S8 show as zones with remaining counts on S5 after a 
   });
 
   const app = await open(page, `/admin/systems/${id}?tab=inputs`, "adm01");
-  const tree = app.getByRole("region", { name: "폼 편집 영역" });
-  const preview = app.getByRole("tabpanel", {
-    name: "미리보기",
-    exact: true,
-  });
+  const tree = app.getByRole("region", { name: "폼 구성 영역" });
+  const preview = app.getByRole("region", { name: "미리보기", exact: true });
 
   // a new Input Group with one Input, and an empty one
-  for (const name of ["Environment", "Empty"]) {
-    await app.getByRole("button", { name: "+ 추가", exact: true }).click();
-    await app.getByRole("button", { name: "Group 추가", exact: true }).click();
-    const d = app.getByRole("dialog", { name: "Group 추가" });
-    await d.getByLabel("이름").fill(name);
-    await d.getByRole("button", { name: "추가" }).click();
-    await expect(d).toBeHidden();
-  }
+  for (const name of ["Environment", "Empty"]) await addInputGroup(app, name);
   await tree
     .getByRole("group", { name: "Environment", exact: true })
-    .getByRole("button", { name: "첫 Input 추가" })
+    .getByRole("button", { name: "이 Group에 Input 추가" })
     .click();
-  const add = app.getByRole("dialog", { name: "Input 추가" });
-  await add.getByLabel("라벨").fill("Env Path");
-  await add.getByRole("button", { name: "추가" }).click();
-  await expect(add).toBeHidden();
+  await fillInputDialog(app, "Env Path");
+  await expect(app.getByRole("dialog", { name: "Input 추가" })).toBeHidden();
   await expect
     .poll(() => zones(tree))
     .toEqual(["Common", "Regression", "Environment", "Empty"]);
@@ -124,24 +113,24 @@ test("Input Groups made in S8 show as zones with remaining counts on S5 after a 
     app.getByRole("menuitem", { name: "위로", exact: true }),
   ).toHaveAttribute("aria-disabled", "true");
   await page.keyboard.press("Escape");
-  await app.getByRole("tab", { name: "미리보기" }).click();
+  await showMode(app, "미리보기");
   await expect
     .poll(() => zones(preview))
     .toEqual(["Common", "Regression", "Environment"]);
   await expect(
     preview.getByRole("button", { name: /위로|아래로/ }),
   ).toHaveCount(0);
-  await app.getByRole("tab", { name: "편집", exact: true }).click();
+  await showMode(app, "폼 구성");
   await tree.getByRole("button", { name: "Environment 더보기" }).click();
   await app.getByRole("menuitem", { name: "위로", exact: true }).click();
   await expect
     .poll(() => zones(tree))
     .toEqual(["Common", "Environment", "Regression", "Empty"]);
-  await app.getByRole("tab", { name: "미리보기" }).click();
+  await showMode(app, "미리보기");
   await expect
     .poll(() => zones(preview))
     .toEqual(["Common", "Environment", "Regression"]);
-  await app.getByRole("tab", { name: "편집", exact: true }).click();
+  await showMode(app, "폼 구성");
 
   // publishing asks before the empty Input Group is dropped
   await app.getByRole("button", { name: "버전 발행" }).click();

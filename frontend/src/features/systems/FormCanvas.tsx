@@ -1,4 +1,13 @@
-import { DownOutlined, HolderOutlined, MoreOutlined, PlusOutlined } from "@ant-design/icons";
+import {
+  EditOutlined,
+  FolderOutlined,
+  FormOutlined,
+  RetweetOutlined,
+  HolderOutlined,
+  MoreOutlined,
+  PlusOutlined,
+  RightOutlined,
+} from "@ant-design/icons";
 import {
   DndContext,
   DragOverlay,
@@ -17,13 +26,14 @@ import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { useCombinedRefs } from "@dnd-kit/utilities";
 import { Button, Dropdown, Tag } from "antd";
 import { useRef, useState } from "react";
-import { C } from "../../app/theme";
+import type { InputTypeAttrDef } from "../../api/types";
+import { C, STATE } from "../../app/theme";
 import { SourceBadge } from "../../components/SourceBadge";
 import { ItemAdder } from "../registrations/InputForm";
-import { ZoneBox } from "../registrations/ZoneBox";
 import { COMMON, zonesOf, type Zone } from "../registrations/zones";
 import {
   canMoveInput,
+  getAttr,
   groupNodeId,
   moveGroupTo,
   moveInputTo,
@@ -32,6 +42,8 @@ import {
   type EInput,
   type ESection,
 } from "./definitionModel";
+import { TYPE_DESCRIPTION, TYPE_ICON } from "./inputTypes";
+import { cardSummary } from "./settingSummary";
 
 type Props = {
   state: EditorState;
@@ -45,9 +57,20 @@ type Props = {
   onRemove: (uid: string) => void;
   onRemoveGroup: (name: string) => void;
   onReorder: (state: EditorState) => void;
+  /** The empty form's [Group 먼저 만들기]. */
+  onAddGroup?: () => void;
   /** Type codes of User Defined Item Types: their zones show the PM's add area (P9zq). */
   userDefinedTypes?: string[];
+  /** Input type names by code (the INPUT_TYPE codes); a missing one shows the code. */
+  typeNames?: Record<string, string>;
+  attrDefs?: InputTypeAttrDef[];
+  pluginLabel?: (pluginKey: string) => string | undefined;
 };
+
+const typeDescription = (i: EInput) =>
+  i.type === "BUTTON" && getAttr(i, "multi_yn")[0] === "Y"
+    ? "여러 개 선택"
+    : TYPE_DESCRIPTION[i.type];
 type CanvasZone = Zone<ESection, EInput>;
 type CanvasProps = Props & { dragNode?: Node; dropRejected?: boolean };
 type Node = {
@@ -97,6 +120,7 @@ export function FormCanvas(props: Props) {
   const shown: CanvasZone[] =
     zones ??
     (common ? [{ kind: "common", name: COMMON, section: common, inputs: common.inputs }] : []);
+  const empty = !zones && !common?.inputs.length;
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -105,27 +129,31 @@ export function FormCanvas(props: Props) {
   const [dropRejected, setDropRejected] = useState(false);
   const canvasProps = { ...props, dragNode: dragging ?? undefined, dropRejected };
   const [notice, setNotice] = useState("");
-  const position = ({ active, over }: { active: Active; over: Over | null }) => {
-    const result = drop(state, active, over);
-    if (result.reason) return `놓을 수 없는 위치입니다. ${result.reason}`;
+  /** "<구역>의 N번째" for an Input, or the Group's place among its peers. */
+  const place = ({ active, over }: { active: Active; over: Over | null }, next: EditorState) => {
     const source = active.data.current?.node as Node;
     const target = over?.data.current?.node as Node;
     if (source.kind !== "input") {
       const peers =
         source.kind === "group"
-          ? (result.next.find((s) => !s.subcatType)?.groups ?? [])
-          : result.next.filter((s) => s.subcatType).map((s) => s.uid);
+          ? (next.find((s) => !s.subcatType)?.groups ?? [])
+          : next.filter((s) => s.subcatType).map((s) => s.uid);
       const at = peers.indexOf(source.kind === "group" ? source.label : source.uid) + 1;
-      return `${source.kind === "group" ? "Input Group" : "Item별 Input Group"}의 ${at}번째 위치`;
+      return `${source.kind === "group" ? "Input Group" : "Item별 Input Group"}의 ${at}번째`;
     }
     const z = shown.find((z) => zoneId(z) === target.zone)!;
-    const inputs = result.next
+    const inputs = next
       .find((s) => s.uid === z.section.uid)!
       .inputs.filter(
         (i) => z.kind === "item" || (i.inputGroup ?? null) === (z.kind === "group" ? z.name : null),
       );
-    return `${z.name}의 ${inputs.findIndex((i) => i.uid === source.uid) + 1}번째 위치`;
+    return `${z.name}의 ${inputs.findIndex((i) => i.uid === source.uid) + 1}번째`;
   };
+  const position = (event: { active: Active; over: Over | null }) => {
+    const result = drop(state, event.active, event.over);
+    return result.reason ?? `${place(event, result.next)} 위치`;
+  };
+  if (empty) return <EmptyForm {...props} />;
   return (
     <DndContext
       sensors={sensors}
@@ -160,11 +188,16 @@ export function FormCanvas(props: Props) {
         setDragging(null);
         setNotice("");
       }}
-      onDragEnd={({ active, over }) => {
-        const result = drop(state, active, over);
+      onDragEnd={(event) => {
+        const result = drop(state, event.active, event.over);
         if (result.next !== state) props.onReorder(result.next);
         setDragging(null);
-        setNotice(result.reason ?? "");
+        setNotice(
+          result.reason ??
+            (result.next !== state
+              ? `${event.active.data.current?.node.label} · ${place(event, result.next)}로 이동했어요.`
+              : ""),
+        );
       }}
     >
       {zones && (
@@ -192,7 +225,7 @@ export function FormCanvas(props: Props) {
       <div role="status" aria-label="이동 안내" className="reg-canvas-drag-status">
         {notice}
       </div>
-      <div className="reg-form-sheet">
+      <div className="reg-canvas-zones">
         <div className="reg-zones">
           {shown.map((z) => {
             const peers = shown.filter((x) => x.kind === z.kind);
@@ -303,39 +336,117 @@ function ZoneNode({
     { kind: z.kind, uid: id, label: z.name, zone: id, zoneKind: z.kind },
     props,
   );
+  const selected = props.selected === id;
   return (
     <div
-      className={`reg-canvas-zone ${props.selected === id ? "reg-canvas-selected" : ""} ${className}`}
+      className={`reg-canvas-zone reg-canvas-zone-${z.kind} ${selected ? "reg-canvas-selected" : ""} ${className}`}
     >
-      <ZoneBox
-        name={z.name}
-        selected={props.selected === id}
-        onSelect={() => props.onSelect(id)}
-        headRef={ref}
-        leading={handle}
-        extra={
-          <>
-            {props.errorKeys.has(z.section.sectionKey) && z.kind !== "group" && (
-              <Tag color="error">오류</Tag>
-            )}
-            {!props.readOnly && z.kind !== "common" && (
-              <MoveMenu
-                label={z.name}
-                first={first}
-                last={last}
-                onMove={(dir) =>
-                  z.kind === "group" ? props.onMoveGroup(z.name, dir) : props.onMove(id, dir)
-                }
-                onRemove={() =>
-                  z.kind === "group" ? props.onRemoveGroup(z.name) : props.onRemove(id)
-                }
-              />
-            )}
-          </>
-        }
-      >
-        <Inputs zone={z} props={props} />
-      </ZoneBox>
+      <div role="group" aria-label={z.name} className="reg-canvas-box">
+        <div ref={ref} data-zone-head className="reg-canvas-box-head">
+          {handle}
+          {z.kind !== "common" && (
+            <span className="reg-canvas-box-icon" aria-hidden="true">
+              {z.kind === "group" ? <FolderOutlined /> : <RetweetOutlined />}
+            </span>
+          )}
+          <button
+            type="button"
+            className="reg-canvas-box-title"
+            aria-label={z.name}
+            aria-pressed={selected}
+            onClick={() => props.onSelect(id)}
+          >
+            <span className="reg-canvas-box-name">
+              <span title={z.name} className="reg-canvas-card-name">
+                {z.name}
+              </span>
+              {z.kind !== "common" && (
+                <Tag className="reg-canvas-tag">{`${z.inputs.length}개`}</Tag>
+              )}
+            </span>
+            <span className="reg-canvas-card-type">{ZONE_SUBTITLE[z.kind]}</span>
+          </button>
+          {props.errorKeys.has(z.section.sectionKey) && z.kind !== "group" && (
+            <Tag color="error">오류</Tag>
+          )}
+          {z.kind !== "common" && (
+            <Button
+              size="small"
+              type="text"
+              icon={<EditOutlined />}
+              aria-label={`${z.name} Group 설정`}
+              onClick={() => props.onSelect(id)}
+            />
+          )}
+          {!props.readOnly && z.kind !== "common" && (
+            <MoveMenu
+              label={z.name}
+              first={first}
+              last={last}
+              onMove={(dir) =>
+                z.kind === "group" ? props.onMoveGroup(z.name, dir) : props.onMove(id, dir)
+              }
+              onRemove={() =>
+                z.kind === "group" ? props.onRemoveGroup(z.name) : props.onRemove(id)
+              }
+            />
+          )}
+        </div>
+        <div className="reg-canvas-box-body">
+          <Inputs zone={z} props={props} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const ZONE_SUBTITLE: Record<CanvasZone["kind"], string> = {
+  common: "별도 Group에 속하지 않은 Input",
+  group: "Input Group · 아래 정보를 한 번 입력",
+  item: "Item별 Input Group · 사용자가 이름 붙인 Item마다 입력",
+};
+
+/** No Input and no Group yet (screens.md → S8 → 폼 구성 영역 → 빈 폼). */
+function EmptyForm(props: Props) {
+  const common = props.state.find((s) => !s.subcatType);
+  return (
+    <div className="reg-canvas-empty-form">
+      <FormOutlined className="reg-canvas-empty-form-icon" aria-hidden="true" />
+      <div className="reg-canvas-empty-form-title">사용자에게 어떤 정보를 받을까요?</div>
+      <div className="reg-canvas-card-type">
+        Input을 추가하거나 Group을 먼저 만들어 보세요. Input은 나중에 드래그해서 Group으로 옮길 수
+        있어요.
+      </div>
+      {!props.readOnly && common && (
+        <div className="reg-canvas-empty-form-actions">
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            aria-label="첫 Input 추가"
+            onClick={() => props.onAddInput(common.uid, undefined)}
+          >
+            첫 Input 추가
+          </Button>
+          <Button onClick={props.onAddGroup}>Group 먼저 만들기</Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** What an empty zone says (screens.md → S8 → 폼 구성 영역). */
+function EmptyZone({ kind }: { kind: CanvasZone["kind"] }) {
+  if (kind === "common")
+    return <div className="reg-canvas-empty">Group에 속하지 않을 Input을 여기에 놓으세요.</div>;
+  if (kind === "item")
+    return (
+      <div className="reg-canvas-empty">이 Group에서 Item마다 받을 Input을 새로 추가하세요.</div>
+    );
+  return (
+    <div className="reg-canvas-empty">
+      <div>아직 Input이 없습니다</div>
+      <div>기존 Input을 여기에 끌어 놓거나, 아래에서 새로 추가하세요.</div>
+      <div className="reg-canvas-empty-note">Input이 없는 Group은 저장되지 않습니다</div>
     </div>
   );
 }
@@ -361,15 +472,17 @@ function Inputs({ zone: z, props }: { zone: CanvasZone; props: CanvasProps }) {
           last={n === z.inputs.length - 1}
         />
       ))}
-      {!z.inputs.length && <div style={{ color: C.muted }}>아직 Input이 없습니다</div>}
-      {!z.inputs.length && !props.readOnly && (
+      {!z.inputs.length && <EmptyZone kind={z.kind} />}
+      {!props.readOnly && z.kind !== "common" && (
         <Button
-          aria-label="첫 Input 추가"
-          type="dashed"
+          className="reg-canvas-box-add"
+          aria-label="이 Group에 Input 추가"
+          type="link"
+          size="small"
           icon={<PlusOutlined />}
           onClick={() => props.onAddInput(z.section.uid, z.kind === "group" ? z.name : undefined)}
         >
-          첫 Input 추가
+          이 Group에 Input 추가
         </Button>
       )}
       <DropEnd
@@ -403,6 +516,12 @@ function InputNode({
     { kind: "input", uid: i.uid, label: i.label, zone: zoneId(z), zoneKind: z.kind },
     props,
   );
+  const selected = props.selected === i.uid;
+  const summary = cardSummary(i, {
+    attrDefs: props.attrDefs ?? [],
+    pluginLabel: props.pluginLabel ?? (() => undefined),
+    rejected: props.errorKeys.has(i.inputKey),
+  });
   return (
     <div
       ref={ref}
@@ -430,45 +549,61 @@ function InputNode({
           }
         }}
       >
-        <span className="reg-canvas-label">
-          <span
-            title={i.label}
-            style={{
-              minWidth: 0,
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              whiteSpace: "nowrap",
-              fontSize: 12,
-              fontWeight: 600,
-            }}
-          >
-            {i.label}
-          </span>
-          {i.required && <span style={{ color: C.required }}>*</span>}
-          <span style={{ color: C.muted, fontSize: 11, marginLeft: "auto" }}>{i.type}</span>
-          {props.errorKeys.has(i.inputKey) && <Tag color="error">오류</Tag>}
+        <span className="reg-canvas-card-icon" aria-hidden="true">
+          {TYPE_ICON[i.type]}
         </span>
-        <span data-input-type={i.type} className="reg-canvas-control" aria-hidden="true">
-          {i.type === "DROPDOWN" ? (
-            <>
-              선택
-              <DownOutlined />
-            </>
-          ) : i.type === "BUTTON" ? (
-            "목록에서 선택"
-          ) : i.type === "CHECKBOX" ? (
-            <>
-              <span className="reg-canvas-checkbox" />
-              확인
-            </>
+        <span className="reg-canvas-card-body">
+          <span className="reg-canvas-label">
+            <span title={i.label} className="reg-canvas-card-name">
+              {i.label}
+            </span>
+            {i.required && <Tag className="reg-canvas-tag">필수 입력</Tag>}
+          </span>
+          <span className="reg-canvas-card-type">
+            {`${props.typeNames?.[i.type] ?? i.type} · ${typeDescription(i)}`}
+          </span>
+          <span className="reg-canvas-card-summary">
+            {summary.needs && (
+              <Tag
+                className="reg-canvas-tag"
+                style={{
+                  background: STATE.need.bg,
+                  color: STATE.need.fg,
+                  borderColor: "transparent",
+                }}
+              >
+                {summary.needs}
+              </Tag>
+            )}
+            {summary.query && <Tag className="reg-canvas-tag">조회 쿼리</Tag>}
+            {summary.text && <span>{summary.text}</span>}
+            {summary.defaultName && (
+              <Tag
+                className="reg-canvas-tag"
+                style={{
+                  background: C.defaultBg,
+                  color: C.defaultText,
+                  borderColor: "transparent",
+                }}
+              >
+                {`기본값 ${summary.defaultName}`}
+              </Tag>
+            )}
+            {i.reuse?.mode === "LINK" && (
+              <SourceBadge kind="link" from={i.reuse.systemName ?? i.reuse.systemCode} />
+            )}
+          </span>
+        </span>
+        <span className="reg-canvas-card-go">
+          {selected ? (
+            "설정 중"
           ) : (
-            "\u00a0"
+            <>
+              설정하기
+              <RightOutlined />
+            </>
           )}
         </span>
-        {i.description && <span style={{ color: C.muted, fontSize: 12 }}>{i.description}</span>}
-        {i.reuse?.mode === "LINK" && (
-          <SourceBadge kind="link" from={i.reuse.systemName ?? i.reuse.systemCode} />
-        )}
       </button>
       {!props.readOnly && (
         <MoveMenu

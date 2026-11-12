@@ -5,7 +5,7 @@ import { KeyHelp } from "./KeyHelp";
 describe("KeyHelp (screens.md → Key 칸 안내)", () => {
   it("shows where an Input Key is used, with the key filled in", () => {
     render(<KeyHelp kind="input" value="jira_key" />);
-    expect(screen.getByText(/SQL과 조회에서 이 Input을 가리키는 이름/)).toBeInTheDocument();
+    expect(screen.getByText(/자동으로 부여한 내부 식별자입니다/)).toBeInTheDocument();
     expect(screen.getByText(":in_jira_key")).toBeInTheDocument();
     expect(screen.getByText("{{in.jira_key}}")).toBeInTheDocument();
     expect(screen.getByText("INPUT_KEY = 'jira_key'")).toBeInTheDocument();
