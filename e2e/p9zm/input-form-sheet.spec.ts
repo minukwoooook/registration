@@ -105,7 +105,7 @@ test("S5 and S8 draw the input form as one centred sheet with one column", async
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
 
-  // 2. S5: a centred sheet of at most 790px, one column per zone, lines between zones
+  // 2. S5: a centred sheet of at most 790px, one column per zone, a card per zone (2026-11-13)
   await page.setViewportSize({ width: 1440, height: 1000 });
   let app = await open(page, `/registrations/${reg.id}`, "pm01");
   let sheet = app.locator(".reg-form-sheet");
@@ -123,9 +123,9 @@ test("S5 and S8 draw the input form as one centred sheet with one column", async
   expect(new Set(xs).size).toBe(1);
   expect(
     await sheet
-      .locator(".reg-zones > *")
+      .locator(".reg-zone-cards > *")
       .evaluateAll((els) => els.map((e) => getComputedStyle(e).borderTopWidth)),
-  ).toEqual(["0px", "1px", "1px", "1px"]);
+  ).toEqual(["1px", "1px", "1px", "1px"]);
   // the header: name and Project on their own lines, the actions on the right
   const lineTops = await app
     .locator(".reg-page-identity > *")

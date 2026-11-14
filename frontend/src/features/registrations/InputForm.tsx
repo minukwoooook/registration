@@ -278,14 +278,14 @@ export function InputForm({
       itemsRemoved: removed,
     });
 
-  // One sheet (ui/style.md → 입력 폼 시트): the zones divided by lines, then the save row.
+  // ui/style.md → 입력 폼 시트: one sheet, or with zones a stack of zone cards, then the save row.
   return (
-    <div className="reg-form-sheet">
+    <div className={zones ? "reg-form-sheet reg-form-sheet-zoned" : "reg-form-sheet"}>
       {form.sections.length === 0 && (
         <Typography.Text type="secondary">{NO_INPUTS}</Typography.Text>
       )}
       {zones ? (
-        <div className="reg-zones">
+        <div className="reg-zone-cards">
           {zones.map((z) => {
             const s = z.section;
             const subcat = subcatTypes.find((t) => t.typeCode === s.subcatType);

@@ -41,7 +41,7 @@ async function source(app: FrameLocator, name: string) {
 async function save(app: FrameLocator) {
   await app
     .getByRole("button")
-    .filter({ hasText: /^저장$/ })
+    .filter({ hasText: /^Draft 저장$/ })
     .click();
   await expect(app.getByText("저장됨")).toBeVisible();
 }
@@ -95,11 +95,7 @@ test("ADMIN sets an Input up through folded areas and a SQL dialog, then fixes a
     .fill("SELECT 'linux' VALUE, 'Linux' LABEL FROM DUAL");
   await sqlDialog.getByRole("button", { name: "테스트 실행" }).click();
   await expect(sqlDialog.getByText("1행")).toBeVisible();
-  // The corner X is also named 닫기; press the footer button.
-  await sqlDialog
-    .locator(".ant-modal-footer")
-    .getByRole("button", { name: "닫기" })
-    .click();
+  await sqlDialog.getByRole("button", { name: "작성 내용 적용" }).click();
   await expect(sqlDialog).toBeHidden();
   await expect(app.getByRole("button", { name: queryButton })).toBeFocused();
   await source(app, "직접 목록 작성");
@@ -128,16 +124,13 @@ test("ADMIN sets an Input up through folded areas and a SQL dialog, then fixes a
   await expect(header(app, "기본값")).toContainText("Link로 사용 안 함");
 
   await save(app);
-  await app.getByRole("button", { name: "변경 요약" }).click();
-  const changes = app.getByRole("dialog");
-  await expect(changes.getByText(/common › run_env/)).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(changes).toBeHidden();
-  await app.getByRole("button", { name: "버전 발행" }).click();
-  await app
-    .getByRole("dialog", { name: "v1를 발행했습니다" })
-    .getByRole("button", { name: "확인" })
-    .click();
+  // P9zx: the review lists what v1 makes (the change summary dialog is gone).
+  await app.getByRole("button", { name: "발행 전 검토 →" }).click();
+  const review = app.getByRole("dialog", { name: "발행 전 검토" });
+  const inputs = review.getByRole("region", { name: /^Input 2개/ });
+  await expect(inputs).toContainText("Run Env");
+  await expect(inputs).toContainText("Spec Path");
+  await review.getByRole("button", { name: "v1 발행하기" }).click();
   await expect(
     app.getByRole("tab", { name: "버전 · 일괄 적용", selected: true }),
   ).toBeVisible();
@@ -150,9 +143,12 @@ test("ADMIN sets an Input up through folded areas and a SQL dialog, then fixes a
   await source(app, "쿼리로 가져오기");
   await expect(options(app)).toContainText("오류 1");
   await save(app);
-  await app.getByRole("button", { name: "버전 발행" }).click();
+  // Publishing is refused: the review closes and the errors show under the Draft bar.
+  await app.getByRole("button", { name: "발행 전 검토 →" }).click();
+  await review.getByRole("button", { name: "v2 발행하기" }).click();
+  await expect(app.getByText("발행하지 못했습니다")).toBeVisible();
   const link = app
-    .getByRole("button", { name: /^common › target: 예제에서 바꿀 곳/ })
+    .getByRole("button", { name: /^Target · .*예제에서 바꿀 곳/ })
     .first();
   await card(app, "Run Env").click();
   await link.click();
@@ -160,10 +156,7 @@ test("ADMIN sets an Input up through folded areas and a SQL dialog, then fixes a
   const target = app.locator(".ant-modal-wrap:visible").last();
   await expect(target.getByText("Target · 조회 쿼리")).toBeVisible();
   await target.getByLabel("SQL").fill("SELECT 'a' VALUE, 'A' LABEL FROM DUAL");
-  await target
-    .locator(".ant-modal-footer")
-    .getByRole("button", { name: "닫기" })
-    .click();
+  await target.getByRole("button", { name: "작성 내용 적용" }).click();
   await expect(options(app)).not.toContainText("오류");
   expect(errors).toEqual([]);
 });

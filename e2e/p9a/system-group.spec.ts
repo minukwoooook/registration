@@ -76,19 +76,19 @@ test("a new group is offered next time; a case-only variant warns and becomes it
   const group = unique("Infra");
   const app = await open(page, "/admin/systems", "adm01");
 
-  await app.getByRole("button", { name: "+ System" }).click();
+  await app.getByRole("button", { name: "+ 새 System" }).click();
   let d = app.getByRole("dialog");
   await d.getByLabel("System Group").fill(group);
   await expect(d.getByText("새 그룹으로 저장됩니다")).toBeVisible();
-  await d.getByLabel("이름").fill(unique("Grp A "));
-  await d.getByLabel("Project (P)").check();
-  await d.getByRole("button", { name: "저장" }).click();
+  await d.getByLabel("System 이름").fill(unique("Grp A "));
+  await d.getByRole("radio", { name: /Project마다 한 번/ }).check();
+  await d.getByRole("button", { name: "저장하고 입력 정의로 →" }).click();
   await expect(
     app.getByRole("tab", { name: "입력 정의", selected: true }),
   ).toBeVisible();
 
   await page.goto(shell("adm01", "/admin/systems"));
-  await app.getByRole("button", { name: "+ System" }).click();
+  await app.getByRole("button", { name: "+ 새 System" }).click();
   d = app.getByRole("dialog");
   await d.getByLabel("System Group").fill(group.toLowerCase());
   await expect(app.locator(".ant-select-item-option").first()).toHaveText(
@@ -97,9 +97,9 @@ test("a new group is offered next time; a case-only variant warns and becomes it
   await expect(
     d.getByText(`대소문자만 다른 기존 그룹 '${group}'이 있습니다`),
   ).toBeVisible();
-  await d.getByLabel("이름").fill(unique("Grp B "));
-  await d.getByLabel("Project (P)").check();
-  await d.getByRole("button", { name: "저장" }).click();
+  await d.getByLabel("System 이름").fill(unique("Grp B "));
+  await d.getByRole("radio", { name: /Project마다 한 번/ }).check();
+  await d.getByRole("button", { name: "저장하고 입력 정의로 →" }).click();
   await expect(
     app.getByRole("tab", { name: "입력 정의", selected: true }),
   ).toBeVisible();

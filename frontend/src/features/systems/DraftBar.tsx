@@ -2,7 +2,6 @@ import { CheckCircleOutlined, ClockCircleOutlined } from "@ant-design/icons";
 import { Alert, Button, Popconfirm, Space } from "antd";
 import type { DraftWarning } from "../../api/types";
 import { C } from "../../app/theme";
-import { warningLabel } from "./labels";
 
 type Props = {
   /** readonly: a published version is shown (no Draft) · draft: the Draft is being edited */
@@ -25,25 +24,6 @@ type Props = {
   onDiscard: () => void;
   onReview: () => void;
 };
-
-/** Draft warnings under the changes (the review dialog and the publish result). */
-export function WarningList({ warnings }: { warnings: DraftWarning[] }) {
-  if (warnings.length === 0) return null;
-  return (
-    <Alert
-      type="warning"
-      showIcon
-      message={`경고 ${warnings.length}건 · 발행은 막지 않습니다`}
-      description={
-        <ul style={{ margin: 0, paddingLeft: 20 }}>
-          {warnings.map((w) => (
-            <li key={warningLabel(w)}>{warningLabel(w)}</li>
-          ))}
-        </ul>
-      }
-    />
-  );
-}
 
 const BOX: React.CSSProperties = {
   display: "flex",

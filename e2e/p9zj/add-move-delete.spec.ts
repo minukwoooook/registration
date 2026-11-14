@@ -189,8 +189,8 @@ test("S8 adds, drags and deletes through one dialog and menus, preserving saved 
     /Project URL/,
     /Owner Email/,
   ]);
-  await app.getByRole("button", { name: "저장", exact: true }).click();
-  await expect(app.getByText("저장됨", { exact: true })).toBeVisible();
+  await app.getByRole("button", { name: "Draft 저장", exact: true }).click();
+  await expect(app.getByText("Draft 저장됨")).toBeVisible();
   await page.reload();
   await expect(group("Common").locator("[data-select-uid]")).toHaveText([
     /Project URL/,

@@ -41,7 +41,7 @@ describe("ZoneBox", () => {
     expect(zone.getByText("칸")).toBeInTheDocument();
   });
 
-  it("is a divided zone of the form sheet, not a bordered box", () => {
+  it("is a zone card drawn by the page CSS (reg-zone), not by inline styles", () => {
     render(<ZoneBox name="Env" />);
     const zone = screen.getByRole("group", { name: "Env" });
     expect(zone).toHaveClass("reg-zone");

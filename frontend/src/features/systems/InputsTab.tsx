@@ -6,7 +6,7 @@ import {
   HolderOutlined,
   PlusOutlined,
 } from "@ant-design/icons";
-import { Button, Drawer, Modal, Segmented, Space, Spin, Tag } from "antd";
+import { Button, Drawer, Modal, Segmented, Space, Spin, Tag, message } from "antd";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ApiError, apiFetch, type ErrorField } from "../../api/client";
 import { useLookups } from "../../api/lookups";
@@ -28,7 +28,7 @@ import { C } from "../../app/theme";
 import { zonesOf } from "../registrations/zones";
 import { FormCanvas } from "./FormCanvas";
 import { AddDialog } from "./AddDialog";
-import { DraftBar, WarningList } from "./DraftBar";
+import { DraftBar } from "./DraftBar";
 import { PreviewPane } from "./PreviewPane";
 import { PropertyPanel, type LinkSource } from "./PropertyPanel";
 import {
@@ -505,21 +505,9 @@ function Editor(p: EditorProps) {
     onError: onFail,
     onSuccess: (r) => {
       setDirty(false);
-      Modal.success({
-        title: `v${r.versionNo}를 발행했습니다`,
-        okText: "확인",
-        content: (
-          <>
-            <ul>
-              {r.changes.map((c) => (
-                <li key={changeLabel(c)}>{changeLabel(c)}</li>
-              ))}
-            </ul>
-            <WarningList warnings={r.warnings} />
-          </>
-        ),
-        onOk: () => p.onPublished(r.versionNo),
-      });
+      // No result dialog: the review already showed it, and v1 gets the Versions tab's box.
+      message.success(`v${r.versionNo}를 발행했습니다`);
+      p.onPublished(r.versionNo);
     },
   });
   const discard = useMutation({
@@ -1057,6 +1045,8 @@ function Editor(p: EditorProps) {
               querySqlById={p.querySqlById}
               subcatTypes={p.lookups.subcatTypes}
               scope={p.system.scope}
+              name={p.system.systemName}
+              description={p.system.description}
             />
           </section>
         )}

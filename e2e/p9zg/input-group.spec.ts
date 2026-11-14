@@ -132,17 +132,15 @@ test("Input Groups made in S8 show as zones with remaining counts on S5 after a 
     .toEqual(["Common", "Environment", "Regression"]);
   await showMode(app, "폼 구성");
 
-  // publishing asks before the empty Input Group is dropped
-  await app.getByRole("button", { name: "버전 발행" }).click();
-  await app
-    .locator(".ant-modal-confirm")
-    .filter({ hasText: "Input이 없는 Input Group은 저장되지 않습니다: Empty" })
-    .getByRole("button", { name: "저장" })
-    .click();
-  await app
-    .getByRole("dialog", { name: "v2를 발행했습니다" })
-    .getByRole("button", { name: "확인" })
-    .click();
+  // the review tells that the empty Input Group is dropped (P9zx: no separate confirm)
+  await app.getByRole("button", { name: "발행 전 검토 →" }).click();
+  const review = app.getByRole("dialog", { name: "발행 전 검토" });
+  await expect(review.getByText("Input이 없는 Group 1개")).toBeVisible();
+  await expect(review).toContainText("Empty");
+  await review.getByRole("button", { name: "v2 발행하기" }).click();
+  await expect(
+    app.getByRole("tab", { name: "버전 · 일괄 적용", selected: true }),
+  ).toBeVisible();
   const versions = await admin.get<{ versionId: number; versionNo: number }[]>(
     request,
     `/admin/systems/${id}/versions`,

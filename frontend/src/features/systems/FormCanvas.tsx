@@ -1,5 +1,4 @@
 import {
-  EditOutlined,
   FolderOutlined,
   FormOutlined,
   RetweetOutlined,
@@ -368,15 +367,6 @@ function ZoneNode({
           </button>
           {props.errorKeys.has(z.section.sectionKey) && z.kind !== "group" && (
             <Tag color="error">오류</Tag>
-          )}
-          {z.kind !== "common" && (
-            <Button
-              size="small"
-              type="text"
-              icon={<EditOutlined />}
-              aria-label={`${z.name} Group 설정`}
-              onClick={() => props.onSelect(id)}
-            />
           )}
           {!props.readOnly && z.kind !== "common" && (
             <MoveMenu

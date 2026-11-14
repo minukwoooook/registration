@@ -7,7 +7,13 @@ import {
   textInput,
   unique,
 } from "../helpers/api";
-import { addInput, addItemGroup, editSql, openArea } from "../helpers/s8";
+import {
+  addInput,
+  addItemGroup,
+  editSql,
+  openArea,
+  publishDraft,
+} from "../helpers/s8";
 import { shell } from "../helpers/shell";
 
 // P2 통합 테스트: System 정의와 버전 (ADMIN).
@@ -32,10 +38,10 @@ async function pick(app: FrameLocator, label: string, option: string) {
 
 async function save(app: FrameLocator) {
   // Match the visible text: after a save, Ant Design can leave its (invisible) loading icon in
-  // the button, which makes the accessible name "loading 저장".
+  // the button, which makes the accessible name "loading Draft 저장".
   await app
     .getByRole("button")
-    .filter({ hasText: /^저장$/ })
+    .filter({ hasText: /^Draft 저장$/ })
     .click();
 }
 
@@ -47,14 +53,16 @@ test("ADMIN defines a PR System with all four input types and the Draft survives
   const code = unique("PRSYS");
   await page.goto(shell("adm01", "/admin/systems"));
   const app = page.frameLocator("#app");
-  await app.getByRole("button", { name: "+ System" }).click();
+  await app.getByRole("button", { name: "+ 새 System" }).click();
   const d = app.getByRole("dialog");
   await d.getByLabel("System Group").fill("E2E");
-  await d.getByLabel("이름").fill(`PR System ${code}`);
-  await expect(d.getByLabel("System Code")).toHaveValue(`PR_SYSTEM_${code}`);
-  await d.getByLabel("System Code").fill(code);
-  await d.getByLabel("Project · Revision (PR)").check();
-  await d.getByRole("button", { name: "저장" }).click();
+  await d.getByLabel("System 이름").fill(`PR System ${code}`);
+  // exact: the info icon beside the label is named "System Code 안내".
+  const codeField = d.getByLabel("System Code", { exact: true });
+  await expect(codeField).toHaveValue(`PR_SYSTEM_${code}`);
+  await codeField.fill(code);
+  await d.getByRole("radio", { name: /Revision마다 각각/ }).check();
+  await d.getByRole("button", { name: "저장하고 입력 정의로 →" }).click();
 
   await addInput(app, "Jira Project Key");
   await openArea(app, "입력 검증");
@@ -124,14 +132,15 @@ test("publishing makes v1 with a change summary; a label fixed on v1 also reache
     sections: [commonSection(textInput("jira_key", "Jira Key"))],
   });
   const app = await openSystem(page, s.id);
-  await app.getByRole("button", { name: "버전 발행" }).click();
-  const done = app.getByRole("dialog", { name: "v1를 발행했습니다" });
-  await expect(done).toBeVisible();
-  await expect(done.getByText("Input 추가 · common › jira_key")).toBeVisible();
-  await done.getByRole("button", { name: "확인" }).click();
+  // P9zx: the review lists the Inputs v1 makes; there is no result dialog after publishing.
+  await app.getByRole("button", { name: "발행 전 검토 →" }).click();
   await expect(
-    app.getByRole("tab", { name: "버전 · 일괄 적용", selected: true }),
-  ).toBeVisible();
+    app
+      .getByRole("dialog", { name: "발행 전 검토" })
+      .getByRole("region", { name: /^Input 1개/ }),
+  ).toContainText("Jira Key");
+  await app.getByRole("button", { name: "계속 작성" }).click();
+  await publishDraft(app, "v1");
   // the version list (P9: a list with registration counts, canvas A8)
   await expect(
     app.getByRole("button", { name: "v1", exact: true }),
@@ -215,7 +224,8 @@ test("a P System cannot take a Block Section or a :revision query", async ({
   await editSql(app, "SELECT :revision VALUE, 1 LABEL FROM DUAL");
   await save(app);
   await expect(
-    app.getByText("common › dd: 허용되지 않는 바인드 변수: :revision"),
+    // P9zx: "<Input 이름> · [<쿼리 라벨>: ]<the executor's wording>"
+    app.getByText(/^DD · (.+: )?허용되지 않는 바인드 변수: :revision$/),
   ).toBeVisible();
 });
 
@@ -235,5 +245,5 @@ test("leaving with unsaved changes asks first", async ({ page, request }) => {
   await expect(ask).toBeVisible();
   await ask.getByRole("button", { name: "계속 편집" }).click();
   await app.getByRole("tab", { name: /^입력 정의/ }).click();
-  await expect(app.getByText("저장 안 됨")).toBeVisible();
+  await expect(app.getByText("저장하지 않은 변경")).toBeVisible();
 });

@@ -338,7 +338,21 @@ describe("InputsTab (S8 입력 정의)", () => {
   });
 
   it("preserves unsaved labels, selection, sample and preview values across modes", async () => {
-    base({ draft: V1 });
+    // A query option, so that the preview asks for a sample (P9zx).
+    const query: Definition["sections"][number]["inputs"][number] = {
+      inputKey: "os",
+      type: "DROPDOWN",
+      label: "OS",
+      required: false,
+      attrs: [
+        { key: "option_source", values: ["QUERY"] },
+        { key: "option_query_id", values: ["89"] },
+      ],
+      options: [],
+    };
+    base({
+      draft: { sections: [{ ...V1.sections[0], inputs: [...V1.sections[0].inputs, query] }] },
+    });
     server.use(
       http.get(`${API}/projects`, () =>
         HttpResponse.json([{ id: 1, code: "PRJ1", displayName: "A칩" }]),
@@ -961,18 +975,13 @@ describe("InputsTab (S8 입력 정의)", () => {
     ).toBeInTheDocument();
     expect(calls).toEqual([]);
     await clickLast("v2 발행하기");
-    // Two dialogs share one aria-labelledby id in tests: find the result by its title.
-    const done = (
-      await screen.findByText("v2를 발행했습니다", { selector: ".ant-modal-title" })
-    ).closest<HTMLElement>(".ant-modal")!;
-    expect(
-      within(done).getByText(
-        "common › jira_key: 필수인데 원본 JIRA.out_path가 선행에서 필수가 아닙니다",
-      ),
-    ).toBeInTheDocument();
+    // No result dialog: a message, then straight to the Versions tab (P9zx, 2026-11-13).
+    expect(await screen.findByText("v2를 발행했습니다")).toBeInTheDocument();
+    await waitFor(() => expect(onPublished).toHaveBeenCalledWith(2));
     expect(calls).toEqual(["PUT", "PUBLISH"]);
-    await userEvent.click(screen.getByRole("button", { name: "확인" }));
-    expect(onPublished).toHaveBeenCalledWith(2);
+    expect(
+      screen.queryByText("v2를 발행했습니다", { selector: ".ant-modal-title" }),
+    ).not.toBeInTheDocument();
   });
 
   it("guides a first form step by step (P9zx)", async () => {
@@ -1077,13 +1086,6 @@ describe("InputsTab (S8 입력 정의)", () => {
     );
     renderTab(system({ draftVersionId: 11 }));
     await publishViaReview("v2 발행하기");
-    await screen.findByText("v2를 발행했습니다", { selector: ".ant-modal-title" });
-    await waitFor(
-      async () => {
-        await userEvent.click(screen.getAllByRole("button", { name: "확인" }).at(-1)!);
-      },
-      { timeout: 5000 },
-    );
     expect(await screen.findByRole("button", { name: "편집 시작" })).toBeInTheDocument();
   });
 

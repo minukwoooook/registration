@@ -169,7 +169,13 @@ export function SystemEditPage() {
           ...(s.use ? [] : ["사용 중지"]),
         ].join(" · ")}
       </Typography.Text>
-      <Tabs type="card" activeKey={tab} onChange={(t) => setParams({ tab: t })} items={items} />
+      <Tabs
+        type="card"
+        className="reg-system-tabs"
+        activeKey={tab}
+        onChange={(t) => setParams({ tab: t })}
+        items={items}
+      />
     </Space>
   );
 }

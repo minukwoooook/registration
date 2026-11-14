@@ -15,6 +15,7 @@ import {
   unique,
 } from "../helpers/api";
 import { query, queryAsOwner } from "../helpers/db";
+import { publishDraft } from "../helpers/s8";
 import { shell } from "../helpers/shell";
 
 // P9 통합 테스트: 버전 일괄 적용(S8, RETIRED, IN_VERSION_YN), S12 값 비교, 담당자 계정의
@@ -139,12 +140,7 @@ test("publish v2 → bulk apply preview → apply: defaults filled, dropped valu
   });
 
   const app = await open(page, `/admin/systems/${s.id}?tab=inputs`, "adm01");
-  await app.getByRole("button", { name: "버전 발행" }).click();
-  const done = app.getByRole("dialog", { name: "v2를 발행했습니다" });
-  await done.getByRole("button", { name: "확인" }).click();
-  await expect(
-    app.getByRole("tab", { name: "버전 · 일괄 적용", selected: true }),
-  ).toBeVisible();
+  await publishDraft(app, "v2");
   await expect(app.getByText("v1 → v2 일괄 적용 미리보기")).toBeVisible();
   await expect(app.getByText("v1 → v2 변경 요약")).toBeVisible();
   await expect(app.getByText("Input 추가 · common › pd")).toBeVisible();

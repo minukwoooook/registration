@@ -27,12 +27,25 @@ export async function editSql(app: FrameLocator, sql: string, nth = 0) {
     .click();
   const dialog = app.locator(".ant-modal-wrap:visible").last();
   await dialog.getByLabel("SQL").fill(sql);
-  // The corner X is also named 닫기; press the footer button.
-  await dialog
-    .locator(".ant-modal-footer")
-    .getByRole("button", { name: "닫기" })
-    .click();
+  await dialog.getByRole("button", { name: "작성 내용 적용" }).click();
   await expect(dialog).toBeHidden();
+}
+
+/** The head row's [Input 추가] (the next-step guide of a first form has one too, P9zx). */
+export const headAddInput = (app: FrameLocator) =>
+  app
+    .locator(".reg-def-head-actions")
+    .getByRole("button", { name: "Input 추가", exact: true });
+
+/** Publishes the Draft through the review (P9zx): [발행 전 검토 →] → [vN 발행하기]. There is
+ * no result dialog; the page moves to the Versions tab. */
+export async function publishDraft(app: FrameLocator, version: string) {
+  await app.getByRole("button", { name: "발행 전 검토 →" }).click();
+  const review = app.getByRole("dialog", { name: "발행 전 검토" });
+  await review.getByRole("button", { name: `${version} 발행하기` }).click();
+  await expect(
+    app.getByRole("tab", { name: "버전 · 일괄 적용", selected: true }),
+  ).toBeVisible();
 }
 
 /** The head row's [Input 추가]. `zone` picks 추가할 위치 (shown only with two or more zones):
@@ -43,7 +56,7 @@ export async function addInput(
   name: string,
   opts: { type?: string; zone?: string; key?: string } = {},
 ) {
-  await app.getByRole("button", { name: "Input 추가", exact: true }).click();
+  await headAddInput(app).click();
   const d = app.getByRole("dialog", { name: "Input 추가" });
   await fillInputDialog(app, name, opts);
   await expect(d).toBeHidden();

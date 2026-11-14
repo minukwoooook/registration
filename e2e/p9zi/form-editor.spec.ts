@@ -93,8 +93,8 @@ test("S8 preserves unsaved definitions across preview and opens compact settings
       await expect(input).toHaveAttribute("aria-pressed", "true");
     }
   }
-  await app.getByRole("button", { name: "저장", exact: true }).click();
-  await expect(app.getByText("저장됨", { exact: true })).toBeVisible();
+  await app.getByRole("button", { name: "Draft 저장", exact: true }).click();
+  await expect(app.getByText("Draft 저장됨")).toBeVisible();
   await page.reload();
   await expect(
     canvas.getByRole("button", { name: longLabel, exact: true }),

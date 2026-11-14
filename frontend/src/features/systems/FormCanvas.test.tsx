@@ -242,12 +242,13 @@ describe("FormCanvas", () => {
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
-  it("ends a Group with its add link even when it has Inputs, and selects it from the pencil", async () => {
+  it("ends a Group with its add link even when it has Inputs, and selects it from its head", async () => {
     const p = setup({ state: grouped });
     expect(zone("Env").getByRole("button", { name: "이 Group에 Input 추가" })).toBeInTheDocument();
-    await userEvent.click(zone("Env").getByRole("button", { name: "Env Group 설정" }));
+    await userEvent.click(zone("Env").getByRole("button", { name: "Env" }));
     expect(p.onSelect).toHaveBeenCalledWith(groupNodeId("Env"));
-    expect(zone("Common").queryByRole("button", { name: /Group 설정/ })).not.toBeInTheDocument();
+    // No separate pencil: the head does the same (2026-11-13).
+    expect(screen.queryByRole("button", { name: /Group 설정/ })).not.toBeInTheDocument();
   });
 
   it("has no zone headers for a plain common list and no add button in a nonempty zone", () => {

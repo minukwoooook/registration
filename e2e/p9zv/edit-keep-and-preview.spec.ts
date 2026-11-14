@@ -71,7 +71,9 @@ test("tab edits stay, unsaved tabs are marked, and the preview needs no sample f
   await settings.getByLabel("Input 이름").fill("Jira Key edited");
   await expect(dot(/^입력 정의/)).toBeVisible();
   await tab(/^기본 정보/).click();
-  await basic.getByRole("button", { name: "저장", exact: true }).click();
+  await basic
+    .getByRole("button", { name: "기본 정보 저장", exact: true })
+    .click();
   await expect(
     app.getByText("기본 정보를 저장했습니다. Input Draft는 별도로 저장합니다."),
   ).toBeVisible();

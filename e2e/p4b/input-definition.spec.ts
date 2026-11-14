@@ -14,7 +14,13 @@ import {
   projectBody,
   unique,
 } from "../helpers/api";
-import { addInput, openArea, showMode } from "../helpers/s8";
+import {
+  addInput,
+  headAddInput,
+  openArea,
+  publishDraft,
+  showMode,
+} from "../helpers/s8";
 import { shell } from "../helpers/shell";
 
 // P4b 통합 테스트: 입력 정의 구조 정리 (ADR-0020).
@@ -42,16 +48,12 @@ const option = (app: FrameLocator, title: string) =>
 async function save(app: FrameLocator) {
   await app
     .getByRole("button")
-    .filter({ hasText: /^저장$/ })
+    .filter({ hasText: /^Draft 저장$/ })
     .click();
   await expect(app.getByText("저장됨")).toBeVisible();
 }
 
-async function publish(app: FrameLocator) {
-  await app.getByRole("button", { name: "버전 발행" }).click();
-  const done = app.getByRole("dialog", { name: "v1를 발행했습니다" });
-  await done.getByRole("button", { name: "확인" }).click();
-}
+const publish = (app: FrameLocator) => publishDraft(app, "v1");
 
 async function pmPost<T>(r: APIRequestContext, path: string, data: unknown) {
   const res = await r.post(`${API}${path}`, { headers: PM, data });
@@ -97,7 +99,7 @@ test("the key follows the label until it is edited, and is fixed once published"
   const s = await createSystem(request, unique("P4BK"), "PR");
   const app = await openSystem(page, s.id);
   // The dialog makes the Key from the name without showing it (P9zw); the settings show it.
-  await app.getByRole("button", { name: "Input 추가", exact: true }).click();
+  await headAddInput(app).click();
   const d = app.getByRole("dialog", { name: "Input 추가" });
   await d.getByLabel("Input 이름").fill("Jira Project Key");
   await expect(d.getByLabel("Input Key")).toHaveCount(0);

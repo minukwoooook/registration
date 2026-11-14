@@ -14,7 +14,7 @@
 
 - 문구 대조표 확인(사용자 2026-11-12, 아래 표 그대로).
 - 설계 문서 수정(사용자 확인 2026-11-12): screens.md S7(설명, 버전 상태, 미발행 → `tab=inputs`, 빈 목록, 새 System 대화상자), S8(머리, 기본 정보·운영 탭·버전 탭 머리와 안내, 입력 정의의 Draft 줄·다음 할 일·발행 전 검토, 빈 Group 확인은 [Draft 저장]만, SQL 창 [작성 내용 적용], 미리보기 머리·안내·버튼). style.md §6에 "S8 Draft 줄 · 안내 상자 · 검토 대화상자"(다음 할 일 안내는 파랑, 주황 규칙의 예외). spec.md → 저장과 동시 편집의 버튼 이름([Draft 저장], 검토 대화상자의 [vN 발행하기])도 맞췄다. Draft 저장 시각은 API에 없어 이 화면에서 저장한 시각만 보인다(사용자 확인).
-- 1번 `SystemListPage`(2026-11-12): Red 8개("+ 새 System" 버튼 없음, "미발행 · Draft" 없음, 미발행 이름 → `?tab=inputs` 아님 등) → Green 13개. Code 자동 생성 불가 이유, 비활성 이유("<빠진 칸>을/를 입력하면 저장할 수 있습니다."), Scope 카드, Code 안내는 툴팁. 공용 칸 `SystemFields.tsx`(`CodeLabel`·`ScopeCards`, 테스트 2개). 기존 테스트의 라벨·버튼 이름을 고쳤다(첫 수정은 Bash 스크립트로 했다. 규칙 위반이라 이후는 Edit로).
+- 1번 `SystemListPage`(2026-11-12): Red 8개("+ 새 System" 버튼 없음, "미발행 · Draft" 없음, 미발행 이름 → `?tab=inputs` 아님 등) → Green 13개. Code 자동 생성 불가 이유, 비활성 이유("<빠진 칸>을/를 입력하면 저장할 수 있습니다."), Scope 카드, Code 안내는 툴팁. 공용 칸 `SystemFields.tsx`(`CodeLabel`·`ScopeCards`, 테스트 2개). 기존 테스트의 라벨·버튼 이름을 고쳤다.
 - 2번 `SystemEditPage` 머리: Red("미발행" 태그·"발행 v2" 없음) → Green 13개.
 - 3번 `BasicTab`: Red 8개 → Green 9개. 탭 머리, 칸 문구, 저장 상태 줄, [기본 정보 저장], 오른쪽 안내(미발행이면 [입력 정의로 이동 →]). S8 테스트의 기본 정보 라벨·버튼 이름을 고쳤다. Scope는 지금처럼 화면에서 잠그지 않는다(서버가 거절, 기존 동작).
 - 1~3번 확인: 관련 Vitest 37개 통과, `npm run typecheck`·`eslint src/features/systems` 통과.
@@ -29,17 +29,38 @@
 - 9번 운영 탭 안내(화면 표시만): `TabIntro.tsx`(탭 머리·회색 안내, `SavedUseTag`, 짧은 렌더 테스트 2개). 선후행·기본 적용·상태 체크·PIVOT SQL 머리와 안내, Sync는 기존 머리 아래 회색 안내, 상태 체크·Sync 사용 선택 옆 "저장된 설정 · 사용/사용 안 함".
 - 확인(2026-11-12): `npm run lint` 통과(처음엔 eslint `setMode` 선언 전 사용, `set-state-in-effect`를 고침), `npm run typecheck` 통과, Vitest 전체 98개 파일 922개 통과(직접 실행 exit 0). `verify.py focused`는 두 번 모두 frontend.focused가 922개 통과인데 exit 1로 실패했다(같은 원인이었고 고쳤다: [notes.md](notes.md) 「Vitest `window is not defined`」).
 
-## 다음에 할 일
+- 사용자 결정(2026-11-13, 둘 다 권장안): (1) [입력 값 확인]은 두지 않는다. PM 화면(S5)에도 클라이언트 저장 전 검사가 없어(필수·`REGEX_MISMATCH`는 서버가 판정) 새 규칙을 만들어야 하기 때문이다. (2) 발행 성공 뒤 결과 대화상자를 없애고 성공 메시지 "vN를 발행했습니다"만 보인 뒤 바로 버전 탭으로 간다. screens.md S8(미리보기, 검토 대화상자)과 계획을 먼저 고쳤다.
+- 결과 대화상자 제거: Red 2개(`Found multiple elements with the text: v2를 발행했습니다`, `Unable to find role="button" and name "편집 시작"`) → Green. 대화상자에서만 쓰던 `DraftBar`의 `WarningList`를 지웠다. 발행 응답의 경고는 이제 따로 보이지 않는다(검토 대화상자의 "변경 내용"에 마지막 저장 기준 경고가 보인다).
+- 6번 미리보기: Red 4개(`Unable to find ... 별도로 입력할 정보가 없습니다.`, `... "시험 값 초기화"` 등) → Green. 머리(`TabIntro`), "미리보기 [입력 화면]", System 이름·설명, 오른쪽 안내 "이 세 가지를 확인해 보세요"(`reg-side-layout`, 약 260px, 850px 이하 아래로), Input 없음 안내, [시험 값 초기화](폼을 다시 그림, 샘플 유지), 샘플 상자는 필요할 때만. 샘플 상자가 필요한 기존 테스트 2개(InputsTab 모드 보존, PreviewPane 플러그인)에 쿼리 옵션 Input을 더했다.
+- 확인(2026-11-13): `npm run typecheck`·`npm run lint` 통과, `src/features/systems` Vitest 37개 파일 430개 통과(수정 뒤 InputsTab 50개 재실행 통과), `verify.py focused` PASS(6/6, frontend 4개 파일 87개, 3분 27초). Playwright MCP 1440·1100·820 px(이 체크아웃의 Vite를 5180에서 띄움. 5173 컨테이너는 `reg_final` 체크아웃을 띄운다), 콘솔 오류 0.
 
-1. 6번 미리보기: 머리·오른쪽 안내·Input 없음 문구·[시험 값 초기화]·[입력 값 확인]. [입력 값 확인] 범위는 사용자 결정 필요(아래).
-2. 12번 E2E(선택자 수정 + `e2e/p9zx/` 시나리오 1–5, 8), 13번 1440·1100·820 px 시안 비교.
-3. 사용자에게 물을 것:
-   - [입력 값 확인]: 지금 미리보기의 칸(`InputRenderer`)은 시험 값을 각자 들고 있고, 샘플을 고르면 S5의 `InputForm`이 값을 들고 있다. 필수·형식 결과를 모으려면 값을 미리보기로 올려야 한다(S5와 같이 쓰는 컴포넌트를 건드림).
-   - 발행 성공 뒤 결과 대화상자("vN를 발행했습니다")를 남길지. 검토 대화상자와 첫 발행 완료 상자가 같은 내용을 보여 겹친다.
-2. E2E(12번)에서 고칠 선택자: "+ System", "이름", "Project (P)"·"Project · Revision (PR)", 기본 정보 "저장", "사용" 스위치, "담당자(Knox ID)", "설명", Draft 줄 "저장"·"버전 발행"·"변경 요약", SQL 창 "닫기".
-3. 테스트 방식: 테스트는 루트 CLAUDE.md → Tests and verification by change type 표를 따른다.
-   - 동작(Vitest를 같은 변경에, 가능하면 먼저): 미발행 System 이름 → `tab=inputs`, 다음 할 일 안내의 상태별 문구·버튼과 숨김, 검토 대화상자(여는 것만으로 요청 없음, 문제 목록·[수정하기] 이동, 발행 = 저장 → 발행, 실패 시 닫힘), 빈 Group 확인 대신 알림, 첫 발행 완료 상자의 표시 조건, [입력 값 확인]·[시험 값 초기화], 오류 문장 대응(`labels`), Code 칸 아래 이유와 비활성 조건.
-   - 화면 표시만(새 테스트 없음, 문구가 바뀌어 깨지는 테스트만 고침): 머리·탭 설명 문장, 운영 탭 안내, 색·배치. `quick` + Playwright MCP 1440 / 1100 / 820 px.
+- 12번 E2E(2026-11-13, 사용자 지시: 이 브랜치의 frontend로): 실행 중인 compose 컨테이너(frontend·backend·e2e)는 모두 `reg_final`(ui-renewal) 체크아웃을 띄운다. backend·`db/migrations`는 두 체크아웃이 같아(직접 비교) backend-e2e(8001)는 그대로 쓰고, 이 체크아웃의 Vite를 `BACKEND_URL=http://localhost:8001`로 5181에 띄워 `E2E_BASE_URL=http://localhost:5181`로 돌렸다. compose 프로젝트 이름이 `reg`로 같아 global-setup의 `docker compose run db-init`은 두 체크아웃 모두에서 `reg-oracle-1`을 다시 만든다(dry-run 확인. `reg_final`에서도 그렇다). 그래서 `REG_E2E`는 `docker compose run --no-deps ... migrate.py reset --dev`로 직접 초기화하고, globalSetup을 뺀 설정 파일(`.playwright-mcp/e2e/pw.config.ts`, git 무시)로 돌렸다. `REG`는 건드리지 않았다.
+  - 1차 전체: 70 통과 · 20 실패(32.6분). 실패는 모두 P9zx의 이름 변경(`+ 새 System`·새 System 칸, `Draft 저장`, `발행 전 검토 →`/`vN 발행하기`, 결과 대화상자 없음, 다음 할 일 안내의 [Input 추가]와 머리 줄 버튼 중복, SQL 창 [작성 내용 적용], [기본 정보 저장], 오류 문장 `<Input 이름> · …`, `System Code` 라벨과 안내 아이콘 이름 겹침).
+  - 고침: `helpers/s8.ts`에 `headAddInput`·`publishDraft`, `editSql`은 [작성 내용 적용]. p2·p4b·p9·p9a·p9c·p9zg·p9zi·p9zj·p9zk·p9zq·p9zu·p9zv·p9zw의 선택자. 결과 대화상자의 변경 목록 확인은 검토 대화상자의 Input 목록 확인으로, p9zg의 빈 Group 확인 대화상자는 검토 대화상자의 알림 확인으로 바꿨다(결정 2). 확인 내용을 지우지 않았다.
+  - 새 `e2e/p9zx/publish-review.spec.ts`: 시나리오 1–5(새 System → 다음 할 일 → 미리보기·[시험 값 초기화] → 검토(요청 없음) → [설정 ›] → v1 발행 → 완료 상자 → [발행한 폼 확인])와 8(S7 이름 이동). 새 Dropdown은 먼저 "선택지를 직접 작성할지, 쿼리로 가져올지 고르세요."를 보이고, 직접 목록을 고른 뒤 "선택지를 하나 이상 추가하세요."가 된다(계획 시나리오 2는 앞 단계를 생략했다). 고친 파일과 p9zx 모두 통과.
+
+  - 2차 전체(`REG_E2E` 다시 초기화 뒤): **92개 모두 통과**(17.0분, 실패·flaky 없음). `verify.py quick` PASS(6/6, e2e `--list` 포함).
+
+- 13번 시안 비교(2026-11-13, 사용자 지시: 5181 / `REG_E2E`): 시안(5190에서 HTTP로 띄움. Playwright MCP는 `file:`을 막는다)과 이 브랜치 화면에서 같은 흐름(새 System "Regression Manager" PR → Text·Dropdown(개발·운영)·Text Input 3개 → 미리보기 → 검토 → v1 발행)을 1440·1100·820 px로 찍었다. 세 너비 모두 v1 발행·버전 탭 이동까지 됐다. 스크립트와 스크린샷, 나란히 보기 `index.html`은 `.playwright-mcp/compare/`(git 무시). 앱은 `main.ant-layout-content` 안에서 스크롤하므로 찍을 때만 잠시 펼쳤다. 콘솔: antd 정적 `message` 경고와 발행 뒤 `GET …/draft` 404(Draft 없음, `InputsTab`이 `null`로 처리하는 기존 동작)뿐, 페이지 오류 0. `REG_E2E`에 "Regression Manager" System이 여러 개 남았다(다음 E2E 초기화 때 지워짐).
+
+- 13번 비교에서 나온 표시 수정(사용자 지시 2026-11-13, 화면 표시만이라 새 테스트 없음): (1) 폼 도움말(`Form.Item` extra)을 antd 기본 14px에서 12px로(`page.css`, 앱 전체의 폼 도움말에 적용. 라벨 12px보다 크게 보였다), (2) 첫 발행 완료 상자의 버튼 세 개를 한 묶음으로 줄바꿈(1100px에서 [상태 체크로 ›]만 다음 줄로 내려가던 것), (3) 850px 이하에서 System 편집 탭 좌우 padding 16 → 11px(`reg-system-tabs`. 820px에서 탭 목록 783px > 780px라 `⋯`로 접히던 것이 703px로 한 줄). Playwright MCP 1440·1100·820 px로 확인(도움말 12px, 820px 탭 접힘 없음, 1100·820px 완료 상자 버튼 한 줄). 시안과 다른 4(미리보기 placeholder, S5와 같은 폼 시트)·5(검토 대화상자 시각 구성)는 고치지 않았다(사용자가 1·2·3만 지시).
+
+- `verify.py full`(2026-11-13): 1차는 FAIL(17/18). Vitest 925개 중 5개가 부하 중 시간 초과(SystemEditPage 2, ProjectNewPage 1, SystemAddPage 1, InputsTab 1)였고, 그 4개 파일만 돌리면 137개 모두 통과했다. WSL 메모리 부족(7.6GiB, swap 2GiB를 다 씀)으로 보고 5180 Vite와 Playwright 브라우저를 닫은 뒤 2차 **PASS(18/18)**: backend `tests/db` 통과(687초), Vitest 98개 파일 925개 통과, build 통과. E2E 3차 전체(1·2·3 수정 뒤, `REG_E2E`만 다시 초기화, 5181): **92개 모두 통과**(18.1분, 실패·flaky 없음).
+
+- 커밋 전 표시 수정(사용자 결정 2026-11-13, 권장안 · 들여쓰기는 두 Group 모두): screens.md S8(연필 삭제, Common 상자)·S5(Group 들여쓰기)와 style.md(입력 구역 들여쓰기, Common도 Group 상자)를 먼저 고쳤다. (1) 폼 구성 Input Group·Item별 Input Group 머리의 연필 [Group 설정] 삭제(머리 클릭과 같은 동작이었다). `FormCanvas.test.tsx`의 연필 테스트는 머리 클릭으로 바꿨다. (2) 폼 구성의 `Common`을 Group과 같은 상자로(`.reg-canvas-zone-common` 덮어쓰기 3개 삭제). (3) 입력 폼(S5·S4 입력 단계)과 S8 미리보기에서 구역 몸통을 16px 들여씀(`ZoneBox`). 처음엔 `Common`을 빼고 들여썼으나, 머리가 있는 Common만 들여쓰지 않아 어색하다는 사용자 확인으로 Common도 들여쓴다(2026-11-13). 확인: `verify.py focused`는 typecheck 1건(`getByRole`에 `exact` 옵션 없음)으로 FAIL → 고친 뒤 FormCanvas 21개 통과, `verify.py quick` PASS(6/6). focused의 Vitest는 10개 파일 252개 통과. Playwright MCP 1440·1100·820 px(5181, Common·Input Group·User Defined Item별 Group이 있는 System): 미리보기에서 Common·Group·Item별 Group 안의 Input이 모두 구역 가장자리보다 16px 안쪽의 같은 위치(세 너비 모두 측정), 콘솔 오류 0. S5(PM 입력 화면)는 같은 `InputForm`·`ZoneBox` 경로라 화면으로는 따로 보지 않았다.
+
+- 입력 폼·미리보기의 구역 카드(사용자 결정 2026-11-13, 세 안 중 "구역별 카드"): P9zm의 "구역 상자 없이 1px 가로선"을 바꿔, 구역이 있으면 S8 폼 구성의 Group 상자처럼 구역마다 흰 카드(테두리·radius 10px·머리 배경·들여쓴 몸통)를 12px 간격으로 쌓고 시트 자체의 배경·테두리는 없앤다. 구역이 없는 System은 그대로 시트 한 장. style.md(입력 폼 시트·입력 구역), screens.md S5 구역을 먼저 고쳤다. 코드: `ZoneBox`(머리 배경·아래 선, 몸통 padding), `InputForm`·`PreviewPane`(`reg-form-sheet-zoned`, `reg-zone-cards`), `page.css`. 테스트: 화면 표시만이라 새 테스트 없음. `ZoneBox.test`의 "divided zone, not a bordered box" 이름을 카드로 바꾸고(단언은 그대로), `e2e/p9zm`의 구역 구분선 단언(`["0px","1px","1px","1px"]`)을 카드마다 테두리(`["1px"×4]`)로 바꿨다. 확인: `verify.py focused` PASS(7/7, Vitest 10개 파일 252개), Playwright MCP 1440·1100·820 px 미리보기(카드 폭 790/688/738px, 가로 넘침 없음), E2E p9zm·p9zg·p9zq: 1차 3 통과 · p9zg 1 실패(출력이 다음 실행에 덮여 원인 미확인), p9zg 단독 1회 + `--repeat-each=4` 모두 통과(5회 연속).
+
+- E2E 4차 전체(2026-11-14, 구역 카드 뒤, `REG_E2E`만 다시 초기화, 5181): 89 통과 · 3 실패(22.9분). 실패는 모두 S4: p9e `ux-clarity.spec.ts:130`(S4 머리 안내 문장이 5초 안에 안 보임), p9f `default-system.spec.ts:80`([정보 입력으로 →]가 비활성 그대로), p9f `default-system.spec.ts:113`(해제 뒤 S5로 가지 않고 S4에 머묾). 두 파일만 다시 돌리면 7개 모두 통과. trace는 재실행이 결과 폴더를 비워 남지 않았다. 5180 Vite가 함께 떠 있고 swap 1.5/2GiB를 쓰던 때라 부하로 보이나 확인하지 않았다. **사용자 결정(2026-11-14): 이것으로 E2E를 통과로 보고 끝낸다.** 다시 나오면 S4 대기 조건부터 본다([progress.md](../progress.md) → 열린 항목).
+
+## 완료 (2026-11-14)
+
+- 단계 완료 기준: `verify.py full` PASS(18/18, 2026-11-13 2차), E2E는 위 4차 결과를 사용자 결정으로 통과로 보고 끝냈다, 사용자 확인(2026-11-14). `p9zx-done` 태그.
+
+## 남은 일
+
+- 처음 쓰는 ADMIN(부서장)에게 다시 써 보게 할지는 정하지 않았다(계획 13번).
+- E2E flake: S4 세 건과 p9zg 한 건([progress.md](../progress.md) → 열린 항목).
 
 ## 문구 대조표
 

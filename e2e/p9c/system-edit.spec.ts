@@ -23,16 +23,16 @@ test("a new System takes its description and owners typed as Knox IDs", async ({
   const knox = unique("knox_");
   const app = await open(page, "/admin/systems");
 
-  await app.getByRole("button", { name: "+ System" }).click();
+  await app.getByRole("button", { name: "+ 새 System" }).click();
   const d = app.getByRole("dialog");
   await d.getByLabel("System Group").fill("Core");
-  await d.getByLabel("이름").fill(name);
-  await d.getByLabel("Project (P)").check();
+  await d.getByLabel("System 이름").fill(name);
+  await d.getByRole("radio", { name: /Project마다 한 번/ }).check();
   await d.getByLabel("설명").fill("담당자 확인용");
   // pm01 is in HR (shown with the name), the other ID is not (shown as typed).
-  await d.getByLabel("담당자(Knox ID)").fill(`pm01 ${knox}`);
-  await d.getByLabel("담당자(Knox ID)").press("Enter");
-  await d.getByRole("button", { name: "저장" }).click();
+  await d.getByLabel("담당자 · Knox ID").fill(`pm01 ${knox}`);
+  await d.getByLabel("담당자 · Knox ID").press("Enter");
+  await d.getByRole("button", { name: "저장하고 입력 정의로 →" }).click();
   await expect(
     app.getByRole("tab", { name: "입력 정의", selected: true }),
   ).toBeVisible();
@@ -78,7 +78,7 @@ test("a plugin param takes another Input's value from the list", async ({
   await app.getByRole("button", { name: "확인할 값에 Input 값 넣기" }).click();
   await app.getByText("Jira 프로젝트 키 (jira_project_key)").click();
   await expect(value).toHaveValue("OK-{{in.jira_project_key}}");
-  await app.getByRole("button", { name: "저장", exact: true }).click();
+  await app.getByRole("button", { name: "Draft 저장", exact: true }).click();
   await expect(app.getByText("저장됨")).toBeVisible();
 
   const draft = await admin.get<{

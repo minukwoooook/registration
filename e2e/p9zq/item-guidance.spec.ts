@@ -14,7 +14,7 @@ import {
   textInput,
   unique,
 } from "../helpers/api";
-import { showMode } from "../helpers/s8";
+import { publishDraft, showMode } from "../helpers/s8";
 import { shell } from "../helpers/shell";
 
 // P9zq 통합 테스트: User Defined Item 입력 안내. ADMIN이 S8에서 Item 명칭·입력 안내·이름 입력
@@ -81,11 +81,7 @@ test("Item guidance set in S8 words the PM's add area, and a display edit reache
   await expect(preview.getByText("시험", { exact: true })).toBeVisible();
   await showMode(app, "폼 구성");
 
-  await app.getByRole("button", { name: "버전 발행" }).click();
-  await app
-    .getByRole("dialog", { name: "v1를 발행했습니다" })
-    .getByRole("button", { name: "확인" })
-    .click();
+  await publishDraft(app, "v1");
 
   // S5: the guidance and the example; Enter adds and opens the card
   const prjCode = unique("UDP");

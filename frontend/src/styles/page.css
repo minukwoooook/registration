@@ -190,6 +190,10 @@ button.reg-stat[aria-pressed="true"] {
   height: 61px;
   border-bottom: 1px solid #e9ecf1;
 }
+/* Form help (Form.Item extra) is secondary text: 12px like the form label, not antd's 14px. */
+.ant-form .ant-form-item .ant-form-item-extra {
+  font-size: 12px;
+}
 .reg-tabs {
   display: flex;
   gap: 26px;
@@ -536,6 +540,23 @@ button.reg-stat[aria-pressed="true"] {
   padding-top: 16px;
   border-top: 1px solid #e3e7ed;
 }
+/* With zones, the sheet is a stack of zone cards like the S8 form builder's Group boxes. */
+.reg-form-sheet-zoned {
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+.reg-zone-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.reg-zone {
+  background: #fff;
+  border: 1px solid #e3e7ed;
+  border-radius: 10px;
+  overflow: hidden;
+}
 .reg-form-fields {
   display: flex;
   flex-direction: column;
@@ -771,10 +792,6 @@ button.reg-stat[aria-pressed="true"] {
   background: #fff;
   overflow: hidden;
 }
-.reg-canvas-zone-common > .reg-canvas-box {
-  border: 0;
-  background: transparent;
-}
 .reg-canvas-box-head {
   display: flex;
   align-items: center;
@@ -782,11 +799,6 @@ button.reg-stat[aria-pressed="true"] {
   padding: 8px 12px;
   background: #fafbfc;
   border-bottom: 1px solid #e3e7ed;
-}
-.reg-canvas-zone-common .reg-canvas-box-head {
-  padding: 0 0 6px;
-  background: transparent;
-  border-bottom: 0;
 }
 .reg-canvas-selected > .reg-canvas-box > .reg-canvas-box-head {
   background: #f1f5fc;
@@ -822,9 +834,6 @@ button.reg-stat[aria-pressed="true"] {
   flex-direction: column;
   gap: 8px;
   padding: 10px 12px 8px 28px;
-}
-.reg-canvas-zone-common .reg-canvas-box-body {
-  padding: 0;
 }
 .reg-canvas-empty {
   padding: 14px;
@@ -899,6 +908,10 @@ button.reg-stat[aria-pressed="true"] {
   }
   .reg-add-type-cards {
     grid-template-columns: minmax(0, 1fr);
+  }
+  /* S8: all eight System tabs fit on one line at 820px instead of folding into "⋯" */
+  .reg-system-tabs.ant-tabs-card > .ant-tabs-nav .ant-tabs-tab {
+    padding-inline: 11px;
   }
   .ant-layout .ant-layout-header {
     padding: 0 20px;

@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { admin, commonSection, createSystem, unique } from "../helpers/api";
+import { headAddInput } from "../helpers/s8";
 import { shell } from "../helpers/shell";
 
 // P9zw: the form builder of S8 (plan P9zw → 통합 시나리오 1–6).
@@ -63,7 +64,7 @@ test("S8 builds a form: add an Input, its options, a Group, and an Input in that
   ).toBeVisible();
 
   // 2. [Input 추가] → Dropdown: no place to pick, the settings scroll to the options
-  await app.getByRole("button", { name: "Input 추가", exact: true }).click();
+  await headAddInput(app).click();
   const addInput = app.getByRole("dialog", { name: "Input 추가" });
   await addInput.getByLabel("Input 이름").fill("실행 환경");
   // Hangul only: no Key can be made from the name, so its field shows.
@@ -142,8 +143,8 @@ test("S8 builds a form: add an Input, its options, a Group, and an Input in that
     /실행 모드/,
   ]);
 
-  await app.getByRole("button", { name: "저장", exact: true }).click();
-  await expect(app.getByText("저장됨", { exact: true })).toBeVisible();
+  await app.getByRole("button", { name: "Draft 저장", exact: true }).click();
+  await expect(app.getByText("Draft 저장됨")).toBeVisible();
   const draft = await admin.get<{
     sections: {
       inputs: {

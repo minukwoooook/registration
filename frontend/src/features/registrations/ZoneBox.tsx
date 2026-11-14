@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import { C } from "../../app/theme";
 
 // One input zone (ui/style.md → 입력 구역): Common, an Input Group and an Item별 Input Group all
-// look alike: a head line of name · extra on the right, divided from the next zone by a line.
+// look alike: a white card like the S8 form builder's Group box, with a head line of name · extra
+// on the right and an indented body (Common too), so the Inputs read as part of the zone.
 export function ZoneBox({
   name,
   extra,
@@ -31,11 +32,9 @@ export function ZoneBox({
           display: "flex",
           alignItems: "center",
           gap: 8,
-          margin: "-4px -6px 6px",
-          padding: "2px 6px",
-          borderRadius: 4,
-          background: selected ? C.primarySoft : undefined,
-          border: `1px solid ${selected ? C.primary : "transparent"}`,
+          padding: "10px 16px",
+          background: selected ? C.primarySoft : C.headBg,
+          borderBottom: `1px solid ${selected ? C.primary : C.line}`,
         }}
       >
         {leading}
@@ -80,7 +79,7 @@ export function ZoneBox({
           </span>
         )}
       </div>
-      {children}
+      <div style={{ padding: "14px 16px 16px 32px" }}>{children}</div>
     </div>
   );
 }

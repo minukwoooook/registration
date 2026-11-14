@@ -52,14 +52,115 @@ const HUB: Hub = {
 };
 
 describe("PreviewPane", () => {
-  it("tells, like the PM screen, that a System without Inputs is complete once registered", () => {
+  it("tells that a System without Inputs is used once added, with nothing to try (P9zx)", () => {
     const empty = fromDefinition({
       sections: [{ sectionKey: "common", name: "공통", subcatType: null, minItems: 0, inputs: [] }],
     });
     renderAt(<PreviewPane state={empty} querySqlById={SQL} subcatTypes={SUBCATS} scope="PR" />);
+    expect(screen.getByText("별도로 입력할 정보가 없습니다.")).toBeInTheDocument();
     expect(
-      screen.getByText("입력 항목이 없는 System입니다. 추가만으로 등록 완료됩니다."),
+      screen.getByText("사용자는 이 System을 추가한 뒤 사용할 수 있습니다."),
     ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "시험 값 초기화" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("샘플 Project")).not.toBeInTheDocument();
+  });
+
+  it("asks for a sample Project only when an Input or a listed Item zone needs a query (P9zx)", () => {
+    const text = fromDefinition({
+      sections: [{ ...STATE[0], inputs: [STATE[0].inputs[0]] }],
+    });
+    const { unmount } = renderAt(
+      <PreviewPane state={text} querySqlById={SQL} subcatTypes={SUBCATS} scope="PR" />,
+    );
+    expect(screen.getByLabelText(/Jira/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("샘플 Project")).not.toBeInTheDocument();
+    expect(screen.queryByText("샘플을 바꾸면 시험 값이 초기화됩니다")).not.toBeInTheDocument();
+    unmount();
+    const listed = fromDefinition({
+      sections: [
+        text[0],
+        {
+          sectionKey: "blk",
+          name: "Block별",
+          subcatType: "BLOCK",
+          minItems: 0,
+          inputs: [
+            {
+              inputKey: "cfg",
+              type: "TEXT",
+              label: "Config",
+              required: false,
+              attrs: [],
+              options: [],
+            },
+          ],
+        },
+      ],
+    });
+    renderAt(<PreviewPane state={listed} querySqlById={SQL} subcatTypes={SUBCATS} scope="PR" />);
+    expect(screen.getByLabelText("샘플 Project")).toBeInTheDocument();
+  });
+
+  it("resets the tried values and added Items without a sample (P9zx)", async () => {
+    const ud = fromDefinition({
+      sections: [
+        { ...STATE[0], inputs: [STATE[0].inputs[0]] },
+        {
+          sectionKey: "dash",
+          name: "Dashboards",
+          subcatType: "USER_DEFINED",
+          minItems: 0,
+          itemLabel: "Dashboard",
+          inputs: [
+            {
+              inputKey: "jql",
+              type: "TEXT",
+              label: "JQL",
+              required: false,
+              attrs: [],
+              options: [],
+            },
+          ],
+        },
+      ],
+    });
+    const types: SubcatType[] = [
+      {
+        id: 1,
+        typeCode: "USER_DEFINED",
+        typeName: "User Defined",
+        listQueryId: null,
+        needRevision: false,
+        use: true,
+        userDefined: true,
+      },
+    ];
+    renderAt(<PreviewPane state={ud} querySqlById={SQL} subcatTypes={types} scope="PR" />);
+    await userEvent.type(screen.getByLabelText(/Jira/), "DV-A");
+    await userEvent.type(screen.getByLabelText("Dashboard 이름"), "버그{Enter}");
+    expect(screen.getByText("버그", { selector: "b" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "시험 값 초기화" }));
+    expect(screen.getByLabelText(/Jira/)).toHaveValue("");
+    expect(screen.queryByText("버그", { selector: "b" })).not.toBeInTheDocument();
+    expect(screen.getByText("추가한 Dashboard 없음")).toBeInTheDocument();
+  });
+
+  it("resets the tried values but keeps the chosen sample (P9zx)", async () => {
+    server.use(
+      http.get(`${API}/projects`, () =>
+        HttpResponse.json([{ id: 1, code: "PRJ1", displayName: "A칩" }]),
+      ),
+    );
+    renderAt(<PreviewPane state={STATE} querySqlById={SQL} subcatTypes={SUBCATS} scope="P" />);
+    await userEvent.click(screen.getByLabelText("샘플 Project"));
+    await userEvent.click(await screen.findByTitle("PRJ1 · A칩"));
+    await waitFor(() => expect(screen.getByLabelText(/Power Domain/)).toBeEnabled());
+    await userEvent.type(screen.getByLabelText(/Jira/), "DV-A");
+    await userEvent.click(screen.getByRole("button", { name: "시험 값 초기화" }));
+    expect(screen.getByLabelText(/Jira/)).toHaveValue("");
+    // Still the sample's form: the query option is not waiting for a sample.
+    expect(screen.getByLabelText(/Power Domain/)).toBeEnabled();
+    expect(screen.queryByText("샘플 Project를 고르면 조회합니다")).not.toBeInTheDocument();
   });
 
   it("takes Text input without a sample, and holds back a query option with the reason (P9zv)", async () => {
@@ -148,6 +249,8 @@ describe("PreviewPane", () => {
               attrs: [{ key: "action_type", values: ["PLUGIN"] }],
               options: [],
             },
+            // A query option, so that the sample picker is shown (P9zx).
+            STATE[0].inputs[1],
           ],
         },
       ],

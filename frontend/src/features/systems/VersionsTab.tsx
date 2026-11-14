@@ -347,13 +347,16 @@ export function VersionsTab({ systemId, firstPublished, inUse = true, onGo }: Pr
                 : "현재 사용 중지 상태입니다. 기본 정보에서 사용으로 바꾸면 사용자가 새로 추가할 수 있습니다."}
             </div>
           </div>
-          <Button onClick={() => onGo?.("inputs-preview")}>발행한 폼 확인</Button>
-          <Button type="link" onClick={() => onGo?.("sync")}>
-            Sync 설정으로 ›
-          </Button>
-          <Button type="link" onClick={() => onGo?.("health")}>
-            상태 체크로 ›
-          </Button>
+          {/* the three links wrap as one group, so none is left alone on a line */}
+          <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+            <Button onClick={() => onGo?.("inputs-preview")}>발행한 폼 확인</Button>
+            <Button type="link" onClick={() => onGo?.("sync")}>
+              Sync 설정으로 ›
+            </Button>
+            <Button type="link" onClick={() => onGo?.("health")}>
+              상태 체크로 ›
+            </Button>
+          </div>
         </div>
       )}
       {latest && sources.length > 0 && (

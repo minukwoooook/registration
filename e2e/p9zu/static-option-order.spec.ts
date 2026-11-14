@@ -102,7 +102,7 @@ test("reordered static options set the default and the saved order", async ({
 
   await app
     .getByRole("button")
-    .filter({ hasText: /^저장$/ })
+    .filter({ hasText: /^Draft 저장$/ })
     .click();
   await expect(app.getByText("저장됨")).toBeVisible();
   await admin.post(request, `/admin/systems/${id}/draft/publish`, {});
