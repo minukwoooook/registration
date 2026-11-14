@@ -168,3 +168,7 @@ frontend `focused`를 Vitest 전체(98파일, 515~722초, 부하로 antd 대화�
 
 원인: `message.success()`는 컴포넌트 트리 밖의 별도 React root를 `act` 밖에서 그린다. 그 렌더가 끝나기 전에 테스트가 끝나면(`PivotTab` "copies the SQL"은 `writeText` 호출 확인으로 끝난다), React scheduler가 Node `setImmediate`(jsdom 정리가 지우지 않는다)로 남은 작업을 jsdom 환경 정리 뒤에 실행해 `react-dom-client.development.js:19555`의 `window.event`에서 오류가 났다. 실패 기록: 2026-11-12 `verify.py focused` 로그의 "ReferenceError: window is not defined … originated in PivotTab.test.tsx"(파일마다 worker 1개라 그 파일의 정리 중). 단독 실행으로는 재현되지 않았다.
 수정: `src/test/setup.ts`에서 antd 테스트 hook `actWrapper`(`antd/lib/message`, 테스트는 antd CJS 빌드를 읽는다)로 정적 message 렌더를 `act`로 감싸고, `afterEach`에서 `message.destroy()`. 테스트는 고치지 않았다. **결과**: Vitest 전체 3회 연속 98파일 922개 통과, 처리되지 않은 오류 0(421~459초). 함께 실패하던 `InputsTab` P9zv 테스트도 3회 모두 통과해 고치지 않았다. message를 쓰는 11파일 124개, typecheck·eslint·prettier 통과.
+
+## 코드 파일을 Bash로 고치는 것 허용 (2026-11-13)
+
+이 Harness에는 도구를 막는 hook이 없으므로 코드 파일을 Edit/Write뿐 아니라 Bash(`sed -i`, 스크립트)로도 고칠 수 있게 했다(사용자 결정). 루트 CLAUDE.md·harness.md를 고쳤고, 어느 쪽이든 보고 전에 diff를 읽는다. 끝난 단계 기록의 "규칙 위반" 메모는 당시 규칙의 이력이라 그대로 둔다. 검사: `verify.py quick`(링크).

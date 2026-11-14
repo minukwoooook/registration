@@ -63,6 +63,7 @@
 
 - 설계가 맞는지, 테스트가 요구사항을 모두 덮는지, 문서가 의미상 코드와 맞는지는 기계로 증명하지 않는다. 사람과 리뷰가 본다.
 - `review_paths` 경고는 승인 게이트가 아니다. 필수 검사와 승인은 GitHub의 branch protection·required check로 설정해야 한다.
+- 코드 파일을 고치는 도구도 제한하지 않는다. Edit/Write와 Bash(`sed -i`, 스크립트) 모두 쓸 수 있고, 어느 쪽이든 보고 전에 diff를 읽는다(사용자 결정 2026-11-13, [루트 CLAUDE.md](../CLAUDE.md)).
 - Agent hook(Claude Code·Codex의 PreToolUse)은 쓰지 않는다(사용자 결정 2026-11-12). 어떤 테스트를 쓸지는 에이전트가 루트 CLAUDE.md의 변경 유형 표로 판단하고 완료 보고에 근거를 남긴다. 독립된 병합 게이트는 CI의 `full`이다.
 
 ## CI
