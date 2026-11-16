@@ -599,6 +599,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/embed/registration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Embed Lookup
+         * @description S5-E: where a System page popup leads. Writes nothing (ADR-0037).
+         */
+        get: operations["embed_lookup_api_v1_embed_registration_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/embed/registrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Embed Create
+         * @description S5-E save into a Revision not added yet: Revision, its PR Default Systems, the target.
+         */
+        post: operations["embed_create_api_v1_embed_registrations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/registration-plans": {
         parameters: {
             query?: never;
@@ -2156,6 +2196,55 @@ export interface components {
             /** Detail */
             detail: string;
         };
+        /**
+         * EmbedLookupOut
+         * @description S5-E: where the popup entry leads (spec.md → System 페이지 팝업 진입).
+         */
+        EmbedLookupOut: {
+            /** Projectid */
+            projectId: number;
+            /** Systemid */
+            systemId: number;
+            /** Scope */
+            scope: string;
+            /** Revisionid */
+            revisionId: number | null;
+            /** Revisionname */
+            revisionName: string | null;
+            /** Registrationid */
+            registrationId: number | null;
+            /** Available */
+            available: boolean;
+            /** Unavailablereason */
+            unavailableReason: string | null;
+        };
+        /**
+         * EmbedRegistrationIn
+         * @description S5-E save into a Revision not added yet: POST /registrations with a Revision name.
+         */
+        EmbedRegistrationIn: {
+            /**
+             * Changes
+             * @default []
+             */
+            changes: components["schemas"]["ValueChange"][];
+            /**
+             * Itemsadded
+             * @default []
+             */
+            itemsAdded: components["schemas"]["ItemRef"][];
+            /**
+             * Itemsremoved
+             * @default []
+             */
+            itemsRemoved: components["schemas"]["ItemRef"][];
+            /** Systemid */
+            systemId: number;
+            /** Projectid */
+            projectId: number;
+            /** Revisionname */
+            revisionName: string;
+        };
         /** ErpDiff */
         ErpDiff: {
             /** Field */
@@ -3553,6 +3642,8 @@ export interface components {
             projectId: number;
             /** Revisionid */
             revisionId?: number | null;
+            /** Revisionname */
+            revisionName?: string | null;
             /** Inputkey */
             inputKey?: string | null;
             /** Sectionkey */
@@ -5659,6 +5750,7 @@ export interface operations {
             query: {
                 projectId: number;
                 revisionId?: number | null;
+                revisionName?: string | null;
             };
             header?: {
                 "x-user-id"?: string | null;
@@ -5712,6 +5804,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SystemCandidate"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    embed_lookup_api_v1_embed_registration_get: {
+        parameters: {
+            query: {
+                projectCode: string;
+                systemCode: string;
+                revisionName?: string | null;
+            };
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmbedLookupOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    embed_create_api_v1_embed_registrations_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmbedRegistrationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateOut"];
                 };
             };
             /** @description Validation Error */

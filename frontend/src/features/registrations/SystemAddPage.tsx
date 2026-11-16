@@ -814,29 +814,39 @@ function PredecessorNotice({
   );
 }
 
-function InputStep({
+export function InputStep({
   projectId,
   system,
   revisionId,
+  revisionName,
   where,
   predecessorStep,
   why,
+  notice,
   onBack,
   onExclude,
   onDone,
+  onConflict,
 }: {
   projectId: number;
-  system: SystemCandidate;
+  system: Pick<SystemCandidate, "systemId" | "name">;
   revisionId: number | null;
+  /** A Revision not added yet (S5-E popup, revisionId null): the save adds it (ADR-0037). */
+  revisionName?: string;
   where: string;
   /** A predecessor step of a plan: [이 System 제외] [나중에 입력] [저장하고 다음]. */
   predecessorStep: boolean;
   /** On a predecessor step: why this System comes up before the one the PM picked. */
   why: string | null;
-  onBack: () => void;
-  onExclude: () => void;
+  /** A line above the form, after "아직 저장 전입니다" (S5-E: the Revision the save adds). */
+  notice?: string;
+  /** [← System 선택]; none in a System page popup (S5-E). */
+  onBack?: () => void;
+  onExclude?: () => void;
   /** After the Registration is created: the next step, or its S5 (which shows `saved`). */
   onDone: (regId: number, saved: { status: string; missingCount: number }) => void;
+  /** A 409 on save (S5-E: someone may have added it meanwhile); otherwise its message shows. */
+  onConflict?: (e: ApiError) => void;
 }) {
   const lookups = useLookups();
   const qc = useQueryClient();
@@ -850,26 +860,31 @@ function InputStep({
       onDone(created.id, { status: created.status, missingCount: created.missingCount });
   }, [created]); // eslint-disable-line react-hooks/exhaustive-deps -- once per creation
   const form = useQuery({
-    queryKey: ["new-form", system.systemId, projectId, revisionId],
+    queryKey: ["new-form", system.systemId, projectId, revisionId, revisionName],
     queryFn: () =>
       apiFetch<Form>(
-        `/systems/${system.systemId}/new-form?projectId=${projectId}${revisionId ? `&revisionId=${revisionId}` : ""}`,
+        `/systems/${system.systemId}/new-form?projectId=${projectId}${revisionId ? `&revisionId=${revisionId}` : ""}${revisionName ? `&revisionName=${encodeURIComponent(revisionName)}` : ""}`,
       ),
   });
   const create = useMutation({
     meta: { silent: true },
     // patch undefined: [나중에 입력], created with its defaults (and Link/Prefill) only.
     mutationFn: (patch?: ValuesPatch) =>
-      apiFetch<CreateResult>("/registrations", {
-        method: "POST",
-        body: {
-          systemId: system.systemId,
-          projectId,
-          revisionId,
-          ...(predecessorStep ? { origin: "PREDECESSOR" } : {}),
-          ...patch,
-        },
-      }),
+      revisionName
+        ? apiFetch<CreateResult>("/embed/registrations", {
+            method: "POST",
+            body: { systemId: system.systemId, projectId, revisionName, ...patch },
+          })
+        : apiFetch<CreateResult>("/registrations", {
+            method: "POST",
+            body: {
+              systemId: system.systemId,
+              projectId,
+              revisionId,
+              ...(predecessorStep ? { origin: "PREDECESSOR" } : {}),
+              ...patch,
+            },
+          }),
     onSuccess: (r) => {
       if (r.warnings.length)
         message.warning(`옵션에 없는 기본값 ${r.warnings.length}건을 채우지 않았습니다`);
@@ -880,7 +895,8 @@ function InputStep({
       setCreated(r);
     },
     onError: (e) => {
-      if (e instanceof ApiError && e.fields.length) setErrors(e.fields);
+      if (onConflict && e instanceof ApiError && e.status === 409) onConflict(e);
+      else if (e instanceof ApiError && e.fields.length) setErrors(e.fields);
       else message.error(e.message);
     },
   });
@@ -899,12 +915,15 @@ function InputStep({
           addable={false}
         />
         <span style={{ flexGrow: 1 }} />
-        <Button onClick={onBack}>← System 선택</Button>
+        {onBack && <Button onClick={onBack}>← System 선택</Button>}
       </div>
       {why && <Typography.Text>{why}</Typography.Text>}
       <Typography.Text style={{ color: C.incText, fontSize: 12 }}>
         아직 저장 전입니다. 저장해야 추가됩니다
       </Typography.Text>
+      {notice && (
+        <Typography.Text style={{ color: C.incText, fontSize: 12 }}>{notice}</Typography.Text>
+      )}
       <InputForm
         form={form.data}
         subcatTypes={lookups.data.subcatTypes}
@@ -928,6 +947,7 @@ function InputStep({
           versionId: form.data.versionId,
           projectId,
           revisionId,
+          ...(revisionName ? { revisionName } : {}),
         })}
         onSave={(patch) => create.mutate(patch)}
       />

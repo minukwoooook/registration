@@ -21,7 +21,7 @@ from app.models.registrations import (
 from app.models.systems import InputDef
 from app.repositories import projects, revisions, systems, versioning
 from app.services import runtime
-from app.services.registrations import Ctx, context
+from app.services.registrations import Ctx, context, named_revision
 
 router = APIRouter(prefix="/runtime")
 
@@ -43,9 +43,15 @@ def _ctx(conn: oracledb.Connection, body: RuntimeIn) -> Ctx:
     if project is None:
         raise ApiError(404, "NOT_FOUND", "Project가 없습니다")
     revision = None
-    if system.scope == "P" and body.revision_id is not None:
-        raise _bad("revisionId", "REVISION_NOT_ALLOWED")
-    if system.scope == "PR":
+    if body.revision_id is not None and body.revision_name is not None:
+        raise _bad("revisionName", "REVISION_ID_AND_NAME")
+    if system.scope == "P" and (body.revision_id is not None or body.revision_name is not None):
+        field = "revisionId" if body.revision_id is not None else "revisionName"
+        raise _bad(field, "REVISION_NOT_ALLOWED")
+    if system.scope == "PR" and body.revision_name is not None:
+        # A Revision the S5-E save will add (ADR-0037).
+        revision = named_revision(conn, project.id, body.revision_name)
+    elif system.scope == "PR":
         revision = revisions.get(conn, body.revision_id) if body.revision_id else None
         if revision is None or revision.project_id != project.id:
             raise _bad("revisionId", "REVISION_NOT_IN_PROJECT")

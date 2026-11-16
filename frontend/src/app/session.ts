@@ -21,3 +21,26 @@ export function getUserId(): string | null {
 export function setUserId(id: string | null): void {
   userId = id;
 }
+
+// Embed mode: a System page popup opened /embed/… straight in its iframe (S5-E, ADR-0037). It
+// lasts as long as the page, like the user ID. The entry address is where a deleted
+// Registration returns to.
+let embedEntry: string | null = null;
+
+// Call after initUserIdFromUrl, so the entry address holds no ?userId=.
+export function initEmbedFromUrl(): void {
+  const { pathname, search } = window.location;
+  embedEntry = pathname.startsWith("/embed/") ? pathname + search : null;
+}
+
+export function isEmbedded(): boolean {
+  return embedEntry != null;
+}
+
+export function getEmbedEntry(): string | null {
+  return embedEntry;
+}
+
+export function setEmbedEntry(entry: string | null): void {
+  embedEntry = entry;
+}

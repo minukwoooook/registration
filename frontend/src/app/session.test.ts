@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { getUserId, initUserIdFromUrl, setUserId } from "./session";
+import {
+  getEmbedEntry,
+  getUserId,
+  initEmbedFromUrl,
+  initUserIdFromUrl,
+  isEmbedded,
+  setEmbedEntry,
+  setUserId,
+} from "./session";
 
 function at(url: string) {
   window.history.replaceState(null, "", url);
@@ -33,5 +41,30 @@ describe("session (user ID kept in memory, D4 · ADR-0022)", () => {
   it("treats an empty parameter as no user", () => {
     at("/overview?userId=");
     expect(getUserId()).toBeNull();
+  });
+});
+
+describe("embed mode (S5-E · ADR-0037)", () => {
+  afterEach(() => {
+    setUserId(null);
+    setEmbedEntry(null);
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("starts when the page opens at /embed/, keeping the entry without the user ID", () => {
+    window.history.replaceState(null, "", "/embed/registration?projectCode=P1&userId=pm01");
+    initUserIdFromUrl();
+    initEmbedFromUrl();
+    expect(isEmbedded()).toBe(true);
+    expect(getEmbedEntry()).toBe("/embed/registration?projectCode=P1");
+    expect(getUserId()).toBe("pm01");
+  });
+
+  it("is off for any other first address", () => {
+    window.history.replaceState(null, "", "/registrations/3?userId=pm01");
+    initUserIdFromUrl();
+    initEmbedFromUrl();
+    expect(isEmbedded()).toBe(false);
+    expect(getEmbedEntry()).toBeNull();
   });
 });

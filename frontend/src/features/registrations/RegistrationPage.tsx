@@ -27,6 +27,7 @@ import type {
   SaveResult,
   ValuesPatch,
 } from "../../api/types";
+import { getEmbedEntry, isEmbedded } from "../../app/session";
 import { C, TITLE } from "../../app/theme";
 import { useLeaveGuard } from "../../app/useLeaveGuard";
 import { josa } from "../../components/josa";
@@ -66,6 +67,8 @@ function RegistrationScreen({ regId }: { regId: number }) {
   const [jumps, setJumps] = useState(0);
   const qc = useQueryClient();
   const navigate = useNavigate();
+  // A System page popup: nothing leads to S3 or S4 (screens.md → S5-E).
+  const embedded = isEmbedded();
   const lookups = useLookups();
   const key = ["registration", regId];
   const form = useQuery({
@@ -174,7 +177,7 @@ function RegistrationScreen({ regId }: { regId: number }) {
         await apiFetch(`/registrations/${regId}`, { method: "DELETE" });
         setDirty(false);
         qc.removeQueries({ queryKey: key });
-        navigate(`/projects/${form.data!.registration!.project.id}`);
+        navigate(getEmbedEntry() ?? `/projects/${form.data!.registration!.project.id}`);
       },
     });
   };
@@ -182,11 +185,12 @@ function RegistrationScreen({ regId }: { regId: number }) {
   if (form.isError) return <Result status="404" title={form.error.message} />;
   if (!form.data || !lookups.data || !reg) return <Spin />;
   const deactivated = reg.status === "DEACTIVATED";
+  const projectLine = `${reg.project.displayName} (${reg.project.code})${reg.revision ? ` / ${reg.revision.name}` : ""}`;
 
   return (
     <Space orientation="vertical" size={12} style={{ width: "100%" }}>
       {/* A fixed parent, not where the PM came from (screens.md → 공통). */}
-      <Link to={`/projects/${reg.project.id}`}>← {reg.project.displayName}</Link>
+      {!embedded && <Link to={`/projects/${reg.project.id}`}>← {reg.project.displayName}</Link>}
       {/* Three lines on the left, the actions on the right (screens.md → S5, P9zm). */}
       <div data-testid="reg-header" className="reg-page-head">
         <div className="reg-page-identity">
@@ -198,10 +202,13 @@ function RegistrationScreen({ regId }: { regId: number }) {
             <Tag variant="filled">v{reg.versionNo}</Tag>
           </div>
           <div>
-            <Link to={`/projects/${reg.project.id}`} style={{ color: C.muted }}>
-              {`${reg.project.displayName} (${reg.project.code})`}
-              {reg.revision ? ` / ${reg.revision.name}` : ""}
-            </Link>
+            {embedded ? (
+              <Typography.Text style={{ color: C.muted }}>{projectLine}</Typography.Text>
+            ) : (
+              <Link to={`/projects/${reg.project.id}`} style={{ color: C.muted }}>
+                {projectLine}
+              </Link>
+            )}
           </div>
           {(form.data.predecessors ?? []).length > 0 && (
             <div>
@@ -210,6 +217,7 @@ function RegistrationScreen({ regId }: { regId: number }) {
                 projectId={reg.project.id}
                 revisionId={reg.revision?.id ?? null}
                 waiting={waitingValues(form.data.sections, form.data.linkIssues ?? [])}
+                addable={!embedded}
               />
             </div>
           )}
@@ -288,11 +296,13 @@ function RegistrationScreen({ regId }: { regId: number }) {
                         </span>
                       }
                       action={
-                        <Link
-                          to={`/projects/${reg.project.id}/systems/new?revision=${r.revisionId}&system=${p.systemId}`}
-                        >
-                          추가하러 가기 →
-                        </Link>
+                        !embedded && (
+                          <Link
+                            to={`/projects/${reg.project.id}/systems/new?revision=${r.revisionId}&system=${p.systemId}`}
+                          >
+                            추가하러 가기 →
+                          </Link>
+                        )
                       }
                     />
                   ))
@@ -353,7 +363,7 @@ function RegistrationScreen({ regId }: { regId: number }) {
               setFocus({ inputKey: m.inputKey!, item: m.item ?? null });
               setJumps((n) => n + 1);
             }}
-            onBack={() => navigate(`/projects/${reg.project.id}`)}
+            onBack={embedded ? undefined : () => navigate(`/projects/${reg.project.id}`)}
           />
         )}
         {view === "form" && (
@@ -366,7 +376,11 @@ function RegistrationScreen({ regId }: { regId: number }) {
               errors={errors}
               runtime={runtime}
               copy={copy?.preview}
-              linkExits={{ projectId: reg.project.id, revisionId: reg.revision?.id ?? null }}
+              linkExits={{
+                projectId: reg.project.id,
+                revisionId: reg.revision?.id ?? null,
+                toAdd: !embedded,
+              }}
               focus={focus}
               onDirtyChange={onDirtyChange}
               onSave={(patch) => save.mutate(patch)}
@@ -401,7 +415,8 @@ function SavedBanner({
   saved: Saved;
   firstMissing?: FormData["missing"][number];
   onJump: (m: FormData["missing"][number]) => void;
-  onBack: () => void;
+  /** [Project로 돌아가기]; none in a System page popup (S5-E). */
+  onBack?: () => void;
 }) {
   const complete = saved.status === "IN_PROGRESS";
   const left = saved.status === "INCOMPLETE";
@@ -422,9 +437,11 @@ function SavedBanner({
               첫 빈 칸으로 이동
             </Button>
           )}
-          <Button size="small" onClick={onBack}>
-            Project로 돌아가기
-          </Button>
+          {onBack && (
+            <Button size="small" onClick={onBack}>
+              Project로 돌아가기
+            </Button>
+          )}
         </Space>
       }
     />

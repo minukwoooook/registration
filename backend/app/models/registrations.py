@@ -42,6 +42,27 @@ class RegistrationIn(ValuesPatch):
     origin: Literal["MANUAL", "PREDECESSOR"] = "MANUAL"
 
 
+class EmbedRegistrationIn(ValuesPatch):
+    """S5-E save into a Revision not added yet: POST /registrations with a Revision name."""
+
+    system_id: int
+    project_id: int
+    revision_name: str
+
+
+class EmbedLookupOut(CamelModel):
+    """S5-E: where the popup entry leads (spec.md → System 페이지 팝업 진입)."""
+
+    project_id: int
+    system_id: int
+    scope: str
+    revision_id: int | None  # null for a P System, or a Revision not added yet
+    revision_name: str | None  # normalized
+    registration_id: int | None
+    available: bool
+    unavailable_reason: str | None
+
+
 class Warning(CamelModel):
     input_key: str
     item: str | None
@@ -289,6 +310,7 @@ class RuntimeIn(CamelModel):
     version_id: int
     project_id: int
     revision_id: int | None = None
+    revision_name: str | None = None  # a Revision not added yet (S5-E), instead of revision_id
     input_key: str | None = None  # options, action
     section_key: str | None = None  # subcat-candidates
     item: str | None = None

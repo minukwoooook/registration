@@ -1,0 +1,354 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
+import { createMemoryRouter, RouterProvider, useLocation } from "react-router";
+import { message } from "antd";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { EmbedLookup, Form, Hub } from "../../api/types";
+import { server } from "../../mocks/server";
+import { CARD, LOOKUPS } from "../../test/projectFixtures";
+import { API, newQueryClient } from "../../test/render";
+import { EmbedEntryPage } from "./EmbedEntryPage";
+
+const ENTRY = "/embed/registration?projectCode=PRJ1&systemCode=BUSCFG&revisionName=evt2";
+
+const FOUND: EmbedLookup = {
+  projectId: 1,
+  systemId: 3,
+  scope: "PR",
+  revisionId: 6,
+  revisionName: "EVT2",
+  registrationId: null,
+  available: true,
+  unavailableReason: null,
+};
+
+const HUB: Hub = {
+  project: { ...CARD, id: 1 },
+  revisions: [{ id: 6, name: "EVT2", milestones: [] }],
+  commonSystems: [],
+  revisionMatrix: [],
+  recommendedOnly: [],
+};
+
+const NEW_FORM: Form = {
+  registration: null,
+  versionId: 12,
+  predecessors: [],
+  linkIssues: [],
+  sections: [
+    {
+      sectionKey: "common",
+      name: "공통",
+      subcatType: null,
+      minItems: 0,
+      inputs: [
+        {
+          inputKey: "a",
+          type: "TEXT",
+          label: "A 값",
+          required: true,
+          attrs: [],
+          options: [],
+          dependsOn: [],
+        },
+      ],
+    },
+  ],
+  items: [],
+  values: [],
+  missing: [],
+};
+
+const CREATED = {
+  id: 9,
+  status: "IN_PROGRESS",
+  missingCount: 0,
+  invalidated: [],
+  linkedUpdated: 0,
+  warnings: [],
+};
+
+function Registration() {
+  const { pathname, state } = useLocation();
+  return <p data-testid="s5">{`${pathname} ${JSON.stringify(state)}`}</p>;
+}
+
+function show(found: EmbedLookup | (() => Response) = FOUND, entry = ENTRY) {
+  server.use(
+    http.get(`${API}/embed/registration`, () =>
+      typeof found === "function" ? found() : HttpResponse.json(found),
+    ),
+    http.get(`${API}/lookups`, () =>
+      HttpResponse.json({
+        ...LOOKUPS,
+        systems: [{ systemId: 3, name: "Bus Config", scope: "PR", group: null }],
+      }),
+    ),
+    http.get(`${API}/projects/1/hub`, () => HttpResponse.json(HUB)),
+  );
+  const router = createMemoryRouter(
+    [
+      { path: "/embed/registration", element: <EmbedEntryPage /> },
+      { path: "/registrations/:regId", element: <Registration /> },
+    ],
+    { initialEntries: [entry] },
+  );
+  render(
+    <QueryClientProvider client={newQueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  return router;
+}
+
+const fail = (status: number, field: string, reason: string) => () =>
+  HttpResponse.json(
+    {
+      code: status === 404 ? "NOT_FOUND" : "VALIDATION_FAILED",
+      message: "x",
+      fields: [{ field, reason }],
+    },
+    { status },
+  );
+
+describe("EmbedEntryPage (S5-E)", () => {
+  // antd's static message container does not survive the per-test body reset (test/setup.ts).
+  afterEach(() => vi.restoreAllMocks());
+
+  it("asks for the Registration by the codes it was opened with", async () => {
+    let asked: URLSearchParams | undefined;
+    server.use(
+      http.get(`${API}/embed/registration`, ({ request }) => {
+        asked = new URL(request.url).searchParams;
+        return HttpResponse.json({ ...FOUND, registrationId: 31 });
+      }),
+    );
+    const router = createMemoryRouter(
+      [
+        { path: "/embed/registration", element: <EmbedEntryPage /> },
+        { path: "/registrations/:regId", element: <Registration /> },
+      ],
+      { initialEntries: [ENTRY] },
+    );
+    render(
+      <QueryClientProvider client={newQueryClient()}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    );
+    await screen.findByTestId("s5");
+    expect(Object.fromEntries(asked!)).toEqual({
+      projectCode: "PRJ1",
+      systemCode: "BUSCFG",
+      revisionName: "evt2",
+    });
+  });
+
+  it("opens the S5 of a Registration that exists, replacing the entry", async () => {
+    const router = show({ ...FOUND, registrationId: 31 });
+    expect(await screen.findByTestId("s5")).toHaveTextContent("/registrations/31");
+    expect(router.state.historyAction).toBe("REPLACE");
+  });
+
+  it("shows the input step of that one System, with no way back to the System picker", async () => {
+    server.use(http.get(`${API}/systems/3/new-form`, () => HttpResponse.json(NEW_FORM)));
+    show();
+    expect(await screen.findByRole("heading", { name: "Bus Config" })).toBeInTheDocument();
+    expect(screen.getByText("A칩 (PRJ1) / EVT2")).toBeInTheDocument();
+    expect(screen.getByText("아직 저장 전입니다. 저장해야 추가됩니다")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "저장하고 추가" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "← System 선택" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "이 System 제외" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "나중에 입력" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("adds it with POST /registrations in an existing Revision, then opens its S5", async () => {
+    let body: unknown;
+    server.use(
+      http.get(`${API}/systems/3/new-form`, ({ request }) => {
+        const q = new URL(request.url).searchParams;
+        expect([q.get("revisionId"), q.get("revisionName")]).toEqual(["6", null]);
+        return HttpResponse.json(NEW_FORM);
+      }),
+      http.post(`${API}/registrations`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json(CREATED, { status: 201 });
+      }),
+    );
+    show();
+    await userEvent.type(await screen.findByLabelText(/A 값/), "x");
+    await userEvent.click(screen.getByRole("button", { name: "저장하고 추가" }));
+    await waitFor(() =>
+      expect(body).toEqual({
+        systemId: 3,
+        projectId: 1,
+        revisionId: 6,
+        changes: [{ inputKey: "a", item: null, values: ["x"] }],
+        itemsAdded: [],
+        itemsRemoved: [],
+      }),
+    );
+    expect(await screen.findByTestId("s5")).toHaveTextContent(
+      '/registrations/9 {"saved":{"status":"IN_PROGRESS","missingCount":0}}',
+    );
+  });
+
+  it("previews a Revision not added yet by name and adds it with the save", async () => {
+    let body: unknown;
+    let previewed: URLSearchParams | undefined;
+    server.use(
+      http.get(`${API}/systems/3/new-form`, ({ request }) => {
+        previewed = new URL(request.url).searchParams;
+        return HttpResponse.json(NEW_FORM);
+      }),
+      http.post(`${API}/embed/registrations`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json(CREATED, { status: 201 });
+      }),
+    );
+    show({ ...FOUND, revisionId: null, revisionName: "EVT2" });
+    expect(
+      await screen.findByText(
+        "EVT2는 이 Project에 아직 없습니다. 저장하면 Revision과 그 Revision의 기본 System이 함께 추가됩니다",
+      ),
+    ).toBeInTheDocument();
+    expect([previewed!.get("revisionId"), previewed!.get("revisionName")]).toEqual([null, "EVT2"]);
+    await userEvent.type(screen.getByLabelText(/A 값/), "x");
+    await userEvent.click(screen.getByRole("button", { name: "저장하고 추가" }));
+    await waitFor(() =>
+      expect(body).toEqual({
+        systemId: 3,
+        projectId: 1,
+        revisionName: "EVT2",
+        changes: [{ inputKey: "a", item: null, values: ["x"] }],
+        itemsAdded: [],
+        itemsRemoved: [],
+      }),
+    );
+    expect(await screen.findByTestId("s5")).toHaveTextContent("/registrations/9");
+  });
+
+  it("runs query options against the Revision name before it exists", async () => {
+    let asked: unknown;
+    const dropdown = {
+      inputKey: "pd",
+      type: "DROPDOWN" as const,
+      label: "Power Domain",
+      required: false,
+      attrs: [{ key: "option_source", values: ["QUERY"] }],
+      options: [],
+      dependsOn: [],
+    };
+    server.use(
+      http.get(`${API}/systems/3/new-form`, () =>
+        HttpResponse.json({
+          ...NEW_FORM,
+          sections: [{ ...NEW_FORM.sections[0], inputs: [dropdown] }],
+        }),
+      ),
+      http.post(`${API}/runtime/options`, async ({ request }) => {
+        asked = await request.json();
+        return HttpResponse.json({
+          options: [{ value: "PD_MAIN", label: "Main" }],
+          truncated: false,
+        });
+      }),
+    );
+    show({ ...FOUND, revisionId: null, revisionName: "EVT2" });
+    await userEvent.click(await screen.findByLabelText(/Power Domain/));
+    expect(await screen.findByTitle("Main")).toBeInTheDocument();
+    expect(asked).toEqual({
+      systemId: 3,
+      versionId: 12,
+      projectId: 1,
+      revisionId: null,
+      revisionName: "EVT2",
+      inputKey: "pd",
+      item: null,
+      formValues: { common: {}, item: {} },
+    });
+  });
+
+  it("goes to the Registration someone else added meanwhile", async () => {
+    let asked = 0;
+    server.use(
+      http.get(`${API}/systems/3/new-form`, () => HttpResponse.json(NEW_FORM)),
+      http.post(`${API}/registrations`, () =>
+        HttpResponse.json(
+          { code: "RULE_VIOLATION", message: "이미 추가된 System입니다", fields: [] },
+          { status: 409 },
+        ),
+      ),
+    );
+    const info = vi.spyOn(message, "info");
+    show(() => {
+      asked += 1;
+      return HttpResponse.json(asked === 1 ? FOUND : { ...FOUND, registrationId: 44 });
+    });
+    await userEvent.type(await screen.findByLabelText(/A 값/), "x");
+    await userEvent.click(screen.getByRole("button", { name: "저장하고 추가" }));
+    expect(await screen.findByTestId("s5")).toHaveTextContent("/registrations/44");
+    expect(info).toHaveBeenCalledWith("다른 사용자가 먼저 추가했습니다");
+  });
+
+  it("shows the refusal when the conflict is not a Registration added meanwhile", async () => {
+    server.use(
+      http.get(`${API}/systems/3/new-form`, () => HttpResponse.json(NEW_FORM)),
+      http.post(`${API}/embed/registrations`, () =>
+        HttpResponse.json(
+          {
+            code: "RULE_VIOLATION",
+            message: "사용 중지된 System은 새로 추가할 수 없습니다",
+            fields: [],
+          },
+          { status: 409 },
+        ),
+      ),
+    );
+    const error = vi.spyOn(message, "error");
+    show({ ...FOUND, revisionId: null, revisionName: "EVT2" });
+    await userEvent.type(await screen.findByLabelText(/A 값/), "x");
+    await userEvent.click(screen.getByRole("button", { name: "저장하고 추가" }));
+    await waitFor(() =>
+      expect(error).toHaveBeenCalledWith("사용 중지된 System은 새로 추가할 수 없습니다"),
+    );
+    expect(screen.queryByTestId("s5")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [fail(404, "projectCode", "NOT_FOUND"), "Project PRJ1을 찾을 수 없습니다"],
+    [fail(404, "systemCode", "NOT_FOUND"), "System BUSCFG를 찾을 수 없습니다"],
+    [fail(400, "revisionName", "REQUIRED"), "Revision별 System이라 Revision이 필요합니다"],
+  ])("only says what is wrong, with nowhere to go (%#)", async (answer, text) => {
+    show(answer);
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["NOT_PUBLISHED", "Bus Config는 추가할 수 없습니다(발행된 버전 없음)"],
+    ["NOT_IN_USE", "Bus Config는 추가할 수 없습니다(사용 중지)"],
+  ])("says a System that cannot be added (%s) cannot be", async (reason, text) => {
+    show({ ...FOUND, available: false, unavailableReason: reason });
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("says what failed instead of waiting forever when the Project cannot be read", async () => {
+    show();
+    server.use(
+      http.get(`${API}/projects/1/hub`, () =>
+        HttpResponse.json(
+          { code: "NOT_FOUND", message: "Project가 없습니다", fields: [] },
+          { status: 404 },
+        ),
+      ),
+    );
+    expect(await screen.findByText("Project가 없습니다")).toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
+});

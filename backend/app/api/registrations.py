@@ -1,4 +1,4 @@
-"""Registrations (S4, S5): create, form, value save, support period, System candidates."""
+"""Registrations (S4, S5, S5-E): create, form, value save, support period, System candidates."""
 
 import oracledb
 from fastapi import APIRouter, Depends, Query, Response
@@ -11,6 +11,8 @@ from app.models.registrations import (
     CopyPreviewOut,
     CopySource,
     CreateOut,
+    EmbedLookupOut,
+    EmbedRegistrationIn,
     FormOut,
     HistoryOut,
     RegDeleteOut,
@@ -22,7 +24,7 @@ from app.models.registrations import (
     ValuesPatch,
 )
 from app.models.sync import RegistrationSyncOut
-from app.services import copy_values, hub, sync_results
+from app.services import copy_values, embed, hub, sync_results
 from app.services import registrations as service
 
 router = APIRouter()
@@ -138,10 +140,11 @@ def new_form(
     system_id: int,
     projectId: int,  # noqa: N803 (query parameter name)
     revisionId: int | None = None,  # noqa: N803
+    revisionName: str | None = None,  # noqa: N803 (a Revision not added yet, S5-E)
     conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
-    return service.new_form(conn, system_id, projectId, revisionId, user)
+    return service.new_form(conn, system_id, projectId, revisionId, user, revisionName)
 
 
 @router.get("/projects/{project_id}/system-candidates", response_model=list[SystemCandidate])
@@ -154,3 +157,25 @@ def system_candidates(
     """S4: published Systems (in use, or already registered here) with recommendations."""
     project_or_404(conn, project_id)
     return hub.system_candidates(conn, project_id, revisionId, user.user_id)
+
+
+@router.get("/embed/registration", response_model=EmbedLookupOut)
+def embed_lookup(
+    projectCode: str,  # noqa: N803 (query parameter name)
+    systemCode: str,  # noqa: N803
+    revisionName: str | None = None,  # noqa: N803
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
+    user: CurrentUser = Depends(current_user),
+):
+    """S5-E: where a System page popup leads. Writes nothing (ADR-0037)."""
+    return embed.lookup(conn, projectCode, systemCode, revisionName)
+
+
+@router.post("/embed/registrations", response_model=CreateOut, status_code=201)
+def embed_create(
+    body: EmbedRegistrationIn,
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
+    user: CurrentUser = Depends(current_user),
+):
+    """S5-E save into a Revision not added yet: Revision, its PR Default Systems, the target."""
+    return embed.create(conn, body, user)

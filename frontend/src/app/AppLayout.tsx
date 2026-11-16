@@ -1,6 +1,7 @@
-import { Layout, Menu, Result, Spin, type MenuProps } from "antd";
+import { Button, Layout, Menu, Result, Spin, type MenuProps } from "antd";
 import { Outlet, useLocation, useNavigate } from "react-router";
 import { useMe } from "../api/me";
+import { isEmbedded } from "./session";
 import { useRouteNotifier } from "./useRouteNotifier";
 
 const PM_MENU: MenuProps["items"] = [
@@ -20,6 +21,10 @@ const ADMIN_MENU: NonNullable<MenuProps["items"]>[number] = {
   ],
 };
 
+// What a System page popup may open (screens.md → S5-E): the entry, S5 and S12. Hiding the links
+// that leave them is a convenience; this list is the boundary.
+const EMBED_ROUTES = [/^\/embed\//, /^\/registrations\/\d+$/, /^\/systems\/\d+$/];
+
 // Global layout inside the portal iframe: a top horizontal menu only (screens.md → 전역 레이아웃).
 export function AppLayout() {
   useRouteNotifier();
@@ -35,6 +40,27 @@ export function AppLayout() {
         title="사용자 정보를 확인할 수 없습니다"
         subTitle="포털에서 다시 열어 주세요."
       />
+    );
+  }
+
+  if (isEmbedded()) {
+    const allowed = EMBED_ROUTES.some((r) => r.test(pathname));
+    return (
+      <Layout style={{ height: "100vh" }}>
+        <Layout.Content data-scroll-root style={{ overflow: "auto" }}>
+          <div className="reg-main">
+            {allowed ? (
+              <Outlet />
+            ) : (
+              <Result
+                status="info"
+                title="팝업에서는 열 수 없는 화면입니다"
+                extra={<Button onClick={() => navigate(-1)}>← 돌아가기</Button>}
+              />
+            )}
+          </div>
+        </Layout.Content>
+      </Layout>
     );
   }
 

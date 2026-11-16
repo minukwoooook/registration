@@ -15,6 +15,7 @@ from app.auth.adapter import CurrentUser
 from app.engine import query_executor
 from app.engine import ready_mail as ready_mail_rules
 from app.engine.link_rules import Resolved, next_value
+from app.engine.project_rules import normalize_revision
 from app.engine.query_executor import QueryPurpose, QueryRejected
 from app.engine.status_engine import (
     InputFacts,
@@ -429,10 +430,28 @@ def _bad(field_name: str, reason: str) -> ApiError:
     )
 
 
-def _target(
-    conn, system_id: int, project_id: int, revision_id: int | None
+def named_revision(conn, project_id: int, raw: str) -> RevisionRow:
+    """The Project's Revision with this (normalized) name, or one not added yet (id None).
+
+    S5-E previews a Revision that its save will add (ADR-0037)."""
+    try:
+        name = normalize_revision(raw)
+    except ValueError:
+        raise _bad("revisionName", "REQUIRED") from None
+    found = next((r for r in revisions.list_for(conn, project_id) if r.name == name), None)
+    return found or RevisionRow(id=None, project_id=project_id, name=name)
+
+
+def check_target(
+    conn,
+    system_id: int,
+    project_id: int,
+    revision_id: int | None,
+    revision_name: str | None = None,
 ) -> tuple[SystemOut, ProjectRow, RevisionRow | None]:
-    """Check that a new Registration may be made for (System, Project, Revision)."""
+    """Check that a new Registration may be made for (System, Project, Revision).
+
+    `revision_name` (instead of `revision_id`) names a Revision that may not exist yet."""
     system = systems.get(conn, system_id)
     if system is None:
         raise ApiError(404, "NOT_FOUND", "System이 없습니다")
@@ -444,9 +463,14 @@ def _target(
     if not system.use:
         raise ApiError(409, "RULE_VIOLATION", "사용 중지된 System은 새로 추가할 수 없습니다")
     revision = None
-    if system.scope == "P" and revision_id is not None:
-        raise _bad("revisionId", "REVISION_NOT_ALLOWED")
-    if system.scope == "PR":
+    if revision_id is not None and revision_name is not None:
+        raise _bad("revisionName", "REVISION_ID_AND_NAME")
+    if system.scope == "P" and (revision_id is not None or revision_name is not None):
+        field_name = "revisionId" if revision_id is not None else "revisionName"
+        raise _bad(field_name, "REVISION_NOT_ALLOWED")
+    if system.scope == "PR" and revision_name is not None:
+        revision = named_revision(conn, project_id, revision_name)
+    elif system.scope == "PR":
         if revision_id is None:
             raise _bad("revisionId", "REVISION_REQUIRED")
         revision = revisions.get(conn, revision_id)
@@ -456,7 +480,9 @@ def _target(
 
 
 def create(conn, body: RegistrationIn, user: CurrentUser, origin: str = "MANUAL") -> CreateOut:
-    system, project, revision = _target(conn, body.system_id, body.project_id, body.revision_id)
+    system, project, revision = check_target(
+        conn, body.system_id, body.project_id, body.revision_id
+    )
     if repo.find(conn, system.id, project.id, body.revision_id) is not None:
         raise ApiError(409, "RULE_VIOLATION", "이미 추가된 System입니다")
     ctx = context(conn, system, system.latest_version_id, project, revision)
@@ -958,10 +984,19 @@ def form(conn, reg_id: int, user: CurrentUser) -> FormOut:
 
 
 def new_form(
-    conn, system_id: int, project_id: int, revision_id: int | None, user: CurrentUser
+    conn,
+    system_id: int,
+    project_id: int,
+    revision_id: int | None,
+    user: CurrentUser,
+    revision_name: str | None = None,
 ) -> FormOut:
-    """The S4 input step: latest published version with a preview of the defaults."""
-    system, project, revision = _target(conn, system_id, project_id, revision_id)
+    """The S4 input step: latest published version with a preview of the defaults.
+
+    With `revision_name`, a Revision not added yet has no predecessor Registrations (S5-E)."""
+    system, project, revision = check_target(
+        conn, system_id, project_id, revision_id, revision_name
+    )
     ctx = context(conn, system, system.latest_version_id, project, revision)
     state = State({}, {}, {})
     commons = [

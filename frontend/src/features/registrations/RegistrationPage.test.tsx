@@ -3,8 +3,9 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Form } from "../../api/types";
+import { setEmbedEntry } from "../../app/session";
 import { server } from "../../mocks/server";
 import { LOOKUPS, PRED } from "../../test/projectFixtures";
 import { API, newQueryClient } from "../../test/render";
@@ -68,6 +69,7 @@ function show(
       { path: "/projects/:pid", element: <p>허브</p> },
       { path: "/projects/:pid/systems/new", element: <p>System 추가</p> },
       { path: "/systems/:sid", element: <p>System 기준</p> },
+      { path: "/embed/registration", element: <p>팝업 진입</p> },
     ],
     {
       initialEntries: [path],
@@ -769,5 +771,114 @@ describe("RegistrationPage (S5) · 헤더와 정렬 (P9zm)", () => {
     const history = await screen.findByText("이력이 없습니다");
     expect(column()).toContainElement(screen.getByLabelText("지원 시작일"));
     expect(column()).not.toContainElement(history);
+  });
+});
+
+describe("RegistrationPage (S5) in a System page popup (S5-E)", () => {
+  const ENTRY = "/embed/registration?projectCode=PRJ7&systemCode=BUSCFG&revisionName=EVT1";
+  beforeEach(() => setEmbedEntry(ENTRY));
+  afterEach(() => setEmbedEntry(null));
+
+  it("has no way to the hub: no back link, the Project is plain text", async () => {
+    show();
+    expect(await screen.findByText("칠번 (PRJ7) / EVT1")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /칠번/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "다른 Project와 비교" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "다른 Project에서 불러오기" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "변경 이력" })).toBeInTheDocument();
+  });
+
+  it("tells the save result without [Project로 돌아가기]", async () => {
+    show(FORM, { pathname: "/registrations/1", state: { saved: SAVED } });
+    expect(await screen.findByText("✓ 저장했습니다 · 등록 완료 상태입니다")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Project로 돌아가기" })).not.toBeInTheDocument();
+  });
+
+  it("offers no shortcut to System 추가 for a predecessor not added yet", async () => {
+    show({
+      ...FORM,
+      predecessors: [
+        { ...PRED, systemId: 9, name: "TraceX", registrationId: null, status: null },
+        { ...PRED, systemId: 10, name: "Pom", registrationId: 20, status: "IN_PROGRESS" },
+      ],
+    });
+    expect(await screen.findByText("TraceX")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /추가/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /추가/ })).not.toBeInTheDocument();
+    // a predecessor that is added still opens its S5 in the popup
+    expect(screen.getByRole("link", { name: /Pom/ })).toHaveAttribute("href", "/registrations/20");
+  });
+
+  it("says which Revision lacks a PR predecessor, without 추가하러 가기", async () => {
+    show({
+      ...FORM,
+      registration: {
+        ...FORM.registration!,
+        system: { id: 14, code: "PORTAL", name: "Portal", scope: "P" },
+        revision: null,
+        status: "IN_PROGRESS",
+      },
+      predecessors: [
+        {
+          ...PRED,
+          systemId: 13,
+          name: "POM",
+          scope: "PR",
+          registrationId: null,
+          status: null,
+          revisions: [{ revisionId: 6, revisionName: "EVT2", registrationId: null, status: null }],
+        },
+      ],
+    });
+    expect(
+      await screen.findByText("EVT2에 POM이 추가되지 않았습니다(Portal의 선행 시스템)"),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "추가하러 가기 →" })).not.toBeInTheDocument();
+  });
+
+  it("keeps 'enter it at the predecessor' for a blocked Link, but not 'add the predecessor'", async () => {
+    const reuse = {
+      mode: "LINK" as const,
+      systemCode: "TRX",
+      systemName: "TraceX",
+      inputKey: "out",
+    };
+    const blocked = (predecessorRegistrationId: number | null): Form => ({
+      ...FORM,
+      sections: [
+        {
+          ...FORM.sections[0],
+          inputs: [{ ...FORM.sections[0].inputs[0], inputKey: "path", label: "경로", reuse }],
+        },
+      ],
+      linkIssues: [
+        {
+          inputKey: "path",
+          item: null,
+          detail: "PRED_EMPTY",
+          predecessorSystemId: 9,
+          predecessorRegistrationId,
+        },
+      ],
+    });
+    show(blocked(null));
+    expect(await screen.findByLabelText(/경로/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "TraceX 추가 →" })).not.toBeInTheDocument();
+  });
+
+  it("goes back to the popup entry after deleting, not to the hub", async () => {
+    const router = show();
+    server.use(
+      http.delete(`${API}/registrations/1`, ({ request }) =>
+        new URL(request.url).searchParams.get("dryRun")
+          ? HttpResponse.json({ deletable: true, successors: [] })
+          : new HttpResponse(null, { status: 204 }),
+      ),
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "더보기" }));
+    await userEvent.click(await screen.findByText("삭제"));
+    await userEvent.click(await screen.findByRole("button", { name: "삭제" }));
+    expect(await screen.findByText("팝업 진입")).toBeInTheDocument();
+    expect(router.state.location.pathname + router.state.location.search).toBe(ENTRY);
   });
 });

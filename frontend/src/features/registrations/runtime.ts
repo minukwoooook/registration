@@ -21,6 +21,8 @@ export type RuntimeTarget = {
   versionId: number;
   projectId: number;
   revisionId: number | null;
+  /** A Revision not added yet (S5-E popup), in place of revisionId. */
+  revisionName?: string;
 };
 
 export function apiRuntime(target: RuntimeTarget): Runtime {

@@ -39,8 +39,9 @@ type Props = {
   /** Buttons left of the save button (S4 plan steps: [이 System 제외] [나중에 입력]). */
   extraActions?: React.ReactNode;
   /** S5: blocked Link cells link to the predecessor's field, or to its S4 (spec.md → 막힌 Link
-   * 안내). The Registration's Project and Revision pick the S4 to open. */
-  linkExits?: { projectId: number; revisionId: number | null };
+   * 안내). The Registration's Project and Revision pick the S4 to open. `toAdd: false` (S5-E
+   * popup): no shortcut to S4 for a predecessor not added yet. */
+  linkExits?: { projectId: number; revisionId: number | null; toAdd?: boolean };
   /** S5 `?focus=&item=`: open that cell's Item card, scroll to it and highlight it. */
   focus?: { inputKey: string; item: string | null };
 };
@@ -120,6 +121,7 @@ export function InputForm({
         to: `/registrations/${issue.predecessorRegistrationId}?focus=${inputKey}${item}`,
       };
     }
+    if (linkExits.toAdd === false) return undefined;
     const revision = linkExits.revisionId != null ? `revision=${linkExits.revisionId}&` : "";
     return {
       label: `${systemName} 추가 →`,

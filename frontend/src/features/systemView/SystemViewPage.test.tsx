@@ -1,10 +1,12 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { Route, Routes, useLocation } from "react-router";
-import { beforeEach, describe, expect, it } from "vitest";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { setEmbedEntry } from "../../app/session";
 import { server } from "../../mocks/server";
-import { API, renderAt } from "../../test/render";
+import { API, newQueryClient, renderAt } from "../../test/render";
 import { SystemViewPage } from "./SystemViewPage";
 
 const SYSTEM = {
@@ -297,6 +299,28 @@ describe("SystemViewPage (S12) 값 비교", () => {
   it("opens the Registration of a value", async () => {
     renderAt(tree, "/systems/3?tab=compare&regs=31,52");
     await userEvent.click(await screen.findByRole("link", { name: "DVFS-C" }));
+    expect(await screen.findByText("입력 화면")).toBeInTheDocument();
+  });
+});
+
+describe("SystemViewPage (S12) in a System page popup (S5-E)", () => {
+  afterEach(() => setEmbedEntry(null));
+
+  it("goes back with the browser history instead of to Project System 현황", async () => {
+    setEmbedEntry("/embed/registration?projectCode=PRJ7&systemCode=DVFS");
+    render(
+      <QueryClientProvider client={newQueryClient()}>
+        <MemoryRouter
+          initialEntries={["/registrations/31", "/systems/3?tab=compare&regs=31"]}
+          initialIndex={1}
+        >
+          {tree}
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByRole("heading", { name: "DVFS" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "← Project System 현황" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByText("← 돌아가기"));
     expect(await screen.findByText("입력 화면")).toBeInTheDocument();
   });
 });

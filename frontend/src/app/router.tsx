@@ -1,6 +1,7 @@
 import { Empty } from "antd";
 import { createBrowserRouter, Navigate } from "react-router";
 import { DefaultsPage } from "../features/defaults/DefaultsPage";
+import { EmbedEntryPage } from "../features/embed/EmbedEntryPage";
 import { GraphPage } from "../features/graph/GraphPage";
 import { HealthPage } from "../features/health/HealthPage";
 import { OverviewPage } from "../features/overview/OverviewPage";
@@ -29,6 +30,7 @@ export const createRouter = () =>
         { path: "/projects/:pid", element: <ProjectHubPage /> },
         { path: "/projects/:pid/systems/new", element: <SystemAddPage /> },
         { path: "/registrations/:regId", element: <RegistrationPage /> },
+        { path: "/embed/registration", element: <EmbedEntryPage /> },
         { path: "/systems/:sid", element: <SystemViewPage /> },
         {
           path: "/admin",

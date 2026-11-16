@@ -2,20 +2,28 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { MemoryRouter, Route, Routes } from "react-router";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { server } from "../mocks/server";
 import { AppLayout } from "./AppLayout";
+import { setEmbedEntry } from "./session";
 
 const ME = "http://localhost:3000/api/v1/me";
 
-function renderLayout() {
+function renderLayout(entry = "/overview") {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={["/overview"]}>
+      <MemoryRouter initialEntries={[entry]}>
         <Routes>
           <Route element={<AppLayout />}>
             <Route path="/overview" element={<p>overview page</p>} />
+            <Route path="/embed/registration" element={<p>entry page</p>} />
+            <Route path="/registrations/:regId" element={<p>S5 page</p>} />
+            <Route path="/systems/:sid" element={<p>S12 page</p>} />
+            <Route path="/projects/:pid" element={<p>hub page</p>} />
+            <Route path="/projects/:pid/systems/new" element={<p>add page</p>} />
+            <Route path="/health" element={<p>health page</p>} />
+            <Route path="/admin/systems" element={<p>admin page</p>} />
           </Route>
         </Routes>
       </MemoryRouter>
@@ -73,5 +81,37 @@ describe("AppLayout", () => {
     renderLayout();
     expect(await screen.findByText("사용자 정보를 확인할 수 없습니다")).toBeInTheDocument();
     expect(screen.queryByText("overview page")).not.toBeInTheDocument();
+  });
+});
+
+describe("AppLayout in a System page popup (S5-E · ADR-0037)", () => {
+  afterEach(() => setEmbedEntry(null));
+
+  it.each([
+    ["/embed/registration?projectCode=P1", "entry page"],
+    ["/registrations/31", "S5 page"],
+    ["/systems/3?tab=compare", "S12 page"],
+  ])("shows %s without the menu or the user", async (path, page) => {
+    setEmbedEntry("/embed/registration?projectCode=P1");
+    server.use(me(false));
+    renderLayout(path);
+    expect(await screen.findByText(page)).toBeInTheDocument();
+    expect(screen.queryByText("Project System 현황")).not.toBeInTheDocument();
+    expect(screen.queryByText("김하늘")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    "/overview",
+    "/projects/7",
+    "/projects/7/systems/new?revision=5&system=3",
+    "/health",
+    "/admin/systems",
+  ])("does not open %s in the popup", async (path) => {
+    setEmbedEntry("/embed/registration?projectCode=P1");
+    server.use(me(false));
+    renderLayout(path);
+    expect(await screen.findByText("팝업에서는 열 수 없는 화면입니다")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "← 돌아가기" })).toBeInTheDocument();
+    expect(screen.queryByText(/page$/)).not.toBeInTheDocument();
   });
 });

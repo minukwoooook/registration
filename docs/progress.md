@@ -75,7 +75,7 @@
 | [P9zy E2E 전용 schema (REG_E2E)](plan/P9zy-e2e-schema.md) | 완료 | 2026-11-12 | `p9zy-done` |
 | [P9zw S8 입력 정의 폼 구성 UI](plan/P9zw-s8-form-builder-ui.md) | 완료 | 2026-11-12 | `p9zw-done` |
 | [P9zx S7·S8 발행 검토 · 안내 · 작업 재개](plan/P9zx-s8-publish-review-and-resume.md) | 완료 | 2026-11-14 | `p9zx-done` |
-| [P9zz System 페이지 팝업 진입 URL](plan/P9zz-embed-registration.md) | 진행 중 | | |
+| [P9zz System 페이지 팝업 진입 URL](plan/P9zz-embed-registration.md) | 완료 | 2026-11-16 | `p9zz-done` |
 | P10 이관 준비 | 대기 | | |
 | P11 배치 연동 (Airflow) | 대기 | | |
 
@@ -106,6 +106,7 @@ P10(이관 준비) 이전에 정리해 둔 것이다. 각 항목의 출처는 �
 - Vitest 전체 실행에서 `HealthTab` "shows the binds of this System's check query"가 한 번씩 실패한다(P9ze·P9zf에서 각 1회, 단독 재실행은 통과). 원인은 조사하지 않았다 ([P9zf](progress/P9zf-s6-filters.md)).
 
 **보완이 필요한 오류**
+- 같은 대상을 동시에 추가하면 `R_UK_REGISTRATION` 위반이 409가 아니라 500이다(`POST /registrations`, `POST /embed/registrations`). 51자(50바이트) 넘는 Revision 이름은 저장할 때 ORA-12899로 500이다. 다음 세션에서 버그 수정으로 진행한다(사용자 결정 2026-11-16, [HANDOFF.md](../HANDOFF.md), [P9zz](progress/P9zz-embed-registration.md)).
 - S8 Input 라벨이 DB의 200바이트 한도를 넘으면 사전 검증 없이 HTTP 500(`ORA-12899`)이 된다. P9zi E2E에서 한글 포함 282바이트로 확인했다. 별도 단계에서 바이트 길이 검증과 사용자 안내를 보완한다 ([P9zi](progress/P9zi-s8-form-editor-layout.md)).
 - S8 상태 체크 탭에서 저장하지 않은 SQL·사용 여부는 탭을 옮기면 경고 없이 사라진다(P9zv 이전과 같음). 미저장 판정이 없어 탭 점·이탈 경고 대상이 아니고, 최근 결과를 다시 불러오려고 숨길 때 내린다. 보존하려면 미저장 판정과 점을 넣고, 내용은 남기되 최근 결과는 다시 불러오게 해야 한다(사용자 결정 2026-11-11: 열린 항목으로 남김) ([P9zv](progress/P9zv-s8-edit-keep-and-preview.md)).
 

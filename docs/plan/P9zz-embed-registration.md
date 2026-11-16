@@ -28,6 +28,7 @@ https://<앱 호스트>/embed/registration?projectCode=<PROJECT.PROJECT_CODE>&sy
   - `available`·`unavailableReason`: S4 선행 판정(발행된 버전 없음·사용 중지)을 **그대로 재사용**한다. 등록된 건이 있으면 판정과 무관하게 S5로 간다.
   - 오류: 없는 Project·System은 404 `NOT_FOUND`(`fields: [{ field: "projectCode" | "systemCode", reason: "NOT_FOUND" }]`). PR System인데 `revisionName`이 없거나 정규화 후 비면 400 `VALIDATION_FAILED`(`{ field: "revisionName", reason: "REQUIRED" }`). `projectCode`·`systemCode` 누락은 400.
 - `GET /systems/{id}/new-form?projectId=&revisionId=|revisionName=`: 아직 없는 Revision이면 `revisionName`으로 미리보기한다(기본값 쿼리의 `:revision`에 그 이름). 그 Revision의 선행 Registration은 없는 것으로 본다. `revisionId`와 함께 오면 400.
+- `POST /runtime/options`·`/runtime/action`·`/runtime/subcat-candidates`도 같은 방식으로 `revisionName`을 받는다(입력 단계의 쿼리 옵션·Action·Block/Label 후보, 2026-11-16 구현 중 추가).
 - `POST /embed/registrations`: 본문은 `POST /registrations`와 같고 `revisionId` 대신 `revisionName`(필수, PR System만). 한 트랜잭션에서
   1. 허브의 Revision 추가와 같은 함수로 Revision을 추가한다(정규화, UK). 이미 있으면(그 사이 다른 사용자가 추가) 그 Revision을 쓴다.
   2. Revision을 새로 추가했으면 `defaults.register_for_revision`으로 PR Default System을 자동 등록한다.

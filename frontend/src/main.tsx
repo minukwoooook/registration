@@ -6,11 +6,12 @@ import { createRoot } from "react-dom/client";
 import { RouterProvider } from "react-router";
 import { queryClient } from "./app/queryClient";
 import { createRouter } from "./app/router";
-import { initUserIdFromUrl } from "./app/session";
+import { initEmbedFromUrl, initUserIdFromUrl } from "./app/session";
 import { theme } from "./app/theme";
 import "./styles/global.css";
 
 initUserIdFromUrl();
+initEmbedFromUrl();
 const router = createRouter();
 
 createRoot(document.getElementById("root")!).render(

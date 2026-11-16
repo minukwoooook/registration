@@ -12,7 +12,7 @@ import {
   Typography,
 } from "antd";
 import { useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { apiFetch } from "../../api/client";
 import type {
   Compare,
@@ -23,6 +23,7 @@ import type {
   RegistrationList,
 } from "../../api/types";
 import { overviewUrl } from "../../app/overviewReturn";
+import { isEmbedded } from "../../app/session";
 import { C, TITLE } from "../../app/theme";
 import { SourceBadge } from "../../components/SourceBadge";
 import { StatusBadge } from "../../components/StatusBadge";
@@ -465,6 +466,7 @@ const TD = {
 export function SystemViewPage() {
   const sid = Number(useParams().sid);
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
   const tab = params.get("tab") === "compare" ? "compare" : "list";
   const team = params.get("team") === "mine" ? "mine" : "all";
   const status = params.get("status") ?? "";
@@ -489,7 +491,12 @@ export function SystemViewPage() {
   return (
     <Space orientation="vertical" size={12} style={{ width: "100%" }}>
       <div style={{ display: "flex", gap: 8, fontSize: 12 }}>
-        <Link to={overviewUrl()}>← Project System 현황</Link>
+        {/* A System page popup has no S1, and no browser back button (screens.md → S5-E). */}
+        {isEmbedded() ? (
+          <Typography.Link onClick={() => navigate(-1)}>← 돌아가기</Typography.Link>
+        ) : (
+          <Link to={overviewUrl()}>← Project System 현황</Link>
+        )}
         <span style={{ color: C.muted }}>/ System 기준</span>
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>

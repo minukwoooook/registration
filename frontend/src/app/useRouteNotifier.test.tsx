@@ -1,6 +1,7 @@
 import { act, render } from "@testing-library/react";
 import { createMemoryRouter, Outlet, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { setEmbedEntry } from "./session";
 import { useRouteNotifier } from "./useRouteNotifier";
 
 function Shell() {
@@ -29,6 +30,7 @@ describe("useRouteNotifier (ADR-0022)", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllEnvs();
+    setEmbedEntry(null);
   });
 
   it("tells the parent window the current path on every route change", async () => {
@@ -52,5 +54,13 @@ describe("useRouteNotifier (ADR-0022)", () => {
       { type: "reg:route", path: "/overview" },
       "https://portal.example.com",
     );
+  });
+
+  it("tells nothing in a System page popup, whose parent is not the portal (ADR-0037)", async () => {
+    setEmbedEntry("/embed/registration?projectCode=P1&systemCode=S1");
+    const post = vi.spyOn(window.parent, "postMessage").mockImplementation(() => {});
+    const router = renderAt("/overview");
+    await act(() => router.navigate("/health"));
+    expect(post).not.toHaveBeenCalled();
   });
 });

@@ -7,7 +7,8 @@ import oracledb
 
 @dataclass
 class RevisionRow:
-    id: int
+    # None only for a Revision not added yet, previewed by name (S5-E, ADR-0037); never written.
+    id: int | None
     project_id: int
     name: str
 

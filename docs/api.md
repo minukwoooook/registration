@@ -294,7 +294,7 @@ Section과 Input은 System 정의(Draft 저장 형식)와 같은 모양이다. `
 ```
 응답: `{ "options": [ { "value": "mod_core", "label": "mod_core" } ], "truncated": false }`
 
-`POST /runtime/action`은 같은 요청(`inputKey`는 Checkbox)에 `{ "status": "FAIL", "message": "Jira Admin 권한 없음" }`을 돌려준다. `POST /runtime/subcat-candidates`는 `inputKey`·`item` 대신 `"sectionKey": "block"`을 받는다(`formValues.common`만 쓴다).
+`POST /runtime/action`은 같은 요청(`inputKey`는 Checkbox)에 `{ "status": "FAIL", "message": "Jira Admin 권한 없음" }`을 돌려준다. `POST /runtime/subcat-candidates`는 `inputKey`·`item` 대신 `"sectionKey": "block"`을 받는다(`formValues.common`만 쓴다). 세 요청 모두 아직 없는 Revision(S5-E 팝업 진입)이면 `revisionId` 대신 `revisionName`을 받아 `:revision`에 그 이름을 넣는다. 둘이 함께 오면 400 `VALIDATION_FAILED`다.
 
 ### `POST /registrations/{id}/copy-preview`
 요청 `{ "sourceId": 40 }`. 응답은 values PATCH에 그대로 넣을 수 있는 모양이다(`source: "COPY"`).
