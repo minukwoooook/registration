@@ -98,7 +98,6 @@ P10(이관 준비) 이전에 정리해 둔 것이다. 각 항목의 출처는 �
 
 **외부 전달**
 - 포털 팀에 [ADR-0022](adr/0022-portal-integration-contract.md)의 "포털이 지킬 것"을 전달한다(특히 `userId` 덮어쓰기) ([notes.md](progress/notes.md) 「포털 연동 확정」).
-- 각 System 담당자에게 팝업 진입 URL 형식, `userId`(SSO 사용자 ID)를 붙이는 규칙, 우리 Project Code(바뀌면 URL이 깨짐)를 전달한다 ([P9zz](plan/P9zz-embed-registration.md), [ADR-0037](adr/0037-system-page-popup-embed.md)).
 
 **확인하지 못한 것**
 - P9e에서 사용자 피드백 4가지를 고쳤지만 실제 사용자가 풀렸다고 보는지는 아직 모른다. 같은 사용자에게 다시 보여 주고 막히는 곳을 확인한다 ([P9e](progress/P9e-ux-clarity.md)).
