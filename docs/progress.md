@@ -103,11 +103,11 @@ P10(이관 준비) 이전에 정리해 둔 것이다. 각 항목의 출처는 �
 **확인하지 못한 것**
 - P9e에서 사용자 피드백 4가지를 고쳤지만 실제 사용자가 풀렸다고 보는지는 아직 모른다. 같은 사용자에게 다시 보여 주고 막히는 곳을 확인한다 ([P9e](progress/P9e-ux-clarity.md)).
 - E2E가 한 번씩 실패하고 원인을 조사하지 않았다: P3 "a team's alias …", P4 "a regex mismatch and a value over 4000 bytes …"(P9l 전체 실행에서 실패, 단독 재실행은 통과. 2026-11-12 단독 10회 반복에서는 재현되지 않았다). 다시 나오면 해당 대기 조건을 본다. P0 "an ADMIN sees the ADMIN menu"는 원인을 확인·수정했다([notes.md](progress/notes.md) 「P0 ADMIN 메뉴 E2E flake」). P8 상태 체크 탭 대기는 [P9zi](progress/P9zi-s8-form-editor-layout.md)에서 원인을 확인·수정하고 3회 연속 통과했다. P9zx 전체 실행(2026-11-14)에서 S4 세 건(p9e "S4: the page says how it works …", p9f "S4: a new Revision already holds the Default System …", p9f "S4 → S5: a deactivated one asks before 해제 …")이 5초 대기 초과로 실패했고 두 파일 단독 재실행은 통과했다(trace 없음, 메모리 부족 중 실행). 그 전 구역 카드 확인 실행(p9zm·p9zg·p9zq)에서 p9zg "Input Groups made in S8 show as zones …"도 한 번 실패 후 5회 연속 통과했다(출력 없음).
+- `verify.py focused`(2026-11-16)에서 `VersionsTab.test.tsx`가 처리되지 않은 `window is not defined`를 한 번 냈다(테스트는 모두 통과, 다시 실행과 단독 실행은 오류 없음).
 - Vitest 전체 실행에서 `HealthTab` "shows the binds of this System's check query"가 한 번씩 실패한다(P9ze·P9zf에서 각 1회, 단독 재실행은 통과). 원인은 조사하지 않았다 ([P9zf](progress/P9zf-s6-filters.md)).
 
 **보완이 필요한 오류**
-- 같은 대상을 동시에 추가하면 `R_UK_REGISTRATION` 위반이 409가 아니라 500이다(`POST /registrations`, `POST /embed/registrations`). 51자(50바이트) 넘는 Revision 이름은 저장할 때 ORA-12899로 500이다. 다음 세션에서 버그 수정으로 진행한다(사용자 결정 2026-11-16, [HANDOFF.md](../HANDOFF.md), [P9zz](progress/P9zz-embed-registration.md)).
-- S8 Input 라벨이 DB의 200바이트 한도를 넘으면 사전 검증 없이 HTTP 500(`ORA-12899`)이 된다. P9zi E2E에서 한글 포함 282바이트로 확인했다. 별도 단계에서 바이트 길이 검증과 사용자 안내를 보완한다 ([P9zi](progress/P9zi-s8-form-editor-layout.md)).
+- 요청 모델이 글자 수로만 제한하고 DB 컬럼은 바이트인 곳이 더 있다(2026-11-16 Revision·Input 이름 수정 중 확인, 재현은 안 함): Input `description`(4000자 / `VARCHAR2(4000)`), Section `name`(200자 / 200), Project `name`·`code` 등(`models/projects.py`). 한글이 많으면 ORA-12899로 500일 수 있다.
 - S8 상태 체크 탭에서 저장하지 않은 SQL·사용 여부는 탭을 옮기면 경고 없이 사라진다(P9zv 이전과 같음). 미저장 판정이 없어 탭 점·이탈 경고 대상이 아니고, 최근 결과를 다시 불러오려고 숨길 때 내린다. 보존하려면 미저장 판정과 점을 넣고, 내용은 남기되 최근 결과는 다시 불러오게 해야 한다(사용자 결정 2026-11-11: 열린 항목으로 남김) ([P9zv](progress/P9zv-s8-edit-keep-and-preview.md)).
 
 **Sync Query에서 미룬 것** ([P9zo](progress/P9zo-sync-query.md), 사용자 결정 2026-11-04)

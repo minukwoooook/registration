@@ -172,3 +172,15 @@ frontend `focused`를 Vitest 전체(98파일, 515~722초, 부하로 antd 대화�
 ## 코드 파일을 Bash로 고치는 것 허용 (2026-11-13)
 
 이 Harness에는 도구를 막는 hook이 없으므로 코드 파일을 Edit/Write뿐 아니라 Bash(`sed -i`, 스크립트)로도 고칠 수 있게 했다(사용자 결정). 루트 CLAUDE.md·harness.md를 고쳤고, 어느 쪽이든 보고 전에 diff를 읽는다. 끝난 단계 기록의 "규칙 위반" 메모는 당시 규칙의 이력이라 그대로 둔다. 검사: `verify.py quick`(링크).
+
+## 같은 대상 동시 추가가 500 → 409 (2026-11-16)
+
+`registrations.create`가 `R_UK_REGISTRATION` 위반(ORA-00001)만 잡아 409 `RULE_VIOLATION` "이미 추가된 System입니다"(`{field: systemId, reason: ALREADY_ADDED, detail: 그 Registration ID}`, 순차 중복도 같은 모양)로 돌려준다. `POST /registrations`·`POST /embed/registrations` 둘 다. P System(REVISION_ID NULL)도 Oracle이 중복으로 막는 것을 테스트로 확인했다. 검사: 동시 추가 재현 테스트 Red(ORA-00001) → Green, 관련 `tests/db` 138 통과, `verify.py focused` 통과.
+
+## Revision 이름 50바이트 · S8 Input 이름 200바이트 초과가 500 → 400 (2026-11-16)
+
+Revision 이름은 정규화 뒤 UTF-8 50바이트를 넘으면 400 `TOO_LONG`(`POST /projects/{id}/revisions`·`PATCH /revisions/{rid}`는 `name`, `POST /embed/registrations`는 `revisionName`; 모델의 글자 수 `max_length=50`은 이 검사로 대체). S8 Input 이름(`label`)은 Draft 저장·`PATCH …/display`에서 UTF-8 200바이트를 넘으면 400 `LABEL_TOO_LONG`, 화면 문구 "Input 이름을 UTF-8 200바이트 이내로 줄이세요."(api.md 갱신). 검사: Red(ORA-12899) → Green, 단위·`tests/db`·Vitest `labels.test.ts` 통과.
+
+## `review_paths`에 불변식 진입점 서비스 추가 (2026-11-16)
+
+`services/`의 `registrations`·`defaults`·`embed`·`version_apply`·`ready_mail`·`runtime`·`health`·`alarms`·`job_runner`를 넣었다(조회 전용 서비스는 제외, [harness.md](../harness.md) → 작업 분류). 검사: `verify.py quick`(tooling 테스트 포함) 통과, 위 수정에서 `registrations.py`·`embed.py`가 `REVIEW REQUIRED`로 나오는 것 확인.

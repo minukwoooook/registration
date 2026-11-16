@@ -9,6 +9,7 @@ import oracledb
 
 from app.api.errors import ApiError
 from app.auth.adapter import CurrentUser
+from app.engine.project_rules import revision_name_fits
 from app.models.registrations import (
     CreateOut,
     EmbedLookupOut,
@@ -71,6 +72,13 @@ def create(conn, body: EmbedRegistrationIn, user: CurrentUser) -> CreateOut:
         conn, body.system_id, body.project_id, None, body.revision_name
     )
     assert revision is not None  # check_target refuses a Revision name for a P System
+    if revision.id is None and not revision_name_fits(revision.name):
+        raise ApiError(
+            400,
+            "VALIDATION_FAILED",
+            "Revision 이름은 UTF-8 50바이트 이내로 입력하세요",
+            [{"field": "revisionName", "reason": "TOO_LONG"}],
+        )
     if revision.id is None:
         rid, added = _add_revision(conn, project.id, revision.name, user)
     else:
@@ -80,12 +88,7 @@ def create(conn, body: EmbedRegistrationIn, user: CurrentUser) -> CreateOut:
     )
     existing = repo.find(conn, system.id, project.id, rid)
     if existing is not None and not added:
-        raise ApiError(
-            409,
-            "RULE_VIOLATION",
-            "이미 추가된 System입니다",
-            [{"field": "systemId", "reason": "ALREADY_ADDED", "detail": str(existing)}],
-        )
+        raise registrations.already_added(existing)
     if existing is not None:  # just auto-registered as a PR Default System of the new Revision
         saved = registrations.save_values(conn, existing, values, user)
         return CreateOut(id=existing, **saved.model_dump())

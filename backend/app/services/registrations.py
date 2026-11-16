@@ -9,6 +9,8 @@ import base64
 from dataclasses import dataclass, field
 from datetime import datetime
 
+import oracledb
+
 from app import clock
 from app.api.errors import ApiError
 from app.auth.adapter import CurrentUser
@@ -479,22 +481,39 @@ def check_target(
     return system, project, revision
 
 
+def already_added(reg_id: int) -> ApiError:
+    return ApiError(
+        409,
+        "RULE_VIOLATION",
+        "이미 추가된 System입니다",
+        [{"field": "systemId", "reason": "ALREADY_ADDED", "detail": str(reg_id)}],
+    )
+
+
 def create(conn, body: RegistrationIn, user: CurrentUser, origin: str = "MANUAL") -> CreateOut:
     system, project, revision = check_target(
         conn, body.system_id, body.project_id, body.revision_id
     )
-    if repo.find(conn, system.id, project.id, body.revision_id) is not None:
-        raise ApiError(409, "RULE_VIOLATION", "이미 추가된 System입니다")
+    existing = repo.find(conn, system.id, project.id, body.revision_id)
+    if existing is not None:
+        raise already_added(existing)
     ctx = context(conn, system, system.latest_version_id, project, revision)
-    reg_id = repo.insert(
-        conn,
-        system_id=system.id,
-        version_id=ctx.version_id,
-        project_id=project.id,
-        revision_id=body.revision_id,
-        origin=origin,
-        user_id=user.user_id,
-    )
+    try:
+        reg_id = repo.insert(
+            conn,
+            system_id=system.id,
+            version_id=ctx.version_id,
+            project_id=project.id,
+            revision_id=body.revision_id,
+            origin=origin,
+            user_id=user.user_id,
+        )
+    except oracledb.IntegrityError:
+        # ORA-00001 rolls back only the statement: the Registration someone committed meanwhile.
+        existing = repo.find(conn, system.id, project.id, body.revision_id)
+        if existing is None:  # another constraint refused it
+            raise
+        raise already_added(existing) from None
     repo.add_event(conn, reg_id, "CREATE", None, origin, "CREATE", user.user_id)
     state = State({}, {}, {})
     warnings: list[Warning] = []

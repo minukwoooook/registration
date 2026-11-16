@@ -20,7 +20,7 @@
 | STANDARD | 한 화면의 필터 동작 수정, 문서대로 동작하지 않는 버그 수정, 한 API의 검증 메시지 보완 | plan은 대화 안에서만(인수 조건 포함). `notes.md` 한 항목 |
 | COMPLEX = 단계 | 새 화면·엔드포인트·테이블·마이그레이션·배치, `spec.md` 규칙 변경, API 모양 변경, 여러 세션 작업 | `docs/plan/PN-*.md` + `docs/progress/PN-*.md` + 현황 표 행 |
 
-- **크기가 작아도 QUICK이 아닌 것**: 상태 엔진, Link sync, Query executor, System Version, auth adapter, clock, 배치, Sync, 권한, 마이그레이션, `db/company/`. 이 경로는 `harness/commands.json`의 `review_paths`에 있고 `verify.py`가 `REVIEW REQUIRED`를 출력한다. 경고일 뿐 승인을 강제하지 않는다. 사용자에게 알리고, 필요하면 [../harness/prompts/test-reviewer.md](../harness/prompts/test-reviewer.md)로 독립 리뷰를 받는다. 리뷰어도 LLM이므로 실행 결과와 문서 기준을 함께 준다.
+- **크기가 작아도 QUICK이 아닌 것**: 상태 엔진, Link sync, Query executor, System Version, auth adapter, clock, 배치, Sync, 권한, 마이그레이션, `db/company/`. 그 규칙을 부르는 서비스(Registration 생성·값 저장, 일괄 적용, Default System 등록, S5-E 저장, 메일, Query executor에 넘기는 바인드, 배치: `services/registrations.py`, `defaults.py`, `embed.py`, `version_apply.py`, `ready_mail.py`, `runtime.py`, `health.py`, `alarms.py`, `job_runner.py`)도 같다. 화면용 조회만 하는 서비스(`hub.py`, `overview.py` 등)는 넣지 않는다(자주 바뀌어 경고가 묻힌다). 이 경로는 `harness/commands.json`의 `review_paths`에 있고 `verify.py`가 `REVIEW REQUIRED`를 출력한다. 경고일 뿐 승인을 강제하지 않는다. 사용자에게 알리고, 필요하면 [../harness/prompts/test-reviewer.md](../harness/prompts/test-reviewer.md)로 독립 리뷰를 받는다. 리뷰어도 LLM이므로 실행 결과와 문서 기준을 함께 준다.
 - 별도의 `docs/tasks/` 파일은 쓰지 않는다. 단계 계획·진행 파일이 그 역할을 한다. 진행 파일에는 한 일, 남은 일, 실제로 돌린 검사와 결과, 다음에 할 일을 적어 다른 세션이 이어 갈 수 있게 한다. 여러 세션이 동시에 작업하면 `progress.md`는 현황 표 행만 고치고, 내용은 각자의 단계 파일에 쓴다.
 
 ## 검증 명령 (`scripts/verify.py`)

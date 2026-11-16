@@ -229,7 +229,7 @@ def test_p_system_takes_no_revision(api, project):
 
 
 def test_the_same_system_twice_is_409(api, project, pr_system):
-    register(api, pr_system["id"], project["id"], project["rev"])
+    first = register(api, pr_system["id"], project["id"], project["rev"])
     r = api.post(
         REG,
         headers=PM,
@@ -240,6 +240,68 @@ def test_the_same_system_twice_is_409(api, project, pr_system):
         },
     )
     assert (r.status_code, r.json()["message"]) == (409, "이미 추가된 System입니다")
+    assert r.json()["fields"] == [
+        {"field": "systemId", "reason": "ALREADY_ADDED", "detail": str(first["id"])}
+    ]
+
+
+def _registrations_of(conn, system_id: int, project_id: int) -> list[int]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT REG_ID FROM R_REGISTRATION WHERE SYSTEM_ID = :s AND PROJECT_ID = :p",
+            s=system_id,
+            p=project_id,
+        )
+        return [r[0] for r in cur.fetchall()]
+
+
+def _race_registration_insert(monkeypatch, admin_conn) -> list[int]:
+    """Another request commits the same Registration just before this one inserts it."""
+    from app.services import registrations as service
+
+    real_insert = service.repo.insert
+    theirs: list[int] = []
+
+    def race(conn, **kw):
+        with admin_conn.cursor() as cur:
+            new_id = cur.var(int)
+            cur.execute(
+                "INSERT INTO R_REGISTRATION (SYSTEM_ID, SYS_VERSION_ID, PROJECT_ID, REVISION_ID,"
+                " ORIGIN, STATUS, CREATED_BY, UPDATED_BY)"
+                " VALUES (:s, :v, :p, :r, 'MANUAL', 'INCOMPLETE', 'pm02', 'pm02')"
+                " RETURNING REG_ID INTO :new_id",
+                s=kw["system_id"],
+                v=kw["version_id"],
+                p=kw["project_id"],
+                r=kw["revision_id"],
+                new_id=new_id,
+            )
+            theirs.append(new_id.getvalue()[0])
+        admin_conn.commit()
+        return real_insert(conn, **kw)
+
+    monkeypatch.setattr(service.repo, "insert", race)
+    return theirs
+
+
+@pytest.mark.parametrize("scope", ["PR", "P"])
+def test_the_same_system_added_concurrently_is_409_with_one_registration(
+    api, admin_conn, project, monkeypatch, scope
+):
+    s = publish_system(api, f"RACE_{scope}", scope, section("common", text_input("a")))
+    rev = project["rev"] if scope == "PR" else None
+    theirs = _race_registration_insert(monkeypatch, admin_conn)
+    r = api.post(
+        REG,
+        headers=PM,
+        json={"systemId": s["id"], "projectId": project["id"], "revisionId": rev},
+    )
+    assert r.status_code == 409, r.json()
+    assert (r.json()["code"], r.json()["message"]) == ("RULE_VIOLATION", "이미 추가된 System입니다")
+    assert r.json()["fields"] == [
+        {"field": "systemId", "reason": "ALREADY_ADDED", "detail": str(theirs[0])}
+    ]
+    assert _registrations_of(admin_conn, s["id"], project["id"]) == theirs
 
 
 def test_unused_or_unpublished_systems_take_no_new_registrations(api, project, pr_system):

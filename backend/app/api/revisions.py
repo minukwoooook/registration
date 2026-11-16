@@ -8,7 +8,7 @@ from app.api.errors import ApiError
 from app.api.projects import project_or_404
 from app.auth.adapter import CurrentUser, current_user
 from app.db import get_conn
-from app.engine.project_rules import normalize_revision
+from app.engine.project_rules import normalize_revision, revision_name_fits
 from app.models.projects import RevisionIn, RevisionOut, RevisionPatch
 from app.models.registrations import DeleteDryRun
 from app.repositories import revisions
@@ -20,7 +20,7 @@ router = APIRouter()
 
 def _name(raw: str) -> str:
     try:
-        return normalize_revision(raw)
+        name = normalize_revision(raw)
     except ValueError:
         raise ApiError(
             400,
@@ -28,6 +28,14 @@ def _name(raw: str) -> str:
             "Revision 이름을 입력하세요",
             [{"field": "name", "reason": "BLANK"}],
         ) from None
+    if not revision_name_fits(name):
+        raise ApiError(
+            400,
+            "VALIDATION_FAILED",
+            "Revision 이름은 UTF-8 50바이트 이내로 입력하세요",
+            [{"field": "name", "reason": "TOO_LONG"}],
+        )
+    return name
 
 
 def _taken() -> ApiError:

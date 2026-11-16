@@ -144,6 +144,9 @@ describe("violationLabel (P9zx)", () => {
     expect(violationLabel({ ...ud, reason: "ITEM_GUIDE_NOT_ALLOWED" })).toBe(
       "ud · Item 입력 안내는 User Defined Item별 Input Group에만 둘 수 있습니다.",
     );
+    expect(violationLabel({ sectionKey: "common", inputKey: "a", reason: "LABEL_TOO_LONG" })).toBe(
+      "common › a · Input 이름을 UTF-8 200바이트 이내로 줄이세요.",
+    );
   });
 
   it("calls a Sub Category an Item Type, as the screens do", () => {

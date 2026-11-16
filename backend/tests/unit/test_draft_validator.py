@@ -914,3 +914,15 @@ def test_sync_query_cannot_bind_an_input_missing_from_the_definition():
     assert sync_bind_violations(["in_nope"], None, SYNC_DEFN, Scope.PR) == [
         ("BIND_NOT_ALLOWED", "in_nope")
     ]
+
+
+def test_an_input_label_of_200_bytes_passes():
+    check_draft(d(common(text("a", label="가" * 66 + "ab"))), CTX)  # 200 bytes
+
+
+def test_an_input_label_over_200_bytes_is_400():
+    # 67 characters pass the model's 200-character limit; the column holds 200 bytes.
+    assert fails(d(common(text("a", label="가" * 67)))) == (
+        400,
+        [("common", "a", "LABEL_TOO_LONG", None)],
+    )

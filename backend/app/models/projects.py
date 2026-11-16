@@ -119,11 +119,11 @@ class ProjectSummary(CamelModel):
 
 
 class RevisionIn(CamelModel):
-    name: str = Field(max_length=50)
+    name: str  # normalized, then at most 50 UTF-8 bytes (api/revisions.py)
 
 
 class RevisionPatch(CamelModel):
-    name: str | None = Field(default=None, max_length=50)
+    name: str | None = None
 
 
 class RevisionOut(CamelModel):

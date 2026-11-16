@@ -21,6 +21,14 @@ def normalize_revision(name: str) -> str:
     return normalized
 
 
+REVISION_NAME_MAX_BYTES = 50  # PROJECT_REVISION.REVISION_NAME VARCHAR2(50), byte semantics
+
+
+def revision_name_fits(name: str) -> bool:
+    """A normalized name the column holds (UTF-8 bytes, like the System Group check)."""
+    return len(name.encode("utf-8")) <= REVISION_NAME_MAX_BYTES
+
+
 def display_name(project_name: str, aliases: dict[str, str], viewer_team: str | None) -> str:
     """The viewer team's Team Alias, else the common Project name."""
     return aliases.get(viewer_team or "", project_name)

@@ -467,6 +467,34 @@ def test_a_revision_added_meanwhile_is_reused(api, admin_conn, soc):
     ]
 
 
+def test_a_target_committed_while_saving_is_a_conflict_with_its_registration(
+    api, admin_conn, soc, monkeypatch
+):
+    """The Registration insert hits the unique key of one another request committed in between."""
+    from tests.db.test_registrations_api import _race_registration_insert
+
+    add_revision(api, soc["p"]["id"], "EVT2")
+    before = regs_of(admin_conn, soc["p"]["id"])
+    theirs = _race_registration_insert(monkeypatch, admin_conn)
+    r = embed(api, soc["tgt"]["id"], soc["p"]["id"], "EVT2", change("k", "kv"))
+    assert r.status_code == 409, r.json()
+    assert r.json()["code"] == "RULE_VIOLATION"
+    assert r.json()["fields"] == [
+        {"field": "systemId", "reason": "ALREADY_ADDED", "detail": str(theirs[0])}
+    ]
+    assert regs_of(admin_conn, soc["p"]["id"]) == before + [("TGT", "EVT2", "MANUAL", "INCOMPLETE")]
+    assert cell(api, theirs[0], "k") is None
+
+
+def test_a_revision_name_over_50_bytes_is_400_and_writes_nothing(api, admin_conn, soc):
+    r = embed(api, soc["tgt"]["id"], soc["p"]["id"], "가" * 17, change("k", "kv"))  # 51 bytes
+    assert r.status_code == 400, r.json()
+    assert r.json()["code"] == "VALIDATION_FAILED"
+    assert r.json()["fields"] == [{"field": "revisionName", "reason": "TOO_LONG"}]
+    assert revisions_of(admin_conn, soc["p"]["id"]) == []
+    assert regs_of(admin_conn, soc["p"]["id"]) == []
+
+
 def test_a_target_added_meanwhile_is_a_conflict_with_its_registration(api, admin_conn, soc):
     rev = add_revision(api, soc["p"]["id"], "EVT2")
     reg = register(api, soc["tgt"]["id"], soc["p"]["id"], rev["id"])

@@ -90,6 +90,7 @@ const FIX: Record<string, (detail: string, attr: (key: string) => string) => str
   LINK_TYPE_MISMATCH: () => "연결한 선행 Input과 타입이 다릅니다. 같은 타입의 Input을 고르세요.",
   LINK_PR_TO_P: () =>
     "Revision마다(PR) 받는 선행의 Input은 Project마다 한 번(P) System에 연결할 수 없습니다.",
+  LABEL_TOO_LONG: () => "Input 이름을 UTF-8 200바이트 이내로 줄이세요.",
   INPUT_GROUP_FORMAT: () => "Group 이름을 앞뒤 공백 없이 100바이트 이내로 입력하세요.",
   DUPLICATE_GROUP_NAME: () => "Common 이외의 중복되지 않는 이름을 사용하세요.",
   INPUT_GROUP_NOT_COMMON: () =>

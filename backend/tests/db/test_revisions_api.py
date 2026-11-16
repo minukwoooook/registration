@@ -33,6 +33,34 @@ def test_blank_name_is_400(api):
     assert _add(api, p["id"], "  ").status_code == 400
 
 
+def test_a_name_over_50_bytes_after_normalizing_is_400_and_not_added(api):
+    p = create_project(api)
+    r = _add(api, p["id"], "가" * 17)  # 51 bytes
+    assert r.status_code == 400, r.json()
+    assert r.json()["code"] == "VALIDATION_FAILED"
+    assert r.json()["fields"] == [{"field": "name", "reason": "TOO_LONG"}]
+    assert _revisions(api, p["id"]) == []
+
+
+def test_a_name_of_50_bytes_after_normalizing_is_added(api):
+    p = create_project(api)
+    r = _add(api, p["id"], "a" * 10 + " " + "가" * 13 + " b")  # 10 + 39 + 1 bytes
+    assert r.status_code == 201, r.json()
+    assert r.json()["name"] == "A" * 10 + "가" * 13 + "B"
+
+
+def test_rename_to_a_name_over_50_bytes_is_400_and_keeps_the_name(api, admin_conn):
+    p = create_project(api)
+    rid = _add(api, p["id"], "EVT0").json()["id"]
+    r = api.patch(f"/api/v1/revisions/{rid}", json={"name": "E" * 51}, headers=PM)
+    assert r.status_code == 400, r.json()
+    assert r.json()["fields"] == [{"field": "name", "reason": "TOO_LONG"}]
+    assert [x["name"] for x in _revisions(api, p["id"])] == ["EVT0"]
+    with admin_conn.cursor() as cur:
+        cur.execute("SELECT COUNT(*) FROM R_REVISION_NAME_HIST")
+        assert cur.fetchone() == (0,)
+
+
 def test_rename_is_normalized_and_recorded(api, admin_conn):
     p = create_project(api)
     rid = _add(api, p["id"], "EVT0").json()["id"]

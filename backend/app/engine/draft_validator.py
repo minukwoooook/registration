@@ -248,6 +248,8 @@ def format_violations(defn: Definition, ctx: DraftContext) -> list[Field]:
             input_keys.add(inp.input_key)
             attr_errors = _check_attr_values(sk, inp, ctx)
             out += attr_errors or (_check_pairing(sk, inp) + _check_params(sk, inp, ctx))
+            if not label_fits(inp.label):
+                out.append(_f(sk, inp.input_key, "LABEL_TOO_LONG"))
             g = inp.input_group
             if g is not None and not _group_name_ok(g):
                 out.append(_f(sk, inp.input_key, "INPUT_GROUP_FORMAT", g))
@@ -279,6 +281,13 @@ def item_guide_violations(sk: str, guide: dict[str, str | None], user_defined: b
         elif len(value.encode()) > ITEM_GUIDE_BYTES[attr]:
             out.append(_f(sk, None, "ITEM_GUIDE_TOO_LONG", attr))
     return out
+
+
+LABEL_BYTES = 200  # SYS_INPUT_VER.LABEL VARCHAR2(200), byte semantics
+
+
+def label_fits(label: str) -> bool:
+    return len(label.encode()) <= LABEL_BYTES
 
 
 def _group_name_ok(name: str) -> bool:

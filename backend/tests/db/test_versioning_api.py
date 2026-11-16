@@ -721,3 +721,40 @@ def test_display_edit_cannot_give_the_common_section_item_guidance(api):
     r = _display(api, v2, sections=[{"sectionKey": "common", "itemLabel": "x"}])
     assert r.status_code == 400
     assert r.json()["fields"][0]["reason"] == "ITEM_GUIDE_NOT_ALLOWED"
+
+
+# --- Input label byte limit (R_SYS_INPUT_VER.LABEL VARCHAR2(200) bytes) ---------------------
+
+
+def _labels(defn: dict) -> list[str]:
+    return [i["label"] for s in defn["sections"] for i in s["inputs"]]
+
+
+def test_draft_with_an_input_label_over_200_bytes_is_400_and_keeps_the_saved_draft(api):
+    s = create_system(api)
+    put_draft(api, s["id"], section("common", text_input("a", label="이름")))
+    r = put_draft(api, s["id"], section("common", text_input("a", label="가" * 67)))  # 201 bytes
+    assert r.status_code == 400, r.json()
+    assert [(f["sectionKey"], f["inputKey"], f["reason"]) for f in r.json()["fields"]] == [
+        ("common", "a", "LABEL_TOO_LONG")
+    ]
+    assert _labels(_draft(api, s["id"]).json()) == ["이름"]
+
+
+def test_the_db_holds_an_input_label_of_200_bytes(api):
+    s = create_system(api)
+    label = "가" * 66 + "ab"
+    assert (
+        put_draft(api, s["id"], section("common", text_input("a", label=label))).status_code == 200
+    )
+    assert _labels(_draft(api, s["id"]).json()) == [label]
+
+
+def test_display_edit_with_an_input_label_over_200_bytes_changes_nothing(api):
+    s = publish_system(api, "LBL", "P", section("common", text_input("a", label="이름")))
+    vid = s["latestVersionId"]
+    r = _display(api, vid, inputs=[{"inputKey": "a", "label": "가" * 67}])
+    assert r.status_code == 400, r.json()
+    assert r.json()["code"] == "VALIDATION_FAILED"
+    assert [(f["inputKey"], f["reason"]) for f in r.json()["fields"]] == [("a", "LABEL_TOO_LONG")]
+    assert _labels(api.get(f"/api/v1/admin/versions/{vid}", headers=ADMIN).json()) == ["이름"]

@@ -243,6 +243,21 @@ def patch_display(
     ]
     if fields:
         raise ApiError(400, "VALIDATION_FAILED", "Item 입력 안내를 확인하세요", fields)
+    section_of = {i.input_key: s.section_key for s in defn.sections for i in s.inputs}
+    fields = [
+        {
+            "sectionKey": section_of[i.input_key],
+            "inputKey": i.input_key,
+            "reason": "LABEL_TOO_LONG",
+            "detail": None,
+        }
+        for i in patch.inputs
+        if i.label is not None and not draft_validator.label_fits(i.label)
+    ]
+    if fields:
+        raise ApiError(
+            400, "VALIDATION_FAILED", "Input 이름은 UTF-8 200바이트 이내로 입력하세요", fields
+        )
     repo.patch_display(conn, targets, patch, user_id)
     # A new order must keep each Input Group in one block; the transaction rolls back if not.
     fields = []
