@@ -42,6 +42,7 @@
 | [0034](0034-commit-before-response-and-after-commit.md) | 응답 전에 커밋하고, 커밋 뒤의 작업은 연결에 등록한다 | backend, api |
 | [0035](0035-drop-plm-project-code.md) | `PROJECT.PLM_PROJECT_CODE`를 지우고 `PLM_CODE`의 화면 이름을 PLM Project Code로 바꾼다 | db, integration, ui |
 | [0036](0036-sync-target-admin-responsibility.md) | Sync Query 대상의 소유자와 이름을 제한하지 않고, 변경 이력은 DB 트리거로 지킨다 | db, backend |
+| [0037](0037-system-page-popup-embed.md) | System 페이지 팝업은 앱 주소를 직접 iframe으로 열고, 없는 Revision은 저장할 때 추가한다 | integration, ui, backend |
 
 [0036](0036-sync-target-admin-responsibility.md)은 [0033](0033-sync-query-writes-to-system-db.md)의 쓰기 대상 제한(앱 스키마, `R_` 접두어)을 대체했다.
 

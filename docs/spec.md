@@ -196,6 +196,10 @@
   - 오른쪽 **선택한 System 패널**에는 선택한 System과 미등록 선행 안내를 보여준다. 선행은 [정보 입력으로 →]를 누르면 뜨는 모달에서 고른다.
   - Scope는 화면에서 `P`/`PR` 대신 **Project 공통**/**Revision별**로 쓴다. System을 고르면 패널이 추가 단위를 안내한다("Project 전체에 한 번 추가합니다" / "Revision마다 따로 추가합니다"). Project 공통 System이면 Revision 칸을 보이지 않는다.
   - Revision별 System을 고를 때 Revision이 없거나 원하는 Revision이 없으면, 패널의 [+ 새 Revision 추가]로 그 자리에서 만든다(허브의 Revision 추가와 같은 규칙과 API). 만든 Revision이 바로 선택된다.
+- **System 페이지 팝업 진입**(S5-E, [ADR-0037](adr/0037-system-page-popup-embed.md)): 각 System 페이지가 Project Code(`PROJECT_CODE`의 현재 값)·System Code(PR이면 Revision 이름)로 연다. 등록되어 있으면(비활성 포함) 그 S5를, 아니면 그 System 하나의 입력 단계를 보여준다.
+  - 선행 모달 없이 그 System만 추가한다. 여는 것만으로는 아무것도 저장하지 않고, [저장하고 추가]를 눌러야 추가된다.
+  - PR System의 Revision이 이 Project에 없으면 저장할 때 한 트랜잭션에서 Revision을 추가하고(허브의 Revision 추가와 같은 규칙), 그 Revision의 PR Default System을 자동 등록한 뒤 대상을 저장한다. 대상이 그 Default System이면 자동 등록된 건에 입력값을 저장한다. 하나라도 실패하면 아무것도 남지 않는다. 입력 폼 위에 "저장하면 Revision과 그 Revision의 기본 System이 함께 추가됩니다"를 알린다.
+  - 없는 Project·System, PR인데 Revision 이름이 없음, 추가할 수 없는 System(발행된 버전 없음, 사용 중지)은 안내만 보여준다.
 - **입력 폼**: Section별로 구성한다. Sub Category Section은 **Item마다 카드(아코디언)**로 보여주고, 카드를 접으면 값 요약과 상태를 표시한다.
   - Item 카드의 상태("입력 필요 N" / "입력 완료")도 아래 구역 남은 수와 같이 마지막 저장 기준 누락 목록(`missing`)에서 그 Item 몫을 센다. 입력하는 동안에는 바뀌지 않고 [저장]한 뒤에 바뀐다. 아직 저장하지 않은 새 Item, 이름을 바꾸고 아직 저장하지 않은 Item(누락 목록은 저장된 Item 이름으로 짝짓는다)과, 구역 남은 수를 숨기는 상태(비활성, S4 입력 단계, S8 미리보기)에서는 상태를 보이지 않는다. Item 수 부족 문구("`<명칭>` N개 이상 필요")는 Item 개수를 보는 것이라 지금처럼 바로 바뀐다.
   - **User Defined Item 추가 영역**(P9zq): 명칭은 Section의 Item 명칭, 없으면 `Item`이다. 위에서부터 라벨 "`<명칭>` 이름", 입력 안내(있으면 항상 보임, 입력칸 밖), 이름칸(placeholder는 이름 입력 예시, 없으면 "`<명칭>` 이름")과 [`<명칭>` 추가], 칸 아래 오류, 개수 줄 "최소 N개 · `<명칭>` N개", 그 아래 Item 카드다. Item이 없으면 "추가한 `<명칭>` 없음 · 위에서 이름을 입력해 추가하세요", `MIN_ITEMS`보다 적으면 "`<명칭>` N개 이상 필요"(`MIN_ITEMS`가 0이면 없음). 명칭이 어떤 글자로 끝나도 맞도록 문구에 조사를 붙이지 않는다.
@@ -208,7 +212,7 @@
   - 상단에 Project 허브로 가는 [← <Project 이름>]을 둔다. 어디서 들어왔든 같은 곳(허브)으로 간다.
   - [다른 Project에서 불러오기], [다른 Project와 비교](System 기준 화면으로 이동), [변경 이력] 버튼을 둔다.
 - **선행 System 순차 등록** [ADR-0011](adr/0011-predecessor-warn-and-sequential-flow.md)
-  1. 선행은 등록의 조건이 아니라, System이 정상 동작하려면 같은 Project/Revision에 있어야 하는 것이다. 그래서 사용자는 선행을 빼고 진행할 수도 있다. [정보 입력으로 →]를 누르면 **모달**이 아직 등록되지 않은 선행 System을 모두(선행의 선행까지) 체크박스로 보여주고 함께 추가할지 묻는다. 중간 선행이 이미 등록되어 있어도 그 위의 미등록 선행까지 보여준다(Z → A → B에서 A만 등록되어 있으면 Z를 묻는다). DEACTIVATED인 Registration은 등록된 것으로 본다. 발행된 버전이 없거나 사용 중지된 선행은 등록할 수 없으므로 빼고 안내한다.
+  1. 선행은 등록의 조건이 아니라, System이 정상 동작하려면 같은 Project/Revision에 있어야 하는 것이다. 그래서 사용자는 선행을 빼고 진행할 수도 있다. [정보 입력으로 →]를 누르면 **모달**이 아직 등록되지 않은 선행 System을 모두(선행의 선행까지) 체크박스로 보여주고 함께 추가할지 묻는다. 중간 선행이 이미 등록되어 있어도 그 위의 미등록 선행까지 보여준다(Z → A → B에서 A만 등록되어 있으면 Z를 묻는다). DEACTIVATED인 Registration은 등록된 것으로 본다. 발행된 버전이 없거나 사용 중지된 선행은 등록할 수 없으므로 빼고 안내한다. System 페이지 팝업 진입(위)은 모달 없이 그 System만 추가한다.
      - 요청한 System이 P이고 선행이 PR이면 그 Project의 Revision마다 판정해, 선행이 없는 Revision마다 모달 목록에 한 줄을 둔다(예: `☑ POM (EVT1)` `☑ POM (EVT2)`). Revision이 하나도 없으면 목록 대신 패널에 "POM은 Revision별 System입니다. Revision이 생기면 Revision마다 등록이 필요합니다"를 보여준다.
      - 요청한 System이 PR이면 연쇄 중간에 P가 있어도 PR 선행은 고른 Revision만 묻는다(POM(PR) → Portal(P) → Y(PR)에서 Y를 EVT2에 추가하면 POM(EVT2)만).
   2. 고른 System을 선후행 순서대로 하위 단계로 표시한다. 예: `[Z(선행)] → [A(선행)] → [B]`. PR 선행 → P 후행이면 같은 System이 Revision마다 단계가 된다: `[POM(EVT1)(선행)] → [POM(EVT2)(선행)] → [Portal]`
@@ -392,8 +396,8 @@
 
 | ORIGIN | 경로 |
 |---|---|
-| MANUAL | PM이 직접 추가 (메일 딥링크 포함) |
-| DEFAULT_SYS | Default System 자동 추가: Project 생성 시(P System), Revision 생성 시(PR System), "기존 진행 중 Project에 적용" 버튼 |
+| MANUAL | PM이 직접 추가 (메일 딥링크, System 페이지 팝업 진입 포함) |
+| DEFAULT_SYS | Default System 자동 추가: Project 생성 시(P System), Revision 생성 시(PR System, System 페이지 팝업 진입의 저장 때 Revision이 생긴 경우 포함), "기존 진행 중 Project에 적용" 버튼 |
 | PREDECESSOR | 후행 System을 등록하는 흐름에서 선행 System으로 함께 추가 |
 
 - Default System 목록이나 Product Type이 바뀌어도 기존 Project에 자동으로 반영하지 않는다. 누락된 기본 System을 안내하고, 적용 버튼을 제공한다.

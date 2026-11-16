@@ -10,7 +10,7 @@
 - 화면 문구(탭·버튼·도움말·안내)에는 "PM"이라는 말을 쓰지 않는다. 입력하는 사람을 가리켜야 하면 주어 없이 쓴다(예: "이 칸에 입력한 값을…"). 문서의 "PM 화면"은 문서 안의 구분일 뿐이다.
 - PM 화면은 **지금 상태와, 누르면 일어날 일**만 알려 준다. 다음에 할 일을 정해 주지 않는다. 한 사람이 여러 System을 등록하기도 하고 각자 필요한 System만 등록하기도 하므로, "다음 입력 필요 System으로" 같은 순서 안내나 "모두 끝났습니다" 같은 전체 완료 문구를 두지 않는다(허브의 남은 일 패널처럼 현황을 나열하는 것은 순서를 정하지 않으므로 허용한다). 그래서 단계 표시(`Project → Revision → System`)도 두지 않는다(순서가 없는 일을 순서처럼 보이게 한다).
 - 목록 화면(S1, S6)은 제목 · 설명 · 주요 동작 아래에 요약 패널 → 알림 배너 → 데이터 패널 순서로 둔다(모양은 [style.md](style.md) → 레이아웃).
-- 화면 왼쪽 위의 돌아가기 링크(`← …`)는 **화면마다 정해진 부모**로 간다. 어디서 들어왔는지에 따라 바뀌지 않는다: S3·S12 → S1(목록 상태 복원), S4·S5 → 그 Project의 S3, S8 → S7. 들어온 화면으로 돌아가는 것은 브라우저 뒤로 가기가 맡는다.
+- 화면 왼쪽 위의 돌아가기 링크(`← …`)는 **화면마다 정해진 부모**로 간다. 어디서 들어왔는지에 따라 바뀌지 않는다: S3·S12 → S1(목록 상태 복원), S4·S5 → 그 Project의 S3, S8 → S7. 들어온 화면으로 돌아가는 것은 브라우저 뒤로 가기가 맡는다. 팝업 진입(S5-E)의 embed 모드는 예외다.
 
 ## 라우트
 
@@ -20,6 +20,7 @@
 | S3 | `/projects/new` · `/projects/:pid` | Project 허브 (신규 모드와 상세 모드) |
 | S4 | `/projects/:pid/systems/new?revision=&system=&plan=&step=` | System 추가 + 저장 전 입력 단계 (메일 딥링크 대상) |
 | S5 | `/registrations/:regId?focus=&item=` | 정보 입력 (`focus`=Input Key, `item`=Item 이름: 그 칸을 펼쳐 강조) |
+| S5-E | `/embed/registration?projectCode=&systemCode=&revisionName=` | System 페이지 팝업 진입 (S5 또는 입력 단계, embed 모드) |
 | S12 | `/systems/:sid?tab=list\|compare&regs=&base=` | System 기준 화면 |
 | S6 | `/health?view=project\|revision&group=&...` | 시스템 현황 |
 | S7 | `/admin/systems` | System 목록 |
@@ -46,6 +47,8 @@ flowchart LR
     S5 -- "막힌 Link: 선행에서 입력" --> S5
     S5 -- "막힌 Link: 선행 추가" --> S4
     S6[S6 시스템 현황] -- 칸 --> S5
+    Popup([System 페이지 팝업]) --> S5E[S5-E 팝업 진입]
+    S5E -- "추가되어 있음 / 저장 후" --> S5
     S6 -- 행 --> S3
     S6 -- 열 머리 --> S12
     Mail([알람 메일]) --> S4
@@ -125,6 +128,19 @@ flowchart LR
 - Block·Label Section은 [Item 고르기]로 후보 목록에서 여러 개를 고른다. 원본 목록에 없는 Item은 "원본 목록에 없음" 경고를 붙인다.
 - [다른 Project에서 불러오기]: 대상 선택(목록은 같은 System을 추가한 다른 Project·Revision, 같은 Project의 다른 Revision 포함. 대화상자 설명 "같은 System을 추가한 다른 Project에서 값을 가져옵니다. 적용하면 화면에 채워지고, [저장]해야 반영됩니다.", 대상이 없으면 "이 System이 다른 Project에 추가되어 있지 않아 불러올 값이 없습니다.") → 미리보기(가져올 칸, 덮어쓰는 칸, 미매칭 Item 수) → 덮어쓰는 칸이 있으면 확인 → 폼에 채움(저장은 [저장]). [변경 이력]은 폼 대신 이력 목록(최신순, [더 보기])을 보여주는 탭이다. 더보기 메뉴의 [삭제]는 삭제할 수 없으면 비활성이고 이유를 툴팁으로 보여준다.
 - S4의 입력 단계도 같은 폼을 쓴다. 이때는 하위 단계 줄 `[TraceX(선행) ✓] → [Perf]`을 표시하고, 하단 버튼은 [이 System 제외] [나중에 입력] [저장하고 다음]이다.
+
+### S5-E System 페이지 팝업 진입
+- 사내 포털의 각 System 페이지가 [Config] 팝업 iframe으로 앱 주소를 직접 연다: `<앱 호스트>/embed/registration?projectCode=&systemCode=&revisionName=&userId=`([ADR-0037](../adr/0037-system-page-popup-embed.md)). 규칙은 spec.md → 4. System 추가·입력 페이지 → System 페이지 팝업 진입.
+- **embed 모드**: `/embed/`로 처음 뜬 페이지는 떠 있는 동안 embed 모드다. 상단 가로 메뉴와 사용자 표시가 없고, 포털에 경로를 알리지 않는다. 열 수 있는 화면은 S5-E, S5, S12뿐이고, 그 밖의 경로는 "팝업에서는 열 수 없는 화면입니다" + [← 돌아가기](브라우저 뒤로)를 보인다.
+- 진입하면 판정(`GET /embed/registration`)만 하고 아무것도 저장하지 않는다.
+  - 추가되어 있으면(비활성 포함) 그 S5로 바꾼다(주소 교체).
+  - 추가 전이면 이 화면에서 S4 입력 단계와 같은 폼을 보인다. 선행 모달·하위 단계 줄·[← System 선택]·[이 System 제외]·[나중에 입력]이 없고 버튼은 [저장하고 추가]뿐이다. 폼 위에는 S4와 같이 "아직 저장 전입니다. 저장해야 추가됩니다"를 보인다. 저장하면 그 S5로 바꾸고 저장 결과 배너를 보인다(자동 등록 안내는 보이지 않는다).
+  - Revision이 이 Project에 없으면 폼 위에 "<Revision>은 이 Project에 아직 없습니다. 저장하면 Revision과 그 Revision의 기본 System이 함께 추가됩니다"를 더한다.
+  - 저장할 때 다른 사용자가 먼저 추가했으면 "다른 사용자가 먼저 추가했습니다"를 보이고 그 S5로 바꾼다.
+  - 안내만 보이는 경우(다른 화면 링크 없음): "Project <code>를 찾을 수 없습니다", "System <code>를 찾을 수 없습니다", "Revision별 System이라 Revision이 필요합니다", "<System>은 추가할 수 없습니다(<사유>)".
+- embed 모드의 S5: [← <Project 이름>]과 저장 결과 배너의 [Project로 돌아가기]가 없고, 헤더의 Project 이름은 링크가 아니다. S4로 가는 바로 가기(선행 배지 `+ 추가`, PR 집계 팝오버 [+ 추가], 미등록 Revision 안내 [추가하러 가기 →], 막힌 Link [<선행> 등록 →])를 보이지 않는다. [다른 Project에서 불러오기]·[다른 Project와 비교]·[변경 이력]·선행 S5 링크·[<선행>에서 입력 →]·더보기 메뉴는 그대로다. 삭제하면 S3 대신 진입 주소로 돌아간다.
+- embed 모드의 S12: [← Project System 현황] 대신 [← 돌아가기](브라우저 뒤로).
+- 팝업 폭은 System 페이지가 `min(뷰포트 92%, 1400px)`(뷰포트 1000px 미만이면 100%)로 정한다. 확인 폭은 1400 / 1100 / 920 / 820 px다.
 
 ### S12 System 기준 화면
 - 상단: [← Project System 현황], System 이름 · Scope · 설명 · 담당 · 현재 버전, 상태별 건수.

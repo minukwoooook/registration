@@ -68,7 +68,8 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 | `GET /projects/{id}/system-candidates?revisionId=` | S4 System 선택: 발행된 System(사용 중이거나 이미 등록됨)마다 Code, 이름, 설명, Scope, System Group(`group`, 미분류면 `null`), 담당자 이름, 이 Project(PR은 그 Revision)의 등록 ID·상태, 비활성이면 비활성화한 사용자 표시명과 시각(`deactivatedBy`, `deactivatedAt`, 아니면 `null`), 내가 담당 여부, 추천 사유(`recommend`, 허브와 같은 객체 목록)와 `daysLeft`, 선행(`predecessors: [ { systemId, name, description, scope, available, unavailableReason, registrationId, status, missingCount, revisions } ]`, 이 Project·Revision 기준. 항목 모양은 아래 등록 입력 폼의 `predecessors`와 같다). `revisionId`가 없으면 PR System의 추천은 모든 Revision의 사유를 합치고 `daysLeft`는 가장 작은 값이다. |
 | `POST /registration-plans` | S4 등록 계획(누락된 선행 System을 순서대로, 아래 예시) |
 | `GET /registrations/{id}/form` | S5 입력 |
-| `GET /systems/{id}/new-form?projectId=&revisionId=` | S4 입력 단계(Registration 생성 전 폼과 기본값 미리보기) |
+| `GET /systems/{id}/new-form?projectId=&revisionId=` | S4 입력 단계(Registration 생성 전 폼과 기본값 미리보기). 아직 없는 Revision이면 `revisionId` 대신 `revisionName`(S5-E 팝업 진입, 기본값 쿼리의 `:revision`에 그 이름, 그 Revision의 선행 Registration은 없는 것으로 본다). 둘이 함께 오면 400 `VALIDATION_FAILED` |
+| `GET /embed/registration?projectCode=&systemCode=&revisionName=` | S5-E 팝업 진입 판정(쓰기 없음). `{ projectId, systemId, scope, revisionId, revisionName, registrationId, available, unavailableReason }`. `projectCode`는 `PROJECT_CODE`의 현재 값, `revisionName`은 정규화해 찾고 정규화한 값을 돌려준다. `registrationId`는 이 Project(PR은 그 Revision)의 Registration(DEACTIVATED 포함), 없으면 null. PR인데 Revision이 없으면 `revisionId` null(저장할 때 추가). P System이면 `revisionName`을 무시하고 둘 다 null. `available`·`unavailableReason`은 S4 선행 항목과 같은 판정이다. 없는 Project·System은 404 `NOT_FOUND`(`fields: [{ field: "projectCode" \| "systemCode", reason: "NOT_FOUND" }]`), PR인데 `revisionName`이 없으면 400 `VALIDATION_FAILED`(`{ field: "revisionName", reason: "REQUIRED" }`) |
 | `GET /registrations/{id}/history?cursor=` | S5 변경 이력(값 이력 + 이벤트 이력) |
 | `GET /systems/{id}/registrations?team=mine\|all&status=` | S12 Project 목록(아래 예시, `team` 기본값 `all`). 고를 수 있는 열과 모든 열의 값을 함께 돌려주고, 열 선택은 화면이 한다. |
 | `GET /systems/{id}/compare?regs=&base=` | S12 값 비교(아래 예시). `regs`는 이 System의 Registration ID 목록(1개 이상, 아니면 400), `base`가 없으면 첫 번째 |
@@ -97,6 +98,7 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 | 메서드 · 경로 | 용도 |
 |---|---|
 | `POST /registrations` | 생성(`changes`로 초기 값 포함 가능). Link·Prefill과 기본값을 채우고 상태를 계산하며, 이미 있는 후행에 Link를 동기화한다. 선택 항목 `origin`은 `MANUAL`(기본) 또는 `PREDECESSOR`(등록 계획의 선행 단계)다. |
+| `POST /embed/registrations` | S5-E에서 아직 없는 Revision에 추가. 본문은 `POST /registrations`와 같고 `revisionId` 대신 `revisionName`(필수, PR System만, 아니면 400). 한 트랜잭션에서 Revision 추가(`POST /projects/{id}/revisions`와 같은 규칙, 그 사이 생겼으면 그 Revision) → 새로 추가했으면 PR Default System 자동 등록 → 대상의 Registration이 있으면(방금 자동 등록된 건) 값 저장(`PATCH …/values`와 같은 처리), 없으면 생성(`MANUAL`). 이미 있던 Revision에 대상 Registration도 있으면 409 `RULE_VIOLATION`(`detail`: 그 Registration ID). 응답은 `POST /registrations`와 같다. 실패하면 모두 롤백된다([ADR-0037](adr/0037-system-page-popup-embed.md)) |
 | `PATCH /registrations/{id}/values` | **변경된 칸만** 저장. 검증, Link 동기화, 상태 재계산. 비활성인 건은 409 `RULE_VIOLATION` |
 | `PATCH /registrations/{id}` | 지원 기간(상태 재계산). 비활성인 건은 409 `RULE_VIOLATION` |
 | `POST /registrations/{id}/deactivate` · `POST /registrations/{id}/reactivate` | 비활성, 해제. 응답 `{ status, missingCount }`. 이미 비활성인 건의 비활성화, 비활성이 아닌 건의 해제는 409. Link로 연결된 후행 Registration도 다시 계산한다(P6). |

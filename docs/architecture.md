@@ -47,6 +47,7 @@ flowchart LR
 | 의존 그래프 | React Flow + dagre | 선행 → 후행을 왼쪽에서 오른쪽으로 자동 배치 |
 
 - **포털 연동**([ADR-0022](adr/0022-portal-integration-contract.md)): 포털 `/common/v3/reg/<앱 경로>`가 iframe src `<앱 경로>?…&userId=`로 넘어온다. 앱은 `userId`를 메모리에 두고 주소에서 지운다. iframe 높이는 100% 고정이고 앱 안에서 스크롤한다. 라우트가 바뀔 때마다 `postMessage`(`reg:route`, `userId` 제외)로 앱 경로를 알리고, 포털은 `replaceState`로 주소창을 맞춘다.
+- **System 페이지 팝업 진입**([ADR-0037](adr/0037-system-page-popup-embed.md)): 각 System 페이지가 포털을 거치지 않고 `<앱 호스트>/embed/registration?…&userId=`를 팝업 iframe으로 연다. 그 페이지는 embed 모드(메뉴 없음, 경로 알림 없음, S5·S12만 열림)로 뜬다([screens.md](ui/screens.md#s5-e-system-페이지-팝업-진입)).
 - 목록 화면의 필터, 정렬, 스크롤 상태는 URL 쿼리에 보관한다. 브라우저 뒤로 가기에 의존하지 않고, 화면 안의 [← 목록] 링크로 복원한다.
 
 ## Backend 모듈
