@@ -17,7 +17,6 @@
 | [adr/README.md](adr/README.md) | 설계 결정 25개의 한 줄 요약과 태그 | 결정의 이유가 궁금할 때, 결정을 뒤집기 전 |
 | [progress/](progress/) | 단계별 진행 기록(`PN-*.md`)과 날짜별 메모(`notes.md`) | 그 단계의 일이 어떻게 달라졌는지 알아야 할 때만 |
 | [plan/](plan/) | 끝난 단계(P0~P9e)의 계획과 통합 테스트 시나리오 | 그 단계의 시나리오를 다시 돌리거나 고칠 때만 |
-| `admin-briefing.html` | ADMIN 설명회 안내서(새 System 만들기, Input·Group, 선·후행, 상태 체크, Sync, 기본 적용·알람, 담당자 View). 문서형 + 발표 모드 | 사람용. 규칙이 바뀌면 함께 고친다(원본은 spec·screens) |
 | `db-guide.html` | 개발자용 DB 한눈에 보기 | **사람 전용. agent는 읽지 않는다**(`.claude/settings.json`에서 막음). 원본은 [erd.md](erd.md) |
 
 ## 미결 사항

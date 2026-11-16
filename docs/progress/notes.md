@@ -184,7 +184,3 @@ Revision 이름은 정규화 뒤 UTF-8 50바이트를 넘으면 400 `TOO_LONG`(`
 ## `review_paths`에 불변식 진입점 서비스 추가 (2026-11-16)
 
 `services/`의 `registrations`·`defaults`·`embed`·`version_apply`·`ready_mail`·`runtime`·`health`·`alarms`·`job_runner`를 넣었다(조회 전용 서비스는 제외, [harness.md](../harness.md) → 작업 분류). 검사: `verify.py quick`(tooling 테스트 포함) 통과, 위 수정에서 `registrations.py`·`embed.py`가 `REVIEW REQUIRED`로 나오는 것 확인.
-
-## ADMIN 설명회 안내서 추가 (2026-11-16)
-
-`docs/admin-briefing.html`(사람용, 외부 의존 없는 단일 HTML): 새 System 만들기(Scope·System Code 결정), Input·Input Key, Input Group과 Item별 Input Group·User Defined, 선·후행 Link/Prefill, 상태 판정·상태 체크, Sync, 기본 적용·알람, 담당자 View·PIVOT SQL을 JIRA Dashboard(P) 예시와 인터랙티브 데모로 설명한다. 문서 색인에 추가. 검사: 브라우저(1440·820px)에서 데모 동작과 콘솔 오류 없음 확인, `verify.py quick`.

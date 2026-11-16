@@ -6,149 +6,151 @@
 <title>ADMIN 설명회 가이드</title>
 <style>
 :root {
-  --primary: #315baf; --primary-hover: #244a95; --primary-soft: #f1f5fc; --primary-dashed: #9fb4dc;
+  --primary: #315baf; --primary-hover: #244a95; --primary-soft: #f1f5fc; --primary-line: #d6e0f3; --primary-dashed: #9fb4dc;
   --text: #242a35; --text-strong: #303948; --text-sub: #535c6c; --muted: #7a8291; --faint: #9299a5;
-  --line: #e3e7ed; --line-soft: #edf0f4; --bg: #f7f8fa; --head-bg: #fafbfc; --chip-bg: #f2f4f8; --panel: #fff;
+  --line: #e3e7ed; --line-soft: #edf0f4; --bg: #f7f8fa; --head-bg: #fafbfc; --chip-bg: #f2f4f8;
+  --orange: #a85524; --orange-soft: #fdf6f1; --orange-line: #f0dccd;
   --inc-bg: #fcf3e5; --inc-line: #e8cf9f; --inc-text: #876635; --required: #b75b60;
   --default-bg: #f3f0f9; --default-text: #6a5a9a; --ro-bg: #f6f7f9;
+  --green: #608672; --green-soft: #eef5f0; --green-line: #cfe2d6;
+  --red: #b2676b; --red-soft: #fbeff0; --red-line: #efd2d4;
   --st-progress-bg: #edf3fd; --st-progress: #577bb8;
   --st-need-bg: #fdf0e8; --st-need: #a85524;
   --st-end-bg: #f0f2f5; --st-end: #939baa;
   --st-off-bg: #f8f9fb; --st-off: #b5bbc5;
-  --st-ok-bg: #eef5f0; --st-ok: #608672;
-  --st-err-bg: #fbeff0; --st-err: #b2676b;
   --st-warn-bg: #fff5e5; --st-warn: #ae8b4a;
   --code-bg: #f4f6f9;
-  --sidebar: 248px;
   font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
-body { margin: 0; background: var(--bg); color: var(--text); font-size: 15px; line-height: 1.65; }
+body { margin: 0; background: var(--bg); color: var(--text); font-size: 15px; line-height: 1.6; }
 code, pre, .mono { font-family: "D2Coding", "JetBrains Mono", Consolas, monospace; font-size: 13px; }
 code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; color: var(--text-strong); }
-pre { background: #1f2633; color: #e6e9ef; padding: 14px 16px; border-radius: 8px; overflow-x: auto; line-height: 1.55; margin: 10px 0; }
+pre { background: #1f2633; color: #e6e9ef; padding: 12px 16px; border-radius: 8px; overflow-x: auto; line-height: 1.55; margin: 8px 0; }
 pre code { background: none; padding: 0; color: inherit; }
-pre .c { color: #8a94a6; }
-pre .k { color: #8fb4ff; }
-pre .b { color: #f0c674; }
-a { color: var(--primary); }
+pre .c { color: #8a94a6; } pre .k { color: #8fb4ff; } pre .b { color: #f0c674; }
 h1, h2, h3, h4 { color: var(--text-strong); line-height: 1.35; }
-h2 { font-size: 24px; margin: 0 0 6px; }
-h3 { font-size: 18px; margin: 28px 0 8px; }
-h4 { font-size: 15px; margin: 18px 0 6px; }
-p { margin: 8px 0; }
-ul, ol { padding-left: 22px; margin: 8px 0; }
+p { margin: 6px 0; }
+ul { padding-left: 20px; margin: 6px 0; }
 li { margin: 3px 0; }
-table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 14px; background: var(--panel); }
-th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 13.5px; background: #fff; }
+th, td { border: 1px solid var(--line); padding: 6px 9px; text-align: left; vertical-align: top; }
 th { background: var(--head-bg); color: var(--text-sub); font-weight: 600; }
 .table-wrap { overflow-x: auto; }
 
 /* layout */
 .topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 12px; padding: 10px 20px; background: #fff; border-bottom: 1px solid var(--line); }
 .topbar .title { font-weight: 700; color: var(--text-strong); }
-.topbar .sub { color: var(--muted); font-size: 13px; }
 .topbar .spacer { flex: 1; }
 .btn { border: 1px solid #e1e4ea; background: #fff; color: var(--text-sub); padding: 6px 12px; border-radius: 6px; font: inherit; font-size: 14px; cursor: pointer; }
 .btn:hover { border-color: var(--primary-dashed); color: var(--primary); }
 .btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
 .btn.primary:hover { background: var(--primary-hover); }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
-.btn.sm { padding: 3px 9px; font-size: 13px; }
+.btn.sm { padding: 3px 10px; font-size: 13px; }
 .layout { display: flex; }
-nav.toc { position: sticky; top: 53px; height: calc(100vh - 53px); width: var(--sidebar); flex: none; overflow-y: auto; padding: 18px 12px 40px; border-right: 1px solid var(--line); background: #fff; }
+nav.toc { position: sticky; top: 53px; height: calc(100vh - 53px); width: 240px; flex: none; overflow-y: auto; padding: 16px 12px 40px; border-right: 1px solid var(--line); background: #fff; }
 nav.toc a { display: block; padding: 4px 10px; border-radius: 6px; color: var(--text-sub); text-decoration: none; font-size: 14px; }
 nav.toc a.lv2 { padding-left: 22px; font-size: 13px; color: var(--muted); }
 nav.toc a:hover { background: var(--chip-bg); }
 nav.toc a.active { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
 nav.toc .must { font-size: 11px; color: var(--primary); border: 1px solid var(--primary-dashed); border-radius: 4px; padding: 0 4px; margin-left: 4px; }
-main { flex: 1; min-width: 0; padding: 28px 36px 120px; max-width: 1080px; }
-section.chapter { margin-bottom: 56px; }
-.slide { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 24px 28px; margin: 16px 0; }
-.chapter-head { display: flex; align-items: baseline; gap: 10px; }
-.chapter-num { color: var(--primary); font-weight: 700; font-size: 14px; border: 1px solid var(--primary-dashed); border-radius: 6px; padding: 1px 8px; }
-.lead { color: var(--text-sub); font-size: 16px; }
+main { flex: 1; min-width: 0; padding: 24px 36px 120px; max-width: 1100px; }
+section.chapter { margin-bottom: 40px; }
 
-/* components */
-.callout { border-radius: 8px; padding: 12px 16px; margin: 12px 0; border: 1px solid var(--line); background: var(--head-bg); }
-.callout.tip { background: var(--primary-soft); border-color: #d6e0f3; }
-.callout.warn { background: var(--inc-bg); border-color: var(--inc-line); color: var(--inc-text); }
-.callout.key { background: #fff; border: 2px solid var(--primary); }
-.callout b.t { display: block; margin-bottom: 4px; color: var(--text-strong); }
-.callout.warn b.t { color: var(--inc-text); }
+/* slide anatomy: kicker → message → visual → points → details */
+.slide { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 26px 30px; margin: 16px 0; }
+.kicker { font-size: 13px; font-weight: 700; color: var(--primary); letter-spacing: .02em; }
+.msg { font-size: 26px; font-weight: 800; color: var(--text-strong); line-height: 1.35; margin: 4px 0 18px; word-break: keep-all; }
+.msg em { font-style: normal; color: var(--primary); }
+.msg em.o { color: var(--orange); }
+.msg em.r { color: var(--red); }
+.points { list-style: none; padding: 0; margin: 16px 0 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.points li { margin: 0; background: var(--chip-bg); border-radius: 18px; padding: 5px 13px; font-size: 14px; color: var(--text-sub); }
+.points li b { color: var(--text-strong); }
+details.more { margin-top: 18px; border-top: 1px dashed var(--line); padding-top: 10px; }
+details.more > summary { cursor: pointer; color: var(--muted); font-size: 13.5px; list-style: none; user-select: none; }
+details.more > summary::before { content: "＋ 자세히"; }
+details.more[open] > summary::before { content: "－ 접기"; }
+details.more > summary::-webkit-details-marker { display: none; }
+details.more > .inner { margin-top: 8px; font-size: 14px; color: var(--text-sub); }
+
+/* generic visuals */
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
 .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
-.card { border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; background: #fff; }
-.card h4 { margin-top: 0; }
+.grid2 > *, .grid3 > *, .grid4 > * { min-width: 0; }
+.card { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; background: #fff; }
+.card .ic { font-size: 26px; line-height: 1; }
+.card .t { font-weight: 800; color: var(--text-strong); font-size: 16px; margin: 6px 0 2px; }
+.card .d { font-size: 13.5px; color: var(--text-sub); }
+.card.blue { background: var(--primary-soft); border-color: var(--primary-line); }
+.card.orange { background: var(--orange-soft); border-color: var(--orange-line); }
+.card.green { background: var(--green-soft); border-color: var(--green-line); }
+.card.red { background: var(--red-soft); border-color: var(--red-line); }
 .tag { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 10px; background: var(--chip-bg); color: var(--text-sub); white-space: nowrap; }
-.tag.req { background: #fbeff0; color: var(--required); }
 .tag.def { background: var(--default-bg); color: var(--default-text); }
 .tag.blue { background: var(--primary-soft); color: var(--primary); }
+.tag.orange { background: var(--orange-soft); color: var(--orange); }
 .st { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; padding: 2px 10px; border-radius: 12px; font-weight: 600; white-space: nowrap; }
 .st::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .st.need { background: var(--st-need-bg); color: var(--st-need); }
 .st.progress { background: var(--st-progress-bg); color: var(--st-progress); }
 .st.end { background: var(--st-end-bg); color: var(--st-end); }
 .st.off { background: var(--st-off-bg); color: var(--st-off); border: 1px solid var(--line); }
-.st.ok { background: var(--st-ok-bg); color: var(--st-ok); }
-.st.err { background: var(--st-err-bg); color: var(--st-err); }
+.st.ok { background: var(--green-soft); color: var(--green); }
+.st.err { background: var(--red-soft); color: var(--red); }
 .st.warn { background: var(--st-warn-bg); color: var(--st-warn); }
-.demo { border: 1px dashed var(--primary-dashed); background: #fbfcfe; border-radius: 10px; padding: 16px 18px; margin: 14px 0; }
-.demo > .demo-title { font-size: 12px; font-weight: 700; color: var(--primary); letter-spacing: .02em; margin-bottom: 8px; }
-.demo > .demo-title::before { content: "▶ 직접 해 보기 · "; }
-label.field { display: block; font-size: 13px; color: var(--text-sub); margin: 10px 0 4px; font-weight: 600; }
-input[type=text], select, textarea { font: inherit; font-size: 14px; padding: 6px 10px; border: 1px solid #d5dae2; border-radius: 6px; background: #fff; color: var(--text); width: 100%; }
-input[type=text]:focus, select:focus, textarea:focus { outline: 2px solid #c6d4f0; border-color: var(--primary); }
-input[readonly] { background: var(--ro-bg); color: var(--text-sub); }
-.help { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
-.err-text { font-size: 12.5px; color: var(--required); margin-top: 3px; }
-.ok-text { font-size: 12.5px; color: var(--st-ok); margin-top: 3px; }
+.help { font-size: 12.5px; color: var(--muted); }
+.err-text { font-size: 12.5px; color: var(--required); }
+.ok-text { font-size: 12.5px; color: var(--green); }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.out { font-family: "D2Coding", Consolas, monospace; background: var(--code-bg); border-radius: 6px; padding: 6px 10px; min-height: 32px; display: flex; align-items: center; }
-.seg { display: inline-flex; border: 1px solid #d5dae2; border-radius: 7px; overflow: hidden; }
+.center { text-align: center; }
+
+/* flow */
+.flow { display: flex; align-items: stretch; flex-wrap: wrap; }
+.flow .node { flex: 1; min-width: 110px; border: 1px solid var(--line); border-radius: 10px; background: #fff; padding: 12px 10px; text-align: center; }
+.flow .node[data-go] { cursor: pointer; }
+.flow .node[data-go]:hover { border-color: var(--primary); box-shadow: 0 2px 8px rgba(49,91,175,.12); }
+.flow .node .ic { font-size: 28px; line-height: 1.1; }
+.flow .node .who { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+.flow .node .what { font-weight: 800; color: var(--text-strong); margin: 2px 0; }
+.flow .node .d { font-size: 12.5px; color: var(--text-sub); }
+.flow .arrow { display: flex; align-items: center; color: var(--faint); padding: 0 6px; font-size: 20px; }
+.flow .node.blue { border-top: 4px solid var(--primary); }
+.flow .node.orange { border-top: 4px solid var(--orange); }
+.flow .node.green { border-top: 4px solid var(--green); }
+
+/* demo */
+.demo { border: 1px dashed var(--primary-dashed); background: #fbfcfe; border-radius: 10px; padding: 14px 16px; margin-top: 14px; }
+.demo-title { font-size: 12px; font-weight: 700; color: var(--primary); margin-bottom: 8px; }
+.demo-title::before { content: "▶ 직접 해 보기 · "; }
+input[type=text], select { font: inherit; font-size: 14px; padding: 6px 10px; border: 1px solid #d5dae2; border-radius: 6px; background: #fff; color: var(--text); width: 100%; }
+input[type=text]:focus, select:focus { outline: 2px solid #c6d4f0; border-color: var(--primary); }
+input[readonly] { background: var(--ro-bg); color: var(--text-sub); }
+.out { font-family: "D2Coding", Consolas, monospace; background: var(--code-bg); border-radius: 6px; padding: 6px 10px; min-height: 34px; display: flex; align-items: center; font-size: 15px; font-weight: 700; color: var(--primary); }
+.arrowdown { text-align: center; color: var(--faint); font-size: 18px; line-height: 1; margin: 4px 0; }
+.seg { display: inline-flex; border: 1px solid #d5dae2; border-radius: 7px; overflow: hidden; flex: none; }
 .seg button { border: 0; background: #fff; padding: 6px 14px; font: inherit; font-size: 14px; color: var(--text-sub); cursor: pointer; }
 .seg button + button { border-left: 1px solid #d5dae2; }
 .seg button.on { background: var(--primary); color: #fff; }
 
-/* steps */
-.steps { counter-reset: step; list-style: none; padding: 0; }
-.steps > li { position: relative; padding: 0 0 18px 44px; border-left: 2px solid var(--line); margin-left: 14px; }
-.steps > li:last-child { border-left-color: transparent; }
-.steps > li::before { counter-increment: step; content: counter(step); position: absolute; left: -15px; top: -2px; width: 28px; height: 28px; border-radius: 50%; background: var(--primary); color: #fff; font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: 14px; }
-.steps > li > b:first-child { color: var(--text-strong); font-size: 16px; }
-
-/* flow diagram */
-.flow { display: flex; align-items: stretch; gap: 0; flex-wrap: wrap; margin: 14px 0; }
-.flow .node { flex: 1; min-width: 150px; border: 1px solid var(--line); border-radius: 8px; background: #fff; padding: 12px; cursor: pointer; text-align: center; transition: .15s; }
-.flow .node:hover { border-color: var(--primary); box-shadow: 0 2px 8px rgba(49,91,175,.12); }
-.flow .node .who { font-size: 11.5px; color: var(--muted); }
-.flow .node .what { font-weight: 700; color: var(--text-strong); margin: 2px 0; }
-.flow .node .d { font-size: 12.5px; color: var(--text-sub); }
-.flow .arrow { display: flex; align-items: center; color: var(--faint); padding: 0 6px; font-size: 20px; }
-.flow .node.admin { border-top: 3px solid var(--primary); }
-.flow .node.user { border-top: 3px solid var(--st-need); }
-.flow .node.sys { border-top: 3px solid var(--st-ok); }
-
-/* mock app ui */
+/* mock UI */
 .mock { border: 1px solid var(--line); border-radius: 8px; background: #fff; overflow: hidden; }
-.mock .mock-head { background: var(--head-bg); border-bottom: 1px solid var(--line); padding: 8px 14px; font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.mock .mock-body { padding: 14px; }
-.zone { border: 1px solid var(--line); border-radius: 8px; margin: 10px 0; }
-.zone .zone-head { padding: 7px 12px; background: var(--head-bg); border-bottom: 1px solid var(--line); font-weight: 700; font-size: 14px; display: flex; gap: 8px; align-items: center; justify-content: space-between; }
-.zone .zone-body { padding: 10px 12px; }
-.zone.common .zone-head { color: var(--text-strong); }
-.zone.group { border-color: #d6e0f3; }
-.zone.group .zone-head { background: var(--primary-soft); color: var(--primary); }
-.zone.items { border-color: #e9d4c4; }
-.zone.items .zone-head { background: #fdf6f1; color: var(--st-need); }
-.f { display: grid; grid-template-columns: 150px 1fr; gap: 10px; align-items: center; margin: 6px 0; font-size: 14px; }
+.mock .mock-head { background: var(--head-bg); border-bottom: 1px solid var(--line); padding: 7px 12px; font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.mock .mock-body { padding: 12px; }
+.zone { border: 1px solid var(--line); border-radius: 8px; margin: 8px 0; }
+.zone .zh { padding: 6px 12px; background: var(--head-bg); border-bottom: 1px solid var(--line); font-weight: 700; font-size: 14px; display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.zone .zb { padding: 8px 12px; }
+.zone.blue { border-color: var(--primary-line); } .zone.blue .zh { background: var(--primary-soft); color: var(--primary); }
+.zone.orange { border-color: var(--orange-line); } .zone.orange .zh { background: var(--orange-soft); color: var(--orange); }
+.f { display: grid; grid-template-columns: 130px 1fr; gap: 8px; align-items: center; margin: 5px 0; font-size: 14px; }
 .f .l { color: var(--text-sub); }
 .f .l .r { color: var(--required); margin-left: 2px; }
-.itemcard { border: 1px solid var(--line); border-radius: 7px; margin: 8px 0; background: #fff; }
-.itemcard .ih { display: flex; justify-content: space-between; align-items: center; padding: 7px 12px; cursor: pointer; font-weight: 600; font-size: 14px; gap: 8px; }
-.itemcard .ib { padding: 4px 12px 10px; border-top: 1px solid var(--line-soft); }
+.itemcard { border: 1px solid var(--line); border-radius: 7px; margin: 7px 0; background: #fff; }
+.itemcard .ih { display: flex; justify-content: space-between; align-items: center; padding: 6px 12px; cursor: pointer; font-weight: 700; font-size: 14px; gap: 8px; }
+.itemcard .ib { padding: 4px 12px 8px; border-top: 1px solid var(--line-soft); }
 .itemcard.closed .ib { display: none; }
 .itemcard .sum { font-weight: 400; color: var(--muted); font-size: 12.5px; flex: 1; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .x { border: 0; background: none; color: var(--faint); cursor: pointer; font-size: 16px; }
@@ -156,63 +158,106 @@ input[readonly] { background: var(--ro-bg); color: var(--text-sub); }
 .hl { animation: hl 1.2s ease; }
 @keyframes hl { 0% { background: #fff4c8; } 100% { background: transparent; } }
 
-/* compare */
-.vs { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-.vs .side { border-radius: 10px; padding: 16px; }
-.vs .side.a { background: var(--primary-soft); border: 1px solid #d6e0f3; }
-.vs .side.b { background: #fdf6f1; border: 1px solid #f0dccd; }
-.vs .side h4 { margin-top: 0; }
-.big-q { font-size: 17px; font-weight: 700; color: var(--text-strong); }
+/* the big question */
+.bigq { text-align: center; font-size: 22px; font-weight: 800; color: var(--text-strong); padding: 14px; border: 2px solid var(--primary); border-radius: 12px; margin-bottom: 16px; word-break: keep-all; }
+.answer { border-radius: 12px; padding: 16px; }
+.answer.blue { background: var(--primary-soft); border: 1px solid var(--primary-line); }
+.answer.orange { background: var(--orange-soft); border: 1px solid var(--orange-line); }
+.answer .ah { font-size: 13px; font-weight: 700; color: var(--muted); }
+.answer .an { font-size: 20px; font-weight: 800; margin: 2px 0 10px; }
+.answer.blue .an { color: var(--primary); } .answer.orange .an { color: var(--orange); }
+.stack .sheet { background: #fff; border: 1px solid var(--orange-line); border-radius: 8px; padding: 8px 10px; font-size: 13px; }
+.stack .sheet + .sheet { margin-top: 6px; }
+.stack .sheet b { color: var(--orange); }
+.mini-form { background: #fff; border: 1px solid var(--primary-line); border-radius: 8px; padding: 8px 10px; font-size: 13px; }
+.mini-form .sec { font-weight: 800; color: var(--primary); margin: 4px 0 2px; }
+.mini-form .ln { color: var(--text-sub); padding-left: 8px; }
 
-/* decision tree */
-.tree .q { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; background: #fff; margin: 8px 0; }
+/* lock cards */
+.lock { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.free { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; align-items: center; }
+.free .chip { border: 1px solid var(--green-line); background: var(--green-soft); color: var(--green); border-radius: 18px; padding: 5px 12px; font-size: 14px; font-weight: 600; }
+
+/* ladder */
+.ladder { display: flex; flex-direction: column; gap: 6px; }
+.ladder .rung { display: grid; grid-template-columns: 34px 100px 1fr; gap: 10px; align-items: center; border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; background: #fff; transition: .2s; font-size: 14px; }
+.ladder .rung .n { width: 26px; height: 26px; border-radius: 50%; background: var(--chip-bg); display: flex; align-items: center; justify-content: center; font-weight: 700; color: var(--muted); font-size: 13px; }
+.ladder .rung.hit { border-color: var(--primary); box-shadow: 0 0 0 2px #dbe5f7; }
+.ladder .rung.hit .n { background: var(--primary); color: #fff; }
+.ladder .rung.dim { opacity: .45; }
+
+/* matrix */
+.matrix { display: grid; grid-template-columns: 110px 1fr 1fr; gap: 6px; max-width: 640px; }
+.matrix .h { font-size: 13px; font-weight: 700; color: var(--muted); display: flex; align-items: center; justify-content: center; text-align: center; }
+.matrix .c { border-radius: 10px; padding: 12px; text-align: center; font-size: 13.5px; }
+.matrix .c b { display: block; font-size: 16px; }
+.matrix .c.ok { background: var(--green-soft); color: var(--green); border: 1px solid var(--green-line); }
+.matrix .c.mid { background: var(--st-warn-bg); color: var(--st-warn); border: 1px solid var(--inc-line); }
+.matrix .c.no { background: var(--red-soft); color: var(--red); border: 1px solid var(--red-line); }
+
+/* timeline compare */
+.tl { display: grid; grid-template-columns: 90px repeat(3, 1fr); gap: 6px; align-items: center; font-size: 14px; }
+.tl .lab { font-weight: 800; color: var(--text-strong); }
+.tl .cell { border-radius: 8px; padding: 8px; text-align: center; background: var(--chip-bg); font-family: "D2Coding", Consolas, monospace; }
+.tl .cell.chg { background: var(--primary-soft); color: var(--primary); font-weight: 700; }
+.tl .cell.keep { background: var(--orange-soft); color: var(--orange); font-weight: 700; }
+.tl .hd { font-size: 12.5px; color: var(--muted); text-align: center; }
+
+/* numbered legend */
+.anno { display: inline-flex; width: 20px; height: 20px; border-radius: 50%; background: var(--orange); color: #fff; font-size: 12px; font-weight: 700; align-items: center; justify-content: center; flex: none; }
+.anno.b { background: var(--primary); }
+.legend { display: flex; flex-direction: column; gap: 10px; }
+.legend > div { display: flex; gap: 10px; align-items: flex-start; font-size: 14.5px; }
+.legend b { color: var(--text-strong); }
+
+/* tree */
+.tree .q { border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; background: #fff; margin: 8px 0; }
 .tree .q .qt { font-weight: 700; margin-bottom: 8px; }
-.tree .ans { border-radius: 8px; padding: 12px 14px; margin: 8px 0; border: 2px solid var(--primary); background: var(--primary-soft); }
+.tree .ans { border-radius: 10px; padding: 12px 14px; margin: 8px 0; border: 2px solid var(--primary); background: var(--primary-soft); font-size: 15px; }
 
-/* log */
-.log { max-height: 240px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; background: #fff; font-size: 13.5px; }
+.log { max-height: 220px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; background: #fff; font-size: 13.5px; }
 .log div { padding: 6px 10px; border-bottom: 1px solid var(--line-soft); }
 .log div:last-child { border-bottom: 0; }
-.log .run { color: var(--st-ok); font-weight: 600; }
+.log .run { color: var(--green); font-weight: 700; }
 .log .skip { color: var(--muted); }
-.log .mail { color: var(--st-err); font-weight: 600; }
-
-.checklist label { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-radius: 6px; cursor: pointer; }
+.log .mail { color: var(--red); font-weight: 700; }
+.checklist label { display: flex; gap: 10px; align-items: flex-start; padding: 7px 10px; border-radius: 6px; cursor: pointer; }
 .checklist label:hover { background: var(--chip-bg); }
 .checklist input { margin-top: 5px; }
 .checklist .done { color: var(--muted); text-decoration: line-through; }
-.kbd { font-family: inherit; font-size: 12px; border: 1px solid #d5dae2; border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: #fff; }
-.footer-note { color: var(--muted); font-size: 13px; margin-top: 40px; }
+details.faq { border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; margin: 8px 0; background: #fff; }
+details.faq summary { cursor: pointer; font-weight: 700; color: var(--text-strong); }
+details.faq p { margin: 8px 0 0; color: var(--text-sub); }
+.footer-note { color: var(--muted); font-size: 13px; margin-top: 30px; }
 
 /* presentation mode */
 .present-bar { display: none; }
 body.present nav.toc { display: none; }
 body.present main { max-width: none; padding: 20px 6vw 90px; }
-body.present .slide { display: none; font-size: 17px; min-height: calc(100vh - 170px); padding: 34px 44px; }
+body.present .slide { display: none; min-height: calc(100vh - 160px); padding: 40px 52px; font-size: 16.5px; }
 body.present .slide.cur { display: block; }
-body.present .chapter-intro { display: none; }
 body.present section.chapter { margin: 0; }
+body.present .msg { font-size: 34px; margin-bottom: 26px; }
+body.present .kicker { font-size: 15px; }
 body.present .present-bar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: #fff; border-top: 1px solid var(--line); padding: 10px 20px; align-items: center; gap: 12px; }
 body.present .present-bar .ptitle { flex: 1; color: var(--text-sub); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 body.present .present-bar .prog { height: 4px; background: var(--line); border-radius: 2px; width: 160px; overflow: hidden; }
 body.present .present-bar .prog i { display: block; height: 100%; background: var(--primary); }
-body.present h2 { font-size: 30px; }
-body.present h3 { font-size: 21px; }
-.slide-chapter { display: none; font-size: 13px; color: var(--primary); font-weight: 700; margin-bottom: 4px; }
-body.present .slide-chapter { display: block; }
 
 @media (max-width: 1000px) {
   nav.toc { display: none; }
-  main { padding: 20px 16px 100px; }
-  .grid3, .grid4 { grid-template-columns: 1fr 1fr; }
+  main { padding: 18px 16px 100px; }
+  .grid4 { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 720px) {
-  .grid2, .grid3, .grid4, .vs { grid-template-columns: 1fr; }
+  .grid2, .grid3, .grid4, .lock { grid-template-columns: 1fr; }
   .f { grid-template-columns: 1fr; gap: 2px; }
   .slide { padding: 18px 16px; }
+  .msg { font-size: 21px; }
   .flow { flex-direction: column; }
   .flow .arrow { justify-content: center; transform: rotate(90deg); }
-  .topbar .sub { display: none; }
+  .tl { grid-template-columns: 64px repeat(3, 1fr); font-size: 12px; }
+  .matrix { grid-template-columns: 70px 1fr 1fr; }
 }
 @media print {
   .topbar, nav.toc, .present-bar, .demo { display: none !important; }
@@ -224,1040 +269,738 @@ body.present .slide-chapter { display: block; }
 
 <div class="topbar">
   <span class="title">Registration System · ADMIN 설명회</span>
-  <span class="sub">System을 정의하고 운영하는 부서원(ADMIN)을 위한 안내서</span>
   <span class="spacer"></span>
   <button class="btn primary" id="btnPresent" title="단축키 P">발표 모드</button>
 </div>
 
 <div class="layout">
 <nav class="toc" id="toc"></nav>
-
 <main id="main">
 
-<!-- ================================================================ 0 -->
+<!-- ========================================================== 시작하기 -->
 <section class="chapter" id="ch0" data-toc="시작하기">
+
   <div class="slide" data-title="전체 그림">
-    <div class="slide-chapter">시작하기</div>
-    <h2>Registration System은 무엇을 하나요?</h2>
-    <p class="lead">우리 부서가 개발·운영하는 <b>System</b>들을 새 <b>Project</b>에 지원할 때, 지원에 필요한 정보를 한곳에서 받아 두고 그 현황과 지원 상태를 관리하는 곳입니다.</p>
-
+    <div class="kicker">시작하기</div>
+    <div class="msg">ADMIN이 <em>폼을 만들면</em>, 사용자가 <em class="o">채우고</em>, 시스템이 <em>지켜봅니다</em></div>
     <div class="flow">
-      <div class="node admin" data-go="ch1"><div class="who">ADMIN(부서원)</div><div class="what">① System 정의</div><div class="d">어떤 정보를 받을지 폼을 만들고 발행</div></div>
+      <div class="node blue" data-go="ch1"><div class="ic">🛠️</div><div class="who">ADMIN</div><div class="what">System 정의</div><div class="d">받을 정보를 정하고 발행</div></div>
       <div class="arrow">→</div>
-      <div class="node user" data-go="ch2"><div class="who">사용자(포털 로그인한 누구나)</div><div class="what">② System 추가 · 정보 입력</div><div class="d">Project에 System을 넣고 값을 채움</div></div>
+      <div class="node orange" data-go="ch2"><div class="ic">📝</div><div class="who">사용자</div><div class="what">System 추가 · 정보 입력</div><div class="d">Project에 넣고 값을 채움</div></div>
       <div class="arrow">→</div>
-      <div class="node sys" data-go="ch4"><div class="who">Registration System</div><div class="what">③ 상태 판정 · 상태 체크</div><div class="d">입력 필요 / 등록 완료, 정상 지원 여부</div></div>
+      <div class="node green" data-go="ch4"><div class="ic">🩺</div><div class="who">자동</div><div class="what">상태 판정 · 상태 체크</div><div class="d">다 채웠나? 잘 돌고 있나?</div></div>
       <div class="arrow">→</div>
-      <div class="node sys" data-go="ch5"><div class="who">Registration System → 내 System</div><div class="what">④ Sync · View</div><div class="d">등록된 값을 내 운영 테이블로</div></div>
+      <div class="node green" data-go="ch5"><div class="ic">🔄</div><div class="who">자동</div><div class="what">Sync · View</div><div class="d">내 System 테이블로</div></div>
     </div>
-    <p class="help">상자를 누르면 해당 장으로 이동합니다.</p>
-
-    <div class="callout tip">
-      <b class="t">오늘 ADMIN이 해야 할 일</b>
-      담당하는 System을 <b>직접 정의해서 발행</b>해 두는 것입니다. 발행하기 전(<span class="tag">미발행</span>)의 System은 사용자 화면의 System 추가, 추천, 알람에 나오지 않습니다.
-    </div>
+    <ul class="points">
+      <li>오늘 할 일: <b>내 System을 정의해서 발행하기</b></li>
+      <li>발행 전에는 사용자에게 <b>보이지 않음</b></li>
+    </ul>
   </div>
 
   <div class="slide" data-title="꼭 알아야 할 용어">
-    <div class="slide-chapter">시작하기</div>
-    <h2>꼭 알아야 할 용어</h2>
-    <p>화면과 문서는 아래 용어를 그대로 씁니다. 설명회에서도 이 말로 부르겠습니다.</p>
-    <div class="table-wrap"><table>
-      <tr><th style="width:170px">용어</th><th>뜻</th><th style="width:230px">예</th></tr>
-      <tr><td><b>Project</b> / <b>Revision</b></td><td>지원하는 개발 과제와, 그 안의 개발 차수. [Project, Revision]이 가장 작은 구분 단위입니다.</td><td>Project <code>ABC</code>, Revision <code>EVT0</code>·<code>EVT1</code></td></tr>
-      <tr><td><b>System</b></td><td>부서원이 개발해 Project에 지원하는 시스템. 어떤 Input을 받을지 정의합니다.</td><td>JIRA Dashboard</td></tr>
-      <tr><td><b>System Owner</b></td><td>그 System의 담당자(여러 명 가능). 상태 체크·Sync 실패 메일과 알람을 받습니다.</td><td>Knox ID</td></tr>
-      <tr><td><b>Input</b></td><td>System이 받는 정보 한 가지. <b>Input Key</b>로 구별합니다.</td><td><code>jira_project_key</code></td></tr>
-      <tr><td><b>Item</b></td><td>같은 Input을 여러 번 받을 때의 "한 벌". 사용자가 고르거나 이름을 붙입니다.</td><td>Dashboard "ABC 버그 현황"</td></tr>
-      <tr><td><b>Registration</b></td><td>어떤 System을 어떤 Project(·Revision)에 지원하기로 하고 값을 담은 한 건. 사용자 화면에서는 만드는 일을 <b>System 추가</b>, 값을 채우는 일을 <b>정보 입력</b>이라 부릅니다.</td><td>ABC × JIRA Dashboard</td></tr>
-      <tr><td><b>Registration Status</b></td><td>
-        <span class="st need">입력 필요</span> <span class="st progress">등록 완료</span> <span class="st end">지원 종료</span> <span class="st off">비활성</span></td><td>4장에서 설명</td></tr>
-      <tr><td><b>System Version</b></td><td>System의 Input 정의를 발행한 스냅샷(v1, v2 …). Project의 Revision과 다른 말입니다.</td><td>v1, v2</td></tr>
-    </table></div>
-  </div>
-
-  <div class="slide" data-title="오늘의 예시 System">
-    <div class="slide-chapter">시작하기</div>
-    <h2>오늘 끝까지 따라갈 예시: JIRA Dashboard</h2>
-    <p>설명회 내내 <b>JIRA Dashboard</b> System 하나를 처음부터 만들어 봅니다. 아래 구성은 설명을 위한 예시입니다(선택지 값과 테이블 이름은 가상입니다).</p>
+    <div class="kicker">시작하기</div>
+    <div class="msg"><em>Project × System</em> 한 칸이 <em class="o">Registration</em> 한 건입니다</div>
     <div class="grid2">
-      <div class="card">
-        <h4>기본 정보</h4>
-        <div class="f"><span class="l">System 이름</span><span>JIRA Dashboard</span></div>
-        <div class="f"><span class="l">System Code</span><span><code>JIRA_DASHBOARD</code></span></div>
-        <div class="f"><span class="l">Scope</span><span>P · Project마다 한 번</span></div>
-        <div class="f"><span class="l">System Group</span><span>Jira (예시)</span></div>
-      </div>
-      <div class="card">
-        <h4>받을 정보 (Input)</h4>
-        <p style="margin-top:0"><b>Common</b> (Project에 한 번)</p>
-        <ul><li>Jira Project Key <code>jira_project_key</code> · Text <span class="tag req">필수 입력</span></li></ul>
-        <p><b>Dashboard</b> (Item별 Input Group · User Defined)</p>
-        <ul>
-          <li>JQL <code>jql</code> · Text <span class="tag req">필수 입력</span></li>
-          <li>Jira Type <code>jira_type</code> · Dropdown <span class="tag req">필수 입력</span> <span class="tag def">기본값 Bug</span></li>
-        </ul>
-        <p class="help">Dashboard 이름은 사용자가 직접 붙입니다(예: "ABC 버그 현황").</p>
+      <div><div class="table-wrap"><table style="text-align:center">
+        <tr><th></th><th>JIRA Dashboard</th><th>Issue Report</th><th>Regression</th></tr>
+        <tr><th>Project ABC</th><td><span class="st progress">등록 완료</span></td><td><span class="st need">입력 필요</span></td><td class="help">추가 전</td></tr>
+        <tr><th>Project DEF</th><td><span class="st need">입력 필요</span></td><td class="help">추가 전</td><td><span class="st end">지원 종료</span></td></tr>
+      </table></div>
+      <p class="help center">칸 하나 = Registration (그 Project가 그 System에 입력한 값 묶음)</p></div>
+      <div class="legend">
+        <div><span class="anno b">S</span><span><b>System</b> · 우리가 지원하는 시스템. 어떤 Input을 받을지 정의</span></div>
+        <div><span class="anno b">I</span><span><b>Input</b> · 받는 정보 한 칸 (예: Jira Project Key)</span></div>
+        <div><span class="anno">I</span><span><b>Item</b> · 같은 Input을 여러 벌 받을 때의 한 벌 (예: Dashboard 하나)</span></div>
+        <div><span class="anno">R</span><span><b>Revision</b> · Project 안의 개발 차수 (EVT0, EVT1)</span></div>
+        <div><span class="anno b">V</span><span><b>System Version</b> · 발행한 폼의 스냅샷 (v1, v2)</span></div>
       </div>
     </div>
-    <p class="help">3장의 선·후행 예시에는 가상의 후행 System <b>Issue Report</b>(P)가 추가로 나옵니다.</p>
+  </div>
+
+  <div class="slide" data-title="오늘의 예시">
+    <div class="kicker">시작하기</div>
+    <div class="msg">오늘은 <em>JIRA Dashboard</em> 하나를 끝까지 만듭니다</div>
+    <div class="grid2">
+      <div class="mock">
+        <div class="mock-head"><span>ABC · JIRA Dashboard</span><span class="tag">P · Project마다 한 번</span></div>
+        <div class="mock-body">
+          <div class="zone"><div class="zh">Common</div><div class="zb"><div class="f"><span class="l">Jira Project Key<span class="r">*</span></span><input type="text" value="ABC" readonly aria-label="예시"></div></div></div>
+          <div class="zone orange"><div class="zh">Dashboard <span class="tag orange">Item마다</span></div><div class="zb">
+            <div class="itemcard"><div class="ih">ABC 버그 현황</div><div class="ib"><div class="f"><span class="l">JQL<span class="r">*</span></span><input type="text" value="project = ABC AND type = Bug" readonly aria-label="예시"></div><div class="f"><span class="l">Jira Type<span class="r">*</span></span><input type="text" value="Bug" readonly aria-label="예시"></div></div></div>
+            <div class="itemcard closed"><div class="ih">회귀 테스트 <span class="sum">labels = regression · Task</span></div></div>
+          </div></div>
+        </div>
+      </div>
+      <div class="legend" style="justify-content:center">
+        <div><span class="anno b">1</span><span><b>Jira Project Key</b> — Project에 <b>한 번</b></span></div>
+        <div><span class="anno">2</span><span><b>Dashboard</b> — 사용자가 이름 붙여 <b>여러 개</b> 추가</span></div>
+        <div><span class="anno">3</span><span>Dashboard마다 <b>JQL</b>과 <b>Jira Type</b></span></div>
+        <p class="help">선택지 값과 테이블 이름은 설명용 가상 값입니다.</p>
+      </div>
+    </div>
   </div>
 </section>
 
-<!-- ================================================================ 1 -->
+<!-- ========================================================== 1 -->
 <section class="chapter" id="ch1" data-toc="1. 새 System 만들기" data-must="1">
-  <div class="slide" data-title="1. 새 System 만들기 — 흐름">
-    <div class="slide-chapter">1. 새 System 만들기</div>
-    <div class="chapter-head"><span class="chapter-num">1</span><h2>새 System 만들기</h2></div>
-    <p class="lead">ADMIN ▾ → <b>System 목록</b> → <b>[+ 새 System]</b>에서 시작합니다.</p>
-    <div class="callout">
-      <b class="t">"System 추가"라는 말이 두 곳에 나옵니다</b>
-      ADMIN이 System 목록에 System을 <b>새로 정의</b>하는 것(이 장)과, 사용자가 Project에 System을 <b>추가</b>하는 것(Registration을 만드는 일)은 다릅니다. 화면에서 "System 추가"라고 하면 보통 사용자 쪽을 가리킵니다.
+
+  <div class="slide" data-title="1. 다섯 단계">
+    <div class="kicker">1 · 새 System 만들기</div>
+    <div class="msg">System 목록 <em>[+ 새 System]</em>에서 시작해 <em>5단계</em>면 끝납니다</div>
+    <div class="flow">
+      <div class="node blue"><div class="ic">①</div><div class="what">기본 정보</div><div class="d">Group · 이름 · Code · Scope · 담당자</div></div>
+      <div class="arrow">→</div>
+      <div class="node blue"><div class="ic">②</div><div class="what">Input 정의</div><div class="d">받을 정보 추가 (Draft)</div></div>
+      <div class="arrow">→</div>
+      <div class="node blue"><div class="ic">③</div><div class="what">미리보기</div><div class="d">직접 입력해 보기</div></div>
+      <div class="arrow">→</div>
+      <div class="node green"><div class="ic">④</div><div class="what">v1 발행</div><div class="d">이때부터 사용자가 사용</div></div>
+      <div class="arrow">→</div>
+      <div class="node"><div class="ic">⑤</div><div class="what">운영 설정</div><div class="d">선후행 · 상태 체크 · Sync (선택)</div></div>
     </div>
-    <ol class="steps">
-      <li><b>기본 정보 입력</b> — 새 System 대화상자: System Group, 이름, System Code, Scope, 설명, 담당자<br><span class="help">[저장하고 입력 정의로 →]를 누르면 입력 정의 탭으로 이어집니다.</span></li>
-      <li><b>입력 정의 (Draft)</b> — 사용자에게 받을 Input을 추가하고, 필요하면 Group으로 묶습니다 → 2장<br><span class="help">Draft는 저장해도 사용자에게 공개되지 않습니다.</span></li>
-      <li><b>미리보기</b> — 폼을 실제 입력 화면처럼 시험합니다. 시험한 값은 저장되지 않습니다.</li>
-      <li><b>발행 전 검토 → v1 발행</b> — 발행하면 사용자가 이 System을 추가하고 정보를 입력할 수 있습니다.</li>
-      <li><b>(선택) 운영 설정</b> — 선후행 · 연결(3장), 상태 체크(4장), Sync(5장), 기본 적용 · 알람(6장)<br><span class="help">Sync와 상태 체크는 발행의 필수 조건이 아닙니다. 발행 뒤에 해당 탭에서 따로 저장합니다.</span></li>
-    </ol>
+    <details class="more"><summary></summary><div class="inner">
+      화면에서 "System 추가"는 보통 <b>사용자가 Project에 System을 넣는 일</b>(Registration 만들기)을 뜻합니다. ADMIN이 System을 정의하는 이 장의 일과는 다릅니다. Sync와 상태 체크는 발행 조건이 아니며, 발행 뒤 각 탭에서 따로 저장합니다.
+    </div></details>
   </div>
 
-  <div class="slide" data-title="1. 결정해야 할 것 한눈에">
-    <div class="slide-chapter">1. 새 System 만들기</div>
-    <h3 style="margin-top:0">처음 만들 때 결정해야 할 것</h3>
-    <p>가장 중요한 열은 <b>나중에 바꿀 수 있나</b>입니다. 바꿀 수 없는 것부터 신중하게 정하세요.</p>
-    <div class="table-wrap"><table>
-      <tr><th>항목</th><th>필수</th><th>나중에 바꿀 수 있나</th><th>무엇을 결정하나</th></tr>
-      <tr><td><b>Scope</b></td><td>필수</td><td><span class="st err">Registration이 1건이라도 생기면 불가</span></td><td>Project마다 한 번(P)인지, Revision마다 따로(PR)인지</td></tr>
-      <tr><td><b>System Code</b></td><td>필수</td><td><span class="st err">불가</span></td><td>담당자 View와 SQL에서 이 System을 고르는 이름</td></tr>
-      <tr><td>System Group</td><td>필수</td><td><span class="st ok">가능</span> (비울 수는 없음)</td><td>목록·현황 화면에서 묶어 볼 이름. 등록·상태 규칙에는 영향 없음</td></tr>
-      <tr><td>System 이름</td><td>필수</td><td><span class="st ok">가능</span></td><td>사용자 화면에 보이는 이름</td></tr>
-      <tr><td>설명</td><td>선택</td><td><span class="st ok">가능</span></td><td>System 추가 화면의 표에 보이는 설명</td></tr>
-      <tr><td>담당자 (Knox ID)</td><td>선택</td><td><span class="st ok">가능</span></td><td>메일 받을 사람, "내 담당" 필터</td></tr>
-    </table></div>
-    <p class="help">기본 정보, 담당자, 상태 체크, Sync는 System Version에 속하지 않아 <b>저장하면 바로</b> 적용됩니다. Input 정의만 Draft → 발행을 거칩니다.</p>
+  <div class="slide" data-title="1-1. 바꿀 수 없는 두 가지">
+    <div class="kicker">1 · 새 System 만들기</div>
+    <div class="msg"><em class="r">바꿀 수 없는 것은 두 가지</em>뿐입니다. 이것만 신중하게</div>
+    <div class="lock">
+      <div class="card red"><div class="ic">🔒</div><div class="t">Scope</div><div class="d">Registration이 <b>1건이라도 생기면</b> 바꿀 수 없음<br>→ Project마다 한 번? Revision마다?</div></div>
+      <div class="card red"><div class="ic">🔒</div><div class="t">System Code</div><div class="d">만든 뒤 <b>절대</b> 바꿀 수 없음<br>→ SQL에서 이 System을 부르는 이름</div></div>
+    </div>
+    <div class="free"><span class="help">언제든 수정 →</span>
+      <span class="chip">System Group</span><span class="chip">System 이름</span><span class="chip">설명</span><span class="chip">담당자</span><span class="chip">사용 / 사용 중지</span>
+    </div>
   </div>
 
-  <div class="slide" data-title="1-1. System Group">
-    <div class="slide-chapter">1. 새 System 만들기</div>
-    <h3 style="margin-top:0">① System Group</h3>
-    <ul>
-      <li>이미 쓰이는 그룹을 고르거나 새 이름을 입력합니다. 그룹을 따로 만드는 단계는 없습니다.</li>
-      <li>목록과 현황 화면의 <b>필터에만</b> 쓰입니다. 등록·상태·추천 규칙에는 영향이 없습니다.</li>
-      <li>대소문자만 다른 이름(<code>Infra</code> / <code>infra</code>)은 서로 다른 그룹이 됩니다. 화면이 경고하면 기존 그룹을 고르세요.</li>
-      <li>UTF-8 100바이트(한글 약 33자) 이내입니다.</li>
-    </ul>
-    <div class="callout warn"><b class="t">헷갈리기 쉬운 점</b>System Group은 System을 묶는 이름이고, 2장의 <b>Input Group</b>은 한 System 안에서 Input을 묶는 이름입니다. 서로 관계가 없습니다.</div>
-  </div>
-
-  <div class="slide" data-title="1-2. System 이름과 System Code">
-    <div class="slide-chapter">1. 새 System 만들기</div>
-    <h3 style="margin-top:0">② System 이름과 System Code</h3>
-    <p>이름을 입력하면 <b>System Code가 자동으로 채워집니다</b>. 고쳐도 되지만, 한 번 만들면 바꿀 수 없습니다.</p>
+  <div class="slide" data-title="1-2. System Code">
+    <div class="kicker">1 · 새 System 만들기</div>
+    <div class="msg">System Code는 <em>SQL에서 이 System을 부르는 영구 이름</em>입니다</div>
     <div class="grid2">
-      <div>
-        <h4>System Code 규칙</h4>
-        <ul>
-          <li>영문 <b>대문자로 시작</b></li>
-          <li>대문자 · 숫자 · 밑줄(<code>_</code>)만</li>
-          <li><b>30자</b> 이내, 다른 System과 겹치지 않음</li>
-          <li>이름이 바뀌어도 Code는 그대로입니다</li>
-        </ul>
-        <h4>왜 바꿀 수 없나요?</h4>
-        <p>담당자가 View에서 <code>SYSTEM_CODE = 'JIRA_DASHBOARD'</code>로 이 System의 등록을 조회합니다. Code가 바뀌면 그 SQL이 모두 깨집니다.</p>
-      </div>
-      <div class="demo">
-        <div class="demo-title">이름 → Code 자동 생성</div>
-        <label class="field" for="sysName">System 이름</label>
-        <input type="text" id="sysName" value="JIRA Dashboard" placeholder="예: Regression Manager">
-        <label class="field">자동으로 만들어지는 System Code</label>
+      <div class="demo" style="margin-top:0">
+        <div class="demo-title">이름을 입력하면 Code가 자동으로</div>
+        <input type="text" id="sysName" value="JIRA Dashboard" aria-label="System 이름">
+        <div class="arrowdown">↓</div>
         <div class="out" id="sysCode"></div>
-        <div id="sysCodeMsg" class="help"></div>
-        <p class="help">만드는 방법: 대문자로 바꾸고 → 영문·숫자가 아닌 글자는 <code>_</code> 하나로 → 앞뒤 <code>_</code> 제거 → 영문자로 시작하지 않으면 <code>SYS_</code>를 붙이고 → 30자에서 자름. 다른 System과 겹치면 <code>_2</code>, <code>_3</code>…이 붙습니다.</p>
-        <div class="row" style="margin-top:6px">
+        <div id="sysCodeMsg"></div>
+        <div class="row" style="margin-top:8px">
           <button class="btn sm" data-sysname="Bus Config">Bus Config</button>
           <button class="btn sm" data-sysname="2차 Regression">2차 Regression</button>
           <button class="btn sm" data-sysname="회귀 관리">회귀 관리</button>
         </div>
       </div>
+      <div>
+        <p class="help" style="margin-top:0">담당자 SQL은 이렇게 씁니다</p>
+<pre><code><span class="k">WHERE</span> SYSTEM_CODE = <span class="b">'JIRA_DASHBOARD'</span></code></pre>
+        <p class="help">Code가 바뀌면 이 SQL이 모두 깨지므로 고정입니다.</p>
+        <ul class="points">
+          <li><b>대문자</b>로 시작</li><li>대문자 · 숫자 · <b>_</b></li><li><b>30자</b> 이내</li>
+        </ul>
+      </div>
     </div>
+    <details class="more"><summary></summary><div class="inner">
+      자동 생성: 대문자로 바꾸고, 영문·숫자가 아닌 글자는 <code>_</code> 하나로, 앞뒤 <code>_</code>를 지우고, 영문자로 시작하지 않으면 <code>SYS_</code>를 붙이고, 30자에서 자릅니다. 다른 System과 겹치면 <code>_2</code>, <code>_3</code>…이 붙습니다. 자동 Code는 고칠 수 있습니다.
+    </div></details>
   </div>
 
-  <div class="slide" data-title="1-3. Scope 정하기">
-    <div class="slide-chapter">1. 새 System 만들기</div>
-    <h3 style="margin-top:0">③ Scope: Project 단위(P)인가, Revision 단위(PR)인가</h3>
-    <p>가장 중요한 결정입니다. <b>사용자가 이 System을 몇 번 추가하느냐</b>를 정합니다. 화면에서는 <b>Project 공통</b> / <b>Revision별</b>로 표시됩니다.</p>
-    <div class="vs">
-      <div class="side a">
-        <h4>P · Project마다 한 번</h4>
-        <p>Project 전체에서 같은 정보를 씁니다.</p>
-        <div class="mono" style="font-size:13px; line-height:1.9">
-          ABC ─ JIRA Dashboard ✔<br>
-          &nbsp;&nbsp;&nbsp;&nbsp;├ EVT0 (같은 값)<br>
-          &nbsp;&nbsp;&nbsp;&nbsp;└ EVT1 (같은 값)
-        </div>
-        <p class="help">예: Jira 프로젝트, 공용 Dashboard, Project 공통 설정</p>
+  <div class="slide" data-title="1-3. Scope">
+    <div class="kicker">1 · 새 System 만들기</div>
+    <div class="msg">Scope는 질문 하나로 정합니다: <em>"Revision마다 값이 달라지나?"</em></div>
+    <div class="grid2">
+      <div class="answer blue">
+        <div class="ah">아니요 →</div>
+        <div class="an">P · Project마다 한 번</div>
+        <div class="mono" style="font-size:13.5px; line-height:2">ABC ── JIRA Dashboard ✔<br>&nbsp;&nbsp;├ EVT0 &nbsp;(같은 값)<br>&nbsp;&nbsp;└ EVT1 &nbsp;(같은 값)</div>
       </div>
-      <div class="side b">
-        <h4>PR · Revision마다 각각</h4>
-        <p>EVT0, EVT1에서 따로 정보를 받습니다.</p>
-        <div class="mono" style="font-size:13px; line-height:1.9">
-          ABC<br>
-          &nbsp;&nbsp;├ EVT0 ─ Regression ✔ (EVT0 값)<br>
-          &nbsp;&nbsp;└ EVT1 ─ Regression ✔ (EVT1 값)
-        </div>
-        <p class="help">예: Revision마다 달라지는 Block 목록, 테스트 환경, 빌드 설정</p>
+      <div class="answer orange">
+        <div class="ah">예 →</div>
+        <div class="an">PR · Revision마다 각각</div>
+        <div class="mono" style="font-size:13.5px; line-height:2">ABC<br>&nbsp;&nbsp;├ EVT0 ── Regression ✔<br>&nbsp;&nbsp;└ EVT1 ── Regression ✔</div>
       </div>
     </div>
-
     <div class="demo">
       <div class="demo-title">Scope 고르기 도우미</div>
       <div id="scopeQuiz"></div>
     </div>
-
-    <h4>Scope에 따라 달라지는 것</h4>
-    <div class="table-wrap"><table>
-      <tr><th></th><th>P (Project 공통)</th><th>PR (Revision별)</th></tr>
-      <tr><td>쿼리의 <code>:revision</code></td><td>쓸 수 없음 (저장 시 막음)</td><td>쓸 수 있음</td></tr>
-      <tr><td>Item별 Input Group의 Item Type</td><td>User Defined만</td><td>User Defined, Block, Label 등 목록형</td></tr>
-      <tr><td>기본 종료일</td><td colspan="2">둘 다 Project의 PRA Date</td></tr>
-      <tr><td>PR 선행 → P 후행</td><td colspan="2">지정은 되지만 <b>등록 안내 전용</b>이라 Input 연결은 할 수 없음 (3장)</td></tr>
-    </table></div>
-    <div class="callout warn"><b class="t">Scope는 Registration이 1건이라도 생기면 바꿀 수 없습니다</b>Registration이 없어도, 바꾼 Scope에서 규칙을 어기는 정의(P System의 Block/Label, <code>:revision</code> 쿼리 등)가 있으면 막힙니다. 발행 전에 확정하세요.</div>
+    <details class="more"><summary></summary><div class="inner">
+      <table>
+        <tr><th></th><th>P</th><th>PR</th></tr>
+        <tr><td>쿼리의 <code>:revision</code></td><td>쓸 수 없음</td><td>쓸 수 있음</td></tr>
+        <tr><td>Item Type</td><td>User Defined만</td><td>User Defined, Block, Label 등</td></tr>
+        <tr><td>PR 선행 → P 후행</td><td colspan="2">등록 안내만 하고 Input 연결은 불가</td></tr>
+      </table>
+      Registration이 없어도, 바꾼 Scope에서 규칙을 어기는 정의(P System의 Block/Label, <code>:revision</code> 쿼리)가 있으면 막힙니다.
+    </div></details>
   </div>
 
-  <div class="slide" data-title="1-4. 설명, 담당자, 저장">
-    <div class="slide-chapter">1. 새 System 만들기</div>
-    <h3 style="margin-top:0">④ 설명과 담당자, 그리고 저장</h3>
+  <div class="slide" data-title="1-4. Group과 담당자">
+    <div class="kicker">1 · 새 System 만들기</div>
+    <div class="msg">System Group은 <em>목록 필터</em>, 담당자는 <em>메일 받는 사람</em>입니다</div>
     <div class="grid2">
-      <div>
-        <h4>설명 (선택)</h4>
-        <p>"어떤 용도로 사용하는 System인지" 적습니다. System 추가 화면의 표에 보여서, 사용자가 이 System이 필요한지 판단하는 근거가 됩니다.</p>
-        <h4>담당자 · Knox ID (선택, 여러 명)</h4>
-        <ul>
-          <li>검색 없이 Knox ID를 입력하고 <span class="kbd">Enter</span>로 여러 명을 넣습니다.</li>
-          <li>입력한 값 그대로 저장하며, 인사 정보에 있는지 검사하지 <b>않습니다</b>. 오타가 나면 메일이 가지 않으니 주의하세요.</li>
-          <li>받는 메일: 상태 체크 오류, Sync 실패·멈춤, Milestone 알람</li>
-        </ul>
-      </div>
-      <div>
-        <h4>저장하면</h4>
-        <p>[저장하고 입력 정의로 →]를 누르면 System이 만들어지고 <b>입력 정의</b> 탭으로 이동합니다. System 목록에는 <span class="tag" style="background:var(--inc-bg);color:var(--inc-text)">미발행 · Draft</span>로 보입니다.</p>
-        <h4>System 사용 / 사용 중지</h4>
-        <p>기본 정보 탭의 "System 사용" 스위치입니다. 사용 중지하면 <b>새로 추가하는 것만</b> 막고, 기존 Registration은 그대로 둡니다. 추천과 알람에서도 빠집니다.</p>
-        <h4>삭제</h4>
-        <p>Registration이 하나도 없을 때만 삭제할 수 있습니다.</p>
-      </div>
+      <div class="card blue"><div class="ic">🗂️</div><div class="t">System Group</div>
+        <div class="d">기존 그룹을 고르거나 새 이름 입력<br>목록·현황 화면을 <b>묶어 보기만</b> 함</div>
+        <p class="help" style="margin-top:8px">⚠ Input Group(2장)과는 관계없음</p></div>
+      <div class="card blue"><div class="ic">📮</div><div class="t">담당자 · Knox ID</div>
+        <div class="d">Enter로 여러 명 · 입력한 값 그대로 저장<br>받는 메일: <b>상태 체크 오류 · Sync 실패 · 알람</b></div>
+        <p class="help" style="margin-top:8px">⚠ 존재 여부를 검사하지 않음 → 오타 주의</p></div>
     </div>
+    <details class="more"><summary></summary><div class="inner">
+      대소문자만 다른 그룹(<code>Infra</code>/<code>infra</code>)은 서로 다른 그룹이 되니, 화면이 경고하면 기존 그룹을 고르세요. 설명은 사용자의 System 추가 화면 표에 보입니다. "System 사용"을 끄면 새로 추가하는 것만 막고 기존 Registration은 유지됩니다. System은 Registration이 없을 때만 삭제할 수 있습니다.
+    </div></details>
   </div>
 
   <div class="slide" data-title="1-5. Draft와 발행">
-    <div class="slide-chapter">1. 새 System 만들기</div>
-    <h3 style="margin-top:0">⑤ Draft와 발행</h3>
-    <div class="flow">
-      <div class="node admin" style="cursor:default"><div class="what">Draft 편집</div><div class="d">[Draft 저장]해도 사용자에게 공개되지 않음</div></div>
-      <div class="arrow">→</div>
-      <div class="node admin" style="cursor:default"><div class="what">미리보기</div><div class="d">샘플 Project로 실제 입력 시험</div></div>
-      <div class="arrow">→</div>
-      <div class="node admin" style="cursor:default"><div class="what">발행 전 검토</div><div class="d">모자란 설정을 [수정하기 ›]로 찾아감</div></div>
-      <div class="arrow">→</div>
-      <div class="node sys" style="cursor:default"><div class="what">v1 발행</div><div class="d">사용자가 추가·입력 가능</div></div>
+    <div class="kicker">1 · 새 System 만들기</div>
+    <div class="msg"><em>Draft</em>는 나만 보고, <em>발행</em>해야 사용자가 씁니다</div>
+    <div class="grid3">
+      <div class="card green"><div class="t">✏️ 언제든 바로 수정</div><div class="d">Input 이름 · 설명 · 순서<br>Item 입력 안내</div></div>
+      <div class="card blue"><div class="t">📦 새 버전 발행 필요</div><div class="d">Input 추가·삭제 · 필수 여부<br>선택지 · 기본값 · 연결 · Group</div></div>
+      <div class="card red"><div class="t">🔒 발행 후 영구 고정</div><div class="d">Input Key · 타입<br>소속 Group(Section)</div></div>
     </div>
-    <ul>
-      <li><b>바로 고칠 수 있는 것</b>(새 버전 불필요): Input 이름(라벨), 설명, 순서, User Defined의 Item 입력 안내</li>
-      <li><b>새 버전이 필요한 것</b>: Input 추가·삭제, 필수 여부, 선택지, 기본값, 선행 연결, Input Group 구성</li>
-      <li><b>절대 바꿀 수 없는 것</b>: 발행된 Input의 <b>Input Key · 타입 · 소속 Section</b>. 바꾸려면 새 Input Key로 새 Input을 만듭니다.</li>
-      <li>기존 Registration은 원래 버전을 계속 따릅니다. 새 버전으로 옮기려면 <b>버전 · 일괄 적용</b> 탭을 씁니다.</li>
+    <ul class="points">
+      <li>기존 Registration은 <b>원래 버전</b>을 계속 따름</li>
+      <li>새 버전으로 옮기기 → <b>버전 · 일괄 적용</b> 탭</li>
     </ul>
   </div>
 </section>
 
-<!-- ================================================================ 2 -->
+<!-- ========================================================== 2 -->
 <section class="chapter" id="ch2" data-toc="2. Input 설정" data-must="1">
-  <div class="slide" data-title="2. Input이란">
-    <div class="slide-chapter">2. Input 설정</div>
-    <div class="chapter-head"><span class="chapter-num">2</span><h2>Input 설정과 입력 내용</h2></div>
-    <p class="lead">Input은 System이 사용자에게 받는 정보 <b>한 가지</b>입니다. 입력 정의 탭의 <b>[+ Input 추가]</b>에서 만듭니다.</p>
-    <h3>Input 추가 순서</h3>
-    <ol class="steps">
-      <li><b>Input 이름</b> — 사용자에게 보이는 이름. 예: "Jira Project Key"</li>
-      <li><b>어떤 방식으로 받을까요? (타입)</b> — Text / Dropdown / Button / Checkbox</li>
-      <li><b>추가할 위치</b> — Common, Input Group, Item별 Input Group 중 (구역이 둘 이상일 때만 보임)</li>
-      <li><b>설정 영역에서 세부 설정</b> — 설명, 필수 입력, 선택지, 선행 연결, 기본값, 입력 검증, Input Key</li>
-    </ol>
-  </div>
 
-  <div class="slide" data-title="2-1. Input 타입 4가지">
-    <div class="slide-chapter">2. Input 설정</div>
-    <h3 style="margin-top:0">Input 타입 4가지</h3>
-    <p class="help">타입은 발행한 뒤에는 바꿀 수 없습니다.</p>
+  <div class="slide" data-title="2. Input 타입">
+    <div class="kicker">2 · Input 설정</div>
+    <div class="msg">Input은 <em>사용자에게 받는 정보 한 칸</em>이고, 받는 방식은 4가지입니다</div>
     <div class="grid4">
-      <div class="card">
-        <h4>Text</h4>
-        <p class="help">직접 적는 짧은 텍스트</p>
-        <input type="text" placeholder="ABC" aria-label="Text 예시">
-        <p class="help">선택: 정규식 입력 검증</p>
-      </div>
-      <div class="card">
-        <h4>Dropdown</h4>
-        <p class="help">목록에서 하나 선택</p>
-        <select aria-label="Dropdown 예시"><option>Bug</option><option>Task</option><option>Story</option><option>Epic</option></select>
-        <p class="help">선택지: 직접 목록 또는 조회 쿼리</p>
-      </div>
-      <div class="card">
-        <h4>Button</h4>
-        <p class="help">선택지를 버튼으로 표시 (여러 개 선택 허용 가능)</p>
-        <div class="row" id="btnTypeDemo">
-          <button class="btn sm">Linux</button><button class="btn sm">Windows</button>
-        </div>
-        <p class="help">선택값 1개당 1행으로 저장</p>
-      </div>
-      <div class="card">
-        <h4>Checkbox</h4>
-        <p class="help">확인 여부를 체크</p>
-        <label class="row" style="font-size:14px"><input type="checkbox"> Jira 연동 계정 권한 확인</label>
-        <p class="help">선택: 체크할 때 Action(검증) 실행. FAIL이면 체크를 막음. 선행 연결 불가</p>
-      </div>
+      <div class="card"><div class="t">Aa Text</div><div class="d">직접 입력</div><input type="text" placeholder="ABC" style="margin-top:8px" aria-label="Text 예시"></div>
+      <div class="card"><div class="t">▾ Dropdown</div><div class="d">목록에서 하나</div><select style="margin-top:8px" aria-label="Dropdown 예시"><option>Bug</option><option>Task</option><option>Story</option></select></div>
+      <div class="card"><div class="t">▣ Button</div><div class="d">버튼 선택 (여러 개 가능)</div><div class="row" id="btnTypeDemo" style="margin-top:8px"><button class="btn sm">Linux</button><button class="btn sm">Windows</button></div></div>
+      <div class="card"><div class="t">☑ Checkbox</div><div class="d">체크 + 검증 Action</div><label class="row" style="margin-top:8px; font-size:13.5px"><input type="checkbox"> 권한 확인</label></div>
     </div>
-    <div class="callout tip">
-      <b class="t">Checkbox Action 예: Jira 프로젝트 admin 확인</b>
-      플러그인 <code>jira_project_admin</code>을 고르고 인자 <code>project_key</code>에 <code>{{in.jira_project_key}}</code>를 넣으면, 사용자가 체크할 때 Jira 연동 계정이 그 Jira 프로젝트의 관리 권한을 가졌는지 확인합니다. 저장할 때 서버가 다시 확인합니다.
-    </div>
+    <ul class="points">
+      <li>[+ Input 추가] → <b>이름</b> → <b>타입</b> → <b>위치</b></li>
+      <li>타입은 발행 후 <b>변경 불가</b></li>
+    </ul>
+    <details class="more"><summary></summary><div class="inner">
+      Checkbox는 체크할 때 Action을 실행하고 FAIL이면 체크를 막습니다. 예: 플러그인 <code>jira_project_admin</code>의 인자 <code>project_key</code>에 <code>{{in.jira_project_key}}</code>를 넣으면 Jira 연동 계정의 관리 권한을 확인합니다. Checkbox는 선행 연결을 받을 수 없습니다.
+    </div></details>
   </div>
 
-  <div class="slide" data-title="2-2. Input Key">
-    <div class="slide-chapter">2. Input 설정</div>
-    <h3 style="margin-top:0">Input Key: 이 Input의 내부 이름</h3>
+  <div class="slide" data-title="2-1. Input Key">
+    <div class="kicker">2 · Input 설정</div>
+    <div class="msg">Input Key는 <em>SQL에서 이 칸을 부르는 이름</em>입니다. 발행하면 고정</div>
     <div class="grid2">
-      <div>
-        <p>Input 이름을 입력하면 Key가 자동으로 만들어집니다. 화면에는 보통 숨겨져 있고, 설정의 <b>위치와 Input Key · 상세</b>에서 봅니다.</p>
-        <h4>규칙</h4>
-        <ul>
-          <li>영문 <b>소문자로 시작</b>, 소문자 · 숫자 · <code>_</code>, <b>30자</b> 이내</li>
-          <li>한 System 안에서 Section이 달라도 <b>겹칠 수 없음</b></li>
-          <li>발행 전까지는 고칠 수 있고, <b>발행 후에는 바꿀 수 없음</b></li>
-          <li>직접 고친 Key는 이름을 바꿔도 따라 바뀌지 않음 (Key를 모두 지우면 다시 자동)</li>
-        </ul>
-        <h4>Key가 쓰이는 곳</h4>
-        <div class="table-wrap"><table>
-          <tr><td>쿼리 바인드 (선택지·기본값·Action·상태 체크·Sync)</td><td><code>:in_jira_project_key</code></td></tr>
-          <tr><td>Action 인자 템플릿</td><td><code>{{in.jira_project_key}}</code></td></tr>
-          <tr><td>담당자 View</td><td><code>INPUT_KEY = 'jira_project_key'</code></td></tr>
-          <tr><td>PIVOT SQL 열 이름</td><td><code>"jira_project_key"</code></td></tr>
-        </table></div>
-      </div>
-      <div class="demo">
+      <div class="demo" style="margin-top:0">
         <div class="demo-title">Input 이름 → Input Key</div>
-        <label class="field" for="inLabel">Input 이름</label>
-        <input type="text" id="inLabel" value="Jira Project Key">
-        <label class="field">자동으로 만들어지는 Input Key</label>
+        <input type="text" id="inLabel" value="Jira Project Key" aria-label="Input 이름">
+        <div class="arrowdown">↓</div>
         <div class="out" id="inKey"></div>
-        <div id="inKeyMsg" class="help"></div>
-        <div id="inKeyUse" class="help" style="margin-top:8px"></div>
+        <div id="inKeyMsg"></div>
         <div class="row" style="margin-top:8px">
           <button class="btn sm" data-inlabel="JQL">JQL</button>
           <button class="btn sm" data-inlabel="Jira Type">Jira Type</button>
-          <button class="btn sm" data-inlabel="1차 담당자">1차 담당자</button>
           <button class="btn sm" data-inlabel="실행 환경">실행 환경</button>
         </div>
-        <p class="help">한글만 있는 이름은 Key를 만들 수 없어 직접 입력해야 합니다. 나중에 SQL에서 읽기 좋은 영문 Key를 직접 정하는 것을 권합니다.</p>
+      </div>
+      <div>
+        <p class="help" style="margin-top:0">이 Key가 쓰이는 곳</p>
+        <div id="inKeyUse" class="legend"></div>
       </div>
     </div>
+    <ul class="points">
+      <li><b>소문자</b>로 시작 · 소문자 · 숫자 · _ · <b>30자</b></li>
+      <li>한 System 안에서 <b>중복 불가</b></li>
+      <li>한글 이름이면 <b>직접 입력</b></li>
+    </ul>
   </div>
 
-  <div class="slide" data-title="2-3. 그 밖의 Input 설정">
-    <div class="slide-chapter">2. Input 설정</div>
-    <h3 style="margin-top:0">그 밖의 Input 설정</h3>
-    <div class="table-wrap"><table>
-      <tr><th style="width:150px">설정</th><th>설명</th><th style="width:260px">JIRA Dashboard 예</th></tr>
-      <tr><td>설명 · Description</td><td>입력 화면에서 사용자에게 보이는 안내. 무엇을, 어떤 형식으로 넣는지 적습니다.</td><td>"Jira 프로젝트의 Key (예: ABC)"</td></tr>
-      <tr><td>필수 입력</td><td>비어 있으면 Registration이 <span class="st need">입력 필요</span>로 남습니다.</td><td>세 Input 모두 필수</td></tr>
-      <tr><td>선택지 설정<br>(Dropdown·Button)</td><td><b>직접 목록 작성</b>(표시 이름 / 저장 값) 또는 <b>쿼리로 가져오기</b>(<code>VALUE</code>, <code>LABEL</code> 반환)</td><td>jira_type: 직접 목록 Bug, Task, Story, Epic</td></tr>
-      <tr><td>기본값</td><td>Registration이나 Item이 생길 때 미리 채우는 값. <b>기본값으로 채워진 칸도 채운 것으로 봅니다.</b> 직접 목록이면 그 선택지 중에서, 쿼리 선택지면 쿼리로만 고릅니다.</td><td>jira_type 기본값 Bug</td></tr>
-      <tr><td>입력 검증 (Text)</td><td>정규식. 저장할 때 검사하고, 맞지 않으면 저장되지 않습니다.</td><td>jira_project_key: <code>^[A-Z][A-Z0-9_]*$</code></td></tr>
-      <tr><td>선행 연결</td><td>선행 System의 값을 Link / Prefill로 받기 (3장)</td><td>Issue Report가 사용</td></tr>
-    </table></div>
-
-    <div class="demo">
-      <div class="demo-title">정규식 입력 검증</div>
-      <div class="grid2">
-        <div>
-          <label class="field" for="rxPat">입력 검증 · 정규식</label>
-          <input type="text" id="rxPat" class="mono" value="^[A-Z][A-Z0-9_]*$">
-        </div>
-        <div>
-          <label class="field" for="rxVal">사용자가 입력한 값</label>
-          <input type="text" id="rxVal" value="abc">
-        </div>
+  <div class="slide" data-title="2-2. 칸마다 정하는 것">
+    <div class="kicker">2 · Input 설정</div>
+    <div class="msg">칸마다 <em>필수 · 선택지 · 기본값 · 검증</em> 중 필요한 것만 정합니다</div>
+    <div class="grid2">
+      <div class="mock"><div class="mock-body">
+        <div class="f"><span class="l">Jira Type<span class="r">*</span> <span class="anno">1</span></span>
+          <div class="row" style="flex-wrap:nowrap"><select aria-label="Jira Type"><option>Bug</option><option>Task</option><option>Story</option><option>Epic</option></select><span class="anno">2</span><span class="tag def">기본값</span><span class="anno">3</span></div></div>
+        <div class="f"><span class="l">Jira Project Key<span class="r">*</span></span>
+          <div class="row" style="flex-wrap:nowrap"><input type="text" id="rxVal" value="abc" aria-label="Jira Project Key"><span class="anno">4</span></div></div>
+        <div class="f"><span class="l"></span><div id="rxOut"></div></div>
+      </div></div>
+      <div class="legend">
+        <div><span class="anno">1</span><span><b>필수 입력</b> · 비면 <span class="st need">입력 필요</span></span></div>
+        <div><span class="anno">2</span><span><b>선택지</b> · 직접 목록 또는 조회 쿼리</span></div>
+        <div><span class="anno">3</span><span><b>기본값</b> · 미리 채움 = <b>채운 것으로 인정</b></span></div>
+        <div><span class="anno">4</span><span><b>입력 검증</b> · 정규식 <code>^[A-Z][A-Z0-9_]*$</code><br><span class="help">왼쪽 칸을 대문자로 고쳐 보세요</span></span></div>
       </div>
-      <div id="rxOut" style="margin-top:8px"></div>
-      <p class="help">값 안에 패턴이 <b>있는지</b> 검사합니다. 값 전체를 검사하려면 <code>^</code>로 시작해 <code>$</code>로 끝내세요. <code>^</code> <code>$</code>를 지우고 <code>xABC</code>를 넣어 보면 차이를 알 수 있습니다.</p>
     </div>
-
-    <h4>쿼리로 선택지를 가져올 때 (예시)</h4>
+    <details class="more"><summary></summary><div class="inner">
+      <b>설명</b>은 입력 화면에서 칸과 함께 보이는 안내입니다. 정규식은 값 안에 패턴이 있는지 검사하므로 값 전체를 검사하려면 <code>^…$</code>로 씁니다. 직접 목록 Dropdown의 기본값은 그 선택지 중에서, 쿼리 선택지면 기본값도 쿼리로만 고릅니다. 선택지 쿼리 예시:
 <pre><code><span class="k">SELECT</span> TYPE_CODE <span class="k">AS</span> VALUE, TYPE_NAME <span class="k">AS</span> LABEL
-  <span class="k">FROM</span> JIRA_TYPE_MASTER            <span class="c">-- 가상 테이블</span>
- <span class="k">WHERE</span> JIRA_KEY = <span class="b">:in_jira_project_key</span>
- <span class="k">ORDER BY</span> SORT_NO</code></pre>
-    <p class="help">쓸 수 있는 바인드: <code>:project_code</code>, <code>:revision</code>(PR만), <code>:user_id</code>, <code>:item_name</code>(Item별 Input만), <code>:in_&lt;key&gt;</code>(단일 값 Input만. 공통 Input이나 같은 Item의 Input). 참조한 Input이 비어 있으면 그 목록·Action은 비활성입니다. SQL 편집 대화상자에서 [테스트 실행]으로 확인할 수 있습니다.</p>
+  <span class="k">FROM</span> JIRA_TYPE_MASTER  <span class="c">-- 가상</span>
+ <span class="k">WHERE</span> JIRA_KEY = <span class="b">:in_jira_project_key</span></code></pre>
+      쓸 수 있는 바인드: <code>:project_code</code>, <code>:revision</code>(PR만), <code>:user_id</code>, <code>:item_name</code>(Item별 Input만), <code>:in_&lt;key&gt;</code>(단일 값 Input). 끝에 <code>;</code>를 붙이지 않습니다.
+    </div></details>
   </div>
 
-  <!-- ===== the key concept ===== -->
-  <div class="slide" data-title="2-4. ★ Group: 한 번 vs Item마다">
-    <div class="slide-chapter">2. Input 설정</div>
-    <h3 style="margin-top:0">★ 가장 많이 헷갈리는 것: 두 가지 Group</h3>
-    <p>[Group 추가]를 누르면 "어떻게 묶을까요?"라고 묻습니다. 답은 둘 중 하나이고, <b>질문 하나로 고를 수 있습니다.</b></p>
-    <div class="callout key" style="text-align:center">
-      <div class="big-q">"이 정보를 Project에 <u>한 번만</u> 받나요, 아니면 <u>여러 벌</u> 받나요?"</div>
-    </div>
-    <div class="vs">
-      <div class="side a">
-        <h4>한 번만 → <b>Input Group</b></h4>
-        <p><b>"관련된 Input을 한곳에 모으기"</b></p>
-        <p>설문지의 <b>소제목</b>과 같습니다. "실행 설정"이라는 제목 아래에 실행 환경과 실행 모드를 모아 보여 줄 뿐, 값은 <b>한 번만</b> 입력합니다.</p>
-        <ul>
-          <li><b>표시 전용</b>: 저장, 상태, 바인드, 연결에 영향 없음</li>
-          <li>Key가 없음 (SQL에서 보이지 않음)</li>
-          <li>Input을 끌어서 넣고 뺄 수 있음</li>
-        </ul>
-      </div>
-      <div class="side b">
-        <h4>여러 벌 → <b>Item별 Input Group</b></h4>
-        <p><b>"Item마다 같은 Input 받기"</b></p>
-        <p>가족 관계 증명서처럼 <b>"구성원마다 같은 칸을 반복"</b>하는 것과 같습니다. 사용자가 Item(예: Dashboard)을 추가할 때마다 같은 Input 한 벌이 새로 생깁니다.</p>
-        <ul>
-          <li>실제로 저장 구조가 달라짐 (값이 Item 이름과 함께 저장)</li>
-          <li>Item Type을 고름: <b>User Defined</b> 또는 목록형(Block, Label)</li>
-          <li>만든 뒤 종류를 바꿀 수 없고, 기존 공통 Input을 옮겨 넣을 수 없음</li>
-        </ul>
-      </div>
-    </div>
-
-    <div class="demo">
-      <div class="demo-title">두 방식으로 묶었을 때 ADMIN 정의와 사용자 화면</div>
-      <div class="seg" id="grpSeg"><button data-g="a" class="on">Input Group으로 묶음</button><button data-g="b">Item별 Input Group으로 묶음</button></div>
-      <div class="grid2" style="margin-top:12px">
-        <div>
-          <div class="help" style="font-weight:600">ADMIN이 정의한 것 (입력 정의 탭)</div>
-          <div id="grpDef"></div>
+  <div class="slide" data-title="2-3. ★ 한 번? 여러 벌?">
+    <div class="kicker">2 · Input 설정 · ★ 가장 헷갈리는 부분</div>
+    <div class="msg">[Group 추가]의 답은 하나의 질문으로 정해집니다</div>
+    <div class="bigq">"이 정보를 Project에 <u>한 번</u> 받나요, <u>여러 벌</u> 받나요?"</div>
+    <div class="grid2">
+      <div class="answer blue">
+        <div class="ah">한 번 →</div>
+        <div class="an">Input Group</div>
+        <div class="mini-form">
+          <div class="sec">실행 설정</div>
+          <div class="ln">실행 환경: Linux</div>
+          <div class="ln">실행 모드: Nightly</div>
         </div>
-        <div>
-          <div class="help" style="font-weight:600">사용자에게 보이는 입력 화면</div>
-          <div id="grpUser"></div>
-        </div>
+        <p style="margin:10px 0 0">설문지의 <b>소제목</b>. 보기 좋게 묶을 뿐 값은 1벌</p>
       </div>
-      <div id="grpNote" class="callout" style="margin-bottom:0"></div>
+      <div class="answer orange">
+        <div class="ah">여러 벌 →</div>
+        <div class="an">Item별 Input Group</div>
+        <div class="stack">
+          <div class="sheet"><b>ABC 버그 현황</b> · JQL · Jira Type</div>
+          <div class="sheet"><b>회귀 테스트</b> · JQL · Jira Type</div>
+          <div class="sheet"><b>＋ 사용자가 계속 추가…</b></div>
+        </div>
+        <p style="margin:10px 0 0">같은 칸 묶음을 <b>Item마다 복사</b>. 값이 Item 수만큼</p>
+      </div>
     </div>
+    <details class="more"><summary></summary><div class="inner">
+      <b>Input Group</b>은 표시 전용입니다. 저장·상태·바인드·연결에 영향이 없고 Key도 없습니다. Input을 끌어서 넣고 뺄 수 있고, Group을 지우면 Input은 Common으로 옮겨집니다.<br>
+      <b>Item별 Input Group</b>은 실제 저장 구조가 달라집니다(값이 Item 이름과 함께 저장). 만든 뒤 종류를 바꿀 수 없고, 기존 Common Input을 옮겨 넣을 수 없습니다. 이 Group 안에서 새 Input을 만드세요. 지우면 안의 Input도 함께 지워집니다.
+    </div></details>
   </div>
 
-  <div class="slide" data-title="2-5. ★ User Defined란">
-    <div class="slide-chapter">2. Input 설정</div>
-    <h3 style="margin-top:0">★ Item Type: User Defined와 목록형의 차이</h3>
-    <p>Item별 Input Group을 만들 때 고르는 <b>Item Type</b>은 "<b>Item 이름을 누가, 어디서 정하나</b>"를 정합니다.</p>
-    <div class="vs">
-      <div class="side b">
-        <h4>User Defined — 사용자가 이름을 짓는다</h4>
-        <p>정해진 목록이 없습니다. 사용자가 이름칸에 직접 적고 [추가]를 눌러 Item을 만듭니다.</p>
+  <div class="slide" data-title="2-4. ★ 정의는 한 벌, 화면은 여러 벌">
+    <div class="kicker">2 · Input 설정 · ★</div>
+    <div class="msg">ADMIN은 <em>한 벌만</em> 정의합니다. 사용자 화면에서 <em class="o">Item 수만큼</em> 늘어납니다</div>
+    <div class="seg" id="grpSeg"><button data-g="a" class="on">Input Group으로 묶으면</button><button data-g="b">Item별 Input Group으로 묶으면</button></div>
+    <div class="grid2" style="margin-top:12px">
+      <div><div class="help" style="font-weight:700">ADMIN 입력 정의</div><div id="grpDef"></div></div>
+      <div><div class="help" style="font-weight:700">사용자 입력 화면</div><div id="grpUser"></div></div>
+    </div>
+    <div id="grpNote" class="center" style="margin-top:10px; font-weight:700; font-size:16px"></div>
+  </div>
+
+  <div class="slide" data-title="2-5. ★ User Defined">
+    <div class="kicker">2 · Input 설정 · ★</div>
+    <div class="msg"><em class="o">User Defined</em> = Item 이름을 <em class="o">사용자가 직접 짓는</em> 방식</div>
+    <div class="grid2">
+      <div class="answer orange">
+        <div class="an">User Defined · 이름 짓기</div>
         <div class="mock"><div class="mock-body">
-          <div class="help" style="font-weight:600">Dashboard 이름</div>
-          <div class="row"><input type="text" placeholder="예: ABC 버그 현황" style="flex:1" disabled><button class="btn sm" disabled>Dashboard 추가</button></div>
+          <div class="help" style="font-weight:700">Dashboard 이름</div>
+          <div class="row" style="flex-wrap:nowrap"><input type="text" value="ABC 버그 현황" readonly aria-label="예시"><button class="btn sm primary" tabindex="-1">Dashboard 추가</button></div>
         </div></div>
-        <ul>
-          <li>P, PR System 모두 쓸 수 있음</li>
-          <li>한 System에 <b>여러 개</b> 둘 수 있음 (각각 이름 지정)</li>
-          <li>예: Dashboard, 리포트, 알림 채널, 테스트 시나리오</li>
-        </ul>
+        <ul class="points"><li>P · PR 모두</li><li>여러 개 가능</li><li>Dashboard, 리포트, 시나리오</li></ul>
       </div>
-      <div class="side a">
-        <h4>목록형 (Block, Label …) — 목록에서 고른다</h4>
-        <p>Item 후보를 <b>목록 쿼리</b>가 그 Project(·Revision)에서 가져옵니다. 사용자는 체크해서 고르기만 합니다.</p>
+      <div class="answer blue">
+        <div class="an">목록형 (Block · Label) · 고르기</div>
         <div class="mock"><div class="mock-body">
-          <div class="help" style="font-weight:600">Block 선택</div>
+          <div class="help" style="font-weight:700">Block 선택 (목록 쿼리 결과)</div>
           <label class="row" style="font-size:14px"><input type="checkbox" checked disabled> CPU_TOP</label>
           <label class="row" style="font-size:14px"><input type="checkbox" disabled> GPU_CORE</label>
         </div></div>
-        <ul>
-          <li>Revision이 필요해 <b>PR System에서만</b> 쓸 수 있음</li>
-          <li>타입마다 System당 <b>1개</b>만</li>
-          <li>목록에 없는 이름은 저장할 수 없음. 타입 추가는 기준 정보 화면에서</li>
-        </ul>
+        <ul class="points"><li><b>PR만</b></li><li>타입당 1개</li><li>목록에 없으면 저장 불가</li></ul>
       </div>
     </div>
-    <div class="callout tip"><b class="t">JIRA Dashboard는 왜 User Defined인가요?</b>Dashboard 목록은 어디에도 미리 정해져 있지 않고, 사용자가 필요한 만큼 이름을 붙여 만들기 때문입니다. 또 P System이라 Block·Label은 쓸 수 없습니다.</div>
+    <ul class="points">
+      <li>JIRA Dashboard는? Dashboard 목록이 미리 없고 P System이라 → <b>User Defined</b></li>
+    </ul>
   </div>
 
-  <div class="slide" data-title="2-6. 어떤 구역에 넣을까 (결정 트리)">
-    <div class="slide-chapter">2. Input 설정</div>
-    <h3 style="margin-top:0">이 Input은 어디에 넣을까요?</h3>
-    <div class="demo">
-      <div class="demo-title">질문에 답하면 넣을 곳을 알려 줍니다</div>
+  <div class="slide" data-title="2-6. 어디에 넣을까">
+    <div class="kicker">2 · Input 설정</div>
+    <div class="msg">질문 <em>2~3개</em>에 답하면 넣을 곳이 정해집니다</div>
+    <div class="demo" style="margin-top:0">
+      <div class="demo-title">결정 트리</div>
       <div class="tree" id="tree"></div>
     </div>
   </div>
 
-  <div class="slide" data-title="2-7. JIRA Dashboard 사용자 화면 시뮬레이터">
-    <div class="slide-chapter">2. Input 설정</div>
-    <h3 style="margin-top:0">JIRA Dashboard: 사용자는 이렇게 입력하고, 값은 이렇게 저장됩니다</h3>
-    <p>왼쪽은 사용자 화면(정보 입력)을 흉내 낸 것입니다. Dashboard를 추가하고 값을 넣은 뒤 [저장]하면, 오른쪽에 담당자 View(<code>V_REG_VALUE</code>)에 보일 행이 나옵니다.</p>
+  <div class="slide" data-title="2-7. 입력과 저장 시뮬레이터">
+    <div class="kicker">2 · Input 설정</div>
+    <div class="msg">Item마다 같은 Input이 <em class="o">Item 이름과 함께</em> 저장됩니다</div>
     <div class="grid2">
       <div class="mock">
         <div class="mock-head"><span>ABC · JIRA Dashboard</span><span id="simStatus"></span></div>
         <div class="mock-body">
-          <div class="zone common">
-            <div class="zone-head"><span>Common</span><span class="help" id="simCommonLeft"></span></div>
-            <div class="zone-body">
-              <div class="f"><span class="l">Jira Project Key<span class="r">*</span></span><input type="text" id="simKey" placeholder="예: ABC"></div>
-            </div>
-          </div>
-          <div class="zone items">
-            <div class="zone-head"><span>Dashboard</span><span class="help" id="simItemsLeft"></span></div>
-            <div class="zone-body">
-              <div class="help" style="font-weight:600">Dashboard 이름</div>
+          <div class="zone"><div class="zh"><span>Common</span><span class="help" id="simCommonLeft"></span></div>
+            <div class="zb"><div class="f"><span class="l">Jira Project Key<span class="r">*</span></span><input type="text" id="simKey" placeholder="예: ABC"></div></div></div>
+          <div class="zone orange"><div class="zh"><span>Dashboard</span><span class="help" id="simItemsLeft"></span></div>
+            <div class="zb">
+              <div class="help" style="font-weight:700">Dashboard 이름</div>
               <div class="help">Jira에서 만들 Dashboard마다 이름을 붙여 추가하세요.</div>
-              <div class="row" style="flex-wrap:nowrap">
-                <input type="text" id="simItemName" placeholder="예: ABC 버그 현황">
-                <button class="btn sm primary" id="simAdd" disabled>Dashboard 추가</button>
-              </div>
+              <div class="row" style="flex-wrap:nowrap"><input type="text" id="simItemName" placeholder="예: ABC 버그 현황"><button class="btn sm primary" id="simAdd" disabled>Dashboard 추가</button></div>
               <div class="err-text" id="simItemErr"></div>
               <div class="help" id="simCount"></div>
               <div id="simItems"></div>
-            </div>
-          </div>
-          <div class="row" style="justify-content:flex-end"><button class="btn primary" id="simSave">저장</button></div>
-          <div id="simBanner" class="help"></div>
+            </div></div>
+          <div class="row" style="justify-content:space-between"><span id="simBanner"></span><button class="btn primary" id="simSave">저장</button></div>
         </div>
       </div>
       <div>
-        <div class="help" style="font-weight:600">저장된 값 (<code>R_V_REG_VALUE</code>, 일부 열)</div>
+        <div class="help" style="font-weight:700">저장된 값 · <code>R_V_REG_VALUE</code></div>
         <div class="table-wrap"><table id="simRows" style="font-size:12.5px"></table></div>
-        <div class="callout" style="font-size:13.5px">
-          <b class="t">보세요</b>
-          <ul style="margin:0">
-            <li>Common 값은 <code>ITEM_NAME</code>이 비어 있고 한 줄입니다.</li>
-            <li>Dashboard 값은 <b>Dashboard마다</b> 같은 <code>INPUT_KEY</code>로 반복되고, <code>ITEM_NAME</code>에 사용자가 붙인 이름이 들어갑니다.</li>
-            <li><code>SECTION_KEY</code>로 어느 Group의 값인지 고릅니다(Item별 Input Group의 Key).</li>
-            <li>Jira Type은 기본값 Bug로 채워집니다(출처 <code>DEFAULT</code>).</li>
-          </ul>
-        </div>
+        <p class="help">Common은 <code>ITEM_NAME</code>이 비고 1행, Dashboard 값은 Dashboard마다 반복됩니다.</p>
       </div>
     </div>
-    <p class="help">빈 이름은 추가할 수 없고, 같은 이름은 "이미 추가한 이름입니다"로 막힙니다. 이 화면의 남은 수는 실제 화면처럼 [저장]한 뒤에 바뀝니다.</p>
   </div>
 
-  <div class="slide" data-title="2-8. Item별 Input Group 설정">
-    <div class="slide-chapter">2. Input 설정</div>
-    <h3 style="margin-top:0">Item별 Input Group을 만들 때 정하는 것</h3>
-    <div class="table-wrap"><table>
-      <tr><th style="width:170px">설정</th><th>설명</th><th style="width:240px">JIRA Dashboard 예</th></tr>
-      <tr><td>Item Type</td><td>User Defined 또는 목록형. 만든 뒤 바꿀 수 없음</td><td>User Defined</td></tr>
-      <tr><td>Group 이름</td><td>구역 머리에 보이는 이름. <code>Common</code>이나 다른 구역 이름과 겹치면 안 됨</td><td>Dashboard</td></tr>
-      <tr><td>Section Key</td><td>View에서 <code>SECTION_KEY = '…'</code>로 이 Group의 값만 고를 때 씀. 발행 후 변경 불가</td><td><code>dashboard</code></td></tr>
-      <tr><td>최소 Item 수</td><td>이보다 적으면 부족한 수만큼 누락으로 셈 (기본 1, 0이면 없어도 됨)</td><td>1</td></tr>
-      <tr><td colspan="3" style="background:var(--head-bg); font-weight:600">User Defined만: Item 입력 안내 (모두 선택, 발행 버전에서도 바로 수정 가능)</td></tr>
-      <tr><td>Item 명칭</td><td>이름 라벨, 추가 버튼, 개수 안내에 쓰는 말. 비우면 "Item"</td><td>Dashboard → [Dashboard 추가]</td></tr>
-      <tr><td>입력 안내</td><td>이름칸 위에 항상 보이는 설명</td><td>"Jira에서 만들 Dashboard마다 이름을 붙여 추가하세요."</td></tr>
-      <tr><td>이름 입력 예시</td><td>빈 이름칸 안의 흐린 예시 (저장되지 않음)</td><td>예: ABC 버그 현황</td></tr>
-    </table></div>
-    <div class="callout warn">
-      <b class="t">주의</b>
-      <ul style="margin:0">
-        <li>기존 Common Input을 Item별 Input Group으로 <b>옮길 수 없습니다</b>. 그 Group 안에서 새 Input을 추가하세요.</li>
-        <li>Item별 Input Group을 삭제하면 안의 Input도 함께 삭제됩니다. (Input Group을 삭제하면 안의 Input은 Common으로 이동)</li>
-        <li>Item 이름 자체는 Input이 아닙니다. 이름은 바인드 <code>:item_name</code>, View의 <code>ITEM_NAME</code>으로 씁니다.</li>
-      </ul>
+  <div class="slide" data-title="2-8. Item 입력 안내">
+    <div class="kicker">2 · Input 설정</div>
+    <div class="msg">User Defined는 <em>안내 문구 3개</em>로 사용자가 헤매지 않게 합니다</div>
+    <div class="grid2">
+      <div class="mock"><div class="mock-body">
+        <div class="row" style="font-weight:700; font-size:14px">Dashboard 이름 <span class="anno">1</span></div>
+        <div class="row help" style="font-size:13.5px; flex-wrap:nowrap">Jira에서 만들 Dashboard마다 이름을 붙여 추가하세요. <span class="anno">2</span></div>
+        <div class="row" style="flex-wrap:nowrap; margin-top:4px"><input type="text" placeholder="예: ABC 버그 현황" aria-label="예시"><span class="anno">3</span><button class="btn sm primary" tabindex="-1">Dashboard 추가</button></div>
+        <div class="help" style="margin-top:6px">최소 1개 · Dashboard 0개 <span class="anno b">4</span></div>
+      </div></div>
+      <div class="legend">
+        <div><span class="anno">1</span><span><b>Item 명칭</b> · 라벨과 버튼 이름 (비우면 "Item")</span></div>
+        <div><span class="anno">2</span><span><b>입력 안내</b> · 무엇을 추가하는지</span></div>
+        <div><span class="anno">3</span><span><b>이름 입력 예시</b> · 흐린 예시 (저장 안 됨)</span></div>
+        <div><span class="anno b">4</span><span><b>최소 Item 수</b> · 모자라면 누락으로 셈</span></div>
+      </div>
     </div>
+    <details class="more"><summary></summary><div class="inner">
+      그 밖의 설정: <b>Group 이름</b>(Common·다른 구역과 겹치면 안 됨), <b>Section Key</b>(View에서 <code>SECTION_KEY = 'dashboard'</code>로 이 Group의 값을 고를 때 사용, 발행 후 변경 불가). Item 이름은 Input이 아니며, SQL에서는 <code>:item_name</code>, View에서는 <code>ITEM_NAME</code>입니다. 1~3번 안내는 발행한 버전에서도 바로 고칠 수 있습니다.
+    </div></details>
   </div>
 </section>
 
-<!-- ================================================================ 3 -->
+<!-- ========================================================== 3 -->
 <section class="chapter" id="ch3" data-toc="3. 선·후행 연결" data-must="1">
-  <div class="slide" data-title="3. 선·후행이란">
-    <div class="slide-chapter">3. 선·후행 연결</div>
-    <div class="chapter-head"><span class="chapter-num">3</span><h2>선·후행 연결</h2></div>
-    <p class="lead"><b>선행(Predecessor)</b>은 내 System이 제대로 동작하려면 같은 Project에 <b>먼저 있어야 하는</b> System입니다. 내 System은 그 선행의 <b>후행(Successor)</b>이 됩니다.</p>
-    <div class="flow" style="max-width:640px">
-      <div class="node sys" style="cursor:default"><div class="who">선행 · P</div><div class="what">JIRA Dashboard</div><div class="d">jira_project_key = ABC</div></div>
-      <div class="arrow">→</div>
-      <div class="node user" style="cursor:default"><div class="who">후행 · P (가상)</div><div class="what">Issue Report</div><div class="d">jira_project_key ← Link</div></div>
+
+  <div class="slide" data-title="3. 선행이란">
+    <div class="kicker">3 · 선·후행 연결</div>
+    <div class="msg">선행은 <em>먼저 있어야 하는 System</em>이고, 그 값을 <em>물려받을 수</em> 있습니다</div>
+    <div class="flow" style="max-width:760px">
+      <div class="node green"><div class="who">선행 · P</div><div class="what">JIRA Dashboard</div><div class="d mono">jira_project_key = ABC</div></div>
+      <div class="arrow">── 값 ──▶</div>
+      <div class="node orange"><div class="who">후행 · P (가상)</div><div class="what">Issue Report</div><div class="d mono">jira_project_key = ABC</div></div>
     </div>
-    <h3>설정하는 두 곳</h3>
-    <ol class="steps">
-      <li><b>선행 목록 지정</b> — 후행 System(Issue Report)의 <b>선후행 · 연결</b> 탭에서 선행 System(JIRA Dashboard)을 추가합니다. <b>즉시 저장</b>됩니다.<br><span class="help">독립적으로 쓰는 System이면 설정하지 않아도 됩니다. 여러 선행, 다단계(A → B → C)는 되고, 순환은 안 됩니다.</span></li>
-      <li><b>Input 연결</b> — 후행의 <b>입력 정의 Draft</b>에서 Input을 고르고 <b>선행 연결 · 선택 사항</b>에서 원본(JIRA Dashboard의 Jira Project Key)과 방식(Link / Prefill)을 고릅니다. 발행해야 적용됩니다.</li>
-    </ol>
-    <div class="callout tip"><b class="t">선행을 지정하면 생기는 일</b>사용자가 Issue Report를 추가하려 하면 "JIRA Dashboard도 함께 추가할까요?" 모달이 뜨고, 선행 → 후행 순서로 차례대로 입력합니다. 선행이 빠져 있으면 Project 허브와 추천에 "추가 필요"로 나옵니다. 선행은 <b>등록의 조건이 아니라 안내</b>라서, 사용자는 빼고 진행할 수도 있습니다.</div>
+    <div class="grid2" style="margin-top:16px">
+      <div class="card blue"><div class="t">① 선행 지정</div><div class="d"><b>선후행 · 연결</b> 탭 · 즉시 저장</div></div>
+      <div class="card blue"><div class="t">② Input 연결</div><div class="d"><b>입력 정의</b> Draft · 선행 연결 → 발행</div></div>
+    </div>
+    <ul class="points">
+      <li>사용자가 후행을 추가하면 <b>"선행도 함께 추가할까요?"</b></li>
+      <li>선행은 조건이 아니라 <b>안내</b></li>
+    </ul>
   </div>
 
   <div class="slide" data-title="3-1. Link vs Prefill">
-    <div class="slide-chapter">3. 선·후행 연결</div>
-    <h3 style="margin-top:0">Link와 Prefill</h3>
-    <div class="vs">
-      <div class="side a">
-        <h4>Link — 항상 따라간다</h4>
-        <ul>
-          <li>후행 칸은 <b>읽기 전용</b> ("JIRA Dashboard에서 연결 · 읽기 전용")</li>
-          <li>선행 값이 바뀌면 후행도 바로 바뀜 (A → B → C 연쇄도 끝까지)</li>
-          <li>선행 값이 비면 후행도 비고, 필수면 후행이 <span class="st need">입력 필요</span></li>
-          <li>기본값을 둘 수 없음</li>
-        </ul>
-        <p class="help">같은 값이어야만 하는 경우: Jira Key, Project 공통 ID</p>
-      </div>
-      <div class="side b">
-        <h4>Prefill — 처음에만 복사한다</h4>
-        <ul>
-          <li>후행 칸이 <b>비어 있을 때만</b> 선행 값을 복사</li>
-          <li>그 뒤로는 사용자가 <b>따로 고칠 수 있음</b></li>
-          <li>후행에 값이 있으면 어떤 경우에도 덮어쓰지 않음</li>
-        </ul>
-        <p class="help">대부분 같지만 가끔 다른 경우: 담당자, 기본 경로</p>
-      </div>
+    <div class="kicker">3 · 선·후행 연결</div>
+    <div class="msg"><em>Link</em>는 계속 따라가고, <em class="o">Prefill</em>은 처음에만 복사합니다</div>
+    <div class="tl">
+      <div></div><div class="hd">선행에 ABC 저장</div><div class="hd">후행에서 직접 수정</div><div class="hd">선행을 XYZ로 변경</div>
+      <div class="lab">Link</div><div class="cell chg">ABC</div><div class="cell">🔒 수정 불가</div><div class="cell chg">XYZ</div>
+      <div class="lab">Prefill</div><div class="cell chg">ABC</div><div class="cell keep">ABD</div><div class="cell keep">ABD (유지)</div>
     </div>
     <div class="demo">
-      <div class="demo-title">ABC Project에서 Link / Prefill 비교</div>
-      <div class="row"><span class="help" style="font-weight:600">Issue Report의 연결 방식</span>
-        <div class="seg" id="lkSeg"><button data-m="link" class="on">Link</button><button data-m="prefill">Prefill</button></div>
-      </div>
+      <div class="demo-title">직접 비교</div>
+      <div class="seg" id="lkSeg"><button data-m="link" class="on">Link</button><button data-m="prefill">Prefill</button></div>
       <div class="grid2" style="margin-top:10px">
-        <div class="mock">
-          <div class="mock-head"><span>선행 · JIRA Dashboard</span><span id="lkPredSt"></span></div>
-          <div class="mock-body">
-            <div class="f"><span class="l">Jira Project Key<span class="r">*</span></span><input type="text" id="lkPred" value=""></div>
-            <div class="row" style="justify-content:space-between">
-              <label class="row" style="font-size:13.5px"><input type="checkbox" id="lkDeact"> 비활성화</label>
-              <button class="btn sm primary" id="lkSave">저장</button>
-            </div>
-          </div>
-        </div>
-        <div class="mock">
-          <div class="mock-head"><span>후행 · Issue Report</span><span id="lkSuccSt"></span></div>
-          <div class="mock-body">
-            <div class="f"><span class="l">Jira Project Key<span class="r">*</span></span><input type="text" id="lkSucc"></div>
-            <div id="lkNote" class="help"></div>
-            <div class="row" style="justify-content:flex-end"><button class="btn sm" id="lkSuccSave">저장</button></div>
-          </div>
-        </div>
+        <div class="mock"><div class="mock-head"><span>선행 · JIRA Dashboard</span><span id="lkPredSt"></span></div><div class="mock-body">
+          <div class="f"><span class="l">Jira Project Key<span class="r">*</span></span><input type="text" id="lkPred"></div>
+          <div class="row" style="justify-content:space-between"><label class="row" style="font-size:13.5px"><input type="checkbox" id="lkDeact"> 비활성화</label><button class="btn sm primary" id="lkSave">저장</button></div>
+        </div></div>
+        <div class="mock"><div class="mock-head"><span>후행 · Issue Report</span><span id="lkSuccSt"></span></div><div class="mock-body">
+          <div class="f"><span class="l">Jira Project Key<span class="r">*</span></span><input type="text" id="lkSucc"></div>
+          <div class="row" style="justify-content:space-between"><span id="lkNote" class="help"></span><button class="btn sm" id="lkSuccSave">저장</button></div>
+        </div></div>
       </div>
-      <p class="help">해 볼 것: ① 선행에 <code>ABC</code>를 넣고 저장 → ② 후행에서 직접 고쳐 보기(Prefill만 됨) → ③ 선행을 <code>XYZ</code>로 바꿔 저장 → ④ 선행 비활성화 후 저장</p>
     </div>
   </div>
 
   <div class="slide" data-title="3-2. 연결 규칙">
-    <div class="slide-chapter">3. 선·후행 연결</div>
-    <h3 style="margin-top:0">연결할 때의 규칙</h3>
-    <div class="grid2">
-      <div>
-        <h4>어떤 선행 Registration의 값인가</h4>
-        <ul>
-          <li>같은 Project의 Registration 값을 씁니다.</li>
-          <li>P → P: 그 Project의 값 (오늘 예시)</li>
-          <li>PR → PR: 같은 Revision의 값</li>
-          <li>P → PR: 모든 Revision이 같은 값</li>
-          <li><b>PR → P: 연결 불가</b>. 지정은 되지만 Revision마다 선행이 있어야 한다는 <b>등록 안내 전용</b>입니다.</li>
-        </ul>
-        <h4>타입 호환</h4>
-        <ul>
-          <li>같은 타입끼리 (Button은 다중 선택 여부도 같아야 함)</li>
-          <li>예외: Text는 Dropdown, 단일 선택 Button에서 값을 받을 수 있음</li>
-          <li>Checkbox는 연결할 수 없음</li>
-          <li>원본은 선행의 <b>최신 발행 버전</b>에 있는 Input만</li>
-        </ul>
-      </div>
-      <div>
-        <h4>Section 조합</h4>
-        <div class="table-wrap"><table>
-          <tr><th>선행 →</th><th>후행</th><th>결과</th></tr>
-          <tr><td>Common</td><td>Common</td><td><span class="st ok">그대로 연결</span> ← 권장</td></tr>
-          <tr><td>Common</td><td>Item</td><td><span class="st ok">모든 Item이 같은 값</span></td></tr>
-          <tr><td>Item</td><td>Item</td><td><span class="st warn">까다로움</span> Item Type이 같아야 하고, <b>이름이 같은 Item</b>끼리만 연결</td></tr>
-          <tr><td>Item</td><td>Common</td><td><span class="st err">금지</span> 어느 Item의 값인지 정할 수 없음</td></tr>
-        </table></div>
-        <div class="callout tip" style="font-size:14px"><b class="t">권장</b>Item → Item 연결은 사용자가 두 System에 같은 이름의 Item을 만들어야 이어지므로, User Defined에서는 맞추기 어렵습니다. 연결은 가능하면 <b>Common Input끼리</b> 하세요.</div>
-      </div>
+    <div class="kicker">3 · 선·후행 연결</div>
+    <div class="msg">연결은 <em>Common끼리</em>가 가장 쉽고 확실합니다</div>
+    <div class="matrix">
+      <div></div><div class="h">후행 Common</div><div class="h">후행 Item별</div>
+      <div class="h">선행 Common</div><div class="c ok"><b>✓ 권장</b>그대로 연결</div><div class="c ok"><b>✓</b>모든 Item이 같은 값</div>
+      <div class="h">선행 Item별</div><div class="c no"><b>✕ 금지</b>어느 Item 값인지 모름</div><div class="c mid"><b>△ 까다로움</b>이름이 같은 Item끼리만</div>
     </div>
-    <div class="callout warn">
-      <b class="t">연결이 끊기는 경우</b>
-      선행 Registration이 없음, 선행이 <span class="st off">비활성</span>, 선행이 선행 목록에서 빠짐, 선행의 버전에 원본 Input이 없음. 이때 후행에 복사된 값은 <b>지우지 않고 남기지만</b>, 필수 Link면 누락으로 셉니다. 선행이 <span class="st end">지원 종료</span>여도 연결은 유지됩니다.<br>
-      <b>필수 Link가 선행에서 필수가 아닌 원본을 가리키면 경고합니다</b>: 선행은 <span class="st progress">등록 완료</span>인데 후행만 계속 <span class="st need">입력 필요</span>로 남을 수 있습니다.
-    </div>
+    <ul class="points">
+      <li>같은 타입끼리 (Text ← Dropdown은 허용)</li>
+      <li>Checkbox는 연결 불가</li>
+      <li>PR 선행 → P 후행은 <b>안내만</b></li>
+    </ul>
+    <details class="more"><summary></summary><div class="inner">
+      <b>어느 선행 값인가</b>: 같은 Project의 Registration입니다. P→P는 그 Project, PR→PR은 같은 Revision, P→PR은 모든 Revision이 같은 값을 받습니다.<br>
+      <b>연결 끊김</b>: 선행 Registration이 없거나, 비활성이거나, 선행 목록에서 빠졌거나, 선행 버전에 원본 Input이 없으면 끊깁니다. 이미 복사된 값은 남지만 필수 Link면 누락으로 셉니다. 선행이 지원 종료여도 연결은 유지됩니다.<br>
+      <b>경고</b>: 필수 Link의 원본이 선행에서 필수가 아니면, 선행은 등록 완료인데 후행만 입력 필요로 남을 수 있습니다.
+    </div></details>
   </div>
 </section>
 
-<!-- ================================================================ 4 -->
+<!-- ========================================================== 4 -->
 <section class="chapter" id="ch4" data-toc="4. 상태 체크" data-must="1">
-  <div class="slide" data-title="4. 두 가지 상태">
-    <div class="slide-chapter">4. 상태 체크</div>
-    <div class="chapter-head"><span class="chapter-num">4</span><h2>상태 체크</h2></div>
-    <p class="lead">"상태"는 두 층입니다. 먼저 <b>입력이 다 되었는가</b>(Registration Status)를 시스템이 판정하고, 그다음 <b>등록 완료된 건이 실제로 잘 지원되고 있는가</b>(상태 체크, Health Check)를 ADMIN의 쿼리로 확인합니다.</p>
+
+  <div class="slide" data-title="4. 두 층의 상태">
+    <div class="kicker">4 · 상태 체크</div>
+    <div class="msg">상태는 두 층입니다: <em>다 채웠나?</em> → <em>실제로 잘 돌고 있나?</em></div>
     <div class="grid2">
       <div class="card">
-        <h4>① Registration Status — 자동</h4>
-        <p>필수 값이 다 찼는지, 지원 기간이 끝났는지로 판정합니다. ADMIN이 설정할 것은 없고, <b>필수 입력 · 최소 Item 수 · 필수 Link</b>가 이 판정을 좌우합니다.</p>
+        <div class="ic">①</div><div class="t">Registration Status · 자동</div>
+        <div class="row" style="margin:8px 0"><span class="st need">입력 필요</span><span class="st progress">등록 완료</span><span class="st end">지원 종료</span><span class="st off">비활성</span></div>
+        <div class="d">ADMIN이 정한 <b>필수 입력 · 최소 Item 수</b>로 판정</div>
       </div>
       <div class="card">
-        <h4>② 상태 체크 (Health Check) — ADMIN 쿼리</h4>
-        <p>S8 <b>상태 체크</b> 탭에 쿼리를 등록하면, <span class="st progress">등록 완료</span>인 Registration마다 정기적으로 실행해 <span class="st ok">정상</span> <span class="st warn">경고</span> <span class="st err">오류</span>를 판정합니다.</p>
+        <div class="ic">②</div><div class="t">상태 체크 · ADMIN 쿼리</div>
+        <div class="row" style="margin:8px 0"><span class="st ok">정상</span><span class="st warn">경고</span><span class="st err">오류</span></div>
+        <div class="d"><span class="st progress">등록 완료</span> 건만 정기적으로 확인</div>
       </div>
     </div>
   </div>
 
-  <div class="slide" data-title="4-1. Registration Status 판정">
-    <div class="slide-chapter">4. 상태 체크</div>
-    <h3 style="margin-top:0">Registration Status는 이렇게 정해집니다</h3>
-    <div class="table-wrap"><table>
-      <tr><th>우선순위</th><th>상태</th><th>조건</th></tr>
-      <tr><td>1</td><td><span class="st off">비활성</span></td><td>사용자가 수동으로 비활성화함 (해제 가능)</td></tr>
-      <tr><td>2</td><td><span class="st end">지원 종료</span></td><td>지원 종료일 &lt; 오늘. 종료일을 비우면 Project의 PRA Date. 입력이 덜 된 채 끝나면 "미완료 종료" 배지</td></tr>
-      <tr><td>3</td><td><span class="st need">입력 필요</span></td><td>누락 수 &gt; 0</td></tr>
-      <tr><td>4</td><td><span class="st progress">등록 완료</span></td><td>그 외 (필수가 모두 참)</td></tr>
-    </table></div>
-    <p><b>누락 수</b> = 비어 있는 필수 Common Input 수 + (최소 Item 수 − Item 수, 모자랄 때만) + Item마다 비어 있는 필수 Input 수 + 값을 못 받은 필수 Link 수. 기본값으로 채워진 칸은 채운 것으로 봅니다.</p>
-    <div class="demo">
-      <div class="demo-title">JIRA Dashboard 상태 계산기</div>
-      <div class="grid2">
-        <div>
-          <label class="row" style="font-size:14px"><input type="checkbox" id="stKey" checked> Jira Project Key 입력됨</label>
-          <div class="row" style="font-size:14px; margin-top:6px">Dashboard 수 <select id="stN" style="width:80px"><option>0</option><option selected>1</option><option>2</option><option>3</option></select></div>
-          <div class="row" style="font-size:14px; margin-top:6px">그중 JQL이 빈 Dashboard <select id="stE" style="width:80px"><option selected>0</option><option>1</option><option>2</option><option>3</option></select></div>
-          <hr style="border:0;border-top:1px solid var(--line)">
-          <label class="row" style="font-size:14px"><input type="checkbox" id="stEnd"> 지원 종료일이 지남</label>
-          <label class="row" style="font-size:14px"><input type="checkbox" id="stOff"> 비활성화함</label>
-        </div>
-        <div>
-          <div class="help">누락 수</div>
-          <div id="stMiss" style="font-size:28px; font-weight:700; color:var(--text-strong)"></div>
-          <div class="help" id="stWhy"></div>
-          <div class="help" style="margin-top:10px">Registration Status</div>
-          <div id="stOut" style="font-size:18px"></div>
-          <div class="help" id="stOutWhy"></div>
-        </div>
-      </div>
-    </div>
-    <p class="help"><span class="st progress">등록 완료</span>였어도 필수 값이 비면 다시 <span class="st need">입력 필요</span>로 돌아갑니다. <span class="st end">지원 종료</span>는 값이 비어도 그대로입니다.</p>
-  </div>
-
-  <div class="slide" data-title="4-2. 상태 체크 쿼리 작성">
-    <div class="slide-chapter">4. 상태 체크</div>
-    <h3 style="margin-top:0">상태 체크(Health Check) 쿼리 작성</h3>
+  <div class="slide" data-title="4-1. 상태 판정">
+    <div class="kicker">4 · 상태 체크</div>
+    <div class="msg">필수가 <em class="o">하나라도 비면</em> 입력 필요, <em>다 차면</em> 등록 완료</div>
     <div class="grid2">
       <div>
-        <h4>쿼리 규약</h4>
-        <ul>
-          <li><code>STATUS</code>(<code>'OK'</code> / <code>'WARN'</code> / <code>'FAIL'</code>, 대소문자 무관)와 <code>MESSAGE</code>를 돌려줍니다.</li>
-          <li><b>0행이면 정상</b>("문제 없음"). 문제가 있을 때만 행을 돌려주는 쿼리도 됩니다.</li>
-          <li>여러 행이면 가장 나쁜 것(FAIL &gt; WARN &gt; OK)을 쓰고, 그 행들의 메시지를 " / "로 잇습니다.</li>
-          <li>쿼리 오류·타임아웃은 FAIL ("체크 쿼리 실행 실패: …")</li>
-        </ul>
-        <h4>쓸 수 있는 바인드</h4>
-        <ul>
-          <li><code>:project_code</code>, <code>:revision</code>(PR만)</li>
-          <li><b>Common</b>의 단일 값 Input <code>:in_&lt;key&gt;</code></li>
-          <li>쓸 수 없음: <code>:item_name</code>, Item별 Input, <code>:user_id</code> (Registration 단위로, 사용자 없이 실행되므로)</li>
-        </ul>
+        <div class="help" style="font-weight:700; margin-bottom:6px">위에서부터 먼저 맞는 것</div>
+        <div class="ladder">
+          <div class="rung" id="rg1"><span class="n">1</span><span class="st off">비활성</span><span>수동으로 비활성화</span></div>
+          <div class="rung" id="rg2"><span class="n">2</span><span class="st end">지원 종료</span><span>지원 종료일이 지남</span></div>
+          <div class="rung" id="rg3"><span class="n">3</span><span class="st need">입력 필요</span><span>누락 <b id="stMiss">0</b>개</span></div>
+          <div class="rung" id="rg4"><span class="n">4</span><span class="st progress">등록 완료</span><span>그 외</span></div>
+        </div>
+        <p class="help" id="stWhy" style="margin-top:8px"></p>
       </div>
-      <div>
-        <h4>JIRA Dashboard 예시</h4>
-<pre><code><span class="k">SELECT CASE WHEN</span> S.RESULT = 'success' <span class="k">THEN</span> 'OK'
-            <span class="k">WHEN</span> S.RESULT = 'partial' <span class="k">THEN</span> 'WARN'
-            <span class="k">ELSE</span> 'FAIL' <span class="k">END</span> <span class="k">AS</span> STATUS,
+      <div class="demo" style="margin-top:0">
+        <div class="demo-title">JIRA Dashboard로 시험</div>
+        <label class="row" style="font-size:14px"><input type="checkbox" id="stKey" checked> Jira Project Key 입력</label>
+        <div class="row" style="font-size:14px; margin-top:6px">Dashboard <select id="stN" style="width:70px" aria-label="Dashboard 수"><option>0</option><option selected>1</option><option>2</option><option>3</option></select> 개, 그중 JQL 빈 것 <select id="stE" style="width:70px" aria-label="JQL 빈 Dashboard 수"><option selected>0</option><option>1</option><option>2</option><option>3</option></select></div>
+        <label class="row" style="font-size:14px; margin-top:6px"><input type="checkbox" id="stEnd"> 지원 종료일 지남</label>
+        <label class="row" style="font-size:14px"><input type="checkbox" id="stOff"> 비활성화</label>
+      </div>
+    </div>
+    <details class="more"><summary></summary><div class="inner">
+      누락 수 = 빈 필수 Common Input + (최소 Item 수 − Item 수, 모자랄 때) + Item마다 빈 필수 Input + 값을 못 받은 필수 Link. 기본값으로 채워진 칸은 채운 것으로 봅니다. 등록 완료였어도 필수 값이 비면 입력 필요로 돌아가고, 지원 종료는 값이 비어도 그대로입니다(입력이 덜 됐으면 "미완료 종료" 배지). 지원 종료일을 비우면 Project의 PRA Date가 종료일입니다.
+    </div></details>
+  </div>
+
+  <div class="slide" data-title="4-2. 상태 체크 쿼리">
+    <div class="kicker">4 · 상태 체크</div>
+    <div class="msg">쿼리가 <em>문제 있는 행만</em> 돌려주면 됩니다. <em>0행 = 정상</em></div>
+    <div class="flow">
+      <div class="node"><div class="what">쿼리 실행</div><div class="d">Registration마다</div></div>
+      <div class="arrow">→</div>
+      <div class="node"><div class="what">STATUS · MESSAGE</div><div class="d">OK / WARN / FAIL</div></div>
+      <div class="arrow">→</div>
+      <div class="node green"><div class="what">가장 나쁜 것</div><div class="d">FAIL &gt; WARN &gt; OK</div></div>
+    </div>
+<pre><code><span class="k">SELECT</span> <span class="k">CASE WHEN</span> S.RESULT = 'partial' <span class="k">THEN</span> 'WARN' <span class="k">ELSE</span> 'FAIL' <span class="k">END AS</span> STATUS,
        S.DASHBOARD_NAME || ': ' || S.ERROR_MSG <span class="k">AS</span> MESSAGE
-  <span class="k">FROM</span> JIRA_DASHBOARD_STATUS S       <span class="c">-- 가상 테이블</span>
+  <span class="k">FROM</span> JIRA_DASHBOARD_STATUS S                 <span class="c">-- 가상 테이블</span>
  <span class="k">WHERE</span> S.PROJECT_CODE = <span class="b">:project_code</span>
    <span class="k">AND</span> S.JIRA_KEY     = <span class="b">:in_jira_project_key</span>
-   <span class="k">AND</span> S.RESULT &lt;&gt; 'success'      <span class="c">-- 문제 있는 행만 → 0행이면 정상</span></code></pre>
-        <p class="help">상태 테이블의 값이 OK/WARN/FAIL이 아니면 위처럼 <code>CASE</code>로 맞춥니다. 끝에 <code>;</code>를 붙이지 않습니다.</p>
-      </div>
-    </div>
-    <h4>설정 순서 (S8 상태 체크 탭)</h4>
-    <ol>
-      <li>[사용]으로 바꾸면 예제 쿼리가 들어갑니다. <code>&lt;STATUS_COLUMN&gt;</code> 같은 자리 표시를 모두 바꿔야 저장할 수 있습니다.</li>
-      <li>샘플 Project를 고르고 [테스트 실행] — 판정만 보여 주고 결과는 저장하지 않습니다. 아직 등록이 없어도 테스트할 수 있습니다.</li>
-      <li>저장 — 이 탭은 따로 저장하며 Draft·발행과 관계없습니다.</li>
-    </ol>
+   <span class="k">AND</span> S.RESULT &lt;&gt; 'success'                    <span class="c">-- 문제 있는 행만</span></code></pre>
+    <ul class="points">
+      <li>바인드: <b>:project_code</b> · <b>:in_&lt;Common Key&gt;</b></li>
+      <li>[테스트 실행]은 저장하지 않음</li>
+      <li>이 탭은 <b>따로 저장</b></li>
+    </ul>
+    <details class="more"><summary></summary><div class="inner">
+      PR System은 <code>:revision</code>도 쓸 수 있습니다. Registration 단위라 <code>:item_name</code>과 Item별 Input, 사용자 없이 실행되므로 <code>:user_id</code>는 쓸 수 없습니다. 여러 행이면 가장 나쁜 상태의 메시지들을 " / "로 잇습니다. 쿼리 오류와 타임아웃은 FAIL("체크 쿼리 실행 실패: …")로 기록됩니다. [사용]으로 바꾸면 예제 쿼리가 들어가는데, <code>&lt;STATUS_COLUMN&gt;</code> 같은 자리 표시를 모두 바꿔야 저장됩니다.
+    </div></details>
   </div>
 
   <div class="slide" data-title="4-3. 판정과 메일">
-    <div class="slide-chapter">4. 상태 체크</div>
-    <h3 style="margin-top:0">판정 결과와 메일</h3>
-    <div class="demo">
-      <div class="demo-title">쿼리 결과 → 판정</div>
+    <div class="kicker">4 · 상태 체크</div>
+    <div class="msg">FAIL이 <em class="r">2번 연속</em>이면 담당자에게 메일 1통</div>
+    <div class="demo" style="margin-top:0">
+      <div class="demo-title">쿼리 결과를 만들고 정기 체크 돌려 보기</div>
       <div class="row">
-        <span class="help">결과 행 추가:</span>
-        <button class="btn sm" data-hc="OK">OK 행</button>
-        <button class="btn sm" data-hc="WARN">WARN 행</button>
-        <button class="btn sm" data-hc="FAIL">FAIL 행</button>
-        <button class="btn sm" id="hcClear">0행으로</button>
+        <button class="btn sm" data-hc="OK">+ OK 행</button><button class="btn sm" data-hc="WARN">+ WARN 행</button><button class="btn sm" data-hc="FAIL">+ FAIL 행</button><button class="btn sm" id="hcClear">0행으로</button>
+        <span style="flex:1"></span>
+        <span class="help">판정</span><span id="hcOut"></span>
       </div>
       <div class="table-wrap"><table id="hcRows" style="font-size:13px"></table></div>
-      <div class="row"><span class="help">판정:</span><span id="hcOut"></span><span class="help" id="hcMsg"></span></div>
-      <hr style="border:0;border-top:1px solid var(--line); margin:14px 0">
-      <div class="row">
-        <button class="btn sm primary" id="hcRun">이 결과로 정기 체크 1회 실행</button>
-        <span class="help">연속 FAIL: <b id="hcCnt">0</b>회</span>
-      </div>
+      <div class="row"><button class="btn sm primary" id="hcRun">정기 체크 1회 실행</button><span class="help">연속 FAIL <b id="hcCnt">0</b>회</span></div>
       <div class="log" id="hcLog" style="margin-top:8px"></div>
     </div>
-    <ul>
-      <li><b>FAIL이 연속 2회</b>가 되는 순간에만 System Owner에게 <code>[상태 체크 오류] &lt;Project&gt; · &lt;System 이름&gt;</code> 메일을 보냅니다. 3회째부터는 보내지 않고, OK나 WARN이 한 번 나오면 횟수가 0으로 돌아갑니다.</li>
-      <li>체크 대상: <span class="st progress">등록 완료</span>이고, 쿼리가 있고, 사용 중인 System의 Registration</li>
-      <li>결과는 <b>시스템 현황</b> 히트맵(행 Project × 열 System)에 보이고, 누구나 칸에서 [지금 체크]를 할 수 있습니다.</li>
+    <ul class="points">
+      <li>결과는 <b>시스템 현황</b> 히트맵에</li>
+      <li>OK·WARN 한 번이면 횟수 0으로</li>
+      <li>쿼리 없으면 <span class="st ok">정상</span>(체크 없음)</li>
     </ul>
-    <div class="row" style="gap:6px">
-      <span class="st err">오류</span><span class="st warn">경고</span><span class="st need">입력 필요</span><span class="st ok">정상</span><span class="st end">지원 종료</span><span class="st off">비활성</span><span class="st off">추가 전</span>
-    </div>
-    <p class="help">쿼리가 없거나 사용을 끈 System의 등록 완료 건은 <span class="st ok">정상</span>(툴팁 "체크 없음")으로 보입니다.</p>
   </div>
 </section>
 
-<!-- ================================================================ 5 -->
+<!-- ========================================================== 5 -->
 <section class="chapter" id="ch5" data-toc="5. Sync" data-must="1">
+
   <div class="slide" data-title="5. Sync란">
-    <div class="slide-chapter">5. Sync</div>
-    <div class="chapter-head"><span class="chapter-num">5</span><h2>Sync</h2></div>
-    <p class="lead">Sync Query는 등록된 값을 <b>내 System의 운영 테이블에 직접 써 넣는</b> 쓰기 문장(INSERT · UPDATE · MERGE · DELETE) 목록입니다. 담당자가 View를 주기적으로 읽어 가는 대신, Registration System이 바뀔 때마다 밀어 넣어 줍니다.</p>
+    <div class="kicker">5 · Sync</div>
+    <div class="msg">등록 완료되거나 값이 바뀌면, <em>내 운영 테이블에 자동으로 써 줍니다</em></div>
     <div class="flow">
-      <div class="node user" style="cursor:default"><div class="what">사용자 저장</div><div class="d">값 입력 · Item 추가</div></div>
+      <div class="node orange"><div class="ic">💾</div><div class="what">사용자 저장</div></div>
       <div class="arrow">→</div>
-      <div class="node sys" style="cursor:default"><div class="what">상태 재계산</div><div class="d">등록 완료가 되었나? 값이 바뀌었나?</div></div>
+      <div class="node"><div class="ic">❓</div><div class="what">등록 완료가 됐나?<br>값이 바뀌었나?</div></div>
       <div class="arrow">→</div>
-      <div class="node sys" style="cursor:default"><div class="what">커밋 뒤 Sync 실행</div><div class="d">문장 목록을 한 트랜잭션으로</div></div>
+      <div class="node green"><div class="ic">⚙️</div><div class="what">Sync 문장 실행</div><div class="d">한 트랜잭션</div></div>
       <div class="arrow">→</div>
-      <div class="node admin" style="cursor:default"><div class="what">운영 테이블</div><div class="d">JIRA_DASHBOARD_CFG (가상)</div></div>
+      <div class="node blue"><div class="ic">🗄️</div><div class="what">내 운영 테이블</div></div>
     </div>
-    <h3>언제 실행되나요?</h3>
-    <div class="table-wrap"><table>
-      <tr><th>이벤트</th><th>조건</th></tr>
-      <tr><td><b>등록 완료</b></td><td>상태가 다른 상태에서 <span class="st progress">등록 완료</span>로 바뀜 (처음 완성, 비활성 해제, 지원 종료에서 돌아옴 포함)</td></tr>
-      <tr><td><b>변경</b></td><td><span class="st progress">등록 완료</span> 그대로이고, Sync가 볼 수 있는 값(Input 값, Item 이름·순서)이 바뀜</td></tr>
-    </table></div>
-    <ul>
-      <li><span class="st need">입력 필요</span> · <span class="st end">지원 종료</span> · <span class="st off">비활성</span> 상태에서의 변경, 비활성화, 삭제는 아직 대상이 아닙니다.</li>
-      <li>지원 기간 변경처럼 값이 바뀌지 않는 재계산은 실행하지 않습니다.</li>
-      <li>[사용]으로 저장한 <b>뒤에 생긴 이벤트부터</b> 실행합니다. 이미 등록 완료인 건을 한꺼번에 보내지 않습니다.</li>
-    </ul>
+    <div class="grid2" style="margin-top:14px">
+      <div class="card green"><div class="t">✓ 실행</div><div class="d"><b>등록 완료</b>로 바뀜 · 등록 완료 상태에서 <b>값 변경</b></div></div>
+      <div class="card"><div class="t">✕ 실행 안 함</div><div class="d">입력 필요 상태의 변경 · 지원 기간만 변경 · [사용] 전에 생긴 건</div></div>
+    </div>
   </div>
 
-  <div class="slide" data-title="5-1. Sync 문장 작성">
-    <div class="slide-chapter">5. Sync</div>
-    <h3 style="margin-top:0">Sync 문장 작성: JIRA Dashboard 예시</h3>
-    <p>문장마다 <b>실행 단위</b>를 고릅니다: <code>Registration당 1번</code> 또는 <code>Item마다 (Dashboard)</code>. Dashboard처럼 Item 단위 행을 쓸 때는 아래 <b>전체 교체</b> 작성법을 권합니다.</p>
-    <h4>문장 1 · Registration당 1번 — 이 Project의 행을 지우고</h4>
-<pre><code><span class="k">DELETE FROM</span> JIRA_DASHBOARD_CFG          <span class="c">-- 가상 운영 테이블</span>
- <span class="k">WHERE</span> PROJECT_CODE = <span class="b">:project_code</span></code></pre>
-    <h4>문장 2 · Item마다 (Dashboard) — 지금 Dashboard를 다시 넣는다</h4>
-<pre><code><span class="k">INSERT INTO</span> JIRA_DASHBOARD_CFG
-       (PROJECT_CODE, JIRA_PROJECT_KEY, DASHBOARD_NAME, JQL, JIRA_TYPE)
-<span class="k">VALUES</span> (<span class="b">:project_code</span>, <span class="b">:in_jira_project_key</span>, <span class="b">:item_name</span>, <span class="b">:in_jql</span>, <span class="b">:in_jira_type</span>)</code></pre>
-    <p>두 문장이 <b>한 트랜잭션</b>이라, 커밋된 운영 테이블은 항상 지금의 Dashboard 목록과 같습니다. Dashboard 삭제, 이름 변경(= 옛 Item 삭제 + 새 Item 추가), 0개도 맞춰집니다.</p>
+  <div class="slide" data-title="5-1. 문장 작성">
+    <div class="kicker">5 · Sync</div>
+    <div class="msg"><em>지우고 → 다시 넣기</em> 두 문장이면 Item 목록이 항상 맞습니다</div>
     <div class="grid2">
-      <div class="callout">
-        <b class="t">바인드</b>
-        <ul style="margin:0">
-          <li><code>:project_code</code>, <code>:revision</code>(PR만), <code>:item_name</code>(Item 단위 문장만), <code>:in_&lt;key&gt;</code></li>
-          <li>Registration당 1번 문장은 Common의 <code>:in_*</code>만, Item 단위 문장은 Common + 고른 Group의 <code>:in_*</code> (그 Item의 값)</li>
-          <li>다중 선택 Button은 <code>a,b,c</code>처럼 쉼표로 이은 문자열</li>
-          <li><code>:user_id</code>는 쓸 수 없음</li>
-        </ul>
+      <div>
+        <div class="row"><span class="tag blue">문장 1</span><span class="tag">Registration당 1번</span></div>
+<pre><code><span class="k">DELETE FROM</span> JIRA_DASHBOARD_CFG    <span class="c">-- 가상</span>
+ <span class="k">WHERE</span> PROJECT_CODE = <span class="b">:project_code</span></code></pre>
       </div>
-      <div class="callout warn">
-        <b class="t">받지 않는 문장</b>
-        <ul style="margin:0">
-          <li>끝의 <code>;</code>, SELECT, DDL, PL/SQL 블록, COMMIT/ROLLBACK</li>
-          <li><code>INSERT ALL</code>, 서브쿼리 대상, DB link(<code>@</code>) 대상</li>
-          <li>대상은 <b>TABLE</b>이어야 함 (View 불가, synonym은 따라가서 확인)</li>
-          <li>운영 테이블이 System 스키마에 있으면 서비스 계정에 쓰기 권한을 GRANT해 두어야 함</li>
-        </ul>
+      <div>
+        <div class="row"><span class="tag blue">문장 2</span><span class="tag orange">Item마다 (Dashboard)</span></div>
+<pre><code><span class="k">INSERT INTO</span> JIRA_DASHBOARD_CFG
+  (PROJECT_CODE, JIRA_PROJECT_KEY,
+   DASHBOARD_NAME, JQL, JIRA_TYPE)
+<span class="k">VALUES</span> (<span class="b">:project_code</span>, <span class="b">:in_jira_project_key</span>,
+   <span class="b">:item_name</span>, <span class="b">:in_jql</span>, <span class="b">:in_jira_type</span>)</code></pre>
       </div>
     </div>
-    <div class="callout tip"><b class="t">다시 실행해도 결과가 같게</b>재시도·재실행으로 같은 내용이 여러 번 실행될 수 있습니다. 전체 교체나 <code>MERGE</code>처럼 다시 실행해도 결과가 같은 문장으로 쓰세요. 지우고 다시 넣는 것이 곤란한 테이블(트리거, 행 ID)이면 MERGE만 쓰고, 빠진 Item의 행이 남는 것을 받아들입니다.</div>
+    <ul class="points">
+      <li>Dashboard 삭제 · 이름 변경도 <b>자동으로 맞춰짐</b></li>
+      <li>다시 실행해도 같은 결과 (재시도 안전)</li>
+      <li>끝에 <b>;</b> 없음</li>
+    </ul>
+    <details class="more"><summary></summary><div class="inner">
+      <b>바인드</b>: <code>:project_code</code>, <code>:revision</code>(PR만), <code>:item_name</code>(Item 단위 문장만), <code>:in_&lt;key&gt;</code>. Registration당 1번 문장은 Common 값만, Item 단위 문장은 Common + 고른 Group의 값(그 Item의 값)을 씁니다. 다중 선택 Button은 <code>a,b,c</code> 문자열로 들어갑니다. <code>:user_id</code>는 쓸 수 없습니다.<br>
+      <b>받지 않는 것</b>: SELECT, DDL, PL/SQL 블록, COMMIT, <code>INSERT ALL</code>, 서브쿼리 대상, DB link(<code>@</code>) 대상. 대상은 TABLE이어야 합니다(View 불가). 운영 테이블이 System 스키마에 있으면 서비스 계정에 쓰기 권한을 GRANT해 두세요.<br>
+      지우고 넣는 것이 곤란한 테이블(트리거, 행 ID)이면 MERGE만 쓰고, 빠진 Item의 행이 남는 것을 받아들입니다. [테스트 실행]은 실제로 실행한 뒤 롤백합니다.
+    </div></details>
   </div>
 
   <div class="slide" data-title="5-2. Sync 시뮬레이터">
-    <div class="slide-chapter">5. Sync</div>
-    <h3 style="margin-top:0">언제 실행되는지 직접 보기</h3>
-    <div class="demo">
+    <div class="kicker">5 · Sync</div>
+    <div class="msg">언제 실행되는지 <em>직접 눌러 보세요</em></div>
+    <div class="demo" style="margin-top:0">
       <div class="demo-title">ABC × JIRA Dashboard (Sync 사용 중)</div>
-      <div class="row" style="margin-bottom:10px">
-        <span class="help">현재 상태:</span><span id="syStatus"></span>
-        <span class="help" id="syVals"></span>
-      </div>
+      <div class="row" style="margin-bottom:8px"><span class="help">지금</span><span id="syStatus"></span><span class="help" id="syVals"></span></div>
       <div class="row">
-        <button class="btn sm" data-sy="fill">① 필수 값을 모두 채우고 저장</button>
-        <button class="btn sm" data-sy="jql">② JQL 고치고 저장</button>
-        <button class="btn sm" data-sy="add">③ Dashboard 추가하고 저장</button>
-        <button class="btn sm" data-sy="del">④ Dashboard 하나 삭제하고 저장</button>
+        <button class="btn sm" data-sy="fill">① 필수 다 채우고 저장</button>
+        <button class="btn sm" data-sy="jql">② JQL 수정</button>
+        <button class="btn sm" data-sy="add">③ Dashboard 추가</button>
+        <button class="btn sm" data-sy="del">④ Dashboard 삭제</button>
         <button class="btn sm" data-sy="period">⑤ 지원 기간만 변경</button>
-        <button class="btn sm" data-sy="clear">⑥ JQL 하나 비우고 저장</button>
-        <button class="btn sm" id="syReset">처음부터</button>
+        <button class="btn sm" data-sy="clear">⑥ JQL 비우기</button>
+        <button class="btn sm" id="syReset">↺ 처음부터</button>
       </div>
       <div class="grid2" style="margin-top:12px">
-        <div>
-          <div class="help" style="font-weight:600">실행 기록</div>
-          <div class="log" id="syLog"></div>
-        </div>
-        <div>
-          <div class="help" style="font-weight:600">운영 테이블 JIRA_DASHBOARD_CFG (가상)</div>
-          <div class="table-wrap"><table id="syTable" style="font-size:12.5px"></table></div>
-        </div>
+        <div><div class="help" style="font-weight:700">실행 기록</div><div class="log" id="syLog"></div></div>
+        <div><div class="help" style="font-weight:700">운영 테이블 (가상)</div><div class="table-wrap"><table id="syTable" style="font-size:12.5px"></table></div></div>
       </div>
     </div>
   </div>
 
-  <div class="slide" data-title="5-3. 실패, 재시도, 멈춤">
-    <div class="slide-chapter">5. Sync</div>
-    <h3 style="margin-top:0">실패하면 어떻게 되나요?</h3>
+  <div class="slide" data-title="5-3. 실패하면">
+    <div class="kicker">5 · Sync</div>
+    <div class="msg">데이터 오류는 <em>3번 재시도</em>, 권한·테이블 오류는 <em class="r">System 전체 멈춤</em></div>
     <div class="grid2">
-      <div class="card">
-        <h4>데이터 오류 → 재시도 후 "실패"</h4>
-        <p>중복(ORA-00001), NULL 불가, 길이 초과, 운영 테이블 트리거 오류, 30초 초과처럼 건마다 다를 수 있는 오류입니다.</p>
-        <ul>
-          <li>5분 뒤 다시 시도, <b>3번 실패하면 "실패"</b>로 멈춤</li>
-          <li>System Owner에게 <code>[Sync 실패] &lt;System&gt; · n건</code> 메일 (System별로 묶음)</li>
-          <li>값이 다시 바뀌면 횟수를 0으로 되돌리고 바로 다시 실행</li>
-          <li>S8 Sync 탭의 실행 결과에서 [재실행]</li>
-        </ul>
-      </div>
-      <div class="card">
-        <h4>정의·권한 오류 → System Sync "멈춤"</h4>
-        <p>권한 없음(ORA-01031), 테이블 없음(ORA-00942), 컬럼 없음(ORA-00904), 문장 검사 위반은 모든 건에서 똑같이 실패합니다.</p>
-        <ul>
-          <li>그 System의 Sync를 <b>멈추고</b> <code>[Sync 멈춤]</code> 메일 1통</li>
-          <li>멈춘 동안의 변경은 대기로 남아 잃지 않음</li>
-          <li>GRANT 등을 고쳤으면 [재개], 쿼리를 고쳐 저장해도 재개 → 5분 안에 반영</li>
-        </ul>
-      </div>
+      <div class="card orange"><div class="t">🔁 데이터 오류 → "실패"</div>
+        <div class="d">중복 · NULL · 길이 초과 · 30초 초과</div>
+        <div class="flow" style="margin-top:10px"><div class="node"><div class="d">1차</div></div><div class="arrow">5분</div><div class="node"><div class="d">2차</div></div><div class="arrow">5분</div><div class="node"><div class="d">3차 ✕</div></div></div>
+        <div class="d" style="margin-top:8px">→ <b>[Sync 실패]</b> 메일 · Sync 탭에서 [재실행]</div></div>
+      <div class="card red"><div class="t">⛔ 권한·테이블·컬럼 오류 → "멈춤"</div>
+        <div class="d">ORA-01031 · 00942 · 00904 · 문장 검사 위반</div>
+        <div class="d" style="margin-top:10px">모든 건이 똑같이 실패하므로 <b>System Sync 정지</b><br>→ <b>[Sync 멈춤]</b> 메일 1통<br>→ 고친 뒤 <b>[재개]</b> (멈춘 동안의 변경은 잃지 않음)</div></div>
     </div>
-    <h4>그 밖에 알아 둘 것</h4>
-    <ul>
-      <li><b>[테스트 실행]</b>: 샘플 Project로 문장 목록 전체를 실제로 실행한 뒤 <b>롤백</b>합니다. 문장·Item별 영향 행 수를 보여 줍니다. 시퀀스와 트리거의 자율 트랜잭션은 되돌려지지 않습니다.</li>
-      <li>운영 테이블에는 <b>최신 값</b>을 반영합니다. 짧은 사이에 여러 번 바뀌면 중간 값은 쓰이지 않을 수 있습니다.</li>
-      <li>Sync 실패는 Registration Status, 상태 체크와 관계없습니다.</li>
-      <li>저장할 때마다 변경 이력이 남고, 다른 시스템은 <code>GET /registrations/{id}/sync</code>로 반영 여부를 볼 수 있습니다.</li>
-      <li>새 버전을 발행해 문장이 참조하는 Input·Group이 없어지면 "문제 상태" 경고가 뜹니다(실행은 계속).</li>
-    </ul>
+    <details class="more"><summary></summary><div class="inner">
+      값이 다시 바뀌면 시도 횟수를 0으로 되돌리고 바로 실행합니다. 운영 테이블에는 최신 값을 반영하므로, 짧은 사이에 여러 번 바뀌면 중간 값은 쓰이지 않을 수 있습니다. Sync 실패는 Registration Status와 상태 체크에 영향이 없습니다. 새 버전 발행으로 문장이 참조하는 Input이 없어지면 Sync 탭에 "문제 상태" 경고가 뜹니다.
+    </div></details>
   </div>
 </section>
 
-<!-- ================================================================ 6 -->
+<!-- ========================================================== 6 -->
 <section class="chapter" id="ch6" data-toc="6. 기본 적용 · 알람">
   <div class="slide" data-title="6. 기본 적용 · 알람">
-    <div class="slide-chapter">6. 기본 적용 · 알람</div>
-    <div class="chapter-head"><span class="chapter-num">6</span><h2>기본 적용 · 알람</h2></div>
-    <p class="lead">S8 <b>기본 적용 · 알람</b> 탭. 필요할 때 설정하는 별도 운영 규칙이며 Input 정의의 발행과는 따로 저장합니다.</p>
+    <div class="kicker">6 · 기본 적용 · 알람</div>
+    <div class="msg">Product Type을 체크하면 <em>자동 추가</em>, Alarm Rule은 <em>N일 전 알림</em></div>
     <div class="grid2">
-      <div class="card">
-        <h4>기본 적용 (Default System)</h4>
-        <p>"기본 적용 Product Type"을 체크하면, 그 Product Type(SoC, Sensor …)의 Project나 Revision이 생길 때 이 System이 <b>자동으로 추가</b>됩니다(<span class="st need">입력 필요</span> 상태로 시작).</p>
-        <ul>
-          <li>P System은 Project가 생길 때, PR System은 Revision이 생길 때</li>
-          <li>선행 System이 기본 목록에 없으면 경고</li>
-          <li>[기존 진행 중 Project에 적용…]으로 이미 있는 Project에도 넣을 수 있음</li>
-          <li>기본 System인데 빠져 있으면 System 추가 화면에서 추천</li>
-        </ul>
-      </div>
-      <div class="card">
-        <h4>Alarm Rule (Milestone 알람)</h4>
-        <p>"이 System은 이 Product Type의 이 Milestone <b>N일 전</b>까지 등록되어야 한다"는 규칙입니다.</p>
-        <ul>
-          <li>구성: Product Type, Milestone, D-N 목록(예: 30, 14, 7)</li>
-          <li>대상: 아직 추가 전이거나 <span class="st need">입력 필요</span>인 건</li>
-          <li>받는 사람: Project 생성자, 그 Project에 등록한 적 있는 사람, System Owner</li>
-          <li>PR은 그 Revision의 Milestone, P는 가장 이른 Revision의 Milestone 기준</li>
-          <li>Milestone이 지나면 메일은 멈추고 추천에 "D+N"으로 남음</li>
-        </ul>
-      </div>
+      <div class="card blue"><div class="ic">⚡</div><div class="t">기본 적용</div>
+        <div class="flow" style="margin:10px 0"><div class="node"><div class="d">SoC Project 생성</div></div><div class="arrow">→</div><div class="node"><div class="d">JIRA Dashboard<br><span class="st need">입력 필요</span></div></div></div>
+        <div class="d">P는 Project, PR은 Revision이 생길 때</div></div>
+      <div class="card blue"><div class="ic">⏰</div><div class="t">Alarm Rule</div>
+        <div class="flow" style="margin:10px 0"><div class="node"><div class="d">D-30</div></div><div class="arrow">→</div><div class="node"><div class="d">D-14</div></div><div class="arrow">→</div><div class="node"><div class="d">D-7</div></div><div class="arrow">→</div><div class="node green"><div class="d"><b>ML2</b></div></div></div>
+        <div class="d">추가 전이거나 입력 필요인 건에만 메일</div></div>
     </div>
+    <details class="more"><summary></summary><div class="inner">
+      기본 적용은 [기존 진행 중 Project에 적용…]으로 이미 있는 Project에도 넣을 수 있고, 선행이 기본 목록에 없으면 경고합니다. 알람 수신자는 Project 생성자, 그 Project에 등록한 적 있는 사람, System Owner입니다. PR은 그 Revision의 Milestone, P는 가장 이른 Revision의 Milestone이 기준입니다. Milestone이 지나면 메일은 멈추고 추천에 "D+N"으로 남습니다.
+    </div></details>
   </div>
 </section>
 
-<!-- ================================================================ 7 -->
-<section class="chapter" id="ch7" data-toc="7. 담당자 View · PIVOT SQL">
-  <div class="slide" data-title="7. 담당자 View">
-    <div class="slide-chapter">7. 담당자 View · PIVOT SQL</div>
-    <div class="chapter-head"><span class="chapter-num">7</span><h2>담당자 View와 PIVOT SQL</h2></div>
-    <p class="lead">Sync를 쓰지 않아도, 담당자 계정에 SELECT 권한을 받아 View로 등록 현황과 값을 읽을 수 있습니다.</p>
-    <div class="table-wrap"><table>
-      <tr><th>View (DB 이름)</th><th>1행</th><th>주요 열</th></tr>
-      <tr><td><code>R_V_REG_SUMMARY</code></td><td>Registration 1건</td><td>SYSTEM_CODE, PROJECT_CODE, REVISION_NAME, STATUS, MISSING_CNT, SUPPORT_END_EFF, VERSION_NO, HEALTH_STATUS, UPDATED_AT</td></tr>
-      <tr><td><code>R_V_REG_VALUE</code></td><td>값 1개 (세로형)</td><td>SYSTEM_CODE, PROJECT_CODE, REVISION_NAME, SECTION_KEY, ITEM_NAME, INPUT_KEY, VALUE_SEQ, VALUE_TEXT, VALUE_SOURCE, IN_VERSION_YN</td></tr>
-    </table></div>
-    <h4>예: 등록 완료된 JIRA Dashboard의 Dashboard 값 읽기</h4>
-<pre><code><span class="k">SELECT</span> V.PROJECT_CODE, V.ITEM_NAME, V.INPUT_KEY, V.VALUE_TEXT
-  <span class="k">FROM</span> R_V_REG_VALUE V
-  <span class="k">JOIN</span> R_V_REG_SUMMARY S
-    <span class="k">ON</span> S.SYSTEM_CODE = V.SYSTEM_CODE <span class="k">AND</span> S.PROJECT_CODE = V.PROJECT_CODE
- <span class="k">WHERE</span> V.SYSTEM_CODE = 'JIRA_DASHBOARD'     <span class="c">-- 1장에서 정한 System Code</span>
-   <span class="k">AND</span> V.SECTION_KEY = 'dashboard'          <span class="c">-- Item별 Input Group의 Section Key</span>
-   <span class="k">AND</span> S.STATUS      = 'IN_PROGRESS'        <span class="c">-- 등록 완료만</span>
- <span class="k">ORDER BY</span> V.PROJECT_CODE, V.ITEM_NAME, V.INPUT_KEY</code></pre>
-    <ul>
-      <li>조건에는 바뀔 수 있는 System Group이나 이름이 아니라 <b><code>SYSTEM_CODE</code></b>를 씁니다. 1장에서 Code를 신중히 정해야 하는 이유입니다.</li>
-      <li>P System은 <code>REVISION_NAME</code>이 비어 있습니다. PR System은 Project와 Revision을 함께 맞추세요.</li>
-      <li>권한은 <code>db/grants/owner_views.sql</code> 템플릿으로 받습니다.</li>
-    </ul>
-  </div>
-
-  <div class="slide" data-title="7-1. PIVOT SQL">
-    <div class="slide-chapter">7. 담당자 View · PIVOT SQL</div>
-    <h3 style="margin-top:0">PIVOT SQL: 가로형으로 바로 받기</h3>
-    <p>S8 <b>PIVOT SQL</b> 탭에서 기준 버전과 Section(Group)을 고르면, Input이 열이 되는 조회 SQL을 만들어 줍니다. [복사]해서 내 System에서 그대로 쓰면 됩니다.</p>
+<!-- ========================================================== 7 -->
+<section class="chapter" id="ch7" data-toc="7. 담당자 View · PIVOT">
+  <div class="slide" data-title="7. View와 PIVOT SQL">
+    <div class="kicker">7 · 담당자 View · PIVOT SQL</div>
+    <div class="msg"><em>SYSTEM_CODE</em>로 내 System의 값을 읽고, PIVOT SQL로 <em>가로로</em> 펼칩니다</div>
     <div class="grid2">
       <div>
-        <h4>Section = Common</h4>
-        <div class="table-wrap"><table style="font-size:12.5px">
-          <tr><th>PROJECT_CODE</th><th>STATUS</th><th>"jira_project_key"</th></tr>
-          <tr><td>ABC</td><td>IN_PROGRESS</td><td>ABC</td></tr>
-          <tr><td>DEF</td><td>INCOMPLETE</td><td></td></tr>
-        </table></div>
-        <p class="help">Registration마다 1행. 값이 없는 Registration도 빈 행으로 나옵니다.</p>
+        <div class="help" style="font-weight:700">R_V_REG_VALUE (세로형 · 값 1개 = 1행)</div>
+        <table style="font-size:12.5px">
+          <tr><th>ITEM_NAME</th><th>INPUT_KEY</th><th>VALUE_TEXT</th></tr>
+          <tr><td>ABC 버그 현황</td><td>jql</td><td>project = ABC …</td></tr>
+          <tr><td>ABC 버그 현황</td><td>jira_type</td><td>Bug</td></tr>
+          <tr><td>회귀 테스트</td><td>jql</td><td>labels = reg …</td></tr>
+          <tr><td>회귀 테스트</td><td>jira_type</td><td>Task</td></tr>
+        </table>
       </div>
       <div>
-        <h4>Section = Dashboard</h4>
-        <div class="table-wrap"><table style="font-size:12.5px">
-          <tr><th>PROJECT_CODE</th><th>ITEM_NAME</th><th>"jql"</th><th>"jira_type"</th></tr>
-          <tr><td>ABC</td><td>ABC 버그 현황</td><td>project = ABC …</td><td>Bug</td></tr>
-          <tr><td>ABC</td><td>회귀 테스트</td><td>labels = reg …</td><td>Task</td></tr>
-        </table></div>
-        <p class="help">Item별 Input Group이면 <code>ITEM_NAME</code> 열이 붙고 Item마다 1행.</p>
+        <div class="help" style="font-weight:700">PIVOT SQL 탭에서 복사 (가로형 · Item = 1행)</div>
+        <table style="font-size:12.5px">
+          <tr><th>ITEM_NAME</th><th>"jql"</th><th>"jira_type"</th></tr>
+          <tr><td>ABC 버그 현황</td><td>project = ABC …</td><td>Bug</td></tr>
+          <tr><td>회귀 테스트</td><td>labels = reg …</td><td>Task</td></tr>
+        </table>
+        <p class="help">Input Key가 그대로 열 이름이 됩니다.</p>
       </div>
     </div>
-    <ul>
-      <li>열 이름은 Input Key를 큰따옴표로 감싼 소문자(<code>"jira_project_key"</code>)입니다. 2장에서 읽기 좋은 Key를 정하면 여기서 편합니다.</li>
-      <li>다중 값은 <code>, </code>로 이어집니다. "등록 완료만"을 켜면 <code>STATUS = 'IN_PROGRESS'</code>만 나옵니다.</li>
-      <li>새 버전에서 빠진 Input의 값은 View에 <code>IN_VERSION_YN = 'N'</code>으로 남습니다.</li>
-    </ul>
+<pre><code><span class="k">SELECT</span> * <span class="k">FROM</span> R_V_REG_VALUE
+ <span class="k">WHERE</span> SYSTEM_CODE = <span class="b">'JIRA_DASHBOARD'</span> <span class="k">AND</span> SECTION_KEY = <span class="b">'dashboard'</span></code></pre>
+    <details class="more"><summary></summary><div class="inner">
+      <code>R_V_REG_SUMMARY</code>는 Registration 1건이 1행(STATUS, MISSING_CNT, SUPPORT_END_EFF, HEALTH_STATUS 등)입니다. 등록 완료만 보려면 이 View의 <code>STATUS = 'IN_PROGRESS'</code>와 조인하거나, PIVOT SQL의 "등록 완료만"을 켭니다. 조건에는 바뀔 수 있는 이름이나 System Group이 아니라 <code>SYSTEM_CODE</code>를 씁니다. P System은 <code>REVISION_NAME</code>이 비어 있습니다. 권한은 <code>db/grants/owner_views.sql</code> 템플릿으로 받습니다.
+    </div></details>
   </div>
 </section>
 
-<!-- ================================================================ 8 -->
-<section class="chapter" id="ch8" data-toc="마무리 · 체크리스트">
-  <div class="slide" data-title="마무리 체크리스트">
-    <div class="slide-chapter">마무리</div>
-    <h2>내 System 등록 체크리스트</h2>
-    <p>설명회가 끝나면 이 순서대로 담당 System을 만들어 주세요. 체크 표시는 이 브라우저에만 남습니다.</p>
+<!-- ========================================================== 마무리 -->
+<section class="chapter" id="ch8" data-toc="마무리">
+  <div class="slide" data-title="체크리스트">
+    <div class="kicker">마무리</div>
+    <div class="msg">설명회 후 <em>이 순서대로</em> 내 System을 만들어 주세요</div>
     <div class="checklist" id="checklist"></div>
-    <div class="row"><button class="btn sm" id="ckReset">체크 모두 지우기</button></div>
+    <div class="row"><button class="btn sm" id="ckReset">체크 모두 지우기</button><span class="help">체크는 이 브라우저에만 남습니다.</span></div>
   </div>
 
   <div class="slide" data-title="자주 묻는 질문">
-    <div class="slide-chapter">마무리</div>
-    <h2>자주 묻는 질문</h2>
-    <h4>Q. Input Group을 만들면 SQL에서 그 Group으로 값을 고를 수 있나요?</h4>
-    <p>아니요. Input Group은 화면 표시 전용이라 Key가 없고 View에도 나오지 않습니다. SQL에서 고를 수 있는 것은 Item별 Input Group의 <code>SECTION_KEY</code>입니다.</p>
-    <h4>Q. 나중에 Common Input을 Item마다 받게 바꿀 수 있나요?</h4>
-    <p>옮길 수는 없습니다. Item별 Input Group 안에 새 Input Key로 새 Input을 만들고 새 버전을 발행한 뒤, 필요하면 버전 · 일괄 적용으로 기존 Registration을 옮깁니다.</p>
-    <h4>Q. Input이 하나도 없는 System도 되나요?</h4>
-    <p>됩니다. 등록 자체가 의미인 System이며, 누락 수가 늘 0이라 추가하면 바로 <span class="st progress">등록 완료</span>입니다.</p>
-    <h4>Q. 다른 ADMIN이 내 System을 고칠 수 있나요?</h4>
-    <p>네. ADMIN이면 누구나 모든 System을 정의·수정할 수 있고, 대신 변경은 이력으로 남습니다.</p>
-    <h4>Q. 발행했는데 사용자에게 안 보여요.</h4>
-    <p>기본 정보의 "System 사용"이 꺼져 있지 않은지 확인하세요. 사용 중지면 새로 추가할 수 없습니다.</p>
-    <h4>Q. 선행을 지정했는데 사용자가 선행 없이 후행만 추가했어요.</h4>
-    <p>선행은 조건이 아니라 안내라서 가능합니다. Link Input이 있으면 그 칸이 비어 후행이 <span class="st need">입력 필요</span>로 남고, 칸에 [JIRA Dashboard 추가 →] 바로 가기가 보입니다.</p>
+    <div class="kicker">마무리</div>
+    <div class="msg">자주 묻는 질문</div>
+    <details class="faq"><summary>Input Group으로 SQL에서 값을 고를 수 있나요?</summary><p>아니요. Input Group은 표시 전용이라 Key가 없습니다. SQL에서 고를 수 있는 것은 Item별 Input Group의 <code>SECTION_KEY</code>입니다.</p></details>
+    <details class="faq"><summary>Common Input을 나중에 Item마다 받게 바꿀 수 있나요?</summary><p>옮길 수는 없습니다. Item별 Input Group 안에 새 Input Key로 새 Input을 만들어 새 버전을 발행하고, 필요하면 일괄 적용으로 기존 Registration을 옮깁니다.</p></details>
+    <details class="faq"><summary>Input이 하나도 없는 System도 되나요?</summary><p>됩니다. 추가하면 바로 등록 완료입니다. 등록 여부 자체가 의미인 System에 씁니다.</p></details>
+    <details class="faq"><summary>다른 ADMIN이 내 System을 고칠 수 있나요?</summary><p>네. ADMIN이면 누구나 수정할 수 있고, 변경은 이력으로 남습니다.</p></details>
+    <details class="faq"><summary>발행했는데 사용자에게 안 보여요.</summary><p>기본 정보의 "System 사용"이 꺼져 있지 않은지 확인하세요.</p></details>
+    <details class="faq"><summary>선행 없이 후행만 추가됐어요.</summary><p>선행은 안내라서 가능합니다. Link 칸이 비어 후행이 입력 필요로 남고, 그 칸에 [JIRA Dashboard 추가 →] 바로 가기가 보입니다.</p></details>
   </div>
 </section>
 
-<p class="footer-note">근거 문서: CONTEXT.md, docs/spec.md, docs/ui/screens.md, docs/erd.md. 규칙이 바뀌면 이 안내서보다 그 문서들이 우선합니다. 예시의 선택지 값과 테이블 이름(JIRA_DASHBOARD_CFG, JIRA_DASHBOARD_STATUS, JIRA_TYPE_MASTER)은 가상입니다.</p>
+<p class="footer-note">근거: CONTEXT.md, docs/spec.md, docs/ui/screens.md, docs/erd.md. 규칙이 바뀌면 그 문서들이 우선합니다. 선택지 값과 테이블 이름(JIRA_DASHBOARD_CFG, JIRA_DASHBOARD_STATUS, JIRA_TYPE_MASTER)은 가상입니다.</p>
 </main>
 </div>
 
@@ -1281,16 +1024,15 @@ body.present .slide-chapter { display: block; }
     return '<span class="st ' + kind + '">' + m[kind] + "</span>";
   }
 
-  /* ---------- TOC ---------- */
+  /* TOC */
   var toc = $("#toc");
   $$("section.chapter").forEach(function (sec) {
     var a = document.createElement("a");
-    a.href = "#" + sec.id; a.textContent = sec.dataset.toc; a.dataset.sec = sec.id;
-    if (sec.dataset.must) a.innerHTML = esc(sec.dataset.toc) + '<span class="must">필수</span>';
+    a.innerHTML = esc(sec.dataset.toc) + (sec.dataset.must ? '<span class="must">필수</span>' : "");
     toc.appendChild(a);
     $$(".slide", sec).forEach(function (sl, i) {
-      if (!sl.id) sl.id = sec.id + "-" + i;
-      if (i === 0) return;
+      sl.id = i === 0 ? sec.id + "-s" : sec.id + "-" + i;
+      if (i === 0) { a.href = "#" + sl.id; return; }
       var b = document.createElement("a");
       b.href = "#" + sl.id; b.className = "lv2"; b.textContent = sl.dataset.title.replace(/^\d+(-\d+)?\.\s*/, "");
       toc.appendChild(b);
@@ -1306,10 +1048,10 @@ body.present .slide-chapter { display: block; }
     $$(".slide").forEach(function (s) { io.observe(s); });
   }
   $$(".flow .node[data-go]").forEach(function (n) {
-    n.addEventListener("click", function () { var t = document.getElementById(n.dataset.go); if (t) t.scrollIntoView(); });
+    n.addEventListener("click", function () { var t = document.getElementById(n.dataset.go + "-s"); if (t) t.scrollIntoView(); });
   });
 
-  /* ---------- Key generation (spec: Key 자동 생성) ---------- */
+  /* Key generation (spec → Key 자동 생성) */
   function makeKey(label, upper, prefix) {
     var s = upper ? label.toUpperCase() : label.toLowerCase();
     s = s.replace(upper ? /[^A-Z0-9]+/g : /[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
@@ -1322,7 +1064,7 @@ body.present .slide-chapter { display: block; }
     function upd() {
       var k = makeKey(inp.value, upper, prefix);
       $(outSel).textContent = k || "—";
-      $(msgSel).innerHTML = k ? "" : '<span class="err-text">이름에 영문·숫자가 없어 자동으로 만들 수 없습니다. 직접 입력하세요.</span>';
+      $(msgSel).innerHTML = k ? "" : '<span class="err-text">영문·숫자가 없어 자동으로 만들 수 없습니다 → 직접 입력</span>';
       if (extra) extra(k);
     }
     inp.addEventListener("input", upd); upd();
@@ -1331,32 +1073,29 @@ body.present .slide-chapter { display: block; }
   var setSys = bindKeyDemo("#sysName", "#sysCode", "#sysCodeMsg", true, "SYS_");
   $$("[data-sysname]").forEach(function (b) { b.addEventListener("click", function () { setSys(b.dataset.sysname); }); });
   var setIn = bindKeyDemo("#inLabel", "#inKey", "#inKeyMsg", false, "in_", function (k) {
-    $("#inKeyUse").innerHTML = k ? "쓰는 곳: <code>:in_" + esc(k) + "</code> · <code>{{in." + esc(k) + "}}</code> · <code>INPUT_KEY = '" + esc(k) + "'</code>" : "";
+    var kk = esc(k || "<key>");
+    $("#inKeyUse").innerHTML =
+      '<div><span class="anno b">1</span><span><b>쿼리 바인드</b><br><code>:in_' + kk + "</code></span></div>" +
+      '<div><span class="anno b">2</span><span><b>Action 템플릿</b><br><code>{{in.' + kk + "}}</code></span></div>" +
+      '<div><span class="anno b">3</span><span><b>담당자 View</b><br><code>INPUT_KEY = \'' + kk + "'</code></span></div>" +
+      '<div><span class="anno b">4</span><span><b>PIVOT SQL 열</b><br><code>"' + kk + '"</code></span></div>';
   });
   $$("[data-inlabel]").forEach(function (b) { b.addEventListener("click", function () { setIn(b.dataset.inlabel); }); });
 
-  /* ---------- Button type demo ---------- */
   $$("#btnTypeDemo button").forEach(function (b) { b.addEventListener("click", function () { b.classList.toggle("primary"); }); });
 
-  /* ---------- Scope quiz ---------- */
+  /* Scope quiz */
   (function () {
     var box = $("#scopeQuiz");
-    var qs = [
-      { q: "EVT0과 EVT1에서 이 System에 넣을 값이 달라질 수 있나요?", y: 1 },
-      { q: "Revision마다 다른 목록(Block, Label)을 Item으로 골라야 하나요?", y: 1 },
-      { q: "상태 체크·Sync·조회 쿼리에서 Revision(:revision)으로 구분해야 하나요?", y: 1 }
-    ];
+    var qs = ["EVT0과 EVT1의 값이 달라질 수 있나요?", "Revision마다 다른 목록(Block, Label)에서 골라야 하나요?", "쿼리에서 Revision으로 구분해야 하나요?"];
     var ans = [null, null, null];
     function render() {
       var h = "";
-      qs.forEach(function (x, i) {
-        h += '<div class="row" style="margin:6px 0; justify-content:space-between; flex-wrap:nowrap"><span style="font-size:14px">' + (i + 1) + ". " + x.q + '</span><span class="seg" data-i="' + i + '"><button data-v="1" class="' + (ans[i] === 1 ? "on" : "") + '">예</button><button data-v="0" class="' + (ans[i] === 0 ? "on" : "") + '">아니요</button></span></div>';
+      qs.forEach(function (q, i) {
+        h += '<div class="row" style="margin:5px 0; justify-content:space-between; flex-wrap:nowrap"><span style="font-size:14px">' + q + '</span><span class="seg" data-i="' + i + '"><button data-v="1" class="' + (ans[i] === 1 ? "on" : "") + '">예</button><button data-v="0" class="' + (ans[i] === 0 ? "on" : "") + '">아니요</button></span></div>';
       });
-      var done = ans.every(function (a) { return a !== null; });
-      var anyYes = ans.some(function (a) { return a === 1; });
-      if (anyYes) h += '<div class="callout key" style="margin-bottom:0"><b>PR · Revision마다 각각</b>을 권합니다. 사용자는 Revision마다 이 System을 따로 추가하고 값을 넣습니다.</div>';
-      else if (done) h += '<div class="callout key" style="margin-bottom:0"><b>P · Project마다 한 번</b>을 권합니다. JIRA Dashboard처럼 Project 전체에 하나의 값이면 충분합니다.</div>';
-      else h += '<p class="help">질문에 답하면 추천이 나옵니다.</p>';
+      if (ans.some(function (a) { return a === 1; })) h += '<div class="tree"><div class="ans">→ <b>PR · Revision마다 각각</b></div></div>';
+      else if (ans.every(function (a) { return a === 0; })) h += '<div class="tree"><div class="ans">→ <b>P · Project마다 한 번</b> (JIRA Dashboard처럼)</div></div>';
       box.innerHTML = h;
       $$(".seg", box).forEach(function (sg) {
         $$("button", sg).forEach(function (b) { b.addEventListener("click", function () { ans[+sg.dataset.i] = +b.dataset.v; render(); }); });
@@ -1365,91 +1104,74 @@ body.present .slide-chapter { display: block; }
     render();
   })();
 
-  /* ---------- Group concept demo ---------- */
+  /* Group demo */
   (function () {
     var mode = "a";
     function render() {
       $$("#grpSeg button").forEach(function (b) { b.classList.toggle("on", b.dataset.g === mode); });
       if (mode === "a") {
-        $("#grpDef").innerHTML =
-          '<div class="zone common"><div class="zone-head">Common</div><div class="zone-body help">Jira Project Key</div></div>' +
-          '<div class="zone group"><div class="zone-head">실행 설정 <span class="help">Input Group · 아래 정보를 한 번 입력</span></div><div class="zone-body help">실행 환경 · 실행 모드</div></div>';
-        $("#grpUser").innerHTML = '<div class="mock"><div class="mock-body">' +
-          '<div class="zone common"><div class="zone-head">Common</div><div class="zone-body"><div class="f"><span class="l">Jira Project Key</span><input type="text" value="ABC"></div></div></div>' +
-          '<div class="zone common"><div class="zone-head">실행 설정</div><div class="zone-body"><div class="f"><span class="l">실행 환경</span><input type="text" value="Linux"></div><div class="f"><span class="l">실행 모드</span><input type="text" value="Nightly"></div></div></div>' +
-          "</div></div>";
-        $("#grpNote").innerHTML = '<b class="t">값은 Project에 한 벌</b>"실행 설정"은 제목일 뿐입니다. 저장되는 값은 Group이 없을 때와 똑같습니다(실행 환경 1개, 실행 모드 1개). Group을 지워도 Input은 Common으로 옮겨질 뿐 값은 그대로입니다.';
+        $("#grpDef").innerHTML = '<div class="zone blue"><div class="zh">실행 설정 <span class="tag blue">Input Group</span></div><div class="zb help">실행 환경 · 실행 모드</div></div>';
+        $("#grpUser").innerHTML = '<div class="mock"><div class="mock-body"><div class="zone"><div class="zh">실행 설정</div><div class="zb"><div class="f"><span class="l">실행 환경</span><input type="text" value="Linux" readonly aria-label="예시"></div><div class="f"><span class="l">실행 모드</span><input type="text" value="Nightly" readonly aria-label="예시"></div></div></div></div></div>';
+        $("#grpNote").innerHTML = '정의 1벌 → 화면 <span style="color:var(--primary)">1벌</span> (제목만 붙음)';
       } else {
-        $("#grpDef").innerHTML =
-          '<div class="zone common"><div class="zone-head">Common</div><div class="zone-body help">Jira Project Key</div></div>' +
-          '<div class="zone items"><div class="zone-head">Dashboard <span class="help">Item별 Input Group · User Defined</span></div><div class="zone-body help">JQL · Jira Type <br><b>정의는 한 벌만</b></div></div>';
-        $("#grpUser").innerHTML = '<div class="mock"><div class="mock-body">' +
-          '<div class="zone common"><div class="zone-head">Common</div><div class="zone-body"><div class="f"><span class="l">Jira Project Key</span><input type="text" value="ABC"></div></div></div>' +
-          '<div class="zone common"><div class="zone-head">Dashboard</div><div class="zone-body">' +
-          '<div class="row" style="flex-wrap:nowrap"><input type="text" placeholder="예: ABC 버그 현황"><button class="btn sm">Dashboard 추가</button></div>' +
-          '<div class="itemcard"><div class="ih">ABC 버그 현황 <span class="tag">입력 완료</span></div><div class="ib"><div class="f"><span class="l">JQL</span><input type="text" value="project = ABC AND type = Bug"></div><div class="f"><span class="l">Jira Type</span><select><option>Bug</option></select></div></div></div>' +
-          '<div class="itemcard"><div class="ih">회귀 테스트 <span class="tag">입력 완료</span></div><div class="ib"><div class="f"><span class="l">JQL</span><input type="text" value="labels = regression"></div><div class="f"><span class="l">Jira Type</span><select><option>Task</option></select></div></div></div>' +
+        $("#grpDef").innerHTML = '<div class="zone orange"><div class="zh">Dashboard <span class="tag orange">Item별 · User Defined</span></div><div class="zb help">JQL · Jira Type</div></div>';
+        $("#grpUser").innerHTML = '<div class="mock"><div class="mock-body"><div class="zone"><div class="zh">Dashboard</div><div class="zb">' +
+          '<div class="itemcard"><div class="ih">ABC 버그 현황</div><div class="ib"><div class="f"><span class="l">JQL</span><input type="text" value="project = ABC" readonly aria-label="예시"></div><div class="f"><span class="l">Jira Type</span><input type="text" value="Bug" readonly aria-label="예시"></div></div></div>' +
+          '<div class="itemcard"><div class="ih">회귀 테스트</div><div class="ib"><div class="f"><span class="l">JQL</span><input type="text" value="labels = regression" readonly aria-label="예시"></div><div class="f"><span class="l">Jira Type</span><input type="text" value="Task" readonly aria-label="예시"></div></div></div>' +
+          '<div class="itemcard closed"><div class="ih">릴리스 현황 <span class="sum">…</span></div></div>' +
           "</div></div></div></div>";
-        $("#grpNote").innerHTML = '<b class="t">값은 Item(Dashboard) 수만큼</b>ADMIN은 JQL과 Jira Type을 <b>한 번만</b> 정의했지만, 사용자가 Dashboard를 2개 추가하면 JQL·Jira Type 값도 2벌 저장됩니다. 값마다 어느 Dashboard의 것인지(Item 이름)가 함께 남습니다.';
+        $("#grpNote").innerHTML = '정의 1벌 → 화면 <span style="color:var(--orange)">Dashboard 수만큼 (3벌)</span>';
       }
     }
     $$("#grpSeg button").forEach(function (b) { b.addEventListener("click", function () { mode = b.dataset.g; render(); }); });
     render();
   })();
 
-  /* ---------- Decision tree ---------- */
+  /* Decision tree */
   (function () {
-    var box = $("#tree");
-    var path = [];
+    var box = $("#tree"), path = [];
     var nodes = {
-      start: { q: "이 정보를 Project(또는 Revision)에 몇 번 받나요?", a: [["한 번만", "once"], ["여러 벌 (대상마다 같은 질문 반복)", "many"]] },
-      once: { q: "관련된 다른 Input과 제목 아래 묶어 보여 주고 싶나요?", a: [["예", "R_group"], ["아니요", "R_common"]] },
-      many: { q: "반복할 대상(Item)의 목록이 DB에 이미 있나요? (예: Revision의 Block 목록)", a: [["예, 목록에서 골라야 함", "list"], ["아니요, 사용자가 이름을 붙임", "R_ud"]] },
-      list: { q: "이 System의 Scope는?", a: [["PR (Revision별)", "R_listed"], ["P (Project 공통)", "R_ud_p"]] }
+      start: { q: "이 정보를 Project(또는 Revision)에 몇 번 받나요?", a: [["한 번", "once"], ["여러 벌", "many"]] },
+      once: { q: "다른 Input과 제목 아래 묶어 보여 주고 싶나요?", a: [["예", "R_group"], ["아니요", "R_common"]] },
+      many: { q: "Item 이름은 어디서 오나요?", a: [["사용자가 직접 짓는다", "R_ud"], ["DB 목록에서 고른다 (Block, Label)", "list"]] },
+      list: { q: "이 System의 Scope는?", a: [["PR", "R_listed"], ["P", "R_ud_p"]] }
     };
     var results = {
-      R_common: "<b>Common</b>에 그대로 추가하세요. 예: Jira Project Key",
-      R_group: "<b>Input Group</b>을 만들고 그 안에 넣으세요(관련된 Input을 한곳에 모으기). 표시만 묶이고 값은 한 번입니다. 예: '실행 설정' 아래 실행 환경·실행 모드",
-      R_ud: "<b>Item별 Input Group · User Defined</b>를 만들고 그 안에서 새 Input을 추가하세요. 사용자가 이름을 붙여 Item을 추가합니다. 예: Dashboard마다 JQL·Jira Type",
-      R_listed: "<b>Item별 Input Group · 목록형 Item Type</b>(Block, Label 등)을 고르세요. 사용자는 목록 쿼리 결과에서 Item을 고릅니다. 원하는 타입이 없으면 기준 정보에서 추가합니다.",
-      R_ud_p: "P System에서는 Revision이 필요한 목록형(Block, Label)을 쓸 수 없습니다. <b>User Defined</b>로 받거나, Revision마다 받아야 한다면 Scope를 PR로 검토하세요."
+      R_common: "→ <b>Common</b>에 추가 (예: Jira Project Key)",
+      R_group: "→ <b>Input Group</b> 안에 추가 (예: 실행 설정 › 실행 환경)",
+      R_ud: "→ <b>Item별 Input Group · User Defined</b> 안에 새로 추가 (예: Dashboard › JQL)",
+      R_listed: "→ <b>Item별 Input Group · 목록형 Item Type</b> (없는 타입은 기준 정보에서 추가)",
+      R_ud_p: "→ P System은 목록형을 쓸 수 없습니다. <b>User Defined</b>로 받거나 Scope를 PR로 검토"
     };
     function render() {
       var h = "", cur = "start";
       for (var i = 0; ; i++) {
         var n = nodes[cur];
         h += '<div class="q"><div class="qt">' + n.q + '</div><div class="row">';
-        n.a.forEach(function (o) { h += '<button class="btn sm' + (path[i] === o[1] ? " primary" : "") + '" data-i="' + i + '" data-to="' + o[1] + '">' + o[0] + "</button>"; });
+        n.a.forEach(function (o) { h += '<button class="btn' + (path[i] === o[1] ? " primary" : "") + '" data-i="' + i + '" data-to="' + o[1] + '">' + o[0] + "</button>"; });
         h += "</div></div>";
         if (path[i] === undefined) break;
         cur = path[i];
         if (results[cur]) { h += '<div class="ans">' + results[cur] + "</div>"; break; }
       }
       box.innerHTML = h;
-      $$("button", box).forEach(function (b) {
-        b.addEventListener("click", function () { path = path.slice(0, +b.dataset.i); path.push(b.dataset.to); render(); });
-      });
+      $$("button", box).forEach(function (b) { b.addEventListener("click", function () { path = path.slice(0, +b.dataset.i); path.push(b.dataset.to); render(); }); });
     }
     render();
   })();
 
-  /* ---------- Regex demo ---------- */
+  /* Regex */
   (function () {
+    var re = /^[A-Z][A-Z0-9_]*$/;
     function upd() {
-      var p = $("#rxPat").value, v = $("#rxVal").value, out = $("#rxOut");
-      if (!p) { out.innerHTML = '<span class="help">정규식이 비어 있으면 검사하지 않습니다.</span>'; return; }
-      try {
-        var ok = new RegExp(p).test(v);
-        out.innerHTML = ok ? '<span class="ok-text" style="font-size:14px">✓ 저장됩니다</span>' : '<span class="err-text" style="font-size:14px">✕ 형식이 맞지 않아 저장되지 않습니다</span>';
-      } catch (e) { out.innerHTML = '<span class="err-text">정규식이 올바르지 않습니다</span>'; }
+      $("#rxOut").innerHTML = re.test($("#rxVal").value) ? '<span class="ok-text">✓ 저장됩니다</span>' : '<span class="err-text">✕ 형식이 맞지 않아 저장되지 않습니다</span>';
     }
-    $("#rxPat").addEventListener("input", upd); $("#rxVal").addEventListener("input", upd); upd();
+    $("#rxVal").addEventListener("input", upd); upd();
   })();
 
-  /* ---------- JIRA Dashboard simulator ---------- */
+  /* JIRA Dashboard simulator */
   (function () {
-    var items = []; // {name, jql, type, open}
-    var saved = null; // snapshot after save
+    var items = [], saved = null;
     function missingOf(snap) {
       var m = { common: 0, items: 0, perItem: {} };
       if (!snap.key.trim()) m.common++;
@@ -1457,51 +1179,46 @@ body.present .slide-chapter { display: block; }
       snap.items.forEach(function (it) { var c = it.jql.trim() ? 0 : 1; m.perItem[it.name] = c; m.items += c; });
       return m;
     }
-    function snapshot() { return { key: $("#simKey").value, items: items.map(function (i) { return { name: i.name, jql: i.jql, type: i.type }; }) }; }
+    function snapshot() { return { key: $("#simKey").value, items: items.map(function (i) { return { name: i.name, jql: i.jql, type: i.type, src: i.typeSrc }; }) }; }
     function leftText(n) { return n === 0 ? "✓" : "필수 " + n + "개 남음"; }
     function renderItems() {
-      var box = $("#simItems"), h = "";
-      var miss = saved ? missingOf(saved) : null;
+      var box = $("#simItems"), h = "", miss = saved ? missingOf(saved) : null;
       items.forEach(function (it, idx) {
-        var stTag = "";
-        if (miss && miss.perItem.hasOwnProperty(it.name)) stTag = miss.perItem[it.name] ? '<span class="tag" style="background:var(--st-need-bg);color:var(--st-need)">입력 필요 ' + miss.perItem[it.name] + "</span>" : '<span class="tag">입력 완료</span>';
-        h += '<div class="itemcard' + (it.open ? "" : " closed") + '" data-idx="' + idx + '">' +
-          '<div class="ih"><span>' + esc(it.name) + "</span>" + (it.open ? "" : '<span class="sum">' + esc(it.jql || "—") + " · " + esc(it.type) + "</span>") + stTag + '<button class="x" title="삭제" data-del="' + idx + '">×</button></div>' +
-          '<div class="ib"><div class="f"><span class="l">JQL<span class="r">*</span></span><input type="text" data-jql="' + idx + '" value="' + esc(it.jql) + '" placeholder="예: project = ABC AND type = Bug"></div>' +
+        var tg = "";
+        if (miss && miss.perItem.hasOwnProperty(it.name)) tg = miss.perItem[it.name] ? '<span class="tag orange">입력 필요 ' + miss.perItem[it.name] + "</span>" : '<span class="tag">입력 완료</span>';
+        h += '<div class="itemcard' + (it.open ? "" : " closed") + '" data-idx="' + idx + '"><div class="ih"><span>' + esc(it.name) + "</span>" +
+          (it.open ? "" : '<span class="sum">' + esc(it.jql || "—") + " · " + esc(it.type) + "</span>") + tg + '<button class="x" title="삭제" data-del="' + idx + '">×</button></div>' +
+          '<div class="ib"><div class="f"><span class="l">JQL<span class="r">*</span></span><input type="text" data-jql="' + idx + '" value="' + esc(it.jql) + '" placeholder="예: project = ABC"></div>' +
           '<div class="f"><span class="l">Jira Type<span class="r">*</span></span><div class="row" style="flex-wrap:nowrap"><select data-type="' + idx + '">' +
           ["Bug", "Task", "Story", "Epic"].map(function (t) { return "<option" + (t === it.type ? " selected" : "") + ">" + t + "</option>"; }).join("") +
           "</select>" + (it.typeSrc === "DEFAULT" ? '<span class="tag def">기본값</span>' : "") + "</div></div></div></div>";
       });
       box.innerHTML = h;
-      $$(".ih", box).forEach(function (hd) {
-        hd.addEventListener("click", function (e) { if (e.target.dataset.del !== undefined) return; var i = +hd.parentNode.dataset.idx; items[i].open = !items[i].open; renderItems(); });
-      });
+      $$(".ih", box).forEach(function (hd) { hd.addEventListener("click", function (e) { if (e.target.dataset.del !== undefined) return; var i = +hd.parentNode.dataset.idx; items[i].open = !items[i].open; renderItems(); }); });
       $$("[data-del]", box).forEach(function (b) { b.addEventListener("click", function () { items.splice(+b.dataset.del, 1); renderItems(); renderCount(); }); });
       $$("[data-jql]", box).forEach(function (inp) { inp.addEventListener("input", function () { items[+inp.dataset.jql].jql = inp.value; }); });
       $$("[data-type]", box).forEach(function (s) { s.addEventListener("change", function () { var it = items[+s.dataset.type]; it.type = s.value; it.typeSrc = "USER"; renderItems(); }); });
     }
     function renderCount() {
       var n = items.length;
-      $("#simCount").innerHTML = n === 0 ? "최소 1개 · Dashboard 0개<br>추가한 Dashboard 없음 · 위에서 이름을 입력해 추가하세요" : "최소 1개 · Dashboard " + n + "개";
-      if (n < 1) $("#simCount").innerHTML += '<br><span class="err-text">Dashboard 1개 이상 필요</span>';
+      $("#simCount").innerHTML = "최소 1개 · Dashboard " + n + "개" + (n < 1 ? ' · <span class="err-text">Dashboard 1개 이상 필요</span>' : "");
     }
     function renderSaved() {
       if (!saved) {
-        $("#simStatus").innerHTML = '<span class="help">아직 저장 전</span>';
-        $("#simCommonLeft").textContent = ""; $("#simItemsLeft").textContent = "";
-        $("#simRows").innerHTML = '<tr><td class="help">[저장]을 누르면 여기에 행이 나옵니다.</td></tr>';
+        $("#simStatus").innerHTML = '<span class="help">저장 전</span>';
+        $("#simRows").innerHTML = '<tr><td class="help">Dashboard를 추가하고 [저장]을 누르세요.</td></tr>';
         return;
       }
       var m = missingOf(saved), total = m.common + m.items;
       $("#simStatus").innerHTML = total ? st("need") : st("progress");
       $("#simCommonLeft").textContent = leftText(m.common);
       $("#simItemsLeft").textContent = leftText(m.items);
-      $("#simBanner").innerHTML = total ? '<span class="err-text">저장했습니다 · 필수 항목 ' + total + "개를 더 입력하면 등록 완료가 됩니다.</span>" : '<span class="ok-text">저장했습니다 · 등록 완료</span>';
-      var rows = '<tr><th>SECTION_KEY</th><th>ITEM_NAME</th><th>INPUT_KEY</th><th>VALUE_TEXT</th><th>VALUE_SOURCE</th></tr>';
-      if (saved.key.trim()) rows += "<tr><td>common</td><td class='help'>(없음)</td><td>jira_project_key</td><td>" + esc(saved.key) + "</td><td>USER</td></tr>";
-      saved.items.forEach(function (it, i) {
+      $("#simBanner").innerHTML = total ? '<span class="err-text">필수 ' + total + "개 남음</span>" : '<span class="ok-text">등록 완료</span>';
+      var rows = "<tr><th>SECTION_KEY</th><th>ITEM_NAME</th><th>INPUT_KEY</th><th>VALUE_TEXT</th><th>출처</th></tr>";
+      if (saved.key.trim()) rows += "<tr><td>common</td><td class='help'>—</td><td>jira_project_key</td><td>" + esc(saved.key) + "</td><td>USER</td></tr>";
+      saved.items.forEach(function (it) {
         if (it.jql.trim()) rows += "<tr class='hl'><td>dashboard</td><td><b>" + esc(it.name) + "</b></td><td>jql</td><td>" + esc(it.jql) + "</td><td>USER</td></tr>";
-        rows += "<tr class='hl'><td>dashboard</td><td><b>" + esc(it.name) + "</b></td><td>jira_type</td><td>" + esc(it.type) + "</td><td>" + (items[i] && items[i].typeSrc === "DEFAULT" ? "DEFAULT" : "USER") + "</td></tr>";
+        rows += "<tr class='hl'><td>dashboard</td><td><b>" + esc(it.name) + "</b></td><td>jira_type</td><td>" + esc(it.type) + "</td><td>" + it.src + "</td></tr>";
       });
       $("#simRows").innerHTML = rows;
     }
@@ -1523,37 +1240,24 @@ body.present .slide-chapter { display: block; }
     renderItems(); renderCount(); renderSaved();
   })();
 
-  /* ---------- Link / Prefill ---------- */
+  /* Link / Prefill */
   (function () {
-    var mode = "link";
-    var pred = { val: "", deact: false };   // saved state of predecessor
-    var succ = "";                          // saved successor value
-    var broken = false;
+    var mode = "link", pred = { val: "", deact: false }, succ = "", broken = false;
     function sync() {
-      if (pred.deact) { broken = true; return; } // value kept
+      if (pred.deact) { broken = true; return; }
       broken = false;
-      if (mode === "link") succ = pred.val;
-      else if (!succ && pred.val) succ = pred.val;
+      if (mode === "link") succ = pred.val; else if (!succ && pred.val) succ = pred.val;
     }
     function render() {
       $$("#lkSeg button").forEach(function (b) { b.classList.toggle("on", b.dataset.m === mode); });
-      var s = $("#lkSucc");
-      s.value = succ;
-      s.readOnly = mode === "link";
+      var s = $("#lkSucc"); s.value = succ; s.readOnly = mode === "link";
       $("#lkSuccSave").disabled = mode === "link";
       $("#lkPredSt").innerHTML = pred.deact ? st("off") : (pred.val ? st("progress") : st("need"));
-      var miss;
-      if (mode === "link") miss = broken || !succ;
-      else miss = !succ;
+      var miss = mode === "link" ? (broken || !succ) : !succ;
       $("#lkSuccSt").innerHTML = miss ? st("need") : st("progress");
       var note;
-      if (mode === "link") {
-        if (broken) note = '<span class="err-text">연결 끊김: 선행이 비활성입니다. 복사된 값은 남지만 필수 Link라 누락으로 셉니다.</span>';
-        else if (!pred.val) note = '<span class="err-text">선행 값 없음 · [JIRA Dashboard에서 입력 →]</span>';
-        else note = "JIRA Dashboard에서 연결 · 읽기 전용";
-      } else {
-        note = "비어 있을 때 선행 값을 복사하고, 그 뒤에는 따로 고칠 수 있습니다." + (succ && pred.val && succ !== pred.val ? ' <b>선행과 값이 다르지만 덮어쓰지 않습니다.</b>' : "");
-      }
+      if (mode === "link") note = broken ? '<span class="err-text">연결 끊김 · 값은 남지만 누락으로 셈</span>' : (!pred.val ? '<span class="err-text">선행 값 없음</span>' : "🔒 JIRA Dashboard에서 연결 · 읽기 전용");
+      else note = succ && pred.val && succ !== pred.val ? "<b>선행과 달라도 덮어쓰지 않음</b>" : "비어 있을 때만 복사";
       $("#lkNote").innerHTML = note;
     }
     $$("#lkSeg button").forEach(function (b) { b.addEventListener("click", function () { mode = b.dataset.m; succ = ""; sync(); render(); }); });
@@ -1562,32 +1266,28 @@ body.present .slide-chapter { display: block; }
     render();
   })();
 
-  /* ---------- Status calculator ---------- */
+  /* Status ladder */
   (function () {
     function upd() {
       var key = $("#stKey").checked, n = +$("#stN").value, e = Math.min(+$("#stE").value, n);
       $("#stE").value = String(e);
-      var parts = [], miss = 0;
-      if (!key) { miss++; parts.push("Jira Project Key 비어 있음 +1"); }
-      if (n < 1) { miss += 1 - n; parts.push("Dashboard가 최소 1개보다 적음 +" + (1 - n)); }
-      if (e) { miss += e; parts.push("JQL 빈 Dashboard +" + e); }
+      var miss = 0, parts = [];
+      if (!key) { miss++; parts.push("Key 비어 있음 +1"); }
+      if (n < 1) { miss += 1 - n; parts.push("Dashboard 부족 +" + (1 - n)); }
+      if (e) { miss += e; parts.push("빈 JQL +" + e); }
       $("#stMiss").textContent = miss;
-      $("#stWhy").textContent = parts.join(" · ") || "필수가 모두 찼습니다 (Jira Type은 기본값으로 채워짐)";
-      var out, why;
-      if ($("#stOff").checked) { out = st("off"); why = "비활성이 가장 우선입니다."; }
-      else if ($("#stEnd").checked) { out = st("end") + (miss ? ' <span class="tag" style="background:var(--inc-bg);color:var(--inc-text)">미완료 종료</span>' : ""); why = "지원 종료일이 지나면 입력 여부와 관계없이 지원 종료입니다."; }
-      else if (miss) { out = st("need"); why = "누락 수가 0보다 큽니다."; }
-      else { out = st("progress"); why = "필수가 모두 찼습니다. 상태 체크와 Sync의 대상이 됩니다."; }
-      $("#stOut").innerHTML = out; $("#stOutWhy").textContent = why;
+      $("#stWhy").textContent = parts.length ? "누락: " + parts.join(" · ") : "누락 없음 (Jira Type은 기본값으로 채워짐)";
+      var hit = $("#stOff").checked ? 1 : $("#stEnd").checked ? 2 : miss ? 3 : 4;
+      [1, 2, 3, 4].forEach(function (k) { var r = $("#rg" + k); r.classList.toggle("hit", k === hit); r.classList.toggle("dim", k !== hit); });
     }
     ["#stKey", "#stN", "#stE", "#stEnd", "#stOff"].forEach(function (s) { $(s).addEventListener("change", upd); });
     upd();
   })();
 
-  /* ---------- Health check ---------- */
+  /* Health check */
   (function () {
     var rows = [], cnt = 0, runNo = 0;
-    var msgs = { OK: "Dashboard 정상", WARN: "회귀 테스트: 일부 위젯 갱신 지연", FAIL: "ABC 버그 현황: JQL 오류" };
+    var msgs = { OK: "정상", WARN: "회귀 테스트: 위젯 갱신 지연", FAIL: "ABC 버그 현황: JQL 오류" };
     function verdict() {
       if (!rows.length) return { s: "OK", m: "문제 없음" };
       var rank = { OK: 0, WARN: 1, FAIL: 2 }, worst = "OK";
@@ -1596,12 +1296,11 @@ body.present .slide-chapter { display: block; }
     }
     function render() {
       var h = "<tr><th>STATUS</th><th>MESSAGE</th></tr>";
-      if (!rows.length) h += '<tr><td colspan="2" class="help">0행</td></tr>';
+      if (!rows.length) h += '<tr><td colspan="2" class="help">0행 → 정상</td></tr>';
       rows.forEach(function (r) { h += "<tr><td>" + r + "</td><td>" + msgs[r] + "</td></tr>"; });
       $("#hcRows").innerHTML = h;
       var v = verdict();
-      $("#hcOut").innerHTML = st({ OK: "ok", WARN: "warn", FAIL: "err" }[v.s]);
-      $("#hcMsg").textContent = v.m;
+      $("#hcOut").innerHTML = st({ OK: "ok", WARN: "warn", FAIL: "err" }[v.s]) + ' <span class="help">' + esc(v.m) + "</span>";
       $("#hcCnt").textContent = cnt;
     }
     $$("[data-hc]").forEach(function (b) { b.addEventListener("click", function () { rows.push(b.dataset.hc); render(); }); });
@@ -1609,75 +1308,60 @@ body.present .slide-chapter { display: block; }
     $("#hcRun").addEventListener("click", function () {
       var v = verdict(); runNo++;
       cnt = v.s === "FAIL" ? cnt + 1 : 0;
-      var line = "<div>체크 " + runNo + "회 · " + v.s + " · 연속 FAIL " + cnt + "회";
-      if (cnt === 2) line += ' <span class="mail">→ System Owner에게 [상태 체크 오류] 메일</span>';
-      else if (cnt > 2) line += ' <span class="skip">(메일은 2회째에만 보냄)</span>';
-      line += "</div>";
-      $("#hcLog").insertAdjacentHTML("afterbegin", line);
+      var line = "<div>" + runNo + "회차 · " + v.s + " · 연속 FAIL " + cnt;
+      if (cnt === 2) line += ' <span class="mail">→ 📮 [상태 체크 오류] 메일</span>';
+      else if (cnt > 2) line += ' <span class="skip">(메일 없음)</span>';
+      $("#hcLog").insertAdjacentHTML("afterbegin", line + "</div>");
       render();
     });
     render();
   })();
 
-  /* ---------- Sync simulator ---------- */
+  /* Sync simulator */
   (function () {
     var s, n;
-    function reset() {
-      s = { key: "", items: [], status: "need", lastFp: null, table: [], log: [] };
-      n = 0; render();
-    }
+    function reset() { s = { key: "", items: [], status: "need", lastFp: null, table: [], log: [] }; n = 0; render(); }
     function miss() { var m = s.key ? 0 : 1; m += Math.max(0, 1 - s.items.length); s.items.forEach(function (i) { if (!i.jql) m++; }); return m; }
     function fp() { return JSON.stringify([s.key, s.items]); }
+    function run(f) { s.lastFp = f; s.table = s.items.map(function (i) { return { k: s.key, name: i.name, jql: i.jql, type: i.type }; }); }
     function after(action) {
-      var prev = s.status;
-      s.status = miss() ? "need" : "progress";
-      n++;
+      var prev = s.status; s.status = miss() ? "need" : "progress"; n++;
       var line = "<b>" + n + ".</b> " + action + " → " + st(s.status) + " ";
       if (s.status === "progress") {
         var f = fp();
-        if (prev !== "progress") { run(f); line += '<span class="run">Sync 실행 (등록 완료)</span>'; }
-        else if (f !== s.lastFp) { run(f); line += '<span class="run">Sync 실행 (변경)</span>'; }
-        else line += '<span class="skip">실행 안 함 · Sync가 보는 값이 그대로</span>';
-      } else {
-        line += '<span class="skip">실행 안 함 · 입력 필요 상태의 변경은 대상이 아님' + (prev === "progress" ? " (운영 테이블은 마지막 반영 그대로)" : "") + "</span>";
-      }
+        if (prev !== "progress") { run(f); line += '<span class="run">✓ 실행 (등록 완료)</span>'; }
+        else if (f !== s.lastFp) { run(f); line += '<span class="run">✓ 실행 (변경)</span>'; }
+        else line += '<span class="skip">✕ 값 그대로</span>';
+      } else line += '<span class="skip">✕ 입력 필요라 대상 아님</span>';
       s.log.unshift(line); render();
     }
-    function run(f) { s.lastFp = f; s.table = s.items.map(function (i) { return { k: s.key, name: i.name, jql: i.jql, type: i.type }; }); }
     var acts = {
       fill: function () {
         s.key = "ABC";
         if (!s.items.length) s.items = [{ name: "ABC 버그 현황", jql: "project = ABC AND type = Bug", type: "Bug" }];
         s.items.forEach(function (i) { if (!i.jql) i.jql = "project = ABC"; });
-        after("필수 값 모두 채우고 저장");
+        after("필수 다 채움");
       },
       jql: function () {
-        if (!s.items.length) return after("JQL 고칠 Dashboard가 없음 · 저장");
-        var i = s.items[0];
-        i.jql = /ORDER BY/.test(i.jql) ? i.jql.replace(/ ORDER BY.*$/, "") : i.jql + " ORDER BY created DESC";
-        after("'" + i.name + "' JQL 고치고 저장");
+        if (!s.items.length) return after("수정할 Dashboard 없음");
+        var i = s.items[0]; i.jql = /ORDER BY/.test(i.jql) ? i.jql.replace(/ ORDER BY.*$/, "") : i.jql + " ORDER BY created";
+        after("JQL 수정");
       },
       add: function () {
         var names = ["회귀 테스트", "릴리스 현황", "QA 현황", "성능 이슈"];
-        var nm = names.filter(function (x) { return !s.items.some(function (i) { return i.name === x; }); })[0] || ("Dashboard " + (s.items.length + 1));
+        var nm = names.filter(function (x) { return !s.items.some(function (i) { return i.name === x; }); })[0] || "Dashboard " + (s.items.length + 1);
         s.items.push({ name: nm, jql: "labels = " + (s.items.length + 1), type: "Task" });
-        after("Dashboard '" + nm + "' 추가하고 저장");
+        after("'" + nm + "' 추가");
       },
-      del: function () {
-        if (!s.items.length) return after("삭제할 Dashboard가 없음 · 저장");
-        var it = s.items.pop(); after("Dashboard '" + it.name + "' 삭제하고 저장");
-      },
+      del: function () { if (!s.items.length) return after("삭제할 Dashboard 없음"); var it = s.items.pop(); after("'" + it.name + "' 삭제"); },
       period: function () { after("지원 기간만 변경"); },
-      clear: function () {
-        if (!s.items.length) return after("비울 JQL이 없음 · 저장");
-        s.items[0].jql = ""; after("'" + s.items[0].name + "' JQL 비우고 저장");
-      }
+      clear: function () { if (!s.items.length) return after("비울 JQL 없음"); s.items[0].jql = ""; after("JQL 비움"); }
     };
     function render() {
       $("#syStatus").innerHTML = st(s.status);
-      $("#syVals").textContent = "Key: " + (s.key || "(비어 있음)") + " · Dashboard " + s.items.length + "개";
-      $("#syLog").innerHTML = s.log.length ? s.log.map(function (l) { return "<div>" + l + "</div>"; }).join("") : '<div class="skip">위 버튼을 눌러 보세요. ①부터 시작하면 좋습니다.</div>';
-      var h = "<tr><th>PROJECT_CODE</th><th>JIRA_PROJECT_KEY</th><th>DASHBOARD_NAME</th><th>JQL</th><th>JIRA_TYPE</th></tr>";
+      $("#syVals").textContent = "Dashboard " + s.items.length + "개";
+      $("#syLog").innerHTML = s.log.length ? s.log.map(function (l) { return "<div>" + l + "</div>"; }).join("") : '<div class="skip">①부터 눌러 보세요.</div>';
+      var h = "<tr><th>PROJECT</th><th>KEY</th><th>DASHBOARD_NAME</th><th>JQL</th><th>TYPE</th></tr>";
       if (!s.table.length) h += '<tr><td colspan="5" class="help">(행 없음)</td></tr>';
       s.table.forEach(function (r) { h += "<tr class='hl'><td>ABC</td><td>" + esc(r.k) + "</td><td>" + esc(r.name) + "</td><td>" + esc(r.jql) + "</td><td>" + esc(r.type) + "</td></tr>"; });
       $("#syTable").innerHTML = h;
@@ -1687,25 +1371,24 @@ body.present .slide-chapter { display: block; }
     reset();
   })();
 
-  /* ---------- Checklist ---------- */
+  /* Checklist */
   (function () {
     var items = [
-      "System Group과 이름을 정했다 (System Group은 Input Group과 별개)",
-      "System Code를 확정했다 (대문자 시작 · 대문자/숫자/_ · 30자, 바꿀 수 없음)",
-      "Scope를 정했다: Project마다 한 번(P) / Revision마다(PR)",
-      "담당자 Knox ID를 오타 없이 넣었다 (메일 수신자)",
-      "Input마다 이름 · 설명 · 필수 여부 · 타입을 정했다",
-      "Input Key를 SQL에서 읽기 좋은 영문으로 확인했다 (발행 후 변경 불가)",
-      "여러 벌 받는 정보는 Item별 Input Group으로, 한 번 받는 정보는 Common / Input Group으로 넣었다",
-      "User Defined면 Item 명칭 · 입력 안내 · 이름 입력 예시 · 최소 Item 수를 정했다",
-      "선행 System이 있으면 선후행 · 연결 탭에 지정하고, 필요한 Input을 Link / Prefill로 연결했다",
-      "미리보기에서 직접 입력해 보고 v1을 발행했다",
-      "(선택) 상태 체크 쿼리를 테스트하고 저장했다",
-      "(선택) Sync 문장을 테스트 실행하고 [사용]으로 저장했다 (운영 테이블 GRANT 확인)",
-      "(선택) 기본 적용 Product Type과 Alarm Rule을 정했다"
+      "System Group · 이름 정하기",
+      "🔒 System Code 확정 (대문자 시작 · 30자)",
+      "🔒 Scope 확정: Project마다(P) / Revision마다(PR)",
+      "담당자 Knox ID 입력 (오타 주의)",
+      "Input 추가: 이름 · 타입 · 필수 · 설명",
+      "🔒 Input Key를 읽기 좋은 영문으로 확인",
+      "한 번 받는 것은 Common / Input Group, 여러 벌 받는 것은 Item별 Input Group",
+      "User Defined면 Item 명칭 · 입력 안내 · 예시 · 최소 수",
+      "선행이 있으면 지정하고 Link / Prefill 연결",
+      "미리보기로 입력해 보고 v1 발행",
+      "(선택) 상태 체크 쿼리 테스트 후 저장",
+      "(선택) Sync 문장 테스트 실행 후 [사용] 저장 · GRANT 확인",
+      "(선택) 기본 적용 Product Type · Alarm Rule"
     ];
-    var KEY = "reg-admin-briefing-checklist";
-    var state = {};
+    var KEY = "reg-admin-briefing-checklist", state = {};
     try { state = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { state = {}; }
     function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* storage unavailable */ } }
     function render() {
@@ -1718,7 +1401,7 @@ body.present .slide-chapter { display: block; }
     render();
   })();
 
-  /* ---------- Presentation mode ---------- */
+  /* Presentation mode */
   (function () {
     var slides = $$(".slide"), cur = 0;
     function show(i) {
@@ -1727,15 +1410,11 @@ body.present .slide-chapter { display: block; }
       $("#pTitle").textContent = slides[cur].dataset.title;
       $("#pCount").textContent = (cur + 1) + " / " + slides.length;
       $("#pProg").style.width = ((cur + 1) / slides.length * 100) + "%";
-      $("#btnPresent").textContent = "문서 모드";
       $("#pPrev").disabled = cur === 0; $("#pNext").disabled = cur === slides.length - 1;
+      $("#btnPresent").textContent = "문서 모드";
       window.scrollTo(0, 0);
     }
-    function currentInView() {
-      var best = 0;
-      slides.forEach(function (s, k) { if (s.getBoundingClientRect().top < window.innerHeight * 0.4) best = k; });
-      return best;
-    }
+    function currentInView() { var best = 0; slides.forEach(function (s, k) { if (s.getBoundingClientRect().top < window.innerHeight * 0.4) best = k; }); return best; }
     function enter() { var i = currentInView(); document.body.classList.add("present"); show(i); }
     function exit() {
       document.body.classList.remove("present");
