@@ -184,3 +184,7 @@ Revision 이름은 정규화 뒤 UTF-8 50바이트를 넘으면 400 `TOO_LONG`(`
 ## `review_paths`에 불변식 진입점 서비스 추가 (2026-11-16)
 
 `services/`의 `registrations`·`defaults`·`embed`·`version_apply`·`ready_mail`·`runtime`·`health`·`alarms`·`job_runner`를 넣었다(조회 전용 서비스는 제외, [harness.md](../harness.md) → 작업 분류). 검사: `verify.py quick`(tooling 테스트 포함) 통과, 위 수정에서 `registrations.py`·`embed.py`가 `REVIEW REQUIRED`로 나오는 것 확인.
+
+## CLAUDE.md 편집 도구 문구 정리, AGENTS.md를 Bash 편집 허용으로 맞춤 (2026-11-17)
+
+루트 `CLAUDE.md`의 코드 편집 규칙에서 없어진 hook과 날짜 언급을 빼고 현재 규칙만 남겼다. 로컬 전용 `AGENTS.md`(Codex)에 남아 있던 "Bash로 코드 수정 금지"를 루트와 같게 바꿨다. 검사: `verify.py quick`.

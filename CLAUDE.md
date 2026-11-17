@@ -55,7 +55,7 @@ Tests match what the change can break. TDD is required where a regression is cos
 - Test layers: `backend/tests/unit` (pure logic), `backend/tests/db` (repositories, services, APIs), Vitest (frontend), `e2e/` (stage scenarios); strategy in `implementation-plan.md` → 테스트 전략.
 - **`scripts/verify.py`** runs the commands in `harness/commands.json` for the components you changed: `quick` (lint, types, DB rules, links), `focused` (quick + unit tests and the Vitest files your uncommitted changes affect), `full` (everything incl. all `tests/db`, all Vitest and `npm run build`: what CI runs, equals `make lint` + `make test` + build). Use `python3`, not `python` (here `python` is a Windows pyenv shim). A missing tool or failed command is a failure, never a skip. E2E is not in `verify.py`; it follows 단계 완료 기준 (`make e2e-stage`, `make e2e-smoke`, `make e2e`). Details: [docs/harness.md](docs/harness.md).
 
-**Code files may be edited with Edit/Write or through Bash** (`sed -i`, heredocs, short scripts), whichever fits; no hook guards the tool (user decision 2026-11-13). Whatever the tool, read the resulting diff before reporting. No hook enforces the test rules either: choosing the tests for a change is your judgment against the table above, and the report must show it.
+**Edit code files with Edit/Write or through Bash** (`sed -i`, heredocs, short scripts), whichever fits, and read the resulting diff before reporting. Nothing checks the test rules automatically: choosing the tests for a change is your judgment against the table above, and the report must show it.
 
 ## Done and the report
 
