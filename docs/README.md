@@ -4,6 +4,8 @@
 
 | 문서 | 내용 | 언제 읽는가 |
 |---|---|---|
+| [guide-admin.html](./guide-admin.html) | ADMIN 화면 가이드: 실제 캡처와 설명으로 System·Input·Group, 발행, 연결, 상태 체크, Sync를 한 페이지씩 안내 | 처음 설정하거나 교육·발표에서 단계별로 따라 할 때 (방향키·목차·전체 화면 지원) |
+| [guide-pm.html](./guide-pm.html) | 사용자 화면 가이드: 실제 캡처와 설명으로 Project 확인·추가, P·PR System 선택, Input·Item 입력, 저장 결과와 지원 상태를 한 페이지씩 안내 | 실제 화면에서 단계별로 따라 할 때 (방향키·목차·전체 화면 지원) |
 | [../CONTEXT.md](../CONTEXT.md) | 도메인 용어집 | 용어·상태 이름이 헷갈릴 때, 새 문구를 쓰기 전 |
 | [progress.md](progress.md) | 현황 표와 열린 항목 | 작업을 시작할 때 (이것만) |
 | [implementation-plan.md](implementation-plan.md) | 진행 방식, 단계 완료 기준, 테스트 전략, 남은 단계 P10~P11, 결정 D1~D10 | 단계를 시작·마무리할 때, 테스트 방식을 정할 때 |
