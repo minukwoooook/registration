@@ -6,40 +6,77 @@ import { server } from "../../mocks/server";
 import { API, renderAt } from "../../test/render";
 import { RevisionAddDialog } from "./RevisionAddDialog";
 
+function capturePost() {
+  const sent: { body?: unknown } = {};
+  server.use(
+    http.post(`${API}/projects/1/revisions`, async ({ request }) => {
+      sent.body = await request.json();
+      return HttpResponse.json({ id: 9, name: "EVT2", milestones: [] }, { status: 201 });
+    }),
+  );
+  return sent;
+}
+
 describe("RevisionAddDialog", () => {
   it("adds a Revision typed by hand and hands back the new one", async () => {
-    let body: unknown;
-    server.use(
-      http.post(`${API}/projects/1/revisions`, async ({ request }) => {
-        body = await request.json();
-        return HttpResponse.json({ id: 9, name: "EVT0", milestones: [] }, { status: 201 });
-      }),
-    );
+    const sent = capturePost();
     const onDone = vi.fn();
     renderAt(
       <RevisionAddDialog
         projectId={1}
         projectCode="PRJ9"
         fromErp={false}
+        added={[]}
         onDone={onDone}
         onCancel={() => {}}
       />,
     );
-    await userEvent.type(screen.getByLabelText("Revision 이름"), "evt 0");
+    const add = screen.getByRole("button", { name: "추가" });
+    expect(add).toBeDisabled();
+    await userEvent.type(screen.getByLabelText("목록에 없으면 입력"), "evt 2");
     expect(screen.queryByLabelText("MTO")).toBeNull(); // the PRA Date is per Project (ADR-0028)
-    await userEvent.click(screen.getByRole("button", { name: "추가" }));
+    await userEvent.click(add);
     await waitFor(() =>
-      expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ id: 9, name: "EVT0" })),
+      expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ id: 9, name: "EVT2" })),
     );
-    expect(body).toEqual({ name: "evt 0" });
+    expect(sent.body).toEqual({ name: "evt 2" });
   });
 
-  it("offers the ERP Revisions not added yet", async () => {
+  it("always offers EVT0 and EVT1, not the ones already added, next to an open name field", async () => {
+    const sent = capturePost();
+    renderAt(
+      <RevisionAddDialog
+        projectId={1}
+        projectCode="PRJ9"
+        fromErp={false}
+        added={["EVT0"]}
+        onDone={() => {}}
+        onCancel={() => {}}
+      />,
+    );
+    expect(screen.getByRole("radio", { name: "EVT0 · 추가됨" })).toBeDisabled();
+    const evt1 = screen.getByRole("radio", { name: "EVT1" });
+    const field = screen.getByLabelText("목록에 없으면 입력");
+    expect(screen.queryByRole("radio", { name: "직접 입력" })).toBeNull();
+
+    await userEvent.type(field, "x");
+    await userEvent.click(evt1);
+    expect(evt1).toBeChecked();
+    expect(field).toHaveValue("");
+    await userEvent.type(field, "WS");
+    expect(evt1).not.toBeChecked();
+    await userEvent.click(evt1);
+    await userEvent.click(screen.getByRole("button", { name: "추가" }));
+    await waitFor(() => expect(sent.body).toEqual({ name: "EVT1" }));
+  });
+
+  it("merges the ERP Revisions into EVT0 and EVT1 without listing a name twice", async () => {
     server.use(
       http.get(`${API}/erp/projects/PRJ1/revisions`, () =>
         HttpResponse.json([
           { name: "EVT0", erpName: "EVT0", added: true },
           { name: "EVT1", erpName: "Evt 1", added: false },
+          { name: "EVT2", erpName: "EVT2", added: false },
         ]),
       ),
     );
@@ -48,11 +85,18 @@ describe("RevisionAddDialog", () => {
         projectId={1}
         projectCode="PRJ1"
         fromErp
+        added={["EVT0"]}
         onDone={() => {}}
         onCancel={() => {}}
       />,
     );
-    expect(await screen.findByRole("radio", { name: /EVT0 · 추가됨/ })).toBeDisabled();
-    expect(screen.getByRole("radio", { name: "EVT1 (전사 Evt 1)" })).toBeEnabled();
+    expect(await screen.findByRole("radio", { name: "EVT1 (전사 Evt 1)" })).toBeEnabled();
+    expect(screen.getByRole("radio", { name: /EVT0 · 추가됨/ })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: "EVT2" })).toBeEnabled();
+    expect(screen.getAllByRole("radio").map((r) => r.closest("label")?.textContent)).toEqual([
+      "EVT0 · 추가됨",
+      "EVT1 (전사 Evt 1)",
+      "EVT2",
+    ]);
   });
 });

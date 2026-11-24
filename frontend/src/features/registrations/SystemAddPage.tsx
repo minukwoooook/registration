@@ -697,6 +697,7 @@ function Picker({
                 projectId={hub.project.id}
                 projectCode={hub.project.code}
                 fromErp={hub.project.source === "ERP"}
+                added={hub.revisions.map((r) => r.name)}
                 onCancel={() => setAddingRev(false)}
                 onDone={(created) => {
                   setAddingRev(false);

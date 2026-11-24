@@ -4,19 +4,27 @@ import { useState } from "react";
 import { apiFetch } from "../../api/client";
 import type { Revision, RevisionCandidate } from "../../api/types";
 
-// [+ Revision 추가] (S3 hub, and the S4 선택한 System panel): an ERP Revision not added yet, or a
-// name typed by hand (stored upper case, without spaces).
+// Offered in every Project, ERP or not: most Projects have them.
+const FIXED = ["EVT0", "EVT1"];
+// The server's rule: upper case, no spaces.
+const normalize = (name: string) => name.toUpperCase().replace(/\s/g, "");
+
+// [+ Revision 추가] (S3 hub, and the S4 선택한 System panel): EVT0, EVT1 and the ERP Revisions
+// as a list, or a name typed in the field below it (stored upper case, without spaces).
 export function RevisionAddDialog({
   projectId,
   projectCode,
   fromErp,
+  added,
   onDone,
   onCancel,
 }: {
   projectId: number;
   projectCode: string;
-  /** An ERP Project: offer its Revisions first. */
+  /** An ERP Project: offer its Revisions too. */
   fromErp: boolean;
+  /** Names of the Revisions this Project already has. */
+  added: string[];
   onDone: (created: Revision) => void;
   onCancel: () => void;
 }) {
@@ -26,18 +34,23 @@ export function RevisionAddDialog({
       apiFetch<RevisionCandidate[]>(`/erp/projects/${encodeURIComponent(projectCode)}/revisions`),
     enabled: fromErp,
   });
-  const MANUAL = "__manual__";
-  const [choice, setChoice] = useState<string>(fromErp ? "" : MANUAL);
+  const erp = candidates.data ?? [];
+  const taken = new Set(added.map(normalize));
+  const options = [
+    ...FIXED.map((name) => erp.find((c) => c.name === name) ?? { name, erpName: name }),
+    ...erp.filter((c) => !FIXED.includes(c.name)),
+  ];
+  const [choice, setChoice] = useState("");
   const [name, setName] = useState("");
   const add = useMutation({
     mutationFn: () =>
       apiFetch<Revision>(`/projects/${projectId}/revisions`, {
         method: "POST",
-        body: { name: choice === MANUAL ? name : choice },
+        body: { name: choice || name },
       }),
     onSuccess: (created) => onDone(created),
   });
-  const ready = choice === MANUAL ? name.trim().length > 0 : choice.length > 0;
+  const ready = choice.length > 0 || name.trim().length > 0;
 
   return (
     <Modal
@@ -50,31 +63,42 @@ export function RevisionAddDialog({
       onCancel={onCancel}
     >
       <Form layout="vertical">
-        {fromErp && (
-          <Form.Item label="전사 Revision">
-            <Radio.Group value={choice} onChange={(e) => setChoice(e.target.value)}>
-              <Space orientation="vertical">
-                {(candidates.data ?? []).map((c) => (
-                  <Radio key={c.name} value={c.name} disabled={c.added}>
+        <Form.Item label="Revision">
+          <Radio.Group
+            value={choice}
+            onChange={(e) => {
+              setChoice(e.target.value);
+              setName("");
+            }}
+          >
+            <Space orientation="vertical">
+              {options.map((c) => {
+                const done = taken.has(c.name);
+                return (
+                  <Radio key={c.name} value={c.name} disabled={done}>
                     {c.name}
                     {c.erpName !== c.name && ` (전사 ${c.erpName})`}
-                    {c.added && " · 추가됨"}
+                    {done && " · 추가됨"}
                   </Radio>
-                ))}
-                <Radio value={MANUAL}>직접 입력</Radio>
-              </Space>
-            </Radio.Group>
-          </Form.Item>
-        )}
-        {choice === MANUAL && (
-          <Form.Item
-            label="Revision 이름"
-            htmlFor="rev-name"
-            extra="대문자로 바꾸고 공백을 없애 저장합니다 (evt 1 → EVT1)"
-          >
-            <Input id="rev-name" value={name} onChange={(e) => setName(e.target.value)} />
-          </Form.Item>
-        )}
+                );
+              })}
+            </Space>
+          </Radio.Group>
+        </Form.Item>
+        <Form.Item
+          label="목록에 없으면 입력"
+          htmlFor="rev-name"
+          extra="대문자로 바꾸고 공백을 없애 저장합니다 (evt 2 → EVT2)"
+        >
+          <Input
+            id="rev-name"
+            value={name}
+            onChange={(e) => {
+              setName(e.target.value);
+              setChoice("");
+            }}
+          />
+        </Form.Item>
       </Form>
     </Modal>
   );

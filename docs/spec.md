@@ -176,7 +176,7 @@
   - 선행 누락: `<후행 이름>의 선행 시스템`(여러 후행이면 이름을 `, `로 잇는다)
   - 알람, 상세(S3 남은 일 패널, S4 추천 카드): `[<Revision> ]<Milestone>(<날짜 YY-MM-DD>)까지 추가 필요 · N일 남음`(지났으면 `N일 지남`, 당일이면 `오늘`). 예: `EVT0 ML2(26-03-15)까지 추가 필요 · 212일 지남`. 날짜는 알람 판정에 쓴 Milestone 날짜다(PR은 그 Revision, P는 가장 이른 Revision의 Milestone, '6. Milestone 알람'). Revision 이름은 S3에서 PR 대상일 때만 붙인다(S4는 화면에서 Revision을 고르므로 붙이지 않는다).
   - 알람, 축약(S1 Project System 현황의 작은 칩): `알람 <Milestone> D-N`(지났으면 `D+N`). S1은 "추가 필요" 열과 함께 보이므로 축약형을 쓴다.
-- Revision 이름은 전사 목록을 먼저 보여주고, 없으면 직접 입력한다. 저장할 때 대문자로 바꾸고 공백을 없앤다('evt 1' → 'EVT1'). 전사 Milestone과 맞출 때는 전사 쪽 이름도 같은 방식으로 정규화한다.
+- Revision 이름 후보는 EVT0·EVT1(어느 Project에나 늘 보인다)과 전사 목록이다. 정규화한 이름이 같으면 한 번만 보이고, 이미 추가된 Revision은 고를 수 없다. 후보에 없으면 목록 아래의 입력칸에 직접 입력한다. 저장할 때 대문자로 바꾸고 공백을 없앤다('evt 1' → 'EVT1'). 전사 Milestone과 맞출 때는 전사 쪽 이름도 같은 방식으로 정규화한다.
 - Project Code 변경은 코드와 이력만 바꾸고 SOURCE는 바꾸지 않는다. 그 코드를 이미 다른 Project가 쓰고 있으면 막고, 그 Project로 가는 링크를 보여준다. System 담당자에게 따로 알리지는 않는다.
 - 연결된 전사 행은 우리 PLM Project Code와 같은 PLM_CODE의 행이다(전사 Table에는 같은 PROJECT_CODE의 변형 행이 여러 개 있을 수 있고 PLM_CODE가 유일하다). 비교·재동기화는 그 행과만 한다. PLM Project Code는 연결 키라 비교하지 않는다. 그 행이 없으면 비교하지 않고 "전사에서 PLM Project Code를 찾을 수 없음"을 안내한다. [ADR-0025](adr/0025-erp-row-by-plm-code.md)
   - 전사 값과 비교·재동기화하는 필드는 PLM Project Name, Product Type, PRA Date다. PRA Date는 편집에서도 늘 고칠 수 있고 필수다(비울 수 없다). 전사 PRA가 비어 있으면 PRA Date는 비교하지 않는다. Project NickName과 Project Code는 우리 값이라 비교하지 않는다.

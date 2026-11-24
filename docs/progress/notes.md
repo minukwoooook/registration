@@ -225,3 +225,7 @@ Revision 이름은 정규화 뒤 UTF-8 50바이트를 넘으면 400 `TOO_LONG`(`
 ## CLAUDE.md 편집 도구 문구 정리, AGENTS.md를 Bash 편집 허용으로 맞춤 (2026-11-17)
 
 루트 `CLAUDE.md`의 코드 편집 규칙에서 없어진 hook과 날짜 언급을 빼고 현재 규칙만 남겼다. 로컬 전용 `AGENTS.md`(Codex)에 남아 있던 "Bash로 코드 수정 금지"를 루트와 같게 바꿨다. 검사: `verify.py quick`.
+
+## Revision 추가 대화상자: EVT0·EVT1 고정 후보와 늘 보이는 입력칸 (2026-11-24)
+
+EVT0·EVT1을 모든 Project에 늘 후보로 보이고 전사 후보와 이름을 합쳤다(이미 추가된 Revision은 비활성). [직접 입력] 라디오 대신 목록 아래 입력칸을 늘 둔다. spec.md·screens.md S4 문구를 고쳤다. `verify.py focused` 통과(Vitest 75/75), 1440/1100/820px 화면 확인(콘솔 오류 없음).

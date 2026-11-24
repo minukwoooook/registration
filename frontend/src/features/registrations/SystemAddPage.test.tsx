@@ -471,8 +471,7 @@ describe("SystemAddPage (S4)", () => {
     expect(within(plan).getByText("Revision을 먼저 추가하세요")).toBeInTheDocument();
     await userEvent.click(within(plan).getByRole("button", { name: "+ 새 Revision 추가" }));
     const dialog = await screen.findByRole("dialog"); // the only one; ids collide under test
-    await userEvent.click(within(dialog).getByRole("radio", { name: "직접 입력" }));
-    await userEvent.type(within(dialog).getByLabelText("Revision 이름"), "evt0");
+    await userEvent.type(within(dialog).getByLabelText("목록에 없으면 입력"), "evt0");
     await userEvent.click(within(dialog).getByRole("button", { name: "추가" }));
     await waitFor(() =>
       expect(within(plan).getByRole("button", { name: "정보 입력으로 →" })).toBeEnabled(),
@@ -520,8 +519,7 @@ describe("SystemAddPage (S4)", () => {
     const plan = screen.getByRole("region", { name: "선택한 System" });
     await userEvent.click(within(plan).getByRole("button", { name: "+ 새 Revision 추가" }));
     const dialog = await screen.findByRole("dialog");
-    await userEvent.click(within(dialog).getByRole("radio", { name: "직접 입력" }));
-    await userEvent.type(within(dialog).getByLabelText("Revision 이름"), "evt0");
+    await userEvent.type(within(dialog).getByLabelText("목록에 없으면 입력"), "evt0");
     await userEvent.click(within(dialog).getByRole("button", { name: "추가" }));
     await waitFor(() =>
       expect(within(plan).getByRole("button", { name: "정보 입력으로 →" })).toBeEnabled(),
@@ -644,8 +642,7 @@ describe("SystemAddPage (S4)", () => {
       const plan = screen.getByRole("region", { name: "선택한 System" });
       await userEvent.click(within(plan).getByRole("button", { name: "+ 새 Revision 추가" }));
       const dialog = await screen.findByRole("dialog");
-      await userEvent.click(within(dialog).getByRole("radio", { name: "직접 입력" }));
-      await userEvent.type(within(dialog).getByLabelText("Revision 이름"), "evt3");
+      await userEvent.type(within(dialog).getByLabelText("목록에 없으면 입력"), "evt3");
       await userEvent.click(within(dialog).getByRole("button", { name: "추가" }));
       const next = within(plan).getByRole("button", { name: "정보 입력으로 →" });
       await waitFor(() => expect(next).toBeEnabled());

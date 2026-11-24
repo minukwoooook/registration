@@ -122,6 +122,7 @@ export function ProjectHubPage() {
           projectId={project.id}
           projectCode={project.code}
           fromErp={project.source === "ERP"}
+          added={revisions.map((r) => r.name)}
           onDone={() => {
             setAddingRevision(false);
             reload();
