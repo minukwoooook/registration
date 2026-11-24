@@ -1,6 +1,6 @@
 import { EyeOutlined } from "@ant-design/icons";
-import { Alert, Button, Space, Tag, Typography } from "antd";
-import { useState, type CSSProperties } from "react";
+import { Alert, Button, Space, Spin, Tag, Typography } from "antd";
+import { useEffect, useState, type CSSProperties } from "react";
 import { apiFetch } from "../../api/client";
 import type {
   Form,
@@ -120,14 +120,12 @@ export function PreviewPane({ state, querySqlById, subcatTypes, scope, name, des
                   waiting={waiting}
                 />
               ) : (
-                <InputForm
+                <SampleForm
                   key={`${sample.projectId}-${sample.revisionId}-${round}`}
-                  form={toForm(shown)}
+                  state={shown}
+                  sample={sample}
+                  querySqlById={querySqlById}
                   subcatTypes={subcatTypes}
-                  runtime={previewRuntime(shown, sample, querySqlById, subcatTypes)}
-                  preview
-                  saving={false}
-                  onSave={() => {}}
                 />
               )}
               <div>
@@ -298,6 +296,117 @@ function toForm(state: EditorState): Form {
   };
 }
 
+/** The preview with a sample: the common cells' query defaults run first, as when a
+ * Registration is created (spec.md → 값의 출처와 기본값); then the PM's form. */
+function SampleForm({
+  state,
+  sample,
+  querySqlById,
+  subcatTypes,
+}: {
+  state: EditorState;
+  sample: Sample;
+  querySqlById: Record<number, string>;
+  subcatTypes: SubcatType[];
+}) {
+  const [form, setForm] = useState<Form>();
+  useEffect(() => {
+    let live = true;
+    withQueryDefaults(state, sample, querySqlById).then((f) => live && setForm(f));
+    return () => {
+      live = false;
+    };
+    // Drawn once per sample and reset (the parent's key).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  if (!form) return <Spin />;
+  return (
+    <InputForm
+      form={form}
+      subcatTypes={subcatTypes}
+      runtime={previewRuntime(state, sample, querySqlById, subcatTypes)}
+      preview
+      saving={false}
+      onSave={() => {}}
+    />
+  );
+}
+
+/** toForm plus the query defaults of common cells, one Input after another so a later query
+ * can bind an earlier default. Like the backend: VALUE rows, all of them (once each) only for
+ * a multi Button, kept only when the options list them; a failing query, or one that reads an
+ * :in_* cell still empty, leaves the cell empty. Item cells get defaults when saved, on the PM
+ * screen too, so not here. */
+async function withQueryDefaults(
+  state: EditorState,
+  sample: Sample,
+  querySqlById: Record<number, string>,
+): Promise<Form> {
+  const form = toForm(state);
+  const values = [...form.values];
+  const common = state.filter((s) => s.subcatType == null).flatMap((s) => s.inputs);
+  for (const i of common) {
+    if (getAttr(i, "default_source")[0] !== "QUERY") continue;
+    const bound: FormValues = {
+      common: Object.fromEntries(values.map((v) => [v.inputKey, v.values[0]])),
+      item: {},
+    };
+    const queryOptions = getAttr(i, "option_source")[0] === "QUERY";
+    const sqls = [sqlOf(i, "default_query_id", querySqlById)];
+    if (queryOptions) sqls.push(sqlOf(i, "option_query_id", querySqlById));
+    const reads = sqls.flatMap((q) => [...q.matchAll(/:in_(\w+)/gi)].map((m) => m[1]));
+    if (reads.some((k) => !bound.common[k])) continue;
+    try {
+      const r = await runQuery(sample, "DEFAULT", sqls[0], null, bound);
+      const col = r.columns.indexOf("VALUE");
+      let found = r.rows.filter((row) => row[col] != null).map((row) => String(row[col]));
+      const multi = i.type === "BUTTON" && getAttr(i, "multi_yn")[0] === "Y";
+      found = multi ? [...new Set(found)] : found.slice(0, 1);
+      const listed = new Set(
+        queryOptions
+          ? pairs(await runQuery(sample, "OPTION", sqls[1], null, bound)).map((o) => o.value)
+          : i.options.map((o) => o.value),
+      );
+      found = found.filter((v) => listed.has(v));
+      if (found.length > 0)
+        values.push({ inputKey: i.inputKey, item: null, values: found, source: "DEFAULT" });
+    } catch {
+      // a failing default or option query leaves the cell empty
+    }
+  }
+  return { ...form, values };
+}
+
+/** A query of the Input: its unsaved edit, else the saved ADMIN Query. */
+function sqlOf(input: EInput, attr: string, querySqlById: Record<number, string>): string {
+  return input.querySql[attr] ?? querySqlById[Number(getAttr(input, attr)[0])] ?? "";
+}
+
+/** Runs a query through the ADMIN query test with the sample and the preview's values. */
+function runQuery(
+  sample: Sample,
+  purpose: QueryPurpose,
+  sqlText: string,
+  item: string | null,
+  values: FormValues,
+) {
+  return apiFetch<QueryTestResult>("/admin/queries/test", {
+    method: "POST",
+    body: {
+      purpose,
+      sqlText,
+      sampleProjectId: sample.projectId,
+      ...(sample.revisionId != null && { sampleRevisionId: sample.revisionId }),
+      binds: {
+        ...(item != null && { item_name: item }),
+        ...Object.fromEntries(
+          Object.entries({ ...values.common, ...values.item }).map(([k, v]) => [`in_${k}`, v]),
+        ),
+      },
+    },
+  });
+}
+
 function pairs(r: QueryTestResult): RuntimeOption[] {
   const v = r.columns.indexOf("VALUE");
   const l = r.columns.indexOf("LABEL");
@@ -315,36 +424,19 @@ function previewRuntime(
   const inputs = new Map<string, EInput>(
     state.flatMap((s) => s.inputs.map((i) => [i.inputKey, i])),
   );
-  const sqlOf = (key: string, attr: string) => {
-    const input = inputs.get(key)!;
-    return input.querySql[attr] ?? querySqlById[Number(getAttr(input, attr)[0])] ?? "";
-  };
+  const sqlOfKey = (key: string, attr: string) => sqlOf(inputs.get(key)!, attr, querySqlById);
   const run = (purpose: QueryPurpose, sqlText: string, item: string | null, values: FormValues) =>
-    apiFetch<QueryTestResult>("/admin/queries/test", {
-      method: "POST",
-      body: {
-        purpose,
-        sqlText,
-        sampleProjectId: sample.projectId,
-        ...(sample.revisionId != null && { sampleRevisionId: sample.revisionId }),
-        binds: {
-          ...(item != null && { item_name: item }),
-          ...Object.fromEntries(
-            Object.entries({ ...values.common, ...values.item }).map(([k, v]) => [`in_${k}`, v]),
-          ),
-        },
-      },
-    });
+    runQuery(sample, purpose, sqlText, item, values);
   return {
     options: async (key, item, values) => {
-      const r = await run("OPTION", sqlOf(key, "option_query_id"), item, values);
+      const r = await run("OPTION", sqlOfKey(key, "option_query_id"), item, values);
       return { options: pairs(r), truncated: r.truncated };
     },
     action: async (key, item, values) => {
       if (getAttr(inputs.get(key)!, "action_type")[0] !== "SQL") {
         return SKIPPED; // plugins run only on the PM screen
       }
-      const r = await run("ACTION", sqlOf(key, "action_query_id"), item, values);
+      const r = await run("ACTION", sqlOfKey(key, "action_query_id"), item, values);
       const row = r.rows[0];
       if (!row) return { status: "FAIL", message: "확인 결과가 없습니다" };
       const status = String(row[r.columns.indexOf("STATUS")] ?? "").toUpperCase();

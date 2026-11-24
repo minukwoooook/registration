@@ -229,3 +229,6 @@ Revision 이름은 정규화 뒤 UTF-8 50바이트를 넘으면 400 `TOO_LONG`(`
 ## Revision 추가 대화상자: EVT0·EVT1 고정 후보와 늘 보이는 입력칸 (2026-11-24)
 
 EVT0·EVT1을 모든 Project에 늘 후보로 보이고 전사 후보와 이름을 합쳤다(이미 추가된 Revision은 비활성). [직접 입력] 라디오 대신 목록 아래 입력칸을 늘 둔다. spec.md·screens.md S4 문구를 고쳤다. `verify.py focused` 통과(Vitest 75/75), 1440/1100/820px 화면 확인(콘솔 오류 없음).
+
+## S8 미리보기: 샘플을 고르면 쿼리 기본값을 채움 (2026-11-24)
+샘플 Project를 고르면 공통 Section 칸의 쿼리 기본값을 쿼리 테스트 API(`DEFAULT`)로 실행해 처음 값으로 채운다(Registration 생성과 같은 규칙. Item 칸은 저장 때라 제외). screens.md S8 미리보기 갱신, `PreviewPane.test.tsx` 4건 추가(먼저 실패 확인). `verify.py focused` PASS(Vitest 84). 실제 앱 1440·820px에서 쿼리 기본값 Button이 체크된 것 확인(콘솔 오류 없음).

@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
@@ -363,6 +363,123 @@ describe("PreviewPane", () => {
       }),
     );
     expect(screen.queryByRole("button", { name: "저장" })).not.toBeInTheDocument();
+  });
+});
+
+describe("PreviewPane query defaults", () => {
+  const button = (attrs: { key: string; values: string[] }[]) =>
+    fromDefinition({
+      sections: [
+        {
+          sectionKey: "common",
+          name: "공통",
+          subcatType: null,
+          minItems: 0,
+          inputs: [
+            {
+              inputKey: "mods",
+              type: "BUTTON",
+              label: "담당 모듈",
+              required: false,
+              attrs: [
+                { key: "option_source", values: ["QUERY"] },
+                { key: "option_query_id", values: ["88"] },
+                { key: "default_source", values: ["QUERY"] },
+                { key: "default_query_id", values: ["89"] },
+                ...attrs,
+              ],
+              options: [],
+            },
+          ],
+        },
+      ],
+    });
+  const OPTIONS = {
+    columns: ["VALUE", "LABEL"],
+    rows: [
+      ["m1", "Mod 1"],
+      ["m2", "Mod 2"],
+      ["m3", "Mod 3"],
+    ],
+    truncated: false,
+  };
+  // The sample's queries: OPTION lists m1–m3, DEFAULT answers `defaults`.
+  const mock = (defaults: unknown[][] | "fail", sql = "SELECT 'm2' VALUE FROM DUAL") => {
+    const purposes: string[] = [];
+    server.use(
+      http.get(`${API}/projects`, () =>
+        HttpResponse.json([{ id: 1, code: "PRJ1", displayName: "A칩" }]),
+      ),
+      http.post(`${API}/admin/queries/test`, async ({ request }) => {
+        const body = (await request.json()) as { purpose: string; sqlText: string };
+        purposes.push(body.purpose);
+        if (body.purpose !== "DEFAULT") return HttpResponse.json(OPTIONS);
+        expect(body.sqlText).toBe(sql);
+        if (defaults === "fail")
+          return HttpResponse.json({ code: "QUERY_FAILED", message: "ORA-00942" }, { status: 400 });
+        return HttpResponse.json({ columns: ["VALUE"], rows: defaults, truncated: false });
+      }),
+    );
+    return { purposes, sqls: { 88: "SELECT 'm1' VALUE, 'Mod 1' LABEL FROM DUAL", 89: sql } };
+  };
+  const pickSample = async () => {
+    await userEvent.click(screen.getByLabelText("샘플 Project"));
+    await userEvent.click(await screen.findByTitle("PRJ1 · A칩"));
+  };
+  const checked = async () => {
+    await userEvent.click(await screen.findByRole("button", { name: "담당 모듈 조회" }));
+    const dialog = await screen.findByRole("dialog");
+    await within(dialog).findByText("Mod 1");
+    return [...within(dialog).queryAllByRole("checkbox"), ...within(dialog).queryAllByRole("radio")]
+      .filter((b) => (b as HTMLInputElement).checked)
+      .map((b) => b.closest("label")!.textContent);
+  };
+
+  it("fills a multi Button with its query default once a sample is picked, as the PM sees it", async () => {
+    // Duplicates are dropped, and so are a NULL and a value the option query does not list.
+    const { sqls } = mock([["m2"], ["m3"], ["m2"], [null], ["m9"]]);
+    renderAt(
+      <PreviewPane
+        state={button([{ key: "multi_yn", values: ["Y"] }])}
+        querySqlById={sqls}
+        subcatTypes={SUBCATS}
+        scope="P"
+      />,
+    );
+    await pickSample();
+    expect(await checked()).toEqual(["Mod 2", "Mod 3"]);
+  });
+
+  it("keeps only the first query default for a single-choice Button", async () => {
+    const { sqls } = mock([["m3"], ["m1"]]);
+    renderAt(
+      <PreviewPane state={button([])} querySqlById={sqls} subcatTypes={SUBCATS} scope="P" />,
+    );
+    await pickSample();
+    expect(await checked()).toEqual(["Mod 3"]);
+  });
+
+  it("leaves the cell empty when the default query fails", async () => {
+    const { sqls } = mock("fail");
+    renderAt(
+      <PreviewPane state={button([])} querySqlById={sqls} subcatTypes={SUBCATS} scope="P" />,
+    );
+    await pickSample();
+    expect(await screen.findByRole("button", { name: "담당 모듈 조회" })).toBeEnabled();
+    expect(screen.getByText("선택 없음")).toBeInTheDocument();
+    expect(await checked()).toEqual([]);
+  });
+
+  it("does not run a default query that reads an Input still empty, as on the PM screen", async () => {
+    const sql = "SELECT :in_jira_key VALUE FROM DUAL";
+    const { purposes, sqls } = mock([["m2"]], sql);
+    renderAt(
+      <PreviewPane state={button([])} querySqlById={sqls} subcatTypes={SUBCATS} scope="P" />,
+    );
+    await pickSample();
+    expect(await screen.findByRole("button", { name: "담당 모듈 조회" })).toBeEnabled();
+    expect(screen.getByText("선택 없음")).toBeInTheDocument();
+    expect(purposes).not.toContain("DEFAULT");
   });
 });
 
