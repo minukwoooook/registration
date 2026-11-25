@@ -17,11 +17,18 @@ const HUB: Hub = {
   recommendedOnly: [],
 };
 
-function Harness({ onChange }: { onChange: (s: Sample) => void }) {
+function Harness({
+  onChange,
+  anyRevision = false,
+}: {
+  onChange: (s: Sample) => void;
+  anyRevision?: boolean;
+}) {
   const [sample, setSample] = useState<Sample>({ projectId: null, revisionId: null });
   return (
     <SampleProjectPicker
       value={sample}
+      anyRevision={anyRevision}
       onChange={(s) => {
         setSample(s);
         onChange(s);
@@ -58,6 +65,88 @@ describe("SampleProjectPicker", () => {
       revisionId: rev.id,
       projectCode: "PRJ1",
       revisionName: "EVT1",
+    });
+  });
+
+  it("lists only the Project's Revisions unless any Revision is allowed", async () => {
+    server.use(
+      http.get(`${API}/projects`, () =>
+        HttpResponse.json([{ id: 1, code: "PRJ1", displayName: "A칩" }]),
+      ),
+      http.get(`${API}/projects/1/hub`, () => HttpResponse.json(HUB)),
+    );
+    renderAt(<Harness onChange={() => {}} />);
+    await userEvent.type(screen.getByLabelText("샘플 Project"), "A");
+    await userEvent.click(await screen.findByTitle("PRJ1 · A칩"));
+    await userEvent.click(screen.getByLabelText("샘플 Revision"));
+    expect(await screen.findByTitle("EVT1")).toBeInTheDocument();
+    expect(screen.queryByTitle("EVT0")).not.toBeInTheDocument();
+  });
+
+  describe("with any Revision (S8 미리보기)", () => {
+    async function pickProject(onChange: (s: Sample) => void) {
+      server.use(
+        http.get(`${API}/projects`, () =>
+          HttpResponse.json([{ id: 1, code: "PRJ1", displayName: "A칩" }]),
+        ),
+        http.get(`${API}/projects/1/hub`, () =>
+          HttpResponse.json({
+            ...HUB,
+            revisions: [
+              { id: 5, name: "EVT1", milestones: [] },
+              { id: 6, name: "DVT", milestones: [] },
+            ],
+          }),
+        ),
+      );
+      renderAt(<Harness onChange={onChange} anyRevision />);
+      await userEvent.type(screen.getByLabelText("샘플 Project"), "A");
+      await userEvent.click(await screen.findByTitle("PRJ1 · A칩"));
+      await userEvent.click(screen.getByLabelText("샘플 Revision"));
+    }
+
+    it("offers the Project's Revisions and EVT0 and EVT1, each name once", async () => {
+      await pickProject(() => {});
+      expect(await screen.findByTitle("DVT")).toBeInTheDocument();
+      expect(screen.getByTitle("EVT0")).toBeInTheDocument();
+      expect(screen.getAllByTitle("EVT1")).toHaveLength(1);
+    });
+
+    it("picks an added Revision by id", async () => {
+      const onChange = vi.fn();
+      await pickProject(onChange);
+      await userEvent.click(await screen.findByTitle("DVT"));
+      expect(onChange).toHaveBeenLastCalledWith({
+        projectId: 1,
+        revisionId: 6,
+        projectCode: "PRJ1",
+        revisionName: "DVT",
+      });
+    });
+
+    it("picks EVT0 the Project does not have by name only", async () => {
+      const onChange = vi.fn();
+      await pickProject(onChange);
+      await userEvent.click(await screen.findByTitle("EVT0"));
+      expect(onChange).toHaveBeenLastCalledWith({
+        projectId: 1,
+        revisionId: null,
+        projectCode: "PRJ1",
+        revisionName: "EVT0",
+      });
+    });
+
+    it("takes a typed name not in the list, upper case without spaces", async () => {
+      const onChange = vi.fn();
+      await pickProject(onChange);
+      await userEvent.type(screen.getByLabelText("샘플 Revision"), "pvt 1");
+      await userEvent.click(await screen.findByTitle("PVT1"));
+      expect(onChange).toHaveBeenLastCalledWith({
+        projectId: 1,
+        revisionId: null,
+        projectCode: "PRJ1",
+        revisionName: "PVT1",
+      });
     });
   });
 

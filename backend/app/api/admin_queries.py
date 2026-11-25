@@ -8,6 +8,7 @@ from app.auth.adapter import CurrentUser, current_user
 from app.db import get_conn
 from app.engine import query_executor
 from app.engine.health import judge
+from app.engine.project_rules import normalize_revision
 from app.engine.query_executor import QueryPurpose
 from app.models.admin import (
     AdminQueryOut,
@@ -74,6 +75,8 @@ def test_query(
         binds["project_code"] = p.code
     if r:
         binds["revision"] = r.name
+    elif body.sample_revision_name and body.sample_revision_name.strip():
+        binds["revision"] = normalize_revision(body.sample_revision_name)
     if body.purpose == QueryPurpose.HEALTH:
         if body.system_id is None:
             raise ApiError(

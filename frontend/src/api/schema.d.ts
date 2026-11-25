@@ -3431,6 +3431,8 @@ export interface components {
             sampleProjectId?: number | null;
             /** Samplerevisionid */
             sampleRevisionId?: number | null;
+            /** Samplerevisionname */
+            sampleRevisionName?: string | null;
             /** Systemid */
             systemId?: number | null;
             /**

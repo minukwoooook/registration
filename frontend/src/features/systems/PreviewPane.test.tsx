@@ -364,6 +364,36 @@ describe("PreviewPane", () => {
     );
     expect(screen.queryByRole("button", { name: "저장" })).not.toBeInTheDocument();
   });
+
+  it("runs a query with EVT0 the sample Project does not have yet, by name", async () => {
+    let body: unknown;
+    server.use(
+      http.get(`${API}/projects`, () =>
+        HttpResponse.json([{ id: 1, code: "PRJ1", displayName: "A칩" }]),
+      ),
+      http.get(`${API}/projects/1/hub`, () => HttpResponse.json(HUB)),
+      http.post(`${API}/admin/queries/test`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ columns: ["VALUE", "LABEL"], rows: [], truncated: false });
+      }),
+    );
+    renderAt(<PreviewPane state={STATE} querySqlById={SQL} subcatTypes={SUBCATS} scope="PR" />);
+    await userEvent.type(screen.getByLabelText("샘플 Project"), "A");
+    await userEvent.click(await screen.findByTitle("PRJ1 · A칩"));
+    await userEvent.click(screen.getByLabelText("샘플 Revision"));
+    await userEvent.click(await screen.findByTitle("EVT0"));
+
+    await userEvent.click(await screen.findByLabelText(/Power Domain/));
+    await waitFor(() =>
+      expect(body).toEqual({
+        purpose: "OPTION",
+        sqlText: SQL[88],
+        sampleProjectId: 1,
+        sampleRevisionName: "EVT0",
+        binds: {},
+      }),
+    );
+  });
 });
 
 describe("PreviewPane query defaults", () => {

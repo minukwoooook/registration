@@ -157,6 +157,61 @@ def test_test_run_binds_a_sample_project_and_revision(api):
     assert r.json()["rows"] == [["PRJ7", "EVT1"]]
 
 
+def test_test_run_binds_a_revision_name_the_project_does_not_have_yet(api):
+    """S8 미리보기: EVT0/EVT1 or a typed name before it is added (normalized like an add)."""
+    from tests.db.helpers import create_project
+
+    p = create_project(api, "PRJ7", "Seven")
+    r = api.post(
+        f"{BASE}/test",
+        headers=ADMIN,
+        json={
+            "purpose": "OPTION",
+            "sqlText": "SELECT :project_code VALUE, :revision LABEL FROM DUAL",
+            "sampleProjectId": p["id"],
+            "sampleRevisionName": "evt 2",
+        },
+    )
+    assert r.status_code == 200, r.json()
+    assert r.json()["rows"] == [["PRJ7", "EVT2"]]
+
+
+def test_test_run_takes_the_sample_revision_over_a_revision_name(api):
+    from tests.db.helpers import create_project
+
+    p = create_project(api, "PRJ7", "Seven")
+    rev = api.post(
+        f"/api/v1/projects/{p['id']}/revisions", json={"name": "EVT1"}, headers=ADMIN
+    ).json()
+    r = api.post(
+        f"{BASE}/test",
+        headers=ADMIN,
+        json={
+            "purpose": "OPTION",
+            "sqlText": "SELECT :revision VALUE, 1 LABEL FROM DUAL",
+            "sampleProjectId": p["id"],
+            "sampleRevisionId": rev["id"],
+            "sampleRevisionName": "EVT9",
+        },
+    )
+    assert r.json()["rows"] == [["EVT1", 1]]
+
+
+def test_test_run_leaves_a_blank_revision_name_null(api):
+    r = _test(api, "SELECT NVL(:revision, 'null') VALUE, 1 LABEL FROM DUAL", "OPTION")
+    assert r.json()["rows"] == [["null", 1]]
+    r = api.post(
+        f"{BASE}/test",
+        headers=ADMIN,
+        json={
+            "purpose": "OPTION",
+            "sqlText": "SELECT NVL(:revision, 'null') VALUE, 1 LABEL FROM DUAL",
+            "sampleRevisionName": "  ",
+        },
+    )
+    assert r.json()["rows"] == [["null", 1]]
+
+
 def test_test_run_binds_preview_values_for_item_name_and_inputs(api):
     r = api.post(
         f"{BASE}/test",

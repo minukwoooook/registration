@@ -4,6 +4,11 @@ import { useId, useState } from "react";
 import { apiFetch } from "../api/client";
 import type { Hub, ProjectSummary } from "../api/types";
 
+// Offered as samples in every Project in the preview, like in Revision 추가.
+const FIXED = ["EVT0", "EVT1"];
+// The server's rule for a Revision name: upper case, no spaces.
+const normalize = (name: string) => name.toUpperCase().replace(/\s/g, "");
+
 export type Sample = {
   projectId: number | null;
   revisionId: number | null;
@@ -16,20 +21,25 @@ export type Sample = {
 // they give :project_code and :revision a value. The first Projects show before any term is
 // typed. `registeredOnly` searches only Projects with a
 // Registration of any System (S8 상태 체크); `withRevision={false}` for a P System.
+// `anyRevision` (미리보기) also offers EVT0, EVT1 and a typed name the Project does not have yet:
+// those come with a name only (revisionId null), the server binds it as :revision.
 export function SampleProjectPicker({
   value,
   onChange,
   registeredOnly = false,
   withRevision = true,
+  anyRevision = false,
   disabled = false,
 }: {
   value: Sample;
   onChange: (sample: Sample) => void;
   registeredOnly?: boolean;
   withRevision?: boolean;
+  anyRevision?: boolean;
   disabled?: boolean;
 }) {
   const [q, setQ] = useState("");
+  const [typed, setTyped] = useState("");
   const id = useId(); // explicit ids: rc-select's own collide with dialog titles under test
   const projects = useQuery({
     queryKey: ["projects", "search", q, registeredOnly],
@@ -43,6 +53,11 @@ export function SampleProjectPicker({
     queryFn: () => apiFetch<Hub>(`/projects/${value.projectId}/hub`),
     enabled: withRevision && value.projectId != null,
   });
+  const added = hub.data?.revisions ?? [];
+  // With anyRevision the options are names: the Project's Revisions, EVT0, EVT1 and the typed one.
+  const names = [
+    ...new Set([...added.map((r) => r.name), ...FIXED, ...(typed ? [normalize(typed)] : [])]),
+  ];
   return (
     <Space wrap>
       <Select
@@ -70,7 +85,30 @@ export function SampleProjectPicker({
           title: `${p.code} · ${p.displayName}`,
         }))}
       />
-      {withRevision && (
+      {withRevision && anyRevision && (
+        <Select
+          id={`${id}-revision`}
+          aria-label="샘플 Revision"
+          placeholder="샘플 Revision (선택·입력)"
+          showSearch
+          allowClear
+          disabled={disabled || value.projectId == null}
+          style={{ minWidth: 140 }}
+          onSearch={setTyped}
+          filterOption={(input, option) => String(option?.value).includes(normalize(input))}
+          value={value.revisionName ?? undefined}
+          onChange={(name?: string) => {
+            setTyped("");
+            onChange({
+              ...value,
+              revisionId: added.find((r) => r.name === name)?.id ?? null,
+              revisionName: name ?? null,
+            });
+          }}
+          options={names.map((n) => ({ value: n, label: n, title: n }))}
+        />
+      )}
+      {withRevision && !anyRevision && (
         <Select
           id={`${id}-revision`}
           aria-label="샘플 Revision"

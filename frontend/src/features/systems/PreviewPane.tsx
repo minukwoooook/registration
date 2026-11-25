@@ -87,6 +87,7 @@ export function PreviewPane({ state, querySqlById, subcatTypes, scope, name, des
                 value={sample}
                 onChange={setSample}
                 withRevision={scope === "PR"}
+                anyRevision
               />
               <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                 샘플을 바꾸면 시험 값이 초기화됩니다
@@ -121,7 +122,7 @@ export function PreviewPane({ state, querySqlById, subcatTypes, scope, name, des
                 />
               ) : (
                 <SampleForm
-                  key={`${sample.projectId}-${sample.revisionId}-${round}`}
+                  key={`${sample.projectId}-${sample.revisionName}-${round}`}
                   state={shown}
                   sample={sample}
                   querySqlById={querySqlById}
@@ -397,6 +398,9 @@ function runQuery(
       sqlText,
       sampleProjectId: sample.projectId,
       ...(sample.revisionId != null && { sampleRevisionId: sample.revisionId }),
+      // EVT0, EVT1 or a typed name the Project does not have yet: :revision by name
+      ...(sample.revisionId == null &&
+        sample.revisionName != null && { sampleRevisionName: sample.revisionName }),
       binds: {
         ...(item != null && { item_name: item }),
         ...Object.fromEntries(

@@ -232,3 +232,6 @@ EVT0·EVT1을 모든 Project에 늘 후보로 보이고 전사 후보와 이름�
 
 ## S8 미리보기: 샘플을 고르면 쿼리 기본값을 채움 (2026-11-24)
 샘플 Project를 고르면 공통 Section 칸의 쿼리 기본값을 쿼리 테스트 API(`DEFAULT`)로 실행해 처음 값으로 채운다(Registration 생성과 같은 규칙. Item 칸은 저장 때라 제외). screens.md S8 미리보기 갱신, `PreviewPane.test.tsx` 4건 추가(먼저 실패 확인). `verify.py focused` PASS(Vitest 84). 실제 앱 1440·820px에서 쿼리 기본값 Button이 체크된 것 확인(콘솔 오류 없음).
+
+## S8 미리보기: 샘플 Revision에 EVT0·EVT1과 직접 입력 (2026-11-24)
+미리보기 샘플 Revision 칸이 그 Project의 Revision에 아직 없는 EVT0·EVT1을 더해 보이고, 목록에 없는 이름도 입력해 고를 수 있다(대문자·공백 제거). 아직 없는 Revision은 쿼리 테스트 API의 새 선택 필드 `sampleRevisionName`으로 `:revision`에만 바인딩한다(상태 체크·Sync 테스트는 그대로). api.md·screens.md S8 갱신. 테스트 먼저 실패 확인: `tests/db/test_admin_queries_api.py` 3건(31 passed), Vitest `SampleProjectPicker` 5건·`PreviewPane` 1건. `verify.py focused` PASS(backend unit 519, Vitest 236). 실제 앱 1440·1100·820px에서 PVT1 입력 → `sampleRevisionName: "PVT1"` 요청 확인(콘솔 오류 없음).

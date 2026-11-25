@@ -43,6 +43,8 @@ class QueryTestIn(CamelModel):
     sql_text: str = Field(min_length=1)
     sample_project_id: int | None = None
     sample_revision_id: int | None = None
+    # :revision when there is no sample_revision_id: a Revision not added yet (S8 미리보기)
+    sample_revision_name: str | None = None
     # HEALTH: the System whose check query this is; its binds are checked (P9j)
     system_id: int | None = None
     # :item_name and :in_<key> values, e.g. what the S8 preview has entered (P5).
