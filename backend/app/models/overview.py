@@ -6,23 +6,6 @@ from app.models.base import CamelModel
 from app.models.recommendations import ReasonOut
 
 
-class AlertTarget(CamelModel):
-    screen: str  # S4 (System 추가) / S5 (입력)
-
-
-class Alert(CamelModel):
-    kind: str  # DUE_SOON / INCOMPLETE (alarm due) / MISSING_PREDECESSOR (no alarm)
-    project_id: int
-    revision_id: int | None
-    system_id: int
-    registration_id: int | None
-    label: str
-    missing_count: int | None
-    days_left: int | None
-    successors: list[str] = []  # MISSING_PREDECESSOR: the registered successors
-    target: AlertTarget
-
-
 class Counts(CamelModel):
     registered: int
     in_progress: int
@@ -42,8 +25,24 @@ class Cell(CamelModel):
     recommend: list[ReasonOut] | None = None
 
 
-class SystemColumn(CamelModel):
-    cells: list[Cell]
+class RevisionRef(CamelModel):
+    revision_id: int
+    name: str
+
+
+class Task(CamelModel):
+    """남은 일 (spec.md → Project System 현황 페이지): an INCOMPLETE Registration (→ S5) or a
+    추가 필요 cell (→ S4)."""
+
+    kind: str  # INCOMPLETE / ADD_NEEDED
+    system_id: int
+    system_name: str
+    revision_id: int | None
+    revision_name: str | None
+    registration_id: int | None
+    missing_count: int | None
+    days_left: int | None
+    recommend: list[ReasonOut]
 
 
 class ProjectRowOut(CamelModel):
@@ -52,10 +51,12 @@ class ProjectRowOut(CamelModel):
     display_name: str
     plm_name: str | None
     product_type: str | None
+    status: str  # Project Status: ONGOING / CLOSED
     revision_count: int
     pra_date: date | None
+    revisions: list[RevisionRef]
     counts: Counts
-    system_column: SystemColumn | None = None
+    tasks: list[Task]
 
 
 class SystemCounts(CamelModel):
@@ -81,6 +82,5 @@ class SystemRowOut(CamelModel):
 
 
 class OverviewOut(CamelModel):
-    alerts: list[Alert]
     rows: list[ProjectRowOut] = []
     system_rows: list[SystemRowOut] = []

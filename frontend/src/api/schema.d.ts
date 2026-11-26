@@ -1673,36 +1673,6 @@ export interface components {
             /** Days */
             days?: number[] | null;
         };
-        /** Alert */
-        Alert: {
-            /** Kind */
-            kind: string;
-            /** Projectid */
-            projectId: number;
-            /** Revisionid */
-            revisionId: number | null;
-            /** Systemid */
-            systemId: number;
-            /** Registrationid */
-            registrationId: number | null;
-            /** Label */
-            label: string;
-            /** Missingcount */
-            missingCount: number | null;
-            /** Daysleft */
-            daysLeft: number | null;
-            /**
-             * Successors
-             * @default []
-             */
-            successors: string[];
-            target: components["schemas"]["AlertTarget"];
-        };
-        /** AlertTarget */
-        AlertTarget: {
-            /** Screen */
-            screen: string;
-        };
         /** AliasItem */
         AliasItem: {
             /** Teamcode */
@@ -1789,26 +1759,6 @@ export interface components {
             candidates: components["schemas"]["OptionOut"][];
             /** Truncated */
             truncated: boolean;
-        };
-        /**
-         * Cell
-         * @description A Registration, or (registration_id None) a 추가 필요 cell.
-         */
-        Cell: {
-            /** Revisionid */
-            revisionId: number | null;
-            /** Revisionname */
-            revisionName: string | null;
-            /** Registrationid */
-            registrationId: number | null;
-            /** Status */
-            status: string | null;
-            /** Missingcount */
-            missingCount?: number | null;
-            /** Daysleft */
-            daysLeft?: number | null;
-            /** Recommend */
-            recommend?: components["schemas"]["ReasonOut"][] | null;
         };
         /** Change */
         Change: {
@@ -3031,8 +2981,6 @@ export interface components {
         };
         /** OverviewOut */
         OverviewOut: {
-            /** Alerts */
-            alerts: components["schemas"]["Alert"][];
             /**
              * Rows
              * @default []
@@ -3314,12 +3262,17 @@ export interface components {
             plmName: string | null;
             /** Producttype */
             productType: string | null;
+            /** Status */
+            status: string;
             /** Revisioncount */
             revisionCount: number;
             /** Pradate */
             praDate: string | null;
+            /** Revisions */
+            revisions: components["schemas"]["RevisionRef"][];
             counts: components["schemas"]["Counts"];
-            systemColumn?: components["schemas"]["SystemColumn"] | null;
+            /** Tasks */
+            tasks: components["schemas"]["Task"][];
         };
         /**
          * ProjectSource
@@ -3633,6 +3586,13 @@ export interface components {
         RevisionPatch: {
             /** Name */
             name?: string | null;
+        };
+        /** RevisionRef */
+        RevisionRef: {
+            /** Revisionid */
+            revisionId: number;
+            /** Name */
+            name: string;
         };
         /** RuntimeIn */
         RuntimeIn: {
@@ -4158,11 +4118,6 @@ export interface components {
              */
             predecessors: components["schemas"]["CandidatePredecessor"][];
         };
-        /** SystemColumn */
-        SystemColumn: {
-            /** Cells */
-            cells: components["schemas"]["Cell"][];
-        };
         /** SystemCounts */
         SystemCounts: {
             /** Inprogress */
@@ -4271,6 +4226,31 @@ export interface components {
             counts: components["schemas"]["SystemCounts"];
             /** Chips */
             chips: components["schemas"]["Chip"][];
+        };
+        /**
+         * Task
+         * @description 남은 일 (spec.md → Project System 현황 페이지): an INCOMPLETE Registration (→ S5) or a
+         *     추가 필요 cell (→ S4).
+         */
+        Task: {
+            /** Kind */
+            kind: string;
+            /** Systemid */
+            systemId: number;
+            /** Systemname */
+            systemName: string;
+            /** Revisionid */
+            revisionId: number | null;
+            /** Revisionname */
+            revisionName: string | null;
+            /** Registrationid */
+            registrationId: number | null;
+            /** Missingcount */
+            missingCount: number | null;
+            /** Daysleft */
+            daysLeft: number | null;
+            /** Recommend */
+            recommend: components["schemas"]["ReasonOut"][];
         };
         /** TeamsPut */
         TeamsPut: {

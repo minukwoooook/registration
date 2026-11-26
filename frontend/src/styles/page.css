@@ -312,6 +312,484 @@ button.reg-stat[aria-pressed="true"] {
   margin-top: 4px;
 }
 
+/* S1 Project System 현황: one data panel of search, filters, summary and the work table
+   (ui/style.md → 레이아웃, screens.md → S1, ADR-0038) */
+.reg-work-search {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 22px 22px 16px;
+}
+.reg-work-search .reg-search {
+  flex: 1;
+  max-width: 500px;
+  min-width: 180px;
+  height: 42px;
+}
+.reg-work-search-tip {
+  font-size: 11px;
+  color: #7a8291;
+}
+.reg-work-system-search {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 20px 22px 0;
+}
+.reg-work-system-search .reg-search {
+  flex: 1;
+  max-width: 420px;
+  min-width: 180px;
+  height: 42px;
+}
+.reg-work-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 0 22px 18px;
+}
+.reg-work-spacer {
+  flex: 1;
+}
+.reg-work-advanced {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 14px 22px;
+  border-top: 1px solid #edf0f4;
+  background: #fafbfc;
+}
+.reg-work-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: #535c6c;
+}
+.reg-work-scope {
+  margin-left: auto;
+  font-size: 11px;
+  color: #7a8291;
+}
+.reg-work-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 13px 22px;
+  border-top: 1px solid #e3e7ed;
+  border-bottom: 1px solid #e3e7ed;
+}
+.reg-work-heading h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.reg-work-count {
+  margin-left: 9px;
+  font-size: 11px;
+  color: #7a8291;
+}
+.reg-work-summary-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 11px;
+  color: #7a8291;
+  cursor: pointer;
+}
+.reg-work-summary-toggle:hover {
+  color: #315baf;
+}
+.reg-work-summary-toggle[aria-expanded="true"] .anticon {
+  transform: rotate(180deg);
+}
+.reg-work-summary {
+  padding: 16px 22px;
+  border-bottom: 1px solid #e3e7ed;
+  background: #fafbfc;
+}
+.reg-work-summary-caption {
+  margin: 0 0 12px;
+  font-size: 11px;
+  color: #7a8291;
+}
+.reg-work-summary .reg-stats {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.reg-work-table .ant-table-wrapper .ant-table-tbody > tr > td {
+  padding: 20px 16px;
+  vertical-align: top;
+  font-size: 12px;
+}
+.reg-work-table .ant-table-wrapper .ant-table-thead > tr > th {
+  padding: 11px 16px;
+  font-size: 11px;
+  font-weight: 500;
+}
+.reg-work-table .ant-table-wrapper .ant-table-tbody > tr > td:first-child,
+.reg-work-table .ant-table-wrapper .ant-table-thead > tr > th:first-child {
+  padding-left: 22px;
+}
+.reg-work-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #242a35;
+}
+.reg-work-name .anticon {
+  font-size: 12px;
+  color: #7a8291;
+}
+.reg-work-name:hover {
+  color: #315baf;
+}
+.reg-work-tags {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+.reg-work-tag {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #f2f4f8;
+  color: #535c6c;
+  font-size: 10px;
+  white-space: nowrap;
+}
+.reg-work-state,
+.reg-work-none,
+.reg-work-note {
+  font-size: 11px;
+  color: #7a8291;
+}
+.reg-work-note {
+  margin-top: 3px;
+}
+.reg-work-revs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.reg-work-revs li {
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: #f2f4f8;
+  color: #535c6c;
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.reg-work-tasks,
+.reg-work-projects {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.reg-work-projects {
+  gap: 12px;
+}
+.reg-work-task {
+  display: block;
+  border: 1px solid #e3e7ed;
+  border-radius: 6px;
+  background: #fff;
+  padding: 9px 10px;
+  color: #242a35;
+}
+.reg-work-task:hover {
+  border-color: #a85524;
+  background: #fdf0e8;
+  color: #242a35;
+}
+.reg-work-task-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.reg-work-task-target {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 550;
+}
+.reg-work-task-rev {
+  font-size: 10px;
+  font-weight: 400;
+  color: #535c6c;
+}
+.reg-work-task-verb {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  color: #a85524;
+  font-size: 11px;
+  font-weight: 600;
+}
+.reg-work-task-reason {
+  display: block;
+  margin-top: 4px;
+  font-size: 10px;
+  color: #7a8291;
+}
+.reg-work-task-reason.reg-due {
+  color: #a85524;
+}
+.reg-work-task-overdue {
+  border-color: #b75b60;
+}
+.reg-work-task-overdue .reg-work-task-reason {
+  color: #b75b60;
+}
+.reg-link-button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: #315baf;
+  cursor: pointer;
+  text-align: left;
+}
+.reg-link-button:hover {
+  text-decoration: underline;
+}
+.reg-work-more {
+  align-self: flex-start;
+  font-size: 11px;
+}
+.reg-work-pra {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.reg-work-pra-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.reg-help-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #7a8291;
+  cursor: pointer;
+}
+.reg-help-button:hover {
+  color: #315baf;
+  background: #f1f5fc;
+}
+.reg-work-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.reg-work-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  font-size: 11px;
+  color: #315baf;
+  white-space: nowrap;
+}
+.reg-work-project {
+  border: 1px solid #e3e7ed;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.reg-work-project-head {
+  padding: 7px 10px;
+  background: #fafbfc;
+  border-bottom: 1px solid #edf0f4;
+  font-size: 12px;
+}
+.reg-work-regs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 9px 10px;
+}
+.reg-work-reg {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 7px;
+  border: 1px solid #e3e7ed;
+  border-radius: 5px;
+  background: #fff;
+  font-size: 11px;
+  color: #242a35;
+}
+.reg-work-reg:hover {
+  border-color: #9fb4dc;
+  background: #f1f5fc;
+  color: #242a35;
+}
+.reg-work-empty {
+  padding: 32px 24px;
+  text-align: center;
+}
+.reg-work-empty h3 {
+  margin: 0 0 7px;
+  font-size: 15px;
+  color: #242a35;
+}
+.reg-work-empty p {
+  margin: 0 0 16px;
+  font-size: 12px;
+  color: #7a8291;
+}
+.reg-work-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+/* S1 drawers: System 빠른 확인 and Project 선택 */
+.reg-work-drawer-eyebrow {
+  margin-bottom: 10px;
+  font-size: 11px;
+  color: #7a8291;
+}
+.reg-work-drawer-title {
+  margin: 0;
+  font-size: 23px;
+  font-weight: 600;
+  letter-spacing: -0.5px;
+}
+.reg-work-drawer-sub {
+  margin: 5px 0 20px;
+  font-size: 12px;
+  color: #535c6c;
+}
+.reg-work-note-box {
+  margin-bottom: 18px;
+  padding: 12px 14px;
+  border-radius: 6px;
+  background: #f1f5fc;
+  color: #535c6c;
+  font-size: 12px;
+}
+.reg-work-group {
+  border: 1px solid #e3e7ed;
+  border-radius: 8px;
+  background: #fff;
+  overflow: hidden;
+}
+.reg-work-group + .reg-work-group {
+  margin-top: 18px;
+}
+.reg-work-group h3 {
+  margin: 0;
+  padding: 11px 16px;
+  border-bottom: 1px solid #e3e7ed;
+  background: #f2f4f8;
+  font-size: 13px;
+}
+.reg-work-system {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 16px;
+  padding: 14px 8px;
+  border-bottom: 1px solid #edf0f4;
+}
+.reg-work-system:last-child {
+  border-bottom: 0;
+}
+.reg-work-system-main {
+  flex: 1;
+  min-width: 0;
+}
+.reg-work-system-main strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+}
+.reg-work-system-main small {
+  display: block;
+  margin-top: 3px;
+  font-size: 11px;
+  color: #7a8291;
+}
+.reg-work-system-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.reg-work-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  margin-top: 9px;
+  padding: 14px 12px;
+  border: 1px solid #e3e7ed;
+  border-radius: 6px;
+  background: #fff;
+  font: inherit;
+  text-align: left;
+  color: #242a35;
+  cursor: pointer;
+}
+.reg-work-choice:hover {
+  border-color: #9fb4dc;
+  background: #f1f5fc;
+}
+.reg-work-choice strong {
+  display: block;
+  font-size: 13px;
+}
+.reg-work-choice small {
+  display: block;
+  font-size: 11px;
+  color: #7a8291;
+}
+.reg-work-choice-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #315baf;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 /* Heatmap cell button (ui/style.md → 히트맵) */
 .reg-heat-cell {
   padding: 0;
@@ -916,6 +1394,14 @@ button.reg-stat[aria-pressed="true"] {
   white-space: nowrap;
 }
 @media (max-width: 1199px) {
+  .reg-work-search-tip {
+    display: none;
+  }
+  .reg-work-table .ant-table-wrapper .ant-table-tbody > tr > td,
+  .reg-work-table .ant-table-wrapper .ant-table-thead > tr > th {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
   .reg-def-editor {
     grid-template-columns: minmax(0, 1fr) 320px;
   }
@@ -931,6 +1417,40 @@ button.reg-stat[aria-pressed="true"] {
 }
 
 @media (max-width: 850px) {
+  .reg-work-search,
+  .reg-work-filters,
+  .reg-work-advanced,
+  .reg-work-heading,
+  .reg-work-summary {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .reg-work-system-search {
+    padding: 18px 16px 0;
+  }
+  .reg-work-search .reg-search {
+    max-width: none;
+  }
+  .reg-work-search-tip,
+  .reg-work-spacer {
+    display: none;
+  }
+  .reg-work-scope {
+    width: 100%;
+    margin-left: 0;
+  }
+  .reg-work-table .ant-table-wrapper .ant-table-tbody > tr > td,
+  .reg-work-table .ant-table-wrapper .ant-table-thead > tr > th {
+    padding-left: 9px;
+    padding-right: 9px;
+  }
+  .reg-work-task-main {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .reg-work-task-verb {
+    margin-left: auto;
+  }
   .reg-form-sheet,
   .reg-task {
     max-width: none;

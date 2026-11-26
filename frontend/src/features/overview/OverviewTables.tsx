@@ -1,312 +1,380 @@
-import { Table, Tooltip, Typography } from "antd";
-import type { CSSProperties, ReactNode } from "react";
+import { ArrowRightOutlined, PlusOutlined, QuestionCircleOutlined } from "@ant-design/icons";
+import { Button, Table, Tooltip } from "antd";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import type { OverviewCell, OverviewRow, OverviewSystemRow } from "../../api/types";
-import { C, STATE } from "../../app/theme";
-import { RecommendChip } from "../../components/RecommendChip";
+import type { OverviewChip, OverviewRow, OverviewSystemRow } from "../../api/types";
 import { StatusBadge } from "../../components/StatusBadge";
-
-export type SortKey = "registered" | "inProgress" | "incomplete" | "addNeeded";
-export type Sort = { key: SortKey; order: "asc" | "desc" } | null;
+import { projectTasks, systemTasks, type WorkTask } from "./overviewTasks";
 
 const SCOPE_LABEL: Record<string, string> = { P: "Project 공통", PR: "Revision별" };
+export const NO_TASK = "현재 범위에 입력·추가 요청이 없습니다.";
+const revLabel = (name: string | null) => name ?? "Project 공통";
 
-const chipTag: CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  height: 20,
-  padding: "0 6px",
-  borderRadius: 4,
-  background: C.chipBg,
-  color: C.textStrong,
-  fontSize: 11,
-  fontWeight: 600,
-  whiteSpace: "nowrap",
-};
-const pill: CSSProperties = {
-  display: "inline-flex",
-  justifyContent: "center",
-  minWidth: 28,
-  height: 22,
-  alignItems: "center",
-  padding: "0 8px",
-  borderRadius: 11,
-  fontSize: 12,
-  fontWeight: 500,
-  boxSizing: "border-box",
-};
-const COUNT_LOOK: Record<string, CSSProperties> = {
-  inProgress: { background: STATE.progress.bg, color: STATE.progress.fg },
-  incomplete: { background: STATE.need.bg, color: STATE.need.fg },
-  addNeeded: {
-    background: "#fff",
-    color: STATE.need.fg,
-    border: `1px solid ${STATE.need.fg}`,
-    fontWeight: 600,
-  },
-};
+/** Today in the browser's time zone, `YYYY-MM-DD` (PRA 경과). */
+function today(): string {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
 
-function Count({ n, kind, label }: { n: number; kind: string; label: string }) {
-  if (n === 0) return <span style={{ color: "#c5cbd4" }}>0</span>;
+/** A 남은 일 card: → S5 (정보 입력) or → S4 (추가하기). Overdue is outlined red. */
+function TaskCard({ task, onLeave }: { task: WorkTask; onLeave: () => void }) {
+  const verb = task.kind === "INCOMPLETE" ? "정보 입력" : "추가하기";
+  const overdue = task.daysLeft != null && task.daysLeft < 0;
   return (
-    <span aria-label={`${label} ${n}`} style={{ ...pill, ...COUNT_LOOK[kind] }}>
-      {n}
+    <Link
+      to={task.to}
+      onClick={onLeave}
+      className={`reg-work-task${overdue ? " reg-work-task-overdue" : ""}`}
+      aria-label={`${task.title} ${revLabel(task.revisionName)} ${verb}`}
+    >
+      <span className="reg-work-task-main">
+        <span className="reg-work-task-target">
+          {task.title}
+          <span className="reg-work-task-rev">· {revLabel(task.revisionName)}</span>
+        </span>
+        <span className="reg-work-task-verb">
+          {verb} <ArrowRightOutlined aria-hidden />
+        </span>
+      </span>
+      <span className={`reg-work-task-reason${task.daysLeft != null ? " reg-due" : ""}`}>
+        {task.reason}
+      </span>
+    </Link>
+  );
+}
+
+/** The first `limit` items, and a link-like toggle for the rest. */
+function More<T>({
+  items,
+  limit,
+  more,
+  less,
+  render,
+}: {
+  items: T[];
+  limit: number;
+  more: string;
+  less: string;
+  render: (item: T) => ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const shown = open ? items : items.slice(0, limit);
+  return (
+    <>
+      {shown.map(render)}
+      {items.length > limit && (
+        <button
+          type="button"
+          className="reg-link-button reg-work-more"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          {open ? less : more}
+        </button>
+      )}
+    </>
+  );
+}
+
+function TaskList({
+  tasks,
+  empty,
+  onLeave,
+}: {
+  tasks: WorkTask[];
+  empty: ReactNode;
+  onLeave: () => void;
+}) {
+  return (
+    <div className="reg-work-tasks">
+      {tasks.length ? (
+        <More
+          items={tasks}
+          limit={2}
+          more="남은 일 모두 보기"
+          less="접기"
+          render={(t) => <TaskCard key={t.key} task={t} onLeave={onLeave} />}
+        />
+      ) : (
+        <div className="reg-work-none">{empty}</div>
+      )}
+    </div>
+  );
+}
+
+function PraHeader() {
+  return (
+    <span className="reg-work-pra-head">
+      PRA Date
+      <Tooltip
+        trigger={["hover", "focus"]}
+        styles={{ root: { maxWidth: 340 } }}
+        title={
+          <div style={{ fontSize: 12 }}>
+            <b>PRA Date · 기본 지원 종료일</b>
+            <p style={{ margin: "6px 0 0" }}>
+              지원 종료일을 따로 정하지 않은 System은 Project의 PRA Date를 기본 종료일로 씁니다. 이
+              날짜가 지난 뒤 상태를 다시 계산하면 지원 종료가 되고, 필수 입력이 남아 있으면 미완료
+              종료로 표시합니다.
+            </p>
+            <p style={{ margin: "6px 0 0" }}>
+              종료일을 따로 정한 System은 그 날짜를 따르고, 비활성 System은 비활성을 유지합니다. PRA
+              미정이면 기본 종료일이 없습니다.
+            </p>
+          </div>
+        }
+      >
+        <button type="button" className="reg-help-button" aria-label="PRA Date 설명">
+          <QuestionCircleOutlined aria-hidden />
+        </button>
+      </Tooltip>
     </span>
   );
 }
 
-function Progress({ counts }: { counts: OverviewRow["counts"] }) {
-  const total = Math.max(counts.registered + counts.addNeeded, 1);
-  const parts = [
-    { n: counts.inProgress, color: "#7896c8", label: "등록 완료" },
-    { n: counts.incomplete, color: "#e0a27a", label: "입력 필요" },
-    { n: counts.addNeeded, color: "#f0cdb5", label: "추가 필요" },
-  ];
-  const texts = parts.map((p) => `${p.label} ${p.n}`);
-  return (
-    <Tooltip title={texts.join(" · ")} styles={{ root: { maxWidth: "none" } }}>
-      {/* Padding widens the 4px bar's hover target. */}
-      <div style={{ padding: "6px 0", width: 85 }}>
-        <div
-          role="img"
-          aria-label={`진행: ${texts.join(", ")}`}
-          style={{
-            display: "flex",
-            height: 4,
-            borderRadius: 9,
-            overflow: "hidden",
-            background: "#edf0f5",
-          }}
-        >
-          {parts.map((p) => (
-            <span key={p.label} style={{ width: `${(p.n / total) * 100}%`, background: p.color }} />
-          ))}
-        </div>
-      </div>
-    </Tooltip>
-  );
-}
-
-const addPath = (projectId: number, systemId: number, revisionId: number | null) =>
-  `/projects/${projectId}/systems/new?${revisionId != null ? `revision=${revisionId}&` : ""}system=${systemId}`;
-
-/** A registered cell (→ S5) or a 추가 필요 one (→ S4), named `name` (Revision, Project). */
-function CellChip({
-  cell,
-  name,
-  projectId,
-  systemId,
-}: {
-  cell: OverviewCell;
-  name: string | null;
-  projectId: number;
-  systemId: number;
-}) {
-  if (cell.registrationId != null) {
-    return (
-      <Link to={`/registrations/${cell.registrationId}`}>
-        {name ? (
-          <StatusBadge
-            status={cell.status!}
-            missingCount={cell.missingCount ?? 0}
-            name={name}
-            chip
-          />
-        ) : (
-          <StatusBadge status={cell.status!} missingCount={cell.missingCount ?? 0} />
-        )}
-      </Link>
-    );
-  }
-  return (
-    <RecommendChip
-      name={name ?? undefined}
-      reasons={cell.recommend ?? []}
-      daysLeft={cell.daysLeft}
-      to={addPath(projectId, systemId, cell.revisionId)}
-    />
-  );
-}
-
-const stop = (node: ReactNode) => (
-  <span onClick={(e) => e.stopPropagation()} style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-    {node}
-  </span>
-);
-
 type ProjectTableProps = {
   rows: OverviewRow[];
-  /** The System filter: adds its status column. */
-  system?: { systemId: number; name: string } | null;
   productType: (code: string) => string;
-  sort: Sort;
-  onSort: (sort: Sort) => void;
-  onOpen: (projectId: number) => void;
+  /** Called before a link leaves S1 (keeps the list address for the way back). */
+  onLeave: () => void;
+  onPreview: (row: OverviewRow) => void;
+  empty: ReactNode;
 };
 
-const COUNT_COLUMNS: { key: SortKey; title: string; kind: string }[] = [
-  { key: "registered", title: "추가한 System", kind: "" },
-  { key: "inProgress", title: "등록 완료", kind: "inProgress" },
-  { key: "incomplete", title: "입력 필요", kind: "incomplete" },
-  { key: "addNeeded", title: "추가 필요", kind: "addNeeded" },
-];
-
-// S1 Project 기준 보기 (canvas F1, F1b): one row per Project, count columns sortable. A row opens
-// the hub; with a System filter its status column is added (PR: a chip per Revision).
-export function ProjectTable({
-  rows,
-  system,
-  productType,
-  sort,
-  onSort,
-  onOpen,
-}: ProjectTableProps) {
-  const sorted = sort
-    ? [...rows].sort(
-        (a, b) => (a.counts[sort.key] - b.counts[sort.key]) * (sort.order === "asc" ? 1 : -1),
-      )
-    : rows;
+// S1 Project 기준 보기 (screens.md → S1): Project · Revision · 남은 일 · PRA Date · System.
+// Only the Project name opens the hub (ADR-0038).
+export function ProjectTable({ rows, productType, onLeave, onPreview, empty }: ProjectTableProps) {
+  const now = today();
   return (
-    <Table<OverviewRow>
-      rowKey="projectId"
-      pagination={false}
-      dataSource={sorted}
-      locale={{ emptyText: "조건에 맞는 Project가 없습니다" }}
-      onRow={(r) => ({ onClick: () => onOpen(r.projectId), style: { cursor: "pointer" } })}
-      onChange={(_, __, sorter) => {
-        const s = Array.isArray(sorter) ? sorter[0] : sorter;
-        onSort(
-          s?.order
-            ? { key: s.columnKey as SortKey, order: s.order === "ascend" ? "asc" : "desc" }
-            : null,
-        );
-      }}
-      columns={[
-        {
-          title: "Project",
-          key: "project",
-          render: (_, r) => (
-            <div>
-              <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
-                <span className="reg-name">{r.plmName ?? r.displayName}</span>
-                {r.productType && <span style={chipTag}>{productType(r.productType)}</span>}
-              </span>
-              {r.plmName && <div className="reg-sub">{r.displayName}</div>}
-            </div>
-          ),
-        },
-        { title: "Revision 수", key: "revisions", render: (_, r) => r.revisionCount },
-        { title: "PRA Date", key: "praDate", render: (_, r) => r.praDate ?? "PRA 미정" },
-        ...COUNT_COLUMNS.map((c) => ({
-          title: c.title,
-          key: c.key,
-          sorter: true,
-          sortDirections: ["descend" as const, "ascend" as const],
-          sortOrder:
-            sort?.key === c.key
-              ? sort.order === "asc"
-                ? ("ascend" as const)
-                : ("descend" as const)
-              : null,
-          render: (_: unknown, r: OverviewRow) =>
-            c.kind ? <Count n={r.counts[c.key]} kind={c.kind} label={c.title} /> : r.counts[c.key],
-        })),
-        { title: "진행", key: "progress", render: (_, r) => <Progress counts={r.counts} /> },
-        ...(system
-          ? [
-              {
-                title: `${system.name} 상태`,
-                key: "system",
-                onHeaderCell: () => ({ style: { background: "#eef3fb" } }),
-                render: (_: unknown, r: OverviewRow) =>
-                  stop(
-                    (r.systemColumn?.cells ?? []).map((cell) => (
-                      <CellChip
-                        key={cell.revisionId ?? 0}
-                        cell={cell}
-                        name={cell.revisionName}
-                        projectId={r.projectId}
-                        systemId={system.systemId}
-                      />
-                    )),
-                  ),
-              },
-            ]
-          : []),
-      ]}
-    />
+    <div className="reg-work-table">
+      <Table<OverviewRow>
+        rowKey="projectId"
+        pagination={false}
+        dataSource={rows}
+        scroll={{ x: 735 }}
+        tableLayout="fixed"
+        locale={{ emptyText: empty }}
+        columns={[
+          {
+            title: "Project",
+            key: "project",
+            width: "21%",
+            render: (_, r) => (
+              <div>
+                <Link to={`/projects/${r.projectId}`} onClick={onLeave} className="reg-work-name">
+                  {r.plmName ?? r.displayName} <ArrowRightOutlined aria-hidden />
+                </Link>
+                {r.plmName && <div className="reg-sub">{r.displayName}</div>}
+                <div className="reg-work-tags">
+                  {r.productType && (
+                    <span className="reg-work-tag">{productType(r.productType)}</span>
+                  )}
+                  <span className="reg-work-state">
+                    {r.status === "CLOSED" ? "종료" : "진행 중"}
+                  </span>
+                </div>
+              </div>
+            ),
+          },
+          {
+            title: "Revision",
+            key: "revisions",
+            width: "15%",
+            render: (_, r) =>
+              r.revisions.length ? (
+                <ul className="reg-work-revs" aria-label={`${r.displayName} Revision`}>
+                  {r.revisions.map((v) => (
+                    <li key={v.revisionId}>{v.name}</li>
+                  ))}
+                </ul>
+              ) : (
+                <span className="reg-work-none">추가한 Revision 없음</span>
+              ),
+          },
+          {
+            title: "남은 일",
+            key: "tasks",
+            width: "37%",
+            render: (_, r) => (
+              <TaskList
+                tasks={projectTasks(r)}
+                onLeave={onLeave}
+                empty={
+                  r.counts.registered === 0 && !r.tasks.length
+                    ? "추가한 System이 없습니다."
+                    : NO_TASK
+                }
+              />
+            ),
+          },
+          {
+            title: <PraHeader />,
+            key: "praDate",
+            width: "13%",
+            render: (_, r) => (
+              <div>
+                <div className="reg-work-pra">{r.praDate ?? "PRA 미정"}</div>
+                {r.praDate && r.praDate < now && <div className="reg-work-note">PRA 경과</div>}
+              </div>
+            ),
+          },
+          {
+            title: "System",
+            key: "system",
+            width: "14%",
+            render: (_, r) => (
+              <div className="reg-work-actions">
+                <Button
+                  size="small"
+                  aria-label={`${r.displayName} System 보기`}
+                  aria-haspopup="dialog"
+                  style={{ fontSize: 11 }}
+                  onClick={() => onPreview(r)}
+                >
+                  System 보기
+                </Button>
+                <Link
+                  to={`/projects/${r.projectId}/systems/new`}
+                  onClick={onLeave}
+                  className="reg-work-add"
+                  aria-label={`${r.displayName} System 추가`}
+                >
+                  <PlusOutlined aria-hidden /> System 추가
+                </Link>
+              </div>
+            ),
+          },
+        ]}
+      />
+    </div>
   );
 }
 
-function summary(c: OverviewSystemRow["counts"]): string {
-  return [
-    ["등록 완료", c.inProgress],
-    ["입력 필요", c.incomplete],
-    ["지원 종료", c.done],
-    ["비활성", c.deactivated],
-    ["추가 필요", c.addNeeded],
-  ]
-    .filter(([, n]) => n)
-    .map(([label, n]) => `${label} ${n}`)
-    .join(" · ");
+/** The Registrations of one System, by Project (→ S5 each). */
+function byProject(chips: OverviewChip[]) {
+  const groups = new Map<
+    number,
+    { projectId: number; displayName: string; chips: OverviewChip[] }
+  >();
+  for (const c of chips) {
+    if (c.registrationId == null) continue;
+    const g = groups.get(c.projectId) ?? {
+      projectId: c.projectId,
+      displayName: c.displayName,
+      chips: [],
+    };
+    g.chips.push(c);
+    groups.set(c.projectId, g);
+  }
+  return [...groups.values()];
 }
 
-// S1 System 기준 보기 (canvas F2): one row per System, its Projects as status chips; unregistered
-// ones only when 추가 필요, outlined orange.
-export function SystemTable({ rows }: { rows: OverviewSystemRow[] }) {
+type SystemTableProps = {
+  rows: OverviewSystemRow[];
+  /** The System Group of a System, as the screen writes it (미분류 too). */
+  groupOf: (systemId: number) => string;
+  onLeave: () => void;
+  onPick: (row: OverviewSystemRow) => void;
+  empty: ReactNode;
+};
+
+// S1 System 기준 보기 (screens.md → S1): System · 추가된 Project · Revision · 남은 일.
+export function SystemTable({ rows, groupOf, onLeave, onPick, empty }: SystemTableProps) {
   return (
-    <Table<OverviewSystemRow>
-      rowKey="systemId"
-      pagination={false}
-      dataSource={rows}
-      locale={{ emptyText: "표시할 System이 없습니다" }}
-      columns={[
-        {
-          title: "System",
-          key: "name",
-          width: 200,
-          render: (_, s) => (
-            <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
-              <Link to={`/systems/${s.systemId}`}>
-                <b>{s.name}</b>
-              </Link>
-              <span style={chipTag}>{SCOPE_LABEL[s.scope]}</span>
-            </span>
-          ),
-        },
-        {
-          title: "담당",
-          key: "owners",
-          width: 110,
-          render: (_, s) => s.ownerNames.join(", ") || "─",
-        },
-        {
-          title: "요약",
-          key: "summary",
-          width: 190,
-          render: (_, s) => (
-            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              {summary(s.counts)}
-            </Typography.Text>
-          ),
-        },
-        {
-          title: "Project",
-          key: "chips",
-          render: (_, s) =>
-            stop(
-              s.chips.map((c) => (
-                <CellChip
-                  key={`${c.projectId}-${c.revisionId}`}
-                  cell={c}
-                  name={c.revisionName ? `${c.displayName}/${c.revisionName}` : c.displayName}
-                  projectId={c.projectId}
-                  systemId={s.systemId}
-                />
-              )),
+    <div className="reg-work-table">
+      <Table<OverviewSystemRow>
+        rowKey="systemId"
+        pagination={false}
+        dataSource={rows}
+        scroll={{ x: 735 }}
+        tableLayout="fixed"
+        locale={{ emptyText: empty }}
+        columns={[
+          {
+            title: "System",
+            key: "name",
+            width: "21%",
+            render: (_, s) => (
+              <div>
+                <Link to={`/systems/${s.systemId}`} onClick={onLeave} className="reg-work-name">
+                  {s.name}
+                </Link>
+                <div className="reg-work-note">
+                  {groupOf(s.systemId)}
+                  <br />
+                  {SCOPE_LABEL[s.scope]}
+                </div>
+                <Button
+                  size="small"
+                  icon={<PlusOutlined aria-hidden />}
+                  style={{ marginTop: 10, fontSize: 11 }}
+                  aria-label={`${s.name} Project에 추가`}
+                  aria-haspopup="dialog"
+                  onClick={() => onPick(s)}
+                >
+                  Project에 추가
+                </Button>
+              </div>
             ),
-        },
-      ]}
-    />
+          },
+          {
+            title: "추가된 Project · Revision",
+            key: "projects",
+            width: "44%",
+            render: (_, s) => {
+              const groups = byProject(s.chips);
+              return (
+                <div className="reg-work-projects">
+                  {groups.length ? (
+                    <More
+                      items={groups}
+                      limit={3}
+                      more="Project 모두 보기"
+                      less="Project 목록 접기"
+                      render={(g) => (
+                        <div key={g.projectId} className="reg-work-project">
+                          <div className="reg-work-project-head">
+                            <Link to={`/projects/${g.projectId}`} onClick={onLeave}>
+                              {g.displayName}
+                            </Link>
+                          </div>
+                          <div className="reg-work-regs">
+                            {g.chips.map((c) => (
+                              <Link
+                                key={c.registrationId}
+                                to={`/registrations/${c.registrationId}`}
+                                onClick={onLeave}
+                                className="reg-work-reg"
+                                aria-label={`${s.name} ${g.displayName} ${revLabel(c.revisionName)} 정보 입력`}
+                              >
+                                <span>{revLabel(c.revisionName)}</span>
+                                <StatusBadge
+                                  status={c.status!}
+                                  missingCount={c.missingCount ?? 0}
+                                />
+                                <ArrowRightOutlined aria-hidden />
+                              </Link>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    />
+                  ) : (
+                    <div className="reg-work-none">현재 범위에 추가된 Project가 없습니다.</div>
+                  )}
+                </div>
+              );
+            },
+          },
+          {
+            title: "남은 일",
+            key: "tasks",
+            width: "35%",
+            render: (_, s) => <TaskList tasks={systemTasks(s)} onLeave={onLeave} empty={NO_TASK} />,
+          },
+        ]}
+      />
+    </div>
   );
 }

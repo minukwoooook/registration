@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Overview } from "../../api/types";
+import type { OverviewRow } from "../../api/types";
 import { overviewStats } from "./overviewStats";
 
 const counts = (inProgress: number, incomplete: number, addNeeded: number) => ({
@@ -8,15 +8,18 @@ const counts = (inProgress: number, incomplete: number, addNeeded: number) => ({
   incomplete,
   addNeeded,
 });
-const project = (projectId: number, c: ReturnType<typeof counts>) => ({
+const project = (projectId: number, c: ReturnType<typeof counts>): OverviewRow => ({
   projectId,
   code: `P${projectId}`,
   displayName: `P${projectId}`,
   plmName: null,
   productType: null,
+  status: "ONGOING",
   revisionCount: 0,
   praDate: null,
+  revisions: [],
   counts: c,
+  tasks: [],
 });
 const system = (systemId: number, inProgress: number, incomplete: number, addNeeded: number) => ({
   systemId,
@@ -27,14 +30,10 @@ const system = (systemId: number, inProgress: number, incomplete: number, addNee
   chips: [],
 });
 
-describe("overviewStats (S1 요약 패널)", () => {
+describe("overviewStats (S1 현황 요약)", () => {
   it("counts the shown Projects and adds up their registrations", () => {
-    const data: Overview = {
-      alerts: [],
-      rows: [project(1, counts(2, 1, 0)), project(2, counts(1, 0, 3))],
-      systemRows: [],
-    };
-    expect(overviewStats(data, "project")).toEqual({
+    const rows = [project(1, counts(2, 1, 0)), project(2, counts(1, 0, 3))];
+    expect(overviewStats(rows, "project")).toEqual({
       first: { label: "Project", value: 2 },
       inProgress: 3,
       incomplete: 1,
@@ -43,12 +42,8 @@ describe("overviewStats (S1 요약 패널)", () => {
   });
 
   it("counts the shown Systems in the System view", () => {
-    const data: Overview = {
-      alerts: [],
-      rows: [],
-      systemRows: [system(3, 1, 2, 0), system(4, 0, 0, 1), system(5, 0, 0, 0)],
-    };
-    expect(overviewStats(data, "system")).toEqual({
+    const rows = [system(3, 1, 2, 0), system(4, 0, 0, 1), system(5, 0, 0, 0)];
+    expect(overviewStats(rows, "system")).toEqual({
       first: { label: "System", value: 3 },
       inProgress: 1,
       incomplete: 2,

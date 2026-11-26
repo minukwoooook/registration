@@ -60,7 +60,7 @@
      - INCOMPLETE는 `days_left`가 있을 때만 넣는다.
      - 정렬은 기한이 있는 알림을 `(days_left, label)`로 정렬한 뒤, 선행 누락을 `label` 순서로 이어 붙인다.
    - `Alert` 모델에 `successors: list[str] = []`를 더하고 kind 주석을 고친다. `make gen-api`를 실행한다.
-2. Frontend [`features/overview/AlertBar.tsx`](../../frontend/src/features/overview/AlertBar.tsx)
+2. Frontend `features/overview/AlertBar.tsx`(P9zzb에서 삭제, [ADR-0038](../adr/0038-s1-row-remaining-work.md))
    - 머리 건수 블록과 `|` 구분선, 칩의 `<i aria-hidden>` 기호를 지운다.
    - `text()`에 `MISSING_PREDECESSOR` 분기를 더한다(`<label> · <successors 이은 것>의 선행 시스템`). `components/recommendText.ts` `reasonText`의 형식과 같게 쓴다.
    - 선행 누락 칩의 모양은 기존 `DUE`(주황 테두리)다. `target()`은 INCOMPLETE가 아니면 S4로 가므로 그대로 쓴다.

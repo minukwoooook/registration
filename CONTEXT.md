@@ -36,7 +36,7 @@ _Avoid_: MTO(P9n에서 폐지된 Revision별 일정)
 Project의 제품 분류(SoC, Sensor, LSI, Custom …). 확장될 수 있다.
 
 **Related Team (관련 팀)**:
-Project에 관여하는 조직도상의 팀. "내 팀" 필터와 알림 줄의 기준이 된다. ADMIN이 지정하며, 지정하기 전에는 비어 있다(Project 생성자의 팀이 자동으로 들어가지 않는다).
+Project에 관여하는 조직도상의 팀. "내 팀" 필터의 기준이 된다. ADMIN이 지정하며, 지정하기 전에는 비어 있다(Project 생성자의 팀이 자동으로 들어가지 않는다).
 
 **Project NickName**:
 모든 팀이 같이 쓰는 Project의 공통 이름(`PROJECT.PROJECT_NAME`). 전사 값을 가져오더라도 사용자가 정한다. 팀별 과제명이 없으면 이 이름을 쓴다.

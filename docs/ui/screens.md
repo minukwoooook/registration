@@ -9,14 +9,14 @@
 - ADMIN 하위 화면은 ADMIN ▾ 메뉴와 System 관리 화면 상단의 전환 버튼 `[System 목록 | 의존 그래프 | 기본 구성 | 기준 정보]` 양쪽에서 들어갈 수 있다.
 - 화면 문구(탭·버튼·도움말·안내)에는 "PM"이라는 말을 쓰지 않는다. 입력하는 사람을 가리켜야 하면 주어 없이 쓴다(예: "이 칸에 입력한 값을…"). 문서의 "PM 화면"은 문서 안의 구분일 뿐이다.
 - PM 화면은 **지금 상태와, 누르면 일어날 일**만 알려 준다. 다음에 할 일을 정해 주지 않는다. 한 사람이 여러 System을 등록하기도 하고 각자 필요한 System만 등록하기도 하므로, "다음 입력 필요 System으로" 같은 순서 안내나 "모두 끝났습니다" 같은 전체 완료 문구를 두지 않는다(허브의 남은 일 패널처럼 현황을 나열하는 것은 순서를 정하지 않으므로 허용한다). 그래서 단계 표시(`Project → Revision → System`)도 두지 않는다(순서가 없는 일을 순서처럼 보이게 한다).
-- 목록 화면(S1, S6)은 제목 · 설명 · 주요 동작 아래에 요약 패널 → 알림 배너 → 데이터 패널 순서로 둔다(모양은 [style.md](style.md) → 레이아웃).
+- 목록 화면 S6은 제목 · 설명 · 주요 동작 아래에 요약 패널 → 알림 배너 → 데이터 패널 순서로 둔다(모양은 [style.md](style.md) → 레이아웃). S1은 데이터 패널 하나에 검색·필터·요약·표를 둔다(아래 S1).
 - 화면 왼쪽 위의 상위 화면 링크는 **화면마다 정해진 부모**로 간다. 뒤로 가기로 읽히지 않도록 화살표 없이 아이콘과 목적지를 쓴다(접근 가능한 이름·툴팁은 끝에 " 이동"): S4·S5 `<Project 이름> Project 현황으로`(Project 아이콘), S3·S12 `Project System 현황으로`, S8 `System 목록으로`(목록 아이콘). 실제로 이전 화면·단계로 돌아가는 버튼(S4 입력 단계의 [← System 선택], embed S12의 [← 돌아가기])만 화살표를 쓴다. 어디서 들어왔는지에 따라 바뀌지 않는다: S3·S12 → S1(목록 상태 복원), S4·S5 → 그 Project의 S3, S8 → S7. 들어온 화면으로 돌아가는 것은 브라우저 뒤로 가기가 맡는다. 팝업 진입(S5-E)의 embed 모드는 예외다.
 
 ## 라우트
 
 | ID | 라우트 | 화면 |
 |---|---|---|
-| S1 | `/overview?view=project\|system&team=mine&group=&system=&...` (`team`이 없으면 전체) | Project System 현황 |
+| S1 | `/overview?view=project\|system&team=mine&group=&system=&todo=1&sq=&adv=1&summary=1&...` (`team`이 없으면 전체) | Project System 현황 |
 | S3 | `/projects/new` · `/projects/:pid` | Project 허브 (신규 모드와 상세 모드) |
 | S4 | `/projects/:pid/systems/new?revision=&system=&plan=&step=` | System 추가 + 저장 전 입력 단계 (메일 딥링크 대상) |
 | S5 | `/registrations/:regId?focus=&item=` | 정보 입력 (`focus`=Input Key, `item`=Item 이름: 그 칸을 펼쳐 강조) |
@@ -35,10 +35,10 @@
 
 ```mermaid
 flowchart LR
-    S1[S1 Project System 현황] -- 행 --> S3[S3 허브]
-    S1 -- "입력 필요 칩" --> S5[S5 입력]
-    S1 -- "추가 필요 칩" --> S4
-    S1 -- System 필터 값 비교 --> S12[S12 System 기준]
+    S1[S1 Project System 현황] -- Project 이름 --> S3[S3 허브]
+    S1 -- "입력 필요 카드 · System 보기" --> S5[S5 입력]
+    S1 -- "추가 필요 카드 · System 추가" --> S4
+    S1 -- System 기준 System 이름 --> S12[S12 System 기준]
     S3 -- "+ 추가 / + System 추가" --> S4[S4 System 추가]
     S3 -- 추가된 칸 --> S5
     S4 -- "입력 단계 저장 후" --> S5
@@ -59,13 +59,24 @@ flowchart LR
 ## PM 화면
 
 ### S1 Project System 현황
-- Project 기준 보기: Project 1줄 요약 표(펼침 없음). System 필터를 걸면 해당 System 상태 열이 추가된다. Project 칸은 큰 글씨 PLM Project Name(없으면 표시명), 아래 작은 글씨 표시명(팀별 과제명, 없으면 Project NickName)이고 Project Code는 쓰지 않는다. 그 오른쪽에 "Revision 수" 열과 "PRA Date" 열을 따로 두고, PRA Date는 `YYYY-MM-DD`(없으면 "PRA 미정")로 쓴다.
-- System 기준 보기: System 행 + Project 상태 칩(미등록 칸은 추가 필요만).
-- 제목 "Project System 현황", 설명(사용법 안내) "Project를 눌러 System을 추가하고 정보를 입력하세요. 입력 필요 건수는 아래 표에서 확인할 수 있습니다.", 오른쪽 [+ Project](primary).
-- 위에서부터 요약 패널 → 알림 배너 → 데이터 패널(밑줄 탭 [Project 기준 | System 기준] → 필터 행 → 표 → 결과 수 "Project N개" / "System N개"). 필터는 요약·알림·표를 모두 바꾼다(검색어만 알림에 적용하지 않는다, spec.md → 등록 현황 페이지). 탭은 표와 요약 첫 칸을 바꾼다.
-- 요약 패널(한 패널 4칸, 누르지 않는다): 지금 표에 보이는 행으로 센다. Project 기준 보기는 `Project 수 · 등록 완료 · 입력 필요 · 추가 필요`, System 기준 보기는 첫 칸이 `System 수`다. 나머지 세 칸은 행 개수(`counts`)의 합이다.
-- 알림 배너: 머리는 "Project 알림" 뒤에 회색으로 걸린 범위(`· 내 팀 · Power 그룹 · Perf`, 걸린 것만). 건수와 `|`는 두지 않는다(수는 요약 패널에만). 칩은 기한이 있는 건(추가 필요 `<label> D-N`, 입력 필요 `<label> 입력 필요 N · D-N`)을 D-값 오름차순으로 먼저, 선행 누락(`<label> · <후행 이름>의 선행 시스템`)을 뒤에 둔다. 기한 없는 입력 필요는 칩으로 내지 않는다. 칩에 텍스트 기호(`◐` `!`)를 넣지 않는다. 처음 5개만 보이고 [모두 보기 (N)]로 편다. 칩이 없으면 "처리할 알림이 없습니다"(spec.md → 등록 현황 페이지).
-- 필터 행(데이터 패널의 탭 아래, 표 바로 위): 왼쪽에 Project 축 `[Project 검색] [진행 중 Project | 전체] [전체 팀 | 내 팀]`, 세로 구분선, 오른쪽에 System 축 `System 범위 [전체 그룹 ▾] › [System 전체 ▾]`(System은 Project 기준 보기만). 검색은 Project Code·PLM Project Name·Project NickName·팀별 과제명을 찾는다. 상태와 팀은 Segmented 토글이고 기본값은 진행 중 Project·전체 팀. 그룹과 System은 같은 방식이다: 맨 위 선택지 "전체 그룹" / "System 전체"가 기본이고 그것을 골라 해제한다(지우기 x는 없다). System은 입력해 찾을 수 있다. [초기화]는 두지 않는다. 그룹을 바꿀 때 고른 System이 그 그룹에 없으면 System 필터를 해제한다.
+기능 규칙(남은 일, 필터, 요약)은 [spec.md](../spec.md#2-project-system-현황-페이지)를 따른다. 여기서는 배치와 문구만 정한다.
+- 제목 "Project System 현황", 설명(사용법 안내, 탭마다 다름: spec.md → Project System 현황 페이지), 오른쪽 [+ Project 추가](primary, S3 신규 모드).
+- 데이터 패널 하나에 위에서부터: 밑줄 탭 [Project 기준 | System 기준] → (System 기준만) System 검색 줄 `[System 이름으로 검색] System Group [전체 그룹 ▾]` → Project 검색 줄(넓은 검색칸, 오른쪽에 회색 안내: Project 기준 "찾는 Project가 없다면 오른쪽 위에서 추가하세요.", System 기준 "아래 Project 검색·상태·팀 조건이 System 목록과 집계에 적용됩니다.") → 필터 줄 `[진행 중 Project | 전체] [전체 팀 | 내 팀] ☐ 할 일 있는 Project만` 과 오른쪽 [상세 필터](Project 기준만) → (펼치면) 상세 필터 줄 `System Group [전체 그룹 ▾] System [System 전체 ▾]`, 오른쪽 회색 "선택한 범위의 System과 관련된 남은 일을 표시합니다." → 목록 제목 줄 `Project 목록 N개`(System 기준은 `System 목록`)와 오른쪽 [현황 요약 ▾] → (펼치면) 요약 4칸과 캡션 "현재 검색·필터 결과 기준입니다." → 표 → 하단 줄(왼쪽 결과 설명 `진행 중 Project N개 · <그룹> · <System>`, 오른쪽 안내 "Project 이름 → 허브 · System 보기 → 빠른 확인과 정보 입력"). 알림 배너는 없다([ADR-0038](../adr/0038-s1-row-remaining-work.md)).
+- 검색 placeholder: Project 기준 "Project 이름, NickName 또는 Code로 검색", System 기준 "Project 이름·Code로 범위 좁히기 (선택)". 상태와 팀은 Segmented 토글이고 기본값은 진행 중 Project·전체 팀. 그룹과 System은 맨 위 선택지 "전체 그룹" / "System 전체"가 기본이고 그것을 골라 해제한다(지우기 x는 없다). System은 입력해 찾을 수 있다. [초기화]는 두지 않는다. 범위가 걸리면 [상세 필터]가 "상세 필터 적용 중"이다. 상세 필터와 요약의 펼침은 URL에 남는다.
+- Project 기준 표: 열 `Project · Revision · 남은 일 · PRA Date(?) · System`.
+  - Project: PLM Project Name 링크(→ 허브, 끝에 → 아이콘), 아래 표시명, 그 아래 Product Type 태그와 "진행 중"/"종료".
+  - Revision: 이름 칩을 줄바꿈해 나열, 없으면 "추가한 Revision 없음".
+  - 남은 일: 카드(버튼) 목록. 카드 첫 줄은 `<System> · <Revision>`(P System은 "Project 공통")과 오른쪽 동사("정보 입력 →" / "추가하기 →"), 둘째 줄은 사유(spec.md → 추천 사유 문구의 S1 남은 일 카드). 처음 2개, 그 아래 [남은 일 모두 보기]/[접기]. 빈 칸 문구는 spec.md.
+  - PRA Date: 날짜, 지났으면 아래 "PRA 경과". 열 머리의 ? 버튼(마우스·포커스로 열림)은 도움말 "PRA Date · 기본 지원 종료일"을 보여준다: 지원 종료일을 따로 정하지 않은 System은 PRA Date를 기본 종료일로 쓰고, 지나면 상태를 다시 계산할 때 지원 종료(필수 입력이 남았으면 미완료 종료)가 되며, 따로 정한 System은 그 날짜를, 비활성은 비활성을 유지한다. PRA 미정이면 기본 종료일이 없다.
+  - System: [System 보기](드로어), [+ System 추가](→ S4).
+  - 빈 결과: "조건에 맞는 Project가 없습니다." "검색어나 필터를 바꾸거나, 필요한 Project를 추가하세요." [전체 Project 보기](검색·필터를 모두 풀기) [Project 추가].
+- System 보기 드로어(오른쪽, 560px): 머리 "System 빠른 확인", 제목 Project 이름, 부제 `<표시명> · 추가된 System에서 바로 정보를 입력하세요.`, [닫기]. 범위가 걸려 있으면 안내 "S1의 System 범위 적용 중 · <범위>. 전체 System은 허브에서 확인할 수 있습니다." 본문은 "Project 공통"과 Revision마다 묶음(머리 + System 줄: 이름, 아래 작은 글씨 System Group, 오른쪽 상태 배지와 [정보 입력으로 →]). 없으면 "아직 추가된 System이 없습니다."(범위 때문이면 "선택한 범위에 추가된 System이 없습니다.")와 [+ System 추가]. 아래 고정 줄 [허브에서 전체 보기 →].
+- System 기준 표: 열 `System · 추가된 Project · Revision · 남은 일`.
+  - System: 이름(→ S12), 아래 회색 System Group(미분류는 "미분류")과 추가 단위, [+ Project에 추가].
+  - 추가된 Project · Revision: Project마다 작은 묶음(머리 Project 이름 → 허브, 아래 `<Revision> <상태 배지> →` 버튼 → S5). 처음 3개, [Project 모두 보기]/[Project 목록 접기]. 없으면 "현재 범위에 추가된 Project가 없습니다."
+  - 남은 일: Project 기준과 같은 카드이고 첫 줄은 `<Project 이름> · <Revision>`. 처음 2개, [남은 일 모두 보기]/[접기].
+  - 빈 결과: "조건에 맞는 System이 없습니다."(보이는 Project가 없으면 "조건에 맞는 Project가 없습니다.") "System 이름, Project 검색 또는 필터를 바꿔보세요." [전체 System 보기].
+- Project 선택 창(System 기준 [+ Project에 추가], 오른쪽 드로어): 제목 `<System> · Project 선택`, 부제 P System "추가할 Project를 선택하세요. 이미 추가된 곳은 정보 입력으로 이동합니다." / PR "추가할 Project를 선택하세요. 다음 화면에서 Revision을 선택합니다.", 안내 `현재 Project 범위 · 진행 중 · 전체 팀`, 검색칸, Project 버튼 목록(이름, 아래 `<표시명> · <Product Type>[ · <상태>]`, 오른쪽 "선택 →" 또는 "정보 입력으로 →").
 
 ### S3 Project 허브
 - 신규 모드(`/projects/new`): `?plmCode=<PLM Project Code>`가 있으면 그 전사 행을 고른 상태로 시작한다(다른 시스템에서 여는 바로가기, 자동 저장 없음). 이미 등록된 행이면 아래 "이미 등록" 안내를, 전사에 없으면 빈 화면과 "전사에서 찾을 수 없습니다" 안내를 보여준다. `?plmName=<PLM Project Name>`(퍼센트 인코딩, `plmCode`가 함께 오면 `plmCode`만 쓴다, 비어 있으면 없는 것과 같다)은 이름이 같은(앞뒤 공백·대소문자 무시) 등록된 Project가 1개면 그 허브로, 2개 이상이면 `/overview?q=<plmName>&status=all`로 바꿔 이동한다(뒤로 가기에 남지 않음). 등록된 Project는 PLM Project Name이 같은 우리 Project와, 이름이 같은 전사 행에 PLM 코드로 연결된 Project를 합친 것이다. 등록된 Project가 없으면 이름이 같은 전사 행이 1개일 때 그 행을 고른 상태로, 2개 이상일 때 검색 상자에 이름을 채우고 목록을 펼친 상태로 시작한다(이름이 같은 행을 맨 위에, 그 아래 평소 검색 결과. 검색어를 바꾸면 평소 검색만), 없으면 이름으로 목록을 펼친 상태와 "전사에서 찾을 수 없습니다" 안내를 보여준다. 판정하는 동안 검색 상자와 [직접 입력]은 로딩 표시와 함께 비활성이고, 판정 조회가 실패하면 이름으로 목록을 펼친 화면을 연다([P9zh](../plan/P9zh-project-new-plm-name-link.md)). 같은 화면에서 쿼리가 바뀌면(상단 메뉴 [Project 추가] 등) 처음 상태로 다시 시작한다. 전사 Project 검색 상자를 누르면 입력 전에도 전사 Project 앞 20개(코드순)가 보이고, 입력하면 그 내용으로 바로 다시 걸러진다. 보이는 것이 전체보다 적으면 목록 아래에 "전체 N개 중 20개 표시 · PLM Project Name, PLM Project Code, Project NickName을 입력해 좁히세요"를 보여준다. 검색은 PLM Project Name·PLM Project Code·Project NickName으로 하고(Project Code로는 찾지 않는다), 목록 항목은 전사 행 하나이고 `PLM Project Name · PLM Project Code · Project NickName`(없는 값은 생략)로 보인다. 같은 코드의 변형은 나란히 보이며, 고른 행의 값으로 폼을 채운다. 불러오는 동안은 로딩 표시, 맞는 것이 없으면 목록 안에 "맞는 전사 Project가 없습니다"와 [직접 입력] 버튼을 보여준다. 누르면 목록 아래 "전사 목록에 없음 · 직접 입력"과 같이 직접 입력 폼을 열고, 검색어를 Project Code에 미리 채운다. 입력 폼 순서는 Product Type, PLM Project Name, PLM Project Code, Project NickName, Project Code, PRA Date(달력)이고 6개 모두 `*`를 붙인다. 전사 행을 고르면 Product Type, PLM Project Name, PLM Project Code는 전사 값으로 채워져 비활성화되고(전사 값이 비어 있는 칸만 입력한다), Project NickName과 Project Code는 고칠 수 있다. PRA Date는 전사 PRA로 미리 채우되 고칠 수 있고, 전사 값이 비어 있으면 빈 달력이다. 6개가 모두 차야 [저장]이 활성화된다. 같은 PLM Project Code로 등록된 Project가 있으면 "이 전사 Project는 이미 등록되어 있습니다"와 그 Project 링크를 보여준다.

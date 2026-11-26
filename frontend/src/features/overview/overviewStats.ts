@@ -1,4 +1,4 @@
-import type { Overview } from "../../api/types";
+import type { OverviewRow, OverviewSystemRow } from "../../api/types";
 
 export type OverviewStats = {
   first: { label: "Project" | "System"; value: number };
@@ -7,9 +7,11 @@ export type OverviewStats = {
   addNeeded: number;
 };
 
-// S1 요약 패널 (screens.md → S1): the rows on screen and the sum of their counts.
-export function overviewStats(data: Overview, view: "project" | "system"): OverviewStats {
-  const rows = view === "project" ? data.rows : data.systemRows;
+// S1 현황 요약 (screens.md → S1): the rows on screen and the sum of their counts.
+export function overviewStats(
+  rows: (OverviewRow | OverviewSystemRow)[],
+  view: "project" | "system",
+): OverviewStats {
   const sum = (key: "inProgress" | "incomplete" | "addNeeded") =>
     rows.reduce((n, r) => n + r.counts[key], 0);
   return {

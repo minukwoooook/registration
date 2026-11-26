@@ -252,18 +252,21 @@ test("S3: the 남은 일 panel counts 입력 필요 first and 추가 필요 next
     .click();
   await expect(route).toContainText(`/registrations/${busReg.id}`);
 
-  // S1 counts only what needs input or adding: no 추가 추천 column
+  // S1 lists the same 남은 일 as the hub, as cards in the row (ADR-0038): no count columns
   const s1 = await open(page, `/overview?status=all&q=${code}`);
-  await expect(s1.getByRole("row").filter({ hasText: code })).toBeVisible();
-  await expect(
-    s1.getByRole("columnheader", { name: "추가 필요" }),
-  ).toBeVisible();
+  const row = s1.getByRole("row").filter({ hasText: code });
+  await expect(row).toBeVisible();
+  await expect(s1.getByRole("columnheader", { name: "남은 일" })).toBeVisible();
   await expect(s1.getByRole("columnheader", { name: "추가 추천" })).toHaveCount(
     0,
   );
   await expect(
+    row.getByRole("link", { name: `${perf.name} EVT1 추가하기` }),
+  ).toContainText("ML2(26-11-20)까지 추가 필요 · 10일 남음");
+  await expect(row.getByRole("link", { name: /정보 입력$/ })).toHaveCount(1);
+  await expect(
     s1.getByText(
-      "Project를 눌러 System을 추가하고 정보를 입력하세요. 입력 필요 건수는 아래 표에서 확인할 수 있습니다.",
+      "Project를 찾고, 필요한 System을 추가하거나 정보를 입력하세요.",
     ),
   ).toBeVisible();
 });

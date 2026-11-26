@@ -1,21 +1,20 @@
-"""S1 Project System 현황 (GET /overview): Project or System view, the alert chips and counts
-(spec.md → Project System 현황 페이지; ADR-0018 screen-level read)."""
+"""S1 Project System 현황 (GET /overview): Project or System view, each row's 남은 일 and counts
+(spec.md → Project System 현황 페이지; ADR-0018 screen-level read, ADR-0038)."""
 
 from app import clock
 from app.auth.adapter import CurrentUser
 from app.engine.project_rules import display_name
 from app.engine.system_group import in_group
 from app.models.overview import (
-    Alert,
-    AlertTarget,
     Cell,
     Chip,
     Counts,
     OverviewOut,
     ProjectRowOut,
-    SystemColumn,
+    RevisionRef,
     SystemCounts,
     SystemRowOut,
+    Task,
 )
 from app.repositories import projects
 from app.services import recommendations
@@ -61,15 +60,6 @@ class _Project:
         revs = [None] if self.world.systems[system_id].scope == "P" else self.rev_names
         return [c for r in revs if (c := self.cell(system_id, r)) is not None]
 
-    def label(self, system_id: int, revision_id: int | None) -> str:
-        rev = self.rev_names.get(revision_id)
-        where = f"{self.shown}/{rev}" if rev else self.shown
-        return f"{where} · {self.world.systems[system_id].system_name}"
-
-
-def _successors(reasons) -> list[str]:
-    return [n for r in reasons if r.kind == "PREDECESSOR_OF_REGISTERED" for n in r.successors]
-
 
 def _needs_add(reasons, left: int | None) -> bool:
     """추가 필요 (spec.md → Project System 현황 페이지): the alarm is due (only ALARM_DUE carries
@@ -77,49 +67,40 @@ def _needs_add(reasons, left: int | None) -> bool:
     return left is not None or any(r.kind == "PREDECESSOR_OF_REGISTERED" for r in reasons)
 
 
-def _alerts(targets: list[_Project]) -> list[Alert]:
-    """Dated alerts (alarm due, 추가 필요 or 입력 필요) by days left, then missing predecessors."""
-    dated, missing = [], []
-    for p in targets:
-        pid = p.view.project.id
-        for (sid, rid), (reasons, left) in p.recs.items():
-            if not _needs_add(reasons, left):
-                continue
-            (dated if left is not None else missing).append(
-                Alert(
-                    kind="DUE_SOON" if left is not None else "MISSING_PREDECESSOR",
-                    project_id=pid,
-                    revision_id=rid,
-                    system_id=sid,
-                    registration_id=None,
-                    label=p.label(sid, rid),
-                    missing_count=None,
-                    days_left=left,
-                    successors=[] if left is not None else _successors(reasons),
-                    target=AlertTarget(screen="S4"),
-                )
-            )
-        for (sid, rid), b in p.view.regs.items():
-            if b.status != "INCOMPLETE":
-                continue
-            left = p.cell(sid, rid).days_left
-            if left is not None:
-                dated.append(
-                    Alert(
-                        kind="INCOMPLETE",
-                        project_id=pid,
-                        revision_id=rid,
-                        system_id=sid,
-                        registration_id=b.id,
-                        label=p.label(sid, rid),
-                        missing_count=b.missing_count,
-                        days_left=left,
-                        target=AlertTarget(screen="S5"),
-                    )
-                )
-    dated.sort(key=lambda a: (a.days_left, a.label))
-    missing.sort(key=lambda a: a.label)
-    return dated + missing
+def _tasks(p: _Project, shown: set[int]) -> list[Task]:
+    """The 남은 일 of `shown` Systems: dated ones by days left, then the rest by name."""
+    out = []
+    for (sid, rid), b in p.view.regs.items():
+        if sid in shown and b.status == "INCOMPLETE":
+            c = p.cell(sid, rid)
+            out.append(_task(p, "INCOMPLETE", sid, c, b.missing_count, []))
+    for (sid, rid), (reasons, left) in p.recs.items():
+        if sid in shown and _needs_add(reasons, left):
+            c = p.cell(sid, rid)
+            out.append(_task(p, "ADD_NEEDED", sid, c, None, c.recommend or []))
+    return sorted(
+        out,
+        key=lambda t: (
+            t.days_left is None,
+            t.days_left or 0,
+            t.system_name,
+            t.revision_name or "",
+        ),
+    )
+
+
+def _task(p: _Project, kind: str, system_id: int, c: Cell, missing, recommend) -> Task:
+    return Task(
+        kind=kind,
+        system_id=system_id,
+        system_name=p.world.systems[system_id].system_name,
+        revision_id=c.revision_id,
+        revision_name=c.revision_name,
+        registration_id=c.registration_id,
+        missing_count=missing,
+        days_left=c.days_left,
+        recommend=recommend,
+    )
 
 
 def _matches(view: ProjectView, aliases: dict[str, str], q: str) -> bool:
@@ -128,8 +109,8 @@ def _matches(view: ProjectView, aliases: dict[str, str], q: str) -> bool:
     return not q or any(q in n.upper() for n in names)
 
 
-def _project_row(p: _Project, system_id: int | None, shown: set[int]) -> ProjectRowOut:
-    """Counts take only the cells of `shown` Systems (all of them, or the System Group's)."""
+def _project_row(p: _Project, shown: set[int]) -> ProjectRowOut:
+    """Counts and tasks take only the cells of `shown` Systems (the System range)."""
     statuses = [b.status for (sid, _), b in p.view.regs.items() if sid in shown]
     recs = [rec for (sid, _), rec in p.recs.items() if sid in shown]
     return ProjectRowOut(
@@ -138,15 +119,17 @@ def _project_row(p: _Project, system_id: int | None, shown: set[int]) -> Project
         display_name=p.shown,
         plm_name=p.view.project.plm_name,
         product_type=p.view.project.product_type,
+        status=p.view.project.status,
         revision_count=len(p.view.revisions),
         pra_date=p.view.project.pra_date,
+        revisions=[RevisionRef(revision_id=r.id, name=r.name) for r in p.view.revisions],
         counts=Counts(
             registered=len(statuses),
             in_progress=statuses.count("IN_PROGRESS"),
             incomplete=statuses.count("INCOMPLETE"),
             add_needed=sum(1 for reasons, left in recs if _needs_add(reasons, left)),
         ),
-        system_column=SystemColumn(cells=p.cells(system_id)) if system_id else None,
+        tasks=_tasks(p, shown),
     )
 
 
@@ -230,16 +213,10 @@ def overview(
         for s in world.systems.values()
         if system_group is None or in_group(s.system_group, system_group)
     }
-    # Alerts follow the team, group and System filters, not the status or the search (ADR-0030).
-    alerts = [
-        a
-        for a in _alerts([p for p in all_projects if in_team(p) and ongoing(p)])
-        if a.system_id in shown and system_id in (None, a.system_id)
-    ]
     if view == "system":
-        return OverviewOut(alerts=alerts, system_rows=_system_rows(world, visible, shown))
-    if system_group is not None:
-        visible = [p for p in visible if any(p.cells(sid) for sid in shown)]
+        return OverviewOut(system_rows=_system_rows(world, visible, shown))
     if system_id is not None:
-        visible = [p for p in visible if p.cells(system_id)]
-    return OverviewOut(alerts=alerts, rows=[_project_row(p, system_id, shown) for p in visible])
+        shown &= {system_id}
+    if system_group is not None or system_id is not None:
+        visible = [p for p in visible if any(p.cells(sid) for sid in shown)]
+    return OverviewOut(rows=[_project_row(p, shown) for p in visible])

@@ -16,8 +16,8 @@ import {
 } from "../helpers/api";
 import { shell } from "../helpers/shell";
 
-// P9w 통합 테스트: S1의 추가 필요는 선행 누락도 세어 S3 남은 일과 같고, 알림 배너의 선행 누락 칩은
-// 그 System을 고른 S4로 간다 (spec.md → Project System 현황 페이지).
+// P9w 통합 테스트: S1의 추가 필요는 선행 누락도 세어 S3 남은 일과 같고, 선행 누락 카드는
+// 그 System을 고른 S4로 간다 (spec.md → Project System 현황 페이지; 알림 배너는 ADR-0038에서 행의 남은 일로).
 
 const PM = { "X-User-Id": "pm01" };
 
@@ -41,7 +41,7 @@ async function post<T>(r: APIRequestContext, path: string, data: unknown) {
   return (await res.json()) as T;
 }
 
-test("S1 counts a missing predecessor like S3, and its alert chip opens S4 on it", async ({
+test("S1 counts a missing predecessor like S3, and its 남은 일 card opens S4 on it", async ({
   page,
   request,
 }) => {
@@ -67,16 +67,16 @@ test("S1 counts a missing predecessor like S3, and its alert chip opens S4 on it
       .getByRole("group", { name: "남은 일 집계" }),
   ).toContainText("추가 필요1");
 
-  // S1: the same 추가 필요 1 in the row; the banner chip has no count head or symbol
-  const app = await open(page, `/overview?q=${code}`);
+  // S1: the same 추가 필요 1 in the summary and as a card in the row
+  const app = await open(page, `/overview?q=${code}&summary=1`);
+  await expect(app.getByRole("region", { name: "현황 요약" })).toContainText(
+    "추가 필요1",
+  );
   const row = app.getByRole("row").filter({ hasText: code });
-  await expect(row.getByLabel("추가 필요 1", { exact: true })).toBeVisible();
-  const more = app.getByRole("button", { name: /모두 보기/ });
-  if (await more.isVisible()) await more.click(); // other stages leave alerts too
-  const chip = app.getByRole("link", {
-    name: `${name} · ${base.name} · ${succ.name}의 선행 시스템`,
+  const chip = row.getByRole("link", {
+    name: `${base.name} Project 공통 추가하기`,
   });
-  await expect(chip).toBeVisible();
+  await expect(chip).toContainText(`${succ.name}의 선행 시스템`);
   await chip.click();
   await expect(page.getByTestId("route")).toContainText(
     `/projects/${projectId}/systems/new?system=${base.id}`,

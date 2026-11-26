@@ -78,9 +78,8 @@ export type CopyPreview = S["CopyPreviewOut"];
 // Recommendations, overview (S1), Default Systems and Alarm Rules (P7)
 export type Reason = S["ReasonOut"];
 export type Overview = S["OverviewOut"];
-export type OverviewAlert = S["Alert"];
+export type OverviewTask = S["Task"];
 export type OverviewRow = S["ProjectRowOut"];
-export type OverviewCell = S["Cell"];
 export type OverviewSystemRow = S["SystemRowOut"];
 export type OverviewChip = S["Chip"];
 export type DefaultPtypes = S["DefaultPtypesOut"];

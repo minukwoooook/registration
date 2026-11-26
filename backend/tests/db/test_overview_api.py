@@ -90,6 +90,11 @@ def test_my_team_rows(api, world):
     assert row["plmName"] == "Platform"
     assert row["productType"] == "SOC"
     assert (row["revisionCount"], row["praDate"]) == (2, "2026-07-22")
+    assert row["status"] == "ONGOING"
+    assert row["revisions"] == [
+        {"revisionId": world["evt0"]["id"], "name": "EVT0"},
+        {"revisionId": world["evt1"]["id"], "name": "EVT1"},
+    ]
     assert row["counts"] == {
         "registered": 2,
         "inProgress": 1,
@@ -126,25 +131,60 @@ def test_display_name_is_the_viewers_team_alias(api, world):
     assert overview(api, team="mine", headers=PM2)["rows"][0]["displayName"] == "비센서"
 
 
-def test_alerts_list_due_cells_of_the_team_filter(api, world):
-    # BUS is INCOMPLETE without an alarm: the table shows it, the alert bar does not
-    alerts = overview(api, team="mine")["alerts"]
-    assert alerts == [
-        {
-            "kind": "DUE_SOON",
-            "projectId": world["a"]["id"],
-            "revisionId": world["evt1"]["id"],
-            "systemId": world["perf"]["id"],
-            "registrationId": None,
-            "label": "A-Chip/EVT1 · PERF name",
-            "missingCount": None,
-            "daysLeft": 10,
-            "successors": [],
-            "target": {"screen": "S4"},
-        },
+def _task(world, kind, system, revision=None, **kw) -> dict:
+    return {
+        "kind": kind,
+        "systemId": world[system]["id"],
+        "systemName": f"{system.upper()} name",
+        "revisionId": world[revision]["id"] if revision else None,
+        "revisionName": revision.upper() if revision else None,
+        "registrationId": None,
+        "missingCount": None,
+        "daysLeft": None,
+        "recommend": [],
+        **kw,
+    }
+
+
+def _tasks(out, code="PRA") -> list[tuple]:
+    row = next(r for r in out["rows"] if r["code"] == code)
+    return [(t["kind"], t["systemName"], t["revisionName"], t["daysLeft"]) for t in row["tasks"]]
+
+
+def test_tasks_list_incomplete_and_add_needed_cells(api, world):
+    # BUS is INCOMPLETE without an alarm: still a task; PERF's EVT1 alarm is due in 10 days
+    out = overview(api, team="mine")
+    tasks = out["rows"][0]["tasks"]
+    assert tasks == [
+        _task(
+            world,
+            "ADD_NEEDED",
+            "perf",
+            "evt1",
+            daysLeft=10,
+            recommend=[
+                {
+                    "kind": "ALARM_DUE",
+                    "milestone": "ML2",
+                    "milestoneDate": "2026-05-11",
+                    "daysLeft": 10,
+                    "successors": [],
+                }
+            ],
+        ),
+        _task(
+            world,
+            "INCOMPLETE",
+            "bus",
+            registrationId=world["bus_reg"]["id"],
+            missingCount=1,
+        ),
     ]
-    assert overview(api, team="mine", headers=PM2)["alerts"] == []
-    assert overview(api, headers=PM2)["alerts"] == alerts  # all teams: every ongoing Project
+    assert out["rows"][0]["counts"]["addNeeded"] == 1
+    assert "alerts" not in out
+    assert "systemColumn" not in out["rows"][0]
+    # B-Sensor has only an IN_PROGRESS Registration
+    assert _tasks(overview(api), "PRB") == []
 
 
 def preds(api, system_id: int, *pred_ids: int) -> None:
@@ -154,44 +194,44 @@ def preds(api, system_id: int, *pred_ids: int) -> None:
     assert r.status_code == 200, r.json()
 
 
-def test_a_missing_predecessor_counts_as_add_needed_and_alerts(api, world):
+def test_a_missing_predecessor_is_an_add_needed_task(api, world):
     # DV (P) is the predecessor of the registered BUS: missing at Project level, no alarm
     dv = publish_system(api, "DV", "P", section("common", text_input("x")))
     preds(api, world["bus"]["id"], dv["id"])
     out = overview(api, team="mine")
     assert out["rows"][0]["counts"]["addNeeded"] == 2  # PERF's alarm + DV
-    assert out["alerts"][-1] == {
-        "kind": "MISSING_PREDECESSOR",
-        "projectId": world["a"]["id"],
-        "revisionId": None,
-        "systemId": dv["id"],
-        "registrationId": None,
-        "label": "A-Chip · DV name",
-        "missingCount": None,
-        "daysLeft": None,
-        "successors": ["BUS name"],
-        "target": {"screen": "S4"},
-    }
+    task = next(t for t in out["rows"][0]["tasks"] if t["systemId"] == dv["id"])
+    assert (task["kind"], task["revisionId"], task["daysLeft"]) == ("ADD_NEEDED", None, None)
+    assert task["recommend"] == [
+        {
+            "kind": "PREDECESSOR_OF_REGISTERED",
+            "milestone": None,
+            "milestoneDate": None,
+            "daysLeft": None,
+            "successors": ["BUS name"],
+        }
+    ]
     rows = {r["name"]: r for r in overview(api, view="system", team="mine")["systemRows"]}
     assert rows["DV name"]["counts"]["addNeeded"] == 1
 
 
-def test_an_alarm_and_a_missing_predecessor_in_one_cell_count_once(api, world):
+def test_an_alarm_and_a_missing_predecessor_in_one_cell_are_one_task(api, world):
     # SIM (PR) in EVT1 needs PERF in EVT1, where PERF's alarm is also due
     sim = publish_system(api, "SIM", "PR", section("common", text_input("x")))
     preds(api, sim["id"], world["perf"]["id"])
     register(api, sim["id"], world["a"]["id"], world["evt1"]["id"])
     out = overview(api, team="mine")
     assert out["rows"][0]["counts"]["addNeeded"] == 1
-    assert [(a["kind"], a["systemId"]) for a in out["alerts"]] == [
-        ("DUE_SOON", world["perf"]["id"])
+    perf = [t for t in out["rows"][0]["tasks"] if t["systemId"] == world["perf"]["id"]]
+    assert [sorted(r["kind"] for r in t["recommend"]) for t in perf] == [
+        ["ALARM_DUE", "PREDECESSOR_OF_REGISTERED"]
     ]
     rows = {r["name"]: r for r in overview(api, view="system", team="mine")["systemRows"]}
     assert rows["PERF name"]["counts"]["addNeeded"] == 1
 
 
-def test_alerts_put_dated_items_first_then_missing_predecessors(api, world):
-    # BUS gets an alarm (ML2 in EVT1, 10 days), so its 입력 필요 joins PERF's due cell
+def test_tasks_put_dated_items_first_then_the_rest_by_system_name(api, world):
+    # BUS gets an alarm (ML2 in EVT1, 10 days), so its 입력 필요 is dated like PERF's cell
     r = api.post(
         f"{SYS}/{world['bus']['id']}/alarm-rules",
         json={"productType": "SOC", "milestone": "ML2", "days": [14]},
@@ -201,33 +241,37 @@ def test_alerts_put_dated_items_first_then_missing_predecessors(api, world):
     zed = publish_system(api, "ZED", "P", section("common", text_input("x")))
     dv = publish_system(api, "DV", "P", section("common", text_input("x")))
     preds(api, world["bus"]["id"], zed["id"], dv["id"])
-    alerts = overview(api, team="mine")["alerts"]
-    assert [(a["kind"], a["label"], a["daysLeft"]) for a in alerts] == [
-        ("INCOMPLETE", "A-Chip · BUS name", 10),
-        ("DUE_SOON", "A-Chip/EVT1 · PERF name", 10),
-        ("MISSING_PREDECESSOR", "A-Chip · DV name", None),
-        ("MISSING_PREDECESSOR", "A-Chip · ZED name", None),
+    assert _tasks(overview(api, team="mine")) == [
+        ("INCOMPLETE", "BUS name", None, 10),
+        ("ADD_NEEDED", "PERF name", "EVT1", 10),
+        ("ADD_NEEDED", "DV name", None, None),
+        ("ADD_NEEDED", "ZED name", None, None),
     ]
 
 
-def test_alerts_ignore_the_status_filter_and_search(api, world):
-    alerts = overview(api)["alerts"]
-    assert overview(api, status="all", q="sensor")["alerts"] == alerts
+def test_a_closed_project_has_no_add_needed_task(api, world):
     api.patch(f"/api/v1/projects/{world['a']['id']}", json={"status": "CLOSED"}, headers=PM)
-    assert overview(api, status="all")["alerts"] == []  # ongoing Projects only
+    out = overview(api, status="all")
+    row = next(r for r in out["rows"] if r["code"] == "PRA")
+    assert row["status"] == "CLOSED"
+    assert _tasks(out) == [("INCOMPLETE", "BUS name", None, None)]
+    assert row["counts"]["addNeeded"] == 0
 
 
-def test_system_filter_narrows_rows_and_adds_a_column(api, world):
+def test_system_filter_narrows_rows_counts_and_tasks(api, world):
     out = overview(api, team="all", system=str(world["perf"]["id"]))
     assert [r["code"] for r in out["rows"]] == ["PRA"]  # recommended there
-    cells = out["rows"][0]["systemColumn"]["cells"]
-    assert [(c["revisionName"], c["registrationId"], c["daysLeft"]) for c in cells] == [
-        ("EVT1", None, 10)
-    ]
+    assert _tasks(out) == [("ADD_NEEDED", "PERF name", "EVT1", 10)]
+    assert out["rows"][0]["counts"] == {
+        "registered": 0,
+        "inProgress": 0,
+        "incomplete": 0,
+        "addNeeded": 1,
+    }
     out = overview(api, team="all", system=str(world["jira"]["id"]))
     assert [r["code"] for r in out["rows"]] == ["PRA", "PRB"]
-    cell = out["rows"][0]["systemColumn"]["cells"][0]
-    assert (cell["revisionName"], cell["status"]) == (None, "IN_PROGRESS")
+    assert _tasks(out) == []
+    assert out["rows"][0]["counts"]["registered"] == 1
 
 
 def test_system_view_rows_and_chips(api, world):
@@ -292,8 +336,20 @@ def test_a_default_cell_with_a_due_alarm_stays_a_chip(api, world):
     chips = rows["PERF name"]["chips"]
     assert [c["revisionName"] for c in chips] == ["EVT1"]
     assert [r["kind"] for r in chips[0]["recommend"]] == ["DEFAULT_SYSTEM", "ALARM_DUE"]
-    cells = overview(api, system=world["perf"]["id"])["rows"][0]["systemColumn"]["cells"]
-    assert [(c["revisionName"], c["daysLeft"]) for c in cells] == [("EVT1", 10)]
+    assert _tasks(overview(api, system=world["perf"]["id"])) == [
+        ("ADD_NEEDED", "PERF name", "EVT1", 10)
+    ]
+
+
+def test_system_view_chips_carry_what_a_task_needs(api, world):
+    # BUS is INCOMPLETE: its chip has the missing count for the 남은 일 card
+    rows = {r["name"]: r for r in overview(api, view="system", team="mine")["systemRows"]}
+    chip = rows["BUS name"]["chips"][0]
+    assert (chip["status"], chip["registrationId"], chip["missingCount"]) == (
+        "INCOMPLETE",
+        world["bus_reg"]["id"],
+        1,
+    )
 
 
 def test_system_view_follows_the_team_filter(api, world):
@@ -340,22 +396,18 @@ def test_unclassified_filter_takes_systems_without_a_group(api, grouped):
 def test_group_and_system_filters_both_apply(api, grouped):
     out = overview(api, systemGroup="Tools", system=grouped["jira"]["id"])
     assert [r["code"] for r in out["rows"]] == ["PRA", "PRB"]
-    assert out["rows"][0]["systemColumn"]["cells"][0]["status"] == "IN_PROGRESS"
-    # Each filter on its own: A-Chip has a Tools System and BUS; B-Sensor has no BUS.
-    out = overview(api, systemGroup="Tools", system=grouped["bus"]["id"])
-    assert [r["code"] for r in out["rows"]] == ["PRA"]
-    assert out["rows"][0]["counts"]["registered"] == 1  # counts stay those of the group
+    assert out["rows"][0]["counts"]["registered"] == 1  # JIRA only
+    # A System outside the group leaves nothing in range (the screen never sends this)
+    assert overview(api, systemGroup="Tools", system=grouped["bus"]["id"])["rows"] == []
 
 
-def test_alerts_follow_the_group_and_system_filters(api, grouped):
-    # The only alert is PERF's due alarm, and PERF is unclassified (ADR-0030).
-    alerts = overview(api)["alerts"]
-    assert [a["systemId"] for a in alerts] == [grouped["perf"]["id"]]
-    assert overview(api, systemGroup="Tools")["alerts"] == []
-    assert overview(api, systemGroup="__NONE__")["alerts"] == alerts
-    assert overview(api, system=grouped["jira"]["id"])["alerts"] == []
-    assert overview(api, system=grouped["perf"]["id"])["alerts"] == alerts
-    assert overview(api, view="system", systemGroup="Tools")["alerts"] == []
+def test_tasks_follow_the_group_filter(api, grouped):
+    # BUS (Infra) is INCOMPLETE, PERF (unclassified) is due
+    assert _tasks(overview(api, systemGroup="Infra")) == [("INCOMPLETE", "BUS name", None, None)]
+    assert _tasks(overview(api, systemGroup="__NONE__")) == [
+        ("ADD_NEEDED", "PERF name", "EVT1", 10)
+    ]
+    assert _tasks(overview(api, systemGroup="Tools")) == []
 
 
 def test_system_view_with_a_group_shows_only_its_systems(api, grouped):

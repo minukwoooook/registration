@@ -17,8 +17,8 @@ import {
 import { execute } from "../helpers/db";
 import { shell } from "../helpers/shell";
 
-// P9z 통합 테스트: S1은 미등록 칸 중 추가 필요만 칩으로 보인다. 기본 System이라서만 추천되는 칸은
-// System 기준 보기에도, System 필터에도 없고, 선행 누락 칩은 주황 테두리다 (spec.md → Project System 현황 페이지).
+// P9z 통합 테스트: S1은 미등록 칸 중 추가 필요만 남은 일 카드로 보인다(ADR-0038에서 칩 → 카드).
+// 기본 System이라서만 추천되는 칸은 두 보기 어디에도, System 필터에도 없다 (spec.md → Project System 현황 페이지).
 
 const PM = { "X-User-Id": "pm01" };
 
@@ -42,7 +42,7 @@ async function post<T>(r: APIRequestContext, path: string, data: unknown) {
   return (await res.json()) as T;
 }
 
-test("S1 shows a missing predecessor as an orange chip and no Default-System-only chip", async ({
+test("S1 shows a missing predecessor as a 남은 일 card and no Default-System-only one", async ({
   page,
   request,
 }) => {
@@ -73,14 +73,23 @@ test("S1 shows a missing predecessor as an orange chip and no Default-System-onl
     { c: pt, s: def.id },
   );
 
-  // System 기준 보기: BASE has the orange 선행 누락 chip, DEF has no row
-  let app = await open(page, `/overview?view=system&q=${code}`);
-  const chip = app.getByRole("link", {
-    name: `${name} 추천: ${succ.name}의 선행 시스템`,
-  });
-  await expect(chip).toBeVisible();
-  await expect(chip).toHaveCSS("border-top-style", "solid");
-  await expect(chip).toHaveCSS("color", "rgb(168, 85, 36)");
+  // Project 기준: BASE's card, none for DEF
+  let app = await open(page, `/overview?q=${code}`);
+  const row = app.getByRole("row").filter({ hasText: code });
+  await expect(
+    row.getByRole("link", { name: `${base.name} Project 공통 추가하기` }),
+  ).toHaveAttribute(
+    "href",
+    `/projects/${projectId}/systems/new?system=${base.id}`,
+  );
+  await expect(
+    row.getByRole("link", { name: new RegExp(def.name) }),
+  ).toHaveCount(0);
+
+  // System 기준 보기: BASE has the 선행 누락 card, DEF has no row
+  app = await open(page, `/overview?view=system&q=${code}`);
+  const card = app.getByRole("link", { name: `${name} Project 공통 추가하기` });
+  await expect(card).toContainText(`${succ.name}의 선행 시스템`);
   await expect(
     app.getByRole("link", { name: succ.name, exact: true }),
   ).toBeVisible();
@@ -90,8 +99,6 @@ test("S1 shows a missing predecessor as an orange chip and no Default-System-onl
 
   // System 필터 on DEF: no Project is left
   app = await open(page, `/overview?q=${code}&system=${def.id}`);
-  await expect(
-    app.getByText(`${def.name}가 추가되었거나 추가 필요인 Project 0건`),
-  ).toBeVisible();
+  await expect(app.getByText("조건에 맞는 Project가 없습니다.")).toBeVisible();
   await expect(app.getByRole("row").filter({ hasText: code })).toHaveCount(0);
 });

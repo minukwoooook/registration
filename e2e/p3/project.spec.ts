@@ -192,8 +192,8 @@ test("Revision 'evt 1' is stored as EVT1 and shows its ERP milestones, with no M
 
   await app.getByRole("button", { name: "Revision 추가" }).click();
   const dialog = app.getByRole("dialog");
-  await dialog.getByRole("radio", { name: "직접 입력" }).check();
-  await dialog.getByLabel("Revision 이름").fill("evt 1");
+  // the name field is always open below the list (949b1bc): typing is stored upper case
+  await dialog.getByLabel("목록에 없으면 입력").fill("evt 1");
   await expect(dialog.getByLabel("MTO")).toHaveCount(0); // the PRA Date is per Project
   await dialog.getByRole("button", { name: "추가" }).click();
   await expect(dialog).toBeHidden();

@@ -254,7 +254,7 @@ test("milestone-alarm: one D-14 mail for all recipients, once, and none after IN
   expect(sent).toHaveLength(1);
 });
 
-test("S1: alert chips and counts lead to the right screen; the hub returns to the same list @smoke", async ({
+test("S1: a row's 남은 일 cards lead to the right screen; the hub returns to the same list @smoke", async ({
   page,
   request,
 }) => {
@@ -276,26 +276,17 @@ test("S1: alert chips and counts lead to the right screen; the hub returns to th
   });
   await request.post(CLOCK, { data: { date: "2026-11-10" } });
 
-  let app = await open(page, "/overview");
-  const due = app.getByRole("link", {
-    name: `${prj.name}/EVT1 · ${perf.name} D-10`,
-  });
-  // Other stages leave more alerts than the five shown at first.
-  await expect(app.getByText("Project 알림", { exact: true })).toBeVisible();
-  const more = app.getByRole("button", { name: /모두 보기/ });
-  if (await more.isVisible()) await more.click();
-  await expect(due).toBeVisible();
-  // P9w: BUS has no alarm, so its 입력 필요 is in the table only, not in the alert bar
-  await expect(
-    app.getByRole("link", {
-      name: new RegExp(`${prj.name} · ${bus.name} 입력 필요`),
-    }),
-  ).toHaveCount(0);
+  let app = await open(page, `/overview?q=${prj.code}`);
   const row = app.getByRole("row").filter({ hasText: prj.code });
-  await expect(row.getByLabel("추가 필요 1", { exact: true })).toBeVisible();
-  // P9e: 알람 없는 추천은 S1에서 세지 않는다 (열 자체가 없다)
-  await expect(row.getByLabel(/추가 추천/)).toHaveCount(0);
-  await expect(row.getByLabel("입력 필요 1", { exact: true })).toBeVisible();
+  // no alert bar; the row lists both: PERF's due cell first, then BUS's 입력 필요 (ADR-0038)
+  await expect(app.getByText("Project 알림", { exact: true })).toHaveCount(0);
+  const due = row.getByRole("link", { name: `${perf.name} EVT1 추가하기` });
+  await expect(due).toContainText("ML2(26-11-20)까지 추가 필요 · 10일 남음");
+  const input = row.getByRole("link", {
+    name: `${bus.name} Project 공통 정보 입력`,
+  });
+  await expect(input).toContainText("필수 1개 입력 필요");
+  await expect(row.getByText("EVT1", { exact: true })).toBeVisible(); // the Revision column
 
   await due.click(); // → S4 with the System and Revision picked: the input step
   await expect(page.getByTestId("route")).toContainText(
@@ -303,20 +294,22 @@ test("S1: alert chips and counts lead to the right screen; the hub returns to th
   );
   await expect(app.getByText(perf.name).first()).toBeVisible();
 
-  // Filters, sort and scroll come back through the hub's [Project System 현황으로]. Enough rows to scroll:
+  // Filters, openings and scroll come back through the hub's [Project System 현황으로].
+  // Enough rows to scroll:
   for (let i = 0; i < 15; i++) await project(request, pt.code);
-  app = await open(page, "/overview?status=all&sort=registered&order=desc");
+  app = await open(page, "/overview?status=all&adv=1");
   const target = app.getByRole("row").filter({ hasText: prj.code });
   await expect(target).toBeVisible();
   const root = app.locator("[data-scroll-root]");
   await root.evaluate((el) => (el.scrollTop = 120));
   const top = await root.evaluate((el) => el.scrollTop);
   await expect(page.getByTestId("route")).toContainText(`scroll=${top}`);
-  await target.dispatchEvent("click");
+  await target.getByRole("link").first().dispatchEvent("click");
   await expect(page.getByTestId("route")).toContainText(`/projects/${prj.id}`);
   await app.getByRole("link", { name: "Project System 현황으로 이동" }).click();
   await expect(page.getByTestId("route")).toContainText("status=all");
-  await expect(page.getByTestId("route")).toContainText("sort=registered");
+  await expect(page.getByTestId("route")).toContainText("adv=1");
+  await expect(app.getByLabel("System 필터")).toBeVisible();
   await expect(
     app.getByRole("row").filter({ hasText: prj.code }),
   ).toBeVisible();
@@ -345,8 +338,9 @@ test("a closed Project gets no recommendation and no alarm", async ({
   const app = await open(page, `/overview?status=all&q=${prj.code}`);
   const row = app.getByRole("row").filter({ hasText: prj.code });
   await expect(row).toBeVisible();
-  await expect(row.getByLabel(/추천/)).toHaveCount(0);
-  await expect(app.getByText(`${prj.name}/EVT1 · ${perf.name}`)).toHaveCount(0);
+  await expect(row.getByText("종료", { exact: true })).toBeVisible();
+  // no 추가 필요 card for PERF's due alarm
+  await expect(row.getByRole("link", { name: /추가하기/ })).toHaveCount(0);
 
   const hub = await open(page, `/projects/${prj.id}`);
   await expect(hub.getByText("EVT1", { exact: true })).toBeVisible();

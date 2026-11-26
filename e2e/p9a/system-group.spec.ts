@@ -147,16 +147,20 @@ test("S1 and S6 narrow rows and counts to the System Group", async ({
   const looseOnly = await projectWith(request, "P9A-", loose.id);
 
   // S1: only the Project with a group System stays, counted by that System alone.
-  let app = await open(page, `/overview?q=P9A-&group=${group}`);
-  // P9zd: the group shows in the alert bar's scope, not as a note on the tab row.
-  await expect(app.getByText(`· ${group} 그룹`, { exact: true })).toBeVisible();
-  await expect(app.getByText(/그룹 System 기준/)).toHaveCount(0);
+  let app = await open(page, `/overview?q=P9A-&group=${group}&summary=1`);
+  // ADR-0038: the range shows on [상세 필터] and under the table, not in an alert bar.
+  await expect(
+    app.getByRole("button", { name: "상세 필터 적용 중" }),
+  ).toBeVisible();
+  await expect(
+    app.getByText(`진행 중 Project 1개 · ${group}`, { exact: true }),
+  ).toBeVisible();
   const row = app.getByRole("row", { name: new RegExp(both.code) });
-  await expect(row.getByRole("img")).toHaveAttribute(
-    "aria-label",
-    "진행: 등록 완료 1, 입력 필요 0, 추가 필요 0",
-  );
-  await expect(row.getByLabel("등록 완료 1", { exact: true })).toBeVisible();
+  await expect(row).toBeVisible();
+  const stats = app.getByRole("region", { name: "현황 요약" });
+  await expect(stats).toContainText("Project1");
+  await expect(stats).toContainText("등록 완료1");
+  await expect(stats).toContainText("입력 필요0");
   await expect(
     app.getByRole("row", { name: new RegExp(otherOnly.code) }),
   ).toHaveCount(0);
@@ -165,7 +169,9 @@ test("S1 and S6 narrow rows and counts to the System Group", async ({
   ).toHaveCount(0);
 
   app = await open(page, "/overview?q=P9A-&group=__NONE__");
-  await expect(app.getByText("· 미분류", { exact: true })).toBeVisible();
+  await expect(
+    app.getByText("진행 중 Project 1개 · 미분류", { exact: true }),
+  ).toBeVisible();
   await expect(
     app.getByRole("row", { name: new RegExp(looseOnly.code) }),
   ).toBeVisible();

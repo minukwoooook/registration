@@ -79,7 +79,8 @@ flowchart LR
     P9zw --> P9zx[P9zx S7·S8 발행 검토 · 작업 재개]
     P9zx --> P9zz[P9zz System 페이지 팝업 진입]
     P9zz --> P9zza[P9zza S4 행 안 선택]
-    P9zza --> P10
+    P9zza --> P9zzb[P9zzb S1 남은 일 목록]
+    P9zzb --> P10
     P10 --> P11[P11 배치 연동 · Airflow]
 ```
 
@@ -202,6 +203,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 | P9zx. S7·S8 발행 검토 · 안내 · 작업 재개 (시안 적용) | [plan/P9zx-s8-publish-review-and-resume.md](plan/P9zx-s8-publish-review-and-resume.md) |
 | P9zz. System 페이지 팝업 진입 URL (embed) | [plan/P9zz-embed-registration.md](plan/P9zz-embed-registration.md) |
 | P9zza. S4 행 안 선택 (시안 적용) | [plan/P9zza-s4-inline-selection.md](plan/P9zza-s4-inline-selection.md) |
+| P9zzb. S1 남은 일 목록 (시안 적용) | [plan/P9zzb-s1-work-list.md](plan/P9zzb-s1-work-list.md) |
 
 ## P10. 이관 준비 · 전체 회귀
 

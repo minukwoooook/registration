@@ -64,7 +64,7 @@ async function projectWith(
   return { id, name: `${code} 칩` };
 }
 
-test("S1: the summary panel adds up the shown rows; tabs work", async ({
+test("S1: the folded summary adds up the shown rows; tabs work", async ({
   page,
   request,
 }) => {
@@ -75,11 +75,14 @@ test("S1: the summary panel adds up the shown rows; tabs work", async ({
   await projectWith(request, `${prefix}B`, opt.id); // 등록 완료
 
   const app = await open(page, `/overview?q=${prefix}`);
+  // folded until opened (ADR-0038)
+  await expect(app.getByRole("region", { name: "현황 요약" })).toHaveCount(0);
+  await app.getByRole("button", { name: "현황 요약" }).click();
   const stats = app.getByRole("region", { name: "현황 요약" });
   await expect(stats).toContainText("Project2");
   await expect(stats).toContainText("등록 완료1");
   await expect(stats).toContainText("입력 필요1");
-  await expect(app.getByText("Project 2개")).toBeVisible();
+  await expect(app.getByText("진행 중 Project 2개")).toBeVisible();
 
   await app.getByRole("tab", { name: "System 기준" }).click();
   await expect(app.getByRole("tab", { name: "System 기준" })).toHaveAttribute(
