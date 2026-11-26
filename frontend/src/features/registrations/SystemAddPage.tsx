@@ -1,8 +1,7 @@
-import { DownOutlined, RightOutlined } from "@ant-design/icons";
+import { PlusOutlined, RightOutlined, SearchOutlined } from "@ant-design/icons";
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Button,
-  Card,
   Input,
   Radio,
   Segmented,
@@ -30,9 +29,10 @@ import { C, STATE, TITLE } from "../../app/theme";
 import { useLeaveGuard } from "../../app/useLeaveGuard";
 import { josa } from "../../components/josa";
 import { PredecessorBadges } from "../../components/PredecessorBadges";
+import { ProjectHubLink } from "../../components/ProjectHubLink";
 import { alarmText, reasonText } from "../../components/recommendText";
 import { StatusBadge } from "../../components/StatusBadge";
-import { RevisionAddDialog } from "../projects/RevisionAddDialog";
+import { RevisionAddInline } from "../projects/RevisionAddDialog";
 import { SystemGroupFilter } from "../systems/SystemGroupFilter";
 import { groupMatches, inGroup } from "../systems/systemGroup";
 import { InputForm } from "./InputForm";
@@ -53,10 +53,9 @@ const candidatesOptions = (projectId: number, revisionId: number | null) =>
       ),
   });
 
-const where = (hub: Hub, revision: number | null, withCode = true) => {
+const where = (hub: Hub, revision: number | null) => {
   const rev = hub.revisions.find((r) => r.id === revision)?.name;
-  const code = withCode ? ` (${hub.project.code})` : "";
-  return `${hub.project.displayName}${code}${rev ? ` / ${rev}` : ""}`;
+  return `${hub.project.displayName} (${hub.project.code})${rev ? ` / ${rev}` : ""}`;
 };
 
 /** A plan step: one System in one Revision (P: none). A PR predecessor of a P System is a step
@@ -77,10 +76,10 @@ function registeredIn(hub: Hub, s: Step): boolean {
 }
 
 // S4 System 추가 (/projects/:pid/systems/new?revision=&system=&plan=&step=), canvas "S4 System
-// 추가": the System table and the 선택한 System panel, then [정보 입력으로 →] opens the input step (no
-// Registration yet), whose save creates it and opens S5. With missing predecessors the plan
-// (steps, predecessors first) and the current step live in the URL, so a reload resumes
-// (spec.md → 선행 System 순차 등록). [추천] shows the recommended Systems as cards above the table.
+// 추가": one System table; the picked row opens its settings right below it, then [정보 입력으로 →]
+// opens the input step (no Registration yet), whose save creates it and opens S5. With missing
+// predecessors the plan (steps, predecessors first) and the current step live in the URL, so a
+// reload resumes (spec.md → 선행 System 순차 등록).
 export function SystemAddPage() {
   const pid = Number(useParams().pid);
   const navigate = useNavigate();
@@ -125,7 +124,7 @@ export function SystemAddPage() {
 
   return (
     <Space orientation="vertical" size={14} style={{ width: "100%" }}>
-      <Link to={`/projects/${pid}`}>← {hub.data.project.displayName}</Link>
+      <ProjectHubLink projectId={pid} name={hub.data.project.displayName} />
       {plan && inputStep && (
         <PlanSteps
           steps={plan.map((s) => ({ name: stepName(s), registered: registeredIn(hub.data, s) }))}
@@ -163,6 +162,7 @@ export function SystemAddPage() {
           hub={hub.data}
           candidates={candidates.data}
           revision={revision}
+          target={target}
           onNext={(s, rev, order) =>
             setParams({
               system: String(s),
@@ -234,100 +234,62 @@ function PlanSteps({
   );
 }
 
-const tag = (style: React.CSSProperties): React.CSSProperties => ({
-  display: "inline-flex",
-  alignItems: "center",
-  height: 22,
-  padding: "0 8px",
-  borderRadius: 5,
-  fontSize: 12,
-  whiteSpace: "nowrap",
-  background: "#fff",
-  ...style,
-});
+type Filter = { q: string; scope: string; group: string; view: "ALL" | "REC" };
 
-/** A 추천 카드 (canvas F4): name, Scope, reasons, description · owners, predecessor states. */
-function RecommendCard({
+/** The status cell: a registered one's badge (S5 link, [해제] if off), else 추가 전 and why it is
+ * recommended (spec.md → 추천 사유 문구; alarms in the PM-action orange, red once past). */
+function StatusCell({
   candidate: c,
-  picked,
-  onPick,
+  onReactivate,
 }: {
   candidate: SystemCandidate;
-  picked: boolean;
-  onPick: () => void;
+  onReactivate: () => void;
 }) {
-  const about = [c.description, c.ownerNames.join(", ")].filter(Boolean).join(" · ");
+  if (c.registrationId)
+    return (
+      <Space size={6}>
+        <Link
+          to={`/registrations/${c.registrationId}`}
+          style={{ display: "inline-flex", alignItems: "center", gap: 4 }}
+        >
+          <StatusBadge status={c.status!} />
+          <RightOutlined aria-hidden style={{ fontSize: 10 }} />
+        </Link>
+        {c.status === "DEACTIVATED" && (
+          <Button
+            size="small"
+            aria-label={`${c.name} 해제`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onReactivate();
+            }}
+          >
+            해제
+          </Button>
+        )}
+      </Space>
+    );
   return (
-    <button
-      type="button"
-      aria-pressed={picked}
-      onClick={onPick}
-      style={{
-        all: "unset",
-        boxSizing: "border-box",
-        cursor: "pointer",
-        display: "flex",
-        flexDirection: "column",
-        gap: 6,
-        padding: "12px 14px",
-        borderRadius: 8,
-        background: picked ? "#f7faff" : "#fff",
-        border: picked ? `2px solid ${C.primary}` : `1px solid ${C.line}`,
-      }}
-    >
-      <span style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-        <b style={{ fontSize: 15 }}>{c.name}</b>
-        <span style={tag({ background: C.chipBg, fontSize: 11, fontWeight: 600, height: 20 })}>
-          {SCOPE_LABEL[c.scope]}
-        </span>
-        <span style={{ flexGrow: 1 }} />
-        {c.recommend.map((r) => (
-          <span
+    <div>
+      <Typography.Text type="secondary">추가 전</Typography.Text>
+      {c.recommend.map((r) => {
+        const late = (r.daysLeft ?? 0) < 0;
+        return (
+          <div
             key={r.kind}
-            style={tag(
-              r.kind === "ALARM_DUE"
-                ? {
-                    border: `1.5px solid ${(r.daysLeft ?? 0) < 0 ? C.required : STATE.need.fg}`,
-                    color: (r.daysLeft ?? 0) < 0 ? C.required : STATE.need.fg,
-                    fontWeight: 700,
-                  }
-                : { border: `1px dashed ${C.primaryDashed}`, color: C.primary },
-            )}
+            style={{
+              marginTop: 4,
+              fontSize: 11,
+              ...(r.kind === "ALARM_DUE"
+                ? { color: late ? C.required : STATE.need.fg, fontWeight: 700 }
+                : { color: C.primary }),
+            }}
           >
             {r.kind === "ALARM_DUE" ? alarmText(r) : reasonText(r)}
-          </span>
-        ))}
-      </span>
-      {about && <span style={{ color: C.muted }}>{about}</span>}
-      <span style={{ fontSize: 12, display: "flex", gap: 6, flexWrap: "wrap" }}>
-        {c.predecessors.length === 0 ? (
-          <span style={{ color: C.muted }}>선행 없음</span>
-        ) : (
-          <>
-            선행
-            {c.predecessors.map((p, i) => (
-              <span key={p.systemId} style={{ display: "inline-flex", gap: 4 }}>
-                {p.name}
-                {!p.available ? (
-                  <span style={{ color: C.muted }}>추가할 수 없음</span>
-                ) : p.revisions ? (
-                  <span style={tag({ border: `1px solid ${C.line}` })}>
-                    {`${p.revisions.filter((r) => r.registrationId != null).length}/${p.revisions.length} 추가`}
-                  </span>
-                ) : p.status ? (
-                  <StatusBadge status={p.status} missingCount={p.missingCount ?? 0} />
-                ) : (
-                  <span style={tag({ border: `1px dashed ${C.primaryDashed}`, color: C.primary })}>
-                    추가 전
-                  </span>
-                )}
-                {i < c.predecessors.length - 1 && " · "}
-              </span>
-            ))}
-          </>
-        )}
-      </span>
-    </button>
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -335,37 +297,61 @@ function Picker({
   hub,
   candidates,
   revision,
+  target,
   onNext,
 }: {
   hub: Hub;
   candidates: SystemCandidate[];
   revision: number | null;
+  /** The System a link named (`?system=`): picked and opened in its row. */
+  target: number | null;
   /** `order`: the steps to register, predecessors first, the picked one last. */
   onNext: (systemId: number, revision: number | null, order: Step[]) => void;
 }) {
-  const [q, setQ] = useState("");
-  const [scope, setScope] = useState("ALL");
   const recommended = candidates.filter((c) => !c.registrationId && c.recommend.length > 0);
-  const [tab, setTab] = useState(recommended.length ? "REC" : "ALL");
-  const mine = tab === "MINE";
-  const [picked, setPicked] = useState<number | null>(null);
-  const [planRev, setPlanRev] = useState<number | null>(revision);
-  const [addingRev, setAddingRev] = useState(false);
-  const shown = candidates.filter(
-    (c) =>
-      c.name.toLowerCase().includes(q.trim().toLowerCase()) &&
-      (scope === "ALL" || c.scope === scope) &&
-      (!mine || c.mine),
-  );
-  const cards = recommended.filter((c) => shown.includes(c));
-  const [cardsOpen, setCardsOpen] = useState(false); // folded by default, not remembered
-  // The System Group filter narrows only the full table (screens.md → S4).
-  const [group, setGroup] = useState("");
+  // Every filter narrows the whole list (screens.md → S4).
+  const visible = (f: Filter) =>
+    candidates
+      .filter(
+        (c) =>
+          (f.view === "ALL" || recommended.includes(c)) &&
+          c.name.toLowerCase().includes(f.q.trim().toLowerCase()) &&
+          (f.scope === "ALL" || c.scope === f.scope) &&
+          inGroup(c.group, f.group),
+      )
+      .sort((a, b) => a.name.localeCompare(b.name));
+  const [filter, setFilter] = useState<Filter>({ q: "", scope: "ALL", group: "", view: "ALL" });
+  const rows = visible(filter);
   const groups = groupMatches(
     [...new Set(candidates.flatMap((c) => (c.group ? [c.group] : [])))],
     "",
   );
-  const rows = shown.filter((c) => inGroup(c.group, group));
+  const [picked, setPicked] = useState<number | null>(() =>
+    candidates.some((c) => c.systemId === target && !c.registrationId) ? target : null,
+  );
+  const [announce, setAnnounce] = useState("");
+  const [planRev, setPlanRev] = useState<number | null>(revision);
+  const [addingRev, setAddingRev] = useState(false);
+  // A pick the new filter hides is dropped, so no hidden System goes on to the input step.
+  const refilter = (patch: Partial<Filter>) => {
+    const next = { ...filter, ...patch };
+    setFilter(next);
+    if (picked != null && !visible(next).some((c) => c.systemId === picked)) {
+      setPicked(null);
+      setAddingRev(false);
+      setAnnounce("필터에서 제외된 System의 선택을 해제했습니다.");
+    }
+  };
+  const choose = (c: SystemCandidate) => {
+    if (c.registrationId || picked === c.systemId) return;
+    setPicked(c.systemId);
+    setAddingRev(false);
+    setAnnounce(
+      c.scope === "PR"
+        ? `${c.name} 선택. 바로 아래에서 Revision을 선택하세요.`
+        : `${c.name} 선택. 바로 아래에서 정보 입력으로 진행할 수 있습니다.`,
+    );
+  };
   const pick = candidates.find((c) => c.systemId === picked);
   const needsRev = pick?.scope === "PR" && planRev == null;
   const planFor = pick
@@ -396,7 +382,7 @@ function Picker({
     };
   };
   // The picked PR System in the picked Revision: a new Revision already holds its Default Systems,
-  // and the table above only knows the Revision in the URL.
+  // and the table only knows the Revision in the URL.
   const inRevision = useQuery({
     ...candidatesOptions(hub.project.id, planRev),
     enabled: pick?.scope === "PR" && planRev != null,
@@ -427,6 +413,130 @@ function Picker({
       cancelText: "취소",
       onOk: () => reactivate.mutateAsync(c.registrationId!),
     });
+  const revName = hub.revisions.find((r) => r.id === planRev)?.name;
+  const project = hub.project.displayName;
+
+  // The settings under the picked row (screens.md → S4 행 안 추가 설정).
+  const settings = (c: SystemCandidate) => (
+    <div
+      role="region"
+      aria-label={`${c.name} 추가 설정`}
+      className="reg-pick-settings"
+      style={{ whiteSpace: "normal" }}
+    >
+      {c.scope === "P" ? (
+        <div style={{ fontSize: 12, color: C.textSub }}>
+          Project 전체에 한 번 추가합니다. Revision을 선택할 필요가 없습니다.
+        </div>
+      ) : (
+        <fieldset style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+          <legend style={{ padding: 0, marginBottom: 9, fontSize: 12, fontWeight: 600 }}>
+            Revision 선택
+            <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 400, color: C.muted }}>
+              이 System을 추가할 Revision을 하나 고르세요.
+            </span>
+          </legend>
+          <Space wrap size={8}>
+            {hub.revisions.length === 0 ? (
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                이 Project에는 아직 Revision이 없습니다
+              </Typography.Text>
+            ) : (
+              <Radio.Group
+                value={planRev}
+                onChange={(e) => setPlanRev(e.target.value as number)}
+                options={hub.revisions.map((r) => ({ value: r.id, label: r.name }))}
+              />
+            )}
+            <Button
+              type="text"
+              icon={<PlusOutlined aria-hidden />}
+              aria-expanded={addingRev}
+              style={{ color: C.primary }}
+              onClick={() => setAddingRev((o) => !o)}
+            >
+              Revision 추가
+            </Button>
+          </Space>
+          {addingRev && (
+            <RevisionAddInline
+              projectId={hub.project.id}
+              projectCode={hub.project.code}
+              fromErp={hub.project.source === "ERP"}
+              added={hub.revisions.map((r) => r.name)}
+              onCancel={() => setAddingRev(false)}
+              onDone={(created) => {
+                setAddingRev(false);
+                setPlanRev(created.id);
+                setAnnounce(`${created.name}을 추가하고 선택했습니다.`);
+                qc.invalidateQueries({ queryKey: ["hub", hub.project.id] });
+                qc.invalidateQueries({ queryKey: ["system-candidates"] });
+              }}
+            />
+          )}
+        </fieldset>
+      )}
+      {!needsRev && (
+        // The notice comes with the plan: keep its room so the row does not jump.
+        <div style={{ marginTop: 12, minHeight: plan.data ? undefined : 18 }}>
+          {plan.data && (
+            <PredecessorNotice
+              predecessors={predecessors}
+              unavailable={plan.data.unavailable}
+              noRevision={plan.data.noRevision}
+            />
+          )}
+        </div>
+      )}
+      <div
+        style={{
+          marginTop: 14,
+          display: "flex",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: "10px 14px",
+        }}
+      >
+        <Button
+          type="primary"
+          disabled={needsRev || checking || existingOff || (!existing && !plan.data)}
+          onClick={() => {
+            if (existing) {
+              navigate(`/registrations/${existing.registrationId}`, {
+                state: { autoRegistered: true },
+              });
+              return;
+            }
+            if (!plan.data) return;
+            if (plan.data.steps.length > 1) setAsking(true);
+            else onNext(c.systemId, c.scope === "PR" ? planRev : null, plan.data.steps);
+          }}
+        >
+          정보 입력으로 →
+        </Button>
+        {needsRev ? (
+          <Typography.Text style={{ color: C.incText, fontSize: 12 }}>
+            {hub.revisions.length === 0 ? "Revision을 먼저 추가하세요" : "Revision을 고르세요"}
+          </Typography.Text>
+        ) : existingOff && existing ? (
+          <Space size={8}>
+            <Typography.Text style={{ color: C.incText, fontSize: 12 }}>
+              이 Revision에서는 비활성입니다
+            </Typography.Text>
+            <Button size="small" onClick={() => askReactivate(existing)}>
+              해제
+            </Button>
+          </Space>
+        ) : (
+          <Typography.Text style={{ color: C.textSub, fontSize: 12 }}>
+            {c.scope === "PR"
+              ? `${project} · ${revName}에 추가합니다`
+              : `${project} · Project 공통`}
+          </Typography.Text>
+        )}
+      </div>
+    </div>
+  );
 
   return (
     <>
@@ -435,14 +545,6 @@ function Picker({
           System 추가
         </Typography.Title>
         <Typography.Text type="secondary">{where(hub, revision)}</Typography.Text>
-        <span style={{ flexGrow: 1 }} />
-        <Input
-          aria-label="System 이름 검색"
-          placeholder="System 이름 검색"
-          style={{ width: 240 }}
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
       </div>
       <Typography.Text
         type="secondary"
@@ -451,315 +553,196 @@ function Picker({
         추가할 System을 고르세요. Revision별 System은 Revision도 고릅니다. [정보 입력으로]를 누르면
         입력 화면이 열리고, 저장해야 추가됩니다.
       </Typography.Text>
-      <div style={{ display: "flex", gap: 16, alignItems: "flex-start" }}>
-        <Space orientation="vertical" size={12} style={{ flexGrow: 1, minWidth: 0 }}>
-          <Space>
-            <Segmented
-              value={tab}
-              onChange={setTab}
-              options={[
-                { value: "REC", label: `추천 ${recommended.length}` },
-                { value: "ALL", label: `전체 ${candidates.length}` },
-                { value: "MINE", label: `내가 담당 ${candidates.filter((c) => c.mine).length}` },
-              ]}
-            />
-            <Select
-              aria-label="추가 단위"
-              style={{ width: 150 }}
-              value={scope}
-              onChange={setScope}
-              options={[
-                { value: "ALL", label: "추가 단위 전체", title: "추가 단위 전체" },
-                { value: "P", label: SCOPE_LABEL.P, title: SCOPE_LABEL.P },
-                { value: "PR", label: SCOPE_LABEL.PR, title: SCOPE_LABEL.PR },
-              ]}
-            />
-          </Space>
-          {tab === "REC" && cards.length > 0 && (
-            <button
-              type="button"
-              className="reg-fold"
-              aria-expanded={cardsOpen}
-              onClick={() => setCardsOpen((o) => !o)}
-              style={{ fontSize: 13, color: C.text }}
+      <section className="reg-panel" aria-labelledby="s4-systems">
+        <div className="reg-panel-top">
+          <span className="reg-card-head">
+            <Typography.Title
+              level={2}
+              id="s4-systems"
+              className="reg-nowrap"
+              style={{ margin: 0, fontSize: 14 }}
             >
-              <span aria-hidden style={{ fontSize: 10, color: C.muted }}>
-                {cardsOpen ? <DownOutlined /> : <RightOutlined />}
-              </span>
-              <b>{`추천 System ${cards.length}`}</b>
-            </button>
-          )}
-          {tab === "REC" && cards.length > 0 && cardsOpen && (
-            <div
-              role="region"
-              aria-label="추천 System"
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-                gap: 10,
-              }}
-            >
-              {cards.map((c) => (
-                <RecommendCard
-                  key={c.systemId}
-                  candidate={c}
-                  picked={picked === c.systemId}
-                  onPick={() => setPicked(c.systemId)}
-                />
-              ))}
-            </div>
-          )}
-          <div className="reg-card-head">
-            <Typography.Title level={2} className="reg-nowrap" style={{ margin: 0, fontSize: 14 }}>
-              전체 System
+              System 목록
             </Typography.Title>
-            <Typography.Text type="secondary">
-              {rows.length} · 이름순 · 이미 추가된 System은 흐리게
-            </Typography.Text>
-            <span style={{ flexGrow: 1 }} />
-            <SystemGroupFilter groups={groups} value={group} onChange={setGroup} />
-          </div>
-          <Table
-            rowKey="systemId"
+            <span className="reg-panel-meta">{`${candidates.length}개`}</span>
+          </span>
+          <Segmented
             size="small"
-            bordered={false}
-            pagination={false}
-            scroll={{ x: "max-content" }}
-            dataSource={[...rows].sort((a, b) => a.name.localeCompare(b.name))}
-            onRow={(c) => ({ style: c.registrationId ? { opacity: 0.5 } : undefined })}
-            columns={[
-              {
-                key: "pick",
-                width: 36,
-                render: (_, c) =>
-                  c.registrationId ? null : (
-                    <Radio
-                      aria-label={`${c.name} 선택`}
-                      checked={picked === c.systemId}
-                      onChange={() => setPicked(c.systemId)}
-                    />
-                  ),
-              },
-              { title: "System", key: "name", render: (_, c) => <b>{c.name}</b> },
-              {
-                title: "System Group",
-                key: "group",
-                render: (_, c) =>
-                  c.group ?? <Typography.Text type="secondary">미분류</Typography.Text>,
-              },
-              {
-                title: "설명",
-                key: "description",
-                // The one column that may wrap: a long description stays within this width.
-                render: (_, c) => (
-                  <Typography.Text
-                    type="secondary"
-                    style={{ display: "block", maxWidth: 220, whiteSpace: "normal" }}
-                  >
-                    {c.description ?? "─"}
-                  </Typography.Text>
-                ),
-              },
-              { title: "담당", key: "owners", render: (_, c) => c.ownerNames.join(", ") || "─" },
-              {
-                title: "선행",
-                key: "predecessors",
-                render: (_, c) =>
-                  c.predecessors.map((p) => p.name).join(", ") || (
-                    <Typography.Text type="secondary">없음</Typography.Text>
-                  ),
-              },
-              {
-                title: "추가 단위",
-                key: "scope",
-                render: (_, c) => (
-                  <span
-                    style={{
-                      padding: "0 6px",
-                      borderRadius: 4,
-                      background: C.chipBg,
-                      fontSize: 11,
-                      fontWeight: 600,
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    {SCOPE_LABEL[c.scope]}
-                  </span>
-                ),
-              },
-              {
-                title:
-                  revision || candidates.every((c) => c.scope === "P") ? "이 Revision" : "상태",
-                key: "status",
-                render: (_, c) =>
-                  c.registrationId ? (
-                    <Space size={6}>
-                      <Link to={`/registrations/${c.registrationId}`}>
-                        <StatusBadge status={c.status!} />
-                      </Link>
-                      {c.status === "DEACTIVATED" && (
-                        <Button
-                          size="small"
-                          aria-label={`${c.name} 해제`}
-                          onClick={() => askReactivate(c)}
-                        >
-                          해제
-                        </Button>
-                      )}
-                    </Space>
-                  ) : (
-                    <Typography.Text type="secondary">─</Typography.Text>
-                  ),
-              },
+            className="reg-nowrap"
+            value={filter.view}
+            onChange={(v) => refilter({ view: v as Filter["view"] })}
+            options={[
+              { value: "ALL", label: `전체 ${candidates.length}` },
+              { value: "REC", label: `추천 ${recommended.length}` },
             ]}
           />
-        </Space>
-        <Card
+        </div>
+        <div className="reg-filters" role="search" aria-label="System 검색 및 필터">
+          <Input
+            className="reg-search"
+            prefix={<SearchOutlined aria-hidden style={{ color: C.muted }} />}
+            aria-label="System 이름 검색"
+            placeholder="System 이름 검색"
+            allowClear
+            value={filter.q}
+            onChange={(e) => refilter({ q: e.target.value })}
+          />
+          <Select
+            aria-label="추가 단위"
+            style={{ width: 150 }}
+            value={filter.scope}
+            onChange={(v: string) => refilter({ scope: v })}
+            options={[
+              { value: "ALL", label: "추가 단위 전체", title: "추가 단위 전체" },
+              { value: "P", label: SCOPE_LABEL.P, title: SCOPE_LABEL.P },
+              { value: "PR", label: SCOPE_LABEL.PR, title: SCOPE_LABEL.PR },
+            ]}
+          />
+          <SystemGroupFilter
+            groups={groups}
+            value={filter.group}
+            onChange={(v) => refilter({ group: v })}
+          />
+        </div>
+        <Table
+          className="reg-pick-table"
+          rowKey="systemId"
           size="small"
-          role="region"
-          aria-label="선택한 System"
-          style={{ width: 320, flexShrink: 0 }}
-          styles={{ body: { padding: 18 } }}
-        >
-          <Space orientation="vertical" size={12} style={{ width: "100%" }}>
-            <Typography.Title level={2} style={{ margin: 0, fontSize: 15 }}>
-              선택한 System
-            </Typography.Title>
-            <div>
-              {pick ? (
-                <div>
-                  <b>{pick.name}</b> → {where(hub, pick.scope === "PR" ? planRev : null, false)}
+          bordered={false}
+          pagination={false}
+          scroll={{ x: "max-content" }}
+          dataSource={rows}
+          locale={{
+            emptyText: (
+              <div style={{ padding: "40px 0", color: C.textSub, fontSize: 12 }}>
+                조건에 맞는 System이 없습니다
+                <div style={{ marginTop: 5, color: C.muted }}>
+                  System 이름이나 추가 단위·그룹 필터를 바꿔보세요.
                 </div>
-              ) : (
-                <Typography.Text type="secondary">왼쪽 표에서 System을 고르세요</Typography.Text>
-              )}
-            </div>
-            {pick && (
-              <Typography.Text type="secondary">
-                {pick.scope === "PR"
-                  ? "Revision마다 따로 추가합니다"
-                  : "Project 전체에 한 번 추가합니다"}
-              </Typography.Text>
-            )}
-            {pick?.scope === "PR" && (
-              <div>
-                <div className="reg-label">Revision</div>
-                {hub.revisions.length === 0 ? (
-                  <Typography.Text type="secondary" style={{ display: "block", marginTop: 4 }}>
-                    이 Project에는 아직 Revision이 없습니다
-                  </Typography.Text>
-                ) : (
-                  <Select
-                    aria-label="Revision"
-                    placeholder="Revision 선택"
-                    style={{ width: "100%", marginTop: 4 }}
-                    value={planRev ?? undefined}
-                    onChange={(v: number) => setPlanRev(v)}
-                    options={hub.revisions.map((r) => ({
-                      value: r.id,
-                      label: r.name,
-                      title: r.name,
-                    }))}
+              </div>
+            ),
+          }}
+          expandable={{
+            expandedRowKeys: picked != null ? [picked] : [],
+            expandedRowRender: settings,
+            showExpandColumn: false,
+            expandedRowClassName: () => "reg-pick-expanded",
+          }}
+          rowClassName={(c) =>
+            c.registrationId ? "reg-pick-done" : c.systemId === picked ? "reg-pick-selected" : ""
+          }
+          onRow={(c) => ({
+            style: { cursor: "pointer" },
+            onClick: (e) => {
+              // A link or button in the row does its own thing.
+              if ((e.target as HTMLElement).closest("a, button")) return;
+              if (c.registrationId) navigate(`/registrations/${c.registrationId}`);
+              else choose(c);
+            },
+          })}
+          columns={[
+            {
+              key: "pick",
+              width: 36,
+              render: (_, c) =>
+                c.registrationId ? null : (
+                  <Radio
+                    aria-label={`${c.name} 선택`}
+                    checked={picked === c.systemId}
+                    onChange={() => choose(c)}
                   />
-                )}
-                <Button
-                  type="link"
-                  size="small"
-                  style={{ padding: 0, display: "block" }}
-                  onClick={() => setAddingRev(true)}
+                ),
+            },
+            {
+              title: "System · 설명",
+              key: "name",
+              render: (_, c) => (
+                <div>
+                  <b style={{ fontSize: 13 }}>{c.name}</b>
+                  {c.description && (
+                    <Typography.Text
+                      type="secondary"
+                      style={{
+                        display: "block",
+                        maxWidth: 320,
+                        whiteSpace: "normal",
+                        fontSize: 11,
+                      }}
+                    >
+                      {c.description}
+                    </Typography.Text>
+                  )}
+                </div>
+              ),
+            },
+            {
+              title: "System Group",
+              key: "group",
+              render: (_, c) =>
+                c.group ?? <Typography.Text type="secondary">미분류</Typography.Text>,
+            },
+            { title: "담당", key: "owners", render: (_, c) => c.ownerNames.join(", ") || "─" },
+            {
+              title: "선행",
+              key: "predecessors",
+              render: (_, c) =>
+                c.predecessors.map((p) => p.name).join(", ") || (
+                  <Typography.Text type="secondary">없음</Typography.Text>
+                ),
+            },
+            {
+              title: "추가 단위",
+              key: "scope",
+              render: (_, c) => (
+                <span
+                  style={{
+                    padding: "0 6px",
+                    borderRadius: 4,
+                    background: C.chipBg,
+                    fontSize: 11,
+                    fontWeight: 600,
+                    whiteSpace: "nowrap",
+                  }}
                 >
-                  + 새 Revision 추가
-                </Button>
-              </div>
-            )}
-            {asking && pick && plan.data && (
-              <PredecessorDialog
-                projectName={hub.project.displayName}
-                target={lineOf(plan.data.steps.at(-1)!)}
-                predecessors={predecessors.map(lineOf)}
-                unavailable={plan.data.unavailable.map((u) => ({
-                  name: u.systemName,
-                  reason: UNAVAILABLE_SHORT[u.reason] ?? u.reason,
-                }))}
-                onCancel={() => setAsking(false)}
-                onConfirm={(left) => {
-                  setAsking(false);
-                  onNext(
-                    pick.systemId,
-                    pick.scope === "PR" ? planRev : null,
-                    plan.data.steps.filter((s) => !left.has(stepKey(s))),
-                  );
-                }}
-              />
-            )}
-            {addingRev && (
-              <RevisionAddDialog
-                projectId={hub.project.id}
-                projectCode={hub.project.code}
-                fromErp={hub.project.source === "ERP"}
-                added={hub.revisions.map((r) => r.name)}
-                onCancel={() => setAddingRev(false)}
-                onDone={(created) => {
-                  setAddingRev(false);
-                  setPlanRev(created.id);
-                  qc.invalidateQueries({ queryKey: ["hub", hub.project.id] });
-                  qc.invalidateQueries({ queryKey: ["system-candidates"] });
-                }}
-              />
-            )}
-            {pick && !needsRev && (
-              // The notice comes with the plan: keep its room so the panel does not jump.
-              <div style={{ minHeight: plan.data ? undefined : 36 }}>
-                {plan.data && (
-                  <PredecessorNotice
-                    predecessors={predecessors}
-                    unavailable={plan.data.unavailable}
-                    noRevision={plan.data.noRevision}
-                  />
-                )}
-              </div>
-            )}
-            <Button
-              type="primary"
-              block
-              disabled={!pick || needsRev || checking || existingOff || (!existing && !plan.data)}
-              onClick={() => {
-                if (!pick) return;
-                if (existing) {
-                  navigate(`/registrations/${existing.registrationId}`, {
-                    state: { autoRegistered: true },
-                  });
-                  return;
-                }
-                if (!plan.data) return;
-                if (plan.data.steps.length > 1) setAsking(true);
-                else onNext(pick.systemId, pick.scope === "PR" ? planRev : null, plan.data.steps);
-              }}
-            >
-              정보 입력으로 →
-            </Button>
-            {existingOff && existing && (
-              <Space size={8}>
-                <Typography.Text style={{ color: C.incText, fontSize: 12 }}>
-                  이 Revision에서는 비활성입니다
-                </Typography.Text>
-                <Button size="small" onClick={() => askReactivate(existing)}>
-                  해제
-                </Button>
-              </Space>
-            )}
-            {(!pick || needsRev) && (
-              <Typography.Text style={{ color: C.incText, fontSize: 12 }}>
-                {!pick
-                  ? "System을 고르세요"
-                  : hub.revisions.length === 0
-                    ? "Revision을 먼저 추가하세요"
-                    : "Revision을 고르세요"}
-              </Typography.Text>
-            )}
-          </Space>
-        </Card>
-      </div>
+                  {SCOPE_LABEL[c.scope]}
+                </span>
+              ),
+            },
+            {
+              title: revision || candidates.every((c) => c.scope === "P") ? "이 Revision" : "상태",
+              key: "status",
+              render: (_, c) => <StatusCell candidate={c} onReactivate={() => askReactivate(c)} />,
+            },
+          ]}
+        />
+        <div className="reg-panel-bottom">
+          <span role="status">{`전체 ${candidates.length}개 중 ${rows.length}개 표시`}</span>
+          <span>이름순 · 선택한 System 바로 아래에서 다음 단계로 진행합니다.</span>
+        </div>
+      </section>
+      <span className="reg-sr-only" role="status">
+        {announce}
+      </span>
+      {asking && pick && plan.data && (
+        <PredecessorDialog
+          projectName={hub.project.displayName}
+          target={lineOf(plan.data.steps.at(-1)!)}
+          predecessors={predecessors.map(lineOf)}
+          unavailable={plan.data.unavailable.map((u) => ({
+            name: u.systemName,
+            reason: UNAVAILABLE_SHORT[u.reason] ?? u.reason,
+          }))}
+          onCancel={() => setAsking(false)}
+          onConfirm={(left) => {
+            setAsking(false);
+            onNext(
+              pick.systemId,
+              pick.scope === "PR" ? planRev : null,
+              plan.data.steps.filter((s) => !left.has(stepKey(s))),
+            );
+          }}
+        />
+      )}
     </>
   );
 }
@@ -774,7 +757,7 @@ const UNAVAILABLE_SHORT: Record<string, string> = {
   NOT_IN_USE: "사용 중지",
 };
 
-/** Under the 선택한 System panel: the predecessors not added yet (the dialog on [정보 입력으로 →]
+/** In the picked row's settings: the predecessors not added yet (the dialog on [정보 입력으로 →]
  * asks about them) and those that cannot be added. Read only, nothing to choose here. */
 function PredecessorNotice({
   predecessors,

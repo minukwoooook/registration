@@ -382,14 +382,15 @@ test("a Revision별 System on a Project without Revisions: add the Revision from
     app.getByRole("row").filter({ hasText: sys.name }).getByText("Revision별"),
   ).toBeVisible();
   await app.getByRole("radio", { name: `${sys.name} 선택` }).check();
-  const plan = app.getByRole("region", { name: "선택한 System" });
-  await expect(plan.getByText("Revision마다 따로 추가합니다")).toBeVisible();
+  const plan = app.getByRole("region", { name: `${sys.name} 추가 설정` });
+  await expect(plan.getByRole("group", { name: /Revision 선택/ })).toBeVisible();
   await expect(
     plan.getByText("이 Project에는 아직 Revision이 없습니다"),
   ).toBeVisible();
-  await plan.getByRole("button", { name: "+ 새 Revision 추가" }).click();
-  await app.getByLabel("Revision 이름").fill("evt 0");
-  await app.getByRole("button", { name: "추가", exact: true }).click();
+  await plan.getByRole("button", { name: "Revision 추가" }).click();
+  await plan.getByLabel("목록에 없으면 입력").fill("evt 0");
+  await plan.getByRole("button", { name: "추가하고 선택" }).click();
+  await expect(plan.getByRole("radio", { name: "EVT0" })).toBeChecked();
   await plan.getByRole("button", { name: "정보 입력으로 →" }).click();
   await expect(app.getByText(/\/ EVT0$/)).toBeVisible();
   await app.getByRole("button", { name: "저장하고 추가" }).click();

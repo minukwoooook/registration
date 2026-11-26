@@ -170,7 +170,7 @@ test("a System whose required fields all have defaults is 등록 완료 as soon 
   await app.getByLabel("System 이름 검색").fill(sys.name);
   await app.getByRole("radio", { name: `${sys.name} 선택` }).check();
   await app
-    .getByRole("region", { name: "선택한 System" })
+    .getByRole("region", { name: `${sys.name} 추가 설정` })
     .getByRole("button", { name: "정보 입력으로 →" })
     .click();
   await expect(app.getByText("기본값")).toBeVisible();

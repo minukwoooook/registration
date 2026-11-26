@@ -17,6 +17,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { ApiError, apiFetch, type ErrorField } from "../../api/client";
+import { ProjectHubLink } from "../../components/ProjectHubLink";
 import { useLookups } from "../../api/lookups";
 import type {
   CopyPreview,
@@ -190,7 +191,7 @@ function RegistrationScreen({ regId }: { regId: number }) {
   return (
     <Space orientation="vertical" size={12} style={{ width: "100%" }}>
       {/* A fixed parent, not where the PM came from (screens.md → 공통). */}
-      {!embedded && <Link to={`/projects/${reg.project.id}`}>← {reg.project.displayName}</Link>}
+      {!embedded && <ProjectHubLink projectId={reg.project.id} name={reg.project.displayName} />}
       {/* Three lines on the left, the actions on the right (screens.md → S5, P9zm). */}
       <div data-testid="reg-header" className="reg-page-head">
         <div className="reg-page-identity">

@@ -214,7 +214,7 @@ test("adding B registers Z and A first, resumes after a reload, and B shows the 
     `/projects/${c.pid}/systems/new?revision=${c.evt1}`,
   );
   await app.getByRole("radio", { name: `${c.b.name} 선택` }).check();
-  const plan = app.getByRole("region", { name: "선택한 System" });
+  const plan = app.getByRole("region", { name: `${c.b.name} 추가 설정` });
   await plan.getByRole("button", { name: "정보 입력으로 →" }).click();
   const dialog = app.getByRole("dialog", {
     name: "함께 추가할 System을 선택하세요",

@@ -56,7 +56,7 @@ test("an unchecked P predecessor comes back in the hub's 추가 필요 and 추�
   const app = await open(page, `/projects/${projectId}/systems/new`);
   await app.getByRole("radio", { name: `${succ.name} 선택` }).click();
   await app
-    .getByRole("region", { name: "선택한 System" })
+    .getByRole("region", { name: `${succ.name} 추가 설정` })
     .getByRole("button", { name: "정보 입력으로 →" })
     .click();
   const dialog = app.getByRole("dialog", {

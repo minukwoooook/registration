@@ -76,6 +76,7 @@
 | [P9zw S8 입력 정의 폼 구성 UI](plan/P9zw-s8-form-builder-ui.md) | 완료 | 2026-11-12 | `p9zw-done` |
 | [P9zx S7·S8 발행 검토 · 안내 · 작업 재개](plan/P9zx-s8-publish-review-and-resume.md) | 완료 | 2026-11-14 | `p9zx-done` |
 | [P9zz System 페이지 팝업 진입 URL](plan/P9zz-embed-registration.md) | 완료 | 2026-11-16 | `p9zz-done` |
+| [P9zza S4 행 안 선택](plan/P9zza-s4-inline-selection.md) | 완료 | 2026-11-26 | `p9zza-done` |
 | P10 이관 준비 | 대기 | | |
 | P11 배치 연동 (Airflow) | 대기 | | |
 

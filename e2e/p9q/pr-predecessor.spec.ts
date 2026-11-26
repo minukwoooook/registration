@@ -81,7 +81,7 @@ test("S4: adding Portal asks for POM in each Revision without it and registers t
   const route = page.getByTestId("route");
 
   await app.getByRole("radio", { name: `${s.portal.name} 선택` }).click();
-  const plan = app.getByRole("region", { name: "선택한 System" });
+  const plan = app.getByRole("region", { name: `${s.portal.name} 추가 설정` });
   await plan.getByRole("button", { name: "정보 입력으로 →" }).click();
   const dialog = app.getByRole("dialog", {
     name: "함께 추가할 System을 선택하세요",

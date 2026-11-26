@@ -174,7 +174,7 @@
 - **추천 사유 문구** (S1, S3, S4 공통)
   - 기본 System: `기본 System`
   - 선행 누락: `<후행 이름>의 선행 시스템`(여러 후행이면 이름을 `, `로 잇는다)
-  - 알람, 상세(S3 남은 일 패널, S4 추천 카드): `[<Revision> ]<Milestone>(<날짜 YY-MM-DD>)까지 추가 필요 · N일 남음`(지났으면 `N일 지남`, 당일이면 `오늘`). 예: `EVT0 ML2(26-03-15)까지 추가 필요 · 212일 지남`. 날짜는 알람 판정에 쓴 Milestone 날짜다(PR은 그 Revision, P는 가장 이른 Revision의 Milestone, '6. Milestone 알람'). Revision 이름은 S3에서 PR 대상일 때만 붙인다(S4는 화면에서 Revision을 고르므로 붙이지 않는다).
+  - 알람, 상세(S3 남은 일 패널, S4 표의 상태 열): `[<Revision> ]<Milestone>(<날짜 YY-MM-DD>)까지 추가 필요 · N일 남음`(지났으면 `N일 지남`, 당일이면 `오늘`). 예: `EVT0 ML2(26-03-15)까지 추가 필요 · 212일 지남`. 날짜는 알람 판정에 쓴 Milestone 날짜다(PR은 그 Revision, P는 가장 이른 Revision의 Milestone, '6. Milestone 알람'). Revision 이름은 S3에서 PR 대상일 때만 붙인다(S4는 화면에서 Revision을 고르므로 붙이지 않는다).
   - 알람, 축약(S1 Project System 현황의 작은 칩): `알람 <Milestone> D-N`(지났으면 `D+N`). S1은 "추가 필요" 열과 함께 보이므로 축약형을 쓴다.
 - Revision 이름 후보는 EVT0·EVT1(어느 Project에나 늘 보인다)과 전사 목록이다. 정규화한 이름이 같으면 한 번만 보이고, 이미 추가된 Revision은 고를 수 없다. 후보에 없으면 목록 아래의 입력칸에 직접 입력한다. 저장할 때 대문자로 바꾸고 공백을 없앤다('evt 1' → 'EVT1'). 전사 Milestone과 맞출 때는 전사 쪽 이름도 같은 방식으로 정규화한다.
 - Project Code 변경은 코드와 이력만 바꾸고 SOURCE는 바꾸지 않는다. 그 코드를 이미 다른 Project가 쓰고 있으면 막고, 그 Project로 가는 링크를 보여준다. System 담당자에게 따로 알리지는 않는다.
@@ -191,11 +191,12 @@
 ## 4. System 추가·입력 페이지
 
 - 메일 딥링크는 이 페이지로 연결된다.
-- **System 선택**: 추천 System은 카드로(추천 사유 표시, 알람 사유는 3장 "추천 사유 문구"의 상세 문장), 전체 System은 표로 보여준다. [추천 | 전체 | 내가 담당] 전환과 Scope 필터, System Group 필터가 있다. 전체 표에는 System Group 열을 둔다.
-  - 검색은 **System 이름**만 대상으로 한다. 이미 추가된 System은 흐리게 표시한다.
-  - 오른쪽 **선택한 System 패널**에는 선택한 System과 미등록 선행 안내를 보여준다. 선행은 [정보 입력으로 →]를 누르면 뜨는 모달에서 고른다.
+- **System 선택**: System을 한 표에 이름순으로 보여준다. [전체 | 추천] 전환(기본 전체), 이름 검색, Scope 필터, System Group 필터가 표 위 한 줄에 있고 모두 표 전체에 적용된다. 표에는 System Group 열을 둔다.
+  - 검색은 **System 이름**만 대상으로 한다. 이미 추가된 System은 흐리게 표시하고, 누르면 그 Registration의 입력 화면으로 간다.
+  - 추천 System은 상태 열에 추천 사유를 쓴다(알람 사유는 3장 "추천 사유 문구"의 상세 문장).
+  - System을 고르면 **그 행 바로 아래**에 추가 설정(추가 단위 안내, Revision별이면 Revision 선택, 미등록 선행 안내, [정보 입력으로 →])이 펼쳐진다. 선행은 [정보 입력으로 →]를 누르면 뜨는 모달에서 고른다. 필터로 고른 System이 표에서 빠지면 선택을 해제한다.
   - Scope는 화면에서 `P`/`PR` 대신 **Project 공통**/**Revision별**로 쓴다. System을 고르면 패널이 추가 단위를 안내한다("Project 전체에 한 번 추가합니다" / "Revision마다 따로 추가합니다"). Project 공통 System이면 Revision 칸을 보이지 않는다.
-  - Revision별 System을 고를 때 Revision이 없거나 원하는 Revision이 없으면, 패널의 [+ 새 Revision 추가]로 그 자리에서 만든다(허브의 Revision 추가와 같은 규칙과 API). 만든 Revision이 바로 선택된다.
+  - Revision별 System을 고를 때 Revision이 없거나 원하는 Revision이 없으면, 고른 행 안의 [+ Revision 추가]로 그 자리에서 만든다(허브의 Revision 추가와 같은 규칙과 API). 만든 Revision이 바로 선택된다.
 - **System 페이지 팝업 진입**(S5-E, [ADR-0037](adr/0037-system-page-popup-embed.md)): 각 System 페이지가 Project Code(`PROJECT_CODE`의 현재 값)·System Code(PR이면 Revision 이름)로 연다. 등록되어 있으면(비활성 포함) 그 S5를, 아니면 그 System 하나의 입력 단계를 보여준다.
   - 선행 모달 없이 그 System만 추가한다. 여는 것만으로는 아무것도 저장하지 않고, [저장하고 추가]를 눌러야 추가된다.
   - PR System의 Revision이 이 Project에 없으면 저장할 때 한 트랜잭션에서 Revision을 추가하고(허브의 Revision 추가와 같은 규칙), 그 Revision의 PR Default System을 자동 등록한 뒤 대상을 저장한다. 대상이 그 Default System이면 자동 등록된 건에 입력값을 저장한다. 하나라도 실패하면 아무것도 남지 않는다. 입력 폼 위에 "저장하면 Revision과 그 Revision의 기본 System이 함께 추가됩니다"를 알린다.
@@ -533,7 +534,7 @@ System 담당자가 등록한 쓰기 문장으로, Registration이 등록 완료
 - DEACTIVATED인 Registration은 **등록됨**으로 본다. 그 System은 다시 추천하지 않고, System 추가 화면에서는 "비활성"으로 흐리게 표시하며 [해제]를 제공한다.
 - 등록된 System의 **후행**은 추천하지 않는다. 선행을 먼저 등록해도 후행은 1·2번에 해당할 때만 추천된다([plan/P9v](plan/P9v-missing-predecessor.md)).
 
-추천은 허브의 남은 일 패널(알람이 도래한 추천과 선행 누락)과 System 추가 화면의 추천 카드에 쓰인다. Project System 현황에는 추천 수를 보이지 않고 추가 필요(2번 또는 3번에 해당하는 칸, 허브 남은 일과 같은 집합)만 센다. 1번에만 해당하는 칸은 세지 않는다. 시스템 현황 히트맵에는 표시하지 않는다.
+추천은 허브의 남은 일 패널(알람이 도래한 추천과 선행 누락)과 System 추가 화면 표의 상태 열(추천 사유)과 [추천] 전환에 쓰인다. Project System 현황에는 추천 수를 보이지 않고 추가 필요(2번 또는 3번에 해당하는 칸, 허브 남은 일과 같은 집합)만 센다. 1번에만 해당하는 칸은 세지 않는다. 시스템 현황 히트맵에는 표시하지 않는다.
 
 ### ADMIN Query 바인드 변수
 

@@ -214,8 +214,7 @@ test("a due alarm is a dated sentence in the 남은 일 panel and on S4", async 
     page,
     `/projects/${prj.id}/systems/new?revision=${evt1.id}`,
   );
-  // the cards start folded (P9q, screens.md → S4 추천 카드)
-  await s4.getByRole("button", { name: /^추천 System \d/ }).click();
-  const cards = s4.getByRole("region", { name: "추천 System" });
-  await expect(cards.getByText(sentence, { exact: true })).toBeVisible();
+  // in the status column of its row (screens.md → S4)
+  const row = s4.getByRole("row").filter({ hasText: perf.name });
+  await expect(row.getByText(sentence, { exact: true })).toBeVisible();
 });

@@ -156,69 +156,33 @@ function show(path: string, candidates = CANDIDATES) {
 }
 
 describe("SystemAddPage (S4)", () => {
-  it("opens on 추천 cards with reasons and predecessor states; picking one fills the plan", async () => {
+  it("starts on 전체 with recommend reasons in the status column; 추천 shows only those", async () => {
     show("/projects/1/systems/new?revision=5", [...CANDIDATES, PERF]);
-    // the cards start folded (screens.md → S4 추천 카드)
-    const toggle = await screen.findByRole("button", { name: /추천 System 1/ });
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    const row = (await screen.findByRole("radio", { name: "Perf 선택" })).closest("tr")!;
+    // no cards, no side panel, no 내가 담당 (screens.md → S4)
     expect(screen.queryByRole("region", { name: "추천 System" })).not.toBeInTheDocument();
-    await userEvent.click(toggle);
-    expect(toggle).toHaveAttribute("aria-expanded", "true");
-    const cards = screen.getByRole("region", { name: "추천 System" });
-    const card = within(cards).getByRole("button", { name: /Perf/ });
+    expect(screen.queryByRole("region", { name: "선택한 System" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/내가 담당/)).not.toBeInTheDocument();
+    expect(screen.getByText("Jira")).toBeInTheDocument();
+    expect(within(row).getByText("추가 전")).toBeInTheDocument();
     // the alarm as a dated sentence; the Revision is already chosen on this screen
-    expect(card).toHaveTextContent("ML2(26-05-15)까지 추가 필요 · 14일 남음");
-    expect(card).not.toHaveTextContent("알람 ML2");
-    expect(within(card).getByText("ML2(26-05-15)까지 추가 필요 · 14일 남음")).toHaveStyle({
+    expect(within(row).getByText("ML2(26-05-15)까지 추가 필요 · 14일 남음")).toHaveStyle({
       color: "#a85524",
     });
-    expect(card).toHaveTextContent("성능 측정 자동화 · 이준서");
-    expect(card).toHaveTextContent("선행DVFS입력 필요 1 · TraceX추가 전"); // gaps are CSS
-    expect(screen.getByTitle("추천 1")).toBeInTheDocument();
-    // the table shows predecessors too
-    const row = screen.getByRole("radio", { name: "Perf 선택" }).closest("tr")!;
+    expect(row).not.toHaveTextContent("알람 ML2");
     expect(within(row).getByText("DVFS, TraceX")).toBeInTheDocument();
+    expect(screen.getByText("전체 3개 중 3개 표시")).toBeInTheDocument();
 
-    await userEvent.click(card);
-    expect(card).toHaveAttribute("aria-pressed", "true");
-    const panel = screen.getByRole("region", { name: "선택한 System" });
-    expect(within(panel).getByText("Perf")).toBeInTheDocument();
-
-    await userEvent.click(screen.getByTitle(/^전체 \d/));
-    expect(screen.queryByRole("region", { name: "추천 System" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByTitle("추천 1"));
+    expect(screen.queryByText("Jira")).not.toBeInTheDocument();
+    expect(screen.queryByText("Bus Config")).not.toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Perf 선택" })).toBeInTheDocument();
+    expect(screen.getByText("전체 3개 중 1개 표시")).toBeInTheDocument();
+    await userEvent.click(screen.getByTitle("전체 3"));
+    expect(screen.getByText("Jira")).toBeInTheDocument();
   });
 
-  it("counts a PR predecessor of a P System on its card over the Revisions", async () => {
-    const portal: SystemCandidate = {
-      ...PERF,
-      systemId: 14,
-      name: "Portal",
-      scope: "P",
-      predecessors: [
-        {
-          ...PRED,
-          systemId: 13,
-          name: "POM",
-          scope: "PR",
-          registrationId: null,
-          status: null,
-          missingCount: null,
-          revisions: [
-            { revisionId: 5, revisionName: "EVT1", registrationId: 40, status: "IN_PROGRESS" },
-            { revisionId: 6, revisionName: "EVT2", registrationId: null, status: null },
-          ],
-        },
-      ],
-    };
-    show("/projects/1/systems/new", [...CANDIDATES, portal]);
-    await userEvent.click(await screen.findByRole("button", { name: /추천 System 1/ }));
-    const card = within(screen.getByRole("region", { name: "추천 System" })).getByRole("button", {
-      name: /Portal/,
-    });
-    expect(card).toHaveTextContent("선행POM1/2 추가");
-  });
-
-  it("recommends a missing predecessor of a registered successor on a card", async () => {
+  it("recommends a missing predecessor of a registered successor in the status column", async () => {
     const trace: SystemCandidate = {
       ...PERF,
       systemId: 15,
@@ -228,62 +192,62 @@ describe("SystemAddPage (S4)", () => {
       recommend: [{ kind: "PREDECESSOR_OF_REGISTERED", successors: ["Perf"] }],
     };
     show("/projects/1/systems/new?revision=5", [...CANDIDATES, trace]);
-    await userEvent.click(await screen.findByRole("button", { name: /추천 System 1/ }));
-    const card = within(screen.getByRole("region", { name: "추천 System" })).getByRole("button", {
-      name: /TraceX/,
-    });
-    expect(card).toHaveTextContent("Perf의 선행 시스템");
+    const row = (await screen.findByRole("radio", { name: "TraceX 선택" })).closest("tr")!;
+    expect(within(row).getByText("Perf의 선행 시스템")).toBeInTheDocument();
   });
 
   it("starts on 전체 when nothing is recommended", async () => {
     show("/projects/1/systems/new");
     await screen.findByText("Jira");
-    expect(screen.queryByRole("region", { name: "추천 System" })).not.toBeInTheDocument();
     expect(screen.getByTitle("추천 0")).toBeInTheDocument();
+    expect(screen.getByText("Bus Config")).toBeInTheDocument();
   });
 
   it("at 820px keeps cells on one line: the table scrolls, header rows wrap (style.md → 반응형)", async () => {
     show("/projects/1/systems/new");
     await screen.findByText("Jira");
     expect(screen.getByRole("table")).toHaveStyle({ width: "max-content" });
-    for (const name of ["System 추가", "전체 System"])
-      expect(screen.getByRole("heading", { name }).parentElement).toHaveClass("reg-card-head");
+    expect(screen.getByRole("heading", { name: "System 추가" }).parentElement).toHaveClass(
+      "reg-card-head",
+    );
   });
 
-  it("lists Systems with description and owners, and dims the ones already registered", async () => {
-    show("/projects/1/systems/new");
+  it("lists Systems with description and owners; a registered one is dim and opens its S5", async () => {
+    const router = show("/projects/1/systems/new");
     const jira = (await screen.findByText("Jira")).closest("tr")!;
     expect(within(jira).getByText("등록 완료")).toBeInTheDocument();
-    expect(screen.getByText(/이미 추가된 System은 흐리게/)).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "상태" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "System · 설명" })).toBeInTheDocument();
     expect(within(jira).queryByRole("radio")).not.toBeInTheDocument();
     const bus = screen.getByText("Bus Config").closest("tr")!;
     expect(within(bus).getByText("Bus 설정")).toBeInTheDocument();
     expect(within(bus).getByText("김하늘")).toBeInTheDocument();
     expect(within(bus).getByRole("radio", { name: "Bus Config 선택" })).toBeInTheDocument();
+    await userEvent.click(jira);
+    expect(await screen.findByText("입력 화면")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/registrations/20");
   });
 
-  it("filters by name, Scope and 내가 담당", async () => {
+  it("filters by name and Scope, and says when nothing matches", async () => {
     show("/projects/1/systems/new");
     await screen.findByText("Jira");
     await userEvent.type(screen.getByLabelText("System 이름 검색"), "bus");
     expect(screen.queryByText("Jira")).not.toBeInTheDocument();
+    expect(screen.getByText("전체 2개 중 1개 표시")).toBeInTheDocument();
     await userEvent.clear(screen.getByLabelText("System 이름 검색"));
     await userEvent.click(screen.getByLabelText("추가 단위"));
     await userEvent.click(await screen.findByTitle("Project 공통"));
     expect(screen.queryByText("Bus Config")).not.toBeInTheDocument();
-    await userEvent.click(screen.getByLabelText("추가 단위"));
-    await userEvent.click(await screen.findByTitle("추가 단위 전체"));
-    await userEvent.click(screen.getByTitle("내가 담당 1"));
-    expect(screen.getByText("Bus Config")).toBeInTheDocument();
-    expect(screen.queryByText("Jira")).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("System 이름 검색"), "bus");
+    expect(screen.getByText("조건에 맞는 System이 없습니다")).toBeInTheDocument();
+    expect(
+      screen.getByText("System 이름이나 추가 단위·그룹 필터를 바꿔보세요."),
+    ).toBeInTheDocument();
   });
 
-  it("shows the System Group in the table and filters only the table by it", async () => {
+  it("shows the System Group in the table and filters the whole list by it", async () => {
     show("/projects/1/systems/new?revision=5", [...CANDIDATES, PERF]);
-    await userEvent.click(await screen.findByRole("button", { name: /추천 System 1/ }));
-    const cards = screen.getByRole("region", { name: "추천 System" });
-    const jira = screen.getByText("Jira").closest("tr")!;
+    const jira = (await screen.findByText("Jira")).closest("tr")!;
     expect(within(jira).getByText("미분류")).toBeInTheDocument();
     const bus = screen.getByText("Bus Config").closest("tr")!;
     expect(within(bus).getByText("Infra")).toBeInTheDocument();
@@ -295,10 +259,34 @@ describe("SystemAddPage (S4)", () => {
     await pick("Infra");
     expect(screen.queryByText("Jira")).not.toBeInTheDocument();
     expect(screen.queryByRole("radio", { name: "Perf 선택" })).not.toBeInTheDocument();
-    expect(within(cards).getByRole("button", { name: /Perf/ })).toBeInTheDocument();
+    // the recommended one is filtered too (no cards outside the filter any more)
+    await userEvent.click(screen.getByTitle("추천 1"));
+    expect(screen.getByText("조건에 맞는 System이 없습니다")).toBeInTheDocument();
+    await userEvent.click(screen.getByTitle("전체 3"));
     await pick("미분류");
     expect(screen.getByText("Jira")).toBeInTheDocument();
     expect(screen.queryByText("Bus Config")).not.toBeInTheDocument();
+  });
+
+  it("drops the pick when a filter hides it, and says so", async () => {
+    show("/projects/1/systems/new?revision=5");
+    await userEvent.click(await screen.findByRole("radio", { name: "Bus Config 선택" }));
+    expect(screen.getByRole("region", { name: "Bus Config 추가 설정" })).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("System 이름 검색"), "bus c");
+    expect(screen.getByRole("region", { name: "Bus Config 추가 설정" })).toBeInTheDocument();
+    await userEvent.clear(screen.getByLabelText("System 이름 검색"));
+    await userEvent.type(screen.getByLabelText("System 이름 검색"), "jira");
+    expect(screen.queryByRole("region", { name: "Bus Config 추가 설정" })).not.toBeInTheDocument();
+    expect(screen.getByText("필터에서 제외된 System의 선택을 해제했습니다.")).toBeInTheDocument();
+    await userEvent.clear(screen.getByLabelText("System 이름 검색"));
+    expect(screen.getByRole("radio", { name: "Bus Config 선택" })).not.toBeChecked();
+  });
+
+  it("opens the picked one from a link that names a Revision별 System without a Revision", async () => {
+    show("/projects/1/systems/new?system=3");
+    const settings = await screen.findByRole("region", { name: "Bus Config 추가 설정" });
+    expect(screen.getByRole("radio", { name: "Bus Config 선택" })).toBeChecked();
+    expect(within(settings).getByText("Revision을 고르세요")).toBeInTheDocument();
   });
 
   it("goes to the input step with System and Revision picked, then creates and opens it", async () => {
@@ -367,6 +355,22 @@ describe("SystemAddPage (S4)", () => {
     ).toBeInTheDocument();
   });
 
+  it("links to its Project's hub by name, without a back arrow, on the picker and the input step", async () => {
+    show("/projects/1/systems/new?revision=5&system=3");
+    server.use(http.get(`${API}/systems/3/new-form`, () => HttpResponse.json(NEW_FORM)));
+    await screen.findByLabelText(/A 값/);
+    const hub = screen.getByRole("link", { name: "A칩 Project 현황으로 이동" });
+    expect(hub).toHaveAttribute("href", "/projects/1");
+    expect(hub).not.toHaveTextContent("←");
+    // the step back to the System list keeps its arrow: it really goes back
+    await userEvent.click(screen.getByRole("button", { name: "← System 선택" }));
+    await screen.findByRole("heading", { name: "System 목록" });
+    expect(screen.getByRole("link", { name: "A칩 Project 현황으로 이동" })).toHaveAttribute(
+      "href",
+      "/projects/1",
+    );
+  });
+
   it("says how the page works under the title, and that saving is what registers", async () => {
     show("/projects/1/systems/new");
     expect(
@@ -376,71 +380,66 @@ describe("SystemAddPage (S4)", () => {
     ).toBeInTheDocument();
   });
 
-  it("tells an empty panel what to do and why the button is off", async () => {
+  it("shows no settings or button until a System is picked", async () => {
     show("/projects/1/systems/new");
     await screen.findByRole("radio", { name: "Bus Config 선택" });
-    const plan = screen.getByRole("region", { name: "선택한 System" });
-    expect(within(plan).getByText("왼쪽 표에서 System을 고르세요")).toBeInTheDocument();
-    expect(within(plan).getByRole("button", { name: "정보 입력으로 →" })).toBeDisabled();
-    expect(within(plan).getByText("System을 고르세요")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: /추가 설정$/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "정보 입력으로 →" })).not.toBeInTheDocument();
   });
 
   it("drops the reason once a System and its Revision are chosen", async () => {
     show("/projects/1/systems/new?revision=5");
     await userEvent.click(await screen.findByRole("radio", { name: "Bus Config 선택" }));
-    const plan = screen.getByRole("region", { name: "선택한 System" });
+    const plan = screen.getByRole("region", { name: "Bus Config 추가 설정" });
     expect(within(plan).getByRole("button", { name: "정보 입력으로 →" })).toBeEnabled();
     expect(within(plan).queryByText(/을 고르세요|먼저 추가/)).not.toBeInTheDocument();
   });
 
-  it("plans the pick in the side panel and asks a PR System for its Revision", async () => {
+  it("asks a PR System for its Revision right under its row", async () => {
     const router = show("/projects/1/systems/new");
     await userEvent.click(await screen.findByRole("radio", { name: "Bus Config 선택" }));
-    const plan = screen.getByRole("region", { name: "선택한 System" });
-    expect(within(plan).getByText("Bus Config")).toBeInTheDocument();
+    const plan = screen.getByRole("region", { name: "Bus Config 추가 설정" });
+    // the settings row comes right after the picked row
+    expect(plan.closest("tr")!.previousElementSibling).toBe(
+      screen.getByText("Bus Config").closest("tr"),
+    );
     expect(within(plan).getByText("Revision을 고르세요")).toBeInTheDocument();
     expect(within(plan).getByRole("button", { name: "정보 입력으로 →" })).toBeDisabled();
-    await userEvent.click(within(plan).getByLabelText("Revision"));
-    await userEvent.click(await screen.findByTitle("EVT2"));
+    await userEvent.click(within(plan).getByRole("radio", { name: "EVT2" }));
+    expect(within(plan).getByText("A칩 · EVT2에 추가합니다")).toBeInTheDocument();
     await userEvent.click(within(plan).getByRole("button", { name: "정보 입력으로 →" }));
     expect(router.state.location.search).toBe("?system=3&revision=6");
   });
 
-  it("says in plain words whether a System is registered once or per Revision", async () => {
+  it("says in plain words whether a System is registered once or per Revision, one at a time", async () => {
     const lib = { ...CANDIDATES[0], systemId: 8, code: "LIB", name: "LibMgr", scope: "P" };
-    server.use(
-      http.get(`${API}/lookups`, () => HttpResponse.json(LOOKUPS)),
-      http.get(`${API}/projects/1/hub`, () => HttpResponse.json(HUB)),
-      http.get(`${API}/projects/1/system-candidates`, () =>
-        HttpResponse.json([...CANDIDATES, lib]),
-      ),
-      targetOnly,
-    );
-    const router = createMemoryRouter(
-      [{ path: "/projects/:pid/systems/new", element: <SystemAddPage /> }],
-      { initialEntries: ["/projects/1/systems/new"] },
-    );
-    render(
-      <QueryClientProvider client={newQueryClient()}>
-        <RouterProvider router={router} />
-      </QueryClientProvider>,
-    );
+    const router = show("/projects/1/systems/new", [...CANDIDATES, lib]);
     const bus = (await screen.findByText("Bus Config")).closest("tr")!;
     expect(within(bus).getByText("Revision별")).toBeInTheDocument();
-    expect(
-      within(screen.getByText("LibMgr").closest("tr")!).getByText("Project 공통"),
-    ).toBeInTheDocument();
+    const libRow = screen.getByText("LibMgr").closest("tr")!;
+    expect(within(libRow).getByText("Project 공통")).toBeInTheDocument();
 
-    const plan = screen.getByRole("region", { name: "선택한 System" });
-    await userEvent.click(screen.getByRole("radio", { name: "LibMgr 선택" }));
-    expect(within(plan).getByText("Project 전체에 한 번 추가합니다")).toBeInTheDocument();
-    expect(within(plan).queryByLabelText("Revision")).not.toBeInTheDocument();
+    await userEvent.click(libRow); // the row picks too, not only its radio
+    const p = screen.getByRole("region", { name: "LibMgr 추가 설정" });
+    expect(
+      within(p).getByText("Project 전체에 한 번 추가합니다. Revision을 선택할 필요가 없습니다."),
+    ).toBeInTheDocument();
+    expect(within(p).getByText("A칩 · Project 공통")).toBeInTheDocument();
+    expect(within(p).queryByRole("radio")).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("radio", { name: "Bus Config 선택" }));
-    expect(within(plan).getByText("Revision마다 따로 추가합니다")).toBeInTheDocument();
-    expect(within(plan).getByLabelText("Revision")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "LibMgr 추가 설정" })).not.toBeInTheDocument();
+    const pr = screen.getByRole("region", { name: "Bus Config 추가 설정" });
+    expect(within(pr).getByRole("group", { name: /Revision 선택/ })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: "LibMgr 선택" }));
+    await userEvent.click(
+      within(screen.getByRole("region", { name: "LibMgr 추가 설정" })).getByRole("button", {
+        name: "정보 입력으로 →",
+      }),
+    );
+    expect(router.state.location.search).toBe("?system=8");
   });
 
-  it("adds a missing Revision from the plan panel and picks it", async () => {
+  it("adds a missing Revision inside the row and picks it", async () => {
     let added = false;
     const created = { id: 7, name: "EVT0", milestones: [] };
     server.use(
@@ -466,18 +465,53 @@ describe("SystemAddPage (S4)", () => {
       </QueryClientProvider>,
     );
     await userEvent.click(await screen.findByRole("radio", { name: "Bus Config 선택" }));
-    const plan = screen.getByRole("region", { name: "선택한 System" });
+    const plan = screen.getByRole("region", { name: "Bus Config 추가 설정" });
     expect(within(plan).getByText("이 Project에는 아직 Revision이 없습니다")).toBeInTheDocument();
     expect(within(plan).getByText("Revision을 먼저 추가하세요")).toBeInTheDocument();
-    await userEvent.click(within(plan).getByRole("button", { name: "+ 새 Revision 추가" }));
-    const dialog = await screen.findByRole("dialog"); // the only one; ids collide under test
-    await userEvent.type(within(dialog).getByLabelText("목록에 없으면 입력"), "evt0");
-    await userEvent.click(within(dialog).getByRole("button", { name: "추가" }));
+    await userEvent.click(within(plan).getByRole("button", { name: "Revision 추가" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument(); // inside the row, no dialog
+    await userEvent.type(within(plan).getByLabelText("목록에 없으면 입력"), "evt0");
+    await userEvent.click(within(plan).getByRole("button", { name: "추가하고 선택" }));
     await waitFor(() =>
       expect(within(plan).getByRole("button", { name: "정보 입력으로 →" })).toBeEnabled(),
     );
+    expect(within(plan).getByRole("radio", { name: "EVT0" })).toBeChecked();
+    expect(within(plan).queryByLabelText("목록에 없으면 입력")).not.toBeInTheDocument();
     await userEvent.click(within(plan).getByRole("button", { name: "정보 입력으로 →" }));
     expect(router.state.location.search).toBe("?system=3&revision=7");
+  });
+
+  it("offers EVT0, EVT1 and the ERP Revisions inside the row; Escape and 취소 close it", async () => {
+    let body: unknown;
+    server.use(
+      http.get(`${API}/erp/projects/:code/revisions`, () =>
+        HttpResponse.json([{ name: "PVT0", erpName: "PVT0" }]),
+      ),
+      http.post(`${API}/projects/1/revisions`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ id: 8, name: "PVT0", milestones: [] }, { status: 201 });
+      }),
+    );
+    show("/projects/1/systems/new");
+    // the ERP Project (fromErp) of the fixture asks the ERP for its Revisions
+    await userEvent.click(await screen.findByRole("radio", { name: "Bus Config 선택" }));
+    const plan = screen.getByRole("region", { name: "Bus Config 추가 설정" });
+    await userEvent.click(within(plan).getByRole("button", { name: "Revision 추가" }));
+    const input = within(plan).getByLabelText("목록에 없으면 입력");
+    await userEvent.type(input, "x{Escape}");
+    expect(within(plan).queryByLabelText("목록에 없으면 입력")).not.toBeInTheDocument();
+    await userEvent.click(within(plan).getByRole("button", { name: "Revision 추가" }));
+    expect(within(plan).getByLabelText("목록에 없으면 입력")).toHaveValue("");
+    await userEvent.click(within(plan).getByRole("button", { name: "취소" }));
+    expect(within(plan).queryByLabelText("목록에 없으면 입력")).not.toBeInTheDocument();
+
+    await userEvent.click(within(plan).getByRole("button", { name: "Revision 추가" }));
+    const choices = within(plan).getByRole("radiogroup", { name: "추가할 Revision" });
+    expect(within(choices).getByRole("radio", { name: "EVT0" })).toBeEnabled();
+    expect(within(choices).getByRole("radio", { name: /EVT1 · 추가됨/ })).toBeDisabled();
+    await userEvent.click(await within(choices).findByRole("radio", { name: "PVT0" }));
+    await userEvent.click(within(plan).getByRole("button", { name: "추가하고 선택" }));
+    await waitFor(() => expect(body).toEqual({ name: "PVT0" }));
   });
 
   it("never asks for system-candidates with a null Revision after adding the first Revision", async () => {
@@ -516,11 +550,10 @@ describe("SystemAddPage (S4)", () => {
       </QueryClientProvider>,
     );
     await userEvent.click(await screen.findByRole("radio", { name: "Bus Config 선택" }));
-    const plan = screen.getByRole("region", { name: "선택한 System" });
-    await userEvent.click(within(plan).getByRole("button", { name: "+ 새 Revision 추가" }));
-    const dialog = await screen.findByRole("dialog");
-    await userEvent.type(within(dialog).getByLabelText("목록에 없으면 입력"), "evt0");
-    await userEvent.click(within(dialog).getByRole("button", { name: "추가" }));
+    const plan = screen.getByRole("region", { name: "Bus Config 추가 설정" });
+    await userEvent.click(within(plan).getByRole("button", { name: "Revision 추가" }));
+    await userEvent.type(within(plan).getByLabelText("목록에 없으면 입력"), "evt0");
+    await userEvent.click(within(plan).getByRole("button", { name: "추가하고 선택" }));
     await waitFor(() =>
       expect(within(plan).getByRole("button", { name: "정보 입력으로 →" })).toBeEnabled(),
     );
@@ -639,11 +672,10 @@ describe("SystemAddPage (S4)", () => {
         }),
       );
       await userEvent.click(await screen.findByRole("radio", { name: "Bus Config 선택" }));
-      const plan = screen.getByRole("region", { name: "선택한 System" });
-      await userEvent.click(within(plan).getByRole("button", { name: "+ 새 Revision 추가" }));
-      const dialog = await screen.findByRole("dialog");
-      await userEvent.type(within(dialog).getByLabelText("목록에 없으면 입력"), "evt3");
-      await userEvent.click(within(dialog).getByRole("button", { name: "추가" }));
+      const plan = screen.getByRole("region", { name: "Bus Config 추가 설정" });
+      await userEvent.click(within(plan).getByRole("button", { name: "Revision 추가" }));
+      await userEvent.type(within(plan).getByLabelText("목록에 없으면 입력"), "evt3");
+      await userEvent.click(within(plan).getByRole("button", { name: "추가하고 선택" }));
       const next = within(plan).getByRole("button", { name: "정보 입력으로 →" });
       await waitFor(() => expect(next).toBeEnabled());
       await userEvent.click(next);
@@ -657,9 +689,8 @@ describe("SystemAddPage (S4)", () => {
       const gate = new Promise<SystemCandidate[]>((r) => (release = r));
       showByRevision((rev) => (rev === "6" ? gate : CANDIDATES));
       await userEvent.click(await screen.findByRole("radio", { name: "Bus Config 선택" }));
-      const plan = screen.getByRole("region", { name: "선택한 System" });
-      await userEvent.click(within(plan).getByLabelText("Revision"));
-      await userEvent.click(await screen.findByTitle("EVT2"));
+      const plan = screen.getByRole("region", { name: "Bus Config 추가 설정" });
+      await userEvent.click(within(plan).getByRole("radio", { name: "EVT2" }));
       expect(within(plan).getByRole("button", { name: "정보 입력으로 →" })).toBeDisabled();
       release([CANDIDATES[0], CANDIDATES[1]]);
       await waitFor(() =>
@@ -670,9 +701,8 @@ describe("SystemAddPage (S4)", () => {
     it("also opens the Registration of a Revision picked from the list", async () => {
       const { router } = showByRevision((rev) => (rev === "6" ? [BUS_IN_EVT3] : CANDIDATES));
       await userEvent.click(await screen.findByRole("radio", { name: "Bus Config 선택" }));
-      const plan = screen.getByRole("region", { name: "선택한 System" });
-      await userEvent.click(within(plan).getByLabelText("Revision"));
-      await userEvent.click(await screen.findByTitle("EVT2"));
+      const plan = screen.getByRole("region", { name: "Bus Config 추가 설정" });
+      await userEvent.click(within(plan).getByRole("radio", { name: "EVT2" }));
       const next = within(plan).getByRole("button", { name: "정보 입력으로 →" });
       await waitFor(() => expect(next).toBeEnabled());
       await userEvent.click(next);
@@ -685,9 +715,8 @@ describe("SystemAddPage (S4)", () => {
         rev === "6" ? [BUS_OFF_IN_EVT3] : CANDIDATES,
       );
       await userEvent.click(await screen.findByRole("radio", { name: "Bus Config 선택" }));
-      const plan = screen.getByRole("region", { name: "선택한 System" });
-      await userEvent.click(within(plan).getByLabelText("Revision"));
-      await userEvent.click(await screen.findByTitle("EVT2"));
+      const plan = screen.getByRole("region", { name: "Bus Config 추가 설정" });
+      await userEvent.click(within(plan).getByRole("radio", { name: "EVT2" }));
       expect(await within(plan).findByText("이 Revision에서는 비활성입니다")).toBeInTheDocument();
       expect(within(plan).getByRole("button", { name: "정보 입력으로 →" })).toBeDisabled();
       await userEvent.click(within(plan).getByRole("button", { name: "해제" }));
@@ -751,8 +780,8 @@ describe("SystemAddPage (S4)", () => {
   it("takes the Revision from the hub cell into the plan", async () => {
     show("/projects/1/systems/new?revision=5");
     await userEvent.click(await screen.findByRole("radio", { name: "Bus Config 선택" }));
-    const plan = screen.getByRole("region", { name: "선택한 System" });
-    expect(within(plan).getByText(/A칩 \/ EVT1/)).toBeInTheDocument();
+    const plan = screen.getByRole("region", { name: "Bus Config 추가 설정" });
+    expect(within(plan).getByText("A칩 · EVT1에 추가합니다")).toBeInTheDocument();
     expect(within(plan).getByRole("button", { name: "정보 입력으로 →" })).toBeEnabled();
   });
 });
@@ -822,12 +851,12 @@ describe("SystemAddPage (S4) · registration plan", () => {
   async function pickBusConfig(path = "/projects/1/systems/new?revision=5") {
     const router = showPlan(path);
     await userEvent.click(await screen.findByRole("radio", { name: "Bus Config 선택" }));
-    const panel = screen.getByRole("region", { name: "선택한 System" });
+    const panel = screen.getByRole("region", { name: "Bus Config 추가 설정" });
     await within(panel).findByText(/아직 추가되어 있지 않습니다/);
     return { router, panel };
   }
 
-  it("only tells on the panel which predecessors are missing and that it will ask", async () => {
+  it("only tells in the row which predecessors are missing and that it will ask", async () => {
     const { panel } = await pickBusConfig();
     expect(
       within(panel).getByText(
@@ -907,21 +936,22 @@ describe("SystemAddPage (S4) · registration plan", () => {
     await waitFor(() => expect(router.state.location.search).toBe("?system=3&revision=5"));
   });
 
-  it("keeps the panel as it was when the dialog is cancelled", async () => {
+  it("keeps the pick as it was when the dialog is cancelled", async () => {
     const { router, panel } = await pickBusConfig();
     await userEvent.click(within(panel).getByRole("button", { name: "정보 입력으로 →" }));
     await screen.findByRole("dialog");
     await clickInDialog("취소");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(router.state.location.search).toBe("?revision=5");
-    expect(within(panel).getByText(/Bus Config/)).toBeInTheDocument();
+    expect(panel).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Bus Config 선택" })).toBeChecked();
     expect(within(panel).getByRole("button", { name: "정보 입력으로 →" })).toBeEnabled();
   });
 
   it("opens the same dialog from a deep link that already names the System and Revision", async () => {
     showPlan("/projects/1/systems/new?revision=5");
     await userEvent.click(await screen.findByRole("radio", { name: "Bus Config 선택" }));
-    const panel = screen.getByRole("region", { name: "선택한 System" });
+    const panel = screen.getByRole("region", { name: "Bus Config 추가 설정" });
     await userEvent.click(await within(panel).findByRole("button", { name: "정보 입력으로 →" }));
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });
@@ -933,7 +963,7 @@ describe("SystemAddPage (S4) · registration plan", () => {
       noRevision: [],
     });
     await userEvent.click(await screen.findByRole("radio", { name: "Bus Config 선택" }));
-    const panel = screen.getByRole("region", { name: "선택한 System" });
+    const panel = screen.getByRole("region", { name: "Bus Config 추가 설정" });
     expect(within(panel).queryByText(/아직 추가되어 있지 않습니다/)).not.toBeInTheDocument();
     await userEvent.click(await within(panel).findByRole("button", { name: "정보 입력으로 →" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -947,7 +977,7 @@ describe("SystemAddPage (S4) · registration plan", () => {
       noRevision: [],
     });
     await userEvent.click(await screen.findByRole("radio", { name: "Bus Config 선택" }));
-    const panel = screen.getByRole("region", { name: "선택한 System" });
+    const panel = screen.getByRole("region", { name: "Bus Config 추가 설정" });
     await userEvent.click(await within(panel).findByRole("button", { name: "정보 입력으로 →" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(router.state.location.search).toBe("?system=3&revision=5");
@@ -1063,7 +1093,7 @@ describe("SystemAddPage (S4) · registration plan", () => {
     it("asks for it in each Revision without it and plans the steps per Revision", async () => {
       const router = showP("/projects/1/systems/new");
       await userEvent.click(await screen.findByRole("radio", { name: "Portal 선택" }));
-      const plan = screen.getByRole("region", { name: "선택한 System" });
+      const plan = screen.getByRole("region", { name: "Portal 추가 설정" });
       expect(
         await within(plan).findByText(
           "선행 System POM이 아직 추가되어 있지 않습니다. 정보 입력으로를 누르면 함께 추가할지 묻습니다",
@@ -1090,7 +1120,7 @@ describe("SystemAddPage (S4) · registration plan", () => {
     it("names it when the Project has no Revision yet", async () => {
       showP("/projects/1/systems/new", PORTAL_ONLY);
       await userEvent.click(await screen.findByRole("radio", { name: "Portal 선택" }));
-      const plan = screen.getByRole("region", { name: "선택한 System" });
+      const plan = screen.getByRole("region", { name: "Portal 추가 설정" });
       expect(
         await within(plan).findByText(
           "POM은 Revision별 System입니다. Revision이 생기면 Revision마다 추가해야 합니다",

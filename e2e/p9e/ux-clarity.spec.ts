@@ -142,20 +142,14 @@ test("S4: the page says how it works; the last step opens S5 with the save resul
     ),
   ).toBeVisible();
 
-  // before a pick: what to do, and why the button is off
-  const panel = app.getByRole("region", { name: "선택한 System" });
+  // before a pick: no settings and no button; the pick opens them right under its row
   await expect(
-    panel.getByText("왼쪽 표에서 System을 고르세요", { exact: true }),
-  ).toBeVisible();
-  await expect(
-    panel.getByRole("button", { name: "정보 입력으로 →" }),
-  ).toBeDisabled();
-  await expect(
-    panel.getByText("System을 고르세요", { exact: true }),
-  ).toBeVisible();
+    app.getByRole("button", { name: "정보 입력으로 →" }),
+  ).toHaveCount(0);
 
   await app.getByLabel("System 이름 검색").fill(sys.code);
   await app.getByRole("radio", { name: `${sys.name} 선택` }).check();
+  const panel = app.getByRole("region", { name: `${sys.name} 추가 설정` });
   await panel.getByRole("button", { name: "정보 입력으로 →" }).click();
 
   // nothing is registered yet: the input step says so, and saving registers it

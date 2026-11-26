@@ -631,7 +631,10 @@ describe("RegistrationPage (S5)", () => {
 
   it("goes back to its Project's hub, wherever it was opened from", async () => {
     const router = show();
-    await userEvent.click(await screen.findByRole("link", { name: "← 칠번" }));
+    const hub = await screen.findByRole("link", { name: "칠번 Project 현황으로 이동" });
+    expect(hub).toHaveTextContent("칠번 Project 현황으로"); // a destination, not a back arrow
+    expect(hub).not.toHaveTextContent("←");
+    await userEvent.click(hub);
     expect(router.state.location.pathname).toBe("/projects/7");
   });
 

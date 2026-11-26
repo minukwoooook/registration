@@ -78,7 +78,8 @@ flowchart LR
     P9zy --> P9zw[P9zw S8 폼 구성 UI]
     P9zw --> P9zx[P9zx S7·S8 발행 검토 · 작업 재개]
     P9zx --> P9zz[P9zz System 페이지 팝업 진입]
-    P9zz --> P10
+    P9zz --> P9zza[P9zza S4 행 안 선택]
+    P9zza --> P10
     P10 --> P11[P11 배치 연동 · Airflow]
 ```
 
@@ -200,6 +201,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 | P9zw. S8 입력 정의 폼 구성 UI (시안 적용) | [plan/P9zw-s8-form-builder-ui.md](plan/P9zw-s8-form-builder-ui.md) |
 | P9zx. S7·S8 발행 검토 · 안내 · 작업 재개 (시안 적용) | [plan/P9zx-s8-publish-review-and-resume.md](plan/P9zx-s8-publish-review-and-resume.md) |
 | P9zz. System 페이지 팝업 진입 URL (embed) | [plan/P9zz-embed-registration.md](plan/P9zz-embed-registration.md) |
+| P9zza. S4 행 안 선택 (시안 적용) | [plan/P9zza-s4-inline-selection.md](plan/P9zza-s4-inline-selection.md) |
 
 ## P10. 이관 준비 · 전체 회귀
 
