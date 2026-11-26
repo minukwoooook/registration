@@ -60,7 +60,7 @@ test("tab edits stay, unsaved tabs are marked, and the preview needs no sample f
   await expect(basic.getByLabel("설명")).toHaveValue("고친 설명");
 
   // 2. leaving the page asks; 계속 편집 keeps everything
-  await app.getByText("← System 목록").click();
+  await app.getByRole("link", { name: "System 목록으로 이동" }).click();
   await app.getByRole("button", { name: "계속 편집" }).click();
   await expect(basic.getByLabel("설명")).toHaveValue("고친 설명");
 

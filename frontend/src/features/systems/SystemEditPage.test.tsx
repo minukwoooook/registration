@@ -316,7 +316,7 @@ describe("SystemEditPage (S8)", () => {
   it("warns before leaving the page with unsaved basic info (P9zv)", async () => {
     const router = setup("/admin/systems/1");
     await userEvent.type(await screen.findByLabelText("설명 · 선택"), "새 설명");
-    await userEvent.click(screen.getByText("← System 목록"));
+    await userEvent.click(screen.getByRole("link", { name: "System 목록으로 이동" }));
     await waitFor(
       async () => {
         await userEvent.click(screen.getAllByRole("button", { name: "계속 편집" }).at(-1)!);
@@ -381,7 +381,7 @@ describe("SystemEditPage (S8)", () => {
 
   it("goes back to the list", async () => {
     setup("/admin/systems/1");
-    await userEvent.click(await screen.findByText("← System 목록"));
+    await userEvent.click(await screen.findByRole("link", { name: "System 목록으로 이동" }));
     expect(await screen.findByText("목록 화면")).toBeInTheDocument();
   });
 });

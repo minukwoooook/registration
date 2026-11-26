@@ -2,6 +2,10 @@
 
 단계에 속하지 않는 날짜별 작업과 작은 변경(단계 등록 기준은 [루트 CLAUDE.md](../../CLAUDE.md) → Rules everywhere)의 기록이다. 작은 변경은 제목과 1~3줄로 적는다. 단계별 기록은 같은 폴더의 `PN-*.md`.
 
+## S3·S12·S8 상위 화면 링크: 화살표 없이 목적지로 (2026-11-26)
+
+P9zza의 S4·S5 방식대로 `← Project System 현황`(S3·S12)과 `← System 목록`(S8)을 아이콘 + `Project System 현황으로`/`System 목록으로`(접근 가능한 이름 "… 이동")로 바꿨다. 공용 `components/ParentLink.tsx`(ProjectHubLink도 이를 씀), embed S12의 [← 돌아가기]는 실제 뒤로라 유지. screens.md 공통 규칙·S1/S3·S12·S8, spec.md 2곳 갱신. 검사: 바뀐 이름으로 Vitest 먼저 실패 확인 → 관련 Vitest 836/836, E2E p2·p7·p9zv 11/11, `verify.py focused`, 1440·1100·820px 화면 확인(콘솔 오류 0).
+
 ## 사용자 가이드를 화면 중심의 페이지 형식으로 개편 (2026-11-23)
 
 [사용자 가이드](../guide-pm.html)를 ADMIN과 같은 33페이지·화면 23장으로 구성했다. Project 확인·추가, P·PR 선택, Input·Item 입력, 저장 결과·지원 상태 확인 순서이며 필요 없는 단계 건너뛰기·목차·방향키·확대·전체 화면·PDF 출력을 지원한다.

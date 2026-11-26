@@ -10,7 +10,7 @@
 - 화면 문구(탭·버튼·도움말·안내)에는 "PM"이라는 말을 쓰지 않는다. 입력하는 사람을 가리켜야 하면 주어 없이 쓴다(예: "이 칸에 입력한 값을…"). 문서의 "PM 화면"은 문서 안의 구분일 뿐이다.
 - PM 화면은 **지금 상태와, 누르면 일어날 일**만 알려 준다. 다음에 할 일을 정해 주지 않는다. 한 사람이 여러 System을 등록하기도 하고 각자 필요한 System만 등록하기도 하므로, "다음 입력 필요 System으로" 같은 순서 안내나 "모두 끝났습니다" 같은 전체 완료 문구를 두지 않는다(허브의 남은 일 패널처럼 현황을 나열하는 것은 순서를 정하지 않으므로 허용한다). 그래서 단계 표시(`Project → Revision → System`)도 두지 않는다(순서가 없는 일을 순서처럼 보이게 한다).
 - 목록 화면(S1, S6)은 제목 · 설명 · 주요 동작 아래에 요약 패널 → 알림 배너 → 데이터 패널 순서로 둔다(모양은 [style.md](style.md) → 레이아웃).
-- 화면 왼쪽 위의 상위 화면 링크는 **화면마다 정해진 부모**로 간다. S4·S5의 링크는 뒤로 가기로 읽히지 않도록 화살표 없이 Project 아이콘과 목적지를 쓴다: `<Project 이름> Project 현황으로`(접근 가능한 이름·툴팁 "<Project 이름> Project 현황으로 이동"). 그 밖의 화면은 `← <부모 화면 이름>`이다. 어디서 들어왔는지에 따라 바뀌지 않는다: S3·S12 → S1(목록 상태 복원), S4·S5 → 그 Project의 S3, S8 → S7. 들어온 화면으로 돌아가는 것은 브라우저 뒤로 가기가 맡는다. 팝업 진입(S5-E)의 embed 모드는 예외다.
+- 화면 왼쪽 위의 상위 화면 링크는 **화면마다 정해진 부모**로 간다. 뒤로 가기로 읽히지 않도록 화살표 없이 아이콘과 목적지를 쓴다(접근 가능한 이름·툴팁은 끝에 " 이동"): S4·S5 `<Project 이름> Project 현황으로`(Project 아이콘), S3·S12 `Project System 현황으로`, S8 `System 목록으로`(목록 아이콘). 실제로 이전 화면·단계로 돌아가는 버튼(S4 입력 단계의 [← System 선택], embed S12의 [← 돌아가기])만 화살표를 쓴다. 어디서 들어왔는지에 따라 바뀌지 않는다: S3·S12 → S1(목록 상태 복원), S4·S5 → 그 Project의 S3, S8 → S7. 들어온 화면으로 돌아가는 것은 브라우저 뒤로 가기가 맡는다. 팝업 진입(S5-E)의 embed 모드는 예외다.
 
 ## 라우트
 
@@ -69,7 +69,7 @@ flowchart LR
 
 ### S3 Project 허브
 - 신규 모드(`/projects/new`): `?plmCode=<PLM Project Code>`가 있으면 그 전사 행을 고른 상태로 시작한다(다른 시스템에서 여는 바로가기, 자동 저장 없음). 이미 등록된 행이면 아래 "이미 등록" 안내를, 전사에 없으면 빈 화면과 "전사에서 찾을 수 없습니다" 안내를 보여준다. `?plmName=<PLM Project Name>`(퍼센트 인코딩, `plmCode`가 함께 오면 `plmCode`만 쓴다, 비어 있으면 없는 것과 같다)은 이름이 같은(앞뒤 공백·대소문자 무시) 등록된 Project가 1개면 그 허브로, 2개 이상이면 `/overview?q=<plmName>&status=all`로 바꿔 이동한다(뒤로 가기에 남지 않음). 등록된 Project는 PLM Project Name이 같은 우리 Project와, 이름이 같은 전사 행에 PLM 코드로 연결된 Project를 합친 것이다. 등록된 Project가 없으면 이름이 같은 전사 행이 1개일 때 그 행을 고른 상태로, 2개 이상일 때 검색 상자에 이름을 채우고 목록을 펼친 상태로 시작한다(이름이 같은 행을 맨 위에, 그 아래 평소 검색 결과. 검색어를 바꾸면 평소 검색만), 없으면 이름으로 목록을 펼친 상태와 "전사에서 찾을 수 없습니다" 안내를 보여준다. 판정하는 동안 검색 상자와 [직접 입력]은 로딩 표시와 함께 비활성이고, 판정 조회가 실패하면 이름으로 목록을 펼친 화면을 연다([P9zh](../plan/P9zh-project-new-plm-name-link.md)). 같은 화면에서 쿼리가 바뀌면(상단 메뉴 [Project 추가] 등) 처음 상태로 다시 시작한다. 전사 Project 검색 상자를 누르면 입력 전에도 전사 Project 앞 20개(코드순)가 보이고, 입력하면 그 내용으로 바로 다시 걸러진다. 보이는 것이 전체보다 적으면 목록 아래에 "전체 N개 중 20개 표시 · PLM Project Name, PLM Project Code, Project NickName을 입력해 좁히세요"를 보여준다. 검색은 PLM Project Name·PLM Project Code·Project NickName으로 하고(Project Code로는 찾지 않는다), 목록 항목은 전사 행 하나이고 `PLM Project Name · PLM Project Code · Project NickName`(없는 값은 생략)로 보인다. 같은 코드의 변형은 나란히 보이며, 고른 행의 값으로 폼을 채운다. 불러오는 동안은 로딩 표시, 맞는 것이 없으면 목록 안에 "맞는 전사 Project가 없습니다"와 [직접 입력] 버튼을 보여준다. 누르면 목록 아래 "전사 목록에 없음 · 직접 입력"과 같이 직접 입력 폼을 열고, 검색어를 Project Code에 미리 채운다. 입력 폼 순서는 Product Type, PLM Project Name, PLM Project Code, Project NickName, Project Code, PRA Date(달력)이고 6개 모두 `*`를 붙인다. 전사 행을 고르면 Product Type, PLM Project Name, PLM Project Code는 전사 값으로 채워져 비활성화되고(전사 값이 비어 있는 칸만 입력한다), Project NickName과 Project Code는 고칠 수 있다. PRA Date는 전사 PRA로 미리 채우되 고칠 수 있고, 전사 값이 비어 있으면 빈 달력이다. 6개가 모두 차야 [저장]이 활성화된다. 같은 PLM Project Code로 등록된 Project가 있으면 "이 전사 Project는 이미 등록되어 있습니다"와 그 Project 링크를 보여준다.
-- 상단: [← Project System 현황](목록 상태 복원).
+- 상단: [Project System 현황으로](목록 상태 복원).
 - Project 정보 카드: 제목은 PLM Project Name(없으면 표시명), 그 아래 작은 글씨로 Project NickName(PLM Project Name이 없으면 생략). 메타데이터, "전사 값과 다름" 배지와 [비교·재동기화](PLM Project Name, Product Type, PRA Date), ERP Project인데 우리 PLM Project Code와 같은 전사 행이 없으면 배지 대신 "전사에서 PLM Project Code를 찾을 수 없음"(비교하지 않음). 편집 대화상자는 신규 폼과 같은 순서(Project NickName 아래에 Project Code 칸)이고 Project NickName·Project Code·PRA Date에 `*`(PRA Date는 늘 고칠 수 있다), ERP Project는 연결된 전사 행에 값이 있는 Product Type·PLM Project Name·PLM Project Code를 비활성화한다. Project Code 칸 아래에 "변경 이력이 남습니다"를 쓰고, 코드가 바뀐 경우에만 저장할 때 코드 변경도 함께 한다(다른 Project가 쓰는 코드면 칸 아래에 오류와 그 Project 링크를 보이고 아무것도 저장하지 않는다). 관련 팀과 팀별 과제명은 허브에 두지 않는다(ADMIN은 S11에서 편집). ⋯ 메뉴는 [진행으로/종료로 전환] [Project 삭제]다. [Project 삭제] 확인 창은 "Revision, 관련 팀, 팀별 과제명도 함께 지워집니다" 뒤에, 지워질 Registration이 있으면 "추가된 System N건과 입력값도 함께 지워지며 되돌릴 수 없습니다"를 붙인다(N은 공통과 Revision 등록의 합).
 - Revision 열 머리: Revision 이름과 전사 Milestone. 메뉴: [이름 변경] [삭제]. [삭제] 확인 창은 제목 `<이름>을(를) 삭제할까요?`이고, 그 Revision에 등록이 있으면 본문에 "추가된 System N건과 입력값도 함께 지워지며 되돌릴 수 없습니다"를 쓴다(N은 'System 찾기'와 상관없이 그 Revision의 전체 등록 수, P 등록은 넣지 않는다).
 - Project 정보 카드 바로 아래, 남은 일 패널 위에 등록 순서대로 [+ Revision 추가] [+ System 추가]를 나란히 둔다(둘 다 primary, 크기 같음). Revision이 있어야 Revision별 System을 등록할 수 있으므로 Revision 추가가 눈에 띄게 한다. System 추가는 하나뿐이다. Revision별 System 표가 비어 있으면, Revision이 없을 때는 "아직 Revision이 없습니다 · Revision별 System은 먼저 [+ Revision 추가]로 Revision을 추가한 뒤 등록하세요", 있을 때는 "Revision별로 등록된 System이 없습니다 · [+ System 추가]에서 추가하세요"를 보여준다.
@@ -146,11 +146,11 @@ flowchart LR
   - 저장할 때 다른 사용자가 먼저 추가했으면 "다른 사용자가 먼저 추가했습니다"를 보이고 그 S5로 바꾼다.
   - 안내만 보이는 경우(다른 화면 링크 없음): "Project <code>를 찾을 수 없습니다", "System <code>를 찾을 수 없습니다", "Revision별 System이라 Revision이 필요합니다", "<System>은 추가할 수 없습니다(<사유>)".
 - embed 모드의 S5: [<Project 이름> Project 현황으로]와 저장 결과 배너의 [Project로 돌아가기]가 없고, 헤더의 Project 이름은 링크가 아니다. S4로 가는 바로 가기(선행 배지 `+ 추가`, PR 집계 팝오버 [+ 추가], 미등록 Revision 안내 [추가하러 가기 →], 막힌 Link [<선행> 등록 →])를 보이지 않는다. [다른 Project에서 불러오기]·[다른 Project와 비교]·[변경 이력]·선행 S5 링크·[<선행>에서 입력 →]·더보기 메뉴는 그대로다. 삭제하면 S3 대신 진입 주소로 돌아간다.
-- embed 모드의 S12: [← Project System 현황] 대신 [← 돌아가기](브라우저 뒤로).
+- embed 모드의 S12: [Project System 현황으로] 대신 [← 돌아가기](브라우저 뒤로).
 - 팝업 폭은 System 페이지가 `min(뷰포트 92%, 1400px)`(뷰포트 1000px 미만이면 100%)로 정한다. 확인 폭은 1400 / 1100 / 920 / 820 px다.
 
 ### S12 System 기준 화면
-- 상단: [← Project System 현황], System 이름 · Scope · 설명 · 담당 · 현재 버전, 상태별 건수.
+- 상단: [Project System 현황으로], System 이름 · Scope · 설명 · 담당 · 현재 버전, 상태별 건수.
 - Project 목록 탭: 상태 필터, 전체(기본)/내 팀, "표시할 Input" 칩(브라우저에 기억), 체크 후 [선택 N건 비교]. 행을 누르면 S5.
 - 값 비교 탭: 비교 대상 칩(기준 표시, 누르면 기준 변경, ✕로 제외), [+ 비교 대상](이 System을 추가한 다른 Project 고르기), [차이만 보기], 다른 값·한쪽에만 있는 Item 수. 표는 Section 줄 → Item 줄 → Input 행이고 기준 열과 다른 칸을 강조한다.
 - 고른 등록과 기준은 URL(`regs=31,40&base=31`)에 둔다. S5 [다른 Project와 비교]는 `tab=compare&regs=<그 등록>`으로 연다.
@@ -182,7 +182,7 @@ flowchart LR
   - [취소] [저장하고 입력 정의로 →]. Group·이름·Code·Scope가 채워져야 켜지고, 꺼져 있으면 버튼 옆에 "<빠진 칸>을 입력하면 저장할 수 있습니다." 저장하면 그 System의 S8 `tab=inputs`로 간다.
 
 ### S8 System 편집
-- 상단: [← System 목록], 이름, Code, Scope 태그, 상태 태그(`미발행` 주황 / `발행 vN` 초록). 아래 설명 "담당 <이름> · 등록 N · <System Group>"(미분류면 Group 부분 없음). 미발행이면 " · 아직 사용자가 사용할 수 없습니다", 사용 중지면 " · 사용 중지"를 붙인다(P9zx). Draft 줄은 입력 정의 탭 맨 위에 있다(아래 "입력 정의 편집기 → Draft 줄"). 탭을 옮겨도 각 탭의 편집 내용(기본 정보 폼, 입력 정의의 Draft 편집·고른 Input·`폼 구성`/`미리보기` 모드, Sync 설정)은 남고, 탭 사이 이동에는 확인을 묻지 않는다. 저장하지 않은 변경이 있는 탭(기본 정보·입력 정의·Sync. 상태 체크는 미저장 판정이 없어 제외)은 탭 이름 옆에 작은 점(접근 이름 "저장하지 않은 변경")을 둔다. 한 탭을 저장하면 그 탭의 점만 사라지고 다른 탭의 편집 내용은 그대로다. 미저장 탭이 하나라도 있으면 페이지를 떠날 때(← System 목록, 다른 메뉴, 새로고침) 경고한다(P9zv).
+- 상단: [System 목록으로], 이름, Code, Scope 태그, 상태 태그(`미발행` 주황 / `발행 vN` 초록). 아래 설명 "담당 <이름> · 등록 N · <System Group>"(미분류면 Group 부분 없음). 미발행이면 " · 아직 사용자가 사용할 수 없습니다", 사용 중지면 " · 사용 중지"를 붙인다(P9zx). Draft 줄은 입력 정의 탭 맨 위에 있다(아래 "입력 정의 편집기 → Draft 줄"). 탭을 옮겨도 각 탭의 편집 내용(기본 정보 폼, 입력 정의의 Draft 편집·고른 Input·`폼 구성`/`미리보기` 모드, Sync 설정)은 남고, 탭 사이 이동에는 확인을 묻지 않는다. 저장하지 않은 변경이 있는 탭(기본 정보·입력 정의·Sync. 상태 체크는 미저장 판정이 없어 제외)은 탭 이름 옆에 작은 점(접근 이름 "저장하지 않은 변경")을 둔다. 한 탭을 저장하면 그 탭의 점만 사라지고 다른 탭의 편집 내용은 그대로다. 미저장 탭이 하나라도 있으면 페이지를 떠날 때(System 목록으로, 다른 메뉴, 새로고침) 경고한다(P9zv).
 - 탭
 
   | 탭 | 구성 |

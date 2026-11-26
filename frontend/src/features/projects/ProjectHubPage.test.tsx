@@ -117,7 +117,7 @@ describe("ProjectHubPage (S3 상세 모드)", () => {
   it("shows the steps, the project card and the Revision columns", async () => {
     show();
     expect(await screen.findByRole("heading", { name: "A-Chip Platform" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "← Project System 현황" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Project System 현황으로 이동" })).toHaveAttribute(
       "href",
       "/overview",
     );
@@ -252,10 +252,9 @@ describe("ProjectHubPage (S3 상세 모드)", () => {
   it("returns to the remembered overview list", async () => {
     sessionStorage.setItem("reg:overview", "/overview?team=all&scroll=300");
     show();
-    expect(await screen.findByRole("link", { name: "← Project System 현황" })).toHaveAttribute(
-      "href",
-      "/overview?team=all&scroll=300",
-    );
+    expect(
+      await screen.findByRole("link", { name: "Project System 현황으로 이동" }),
+    ).toHaveAttribute("href", "/overview?team=all&scroll=300");
     sessionStorage.clear();
   });
 

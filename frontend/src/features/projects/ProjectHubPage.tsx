@@ -2,6 +2,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, Card, Input, Result, Space, Spin, Typography } from "antd";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
+import { TableOutlined } from "@ant-design/icons";
+import { ParentLink } from "../../components/ParentLink";
 import { apiFetch } from "../../api/client";
 import { useLookups } from "../../api/lookups";
 import type { Hub, HubMatrixRow } from "../../api/types";
@@ -98,7 +100,7 @@ export function ProjectHubPage() {
 
   return (
     <Space orientation="vertical" size={14} style={{ width: "100%" }}>
-      <Link to={overviewUrl()}>← Project System 현황</Link>
+      <ParentLink to={overviewUrl()} text="Project System 현황으로" icon={<TableOutlined />} />
       <ProjectInfoCard
         card={project}
         lookups={lookups.data}

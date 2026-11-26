@@ -18,7 +18,7 @@ import { ProjectTable, SystemTable, type Sort, type SortKey } from "./OverviewTa
 const SORT_KEYS: SortKey[] = ["registered", "inProgress", "incomplete", "addNeeded"];
 
 // S1 Project System 현황 (/overview, canvas F1 · F1b · F2). Filters, sort and scroll live in the
-// URL; the hub's [← Project System 현황] comes back to the last address (app/overviewReturn).
+// URL; the hub's [Project System 현황으로] comes back to the last address (app/overviewReturn).
 export function OverviewPage() {
   const [params, setParams] = useSearchParams();
   const location = useLocation();

@@ -303,7 +303,7 @@ test("S1: alert chips and counts lead to the right screen; the hub returns to th
   );
   await expect(app.getByText(perf.name).first()).toBeVisible();
 
-  // Filters, sort and scroll come back through the hub's [← Project System 현황]. Enough rows to scroll:
+  // Filters, sort and scroll come back through the hub's [Project System 현황으로]. Enough rows to scroll:
   for (let i = 0; i < 15; i++) await project(request, pt.code);
   app = await open(page, "/overview?status=all&sort=registered&order=desc");
   const target = app.getByRole("row").filter({ hasText: prj.code });
@@ -314,7 +314,7 @@ test("S1: alert chips and counts lead to the right screen; the hub returns to th
   await expect(page.getByTestId("route")).toContainText(`scroll=${top}`);
   await target.dispatchEvent("click");
   await expect(page.getByTestId("route")).toContainText(`/projects/${prj.id}`);
-  await app.getByRole("link", { name: "← Project System 현황" }).click();
+  await app.getByRole("link", { name: "Project System 현황으로 이동" }).click();
   await expect(page.getByTestId("route")).toContainText("status=all");
   await expect(page.getByTestId("route")).toContainText("sort=registered");
   await expect(

@@ -1,7 +1,9 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Space, Spin, Tabs, Tag, Typography } from "antd";
 import { useCallback, useMemo, useState } from "react";
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import { UnorderedListOutlined } from "@ant-design/icons";
+import { ParentLink } from "../../components/ParentLink";
 import { apiFetch } from "../../api/client";
 import type { SystemInfo } from "../../api/types";
 import { C, STATE, TITLE } from "../../app/theme";
@@ -139,9 +141,12 @@ export function SystemEditPage() {
 
   return (
     <Space orientation="vertical" size={12} style={{ width: "100%" }}>
-      <Link to="/admin/systems" style={{ fontSize: 12 }}>
-        ← System 목록
-      </Link>
+      <ParentLink
+        to="/admin/systems"
+        text="System 목록으로"
+        icon={<UnorderedListOutlined />}
+        style={{ fontSize: 12 }}
+      />
       <div className="reg-card-head" style={{ gap: 10 }}>
         <Typography.Title level={1} style={TITLE}>
           {s.systemName}

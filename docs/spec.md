@@ -135,7 +135,7 @@
 
 - **Project 기준 보기(기본)**: Project 1개를 1줄로 요약한다. 열은 Revision 수·PRA Date, 추가한 System(Registration 수), 등록 완료, 입력 필요, 추가 필요, 진행 막대이며 개수 열로 정렬할 수 있다. System이 수십 개여도 열로 펼치지 않는다.
   - 추가 필요는 미등록 칸([System, Revision] 단위, P System은 Project 단위) 중 알람이 도래했거나(기한 지남 포함) 선행 누락(비즈니스 규칙 '추천' 3번)인 칸의 수다. 한 칸이 둘 다면 1로 센다. 허브 남은 일의 추가 필요와 같은 집합이다. 기본 System이라서만 추천되는 칸은 세지 않고 System 추가 화면의 [추천]에서만 본다.
-  - 행을 클릭하면 Project 허브로 이동한다. 펼침 영역은 두지 않는다. 필터, 정렬, 스크롤 상태는 URL에 보관하고, 허브의 [← Project System 현황]으로 돌아오면 복원한다.
+  - 행을 클릭하면 Project 허브로 이동한다. 펼침 영역은 두지 않는다. 필터, 정렬, 스크롤 상태는 URL에 보관하고, 허브의 [Project System 현황으로]으로 돌아오면 복원한다.
   - System 필터를 적용하면 목록을 해당 System이 등록되었거나 추가 필요인 Project로 좁히고, **해당 System 상태 열**(PR System은 Revision별 칩)을 추가한다. 열의 미등록 칸은 추가 필요인 칸만 칩으로 보인다. [값 비교]를 누르면 System 기준 화면으로 간다.
   - **System Group 필터**를 적용하면 목록과 개수 모두 그 그룹의 System만 대상으로 한다. 그룹 System이 등록되었거나 추가 필요인 Project만 남고, 추가한 System·등록 완료·입력 필요·추가 필요도 그 System들만 센다. System 필터를 함께 쓰면 두 조건을 모두 적용하고, System 필터의 선택지는 그 그룹의 System으로 좁힌다. 그룹을 바꿀 때 고른 System이 그 그룹에 없으면 System 필터를 해제한다. 미분류도 고를 수 있다. 개수 기준은 필터 행의 "System 범위" 라벨과 고른 그룹으로 알 수 있다(따로 표시하지 않는다).
 - **System 기준 보기(전환)**: 행은 System이고, 그 System이 지원하는 Project를 상태 칩으로 보여준다. 칩은 Registration(모든 상태)과 추가 필요인 미등록 칸이다. 기본 System이라서만 추천되는 칸은 칩으로 보이지 않고, 등록도 추가 필요도 없는 System은 행이 없다. System 이름을 누르면 System 기준 화면으로 간다. System Group 필터를 적용하면 그 그룹의 System 행만 보인다.
@@ -158,7 +158,7 @@
   - 전사 행이 이미 등록되었는지는 PLM Project Code로 판단한다. 같은 PLM Project Code는 두 Project가 쓸 수 없다. 같은 Project Code의 변형은 각각 등록할 수 있다(Project Code는 다르게).
   - Milestone·Revision 후보·알람은 우리 Project Code로 전사 데이터를 찾는다. Project Code를 전사와 다르게 고치면 그 Project에는 전사 Milestone이 없다. Related Team은 자동으로 정하지 않는다. 생성 직후에는 비어 있고, ADMIN이 매핑하면 그때부터 그 팀의 "내 팀" Project가 된다.
 - 전사 Project에서 가져온 값과 전사의 현재 값이 다르면 "전사 값과 다름"을 표시하고 [재동기화]를 제공한다. [ADR-0003](adr/0003-snapshot-erp-project.md)
-- 상단에 [← Project System 현황]을 둔다. 누르면 목록의 필터, 정렬, 스크롤이 복원된다.
+- 상단에 [Project System 현황으로]을 둔다. 누르면 목록의 필터, 정렬, 스크롤이 복원된다.
 - 허브 맨 위에는 **남은 일 패널**이 있고, 그 아래에 **등록된 System** 표(Project 공통, Revision별)가 있다. 표에는 등록된 칸만 상태 배지로 보인다. 허브에는 추천 System 카드가 없다. 알람이 도래한 추천(추가 필요)만 남은 일 패널에 나오고, 나머지 추천은 System 추가 화면의 [추천]에서 본다.
   - 두 등록 표는 같은 모양이다. 왼쪽 열은 System Group → System 순서이고, System 칸에는 이름 아래에 설명 한 줄(길면 줄임, 전체는 툴팁)과 기본·선행 표시를 둔다. 행은 Group 이름 순(미분류는 마지막), 그 안에서 System 이름 순이며, 같은 Group은 한 칸으로 묶는다.
 - **Project 공통 System**: 등록된 P System 표. 상태 열이 하나다. Revision이 없어도 추가할 수 있다.

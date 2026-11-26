@@ -13,6 +13,8 @@ import {
 } from "antd";
 import { useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { TableOutlined } from "@ant-design/icons";
+import { ParentLink } from "../../components/ParentLink";
 import { apiFetch } from "../../api/client";
 import type {
   Compare,
@@ -495,7 +497,7 @@ export function SystemViewPage() {
         {isEmbedded() ? (
           <Typography.Link onClick={() => navigate(-1)}>← 돌아가기</Typography.Link>
         ) : (
-          <Link to={overviewUrl()}>← Project System 현황</Link>
+          <ParentLink to={overviewUrl()} text="Project System 현황으로" icon={<TableOutlined />} />
         )}
         <span style={{ color: C.muted }}>/ System 기준</span>
       </div>

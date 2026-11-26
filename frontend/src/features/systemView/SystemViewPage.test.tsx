@@ -165,7 +165,7 @@ describe("SystemViewPage (S12) header and Project 목록", () => {
   it("shows the System, its current version and counts per status", async () => {
     renderAt(tree, "/systems/3");
     expect(await screen.findByRole("heading", { name: "DVFS" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "← Project System 현황" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Project System 현황으로 이동" })).toBeInTheDocument();
     expect(
       screen.getByText("전압/주파수 스펙 관리 · 담당 김OO, 윤OO · 현재 v3"),
     ).toBeInTheDocument();
@@ -319,7 +319,9 @@ describe("SystemViewPage (S12) in a System page popup (S5-E)", () => {
       </QueryClientProvider>,
     );
     expect(await screen.findByRole("heading", { name: "DVFS" })).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "← Project System 현황" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Project System 현황으로 이동" }),
+    ).not.toBeInTheDocument();
     await userEvent.click(screen.getByText("← 돌아가기"));
     expect(await screen.findByText("입력 화면")).toBeInTheDocument();
   });
