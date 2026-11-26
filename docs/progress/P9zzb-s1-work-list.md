@@ -13,8 +13,8 @@
 - Vitest overview 6파일 51 passed. `verify.py focused` PASS(10/10).
 - E2E `p0 p3 p7 p9a p9d p9e p9w p9z`: 28 passed, 1 failed — p3 "Revision 'evt 1' is stored as EVT1 …"가 S3 Revision 대화상자의 "직접 입력" 라디오를 찾다 시간 초과. 이 라디오는 커밋 949b1bc에서 없어졌고 이번 변경과 무관(테스트가 낡음). 사용자 요청으로 셀렉터를 "목록에 없으면 입력" 칸으로 고쳤고 단독 실행 통과.
 - `verify.py full` PASS(18/18): tests/db 753 passed, unit 519 passed, Vitest 103파일 993 passed, build.
+- 전체 E2E(`make e2e`): 96 passed(16.2m), flaky 없음.
 - Playwright MCP 1440 / 1100 / 820px: Project 기준·상세 필터·현황 요약·System 보기 드로어·System 기준·Project 선택 드로어. 콘솔 오류 없음(Drawer `width` 경고는 `size`로 고침).
 
 ## 남은 일
-- 전체 E2E(`make e2e`) 결과 확인(커밋 시점에 실행 중).
-- 사용자 확인.
+- 없음. 사용자 확인(2026-11-26) 후 완료.
