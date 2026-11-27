@@ -78,6 +78,7 @@
 | [P9zz System 페이지 팝업 진입 URL](plan/P9zz-embed-registration.md) | 완료 | 2026-11-16 | `p9zz-done` |
 | [P9zza S4 행 안 선택](plan/P9zza-s4-inline-selection.md) | 완료 | 2026-11-26 | `p9zza-done` |
 | [P9zzb S1 남은 일 목록](plan/P9zzb-s1-work-list.md) | 완료 | 2026-11-26 | `p9zzb-done` |
+| [P9zzc S3 허브 시안 적용](plan/P9zzc-s3-hub-reference.md) | 완료 | 2026-11-27 | `p9zzc-done` |
 | P10 이관 준비 | 대기 | | |
 | P11 배치 연동 (Airflow) | 대기 | | |
 
