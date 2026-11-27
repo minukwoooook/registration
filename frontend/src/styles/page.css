@@ -1530,7 +1530,7 @@ button.reg-stat[aria-pressed="true"] {
   }
 }
 
-/* S3: 입력 필요 buttons and the other status cells read as pressable (screens.md → S3). */
+/* S3: the 추가하기 button and the table actions (style.md → 상태 표시). */
 .reg-need-btn {
   cursor: pointer;
   transition: filter 0.12s;
@@ -1538,11 +1538,16 @@ button.reg-stat[aria-pressed="true"] {
 .reg-need-btn:hover {
   filter: brightness(0.86);
 }
-.reg-status-link:hover [data-status] {
+.reg-hub-act-edit:hover {
+  background: #f1f5fc;
   text-decoration: underline;
+  text-underline-offset: 3px;
 }
-.reg-status-link:hover::after {
-  content: " ›";
+.reg-hub-act-view:hover,
+.reg-hub-act-add:hover {
+  border-color: #315baf !important;
+  color: #315baf !important;
+  background: #f1f5fc !important;
 }
 .reg-fold {
   display: flex;

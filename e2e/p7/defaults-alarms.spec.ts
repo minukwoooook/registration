@@ -166,9 +166,12 @@ test("S10: a new Project registers its P defaults, a new Revision its PR default
     [dvfs.id, "DEFAULT_SYS", rev.id],
   ]);
 
+  // one table row each (the 작업 cell's button names the System too, so match the row)
   const hub = await open(page, `/projects/${prj.id}`);
-  await expect(hub.getByRole("cell", { name: jira.name })).toBeVisible();
-  await expect(hub.getByRole("cell", { name: dvfs.name })).toBeVisible();
+  const row = (name: string) =>
+    hub.getByRole("row").filter({ has: hub.getByText(name, { exact: true }) });
+  await expect(row(jira.name)).toHaveCount(1);
+  await expect(row(dvfs.name)).toHaveCount(1);
 });
 
 test("S8: a default added later reaches existing Projects only through [적용]", async ({

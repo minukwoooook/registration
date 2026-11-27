@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { Route, Routes } from "react-router";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import type { Hub, Me } from "../../api/types";
 import { server } from "../../mocks/server";
 import { API, meHandler, PM_ME, renderAt } from "../../test/render";
@@ -113,6 +113,8 @@ const heads = (el: HTMLElement) =>
     .getAllByRole("columnheader")
     .map((h) => h.textContent);
 
+afterEach(() => sessionStorage.clear());
+
 describe("ProjectHubPage (S3 상세 모드)", () => {
   it("shows the steps, the project card and the Revision columns", async () => {
     show();
@@ -134,10 +136,11 @@ describe("ProjectHubPage (S3 상세 모드)", () => {
     show(MIXED);
     await screen.findByText("Jira");
     const common = card("Project 공통 System");
-    expect(heads(common)).toEqual(["System Group", "System", "상태"]);
+    expect(heads(common)).toEqual(["System Group", "System", "상태", "작업"]);
     expect(within(common).getByRole("cell", { name: "Infra" })).toBeInTheDocument();
     expect(within(common).getByText("Jira 프로젝트 연동")).toBeInTheDocument();
-    expect(within(common).getByRole("link", { name: "등록 완료" })).toHaveAttribute(
+    expect(within(common).getByText("등록 완료")).toBeInTheDocument();
+    expect(within(common).getByRole("link", { name: "Jira Project 공통 수정" })).toHaveAttribute(
       "href",
       "/registrations/20",
     );
@@ -146,18 +149,18 @@ describe("ProjectHubPage (S3 상세 모드)", () => {
     const matrix = card("Revision별 System");
     expect(heads(matrix).slice(0, 2)).toEqual(["System Group", "System"]);
     expect(within(matrix).getByRole("cell", { name: "Power" })).toHaveAttribute("rowspan", "2");
-    expect(within(matrix).getByRole("link", { name: "입력하기 · 필수 2 ›" })).toHaveAttribute(
+    expect(within(matrix).getByRole("link", { name: "DVFS EVT1 수정" })).toHaveAttribute(
       "href",
       "/registrations/30",
     );
-    expect(within(matrix).getByRole("link", { name: "DVFS EVT2 + 추가" })).toHaveAttribute(
+    expect(within(matrix).getByText("필수 2개")).toBeInTheDocument();
+    expect(within(matrix).getByRole("link", { name: "DVFS EVT2 추가" })).toHaveAttribute(
       "href",
       "/projects/1/systems/new?revision=12&system=3",
     );
-    // a recommended cell is a plain grey + 추가 here; the recommendation is in its own card
-    const perfEvt2 = within(matrix).getByRole("link", { name: "Perf EVT2 + 추가" });
+    // a recommended cell is a plain [+ 추가] here; the alarm is in the 남은 일 panel
+    const perfEvt2 = within(matrix).getByRole("link", { name: "Perf EVT2 추가" });
     expect(perfEvt2).toHaveAttribute("href", "/projects/1/systems/new?revision=12&system=7");
-    expect(perfEvt2).toHaveStyle({ color: C.faint });
     expect(within(matrix).queryByText(/추천|D\+3/)).not.toBeInTheDocument();
     expect(within(matrix).queryByText("PowerSim")).not.toBeInTheDocument();
     expect(within(matrix).queryByText(/^등록 \d/)).not.toBeInTheDocument();
@@ -167,9 +170,64 @@ describe("ProjectHubPage (S3 상세 모드)", () => {
       "href",
       "/projects/1/systems/new",
     );
+  });
 
-    await userEvent.type(screen.getByLabelText("System 찾기"), "zz");
+  it("finds Systems in both tables at once, counts what it shows and clears", async () => {
+    show(MIXED);
+    await screen.findByText("Jira");
+    const counts = screen.getByRole("status");
+    expect(counts).toHaveTextContent("공통 1개 · Revision별 2개");
+    expect(within(card("Project 공통 System")).getByText("1개")).toBeInTheDocument();
+    expect(within(card("Revision별 System")).getByText("2개")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "검색어 지우기" })).not.toBeInTheDocument();
+
+    const search = screen.getByLabelText("System 찾기");
+    await userEvent.type(search, "PERF");
+    expect(counts).toHaveTextContent("공통 0개 · Revision별 1개");
+    expect(
+      within(card("Project 공통 System")).getByText("공통 System에서 검색 결과가 없습니다"),
+    ).toBeInTheDocument();
+    const matrix = card("Revision별 System");
     expect(within(matrix).queryByText("DVFS")).not.toBeInTheDocument();
+    expect(within(matrix).getByText("Perf")).toBeInTheDocument();
+
+    await userEvent.clear(search);
+    await userEvent.type(search, "zz");
+    expect(
+      within(matrix).getByText("Revision별 System에서 검색 결과가 없습니다"),
+    ).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "검색어 지우기" }));
+    expect(search).toHaveValue("");
+    expect(search).toHaveFocus();
+    expect(counts).toHaveTextContent("공통 1개 · Revision별 2개");
+  });
+
+  it("draws each registered cell as a badge and a separate action: 보기 for 비활성", async () => {
+    const off: Hub = {
+      ...MIXED,
+      revisionMatrix: [
+        {
+          ...MIXED.revisionMatrix[0],
+          cells: {
+            ...MIXED.revisionMatrix[0].cells,
+            "12": { registrationId: 31, status: "DEACTIVATED", missingCount: 0 },
+          },
+        },
+        MIXED.revisionMatrix[1],
+      ],
+    };
+    show(off);
+    await screen.findByText("Jira");
+    const matrix = card("Revision별 System");
+    expect(within(matrix).getByRole("link", { name: "DVFS EVT2 보기" })).toHaveAttribute(
+      "href",
+      "/registrations/31",
+    );
+    // the badges are not links: the buttons beside them are
+    for (const name of ["등록 완료", "입력 필요", "비활성"])
+      expect(screen.queryByRole("link", { name: new RegExp(name) })).not.toBeInTheDocument();
+    expect(screen.queryByText(/입력하기/)).not.toBeInTheDocument();
   });
 
   it("counts every Registration of the Revision a delete removes, whatever 'System 찾기' shows", async () => {
@@ -207,15 +265,17 @@ describe("ProjectHubPage (S3 상세 모드)", () => {
     expect(within(panel).getByRole("group", { name: "남은 일 집계" })).toHaveTextContent(
       "입력 필요1추가 필요1",
     );
-    // 추가 필요 is open from the start; the alarm sentence names no Revision: the target says it
+    // the alarm sentence names no Revision: the target says it
     expect(within(panel).getByText("ML2(26-09-29)까지 추가 필요 · 3일 지남")).toBeInTheDocument();
     expect(within(panel).getByRole("link", { name: "Perf EVT2 추가하기" })).toHaveAttribute(
       "href",
       "/projects/1/systems/new?revision=12&system=7",
     );
-    // 입력 필요 points at the table's button instead of listing DVFS EVT1
-    expect(within(panel).getByRole("group", { name: "입력 필요" })).toHaveTextContent(
-      "입력 필요아래 표의 [입력하기] 버튼에서 입력하세요",
+    // 입력 필요 is a line of its own, before the 추가 필요 line
+    expect(within(panel).getByText("필수 2개 입력 필요")).toBeInTheDocument();
+    expect(within(panel).getByRole("link", { name: "DVFS EVT1 수정" })).toHaveAttribute(
+      "href",
+      "/registrations/30",
     );
   });
 
@@ -243,10 +303,78 @@ describe("ProjectHubPage (S3 상세 모드)", () => {
     }
   });
 
-  it("says nothing needs input on a Project with no registrations", async () => {
+  it("marks a support end with required input left as 미완료 종료 in both tables", async () => {
+    show({
+      ...MIXED,
+      commonSystems: [{ ...MIXED.commonSystems[0], status: "DONE", missingCount: 1 }],
+      revisionMatrix: [
+        {
+          ...MIXED.revisionMatrix[0],
+          cells: { "11": { registrationId: 30, status: "DONE", missingCount: 2 } },
+        },
+      ],
+    });
+    await screen.findByText("Jira");
+    expect(within(card("Project 공통 System")).getByText("미완료 종료")).toBeInTheDocument();
+    expect(within(card("Revision별 System")).getByText("미완료 종료")).toBeInTheDocument();
+  });
+
+  it("says no request is left on a Project with no registrations", async () => {
     show();
     const panel = await screen.findByRole("region", { name: "남은 일" });
-    expect(within(panel).getByText("입력이 필요한 System이 없습니다")).toBeInTheDocument();
+    expect(within(panel).getByText("현재 입력·추가 요청이 없습니다")).toBeInTheDocument();
+  });
+
+  it("brings back the pressed button and the scroll once when the hub opens again", async () => {
+    show(MIXED);
+    await screen.findByText("Jira");
+    const matrix = card("Revision별 System");
+    const edit = within(matrix).getByRole("link", { name: "DVFS EVT1 수정" });
+    const scroller = screen.getByRole("region", { name: "Revision별 System 표 스크롤" });
+    scroller.scrollLeft = 40;
+    scroller.scrollTop = 25;
+    edit.addEventListener("click", (e) => e.preventDefault());
+    await userEvent.click(edit);
+    expect(JSON.parse(sessionStorage.getItem("reg:hub:1")!)).toMatchObject({
+      focus: "table:3:11",
+      matrix: { left: 40, top: 25 },
+    });
+  });
+
+  it("restores the remembered button, or the same cell's button, then forgets it", async () => {
+    // an [+ 추가] pressed before; the cell is registered now, so its [수정] takes the focus
+    sessionStorage.setItem(
+      "reg:hub:1",
+      JSON.stringify({ focus: "work:add:7:12", page: 0, matrix: { left: 0, top: 0 } }),
+    );
+    show({
+      ...MIXED,
+      revisionMatrix: [
+        MIXED.revisionMatrix[0],
+        {
+          ...MIXED.revisionMatrix[1],
+          cells: {
+            ...MIXED.revisionMatrix[1].cells,
+            "12": { registrationId: 34, status: "INCOMPLETE", missingCount: 1 },
+          },
+        },
+      ],
+    });
+    await screen.findByText("Jira");
+    const matrix = card("Revision별 System");
+    const edit = within(matrix).getByRole("link", { name: "Perf EVT2 수정" });
+    await waitFor(() => expect(edit).toHaveFocus());
+    expect(sessionStorage.getItem("reg:hub:1")).toBeNull();
+  });
+
+  it("puts the focus on the 남은 일 title when the remembered button is gone", async () => {
+    sessionStorage.setItem(
+      "reg:hub:1",
+      JSON.stringify({ focus: "table:99:11", page: 0, matrix: { left: 0, top: 0 } }),
+    );
+    show(MIXED);
+    const title = await screen.findByRole("heading", { name: "남은 일" });
+    await waitFor(() => expect(title).toHaveFocus());
   });
 
   it("returns to the remembered overview list", async () => {
@@ -308,20 +436,6 @@ describe("ProjectHubPage (S3 상세 모드)", () => {
         "EVT0, EVT1처럼 개발 차수마다 추가하는 System. Revision이 없으면 먼저 [+ Revision 추가]로 만드세요",
       ),
     ).toBeInTheDocument();
-  });
-
-  it("draws 입력 필요 in the table as a hoverable button; other statuses stay badges that hint on hover", async () => {
-    show(MIXED);
-    await screen.findByText("Jira");
-    const button = screen.getByText("입력하기 · 필수 2 ›");
-    expect(button).toHaveStyle({ color: "#fff" });
-    expect(button).toHaveClass("reg-need-btn");
-    // the other statuses stay badges, marked so CSS underlines them and adds › on hover
-    const done = within(card("Project 공통 System")).getByRole("link", { name: "등록 완료" });
-    expect(done).toHaveClass("reg-status-link");
-    expect(done).not.toHaveTextContent("입력하기");
-    // no legend line: the panel's section titles explain the button
-    expect(screen.queryByText(/^입력하기:/)).not.toBeInTheDocument();
   });
 
   it("shows a notice for a missing project", async () => {

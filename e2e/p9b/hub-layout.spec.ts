@@ -118,6 +118,7 @@ test("registered Systems sit in Group → System tables; the hub shows no recomm
     "System Group",
     "System",
     "상태",
+    "작업",
   ]);
   const rows = common.getByRole("row");
   await expect(rows.nth(1)).toContainText(group);
@@ -135,13 +136,13 @@ test("registered Systems sit in Group → System tables; the hub shows no recomm
   );
   await expect(app.getByText(succ.name)).toHaveCount(0);
 
-  // registered in EVT0: a row in the Revision별 table, EVT1 a grey + 추가
+  // registered in EVT0: a row in the Revision별 table, EVT1 a [+ 추가]
   await register(request, succ.id, prj.id, evt0.id);
   app = await open(page, `/projects/${prj.id}`);
   await expect(card("Revision별 System").getByText(succ.name)).toBeVisible();
   await expect(
     card("Revision별 System").getByRole("link", {
-      name: `${succ.name} EVT1 + 추가`,
+      name: `${succ.name} EVT1 추가`,
     }),
   ).toHaveAttribute(
     "href",

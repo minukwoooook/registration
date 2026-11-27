@@ -32,9 +32,9 @@ describe("HubSystemTable", () => {
     expect(screen.getAllByRole("cell", { name: "Power" })).toHaveLength(1);
   });
 
-  it("puts the description under the name, in full on hover, with 기본 but no 선행", () => {
+  it("puts the description under the name, with 기본 but no 선행", () => {
     render(<HubSystemTable rows={ROWS} columns={[]} renderCell={() => null} empty="없음" />);
-    expect(screen.getByText("DVFS 테이블")).toHaveAttribute("title", "DVFS 테이블");
+    expect(screen.getByText("DVFS 테이블").closest("td")).toHaveTextContent("DVFSDVFS 테이블");
     expect(screen.getByText("기본")).toBeInTheDocument();
     expect(screen.queryByText(/선행/)).not.toBeInTheDocument();
   });
@@ -52,5 +52,24 @@ describe("HubSystemTable", () => {
       "colspan",
       "3",
     );
+  });
+
+  it("scrolls in a named, focusable region only when asked", () => {
+    const { rerender } = render(
+      <HubSystemTable rows={ROWS} columns={[]} renderCell={() => null} empty="없음" />,
+    );
+    expect(screen.queryByRole("region")).not.toBeInTheDocument();
+    rerender(
+      <HubSystemTable
+        rows={ROWS}
+        columns={[]}
+        renderCell={() => null}
+        empty="없음"
+        scroll={{ id: "m", label: "표 스크롤", describedBy: "help" }}
+      />,
+    );
+    const region = screen.getByRole("region", { name: "표 스크롤" });
+    expect(region).toHaveAttribute("tabindex", "0");
+    expect(region).toContainElement(screen.getByRole("table"));
   });
 });

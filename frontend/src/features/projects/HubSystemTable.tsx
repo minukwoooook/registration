@@ -7,10 +7,18 @@ type Row = SystemRow & { defaultSystem?: boolean };
 type Props<R extends Row> = {
   rows: R[];
   /** The columns after System Group and System, each cell drawn by `renderCell`. */
-  columns: { key: string; title: ReactNode }[];
+  columns: { key: string; title: ReactNode; width?: number }[];
   renderCell: (row: R, key: string) => ReactNode;
   empty: ReactNode;
+  /** Scroll inside the panel with the header row and the Group and System columns fixed (the
+   * Revision matrix, screens.md → S3). `label` names the scroll region. */
+  scroll?: { id: string; label: string; describedBy: string };
 };
+
+const GROUP_W = 120;
+const SYSTEM_W = 260;
+/** A Revision column's least width while the matrix scrolls sideways. */
+const COLUMN_W = 176;
 
 const th: CSSProperties = {
   fontSize: 12,
@@ -38,31 +46,57 @@ const tag: CSSProperties = {
 
 // The S3 hub table (spec.md → Project 허브): System Group → System, then the given columns.
 // Rows are in Group order (미분류 last), a Group's rows share one Group cell.
-export function HubSystemTable<R extends Row>({ rows, columns, renderCell, empty }: Props<R>) {
+export function HubSystemTable<R extends Row>({
+  rows,
+  columns,
+  renderCell,
+  empty,
+  scroll,
+}: Props<R>) {
   const sorted = sortByGroup(rows);
   const spans = groupSpans(sorted);
-  return (
+  // While scrolling, the header row sticks to the top and the first two columns to the left.
+  const fixed = (left: number, z: number): CSSProperties =>
+    scroll ? { position: "sticky", left, zIndex: z, background: "#fff" } : {};
+  const head = (left?: number): CSSProperties =>
+    scroll
+      ? {
+          position: "sticky",
+          top: 0,
+          zIndex: left == null ? 3 : 5,
+          ...(left == null ? { minWidth: COLUMN_W } : { left }),
+          boxShadow:
+            left === GROUP_W ? `2px 0 0 ${C.line}, 0 1px 0 ${C.line}` : `0 1px 0 ${C.line}`,
+        }
+      : {};
+  const table = (
     <table
       style={{
         borderCollapse: "separate",
         borderSpacing: 0,
         width: "100%",
         background: "#fff",
-        border: `1px solid ${C.line}`,
-        borderRadius: 8,
-        overflow: "hidden",
+        ...(scroll
+          ? { minWidth: GROUP_W + SYSTEM_W + COLUMN_W * columns.length }
+          : {
+              // fixed widths hold; the System column takes what is left
+              tableLayout: "fixed",
+              border: `1px solid ${C.line}`,
+              borderRadius: 8,
+              overflow: "hidden",
+            }),
       }}
     >
       <thead>
         <tr>
-          <th scope="col" style={{ ...th, width: 120 }}>
+          <th scope="col" style={{ ...th, width: GROUP_W, ...head(0) }}>
             System Group
           </th>
-          <th scope="col" style={{ ...th, width: 260 }}>
+          <th scope="col" style={{ ...th, width: scroll ? SYSTEM_W : undefined, ...head(GROUP_W) }}>
             System
           </th>
           {columns.map((c) => (
-            <th scope="col" key={c.key} style={th}>
+            <th scope="col" key={c.key} style={{ ...th, width: c.width, ...head() }}>
               {c.title}
             </th>
           ))}
@@ -77,31 +111,26 @@ export function HubSystemTable<R extends Row>({ rows, columns, renderCell, empty
                 style={{
                   ...td,
                   verticalAlign: "top",
-                  fontWeight: 600,
-                  color: row.group ? C.textStrong : C.faint,
+                  fontSize: 13,
+                  color: row.group ? C.textSub : C.faint,
                   borderRight: `1px solid ${C.lineSoft}`,
+                  ...fixed(0, 1),
                 }}
               >
                 {row.group ?? "미분류"}
               </td>
             )}
-            <td style={td}>
+            <td
+              style={{
+                ...td,
+                ...fixed(GROUP_W, 2),
+                ...(scroll && { boxShadow: `2px 0 0 ${C.line}` }),
+              }}
+            >
               <b>{row.name}</b>
               {row.defaultSystem && <span style={tag}>기본</span>}
               {row.description && (
-                <div
-                  title={row.description}
-                  style={{
-                    maxWidth: 260,
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                    fontSize: 12,
-                    color: C.muted,
-                  }}
-                >
-                  {row.description}
-                </div>
+                <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>{row.description}</div>
               )}
             </td>
             {columns.map((c) => (
@@ -120,5 +149,23 @@ export function HubSystemTable<R extends Row>({ rows, columns, renderCell, empty
         )}
       </tbody>
     </table>
+  );
+  if (!scroll) return table;
+  return (
+    <div
+      id={scroll.id}
+      role="region"
+      aria-label={scroll.label}
+      aria-describedby={scroll.describedBy}
+      tabIndex={0}
+      style={{
+        overflow: "auto",
+        maxHeight: "min(560px, 65vh)",
+        border: `1px solid ${C.line}`,
+        borderRadius: 8,
+      }}
+    >
+      {table}
+    </div>
   );
 }

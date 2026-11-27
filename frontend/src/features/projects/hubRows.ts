@@ -1,5 +1,6 @@
 import type { Hub, Reason } from "../../api/types";
 import { alarmText, reasonText } from "../../components/recommendText";
+import { taskReason } from "../overview/overviewTasks";
 
 /** What the hub tables need of a System row (spec.md → Project 허브). */
 export type SystemRow = {
@@ -53,6 +54,19 @@ export type NeedAdd = {
   daysLeft: number | null;
 };
 
+/** One 입력 필요 line of the 남은 일 패널: an INCOMPLETE Registration (→ its input screen). */
+export type NeedInput = {
+  systemId: number;
+  name: string;
+  group: string | null;
+  revisionId: number | null;
+  /** The Revision name; null for Project 공통. */
+  target: string | null;
+  registrationId: number;
+  /** `필수 N개 입력 필요`, as on the S1 남은 일 card. */
+  reason: string;
+};
+
 // Project 공통 first, then Revision order, then Group (미분류 last) and System name.
 function inWorkOrder<T extends { name: string; group: string | null }>(
   items: { place: number; item: T }[],
@@ -68,23 +82,40 @@ function inWorkOrder<T extends { name: string; group: string | null }>(
 }
 
 /**
- * What is left on a Project (screens.md → S3 남은 일 패널): the number of 입력 필요 Registrations
- * (the tables list them) and the unregistered cells whose alarm is due (추가 필요, overdue
+ * What is left on a Project (screens.md → S3 남은 일 패널): the 입력 필요 Registrations and the
+ * unregistered cells whose alarm is due (추가 필요, overdue
  * included) or that a registered successor needs as its predecessor. Other recommendations without
  * an alarm are not listed.
  */
-export function remainingWork(hub: Hub): { needInputCount: number; needAdd: NeedAdd[] } {
+export function remainingWork(hub: Hub): { needInput: NeedInput[]; needAdd: NeedAdd[] } {
   const placeOf = new Map(hub.revisions.map((r, i) => [r.id, i]));
-  let needInputCount = 0;
+  const input: { place: number; item: NeedInput }[] = [];
   const add: { place: number; item: NeedAdd }[] = [];
 
   const collect = (
     s: SystemRow,
     revision: { id: number; name: string } | null,
-    c: Cell & { registrationId: number | null; status?: string | null },
+    c: Cell & {
+      registrationId: number | null;
+      status?: string | null;
+      missingCount?: number | null;
+    },
   ) => {
+    const place = revision ? (placeOf.get(revision.id) ?? 0) : -1;
     if (c.registrationId != null) {
-      if (c.status === "INCOMPLETE") needInputCount++;
+      if (c.status === "INCOMPLETE")
+        input.push({
+          place,
+          item: {
+            systemId: s.systemId,
+            name: s.name,
+            group: s.group ?? null,
+            revisionId: revision?.id ?? null,
+            target: revision?.name ?? null,
+            registrationId: c.registrationId,
+            reason: taskReason({ kind: "INCOMPLETE", missingCount: c.missingCount }),
+          },
+        });
       return;
     }
     const due = (c.recommend ?? [])
@@ -93,7 +124,7 @@ export function remainingWork(hub: Hub): { needInputCount: number; needAdd: Need
     const pred = (c.recommend ?? []).find((r) => r.kind === "PREDECESSOR_OF_REGISTERED");
     if (!due && !pred) return;
     add.push({
-      place: revision ? (placeOf.get(revision.id) ?? 0) : -1,
+      place,
       item: {
         systemId: s.systemId,
         name: s.name,
@@ -113,9 +144,18 @@ export function remainingWork(hub: Hub): { needInputCount: number; needAdd: Need
       if (c) collect(s, r, c);
     }
   }
-  return { needInputCount, needAdd: inWorkOrder(add) };
+  return { needInput: inWorkOrder(input), needAdd: inWorkOrder(add) };
 }
 
 /** The delete confirmation's warning, or "" when nothing is registered (screens.md → S3). */
 export const removesRegistrations = (n: number) =>
   n > 0 ? `추가된 System ${n}건과 입력값도 함께 지워지며 되돌릴 수 없습니다.` : "";
+
+export type HubActionKind = "edit" | "view" | "add";
+
+/** The kind of a hub cell's action (screens.md → S3): add when unregistered, view when
+ * DEACTIVATED, edit otherwise. */
+export const actionKind = (
+  registrationId: number | null | undefined,
+  status?: string | null,
+): HubActionKind => (registrationId == null ? "add" : status === "DEACTIVATED" ? "view" : "edit");

@@ -122,8 +122,33 @@ const WORK: Hub = {
 };
 
 describe("remainingWork", () => {
-  it("counts every 입력 필요 Registration, Project 공통 and Revision별 (the tables list them)", () => {
-    expect(remainingWork(WORK).needInputCount).toBe(4); // Jira, Perf EVT0, Alpha and Zed EVT1
+  it("lists every 입력 필요 Registration, Project 공통 first, then Revision, Group and name", () => {
+    expect(
+      remainingWork(WORK).needInput.map((a) => [
+        a.name,
+        a.target,
+        a.revisionId,
+        a.registrationId,
+        a.reason,
+      ]),
+    ).toEqual([
+      ["Jira", null, null, 20, "필수 2개 입력 필요"],
+      ["Perf", "EVT0", 11, 43, "필수 4개 입력 필요"],
+      ["Alpha", "EVT1", 12, 42, "필수 3개 입력 필요"],
+      ["Zed", "EVT1", 12, 41, "필수 1개 입력 필요"],
+    ]);
+  });
+
+  it("writes 입력 필요 without a count when no required item is missing", () => {
+    const hub: Hub = {
+      ...WORK,
+      commonSystems: [
+        { systemId: 4, name: "Jira", group: null, registrationId: 20, status: "INCOMPLETE" },
+      ],
+      revisionMatrix: [],
+      recommendedOnly: [],
+    };
+    expect(remainingWork(hub).needInput.map((a) => a.reason)).toEqual(["입력 필요"]);
   });
 
   it("lists the due alarms of unregistered cells only, naming the target, most urgent reason first", () => {
@@ -194,7 +219,7 @@ describe("remainingWork", () => {
   it("is empty when nothing is left", () => {
     expect(
       remainingWork({ ...WORK, commonSystems: [], revisionMatrix: [], recommendedOnly: [] }),
-    ).toEqual({ needInputCount: 0, needAdd: [] });
+    ).toEqual({ needInput: [], needAdd: [] });
   });
 });
 

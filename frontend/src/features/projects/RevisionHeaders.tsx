@@ -16,6 +16,9 @@ type Props = {
   renderCell?: (row: HubMatrixRow, revision: Revision) => ReactNode;
   /** revisionId → Registrations its delete removes (all of them, not only the found rows). */
   registrationCounts?: Record<number, number>;
+  /** Replaces the empty notice, e.g. when [System 찾기] finds nothing. */
+  empty?: ReactNode;
+  scroll?: { id: string; label: string; describedBy: string };
 };
 const monthDay = (iso: string | null | undefined) => (iso ? iso.slice(5) : "");
 
@@ -28,6 +31,8 @@ export function RevisionHeaders({
   rows = [],
   renderCell,
   registrationCounts = {},
+  empty,
+  scroll,
 }: Props) {
   const [editing, setEditing] = useState<Revision | null>(null);
   const done = () => {
@@ -54,10 +59,12 @@ export function RevisionHeaders({
       <HubSystemTable
         rows={rows}
         renderCell={(row, key) => renderCell?.(row, byId.get(key)!)}
+        scroll={scroll}
         empty={
-          revisions.length === 0
+          empty ??
+          (revisions.length === 0
             ? "아직 Revision이 없습니다 · Revision별 System은 먼저 [+ Revision 추가]로 Revision을 추가한 뒤 System을 추가하세요"
-            : "Revision별로 추가된 System이 없습니다 · [+ System 추가]에서 추가하세요"
+            : "Revision별로 추가된 System이 없습니다 · [+ System 추가]에서 추가하세요")
         }
         columns={revisions.map((r) => ({
           key: String(r.id),

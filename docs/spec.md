@@ -166,17 +166,19 @@
 - 전사 Project에서 가져온 값과 전사의 현재 값이 다르면 "전사 값과 다름"을 표시하고 [재동기화]를 제공한다. [ADR-0003](adr/0003-snapshot-erp-project.md)
 - 상단에 [Project System 현황으로]을 둔다. 누르면 목록의 필터, 상세 필터·현황 요약의 펼침, 스크롤이 복원된다.
 - 허브 맨 위에는 **남은 일 패널**이 있고, 그 아래에 **등록된 System** 표(Project 공통, Revision별)가 있다. 표에는 등록된 칸만 상태 배지로 보인다. 허브에는 추천 System 카드가 없다. 알람이 도래한 추천(추가 필요)만 남은 일 패널에 나오고, 나머지 추천은 System 추가 화면의 [추천]에서 본다.
-  - 두 등록 표는 같은 모양이다. 왼쪽 열은 System Group → System 순서이고, System 칸에는 이름 아래에 설명 한 줄(길면 줄임, 전체는 툴팁)과 기본·선행 표시를 둔다. 행은 Group 이름 순(미분류는 마지막), 그 안에서 System 이름 순이며, 같은 Group은 한 칸으로 묶는다.
+  - 두 등록 표는 같은 모양이다. 왼쪽 열은 System Group → System 순서이고, System 칸에는 이름 아래에 설명 한 줄(길면 줄바꿈)과 기본·선행 표시를 둔다. 행은 Group 이름 순(미분류는 마지막), 그 안에서 System 이름 순이며, 같은 Group은 한 칸으로 묶는다.
+  - 등록된 칸은 상태 배지와 동작 버튼이다. 비활성이 아니면 [수정], 비활성이면 [보기]이고 둘 다 입력 화면을 연다. 배지는 눌리지 않는다. [ADR-0039](adr/0039-s3-hub-actions-and-work-list.md)
+  - [System 찾기]는 두 등록 표를 함께 거른다(System 이름, 대소문자 무시). 걸러도 Revision 삭제 확인 창의 Registration 수는 전체로 센다.
 - **Project 공통 System**: 등록된 P System 표. 상태 열이 하나다. Revision이 없어도 추가할 수 있다.
 - [+ System 추가]는 허브에 **하나만** 둔다. PM이 System의 Scope를 몰라도 되도록, System 추가 화면은 Scope와 상관없이 전체 System을 보여준다.
 - **Revision별 System**: 행은 System, 열은 Revision(열 머리에 전사 Milestone)인 매트릭스다.
   - 행은 **어느 Revision에든 등록된 PR System**만 보여준다. 나머지 System은 [+ System 추가]에서 찾는다.
-  - 등록되지 않은 칸은 회색 `+ 추가`이고, 누르면 System과 Revision이 미리 선택된 채로 System 추가 화면이 열린다. 그 칸이 추천이어도 여기서는 추천으로 표시하지 않는다.
-- **남은 일 패널**: 이 Project에 남은 일을 현황으로 나열한다. PM이 여럿이고 각자 필요한 System만 등록할 수 있으므로 순서를 정하거나 완료를 선언하지 않는다. 위에서부터 입력 필요, 추가 필요 순이다.
-  - **입력 필요**: 이 Project의 INCOMPLETE Registration(Project 공통과 Revision별 모두) 수를 집계하고, 목록 대신 아래 표의 [입력하기] 버튼을 가리키는 안내 한 줄을 쓴다(표의 입력 필요 칸이 같은 입력 화면으로 간다). 없으면 "입력이 필요한 System이 없습니다" 한 줄만 쓴다.
-  - **추가 필요**: 알람이 도래한(기한 지남 포함) 미등록 칸마다(PR System이면 Revision마다) 한 줄씩 보여준다. P System, Revision에 등록된 PR System, 어느 Revision에도 등록되지 않은 PR System의 알람 칸을 모두 센다(`commonSystems`, `revisionMatrix`, `recommendedOnly`의 `ALARM_DUE`). 없으면 섹션 전체를 숨긴다. 알람 사유는 어느 Milestone 전에 등록해야 하는지를 날짜와 함께 문장으로 쓴다(Alarm Rule은 ADMIN이 정하므로 PM이 규칙을 몰라도 읽히도록 한다). [추가하기]는 그 System(과 Revision)이 미리 선택된 System 추가 화면을 연다.
+  - 등록되지 않은 칸은 [+ 추가]이고, 누르면 System과 Revision이 미리 선택된 채로 System 추가 화면이 열린다. 그 칸이 추천이어도 여기서는 추천으로 표시하지 않는다.
+- **남은 일 패널**: 이 Project에 남은 일을 현황으로 나열한다. PM이 여럿이고 각자 필요한 System만 등록할 수 있으므로 순서를 정하거나 완료를 선언하지 않는다. 한 목록에 입력 필요 줄을 먼저, 추가 필요 줄을 그다음에 둔다.
+  - **입력 필요**: 이 Project의 INCOMPLETE Registration(Project 공통과 Revision별 모두)마다 한 줄이다. 사유는 `필수 N개 입력 필요`(S1 남은 일 카드와 같다, N이 0이면 `입력 필요`)이고, [수정]은 그 입력 화면을 연다.
+  - **추가 필요**: 알람이 도래한(기한 지남 포함) 미등록 칸마다(PR System이면 Revision마다) 한 줄씩 보여준다. P System, Revision에 등록된 PR System, 어느 Revision에도 등록되지 않은 PR System의 알람 칸을 모두 센다(`commonSystems`, `revisionMatrix`, `recommendedOnly`의 `ALARM_DUE`). 알람 사유는 어느 Milestone 전에 등록해야 하는지를 날짜와 함께 문장으로 쓴다(Alarm Rule은 ADMIN이 정하므로 PM이 규칙을 몰라도 읽히도록 한다). [추가하기]는 그 System(과 Revision)이 미리 선택된 System 추가 화면을 연다.
     - 등록된 후행의 선행이 없는 칸도 한 줄씩 넣는다(`PREDECESSOR_OF_REGISTERED`, 비즈니스 규칙 '추천' 3번). 사유는 `<후행 이름>의 선행 시스템`이다. 한 칸에 알람도 있으면 알람 문구 뒤에 선행 사유를 붙인 한 줄이다(두 사유가 다 보인다).
-  - 추가 필요 섹션은 늘 펼쳐 둔다(기한 지남을 놓치지 않도록). 집계(입력 필요 N, 추가 필요 M)는 맨 위에 둔다. 한 건이 입력 필요와 추가 필요에 중복되지 않는다(등록된 건은 입력 필요, 미등록 건은 추가 필요).
+  - 집계(입력 필요 N, 추가 필요 M)는 패널 제목 줄에 둔다. 한 건이 입력 필요와 추가 필요에 중복되지 않는다(등록된 건은 입력 필요, 미등록 건은 추가 필요). 줄이 3개를 넘으면 앞의 3개만 보이고 [모두 보기 (N개)]로 펼친다. 숨긴 줄에 기한 지남이 있으면 버튼에 `· 기한 지남 K건`을 붙인다(놓치지 않도록). 줄이 없으면 "현재 입력·추가 요청이 없습니다"를 쓴다. [ADR-0039](adr/0039-s3-hub-actions-and-work-list.md)
 - **추천 사유 문구** (S1, S3, S4 공통)
   - 기본 System: `기본 System`
   - 선행 누락: `<후행 이름>의 선행 시스템`(여러 후행이면 이름을 `, `로 잇는다)

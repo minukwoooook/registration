@@ -1,4 +1,4 @@
-import { MoreOutlined } from "@ant-design/icons";
+import { InfoCircleOutlined, MoreOutlined } from "@ant-design/icons";
 import { useMutation } from "@tanstack/react-query";
 import {
   Alert,
@@ -13,6 +13,7 @@ import {
   Space,
   Table,
   Tag,
+  Tooltip,
   Typography,
 } from "antd";
 import { useState } from "react";
@@ -28,6 +29,10 @@ const FIELD_LABEL: Record<string, string> = {
   productType: "Product Type",
   praDate: "PRA Date",
 };
+
+// The default support end of a Registration (CONTEXT: 지원 기간, screens.md → S3).
+const PRA_HELP =
+  "종료일을 따로 정하지 않은 System은 이 Project의 PRA Date를 지원 종료일로 사용합니다. 그 날짜가 지나면 지원 종료로 바뀝니다.";
 
 type ErpField = "productType" | "plmName" | "plmCode";
 
@@ -183,6 +188,15 @@ export function ProjectInfoCard({ card, lookups, registrationCount, onChanged, o
           <span>
             PRA Date{" "}
             {card.praDate ? strong(card.praDate) : <b style={{ color: C.warn }}>PRA 미정</b>}
+            <Tooltip title={PRA_HELP}>
+              <Button
+                type="text"
+                size="small"
+                aria-label="PRA Date 설명"
+                icon={<InfoCircleOutlined />}
+                style={{ marginLeft: 2, width: 18, height: 18, color: C.muted }}
+              />
+            </Tooltip>
           </span>
           {card.attrs.map((a) => (
             <span key={a.key}>

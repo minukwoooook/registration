@@ -1,20 +1,17 @@
+import { useState } from "react";
 import { Link } from "react-router";
-import { C, STATE, needButton } from "../../app/theme";
-import type { NeedAdd } from "./hubRows";
+import { C, STATE } from "../../app/theme";
+import { HubAction } from "./HubAction";
+import type { NeedAdd, NeedInput } from "./hubRows";
+
+/** Lines shown before [모두 보기] (spec.md → 남은 일 패널). */
+const FOLD_AT = 3;
 
 const stat = (label: string, n: number, hot: boolean) => (
   <span key={label} style={{ display: "inline-flex", alignItems: "baseline", gap: 10 }}>
     <span style={{ fontSize: 12, color: hot ? STATE.need.fg : C.muted }}>{label}</span>
-    <b style={{ fontSize: 29, fontWeight: 600, color: hot ? STATE.need.fg : C.text }}>{n}</b>
+    <b style={{ fontSize: 24, fontWeight: 600, color: hot ? STATE.need.fg : C.muted }}>{n}</b>
   </span>
-);
-
-// one frame for both sections: a fixed-width label, then a grey explanation (P9zb)
-const head = (label: string, text: string) => (
-  <div style={{ display: "flex", gap: 12, fontSize: 13 }}>
-    <b style={{ flex: "0 0 72px", fontWeight: 600, color: C.text }}>{label}</b>
-    <span style={{ color: C.muted }}>{text}</span>
-  </div>
 );
 
 const tag = {
@@ -25,19 +22,37 @@ const tag = {
   fontWeight: 600,
 } as const;
 
+type Line =
+  | { kind: "input"; item: NeedInput }
+  | { kind: "add"; item: NeedAdd; due: "overdue" | "soon" | "predecessor" };
+
+const dueOf = (a: NeedAdd): "overdue" | "soon" | "predecessor" =>
+  a.daysLeft == null ? "predecessor" : a.daysLeft < 0 ? "overdue" : "soon";
+const keyOf = (l: Line) => `work:${l.kind}:${l.item.systemId}:${l.item.revisionId ?? "P"}`;
+
 // S3 남은 일 패널 (screens.md): what is left on this Project, listed as a status. It does not
 // say what to do first and never declares the work finished: other PMs register their own Systems.
-// 입력 필요 is one line pointing at the tables' buttons; 추가 필요 is always open (P9x). The counts
-// live only in the top row; the sections below share one label frame, 추가 필요 lines under a rule.
+// One list, 입력 필요 lines first; past three lines the rest folds, and the fold button names the
+// overdue lines it hides so they are not missed (ADR-0039).
 export function RemainingWork({
-  needInputCount,
+  needInput,
   needAdd,
   addPath,
 }: {
-  needInputCount: number;
+  needInput: NeedInput[];
   needAdd: NeedAdd[];
   addPath: string;
 }) {
+  const [open, setOpen] = useState(false);
+  const all: Line[] = [
+    ...needInput.map((item) => ({ kind: "input" as const, item })),
+    ...needAdd.map((item) => ({ kind: "add" as const, item, due: dueOf(item) })),
+  ];
+  const shown = open ? all : all.slice(0, FOLD_AT);
+  const hiddenOverdue = all
+    .slice(FOLD_AT)
+    .filter((l) => l.kind === "add" && l.due === "overdue").length;
+
   return (
     <section
       aria-label="남은 일"
@@ -48,70 +63,128 @@ export function RemainingWork({
         padding: "18px 22px 14px",
       }}
     >
-      <div role="group" aria-label="남은 일 집계" style={{ display: "flex", gap: 40 }}>
-        {stat("입력 필요", needInputCount, needInputCount > 0)}
-        {needAdd.length > 0 && stat("추가 필요", needAdd.length, true)}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          flexWrap: "wrap",
+          gap: 12,
+          marginBottom: 10,
+        }}
+      >
+        <h2 id="hub-work-title" tabIndex={-1} style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>
+          남은 일
+        </h2>
+        <div role="group" aria-label="남은 일 집계" style={{ display: "flex", gap: 24 }}>
+          {stat("입력 필요", needInput.length, needInput.length > 0)}
+          {needAdd.length > 0 && stat("추가 필요", needAdd.length, true)}
+        </div>
       </div>
-      <div role="group" aria-label="입력 필요" style={{ marginTop: 14 }}>
-        {head(
-          "입력 필요",
-          needInputCount > 0
-            ? "아래 표의 [입력하기] 버튼에서 입력하세요"
-            : "입력이 필요한 System이 없습니다",
-        )}
-      </div>
-      {needAdd.length > 0 && (
-        <div
-          role="group"
-          aria-label="추가 필요"
-          style={{ marginTop: 12, paddingTop: 12, borderTop: `1px solid ${C.line}` }}
-        >
-          {head("추가 필요", "추가 기한이 다가왔거나, 선행 시스템이 없습니다")}
+      {all.length === 0 ? (
+        <p style={{ margin: 0, fontSize: 13, color: C.muted }}>현재 입력·추가 요청이 없습니다</p>
+      ) : (
+        <>
           <ul
+            id="hub-work-items"
             style={{
               listStyle: "none",
-              margin: "8px 0 0 4px",
-              padding: "0 0 0 14px",
-              borderLeft: `2px solid ${C.line}`,
+              margin: 0,
+              padding: 0,
+              borderBottom: `1px solid ${C.lineSoft}`,
             }}
           >
-            {needAdd.map((a) => {
-              const overdue = a.daysLeft != null && a.daysLeft < 0;
-              const due = a.daysLeft == null ? "predecessor" : overdue ? "overdue" : "soon";
-              const revision = a.revisionId != null ? `revision=${a.revisionId}&` : "";
+            {shown.map((l) => {
+              const { name, target } = l.item;
               return (
-                <li key={`${a.systemId}-${a.revisionId ?? "P"}`} className="reg-work-row">
-                  <b style={{ fontSize: 13 }}>{a.name}</b>
-                  {a.target && <span style={tag}>{a.target}</span>}
-                  <span
-                    data-due={due}
-                    style={{
-                      fontSize: 12,
-                      fontWeight: due === "predecessor" ? 400 : 600,
-                      color: overdue ? STATE.error.fg : STATE.need.fg,
-                    }}
-                  >
-                    {a.reason}
-                  </span>
+                <li key={keyOf(l)} className="reg-work-row">
+                  <b style={{ fontSize: 13 }}>{name}</b>
+                  {target && <span style={tag}>{target}</span>}
+                  {l.kind === "input" ? (
+                    <span style={{ fontSize: 12, color: STATE.need.fg }}>{l.item.reason}</span>
+                  ) : (
+                    <span
+                      data-due={l.due}
+                      style={{
+                        fontSize: 12,
+                        fontWeight: l.due === "predecessor" ? 400 : 600,
+                        color: l.due === "overdue" ? STATE.error.fg : STATE.need.fg,
+                      }}
+                    >
+                      {l.item.reason}
+                    </span>
+                  )}
                   <span style={{ flexGrow: 1 }} />
-                  <Link
-                    to={`${addPath}?${revision}system=${a.systemId}`}
-                    aria-label={a.target ? `${a.name} ${a.target} 추가하기` : `${a.name} 추가하기`}
-                    className="reg-need-btn"
-                    style={{
-                      ...needButton,
-                      background: "#fff",
-                      color: STATE.need.fg,
-                      border: `1px solid ${STATE.need.fg}`,
-                    }}
-                  >
-                    추가하기 ›
-                  </Link>
+                  {l.kind === "input" ? (
+                    <HubAction
+                      kind="edit"
+                      to={`/registrations/${l.item.registrationId}`}
+                      label={target ? `${name} ${target} 수정` : `${name} 수정`}
+                      focusKey={keyOf(l)}
+                    />
+                  ) : (
+                    <Link
+                      to={`${addPath}?${l.item.revisionId != null ? `revision=${l.item.revisionId}&` : ""}system=${l.item.systemId}`}
+                      aria-label={target ? `${name} ${target} 추가하기` : `${name} 추가하기`}
+                      data-hub-focus={keyOf(l)}
+                      className="reg-need-btn"
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        height: 28,
+                        padding: "0 10px",
+                        borderRadius: 6,
+                        fontSize: 12,
+                        fontWeight: 600,
+                        whiteSpace: "nowrap",
+                        background: "#fff",
+                        color: STATE.need.fg,
+                        border: `1px solid ${STATE.need.fg}`,
+                      }}
+                    >
+                      추가하기
+                    </Link>
+                  )}
                 </li>
               );
             })}
           </ul>
-        </div>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 12,
+              marginTop: 8,
+              fontSize: 12,
+              color: C.muted,
+            }}
+          >
+            <span>
+              {shown.length} / {all.length}개 표시
+            </span>
+            {all.length > FOLD_AT && (
+              <button
+                type="button"
+                aria-controls="hub-work-items"
+                aria-expanded={open}
+                onClick={() => setOpen(!open)}
+                style={{
+                  border: 0,
+                  background: "none",
+                  padding: "3px 6px",
+                  color: C.textSub,
+                  fontSize: 12,
+                  cursor: "pointer",
+                }}
+              >
+                {open
+                  ? "접기"
+                  : `모두 보기 (${all.length}개${hiddenOverdue ? ` · 기한 지남 ${hiddenOverdue}건` : ""})`}
+              </button>
+            )}
+          </div>
+        </>
       )}
     </section>
   );

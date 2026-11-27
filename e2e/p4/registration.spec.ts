@@ -119,7 +119,7 @@ test("hub + 추가 → S4 → save: two required fields missing is 입력 필요
   await register(request, sys.id, prj.id, prj.revs[0]); // gives the System a matrix row
 
   const app = await open(page, `/projects/${prj.id}`);
-  await app.getByRole("link", { name: `${sys.name} EVT2 + 추가` }).click();
+  await app.getByRole("link", { name: `${sys.name} EVT2 추가` }).click();
   await expect(app.getByRole("heading", { name: sys.name })).toBeVisible();
   await expect(app.getByText(/\/ EVT2$/)).toBeVisible();
   await app.getByRole("button", { name: "저장하고 추가" }).click();
@@ -248,10 +248,8 @@ test("past the PRA Date the default end has passed (지원 종료 · 미완료 �
   await dialog.getByRole("button", { name: "저장" }).click();
   await expect(dialog).toBeHidden();
   await expect(app.getByText("미완료 종료")).toHaveCount(0);
-  // 입력 필요 is a 입력하기 button in the tables since P9e (the panel's links are named per System)
-  await expect(
-    app.getByRole("link", { name: "입력하기 · 필수 1 ›" }),
-  ).toHaveCount(2); // PR cell and P row
+  // 입력 필요 shows 필수 N개 beside its badge in the tables (ADR-0039)
+  await expect(app.getByText("필수 1개", { exact: true })).toHaveCount(2); // PR cell and P row
 });
 
 test("two sessions saving different cells of one Registration keep both values", async ({

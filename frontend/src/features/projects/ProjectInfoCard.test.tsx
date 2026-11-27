@@ -48,6 +48,16 @@ describe("ProjectInfoCard", () => {
     expect(screen.getByText("2026-12-15").parentElement).toHaveTextContent("PRA Date");
   });
 
+  it("explains next to the PRA Date that it is the default support end", async () => {
+    show();
+    await userEvent.hover(screen.getByRole("button", { name: "PRA Date 설명" }));
+    expect(
+      await screen.findByText(
+        "종료일을 따로 정하지 않은 System은 이 Project의 PRA Date를 지원 종료일로 사용합니다. 그 날짜가 지나면 지원 종료로 바뀝니다.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("says PRA 미정 when the project has no PRA Date", () => {
     show({ ...CARD, praDate: null });
     expect(screen.getByText("PRA 미정")).toBeInTheDocument();

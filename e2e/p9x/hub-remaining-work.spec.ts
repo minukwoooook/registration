@@ -17,8 +17,8 @@ import {
 import { execute } from "../helpers/db";
 import { shell } from "../helpers/shell";
 
-// P9x 통합 테스트: 허브 남은 일의 추가 필요는 처음부터 펼쳐져 있고, 알람이 지난 선행 누락 칸은
-// 한 줄에 두 사유를 쓴다. 입력 필요는 표의 버튼을 가리키는 한 줄이다 (spec.md → 3. Project 허브).
+// P9x 통합 테스트: 허브 남은 일은 입력 필요 줄과 추가 필요 줄을 한 목록에 두고(3개까지는 다 보임),
+// 알람이 지난 선행 누락 칸은 한 줄에 두 사유를 쓴다 (spec.md → 3. Project 허브, ADR-0039).
 
 const PM = { "X-User-Id": "pm01" };
 const CLOCK = `${API.replace(/\/api\/v1$/, "")}/internal/dev/clock`;
@@ -100,8 +100,8 @@ test("an overdue missing predecessor shows both reasons without a click, and 추
   await expect(panel.getByRole("group", { name: "남은 일 집계" })).toHaveText(
     "입력 필요1추가 필요1",
   );
-  await expect(panel.getByRole("group", { name: "입력 필요" })).toHaveText(
-    "입력 필요아래 표의 [입력하기] 버튼에서 입력하세요",
+  await expect(panel.getByRole("listitem").first()).toContainText(
+    "필수 1개 입력 필요",
   );
   // no click: the 추가 필요 line is there, alarm first, then the predecessor reason
   await expect(panel.getByRole("button")).toHaveCount(0);
