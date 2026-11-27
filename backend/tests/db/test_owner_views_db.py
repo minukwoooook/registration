@@ -205,6 +205,192 @@ def test_value_of_an_input_dropped_from_the_version_is_kept_with_its_last_label(
     assert row["VERSION_NO"] == 3
 
 
+def test_value_rows_carry_the_registration_status_and_missing_count(api, admin_conn, project):
+    pr = publish_system(
+        api,
+        "PRSYS",
+        "PR",
+        section("common", text_input("a", required=True), text_input("b", required=True)),
+    )
+    r = register(api, pr["id"], project["id"], project["evt0"])
+    _save(api, r["id"], [{"inputKey": "a", "item": None, "values": ["x"]}])
+
+    def status_pairs():
+        values = {(v["STATUS"], v["MISSING_CNT"]) for v in _values(admin_conn, "PRSYS")}
+        (s,) = _summary(admin_conn, "PRSYS")
+        return values, (s["STATUS"], s["MISSING_CNT"])
+
+    assert status_pairs() == ({("INCOMPLETE", 1)}, ("INCOMPLETE", 1))
+    _save(api, r["id"], [{"inputKey": "b", "item": None, "values": ["y"]}])
+    assert status_pairs() == ({("IN_PROGRESS", 0)}, ("IN_PROGRESS", 0))
+
+
+def test_value_view_keeps_its_columns_and_adds_status_at_the_end(admin_conn):
+    with admin_conn.cursor() as cur:
+        cur.execute("SELECT * FROM R_V_REG_VALUE WHERE 1 = 0")
+        names = [d[0] for d in cur.description]
+    assert names == [
+        "SYSTEM_CODE",
+        "SYSTEM_GROUP",
+        "PROJECT_CODE",
+        "REVISION_NAME",
+        "VERSION_NO",
+        "SECTION_KEY",
+        "SECTION_NAME",
+        "SUBCAT_TYPE",
+        "ITEM_NAME",
+        "INPUT_KEY",
+        "LABEL",
+        "VALUE_SEQ",
+        "VALUE_TEXT",
+        "VALUE_SOURCE",
+        "IN_VERSION_YN",
+        "UPDATED_AT",
+        "STATUS",
+        "MISSING_CNT",
+    ]
+
+_BLANK_COLS = (
+    "SECTION_KEY",
+    "SECTION_NAME",
+    "SUBCAT_TYPE",
+    "ITEM_NAME",
+    "INPUT_KEY",
+    "LABEL",
+    "VALUE_SEQ",
+    "VALUE_TEXT",
+    "VALUE_SOURCE",
+)
+
+
+def _created_at(conn, reg_id: int):
+    with conn.cursor() as cur:
+        cur.execute("SELECT CREATED_AT FROM R_REGISTRATION WHERE REG_ID = :r", r=reg_id)
+        return cur.fetchone()[0]
+
+
+def _assert_blank_row(row: dict, conn, reg_id: int, status: str, missing: int) -> None:
+    assert [row[c] for c in _BLANK_COLS] == [None] * len(_BLANK_COLS)
+    assert (row["STATUS"], row["MISSING_CNT"], row["IN_VERSION_YN"]) == (status, missing, "Y")
+    assert (row["PROJECT_CODE"], row["VERSION_NO"]) == ("PRJ1", 1)
+    assert row["UPDATED_AT"] == _created_at(conn, reg_id)
+
+
+def test_a_registration_without_values_shows_one_blank_row(api, admin_conn, project):
+    pr = publish_system(api, "PRSYS", "PR", section("common", text_input("a", required=True)))
+    r = register(api, pr["id"], project["id"], project["evt0"])
+
+    (row,) = _values(admin_conn, "PRSYS")
+    _assert_blank_row(row, admin_conn, r["id"], "INCOMPLETE", 1)
+    assert (row["SYSTEM_CODE"], row["REVISION_NAME"]) == ("PRSYS", "EVT0")
+
+    _save(api, r["id"], [{"inputKey": "a", "item": None, "values": ["x"]}])
+    (row,) = _values(admin_conn, "PRSYS")  # the value row replaces the blank row
+    assert (row["INPUT_KEY"], row["VALUE_TEXT"], row["STATUS"]) == ("a", "x", "IN_PROGRESS")
+
+    _save(api, r["id"], [{"inputKey": "a", "item": None, "values": []}])
+    (row,) = _values(admin_conn, "PRSYS")  # all values cleared: the blank row is back
+    _assert_blank_row(row, admin_conn, r["id"], "INCOMPLETE", 1)
+
+
+def test_a_system_without_inputs_shows_one_blank_row_per_registration(api, admin_conn, project):
+    pr = publish_system(api, "SUPPORT", "PR", section("common"))
+    r0 = register(api, pr["id"], project["id"], project["evt0"])
+    r1 = register(api, pr["id"], project["id"], project["evt1"])
+
+    rows = _values(admin_conn, "SUPPORT")
+    assert [r["REVISION_NAME"] for r in sorted(rows, key=lambda r: r["REVISION_NAME"])] == [
+        "EVT0",
+        "EVT1",
+    ]
+    by_rev = {r["REVISION_NAME"]: r for r in rows}
+    _assert_blank_row(by_rev["EVT0"], admin_conn, r0["id"], "IN_PROGRESS", 0)
+    _assert_blank_row(by_rev["EVT1"], admin_conn, r1["id"], "IN_PROGRESS", 0)
+
+
+def test_values_only_on_removed_items_leave_a_blank_row(api, admin_conn, project):
+    pr = publish_system(
+        api,
+        "PRSYS",
+        "PR",
+        section("common"),
+        section("ud", text_input("b"), subcat="USER_DEFINED", name="Parts"),
+    )
+    r = register(api, pr["id"], project["id"], project["evt0"])
+    _save(
+        api,
+        r["id"],
+        [{"inputKey": "b", "item": "P1", "values": ["y1"]}],
+        itemsAdded=[{"sectionKey": "ud", "name": "P1"}],
+    )
+    _save(api, r["id"], [], itemsRemoved=[{"sectionKey": "ud", "name": "P1"}])
+
+    (row,) = _values(admin_conn, "PRSYS")
+    assert [row[c] for c in _BLANK_COLS] == [None] * len(_BLANK_COLS)
+    assert row["STATUS"] == _summary(admin_conn, "PRSYS")[0]["STATUS"]
+
+
+def test_a_registration_with_values_has_no_blank_row(api, admin_conn, project):
+    pr = publish_system(api, "PRSYS", "PR", section("common", text_input("a"), text_input("b")))
+    r = register(api, pr["id"], project["id"], project["evt0"])
+    _save(api, r["id"], [{"inputKey": "a", "item": None, "values": ["x"]}])  # b stays empty
+    assert [v["INPUT_KEY"] for v in _values(admin_conn, "PRSYS")] == ["a"]
+
+def test_a_deactivated_registration_without_values_keeps_its_status(api, admin_conn, project):
+    pr = publish_system(api, "PRSYS", "PR", section("common", text_input("a")))
+    r = register(api, pr["id"], project["id"], project["evt0"])
+    assert api.post(f"{REG}/{r['id']}/deactivate", headers=PM).status_code == 200
+
+    (row,) = _values(admin_conn, "PRSYS")
+    assert (row["INPUT_KEY"], row["STATUS"]) == (None, "DEACTIVATED")
+
+
+def test_values_only_on_inputs_dropped_from_the_version_leave_no_blank_row(
+    api, admin_conn, project
+):
+    pr = publish_system(api, "PRSYS", "PR", section("common", text_input("old")))
+    r = register(api, pr["id"], project["id"], project["evt0"])
+    _save(api, r["id"], [{"inputKey": "old", "item": None, "values": ["keep"]}])
+    v2 = _new_version(api, pr["id"], section("common", text_input("a")))
+    _point(admin_conn, r["id"], v2)
+
+    rows = _values(admin_conn, "PRSYS")
+    assert [(v["INPUT_KEY"], v["IN_VERSION_YN"]) for v in rows] == [("old", "N")]
+
+
+def test_every_summary_registration_has_value_rows_and_blank_rows_match_it(
+    api, admin_conn, project
+):
+    pr = publish_system(api, "PRSYS", "PR", section("common", text_input("a"), text_input("b")))
+    p_sys = publish_system(api, "PSYS", "P", section("common"))
+    filled = register(api, pr["id"], project["id"], project["evt0"])
+    register(api, pr["id"], project["id"], project["evt1"])  # no values
+    register(api, p_sys["id"], project["id"])  # no Inputs
+    _save(
+        api,
+        filled["id"],
+        [
+            {"inputKey": "a", "item": None, "values": ["x"]},
+            {"inputKey": "b", "item": None, "values": ["y"]},
+        ],
+    )
+
+    def key(row):
+        return (row["SYSTEM_CODE"], row["PROJECT_CODE"], row["REVISION_NAME"])
+
+    summary = {
+        key(s): (s["STATUS"], s["MISSING_CNT"])
+        for code in ("PRSYS", "PSYS")
+        for s in _summary(admin_conn, code)
+    }
+    values = [v for code in ("PRSYS", "PSYS") for v in _values(admin_conn, code)]
+    assert {key(v) for v in values} == set(summary)  # every Registration shows, nothing extra
+    blanks = [v for v in values if v["INPUT_KEY"] is None]
+    assert sorted((key(v) for v in blanks), key=str) == sorted(
+        [("PRSYS", "PRJ1", "EVT1"), ("PSYS", "PRJ1", None)], key=str
+    )
+    assert all((v["STATUS"], v["MISSING_CNT"]) == summary[key(v)] for v in values)
+
 def _set_group(conn, system_id: int, group: str | None) -> None:
     with conn.cursor() as cur:
         cur.execute(
@@ -233,9 +419,10 @@ def test_owner_sees_the_system_group(api, admin_conn, project):
     assert _as_owner(
         "SELECT SYSTEM_CODE, SYSTEM_GROUP FROM R_V_REG_SUMMARY ORDER BY SYSTEM_CODE"
     ) == [("PRSYS", "Infra"), ("PSYS", None)]
-    assert _as_owner("SELECT SYSTEM_CODE, SYSTEM_GROUP, VALUE_TEXT FROM R_V_REG_VALUE") == [
-        ("PRSYS", "Infra", "x")
-    ]
+    assert _as_owner(
+        "SELECT SYSTEM_CODE, SYSTEM_GROUP, VALUE_TEXT, STATUS, MISSING_CNT FROM R_V_REG_VALUE"
+        " ORDER BY SYSTEM_CODE"
+    ) == [("PRSYS", "Infra", "x", "IN_PROGRESS", 0), ("PSYS", None, None, "IN_PROGRESS", 0)]
 
 
 @pytest.mark.parametrize("group", [" Infra", "Infra ", " "])

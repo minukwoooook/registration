@@ -164,11 +164,14 @@ Block과 Label 목록은 `SUBCAT_TYPE.LIST_QUERY_ID`의 ADMIN Query로 조회한
 | View | 1행의 단위 | 컬럼 |
 |---|---|---|
 | `V_REG_SUMMARY` | Registration | SYSTEM_CODE, SYSTEM_GROUP, PROJECT_CODE, PROJECT_NAME, PRODUCT_TYPE, REVISION_NAME, PRA_DATE, SUPPORT_START, SUPPORT_END_EFF, STATUS, MISSING_CNT, VERSION_NO, ORIGIN, HEALTH_STATUS, CREATED_BY, UPDATED_AT |
-| `V_REG_VALUE` | 값 | SYSTEM_CODE, SYSTEM_GROUP, PROJECT_CODE, REVISION_NAME, VERSION_NO, SECTION_KEY, SECTION_NAME, SUBCAT_TYPE, ITEM_NAME, INPUT_KEY, LABEL(Registration이 따르는 버전 기준), VALUE_SEQ, VALUE_TEXT, VALUE_SOURCE, IN_VERSION_YN, UPDATED_AT |
+| `V_REG_VALUE` | 값(보이는 값이 없는 Registration은 빈 행 1개) | SYSTEM_CODE, SYSTEM_GROUP, PROJECT_CODE, REVISION_NAME, VERSION_NO, SECTION_KEY, SECTION_NAME, SUBCAT_TYPE, ITEM_NAME, INPUT_KEY, LABEL(Registration이 따르는 버전 기준), VALUE_SEQ, VALUE_TEXT, VALUE_SOURCE, IN_VERSION_YN, UPDATED_AT, STATUS, MISSING_CNT |
 
 - `SUPPORT_END_EFF`는 `SUPPORT_END`가 있으면 그 값을, 없으면 Project의 `PRA_DATE`를 쓴다. 둘 다 비어 있으면 NULL(무기한)이다. `PRA_DATE`는 Project의 PRA Date다(P9n에서 `MTO_DATE` 열을 대신함).
 - `V_REG_SUMMARY.UPDATED_AT`은 그 Registration의 값, 상태, 지원 기간 중 하나라도 바뀐 마지막 시각이다. 값 이력(`REG_VALUE_HIST`)과 이벤트 이력(`REG_EVENT_HIST`: 생성, 상태, 지원 기간, 버전, Item, 비활성화)의 가장 늦은 시각으로 구한다.
 - `SYSTEM_GROUP`은 표시와 묶음용이다. 그룹 이름은 바뀔 수 있으므로, 담당자 SQL의 조건에는 `SYSTEM_CODE`를 쓴다.
+- `V_REG_VALUE.STATUS`·`MISSING_CNT`는 그 값이 속한 Registration의 것으로, `V_REG_SUMMARY`와 같다. 상태로 행을 거르지 않으므로 상태 조건은 담당자 SQL에 둔다. 열은 끝에 붙여 기존 열의 순서를 지킨다(P9zzd).
+- **빈 행**: 이 View에 보이는 값 행이 하나도 없는 Registration(Input이 없는 System, 아직 아무 값도 없는 건, 값이 모두 삭제된 Item에만 있던 건)은 1행으로 나온다. System·Project·Revision·`VERSION_NO`·`STATUS`·`MISSING_CNT`를 채우고, `UPDATED_AT`은 Registration을 만든 시각, `IN_VERSION_YN`은 `Y`, Section·Item·Input·값 열(`SECTION_KEY`~`LABEL`, `VALUE_SEQ`, `VALUE_TEXT`, `VALUE_SOURCE`)은 NULL이다. 첫 값을 저장하면 빈 행이 없어지고, 값을 모두 비우면(값 행이 지워진다) 다시 생긴다. 일부만 입력된 Registration의 빈 Input은 행이 없다. 값이 버전에서 빠진 Input(`IN_VERSION_YN='N'`)에만 남은 Registration은 그 행이 보이므로 빈 행이 없고, `IN_VERSION_YN = 'Y'`로 거르면 나오지 않는다(P9zzd, [ADR-0015](adr/0015-long-format-owner-views.md)).
+- `V_REG_VALUE.UPDATED_AT`은 값 행이면 그 값이 바뀐 시각이라 상태·지원 기간 변경에는 움직이지 않는다. 바뀐 Registration을 따라가려면 `V_REG_SUMMARY.UPDATED_AT`을 쓴다.
 - `V_REG_VALUE`는 사용 중인 Item의 값만 보여준다. 삭제된 Item(`REG_ITEM.USE_YN='N'`)의 값은 제외한다.
 - `V_REG_VALUE.IN_VERSION_YN`은 그 Input(Item 값이면 그 Section도)이 Registration이 따르는 버전에 있으면 `Y`다. `N`인 행의 `LABEL`·`SECTION_NAME`은 그 Input·Section이 있는 가장 최근 버전의 것이다.
 - 담당자 계정 권한은 `db/grants/owner_views.sql` 템플릿으로 준다(두 View의 SELECT 권한과 담당자 계정의 동의어). 로컬에서는 `db/docker-init`이 만드는 `REG_OWNER` 계정으로 확인한다.
@@ -179,7 +182,5 @@ Block과 Label 목록은 `SUBCAT_TYPE.LIST_QUERY_ID`의 ADMIN Query로 조회한
 ```sql
 SELECT * FROM V_REG_VALUE
  WHERE SYSTEM_CODE = 'BUSCFG'
-   AND (PROJECT_CODE, NVL(REVISION_NAME, '-')) IN (
-       SELECT PROJECT_CODE, NVL(REVISION_NAME, '-') FROM V_REG_SUMMARY
-        WHERE SYSTEM_CODE = 'BUSCFG' AND STATUS = 'IN_PROGRESS');
+   AND STATUS = 'IN_PROGRESS';
 ```

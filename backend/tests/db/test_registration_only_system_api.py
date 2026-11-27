@@ -38,7 +38,11 @@ def test_registering_a_system_without_inputs(api):
         " WHERE SYSTEM_CODE = 'SUPPORT'"
     )
     assert rows == [("PRJ1", "EVT0", "IN_PROGRESS")]
-    assert _as_owner("SELECT * FROM R_V_REG_VALUE WHERE SYSTEM_CODE = 'SUPPORT'") == []
+    # one blank row, so owners query every System the same way (erd.md 8, P9zzd)
+    assert _as_owner(
+        "SELECT PROJECT_CODE, REVISION_NAME, INPUT_KEY, VALUE_TEXT, STATUS FROM R_V_REG_VALUE"
+        " WHERE SYSTEM_CODE = 'SUPPORT'"
+    ) == [("PRJ1", "EVT0", None, None, "IN_PROGRESS")]
 
     pivot = api.get(f"/api/v1/admin/systems/{s['id']}/pivot-sql", headers=ADMIN)
     assert pivot.status_code == 200, pivot.json()

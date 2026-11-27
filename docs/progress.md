@@ -79,6 +79,7 @@
 | [P9zza S4 행 안 선택](plan/P9zza-s4-inline-selection.md) | 완료 | 2026-11-26 | `p9zza-done` |
 | [P9zzb S1 남은 일 목록](plan/P9zzb-s1-work-list.md) | 완료 | 2026-11-26 | `p9zzb-done` |
 | [P9zzc S3 허브 시안 적용](plan/P9zzc-s3-hub-reference.md) | 완료 | 2026-11-27 | `p9zzc-done` |
+| [P9zzd 담당자 값 View에 상태 열 · 빈 행](plan/P9zzd-owner-value-status.md) | 완료 | 2026-11-27 | `p9zzd-done` |
 | P10 이관 준비 | 대기 | | |
 | P11 배치 연동 (Airflow) | 대기 | | |
 
@@ -97,6 +98,9 @@ P10(이관 준비) 이전에 정리해 둔 것이다. 각 항목의 출처는 �
   - `docs/db-guide.html`의 옛 컬럼·화면 이름은 사용자가 고친다(에이전트 접근 막힘).
 - 회사 DB `V024` 적용([P9zs](progress/P9zs-sync-target-rules.md)): Sync Query 변경 이력 보호 트리거 2개라 `CREATE TRIGGER` 권한이 필요하다. 이 단계의 백엔드(앱 스키마·`R_` 테이블에도 쓸 수 있음)와 함께 배포한다.
 - 회사 DB `V025` 적용([P9zw](progress/P9zw-s8-form-builder-ui.md)): S8 속성 라벨·옵션 출처 이름만 바꾸는 `UPDATE`라 배포 순서와 상관없다. 적용 전에는 S8에 옛 라벨("정적 목록/쿼리", "옵션 쿼리" 등)이 보인다.
+- 회사 DB `V026` 적용([P9zzd](plan/P9zzd-owner-value-status.md)): `R_V_REG_VALUE` 재생성(끝에 `STATUS`, `MISSING_CNT`, 값이 없는 Registration은 빈 행 1개)이라 배포 순서와 상관없고 권한은 유지된다.
+  - 적용 전에 `SELECT QUERY_ID, PURPOSE FROM R_ADMIN_QUERY WHERE UPPER(SQL_TEXT) LIKE '%V_REG_VALUE%'`로 저장된 SQL을 점검한다.
+  - 담당자에게 공지한다: 열 개수에 기대는 SQL(`INSERT INTO … SELECT *`)은 열 이름을 적고, 빈 행 때문에 `COUNT(*)`·`GROUP BY INPUT_KEY`·`VALUE_TEXT IS NULL`·행 단위 동기화 결과가 달라질 수 있다. 상태 변경을 따라가려면 `V_REG_SUMMARY.UPDATED_AT`을 쓴다.
 - 실제 Jira 연결 확인(`jira_project_admin` 플러그인, `JIRA_BASE_URL`, `at.sec` PAT)은 회사 환경에서 한다 ([P5](progress/P5-registration-extensions.md)).
 
 **외부 전달**

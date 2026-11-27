@@ -81,7 +81,8 @@ flowchart LR
     P9zz --> P9zza[P9zza S4 행 안 선택]
     P9zza --> P9zzb[P9zzb S1 남은 일 목록]
     P9zzb --> P9zzc[P9zzc S3 허브 시안 적용]
-    P9zzc --> P10
+    P9zzc --> P9zzd[P9zzd 담당자 값 View 상태 열 · 빈 행]
+    P9zzd --> P10
     P10 --> P11[P11 배치 연동 · Airflow]
 ```
 
@@ -206,6 +207,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 | P9zza. S4 행 안 선택 (시안 적용) | [plan/P9zza-s4-inline-selection.md](plan/P9zza-s4-inline-selection.md) |
 | P9zzb. S1 남은 일 목록 (시안 적용) | [plan/P9zzb-s1-work-list.md](plan/P9zzb-s1-work-list.md) |
 | P9zzc. S3 허브 시안 적용 | [plan/P9zzc-s3-hub-reference.md](plan/P9zzc-s3-hub-reference.md) |
+| P9zzd. 담당자 값 View에 상태 열 · 빈 행 | [plan/P9zzd-owner-value-status.md](plan/P9zzd-owner-value-status.md) |
 
 ## P10. 이관 준비 · 전체 회귀
 
