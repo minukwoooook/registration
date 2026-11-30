@@ -6,6 +6,7 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { setEmbedEntry } from "../../app/session";
 import { server } from "../../mocks/server";
+import { hangulIn } from "../../test/hangul";
 import { API, newQueryClient, renderAt } from "../../test/render";
 import { SystemViewPage } from "./SystemViewPage";
 
@@ -165,32 +166,32 @@ describe("SystemViewPage (S12) header and Project 목록", () => {
   it("shows the System, its current version and counts per status", async () => {
     renderAt(tree, "/systems/3");
     expect(await screen.findByRole("heading", { name: "DVFS" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Project System 현황으로 이동" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Go to Project Systems" })).toBeInTheDocument();
     expect(
-      screen.getByText("전압/주파수 스펙 관리 · 담당 김OO, 윤OO · 현재 v3"),
+      screen.getByText("전압/주파수 스펙 관리 · Owners: 김OO, 윤OO · Current v3"),
     ).toBeInTheDocument();
     expect(screen.getByTestId("count-IN_PROGRESS")).toHaveTextContent("9");
     expect(screen.getByTestId("count-INCOMPLETE")).toHaveTextContent("2");
     expect(screen.getByTestId("count-DONE")).toHaveTextContent("1");
     // all of the System's Registrations (canvas F6), not just the filtered rows
-    expect(
-      screen.getByRole("tab", { name: "Project 목록 · 12", selected: true }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Projects · 12", selected: true })).toBeInTheDocument();
     expect(listQueries[0].get("team")).toBe("all");
   });
 
   it("lists Registrations with the picked Input columns, remembered in the browser", async () => {
     renderAt(tree, "/systems/3");
     const a = (await screen.findByText("A칩 / EVT1")).closest("tr")!;
-    expect(within(a).getByText("입력 필요 1")).toBeInTheDocument();
+    expect(within(a).getByText("Needs input 1")).toBeInTheDocument();
     expect(within(a).getByText("v2")).toBeInTheDocument();
     expect(within(a).getByText("~ 26-07-22 (PRA)")).toBeInTheDocument();
     const b = screen.getByText("B센서 / EVT0").closest("tr")!;
-    expect(within(b).getByText("~ PRA 미정")).toBeInTheDocument();
+    expect(within(b).getByText("~ PRA not set")).toBeInTheDocument();
     const c = screen.getByText("C-LSI / EVT1").closest("tr")!;
     expect(within(c).getByText("26-04-01 ~ 26-08-30")).toBeInTheDocument();
-    expect(screen.getByText(/Item별 Input Group은 Item 목록으로 요약/)).toBeInTheDocument();
-    expect(screen.getByText(/^행 = 이 System을 추가한 Project·Revision 전체/)).toBeInTheDocument();
+    expect(screen.getByText(/Per-Item Input Groups show as Item lists/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/^Rows: every Project and Revision with this System/),
+    ).toBeInTheDocument();
     // the first three columns by default
     expect(screen.getByRole("columnheader", { name: "Jira Project Key" })).toBeInTheDocument();
     expect(within(a).getByText("J-31")).toBeInTheDocument();
@@ -213,11 +214,11 @@ describe("SystemViewPage (S12) header and Project 목록", () => {
   it("filters by status and team through the request", async () => {
     renderAt(tree, "/systems/3");
     await screen.findByText("A칩 / EVT1");
-    await userEvent.click(screen.getByRole("radio", { name: "내 팀" }).closest("label")!);
+    await userEvent.click(screen.getByRole("radio", { name: "My team" }).closest("label")!);
     await waitFor(() => expect(listQueries.at(-1)?.get("team")).toBe("mine"));
     expect(where()).toContain("team=mine");
-    await userEvent.click(screen.getByRole("combobox", { name: "상태" }));
-    await userEvent.click(await screen.findByTitle("입력 필요"));
+    await userEvent.click(screen.getByRole("combobox", { name: "Status" }));
+    await userEvent.click(await screen.findByTitle("Needs input"));
     await waitFor(() => expect(listQueries.at(-1)?.get("status")).toBe("INCOMPLETE"));
     expect(where()).toContain("status=INCOMPLETE");
   });
@@ -226,10 +227,10 @@ describe("SystemViewPage (S12) header and Project 목록", () => {
     renderAt(tree, "/systems/3");
     const a = (await screen.findByText("A칩 / EVT1")).closest("tr")!;
     const c = screen.getByText("C-LSI / EVT1").closest("tr")!;
-    expect(screen.getByRole("button", { name: "선택 0건 비교" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Compare 0 selected" })).toBeDisabled();
     await userEvent.click(within(a).getByRole("checkbox"));
     await userEvent.click(within(c).getByRole("checkbox"));
-    await userEvent.click(screen.getByRole("button", { name: "선택 2건 비교" }));
+    await userEvent.click(screen.getByRole("button", { name: "Compare 2 selected" }));
     await waitFor(() => expect(where()).toBe("/systems/3?tab=compare&regs=31%2C52"));
   });
 
@@ -243,27 +244,29 @@ describe("SystemViewPage (S12) header and Project 목록", () => {
 describe("SystemViewPage (S12) 값 비교", () => {
   it("lines up the values and marks the cells that differ from the base", async () => {
     renderAt(tree, "/systems/3?tab=compare&regs=31,52");
-    expect(await screen.findByRole("tab", { name: "값 비교", selected: true })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("tab", { name: "Compare values", selected: true }),
+    ).toBeInTheDocument();
     const jira = (await screen.findByText("Jira Project Key")).closest("tr")!;
     const [, base, other] = within(jira).getAllByRole("cell");
     expect(base).toHaveAttribute("data-base", "true");
     expect(other).toHaveAttribute("data-diff", "true");
     expect(other).toHaveTextContent("DVFS-C");
     const pd = screen.getByText("Power Domain").closest("tr")!;
-    expect(within(pd).getByText("해당 버전(v2)에 없음")).toBeInTheDocument();
+    expect(within(pd).getByText("Not in v2")).toBeInTheDocument();
     expect(screen.getByText("NPU")).toBeInTheDocument();
-    expect(screen.getByText("Item 없음")).toBeInTheDocument();
+    expect(screen.getByText("No Items")).toBeInTheDocument();
     const note = screen.getByText("알림 채널").closest("tr")!;
-    expect(within(note).getAllByText("기본값")).toHaveLength(2);
-    expect(screen.getByText("다른 값 3 · 한쪽에만 있는 Item 1")).toBeInTheDocument();
-    expect(screen.getByText(/값을 누르면 그 Project의 입력 화면$/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "기준 · A칩/EVT1 · v2" })).toBeInTheDocument();
+    expect(within(note).getAllByText("Default")).toHaveLength(2);
+    expect(screen.getByText("3 different values · 1 Items on one side only")).toBeInTheDocument();
+    expect(screen.getByText(/Click a value to open that Project's form$/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Base · A칩/EVT1 · v2" })).toBeInTheDocument();
   });
 
   it("shows only the differences when asked", async () => {
     renderAt(tree, "/systems/3?tab=compare&regs=31,52");
     await screen.findByText("알림 채널");
-    await userEvent.click(screen.getByRole("checkbox", { name: "차이만 보기" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Differences only" }));
     expect(screen.queryByText("알림 채널")).not.toBeInTheDocument();
     expect(screen.getByText("Jira Project Key")).toBeInTheDocument();
   });
@@ -273,13 +276,13 @@ describe("SystemViewPage (S12) 값 비교", () => {
     await userEvent.click(await screen.findByRole("button", { name: "C-LSI/EVT1 · v3" }));
     await waitFor(() => expect(compareQueries.at(-1)?.get("base")).toBe("52"));
     expect(where()).toContain("base=52");
-    await userEvent.click(screen.getByRole("button", { name: "A칩/EVT1 제외" }));
+    await userEvent.click(screen.getByRole("button", { name: "Remove A칩/EVT1" }));
     await waitFor(() => expect(where()).toContain("regs=52"));
   });
 
   it("asks for a Project to compare when none is picked", async () => {
     renderAt(tree, "/systems/3?tab=compare");
-    expect(await screen.findByText("비교할 Project를 고르세요")).toBeInTheDocument();
+    expect(await screen.findByText("Choose Projects to compare")).toBeInTheDocument();
   });
 
   it("asks for another Registration when only one is picked, and adds it", async () => {
@@ -289,8 +292,8 @@ describe("SystemViewPage (S12) 값 비교", () => {
       ),
     );
     renderAt(tree, "/systems/3?tab=compare&regs=31");
-    expect(await screen.findByText("비교할 Project를 추가하세요")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("combobox", { name: "+ 비교 대상" }));
+    expect(await screen.findByText("Add Projects to compare")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("combobox", { name: "+ Add to compare" }));
     await userEvent.click(await screen.findByTitle("B센서 / EVT0"));
     await waitFor(() => expect(where()).toContain("regs=31%2C40"));
     expect(listQueries.some((q) => q.get("team") === "all")).toBe(true);
@@ -319,10 +322,44 @@ describe("SystemViewPage (S12) in a System page popup (S5-E)", () => {
       </QueryClientProvider>,
     );
     expect(await screen.findByRole("heading", { name: "DVFS" })).toBeInTheDocument();
-    expect(
-      screen.queryByRole("link", { name: "Project System 현황으로 이동" }),
-    ).not.toBeInTheDocument();
-    await userEvent.click(screen.getByText("← 돌아가기"));
+    expect(screen.queryByRole("link", { name: "Go to Project Systems" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByText("← Back"));
     expect(await screen.findByText("입력 화면")).toBeInTheDocument();
+  });
+});
+
+// P9zze (ADR-0040): S12 is in English. Data keeps its own language: Project display names, the
+// System description, owners and the ADMIN's Input labels.
+describe("SystemViewPage in English (P9zze)", () => {
+  const DATA = [
+    "전압/주파수 스펙 관리",
+    "김OO",
+    "윤OO",
+    "A칩",
+    "B센서",
+    "Spec 경로",
+    "결과 경로",
+    "알림 채널",
+  ];
+
+  it("shows no Korean on the Project list, its status filter and the compare tab", async () => {
+    renderAt(tree, "/systems/3");
+    await screen.findByRole("heading", { name: "DVFS" });
+    await screen.findByText(/^Rows: every Project and Revision/);
+    expect(hangulIn(document.body, DATA)).toEqual([]);
+    await userEvent.click(screen.getByRole("combobox", { name: "Status" }));
+    await screen.findAllByRole("option");
+    expect(hangulIn(document.body, DATA)).toEqual([]);
+    await userEvent.keyboard("{Escape}");
+
+    await userEvent.click(screen.getByRole("tab", { name: "Compare values" }));
+    await screen.findByText("Choose Projects to compare");
+    expect(hangulIn(document.body, DATA)).toEqual([]);
+  });
+
+  it("shows no Korean when comparing", async () => {
+    renderAt(tree, "/systems/3?tab=compare&regs=31,52");
+    await screen.findByText(/different values/);
+    expect(hangulIn(document.body, DATA)).toEqual([]);
   });
 });

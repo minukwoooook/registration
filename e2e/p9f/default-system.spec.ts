@@ -85,13 +85,13 @@ test("S4: a new Revision already holds the Default System, so 정보 입력으�
   const app = await open(page, `/projects/${s.projectId}/systems/new`);
   const route = page.getByTestId("route");
 
-  await app.getByRole("radio", { name: `${s.systemName} 선택` }).click();
-  const plan = app.getByRole("region", { name: `${s.systemName} 추가 설정` });
-  await plan.getByRole("button", { name: "Revision 추가" }).click();
-  await plan.getByLabel("목록에 없으면 입력").fill("EVT1");
-  await plan.getByRole("button", { name: "추가하고 선택" }).click();
+  await app.getByRole("radio", { name: `Select ${s.systemName}` }).click();
+  const plan = app.getByRole("region", { name: `Settings for adding ${s.systemName}` });
+  await plan.getByRole("button", { name: "Add Revision" }).click();
+  await plan.getByLabel("Not listed? Type it").fill("EVT1");
+  await plan.getByRole("button", { name: "Add and select" }).click();
 
-  const next = plan.getByRole("button", { name: "정보 입력으로 →" });
+  const next = plan.getByRole("button", { name: "Enter details →" });
   await expect(next).toBeEnabled();
   await next.click();
 
@@ -99,13 +99,13 @@ test("S4: a new Revision already holds the Default System, so 정보 입력으�
   expect(reg[1]).toBe("DEFAULT_SYS");
   await expect(route).toContainText(`/registrations/${reg[0]}`);
   await expect(
-    app.getByText("이 System은 기본 System으로 자동 추가되었습니다"),
+    app.getByText("This System was added automatically as a Default System"),
   ).toBeVisible();
 
   await app.getByLabel(/값/).fill("x");
-  await app.getByRole("button", { name: "저장", exact: true }).click();
+  await app.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
-    app.getByText("✓ 저장했습니다 · 등록 완료 상태입니다", { exact: true }),
+    app.getByText("✓ Saved · Registered", { exact: true }),
   ).toBeVisible();
 });
 
@@ -122,28 +122,28 @@ test("S4 → S5: a deactivated one asks before 해제 and then opens an editable
 
   const app = await open(page, `/projects/${s.projectId}/systems/new`);
   const route = page.getByTestId("route");
-  await app.getByRole("radio", { name: `${s.systemName} 선택` }).click();
-  const plan = app.getByRole("region", { name: `${s.systemName} 추가 설정` });
+  await app.getByRole("radio", { name: `Select ${s.systemName}` }).click();
+  const plan = app.getByRole("region", { name: `Settings for adding ${s.systemName}` });
   await plan.getByRole("radio", { name: "EVT1" }).click();
 
-  await expect(plan.getByText("이 Revision에서는 비활성입니다")).toBeVisible();
+  await expect(plan.getByText("Deactivated for this Revision")).toBeVisible();
   await expect(
-    plan.getByRole("button", { name: "정보 입력으로 →" }),
+    plan.getByRole("button", { name: "Enter details →" }),
   ).toBeDisabled();
-  await plan.getByRole("button", { name: "해제", exact: true }).click();
+  await plan.getByRole("button", { name: "Reactivate", exact: true }).click();
   await expect(
     app.getByText(
-      /님이 \d{4}-\d{2}-\d{2}에 비활성화했습니다\. 해제하고 입력할까요\?/,
+      /deactivated by .+ on \d{4}-\d{2}-\d{2}\. Reactivate and enter details\?/,
     ),
   ).toBeVisible();
-  await app.getByRole("button", { name: "해제하고 입력" }).click();
+  await app.getByRole("button", { name: "Reactivate and enter" }).click();
 
   await expect(route).toContainText(`/registrations/${reg[0]}`);
-  await expect(app.getByText("비활성 상태입니다")).toHaveCount(0);
+  await expect(app.getByText("This System is deactivated")).toHaveCount(0);
   await app.getByLabel(/값/).fill("y");
-  await app.getByRole("button", { name: "저장", exact: true }).click();
+  await app.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
-    app.getByText("✓ 저장했습니다 · 등록 완료 상태입니다", { exact: true }),
+    app.getByText("✓ Saved · Registered", { exact: true }),
   ).toBeVisible();
 });
 
@@ -165,13 +165,13 @@ test("S5: a deactivated Registration is read-only and the API refuses edits unti
   expect(refused.status()).toBe(409);
 
   const app = await open(page, `/registrations/${reg[0]}`);
-  await expect(app.getByText("비활성 상태입니다")).toBeVisible();
+  await expect(app.getByText("This System is deactivated")).toBeVisible();
   await expect(app.getByLabel(/값/)).toBeDisabled();
   await expect(
-    app.getByRole("button", { name: "다른 Project에서 불러오기" }),
+    app.getByRole("button", { name: "Copy from another Project" }),
   ).toBeDisabled();
 
-  await app.getByRole("button", { name: "비활성 해제" }).click();
+  await app.getByRole("button", { name: "Reactivate" }).click();
   await expect(app.getByLabel(/값/)).toBeEnabled();
-  await expect(app.getByText("비활성 상태입니다")).toHaveCount(0);
+  await expect(app.getByText("This System is deactivated")).toHaveCount(0);
 });

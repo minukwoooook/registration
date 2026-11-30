@@ -45,9 +45,9 @@ describe("CellDrawer", () => {
     const drawer = await screen.findByRole("dialog");
     const [evt1, evt0] = within(drawer).getAllByTestId("cell-reg");
     expect(evt1).toHaveTextContent("EVT1");
-    expect(within(evt1).getByRole("button", { name: "다시 체크" })).toBeEnabled();
-    expect(within(evt0).getByRole("button", { name: "다시 체크" })).toBeDisabled();
-    expect(within(evt0).getByRole("link", { name: "입력 화면" })).toHaveAttribute(
+    expect(within(evt1).getByRole("button", { name: "Check again" })).toBeEnabled();
+    expect(within(evt0).getByRole("button", { name: "Check again" })).toBeDisabled();
+    expect(within(evt0).getByRole("link", { name: "Open form" })).toHaveAttribute(
       "href",
       "/registrations/30",
     );
@@ -65,7 +65,7 @@ describe("CellDrawer", () => {
     renderAt(<CellDrawer row={ROW} column={COLUMN} onClose={() => {}} />);
     const drawer = await screen.findByRole("dialog");
     const [evt1] = within(drawer).getAllByTestId("cell-reg");
-    await userEvent.click(within(evt1).getByRole("button", { name: "다시 체크" }));
+    await userEvent.click(within(evt1).getByRole("button", { name: "Check again" }));
     await waitFor(() =>
       expect(within(evt1).getByText("상태 체크 대상이 아닙니다")).toBeInTheDocument(),
     );

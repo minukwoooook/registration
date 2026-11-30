@@ -6,7 +6,7 @@ export function ProjectHubLink({ projectId, name }: { projectId: number; name: s
   return (
     <ParentLink
       to={`/projects/${projectId}`}
-      text={`${name} Project 현황으로`}
+      text={`${name} Project page`}
       icon={<ProjectOutlined />}
     />
   );

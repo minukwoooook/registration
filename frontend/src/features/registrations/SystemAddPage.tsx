@@ -27,7 +27,6 @@ import type {
 } from "../../api/types";
 import { C, STATE, TITLE } from "../../app/theme";
 import { useLeaveGuard } from "../../app/useLeaveGuard";
-import { josa } from "../../components/josa";
 import { PredecessorBadges } from "../../components/PredecessorBadges";
 import { ProjectHubLink } from "../../components/ProjectHubLink";
 import { alarmText, reasonText } from "../../components/recommendText";
@@ -40,7 +39,7 @@ import { PredecessorDialog } from "./PredecessorDialog";
 import { apiRuntime } from "./runtime";
 
 // Scope in the PM's words (spec.md → System 선택): P is registered once, PR per Revision.
-const SCOPE_LABEL: Record<string, string> = { P: "Project 공통", PR: "Revision별" };
+const SCOPE_LABEL: Record<string, string> = { P: "Per Project", PR: "Per Revision" };
 
 // The one place that builds the System candidates request, so a cache key always maps to the
 // same URL (no Revision = the Systems of the whole Project, never `revisionId=null`).
@@ -141,7 +140,7 @@ export function SystemAddPage() {
           predecessorStep={!last}
           why={
             plan && !last
-              ? `${josa(nameOf(plan[plan.length - 1].systemId), "을/를")} 추가하려고 선택하셨습니다. 먼저 함께 추가하기로 한 ${josa(stepName(plan[step]), "을/를")} 입력합니다(${step + 1}/${plan.length})`
+              ? `You chose to add ${nameOf(plan[plan.length - 1].systemId)}. First, enter ${stepName(plan[step])}, which you're adding with it (${step + 1}/${plan.length}).`
               : null
           }
           onBack={() => setParams(revision ? { revision: String(revision) } : {})}
@@ -214,7 +213,7 @@ function PlanSteps({
       }}
     >
       <Typography.Text type="secondary" id="plan-steps">
-        함께 추가
+        Adding together
       </Typography.Text>
       <ol
         aria-labelledby="plan-steps"
@@ -226,7 +225,7 @@ function PlanSteps({
               {s.registered ? "✓" : i + 1}
             </span>
             {i === current ? <b>{s.name}</b> : s.name}
-            {i < steps.length - 1 && " (선행)"}
+            {i < steps.length - 1 && " (predecessor)"}
           </li>
         ))}
       </ol>
@@ -258,20 +257,20 @@ function StatusCell({
         {c.status === "DEACTIVATED" && (
           <Button
             size="small"
-            aria-label={`${c.name} 해제`}
+            aria-label={`Reactivate ${c.name}`}
             onClick={(e) => {
               e.stopPropagation();
               onReactivate();
             }}
           >
-            해제
+            Reactivate
           </Button>
         )}
       </Space>
     );
   return (
     <div>
-      <Typography.Text type="secondary">추가 전</Typography.Text>
+      <Typography.Text type="secondary">Not added</Typography.Text>
       {c.recommend.map((r) => {
         const late = (r.daysLeft ?? 0) < 0;
         return (
@@ -339,7 +338,7 @@ function Picker({
     if (picked != null && !visible(next).some((c) => c.systemId === picked)) {
       setPicked(null);
       setAddingRev(false);
-      setAnnounce("필터에서 제외된 System의 선택을 해제했습니다.");
+      setAnnounce("Cleared the selection because the System is filtered out.");
     }
   };
   const choose = (c: SystemCandidate) => {
@@ -348,8 +347,8 @@ function Picker({
     setAddingRev(false);
     setAnnounce(
       c.scope === "PR"
-        ? `${c.name} 선택. 바로 아래에서 Revision을 선택하세요.`
-        : `${c.name} 선택. 바로 아래에서 정보 입력으로 진행할 수 있습니다.`,
+        ? `${c.name} selected. Choose a Revision just below.`
+        : `${c.name} selected. Continue to Enter details just below.`,
     );
   };
   const pick = candidates.find((c) => c.systemId === picked);
@@ -405,12 +404,12 @@ function Picker({
   });
   const askReactivate = (c: SystemCandidate) =>
     Modal.confirm({
-      title: "비활성을 해제할까요?",
-      content: `${c.name}: ${c.deactivatedBy ? `${c.deactivatedBy}님이 ` : ""}${
-        c.deactivatedAt ? `${c.deactivatedAt.slice(0, 10)}에 ` : ""
-      }비활성화했습니다. 해제하고 입력할까요?`,
-      okText: "해제하고 입력",
-      cancelText: "취소",
+      title: "Reactivate this System?",
+      content: `${c.name}: deactivated${c.deactivatedBy ? ` by ${c.deactivatedBy}` : ""}${
+        c.deactivatedAt ? ` on ${c.deactivatedAt.slice(0, 10)}` : ""
+      }. Reactivate and enter details?`,
+      okText: "Reactivate and enter",
+      cancelText: "Cancel",
       onOk: () => reactivate.mutateAsync(c.registrationId!),
     });
   const revName = hub.revisions.find((r) => r.id === planRev)?.name;
@@ -420,26 +419,26 @@ function Picker({
   const settings = (c: SystemCandidate) => (
     <div
       role="region"
-      aria-label={`${c.name} 추가 설정`}
+      aria-label={`Settings for adding ${c.name}`}
       className="reg-pick-settings"
       style={{ whiteSpace: "normal" }}
     >
       {c.scope === "P" ? (
         <div style={{ fontSize: 12, color: C.textSub }}>
-          Project 전체에 한 번 추가합니다. Revision을 선택할 필요가 없습니다.
+          Added once for the whole Project. No Revision needed.
         </div>
       ) : (
         <fieldset style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
           <legend style={{ padding: 0, marginBottom: 9, fontSize: 12, fontWeight: 600 }}>
-            Revision 선택
+            Choose a Revision
             <span style={{ marginLeft: 8, fontSize: 11, fontWeight: 400, color: C.muted }}>
-              이 System을 추가할 Revision을 하나 고르세요.
+              Pick the Revision to add this System to.
             </span>
           </legend>
           <Space wrap size={8}>
             {hub.revisions.length === 0 ? (
               <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                이 Project에는 아직 Revision이 없습니다
+                This Project has no Revisions yet
               </Typography.Text>
             ) : (
               <Radio.Group
@@ -455,7 +454,7 @@ function Picker({
               style={{ color: C.primary }}
               onClick={() => setAddingRev((o) => !o)}
             >
-              Revision 추가
+              Add Revision
             </Button>
           </Space>
           {addingRev && (
@@ -468,7 +467,7 @@ function Picker({
               onDone={(created) => {
                 setAddingRev(false);
                 setPlanRev(created.id);
-                setAnnounce(`${created.name}을 추가하고 선택했습니다.`);
+                setAnnounce(`Added and selected ${created.name}.`);
                 qc.invalidateQueries({ queryKey: ["hub", hub.project.id] });
                 qc.invalidateQueries({ queryKey: ["system-candidates"] });
               }}
@@ -512,26 +511,24 @@ function Picker({
             else onNext(c.systemId, c.scope === "PR" ? planRev : null, plan.data.steps);
           }}
         >
-          정보 입력으로 →
+          Enter details →
         </Button>
         {needsRev ? (
           <Typography.Text style={{ color: C.incText, fontSize: 12 }}>
-            {hub.revisions.length === 0 ? "Revision을 먼저 추가하세요" : "Revision을 고르세요"}
+            {hub.revisions.length === 0 ? "Add a Revision first" : "Choose a Revision first"}
           </Typography.Text>
         ) : existingOff && existing ? (
           <Space size={8}>
             <Typography.Text style={{ color: C.incText, fontSize: 12 }}>
-              이 Revision에서는 비활성입니다
+              Deactivated for this Revision
             </Typography.Text>
             <Button size="small" onClick={() => askReactivate(existing)}>
-              해제
+              Reactivate
             </Button>
           </Space>
         ) : (
           <Typography.Text style={{ color: C.textSub, fontSize: 12 }}>
-            {c.scope === "PR"
-              ? `${project} · ${revName}에 추가합니다`
-              : `${project} · Project 공통`}
+            {c.scope === "PR" ? `Adding to ${project} · ${revName}` : `${project} · Per Project`}
           </Typography.Text>
         )}
       </div>
@@ -542,7 +539,7 @@ function Picker({
     <>
       <div className="reg-card-head" style={{ gap: 12 }}>
         <Typography.Title level={1} style={TITLE}>
-          System 추가
+          Add System
         </Typography.Title>
         <Typography.Text type="secondary">{where(hub, revision)}</Typography.Text>
       </div>
@@ -550,8 +547,8 @@ function Picker({
         type="secondary"
         style={{ display: "block", fontSize: 12, margin: "6px 0 14px" }}
       >
-        추가할 System을 고르세요. Revision별 System은 Revision도 고릅니다. [정보 입력으로]를 누르면
-        입력 화면이 열리고, 저장해야 추가됩니다.
+        Choose a System to add, and a Revision for per-Revision Systems. [Enter details] opens the
+        form; the System is added when you save.
       </Typography.Text>
       <section className="reg-panel" aria-labelledby="s4-systems">
         <div className="reg-panel-top">
@@ -562,9 +559,9 @@ function Picker({
               className="reg-nowrap"
               style={{ margin: 0, fontSize: 14 }}
             >
-              System 목록
+              Systems
             </Typography.Title>
-            <span className="reg-panel-meta">{`${candidates.length}개`}</span>
+            <span className="reg-panel-meta">{candidates.length}</span>
           </span>
           <Segmented
             size="small"
@@ -572,28 +569,28 @@ function Picker({
             value={filter.view}
             onChange={(v) => refilter({ view: v as Filter["view"] })}
             options={[
-              { value: "ALL", label: `전체 ${candidates.length}` },
-              { value: "REC", label: `추천 ${recommended.length}` },
+              { value: "ALL", label: `All ${candidates.length}` },
+              { value: "REC", label: `Recommended ${recommended.length}` },
             ]}
           />
         </div>
-        <div className="reg-filters" role="search" aria-label="System 검색 및 필터">
+        <div className="reg-filters" role="search" aria-label="Search and filter Systems">
           <Input
             className="reg-search"
             prefix={<SearchOutlined aria-hidden style={{ color: C.muted }} />}
-            aria-label="System 이름 검색"
-            placeholder="System 이름 검색"
+            aria-label="Search System name"
+            placeholder="Search System name"
             allowClear
             value={filter.q}
             onChange={(e) => refilter({ q: e.target.value })}
           />
           <Select
-            aria-label="추가 단위"
+            aria-label="Scope"
             style={{ width: 150 }}
             value={filter.scope}
             onChange={(v: string) => refilter({ scope: v })}
             options={[
-              { value: "ALL", label: "추가 단위 전체", title: "추가 단위 전체" },
+              { value: "ALL", label: "All scopes", title: "All scopes" },
               { value: "P", label: SCOPE_LABEL.P, title: SCOPE_LABEL.P },
               { value: "PR", label: SCOPE_LABEL.PR, title: SCOPE_LABEL.PR },
             ]}
@@ -615,9 +612,9 @@ function Picker({
           locale={{
             emptyText: (
               <div style={{ padding: "40px 0", color: C.textSub, fontSize: 12 }}>
-                조건에 맞는 System이 없습니다
+                No Systems match.
                 <div style={{ marginTop: 5, color: C.muted }}>
-                  System 이름이나 추가 단위·그룹 필터를 바꿔보세요.
+                  Try another System name, scope or group filter.
                 </div>
               </div>
             ),
@@ -647,14 +644,14 @@ function Picker({
               render: (_, c) =>
                 c.registrationId ? null : (
                   <Radio
-                    aria-label={`${c.name} 선택`}
+                    aria-label={`Select ${c.name}`}
                     checked={picked === c.systemId}
                     onChange={() => choose(c)}
                   />
                 ),
             },
             {
-              title: "System · 설명",
+              title: "System · Description",
               key: "name",
               render: (_, c) => (
                 <div>
@@ -679,19 +676,19 @@ function Picker({
               title: "System Group",
               key: "group",
               render: (_, c) =>
-                c.group ?? <Typography.Text type="secondary">미분류</Typography.Text>,
+                c.group ?? <Typography.Text type="secondary">Ungrouped</Typography.Text>,
             },
-            { title: "담당", key: "owners", render: (_, c) => c.ownerNames.join(", ") || "─" },
+            { title: "Owners", key: "owners", render: (_, c) => c.ownerNames.join(", ") || "─" },
             {
-              title: "선행",
+              title: "Predecessors",
               key: "predecessors",
               render: (_, c) =>
                 c.predecessors.map((p) => p.name).join(", ") || (
-                  <Typography.Text type="secondary">없음</Typography.Text>
+                  <Typography.Text type="secondary">None</Typography.Text>
                 ),
             },
             {
-              title: "추가 단위",
+              title: "Scope",
               key: "scope",
               render: (_, c) => (
                 <span
@@ -709,15 +706,16 @@ function Picker({
               ),
             },
             {
-              title: revision || candidates.every((c) => c.scope === "P") ? "이 Revision" : "상태",
+              title:
+                revision || candidates.every((c) => c.scope === "P") ? "This Revision" : "Status",
               key: "status",
               render: (_, c) => <StatusCell candidate={c} onReactivate={() => askReactivate(c)} />,
             },
           ]}
         />
         <div className="reg-panel-bottom">
-          <span role="status">{`전체 ${candidates.length}개 중 ${rows.length}개 표시`}</span>
-          <span>이름순 · 선택한 System 바로 아래에서 다음 단계로 진행합니다.</span>
+          <span role="status">{`Showing ${rows.length} of ${candidates.length}`}</span>
+          <span>Sorted by name · Continue right below the System you select.</span>
         </div>
       </section>
       <span className="reg-sr-only" role="status">
@@ -748,13 +746,13 @@ function Picker({
 }
 
 const UNAVAILABLE: Record<string, string> = {
-  NOT_PUBLISHED: "발행된 버전이 없어 함께 추가할 수 없습니다",
-  NOT_IN_USE: "사용 중지되어 함께 추가할 수 없습니다",
+  NOT_PUBLISHED: "Can't add it too: not published yet",
+  NOT_IN_USE: "Can't add it too: retired",
 };
 
 const UNAVAILABLE_SHORT: Record<string, string> = {
-  NOT_PUBLISHED: "발행된 버전이 없음",
-  NOT_IN_USE: "사용 중지",
+  NOT_PUBLISHED: "Not published",
+  NOT_IN_USE: "Retired",
 };
 
 /** In the picked row's settings: the predecessors not added yet (the dialog on [정보 입력으로 →]
@@ -773,7 +771,7 @@ function PredecessorNotice({
     <>
       {names.length > 0 && (
         <Typography.Text type="secondary" style={{ display: "block", fontSize: 12 }}>
-          {`선행 System ${josa(names.join("/"), "이/가")} 아직 추가되어 있지 않습니다. 정보 입력으로를 누르면 함께 추가할지 묻습니다`}
+          {`Predecessor ${names.join("/")} isn't added yet. You'll be asked whether to add it when you click Enter details.`}
         </Typography.Text>
       )}
       {noRevision.map((n) => (
@@ -782,7 +780,7 @@ function PredecessorNotice({
           type="secondary"
           style={{ display: "block", marginTop: 6, fontSize: 12 }}
         >
-          {`${josa(n.systemName, "은/는")} Revision별 System입니다. Revision이 생기면 Revision마다 추가해야 합니다`}
+          {`${n.systemName} is a per-Revision System. Add it for each Revision once Revisions exist.`}
         </Typography.Text>
       ))}
       {unavailable.map((u) => (
@@ -871,9 +869,11 @@ export function InputStep({
           }),
     onSuccess: (r) => {
       if (r.warnings.length)
-        message.warning(`옵션에 없는 기본값 ${r.warnings.length}건을 채우지 않았습니다`);
+        message.warning(`Skipped ${r.warnings.length} default values that aren't in the options`);
       if (r.invalidated.length)
-        message.warning(`확인에 실패한 체크 ${r.invalidated.length}건을 해제하고 추가했습니다`);
+        message.warning(
+          `Added. ${r.invalidated.length} checks failed verification and were unticked.`,
+        );
       qc.invalidateQueries({ queryKey: ["system-candidates"] });
       qc.invalidateQueries({ queryKey: ["hub", projectId] }); // the plan's ✓ (registeredIn)
       setCreated(r);
@@ -899,11 +899,11 @@ export function InputStep({
           addable={false}
         />
         <span style={{ flexGrow: 1 }} />
-        {onBack && <Button onClick={onBack}>← System 선택</Button>}
+        {onBack && <Button onClick={onBack}>← Choose System</Button>}
       </div>
       {why && <Typography.Text>{why}</Typography.Text>}
       <Typography.Text style={{ color: C.incText, fontSize: 12 }}>
-        아직 저장 전입니다. 저장해야 추가됩니다
+        Not saved yet. The System is added when you save.
       </Typography.Text>
       {notice && (
         <Typography.Text style={{ color: C.incText, fontSize: 12 }}>{notice}</Typography.Text>
@@ -914,14 +914,14 @@ export function InputStep({
         saving={create.isPending}
         errors={errors}
         onDirtyChange={setDirty}
-        saveLabel={predecessorStep ? "저장하고 다음" : "저장하고 추가"}
+        saveLabel={predecessorStep ? "Save and next" : "Save and add"}
         saveUnchanged
         extraActions={
           predecessorStep && (
             <>
-              <Button onClick={onExclude}>이 System 제외</Button>
+              <Button onClick={onExclude}>Skip this System</Button>
               <Button loading={create.isPending} onClick={() => create.mutate(undefined)}>
-                나중에 입력
+                Enter later
               </Button>
             </>
           )

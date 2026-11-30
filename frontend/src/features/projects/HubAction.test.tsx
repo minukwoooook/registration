@@ -8,12 +8,12 @@ describe("HubAction", () => {
   it("is a link named by its label that shows its verb", () => {
     render(
       <MemoryRouter>
-        <HubAction kind="edit" to="/registrations/3" label="Jira Project 공통 수정" focusKey="k" />
+        <HubAction kind="edit" to="/registrations/3" label="Edit Jira Per Project" focusKey="k" />
       </MemoryRouter>,
     );
-    const link = screen.getByRole("link", { name: "Jira Project 공통 수정" });
+    const link = screen.getByRole("link", { name: "Edit Jira Per Project" });
     expect(link).toHaveAttribute("href", "/registrations/3");
-    expect(link).toHaveTextContent("수정");
+    expect(link).toHaveTextContent("Edit");
   });
 
   it("adds when unregistered, views a DEACTIVATED one and edits the others", () => {

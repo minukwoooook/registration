@@ -319,7 +319,7 @@ describe("SystemEditPage (S8)", () => {
     await userEvent.click(screen.getByRole("link", { name: "System 목록으로 이동" }));
     await waitFor(
       async () => {
-        await userEvent.click(screen.getAllByRole("button", { name: "계속 편집" }).at(-1)!);
+        await userEvent.click(screen.getAllByRole("button", { name: "Keep editing" }).at(-1)!);
       },
       { timeout: 5000 },
     );

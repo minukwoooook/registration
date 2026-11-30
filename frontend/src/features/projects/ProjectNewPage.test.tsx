@@ -5,6 +5,7 @@ import { Link, Route, Routes, useLocation } from "react-router";
 import { describe, expect, it } from "vitest";
 import type { ErpProject, Lookups } from "../../api/types";
 import { server } from "../../mocks/server";
+import { hangulIn } from "../../test/hangul";
 import { API, renderAt } from "../../test/render";
 import { ProjectNewPage } from "./ProjectNewPage";
 
@@ -98,18 +99,18 @@ describe("ProjectNewPage (S3 신규 모드)", () => {
   it("lists ERP projects as soon as the search box opens, before typing", async () => {
     base([CHIP, ERP]);
     renderAt(tree, "/projects/new");
-    await userEvent.click(screen.getByLabelText("전사 Project 검색"));
+    await userEvent.click(screen.getByLabelText("Search ERP Projects"));
     expect(await screen.findByTitle(CHIP_ITEM)).toBeInTheDocument();
     expect(screen.getByTitle(ERP_ITEM)).toBeInTheDocument();
-    expect(screen.queryByText(/전체 \d+개 중/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Showing \d+ of/)).not.toBeInTheDocument();
   });
 
   it("narrows the list to what is typed", async () => {
     base([CHIP, ERP]);
     renderAt(tree, "/projects/new");
-    await userEvent.click(screen.getByLabelText("전사 Project 검색"));
+    await userEvent.click(screen.getByLabelText("Search ERP Projects"));
     await screen.findByTitle(CHIP_ITEM);
-    await userEvent.type(screen.getByLabelText("전사 Project 검색"), "sensor");
+    await userEvent.type(screen.getByLabelText("Search ERP Projects"), "sensor");
     await waitFor(() => expect(screen.queryByTitle(CHIP_ITEM)).not.toBeInTheDocument());
     expect(screen.getByTitle(ERP_ITEM)).toBeInTheDocument();
   });
@@ -117,11 +118,9 @@ describe("ProjectNewPage (S3 신규 모드)", () => {
   it("says the list is only part of all ERP projects", async () => {
     base([CHIP, ERP], 1);
     renderAt(tree, "/projects/new");
-    await userEvent.click(screen.getByLabelText("전사 Project 검색"));
+    await userEvent.click(screen.getByLabelText("Search ERP Projects"));
     expect(
-      await screen.findByText(
-        "전체 2개 중 1개 표시 · PLM Project Name, PLM Project Code, Project NickName을 입력해 좁히세요",
-      ),
+      await screen.findByText("Showing 1 of 2 · Type a name or code to narrow"),
     ).toBeInTheDocument();
   });
 
@@ -129,28 +128,28 @@ describe("ProjectNewPage (S3 신규 모드)", () => {
     base();
     renderAt(tree, "/projects/new");
     expect(
-      screen.getByText("PLM Project Name, PLM Project Code, Project NickName으로 검색"),
+      screen.getByText("Search by PLM Project Name, PLM Project Code, Project NickName"),
     ).toBeInTheDocument();
   });
 
   it("offers direct entry inside the list when nothing matches", async () => {
     base([CHIP, ERP]);
     renderAt(tree, "/projects/new");
-    await userEvent.type(screen.getByLabelText("전사 Project 검색"), "zzz");
-    expect(await screen.findByText("맞는 전사 Project가 없습니다")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "직접 입력" }));
-    expect(screen.getByText("직접 입력 (LOCAL)")).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Search ERP Projects"), "zzz");
+    expect(await screen.findByText("No matching ERP Project")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Enter manually" }));
+    expect(screen.getByText("Manual entry (LOCAL)")).toBeInTheDocument();
     expect(screen.getByLabelText("Project Code")).toBeEnabled();
     expect(screen.getByLabelText("Project Code")).toHaveValue("zzz");
     // A closed antd popup stays in the DOM under jsdom, so check the box, not the popup.
-    expect(screen.getByLabelText("전사 Project 검색")).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByLabelText("Search ERP Projects")).toHaveAttribute("aria-expanded", "false");
   });
 
   it("locks the ERP values of the chosen project and saves the NickName and code typed", async () => {
     base();
     const sent = capturePost(5);
     renderAt(tree, "/projects/new");
-    await userEvent.type(screen.getByLabelText("전사 Project 검색"), "sensor");
+    await userEvent.type(screen.getByLabelText("Search ERP Projects"), "sensor");
     await userEvent.click(await screen.findByTitle(ERP_ITEM));
     for (const l of ["Product Type", "PLM Project Name"]) {
       expect(screen.getByLabelText(l)).toBeDisabled();
@@ -163,13 +162,13 @@ describe("ProjectNewPage (S3 신규 모드)", () => {
     await userEvent.clear(screen.getByLabelText("Project Code"));
     await userEvent.type(screen.getByLabelText("Project Code"), "PRJ2-B");
     expect(
-      screen.getByText("전사 값 (Project NickName, Project Code, PRA Date는 고칠 수 있음)"),
+      screen.getByText("ERP values (you can change Project NickName, Project Code and PRA Date)"),
     ).toBeInTheDocument();
     // The ERP PRA Date is a default the PM may change (ADR-0028).
     expect(screen.getByLabelText("PRA Date")).toBeEnabled();
     expect(screen.getByLabelText("PRA Date")).toHaveValue("2026-11-30");
     fireEvent.change(screen.getByLabelText("PRA Date"), { target: { value: "2026-12-15" } });
-    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>
       expect(sent.body).toEqual({
         code: "PRJ2-B",
@@ -188,17 +187,17 @@ describe("ProjectNewPage (S3 신규 모드)", () => {
     base([{ ...ERP, name: null, plmName: null, praDate: null }]);
     const sent = capturePost(7);
     renderAt(tree, "/projects/new");
-    await userEvent.click(screen.getByLabelText("전사 Project 검색"));
+    await userEvent.click(screen.getByLabelText("Search ERP Projects"));
     await userEvent.click(await screen.findByTitle("PLM-0020"));
     expect(screen.getByLabelText("PLM Project Name")).toBeEnabled();
     expect(screen.getByLabelText("Project NickName")).toHaveValue("");
     expect(screen.getByLabelText("PRA Date")).toHaveValue("");
-    expect(screen.getByRole("button", { name: "저장" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
     await userEvent.type(screen.getByLabelText("PLM Project Name"), "New Line");
     await userEvent.type(screen.getByLabelText("Project NickName"), "새 이름");
-    expect(screen.getByRole("button", { name: "저장" })).toBeDisabled(); // PRA Date is required
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled(); // PRA Date is required
     fireEvent.change(screen.getByLabelText("PRA Date"), { target: { value: "2027-01-31" } });
-    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>
       expect(sent.body).toMatchObject({
         name: "새 이름",
@@ -211,29 +210,29 @@ describe("ProjectNewPage (S3 신규 모드)", () => {
   it("points to the existing project when the ERP project is already registered", async () => {
     base([{ ...ERP, registeredProjectId: 9 }]);
     renderAt(tree, "/projects/new");
-    await userEvent.type(screen.getByLabelText("전사 Project 검색"), "sensor");
+    await userEvent.type(screen.getByLabelText("Search ERP Projects"), "sensor");
     await userEvent.click(await screen.findByTitle(ERP_ITEM));
-    expect(screen.getByRole("link", { name: "이미 등록된 Project 열기" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Open the existing Project" })).toHaveAttribute(
       "href",
       "/projects/9",
     );
-    expect(screen.getByRole("button", { name: "저장" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   });
 
   it("creates a LOCAL project once all six fields are typed", async () => {
     base([]);
     const sent = capturePost(6);
     renderAt(tree, "/projects/new");
-    await userEvent.click(screen.getByRole("button", { name: "전사 목록에 없음 · 직접 입력" }));
+    await userEvent.click(screen.getByRole("button", { name: "Not in ERP · Enter manually" }));
     for (const l of LABELS.slice(1)) expect(screen.getByLabelText(l)).toBeEnabled();
     await pickProductType("SoC");
     await userEvent.type(screen.getByLabelText("PLM Project Name"), "Local Line");
     await userEvent.type(screen.getByLabelText("PLM Project Code"), "PLM-L1");
     await userEvent.type(screen.getByLabelText("Project NickName"), "로컬 과제");
     await userEvent.type(screen.getByLabelText("Project Code"), "LOCAL-1");
-    expect(screen.getByRole("button", { name: "저장" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
     fireEvent.change(screen.getByLabelText("PRA Date"), { target: { value: "2027-03-31" } });
-    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>
       expect(sent.body).toEqual({
         code: "LOCAL-1",
@@ -250,7 +249,7 @@ describe("ProjectNewPage (S3 신규 모드)", () => {
   it("searches by PLM Project Code and leaves out empty values", async () => {
     base([CHIP, { ...ERP, name: null, plmCode: "PLM-0999" }]);
     renderAt(tree, "/projects/new");
-    await userEvent.type(screen.getByLabelText("전사 Project 검색"), "plm-0999");
+    await userEvent.type(screen.getByLabelText("Search ERP Projects"), "plm-0999");
     expect(await screen.findByTitle("B-Sensor Line · PLM-0999")).toBeInTheDocument();
     expect(screen.queryByText(/null/)).not.toBeInTheDocument();
     await waitFor(() => expect(screen.queryByTitle(CHIP_ITEM)).not.toBeInTheDocument());
@@ -276,9 +275,9 @@ describe("ProjectNewPage (S3 신규 모드)", () => {
       row("D1", "Uly Two", "PLM-D1"),
     ]);
     renderAt(tree, "/projects/new");
-    await userEvent.click(screen.getByLabelText("전사 Project 검색"));
+    await userEvent.click(screen.getByLabelText("Search ERP Projects"));
     await screen.findByTitle("PLM-A2 · Alpha-2");
-    await userEvent.type(screen.getByLabelText("전사 Project 검색"), "uly");
+    await userEvent.type(screen.getByLabelText("Search ERP Projects"), "uly");
     // The visible rows (role="option" is antd's hidden a11y list, which holds only values).
     const shown = () =>
       [...document.querySelectorAll(".ant-select-item-option")].map((o) => o.textContent);
@@ -291,7 +290,7 @@ describe("ProjectNewPage (S3 신규 모드)", () => {
       { ...ERP, code: "C1", name: "Gamma", plmCode: "PLM-C2", plmName: "Gamma Line" },
     ]);
     renderAt(tree, "/projects/new");
-    await userEvent.click(screen.getByLabelText("전사 Project 검색"));
+    await userEvent.click(screen.getByLabelText("Search ERP Projects"));
     await userEvent.click(await screen.findByTitle("Gamma Line · PLM-C2 · Gamma"));
     expect(screen.getByLabelText("Project NickName")).toHaveValue("Gamma");
     expect(screen.getByLabelText("Project Code")).toHaveValue("C1");
@@ -302,7 +301,7 @@ describe("ProjectNewPage (S3 신규 모드)", () => {
   it("marks all six fields as required, in order", async () => {
     base([]);
     renderAt(tree, "/projects/new");
-    await userEvent.click(screen.getByRole("button", { name: "전사 목록에 없음 · 직접 입력" }));
+    await userEvent.click(screen.getByRole("button", { name: "Not in ERP · Enter manually" }));
     const els = LABELS.map((l) => screen.getByText(l, { selector: "label" }));
     els.forEach((el) => expect(el).toHaveClass("ant-form-item-required"));
     // Labels come in this order on the page.
@@ -314,8 +313,8 @@ describe("ProjectNewPage (S3 신규 모드)", () => {
   });
 
   it.each([
-    ["code", "이미 다른 Project가 쓰는 Project Code입니다"],
-    ["plmCode", "이미 등록된 PLM Project Code입니다"],
+    ["code", "Another Project already uses this Project Code"],
+    ["plmCode", "This PLM Project Code is already in use"],
   ])("links to the project that already uses the %s", async (field, message) => {
     base([CHIP]);
     server.use(
@@ -331,11 +330,11 @@ describe("ProjectNewPage (S3 신규 모드)", () => {
       ),
     );
     renderAt(tree, "/projects/new");
-    await userEvent.click(screen.getByLabelText("전사 Project 검색"));
+    await userEvent.click(screen.getByLabelText("Search ERP Projects"));
     await userEvent.click(await screen.findByTitle(CHIP_ITEM));
-    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText(message)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "그 Project 열기" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Open that Project" })).toHaveAttribute(
       "href",
       "/projects/3",
     );
@@ -360,7 +359,7 @@ describe("ProjectNewPage (S3 신규 모드)", () => {
       expect(screen.getByLabelText("PLM Project Code")).toHaveValue("PLM-0020");
       expect(screen.getByLabelText("Project NickName")).toBeEnabled();
       expect(screen.getByLabelText("PRA Date")).toHaveValue("2026-11-30");
-      expect(screen.getByRole("button", { name: "저장" })).toBeEnabled();
+      expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
     });
 
     it("shows the already-registered notice for a registered row", async () => {
@@ -368,9 +367,9 @@ describe("ProjectNewPage (S3 신규 모드)", () => {
       byPlm({ ...ERP, registeredProjectId: 9 });
       renderAt(tree, "/projects/new?plmCode=PLM-0020");
       expect(
-        await screen.findByText("이 전사 Project는 이미 등록되어 있습니다"),
+        await screen.findByText("This ERP Project has already been added"),
       ).toBeInTheDocument();
-      expect(screen.getByRole("link", { name: "이미 등록된 Project 열기" })).toHaveAttribute(
+      expect(screen.getByRole("link", { name: "Open the existing Project" })).toHaveAttribute(
         "href",
         "/projects/9",
       );
@@ -380,7 +379,7 @@ describe("ProjectNewPage (S3 신규 모드)", () => {
       base();
       byPlm(null);
       renderAt(tree, "/projects/new?plmCode=NOPE");
-      expect(await screen.findByText("전사에서 찾을 수 없습니다")).toBeInTheDocument();
+      expect(await screen.findByText("Not found in ERP")).toBeInTheDocument();
       expect(screen.queryByLabelText("PLM Project Name")).not.toBeInTheDocument();
     });
 
@@ -393,7 +392,7 @@ describe("ProjectNewPage (S3 신규 모드)", () => {
             path="/projects/new"
             element={
               <>
-                <Link to="/projects/new">Project 추가</Link>
+                <Link to="/projects/new">Add Project</Link>
                 <ProjectNewPage />
               </>
             }
@@ -402,7 +401,7 @@ describe("ProjectNewPage (S3 신규 모드)", () => {
         "/projects/new?plmCode=PLM-0020",
       );
       expect(await screen.findByLabelText("PLM Project Name")).toHaveValue("B-Sensor Line");
-      await userEvent.click(screen.getByRole("link", { name: "Project 추가" }));
+      await userEvent.click(screen.getByRole("link", { name: "Add Project" }));
       await waitFor(() =>
         expect(screen.queryByLabelText("PLM Project Name")).not.toBeInTheDocument(),
       );
@@ -492,12 +491,12 @@ describe("ProjectNewPage (S3 신규 모드)", () => {
       byName([], [ERP, TWIN]);
       renderAt(routes, `/projects/new?plmName=${encodeURIComponent(NAME)}`);
       expect(await screen.findByTitle(TWIN_ITEM)).toBeInTheDocument();
-      expect(screen.getByLabelText("전사 Project 검색")).toHaveValue(NAME);
+      expect(screen.getByLabelText("Search ERP Projects")).toHaveValue(NAME);
       await waitFor(() => expect(shownItems()).toEqual([ERP_ITEM, TWIN_ITEM, LIKE_ITEM]));
       expect(screen.queryByLabelText("PLM Project Name")).not.toBeInTheDocument();
 
       // A search of the PM's own is a plain search.
-      await userEvent.type(screen.getByLabelText("전사 Project 검색"), " 2");
+      await userEvent.type(screen.getByLabelText("Search ERP Projects"), " 2");
       await waitFor(() => expect(shownItems()).toEqual([LIKE_ITEM]));
       await userEvent.click(screen.getByTitle(LIKE_ITEM));
       expect(await screen.findByLabelText("PLM Project Name")).toHaveValue("B-Sensor Line 2");
@@ -507,24 +506,24 @@ describe("ProjectNewPage (S3 신규 모드)", () => {
       base();
       byName([], []);
       renderAt(routes, `/projects/new?plmName=${encodeURIComponent("Nope Line")}`);
-      expect(await screen.findByText("전사에서 찾을 수 없습니다")).toBeInTheDocument();
-      expect(screen.getByLabelText("전사 Project 검색")).toHaveValue("Nope Line");
+      expect(await screen.findByText("Not found in ERP")).toBeInTheDocument();
+      expect(screen.getByLabelText("Search ERP Projects")).toHaveValue("Nope Line");
     });
 
     it("keeps the search and direct entry disabled until the name is resolved", async () => {
       base();
       server.use(http.get(`${API}/projects/by-plm-name`, () => delay("infinite")));
       renderAt(routes, `/projects/new?plmName=${encodeURIComponent(NAME)}`);
-      expect(await screen.findByLabelText("전사 Project 검색")).toBeDisabled();
-      expect(screen.getByRole("button", { name: "전사 목록에 없음 · 직접 입력" })).toBeDisabled();
+      expect(await screen.findByLabelText("Search ERP Projects")).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Not in ERP · Enter manually" })).toBeDisabled();
     });
 
     it("falls back to the search with the name when resolving fails", async () => {
       base();
       byName([], [], 500);
       renderAt(routes, `/projects/new?plmName=${encodeURIComponent(NAME)}`);
-      await waitFor(() => expect(screen.getByLabelText("전사 Project 검색")).toHaveValue(NAME));
-      expect(screen.queryByText("전사에서 찾을 수 없습니다")).not.toBeInTheDocument();
+      await waitFor(() => expect(screen.getByLabelText("Search ERP Projects")).toHaveValue(NAME));
+      expect(screen.queryByText("Not found in ERP")).not.toBeInTheDocument();
     });
 
     it("uses only plmCode when both are given", async () => {
@@ -540,8 +539,30 @@ describe("ProjectNewPage (S3 신규 모드)", () => {
       base();
       const asked = byName([7], []);
       renderAt(routes, "/projects/new?plmName=%20%20");
-      expect(await screen.findByLabelText("전사 Project 검색")).toHaveValue("");
+      expect(await screen.findByLabelText("Search ERP Projects")).toHaveValue("");
       expect(asked).toEqual([]);
     });
+  });
+});
+
+// P9zze (ADR-0040): Add Project is in English.
+describe("ProjectNewPage in English (P9zze)", () => {
+  it("shows no Korean in the ERP search, a chosen ERP Project and manual entry", async () => {
+    base([CHIP, ERP], 1);
+    renderAt(tree, "/projects/new");
+    await userEvent.click(screen.getByLabelText("Search ERP Projects"));
+    await screen.findByText(/Showing \d+ of/);
+    expect(hangulIn(document.body)).toEqual([]);
+    await userEvent.click(screen.getByTitle(CHIP_ITEM));
+    await screen.findByText(/ERP values/);
+    expect(hangulIn(document.body)).toEqual([]);
+  });
+
+  it("shows no Korean when nothing in ERP matches", async () => {
+    base([]);
+    renderAt(tree, "/projects/new");
+    await userEvent.click(screen.getByRole("button", { name: "Not in ERP · Enter manually" }));
+    await screen.findByText("Manual entry (LOCAL)");
+    expect(hangulIn(document.body)).toEqual([]);
   });
 });

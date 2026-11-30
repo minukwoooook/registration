@@ -28,7 +28,7 @@ STATUSES = ("IN_PROGRESS", "INCOMPLETE", "DONE", "DEACTIVATED")
 def _system_or_404(conn, system_id: int) -> SystemOut:
     s = systems.get(conn, system_id)
     if s is None:
-        raise ApiError(404, "NOT_FOUND", "System이 없습니다")
+        raise ApiError(404, "NOT_FOUND", "System not found")
     return s
 
 
@@ -157,7 +157,10 @@ def registration_list(
 
 def _bad(reason: str, field: str = "regs") -> ApiError:
     return ApiError(
-        400, "VALIDATION_FAILED", "비교 대상을 확인하세요", [{"field": field, "reason": reason}]
+        400,
+        "VALIDATION_FAILED",
+        "Check what you're comparing",
+        [{"field": field, "reason": reason}],
     )
 
 

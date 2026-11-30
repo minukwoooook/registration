@@ -17,7 +17,7 @@ import {
 import { execute } from "../helpers/db";
 import { shell } from "../helpers/shell";
 
-// P9e 통합 테스트: S5 저장 결과 배너와 "저장됨 ✓", S4 안내와 S4 → S5 배너, S3 남은 일 패널과
+// P9e 통합 테스트: S5 저장 결과 배너와 "Saved ✓", S4 안내와 S4 → S5 배너, S3 남은 일 패널과
 // 표의 [수정] 버튼(ADR-0039), S1 "추가 추천" 열 없음. 단계 표시(Project → Revision → System)는 어디에도 없다.
 
 const PM = { "X-User-Id": "pm01" };
@@ -98,32 +98,32 @@ test("S5: a save is answered in place: 남은 필수 N, 첫 빈 칸으로 이동
   const banner = (text: string) => app.getByText(text, { exact: true });
 
   // nothing changed: a disabled 저장됨 ✓ instead of a dead 저장, and no banner, no step indicator
-  await expect(app.getByRole("button", { name: "저장됨 ✓" })).toBeDisabled();
-  await expect(app.getByText(/저장했습니다/)).toHaveCount(0);
+  await expect(app.getByRole("button", { name: "Saved ✓" })).toBeDisabled();
+  await expect(app.getByText(/^(✓ )?Saved( ·|$)/)).toHaveCount(0);
   await expect(app.locator("ol")).toHaveCount(0);
 
   // one of two required cells: the screen stays, says what is left and can jump to it
   await app.getByLabel(/A 값/).fill("x");
-  await app.getByRole("button", { name: "저장", exact: true }).click();
+  await app.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
-    banner("저장했습니다 · 필수 항목 1개가 남았습니다"),
+    banner("Saved · 1 required field left"),
   ).toBeVisible();
   await expect(route).toContainText(`/registrations/${reg.id}`);
-  await expect(app.getByRole("button", { name: "저장됨 ✓" })).toBeDisabled();
-  await app.getByRole("button", { name: "첫 빈 칸으로 이동" }).click();
+  await expect(app.getByRole("button", { name: "Saved ✓" })).toBeDisabled();
+  await app.getByRole("button", { name: "Go to first empty field" }).click();
   await expect(app.locator('[data-input][data-focused="true"]')).toContainText(
     "B 값",
   );
 
   // editing again drops the banner; the last required cell completes it
   await app.getByLabel(/B 값/).fill("y");
-  await expect(app.getByText(/저장했습니다/)).toHaveCount(0);
-  await app.getByRole("button", { name: "저장", exact: true }).click();
-  await expect(banner("✓ 저장했습니다 · 등록 완료 상태입니다")).toBeVisible();
+  await expect(app.getByText(/^(✓ )?Saved( ·|$)/)).toHaveCount(0);
+  await app.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(banner("✓ Saved · Registered")).toBeVisible();
   await expect(
-    app.getByRole("button", { name: "첫 빈 칸으로 이동" }),
+    app.getByRole("button", { name: "Go to first empty field" }),
   ).toHaveCount(0);
-  await app.getByRole("button", { name: "Project로 돌아가기" }).click();
+  await app.getByRole("button", { name: "Back to Project page" }).click();
   await expect(route).toContainText(`/projects/${prj.id}`);
 });
 
@@ -135,33 +135,33 @@ test("S4: the page says how it works; the last step opens S5 with the save resul
   const prj = await localProject(request);
 
   const app = await open(page, `/projects/${prj.id}`);
-  await app.getByRole("link", { name: "+ System 추가" }).click();
+  await app.getByRole("link", { name: "+ Add System" }).click();
   await expect(
     app.getByText(
-      "추가할 System을 고르세요. Revision별 System은 Revision도 고릅니다. [정보 입력으로]를 누르면 입력 화면이 열리고, 저장해야 추가됩니다.",
+      "Choose a System to add, and a Revision for per-Revision Systems. [Enter details] opens the form; the System is added when you save.",
     ),
   ).toBeVisible();
 
   // before a pick: no settings and no button; the pick opens them right under its row
   await expect(
-    app.getByRole("button", { name: "정보 입력으로 →" }),
+    app.getByRole("button", { name: "Enter details →" }),
   ).toHaveCount(0);
 
-  await app.getByLabel("System 이름 검색").fill(sys.code);
-  await app.getByRole("radio", { name: `${sys.name} 선택` }).check();
-  const panel = app.getByRole("region", { name: `${sys.name} 추가 설정` });
-  await panel.getByRole("button", { name: "정보 입력으로 →" }).click();
+  await app.getByLabel("Search System name").fill(sys.code);
+  await app.getByRole("radio", { name: `Select ${sys.name}` }).check();
+  const panel = app.getByRole("region", { name: `Settings for adding ${sys.name}` });
+  await panel.getByRole("button", { name: "Enter details →" }).click();
 
   // nothing is registered yet: the input step says so, and saving registers it
   await expect(
-    app.getByText("아직 저장 전입니다. 저장해야 추가됩니다"),
+    app.getByText("Not saved yet. The System is added when you save."),
   ).toBeVisible();
-  await app.getByRole("button", { name: "저장하고 추가" }).click();
+  await app.getByRole("button", { name: "Save and add" }).click();
   await expect(page.getByTestId("route")).toContainText("/registrations/");
   await expect(
-    app.getByText("저장했습니다 · 필수 항목 2개가 남았습니다", { exact: true }),
+    app.getByText("Saved · 2 required fields left", { exact: true }),
   ).toBeVisible();
-  await expect(app.getByRole("button", { name: "저장됨 ✓" })).toBeDisabled();
+  await expect(app.getByRole("button", { name: "Saved ✓" })).toBeDisabled();
 });
 
 test("S3: the 남은 일 panel counts 입력 필요 first and 추가 필요 next, and leads to S5 / S4", async ({
@@ -207,19 +207,19 @@ test("S3: the 남은 일 panel counts 입력 필요 first and 추가 필요 next
 
   const app = await open(page, `/projects/${prj.id}`);
   const route = page.getByTestId("route");
-  const panel = app.getByRole("region", { name: "남은 일" });
-  const add = panel.getByRole("link", { name: `${perf.name} EVT1 추가하기` });
+  const panel = app.getByRole("region", { name: "To-do" });
+  const add = panel.getByRole("link", { name: `Add ${perf.name} EVT1` });
 
   // counts: 입력 필요 left, 추가 필요 right; one list, 입력 필요 line first (ADR-0039).
   // Two lines: nothing folds
-  await expect(panel.getByRole("group", { name: "남은 일 집계" })).toHaveText(
-    "입력 필요1추가 필요1",
+  await expect(panel.getByRole("group", { name: "To-do counts" })).toHaveText(
+    "Needs input1Needs adding1",
   );
   const lines = panel.getByRole("listitem");
   await expect(lines).toHaveCount(2);
-  await expect(lines.first()).toContainText(`${bus.name}필수 1개 입력 필요`);
+  await expect(lines.first()).toContainText(`${bus.name}1 required field left`);
   await expect(
-    panel.getByText("ML2(26-11-20)까지 추가 필요 · 10일 남음", { exact: true }),
+    panel.getByText("Add by ML2 (26-11-20) · D-10", { exact: true }),
   ).toBeVisible();
   await expect(panel.getByRole("button")).toHaveCount(0);
 
@@ -227,12 +227,12 @@ test("S3: the 남은 일 panel counts 입력 필요 first and 추가 필요 next
   // button, no recommendation card, no Project → Revision → System steps
   const common = app
     .locator(".ant-card")
-    .filter({ hasText: "Project 공통 System" });
+    .filter({ hasText: "Per-Project Systems" });
   await expect(
-    common.getByRole("link", { name: `${bus.name} Project 공통 수정` }),
+    common.getByRole("link", { name: `Edit ${bus.name} Per Project` }),
   ).toHaveAttribute("href", `/registrations/${busReg.id}`);
-  await expect(common.getByText("필수 1개", { exact: true })).toBeVisible();
-  await expect(app.getByText(/입력하기/)).toHaveCount(0);
+  await expect(common.getByText("1 required", { exact: true })).toBeVisible();
+  await expect(app.getByText(/입력하기|Enter details/)).toHaveCount(0);
   await expect(app.getByText("추천 System · 아직 등록되지 않음")).toHaveCount(
     0,
   );
@@ -247,15 +247,15 @@ test("S3: the 남은 일 panel counts 입력 필요 first and 추가 필요 next
   // the panel's [수정] and the table's [수정] open that Registration
   let again = await open(page, `/projects/${prj.id}`);
   await again
-    .getByRole("region", { name: "남은 일" })
-    .getByRole("link", { name: `${bus.name} 수정` })
+    .getByRole("region", { name: "To-do" })
+    .getByRole("link", { name: `Edit ${bus.name}` })
     .click();
   await expect(route).toContainText(`/registrations/${busReg.id}`);
   again = await open(page, `/projects/${prj.id}`);
   await again
     .locator(".ant-card")
-    .filter({ hasText: "Project 공통 System" })
-    .getByRole("link", { name: `${bus.name} Project 공통 수정` })
+    .filter({ hasText: "Per-Project Systems" })
+    .getByRole("link", { name: `Edit ${bus.name} Per Project` })
     .click();
   await expect(route).toContainText(`/registrations/${busReg.id}`);
 
@@ -263,17 +263,17 @@ test("S3: the 남은 일 panel counts 입력 필요 first and 추가 필요 next
   const s1 = await open(page, `/overview?status=all&q=${code}`);
   const row = s1.getByRole("row").filter({ hasText: code });
   await expect(row).toBeVisible();
-  await expect(s1.getByRole("columnheader", { name: "남은 일" })).toBeVisible();
+  await expect(s1.getByRole("columnheader", { name: "To-do" })).toBeVisible();
   await expect(s1.getByRole("columnheader", { name: "추가 추천" })).toHaveCount(
     0,
   );
   await expect(
-    row.getByRole("link", { name: `${perf.name} EVT1 추가하기` }),
-  ).toContainText("ML2(26-11-20)까지 추가 필요 · 10일 남음");
-  await expect(row.getByRole("link", { name: /정보 입력$/ })).toHaveCount(1);
+    row.getByRole("link", { name: `Add ${perf.name} EVT1` }),
+  ).toContainText("Add by ML2 (26-11-20) · D-10");
+  await expect(row.getByRole("link", { name: /^Enter details for / })).toHaveCount(1);
   await expect(
     s1.getByText(
-      "Project를 찾고, 필요한 System을 추가하거나 정보를 입력하세요.",
+      "Find a Project, then add the Systems it needs or enter their details.",
     ),
   ).toBeVisible();
 });
@@ -287,11 +287,11 @@ test("S3: a Project with nothing to input says so, without calling anything fini
   await register(request, sys.id, prj.id);
 
   const app = await open(page, `/projects/${prj.id}`);
-  const panel = app.getByRole("region", { name: "남은 일" });
-  await expect(panel.getByText("현재 입력·추가 요청이 없습니다")).toBeVisible();
-  await expect(panel.getByRole("group", { name: "남은 일 집계" })).toHaveText(
-    "입력 필요0",
+  const panel = app.getByRole("region", { name: "To-do" });
+  await expect(panel.getByText("Nothing to enter or add right now")).toBeVisible();
+  await expect(panel.getByRole("group", { name: "To-do counts" })).toHaveText(
+    "Needs input0",
   );
-  await expect(panel.getByText(/끝났|완료/)).toHaveCount(0);
+  await expect(panel.getByText(/끝났|완료|all done|complete/i)).toHaveCount(0);
   await expect(panel.getByRole("button")).toHaveCount(0);
 });

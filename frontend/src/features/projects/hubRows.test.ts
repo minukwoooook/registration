@@ -132,10 +132,10 @@ describe("remainingWork", () => {
         a.reason,
       ]),
     ).toEqual([
-      ["Jira", null, null, 20, "필수 2개 입력 필요"],
-      ["Perf", "EVT0", 11, 43, "필수 4개 입력 필요"],
-      ["Alpha", "EVT1", 12, 42, "필수 3개 입력 필요"],
-      ["Zed", "EVT1", 12, 41, "필수 1개 입력 필요"],
+      ["Jira", null, null, 20, "2 required fields left"],
+      ["Perf", "EVT0", 11, 43, "4 required fields left"],
+      ["Alpha", "EVT1", 12, 42, "3 required fields left"],
+      ["Zed", "EVT1", 12, 41, "1 required field left"],
     ]);
   });
 
@@ -148,7 +148,7 @@ describe("remainingWork", () => {
       revisionMatrix: [],
       recommendedOnly: [],
     };
-    expect(remainingWork(hub).needInput.map((a) => a.reason)).toEqual(["입력 필요"]);
+    expect(remainingWork(hub).needInput.map((a) => a.reason)).toEqual(["Needs input"]);
   });
 
   it("lists the due alarms of unregistered cells only, naming the target, most urgent reason first", () => {
@@ -156,9 +156,9 @@ describe("remainingWork", () => {
     expect(
       needAdd.map((a) => [a.name, a.target, a.revisionId, a.reason, a.daysLeft, a.systemId]),
     ).toEqual([
-      ["Wiki", null, null, "ML1(26-09-29)까지 추가 필요 · 5일 남음", 5, 8],
-      ["Alpha", "EVT0", 11, "ML2(26-09-29)까지 추가 필요 · 3일 지남", -3, 6],
-      ["PowerSim", "EVT1", 12, "ML4(26-09-29)까지 추가 필요 · 오늘", 0, 11],
+      ["Wiki", null, null, "Add by ML1 (26-09-29) · D-5", 5, 8],
+      ["Alpha", "EVT0", 11, "Add by ML2 (26-09-29) · D+3", -3, 6],
+      ["PowerSim", "EVT1", 12, "Add by ML4 (26-09-29) · D-day", 0, 11],
     ]);
   });
 
@@ -185,7 +185,7 @@ describe("remainingWork", () => {
     };
     expect(
       remainingWork(hub).needAdd.map((a) => [a.name, a.target, a.revisionId, a.reason]),
-    ).toEqual([["ABC", null, null, "Perf의 선행 시스템"]]);
+    ).toEqual([["ABC", null, null, "Required by Perf"]]);
   });
 
   it("lists a missing PR predecessor in each Revision; with an alarm too, one line gives both", () => {
@@ -211,8 +211,8 @@ describe("remainingWork", () => {
       ],
     };
     expect(remainingWork(hub).needAdd.map((a) => [a.target, a.reason, a.daysLeft])).toEqual([
-      ["EVT0", "Portal의 선행 시스템", null],
-      ["EVT1", "ML2(26-09-29)까지 추가 필요 · 2일 남음 · Portal의 선행 시스템", 2],
+      ["EVT0", "Required by Portal", null],
+      ["EVT1", "Add by ML2 (26-09-29) · D-2 · Required by Portal", 2],
     ]);
   });
 
@@ -226,7 +226,7 @@ describe("remainingWork", () => {
 describe("removesRegistrations", () => {
   it("warns of the Registrations a delete removes, and says nothing for none", () => {
     expect(removesRegistrations(3)).toBe(
-      "추가된 System 3건과 입력값도 함께 지워지며 되돌릴 수 없습니다.",
+      "3 added Systems and their values are deleted too. This can't be undone.",
     );
     expect(removesRegistrations(0)).toBe("");
   });

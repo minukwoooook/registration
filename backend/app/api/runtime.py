@@ -28,7 +28,7 @@ router = APIRouter(prefix="/runtime")
 
 def _bad(field: str, reason: str) -> ApiError:
     return ApiError(
-        400, "VALIDATION_FAILED", "실행 대상을 확인하세요", [{"field": field, "reason": reason}]
+        400, "VALIDATION_FAILED", "Check the target", [{"field": field, "reason": reason}]
     )
 
 
@@ -36,12 +36,12 @@ def _ctx(conn: oracledb.Connection, body: RuntimeIn) -> Ctx:
     system = systems.get(conn, body.system_id)
     version = versioning.get_version(conn, body.version_id)
     if system is None or version is None or version.system_id != system.id:
-        raise ApiError(404, "NOT_FOUND", "System 버전이 없습니다")
+        raise ApiError(404, "NOT_FOUND", "System version not found")
     if version.state == "DRAFT":
-        raise ApiError(404, "NOT_FOUND", "발행된 버전이 아닙니다")
+        raise ApiError(404, "NOT_FOUND", "Not a published version")
     project = projects.get(conn, body.project_id)
     if project is None:
-        raise ApiError(404, "NOT_FOUND", "Project가 없습니다")
+        raise ApiError(404, "NOT_FOUND", "Project not found")
     revision = None
     if body.revision_id is not None and body.revision_name is not None:
         raise _bad("revisionName", "REVISION_ID_AND_NAME")
@@ -60,7 +60,7 @@ def _ctx(conn: oracledb.Connection, body: RuntimeIn) -> Ctx:
 
 def _input(ctx: Ctx, key: str | None) -> InputDef:
     if key not in ctx.inputs:
-        raise ApiError(404, "NOT_FOUND", "Input이 없습니다")
+        raise ApiError(404, "NOT_FOUND", "Input not found")
     return ctx.inputs[key][0]
 
 
@@ -111,7 +111,7 @@ def subcat_candidates(
     ctx = _ctx(conn, body)
     section = ctx.section(body.section_key or "")
     if section is None or section.subcat_type is None:
-        raise ApiError(404, "NOT_FOUND", "Sub Category Section이 없습니다")
+        raise ApiError(404, "NOT_FOUND", "Sub Category Section not found")
     pairs, truncated = runtime.candidates(
         conn, ctx, section, _lookup(body.form_values), user.user_id
     )

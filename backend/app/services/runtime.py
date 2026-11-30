@@ -67,7 +67,7 @@ class InputsEmpty(ApiError):
         super().__init__(
             400,
             "VALIDATION_FAILED",
-            "참조하는 입력이 비어 있습니다",
+            "A field this depends on is empty",
             [{"inputKey": k, "item": i, "reason": "INPUT_EMPTY"} for k, i in cells],
         )
 
@@ -151,14 +151,14 @@ def _sql_action(conn, sql: str, b: dict) -> tuple[str, str]:
         result = query_executor.execute(conn, sql, QueryPurpose.ACTION, b)
     except QueryRejected as e:
         detail = ", ".join(f"{f['reason']} {f['detail'] or ''}".strip() for f in e.fields)
-        return "ERROR", f"확인 쿼리 실행 실패: {detail}"
+        return "ERROR", f"Check query failed: {detail}"
     if not result.rows:
-        return "FAIL", "확인 결과가 없습니다"
+        return "FAIL", "The check returned no result"
     row = result.rows[0]
     status = str(row[result.columns.index("STATUS")] or "").upper()
     message = row[result.columns.index("MESSAGE")]
     if status not in ("OK", "FAIL"):
-        return "ERROR", f"확인 쿼리의 STATUS가 OK/FAIL이 아닙니다: {status}"
+        return "ERROR", f"Check query STATUS must be OK or FAIL: {status}"
     return status, "" if message is None else str(message)
 
 
@@ -166,7 +166,7 @@ def _plugin_action(inp: InputDef, b: dict, item: str | None, user_id: str) -> tu
     key = (_attr(inp, "action_key") or [""])[0]
     plugin = registry.get(key)
     if plugin is None:
-        return "ERROR", f"등록되지 않은 플러그인입니다: {key}"
+        return "ERROR", f"Unknown plugin: {key}"
     values = {k[3:]: v for k, v in b.items() if k.startswith("in_")}
     params = {
         a.key[len(PARAM_PREFIX) :]: render(a.values[0], values)
@@ -179,15 +179,15 @@ def _plugin_action(inp: InputDef, b: dict, item: str | None, user_id: str) -> tu
     try:
         status, message = plugin.run(params, ctx)
     except Exception as e:  # a plugin failing is an execution error, not a server error
-        return "ERROR", f"플러그인 실행 실패: {e}"
-    return (status, message) if status in ("OK", "FAIL") else ("ERROR", f"잘못된 결과: {status}")
+        return "ERROR", f"Plugin failed: {e}"
+    return (status, message) if status in ("OK", "FAIL") else ("ERROR", f"Invalid result: {status}")
 
 
 def candidates(conn, ctx: "Ctx", section: SectionDef, lookup: Lookup, user_id: str):
     """Item candidates of a listed Sub Category Section as (value, label). Raises QueryRejected."""
     query_id = ctx.list_queries.get(section.subcat_type or "")
     if query_id is None:
-        raise ApiError(404, "NOT_FOUND", "목록이 있는 Sub Category Section이 아닙니다")
+        raise ApiError(404, "NOT_FOUND", "This Sub Category Section has no list")
     b = {
         "project_code": ctx.project.code,
         "revision": ctx.revision.name if ctx.revision else None,

@@ -5,7 +5,7 @@ import { C } from "../../app/theme";
 
 import type { HubActionKind } from "./hubRows";
 
-const TEXT: Record<HubActionKind, string> = { edit: "수정", view: "보기", add: "+ 추가" };
+const TEXT: Record<HubActionKind, string> = { edit: "Edit", view: "View", add: "+ Add" };
 const ICON = { edit: <EditOutlined />, view: <EyeOutlined />, add: null };
 
 const base: CSSProperties = {

@@ -427,7 +427,7 @@ def _bad(field_name: str, reason: str) -> ApiError:
     return ApiError(
         400,
         "VALIDATION_FAILED",
-        "추가할 대상을 확인하세요",
+        "Check what you're adding",
         [{"field": field_name, "reason": reason}],
     )
 
@@ -456,14 +456,14 @@ def check_target(
     `revision_name` (instead of `revision_id`) names a Revision that may not exist yet."""
     system = systems.get(conn, system_id)
     if system is None:
-        raise ApiError(404, "NOT_FOUND", "System이 없습니다")
+        raise ApiError(404, "NOT_FOUND", "System not found")
     project = projects.get(conn, project_id)
     if project is None:
-        raise ApiError(404, "NOT_FOUND", "Project가 없습니다")
+        raise ApiError(404, "NOT_FOUND", "Project not found")
     if system.latest_version_id is None:
-        raise ApiError(409, "RULE_VIOLATION", "발행된 버전이 없는 System입니다")
+        raise ApiError(409, "RULE_VIOLATION", "This System has no published version")
     if not system.use:
-        raise ApiError(409, "RULE_VIOLATION", "사용 중지된 System은 새로 추가할 수 없습니다")
+        raise ApiError(409, "RULE_VIOLATION", "Retired Systems can't be added")
     revision = None
     if revision_id is not None and revision_name is not None:
         raise _bad("revisionName", "REVISION_ID_AND_NAME")
@@ -485,7 +485,7 @@ def already_added(reg_id: int) -> ApiError:
     return ApiError(
         409,
         "RULE_VIOLATION",
-        "이미 추가된 System입니다",
+        "This System is already added",
         [{"field": "systemId", "reason": "ALREADY_ADDED", "detail": str(reg_id)}],
     )
 
@@ -616,7 +616,7 @@ def _apply(
             continue
         changes.append((c, _in_option_order(inp, values)))
     if errors:
-        raise ApiError(400, "VALIDATION_FAILED", "입력값을 확인하세요", errors)
+        raise ApiError(400, "VALIDATION_FAILED", "Check your input", errors)
 
     # Cells this save really changes, then the checks that need queries, before any write.
     pending: dict[Cell, tuple[list[str], str]] = {
@@ -632,7 +632,7 @@ def _apply(
     errors = _check_new_items(conn, ctx, state, body, user_id)
     errors += _check_query_options(conn, ctx, active, changed, after, user_id)
     if errors:
-        raise ApiError(400, "VALIDATION_FAILED", "입력값을 확인하세요", errors)
+        raise ApiError(400, "VALIDATION_FAILED", "Check your input", errors)
     verified = _rerun_actions(
         conn, ctx, state, active, pending, changed, after, user_id, invalidated
     )
@@ -780,7 +780,7 @@ def _rerun_actions(
         try:
             status, message = runtime.action(conn, ctx, inp, cell[1], after, user_id)
         except runtime.InputsEmpty:
-            status, message = "ERROR", "참조하는 입력이 비어 있습니다"
+            status, message = "ERROR", "A field this depends on is empty"
         if status == "OK":
             verified.append(cell)
             continue
@@ -801,7 +801,7 @@ def set_support_period(conn, reg_id: int, body: SupportPeriodPatch, user: Curren
         raise ApiError(
             400,
             "VALIDATION_FAILED",
-            "시작일은 종료일보다 늦을 수 없습니다",
+            "The start date can't be after the end date",
             [{"field": "supportStart", "reason": "AFTER_END"}],
         )
 
@@ -826,7 +826,7 @@ def set_support_period(conn, reg_id: int, body: SupportPeriodPatch, user: Curren
 def reg_or_404(conn, reg_id: int) -> RegRow:
     reg = repo.get(conn, reg_id)
     if reg is None:
-        raise ApiError(404, "NOT_FOUND", "Registration이 없습니다")
+        raise ApiError(404, "NOT_FOUND", "Registration not found")
     return reg
 
 
@@ -842,7 +842,7 @@ def editable_or_409(conn, reg_id: int) -> RegRow:
     (spec → 비활성화 / 해제)."""
     reg = reg_or_404(conn, reg_id)
     if reg.status == "DEACTIVATED":
-        raise ApiError(409, "RULE_VIOLATION", "비활성인 System은 수정할 수 없습니다")
+        raise ApiError(409, "RULE_VIOLATION", "A deactivated System can't be edited")
     return reg
 
 
@@ -1057,7 +1057,7 @@ def delete_with(conn, plan: DeleteDryRun, user_id: str) -> None:
         raise ApiError(
             409,
             "RULE_VIOLATION",
-            "삭제할 수 없는 Registration이 있습니다",
+            "Some Systems can't be deleted",
             [
                 {"field": "registrations", "reason": "NOT_DELETABLE", "detail": str(r.id)}
                 for r in plan.registrations
@@ -1090,7 +1090,7 @@ def delete_one(conn, reg_id: int, user: CurrentUser, *, dry_run_only: bool) -> R
         return plan
     if not plan.deletable:
         raise ApiError(
-            409, "RULE_VIOLATION", "직접 입력한 값이 있는 Registration은 ADMIN만 지울 수 있습니다"
+            409, "RULE_VIOLATION", "Only an ADMIN can delete a System with entered values"
         )
     _delete(conn, reg, user.user_id)
     sync_successors(conn, reg, user.user_id, "PRED_DELETE")
@@ -1107,7 +1107,7 @@ def set_deactivated(conn, reg_id: int, deactivated: bool, user: CurrentUser) -> 
         raise ApiError(
             409,
             "RULE_VIOLATION",
-            "이미 비활성입니다" if deactivated else "비활성 상태가 아닙니다",
+            "Already deactivated" if deactivated else "Not deactivated",
         )
     flag = "Y" if deactivated else "N"
     repo.add_event(conn, reg_id, "DEACTIVATE", None, flag, "MANUAL", user.user_id)
@@ -1132,7 +1132,7 @@ def _decode_cursor(cursor: str) -> repo.Cursor:
         return datetime.fromisoformat(at), kind, int(hist_id)
     except ValueError:  # also bad base64 and bad UTF-8
         raise ApiError(
-            400, "VALIDATION_FAILED", "잘못된 cursor입니다", [{"field": "cursor", "reason": "BAD"}]
+            400, "VALIDATION_FAILED", "Invalid cursor", [{"field": "cursor", "reason": "BAD"}]
         ) from None
 
 

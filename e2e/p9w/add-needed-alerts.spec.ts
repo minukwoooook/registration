@@ -63,20 +63,20 @@ test("S1 counts a missing predecessor like S3, and its 남은 일 card opens S4 
   const hub = await open(page, `/projects/${projectId}`);
   await expect(
     hub
-      .getByRole("region", { name: "남은 일" })
-      .getByRole("group", { name: "남은 일 집계" }),
-  ).toContainText("추가 필요1");
+      .getByRole("region", { name: "To-do" })
+      .getByRole("group", { name: "To-do counts" }),
+  ).toContainText("Needs adding1");
 
   // S1: the same 추가 필요 1 in the summary and as a card in the row
   const app = await open(page, `/overview?q=${code}&summary=1`);
-  await expect(app.getByRole("region", { name: "현황 요약" })).toContainText(
-    "추가 필요1",
+  await expect(app.getByRole("region", { name: "Summary" })).toContainText(
+    "Needs adding1",
   );
   const row = app.getByRole("row").filter({ hasText: code });
   const chip = row.getByRole("link", {
-    name: `${base.name} Project 공통 추가하기`,
+    name: `Add ${base.name} Per Project`,
   });
-  await expect(chip).toContainText(`${succ.name}의 선행 시스템`);
+  await expect(chip).toContainText(`Required by ${succ.name}`);
   await chip.click();
   await expect(page.getByTestId("route")).toContainText(
     `/projects/${projectId}/systems/new?system=${base.id}`,

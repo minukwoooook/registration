@@ -7,6 +7,7 @@ import { message } from "antd";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EmbedLookup, Form, Hub } from "../../api/types";
 import { server } from "../../mocks/server";
+import { hangulIn } from "../../test/hangul";
 import { CARD, LOOKUPS } from "../../test/projectFixtures";
 import { API, newQueryClient } from "../../test/render";
 import { EmbedEntryPage } from "./EmbedEntryPage";
@@ -156,11 +157,13 @@ describe("EmbedEntryPage (S5-E)", () => {
     show();
     expect(await screen.findByRole("heading", { name: "Bus Config" })).toBeInTheDocument();
     expect(screen.getByText("A칩 (PRJ1) / EVT2")).toBeInTheDocument();
-    expect(screen.getByText("아직 저장 전입니다. 저장해야 추가됩니다")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "저장하고 추가" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "← System 선택" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "이 System 제외" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "나중에 입력" })).not.toBeInTheDocument();
+    expect(
+      screen.getByText("Not saved yet. The System is added when you save."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save and add" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "← Choose System" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Skip this System" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Enter later" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
@@ -179,7 +182,7 @@ describe("EmbedEntryPage (S5-E)", () => {
     );
     show();
     await userEvent.type(await screen.findByLabelText(/A 값/), "x");
-    await userEvent.click(screen.getByRole("button", { name: "저장하고 추가" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save and add" }));
     await waitFor(() =>
       expect(body).toEqual({
         systemId: 3,
@@ -211,12 +214,12 @@ describe("EmbedEntryPage (S5-E)", () => {
     show({ ...FOUND, revisionId: null, revisionName: "EVT2" });
     expect(
       await screen.findByText(
-        "EVT2는 이 Project에 아직 없습니다. 저장하면 Revision과 그 Revision의 기본 System이 함께 추가됩니다",
+        "EVT2 doesn't exist in this Project yet. Saving adds the Revision and its Default Systems.",
       ),
     ).toBeInTheDocument();
     expect([previewed!.get("revisionId"), previewed!.get("revisionName")]).toEqual([null, "EVT2"]);
     await userEvent.type(screen.getByLabelText(/A 값/), "x");
-    await userEvent.click(screen.getByRole("button", { name: "저장하고 추가" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save and add" }));
     await waitFor(() =>
       expect(body).toEqual({
         systemId: 3,
@@ -288,9 +291,9 @@ describe("EmbedEntryPage (S5-E)", () => {
       return HttpResponse.json(asked === 1 ? FOUND : { ...FOUND, registrationId: 44 });
     });
     await userEvent.type(await screen.findByLabelText(/A 값/), "x");
-    await userEvent.click(screen.getByRole("button", { name: "저장하고 추가" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save and add" }));
     expect(await screen.findByTestId("s5")).toHaveTextContent("/registrations/44");
-    expect(info).toHaveBeenCalledWith("다른 사용자가 먼저 추가했습니다");
+    expect(info).toHaveBeenCalledWith("Someone else added it first");
   });
 
   it("shows the refusal when the conflict is not a Registration added meanwhile", async () => {
@@ -310,7 +313,7 @@ describe("EmbedEntryPage (S5-E)", () => {
     const error = vi.spyOn(message, "error");
     show({ ...FOUND, revisionId: null, revisionName: "EVT2" });
     await userEvent.type(await screen.findByLabelText(/A 값/), "x");
-    await userEvent.click(screen.getByRole("button", { name: "저장하고 추가" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save and add" }));
     await waitFor(() =>
       expect(error).toHaveBeenCalledWith("사용 중지된 System은 새로 추가할 수 없습니다"),
     );
@@ -318,9 +321,12 @@ describe("EmbedEntryPage (S5-E)", () => {
   });
 
   it.each([
-    [fail(404, "projectCode", "NOT_FOUND"), "Project PRJ1을 찾을 수 없습니다"],
-    [fail(404, "systemCode", "NOT_FOUND"), "System BUSCFG를 찾을 수 없습니다"],
-    [fail(400, "revisionName", "REQUIRED"), "Revision별 System이라 Revision이 필요합니다"],
+    [fail(404, "projectCode", "NOT_FOUND"), "Project PRJ1 not found"],
+    [fail(404, "systemCode", "NOT_FOUND"), "System BUSCFG not found"],
+    [
+      fail(400, "revisionName", "REQUIRED"),
+      "This is a per-Revision System, so a Revision is required",
+    ],
   ])("only says what is wrong, with nowhere to go (%#)", async (answer, text) => {
     show(answer);
     expect(await screen.findByText(text)).toBeInTheDocument();
@@ -329,8 +335,8 @@ describe("EmbedEntryPage (S5-E)", () => {
   });
 
   it.each([
-    ["NOT_PUBLISHED", "Bus Config는 추가할 수 없습니다(발행된 버전 없음)"],
-    ["NOT_IN_USE", "Bus Config는 추가할 수 없습니다(사용 중지)"],
+    ["NOT_PUBLISHED", "Bus Config can't be added (Not published)"],
+    ["NOT_IN_USE", "Bus Config can't be added (Retired)"],
   ])("says a System that cannot be added (%s) cannot be", async (reason, text) => {
     show({ ...FOUND, available: false, unavailableReason: reason });
     expect(await screen.findByText(text)).toBeInTheDocument();
@@ -350,5 +356,29 @@ describe("EmbedEntryPage (S5-E)", () => {
     );
     expect(await screen.findByText("Project가 없습니다")).toBeInTheDocument();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
+});
+
+// P9zze (ADR-0040): the popup entry is in English. Data keeps its own language: the Project
+// display name, the ADMIN's Section name and label.
+describe("EmbedEntryPage in English (P9zze)", () => {
+  const DATA = ["A칩", "공통", "A 값"];
+
+  it("shows no Korean on the input step of a Revision not added yet", async () => {
+    server.use(http.get(`${API}/systems/3/new-form`, () => HttpResponse.json(NEW_FORM)));
+    show({ ...FOUND, revisionId: null, revisionName: "EVT2" });
+    await screen.findByText(/Saving adds the Revision/);
+    expect(hangulIn(document.body, DATA)).toEqual([]);
+  });
+
+  it.each([
+    fail(404, "projectCode", "NOT_FOUND"),
+    fail(404, "systemCode", "NOT_FOUND"),
+    fail(400, "revisionName", "REQUIRED"),
+    () => HttpResponse.json({ ...FOUND, available: false, unavailableReason: "NOT_IN_USE" }),
+  ])("shows no Korean when it only says what is wrong (%#)", async (answer) => {
+    show(answer);
+    await screen.findByText(/not found|is required|can't be added/);
+    expect(hangulIn(document.body, DATA)).toEqual([]);
   });
 });

@@ -39,11 +39,9 @@ const clickButton = (name: string) =>
 describe("PredecessorDialog", () => {
   it("names the Project in the body and puts the Revision on each line", async () => {
     open();
-    const dialog = await screen.findByRole("dialog", { name: "함께 추가할 System을 선택하세요" });
+    const dialog = await screen.findByRole("dialog", { name: "Choose Systems to add too" });
     expect(
-      within(dialog).getByText(
-        "Portal이 정상적으로 동작하려면 아래 System도 A칩에 추가되어 있어야 합니다.",
-      ),
+      within(dialog).getByText("For Portal to work, these Systems must also be added to A칩."),
     ).toBeInTheDocument();
     expect(within(dialog).getByRole("checkbox", { name: /^POM \(EVT1\)/ })).toBeChecked();
     expect(within(dialog).getByRole("checkbox", { name: /^POM \(EVT2\)/ })).toBeChecked();
@@ -53,39 +51,35 @@ describe("PredecessorDialog", () => {
   it("confirms with the unchecked steps", async () => {
     const { onConfirm } = open();
     await userEvent.click(await screen.findByRole("checkbox", { name: /^POM \(EVT1\)/ }));
-    await clickButton("정보 입력으로 →");
+    await clickButton("Enter details →");
     await waitFor(() => expect(onConfirm).toHaveBeenCalledWith(new Set(["13:5"])));
   });
 
   it("warns with each unchecked name once, and only while something is unchecked", async () => {
     open();
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).queryByText(/정상 동작하지 않을 수 있습니다/)).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(/may not work properly/)).not.toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole("checkbox", { name: /^POM \(EVT1\)/ }));
     await userEvent.click(within(dialog).getByRole("checkbox", { name: /^POM \(EVT2\)/ }));
     expect(
-      within(dialog).getByText(
-        "POM을 추가하지 않으면 Portal이 정상 동작하지 않을 수 있습니다. 해당 System은 나중에 추가할 수도 있습니다.",
-      ),
+      within(dialog).getByText("Without POM, Portal may not work properly. You can add it later."),
     ).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole("checkbox", { name: /^POM \(EVT1\)/ }));
     await userEvent.click(within(dialog).getByRole("checkbox", { name: /^POM \(EVT2\)/ }));
-    expect(within(dialog).queryByText(/정상 동작하지 않을 수 있습니다/)).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(/may not work properly/)).not.toBeInTheDocument();
   });
 
   it("shows a predecessor that cannot be added as a plain line without a checkbox", async () => {
-    open(vi.fn(), vi.fn(), [{ name: "Yotta", reason: "발행된 버전이 없음" }]);
+    open(vi.fn(), vi.fn(), [{ name: "Yotta", reason: "Not published" }]);
     const dialog = await screen.findByRole("dialog");
-    expect(
-      within(dialog).getByText("Yotta: 추가할 수 없음 (발행된 버전이 없음)"),
-    ).toBeInTheDocument();
+    expect(within(dialog).getByText("Yotta: can't add (Not published)")).toBeInTheDocument();
     expect(within(dialog).getAllByRole("checkbox")).toHaveLength(3);
   });
 
   it("cancels without confirming", async () => {
     const { onConfirm, onCancel } = open();
     await screen.findByRole("dialog");
-    await clickButton("취소");
+    await clickButton("Cancel");
     await waitFor(() => expect(onCancel).toHaveBeenCalled());
     expect(onConfirm).not.toHaveBeenCalled();
   });

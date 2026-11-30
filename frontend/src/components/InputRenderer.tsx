@@ -35,8 +35,8 @@ type Props = {
 export const NOT_CHECKED_IN_PREVIEW = "SKIPPED";
 
 const LINK_ISSUE: Record<string, string> = {
-  PRED_EMPTY: "선행 값 없음 · 선행 System에서 입력하세요",
-  PRED_DEACTIVATED: "선행이 비활성 · 연결이 끊겼습니다",
+  PRED_EMPTY: "Predecessor value missing · Fill it in the predecessor System",
+  PRED_DEACTIVATED: "Predecessor deactivated · Link broken",
 };
 
 // One Input as the PM sees it. In the S8 preview without a sample it shows static defaults and
@@ -121,7 +121,7 @@ function Field({
         readOnly={!editing}
         disabled={off || undefined /* undefined: the form's disabled state still applies */}
         status={status}
-        placeholder={missing ? "필수 입력" : undefined}
+        placeholder={missing ? "Required" : undefined}
         onChange={(e) => set(e.target.value ? [e.target.value] : [])}
       />
     );
@@ -169,7 +169,7 @@ function Field({
         disabled={off || undefined}
         status={status}
         value={many ? shown : shown[0]}
-        placeholder={fromQuery ? "쿼리 결과에서 고릅니다" : missing ? "필수 입력" : "선택"}
+        placeholder={fromQuery ? "Choose from query results" : missing ? "Required" : "Select"}
         options={options}
         onChange={(v?: string | string[]) =>
           // Static options set the saved order (spec.md → 다중 선택 값의 순서).
@@ -181,9 +181,9 @@ function Field({
     // BUTTON preview in S8
     control = (
       <Space wrap>
-        <Button disabled={off || undefined}>목록에서 선택</Button>
-        {multi && <Typography.Text type="secondary">(여러 개 선택)</Typography.Text>}
-        {fromQuery && <Typography.Text type="secondary">쿼리 결과에서 고릅니다</Typography.Text>}
+        <Button disabled={off || undefined}>Choose from list</Button>
+        {multi && <Typography.Text type="secondary">(multiple)</Typography.Text>}
+        {fromQuery && <Typography.Text type="secondary">Choose from query results</Typography.Text>}
         {shown.map((v) => (
           <Tag key={v}>{input.options.find((o) => o.value === v)?.label ?? v}</Tag>
         ))}
@@ -208,7 +208,7 @@ function Field({
       )}
       {blocked && (
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-          {`${blockedBy.join(", ")}을(를) 먼저 입력하세요`}
+          {`Enter ${blockedBy.join(", ")} first`}
         </Typography.Text>
       )}
       {off && (
@@ -239,7 +239,7 @@ function useOptions(loadOptions?: () => Promise<RuntimeOption[]>) {
       setOptions(got);
       return got;
     } catch (e) {
-      setError(e instanceof Error ? e.message : "목록을 가져오지 못했습니다");
+      setError(e instanceof Error ? e.message : "Couldn't load the list");
       return undefined;
     } finally {
       setLoading(false);
@@ -279,9 +279,9 @@ function QueryDropdown({
         disabled={disabled}
         status={status}
         value={values[0]}
-        placeholder="목록에서 선택"
+        placeholder="Choose from list"
         loading={q.loading}
-        notFoundContent={q.loading ? <Spin size="small" /> : "목록이 비어 있습니다"}
+        notFoundContent={q.loading ? <Spin size="small" /> : "No options"}
         options={options}
         onOpenChange={(open) => open && q.load()}
         onChange={(v?: string) => onChange(v ? [v] : [])}
@@ -315,15 +315,15 @@ function QueryButton({
     <Space wrap>
       <Button
         size="small"
-        aria-label={`${input.label} 조회`}
+        aria-label={`Look up ${input.label}`}
         disabled={disabled}
         loading={q.loading}
         onClick={open}
       >
-        조회
+        Look up
       </Button>
       {values.length === 0 ? (
-        <Typography.Text type="secondary">선택 없음</Typography.Text>
+        <Typography.Text type="secondary">Nothing selected</Typography.Text>
       ) : (
         values.map((v) => <Tag key={v}>{q.labelOf(v)}</Tag>)
       )}
@@ -331,8 +331,8 @@ function QueryButton({
       <Modal
         open={picking !== undefined}
         title={input.label}
-        okText="선택"
-        cancelText="취소"
+        okText="Select"
+        cancelText="Cancel"
         onCancel={() => setPicking(undefined)}
         onOk={() => {
           onChange(picking ?? []);
@@ -340,7 +340,7 @@ function QueryButton({
         }}
       >
         {(q.options ?? []).length === 0 ? (
-          <Typography.Text type="secondary">목록이 비어 있습니다</Typography.Text>
+          <Typography.Text type="secondary">No options</Typography.Text>
         ) : multi ? (
           <Checkbox.Group
             style={{ display: "flex", flexDirection: "column", gap: 6 }}
@@ -393,10 +393,10 @@ function ActionCheckbox({
       if (r.status === "OK") onChange(["Y"]);
       else if (r.status === NOT_CHECKED_IN_PREVIEW) {
         onChange(["Y"]);
-        setNote("미리보기에서는 검증하지 않음");
-      } else setMessage(r.message || "확인에 실패했습니다");
+        setNote("Not checked in preview");
+      } else setMessage(r.message || "Check failed");
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : "확인에 실패했습니다");
+      setMessage(e instanceof Error ? e.message : "Check failed");
     } finally {
       setRunning(false);
     }
@@ -413,9 +413,7 @@ function ActionCheckbox({
           {input.required && " *"}
         </Checkbox>
         {running && <Spin size="small" />}
-        {hasAction && (
-          <Typography.Text type="secondary">체크하면 확인을 실행합니다</Typography.Text>
-        )}
+        {hasAction && <Typography.Text type="secondary">Ticking this runs a check</Typography.Text>}
       </Space>
       {message && <Typography.Text type="danger">{message}</Typography.Text>}
       {note && <Typography.Text type="secondary">{note}</Typography.Text>}

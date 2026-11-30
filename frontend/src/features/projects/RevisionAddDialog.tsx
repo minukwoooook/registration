@@ -9,7 +9,7 @@ import { C } from "../../app/theme";
 const FIXED = ["EVT0", "EVT1"];
 // The server's rule: upper case, no spaces.
 const normalize = (name: string) => name.toUpperCase().replace(/\s/g, "");
-const HINT = "대문자로 바꾸고 공백을 없애 저장합니다 (evt 2 → EVT2)";
+const HINT = "Saved in upper case without spaces (evt 2 → EVT2)";
 
 type Props = {
   projectId: number;
@@ -54,7 +54,7 @@ function useRevisionAdd({ projectId, projectCode, fromErp, added, onDone }: Prop
 function Choices({ s, inline }: { s: ReturnType<typeof useRevisionAdd>; inline?: boolean }) {
   return (
     <Radio.Group
-      aria-label={inline ? "추가할 Revision" : undefined}
+      aria-label={inline ? "Revision" : undefined}
       value={s.choice}
       onChange={(e) => {
         s.setChoice(e.target.value);
@@ -67,8 +67,8 @@ function Choices({ s, inline }: { s: ReturnType<typeof useRevisionAdd>; inline?:
           return (
             <Radio key={c.name} value={c.name} disabled={done}>
               {c.name}
-              {c.erpName !== c.name && ` (전사 ${c.erpName})`}
-              {done && " · 추가됨"}
+              {c.erpName !== c.name && ` (ERP ${c.erpName})`}
+              {done && " · already added"}
             </Radio>
           );
         })}
@@ -83,9 +83,9 @@ export function RevisionAddDialog(props: Props) {
   return (
     <Modal
       open
-      title="Revision 추가"
-      okText="추가"
-      cancelText="취소"
+      title="Add Revision"
+      okText="Add"
+      cancelText="Cancel"
       okButtonProps={{ disabled: !s.ready, loading: s.add.isPending }}
       onOk={() => s.add.mutate()}
       onCancel={props.onCancel}
@@ -94,7 +94,7 @@ export function RevisionAddDialog(props: Props) {
         <Form.Item label="Revision">
           <Choices s={s} />
         </Form.Item>
-        <Form.Item label="목록에 없으면 입력" htmlFor="rev-name" extra={HINT}>
+        <Form.Item label="Not listed? Type it" htmlFor="rev-name" extra={HINT}>
           <Input
             id="rev-name"
             value={s.name}
@@ -110,7 +110,7 @@ export function RevisionAddDialog(props: Props) {
 }
 
 // [+ Revision 추가] inside the picked S4 row (screens.md → S4 행 안 추가 설정): the same list and
-// field, [추가하고 선택] adds it on the server; Escape or [취소] closes it.
+// field, [Add and select] adds it on the server; Escape or [취소] closes it.
 export function RevisionAddInline(props: Props) {
   const s = useRevisionAdd(props);
   return (
@@ -132,13 +132,13 @@ export function RevisionAddInline(props: Props) {
         htmlFor="rev-name-inline"
         style={{ display: "block", fontSize: 12, fontWeight: 600, margin: "12px 0 6px" }}
       >
-        목록에 없으면 입력
+        Not listed? Type it
       </label>
       <Space wrap size={8}>
         <Input
           id="rev-name-inline"
           autoFocus
-          placeholder="예: EVT2"
+          placeholder="e.g. EVT2"
           autoComplete="off"
           style={{ width: 240 }}
           value={s.name}
@@ -148,10 +148,10 @@ export function RevisionAddInline(props: Props) {
           }}
         />
         <Button htmlType="submit" disabled={!s.ready} loading={s.add.isPending}>
-          추가하고 선택
+          Add and select
         </Button>
         <Button type="text" style={{ color: C.primary }} onClick={props.onCancel}>
-          취소
+          Cancel
         </Button>
       </Space>
       <div style={{ marginTop: 5, color: C.muted, fontSize: 11 }}>{HINT}</div>

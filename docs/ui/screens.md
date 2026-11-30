@@ -5,12 +5,12 @@
 
 ## 전역 레이아웃
 
-- 포털의 좌측 사이드바 안에 iframe으로 들어간다. 그래서 우리 앱은 **상단 가로 메뉴**만 둔다: `Project System 현황 · 시스템 현황 · Project 추가 · ADMIN ▾`, 오른쪽에 사용자 이름과 팀. `ADMIN ▾` 메뉴는 ADMIN에게만 보이고, PM이 ADMIN 라우트에 들어오면 권한 없음 화면을 보여준다.
+- 포털의 좌측 사이드바 안에 iframe으로 들어간다. 그래서 우리 앱은 **상단 가로 메뉴**만 둔다: `Project Systems · System Health · Add Project · ADMIN ▾`(PM 메뉴는 영어, ADMIN 하위 메뉴는 한국어, [ADR-0040](../adr/0040-pm-screens-in-english.md)), 오른쪽에 사용자 이름과 팀. `ADMIN ▾` 메뉴는 ADMIN에게만 보이고, PM이 ADMIN 라우트에 들어오면 권한 없음 화면을 보여준다.
 - ADMIN 하위 화면은 ADMIN ▾ 메뉴와 System 관리 화면 상단의 전환 버튼 `[System 목록 | 의존 그래프 | 기본 구성 | 기준 정보]` 양쪽에서 들어갈 수 있다.
 - 화면 문구(탭·버튼·도움말·안내)에는 "PM"이라는 말을 쓰지 않는다. 입력하는 사람을 가리켜야 하면 주어 없이 쓴다(예: "이 칸에 입력한 값을…"). 문서의 "PM 화면"은 문서 안의 구분일 뿐이다.
 - PM 화면은 **지금 상태와, 누르면 일어날 일**만 알려 준다. 다음에 할 일을 정해 주지 않는다. 한 사람이 여러 System을 등록하기도 하고 각자 필요한 System만 등록하기도 하므로, "다음 입력 필요 System으로" 같은 순서 안내나 "모두 끝났습니다" 같은 전체 완료 문구를 두지 않는다(허브의 남은 일 패널처럼 현황을 나열하는 것은 순서를 정하지 않으므로 허용한다). 그래서 단계 표시(`Project → Revision → System`)도 두지 않는다(순서가 없는 일을 순서처럼 보이게 한다).
 - 목록 화면 S6은 제목 · 설명 · 주요 동작 아래에 요약 패널 → 알림 배너 → 데이터 패널 순서로 둔다(모양은 [style.md](style.md) → 레이아웃). S1은 데이터 패널 하나에 검색·필터·요약·표를 둔다(아래 S1).
-- 화면 왼쪽 위의 상위 화면 링크는 **화면마다 정해진 부모**로 간다. 뒤로 가기로 읽히지 않도록 화살표 없이 아이콘과 목적지를 쓴다(접근 가능한 이름·툴팁은 끝에 " 이동"): S4·S5 `<Project 이름> Project 현황으로`(Project 아이콘), S3·S12 `Project System 현황으로`, S8 `System 목록으로`(목록 아이콘). 실제로 이전 화면·단계로 돌아가는 버튼(S4 입력 단계의 [← System 선택], embed S12의 [← 돌아가기])만 화살표를 쓴다. 어디서 들어왔는지에 따라 바뀌지 않는다: S3·S12 → S1(목록 상태 복원), S4·S5 → 그 Project의 S3, S8 → S7. 들어온 화면으로 돌아가는 것은 브라우저 뒤로 가기가 맡는다. 팝업 진입(S5-E)의 embed 모드는 예외다.
+- 화면 왼쪽 위의 상위 화면 링크는 **화면마다 정해진 부모**로 간다. 뒤로 가기로 읽히지 않도록 화살표 없이 아이콘과 목적지를 쓴다(접근 가능한 이름·툴팁은 PM 화면이 `Go to <목적지>`, S8은 끝에 " 이동"): S4·S5 `<Project 이름> Project page`(Project 아이콘), S3·S12 `Project Systems`, S8 `System 목록으로`(목록 아이콘). 실제로 이전 화면·단계로 돌아가는 버튼(S4 입력 단계의 [← Choose System], embed S12의 [← Back])만 화살표를 쓴다. 어디서 들어왔는지에 따라 바뀌지 않는다: S3·S12 → S1(목록 상태 복원), S4·S5 → 그 Project의 S3, S8 → S7. 들어온 화면으로 돌아가는 것은 브라우저 뒤로 가기가 맡는다. 팝업 진입(S5-E)의 embed 모드는 예외다.
 
 ## 라우트
 
@@ -43,7 +43,7 @@ flowchart LR
     S3 -- 추가된 칸 --> S5
     S4 -- "입력 단계 저장 후" --> S5
     S5 -- 다른 Project와 비교 --> S12
-    S5 -- "Project 현황으로" --> S3
+    S5 -- "Project page" --> S3
     S5 -- "막힌 Link: 선행에서 입력" --> S5
     S5 -- "막힌 Link: 선행 추가" --> S4
     S6[S6 시스템 현황] -- 칸 --> S5
@@ -60,124 +60,124 @@ flowchart LR
 
 ### S1 Project System 현황
 기능 규칙(남은 일, 필터, 요약)은 [spec.md](../spec.md#2-project-system-현황-페이지)를 따른다. 여기서는 배치와 문구만 정한다.
-- 제목 "Project System 현황", 설명(사용법 안내, 탭마다 다름: spec.md → Project System 현황 페이지), 오른쪽 [+ Project 추가](primary, S3 신규 모드).
-- 데이터 패널 하나에 위에서부터: 밑줄 탭 [Project 기준 | System 기준] → (System 기준만) System 검색 줄 `[System 이름으로 검색] System Group [전체 그룹 ▾]` → Project 검색 줄(넓은 검색칸, 오른쪽에 회색 안내: Project 기준 "찾는 Project가 없다면 오른쪽 위에서 추가하세요.", System 기준 "아래 Project 검색·상태·팀 조건이 System 목록과 집계에 적용됩니다.") → 필터 줄 `[진행 중 Project | 전체] [전체 팀 | 내 팀] ☐ 할 일 있는 Project만` 과 오른쪽 [상세 필터](Project 기준만) → (펼치면) 상세 필터 줄 `System Group [전체 그룹 ▾] System [System 전체 ▾]`, 오른쪽 회색 "선택한 범위의 System과 관련된 남은 일을 표시합니다." → 목록 제목 줄 `Project 목록 N개`(System 기준은 `System 목록`)와 오른쪽 [현황 요약 ▾] → (펼치면) 요약 4칸과 캡션 "현재 검색·필터 결과 기준입니다." → 표 → 하단 줄(왼쪽 결과 설명 `진행 중 Project N개 · <그룹> · <System>`, 오른쪽 안내 "Project 이름 → 허브 · System 보기 → 빠른 확인과 정보 입력"). 알림 배너는 없다([ADR-0038](../adr/0038-s1-row-remaining-work.md)).
-- 검색 placeholder: Project 기준 "Project 이름, NickName 또는 Code로 검색", System 기준 "Project 이름·Code로 범위 좁히기 (선택)". 상태와 팀은 Segmented 토글이고 기본값은 진행 중 Project·전체 팀. 그룹과 System은 맨 위 선택지 "전체 그룹" / "System 전체"가 기본이고 그것을 골라 해제한다(지우기 x는 없다). System은 입력해 찾을 수 있다. [초기화]는 두지 않는다. 범위가 걸리면 [상세 필터]가 "상세 필터 적용 중"이다. 상세 필터와 요약의 펼침은 URL에 남는다.
+- 제목 "Project Systems", 설명(사용법 안내, 탭마다 다름: spec.md → Project System 현황 페이지), 오른쪽 [+ Add Project](primary, S3 신규 모드).
+- 데이터 패널 하나에 위에서부터: 밑줄 탭 [By Project | By System] → (System 기준만) System 검색 줄 `[Search by System name] System Group [All groups ▾]` → Project 검색 줄(넓은 검색칸, 오른쪽에 회색 안내: Project 기준 "Can't find a Project? Add it at the top right.", System 기준 "The Project search, status and team filters below apply to the System list and counts.") → 필터 줄 `[Ongoing Projects | All] [All teams | My team] ☐ Only Projects with to-dos` 과 오른쪽 [More filters](Project 기준만) → (펼치면) 상세 필터 줄 `System Group [All groups ▾] System [All Systems ▾]`, 오른쪽 회색 "Shows to-dos for the Systems in this range." → 목록 제목 줄 `Projects N`(System 기준은 `Systems N`)와 오른쪽 [Summary ▾] → (펼치면) 요약 4칸과 캡션 "Based on the current search and filters." → 표 → 하단 줄(왼쪽 결과 설명 `N ongoing Projects · <그룹> · <System>`, 오른쪽 안내 "Project name → Project page · View Systems → quick look and details"). 알림 배너는 없다([ADR-0038](../adr/0038-s1-row-remaining-work.md)).
+- 검색 placeholder: Project 기준 "Search by Project name, NickName or code", System 기준 "Narrow by Project name or code (optional)". 상태와 팀은 Segmented 토글이고 기본값은 Ongoing Projects·All teams. 그룹과 System은 맨 위 선택지 "All groups" / "All Systems"가 기본이고 그것을 골라 해제한다(지우기 x는 없다). System은 입력해 찾을 수 있다. [초기화]는 두지 않는다. 범위가 걸리면 [More filters]가 "More filters (on)"이다. 상세 필터와 요약의 펼침은 URL에 남는다.
 - Project 기준 표: 열 `Project · Revision · 남은 일 · PRA Date(?) · System`.
-  - Project: PLM Project Name 링크(→ 허브, 끝에 → 아이콘), 아래 표시명, 그 아래 Product Type 태그와 "진행 중"/"종료".
-  - Revision: 이름 칩을 줄바꿈해 나열, 없으면 "추가한 Revision 없음".
-  - 남은 일: 카드(버튼) 목록. 카드 첫 줄은 `<System> · <Revision>`(P System은 "Project 공통")과 오른쪽 동사("정보 입력 →" / "추가하기 →"), 둘째 줄은 사유(spec.md → 추천 사유 문구의 S1 남은 일 카드). 처음 2개, 그 아래 [남은 일 모두 보기]/[접기]. 빈 칸 문구는 spec.md.
-  - PRA Date: 날짜, 지났으면 아래 "PRA 경과". 열 머리의 ? 버튼(마우스·포커스로 열림)은 도움말 "PRA Date · 기본 지원 종료일"을 보여준다: 지원 종료일을 따로 정하지 않은 System은 PRA Date를 기본 종료일로 쓰고, 지나면 상태를 다시 계산할 때 지원 종료(필수 입력이 남았으면 미완료 종료)가 되며, 따로 정한 System은 그 날짜를, 비활성은 비활성을 유지한다. PRA 미정이면 기본 종료일이 없다.
-  - System: [System 보기](드로어), [+ System 추가](→ S4).
-  - 빈 결과: "조건에 맞는 Project가 없습니다." "검색어나 필터를 바꾸거나, 필요한 Project를 추가하세요." [전체 Project 보기](검색·필터를 모두 풀기) [Project 추가].
-- System 보기 드로어(오른쪽, 560px): 머리 "System 빠른 확인", 제목 Project 이름, 부제 `<표시명> · 추가된 System에서 바로 정보를 입력하세요.`, [닫기]. 범위가 걸려 있으면 안내 "S1의 System 범위 적용 중 · <범위>. 전체 System은 허브에서 확인할 수 있습니다." 본문은 "Project 공통"과 Revision마다 묶음(머리 + System 줄: 이름, 아래 작은 글씨 System Group, 오른쪽 상태 배지와 [정보 입력으로 →]). 없으면 "아직 추가된 System이 없습니다."(범위 때문이면 "선택한 범위에 추가된 System이 없습니다.")와 [+ System 추가]. 아래 고정 줄 [허브에서 전체 보기 →].
-- System 기준 표: 열 `System · 추가된 Project · Revision · 남은 일`.
-  - System: 이름(→ S12), 아래 회색 System Group(미분류는 "미분류")과 추가 단위, [+ Project에 추가].
-  - 추가된 Project · Revision: Project마다 작은 묶음(머리 Project 이름 → 허브, 아래 `<Revision> <상태 배지> →` 버튼 → S5). 처음 3개, [Project 모두 보기]/[Project 목록 접기]. 없으면 "현재 범위에 추가된 Project가 없습니다."
-  - 남은 일: Project 기준과 같은 카드이고 첫 줄은 `<Project 이름> · <Revision>`. 처음 2개, [남은 일 모두 보기]/[접기].
-  - 빈 결과: "조건에 맞는 System이 없습니다."(보이는 Project가 없으면 "조건에 맞는 Project가 없습니다.") "System 이름, Project 검색 또는 필터를 바꿔보세요." [전체 System 보기].
-- Project 선택 창(System 기준 [+ Project에 추가], 오른쪽 드로어): 제목 `<System> · Project 선택`, 부제 P System "추가할 Project를 선택하세요. 이미 추가된 곳은 정보 입력으로 이동합니다." / PR "추가할 Project를 선택하세요. 다음 화면에서 Revision을 선택합니다.", 안내 `현재 Project 범위 · 진행 중 · 전체 팀`, 검색칸, Project 버튼 목록(이름, 아래 `<표시명> · <Product Type>[ · <상태>]`, 오른쪽 "선택 →" 또는 "정보 입력으로 →").
+  - Project: PLM Project Name 링크(→ 허브, 끝에 → 아이콘), 아래 표시명, 그 아래 Product Type 태그와 "Ongoing"/"Closed".
+  - Revision: 이름 칩을 줄바꿈해 나열, 없으면 "No Revisions added".
+  - 남은 일: 카드(버튼) 목록. 접근 이름은 동사가 앞이다(`Enter details for <System> <Revision>` / `Add <System> <Revision>`, S3 버튼과 같은 순서). 카드 첫 줄은 `<System> · <Revision>`(P System은 "Per Project")과 오른쪽 동사("Enter details →" / "Add →"), 둘째 줄은 사유(spec.md → 추천 사유 문구의 S1 남은 일 카드). 처음 2개, 그 아래 [Show all to-dos]/[Show less]. 빈 칸 문구는 spec.md.
+  - PRA Date: 날짜, 지났으면 아래 "PRA passed". 열 머리의 ? 버튼(마우스·포커스로 열림)은 도움말 "PRA Date · default support end"을 보여준다: 지원 종료일을 따로 정하지 않은 System은 PRA Date를 기본 종료일로 쓰고, 지나면 상태를 다시 계산할 때 지원 종료(필수 입력이 남았으면 미완료 종료)가 되며, 따로 정한 System은 그 날짜를, 비활성은 비활성을 유지한다. PRA 미정이면 기본 종료일이 없다.
+  - System: [View Systems](드로어), [+ Add System](→ S4).
+  - 빈 결과: "No Projects match." "Change the search or filters, or add the Project you need." [Show all Projects](검색·필터를 모두 풀기) [Add Project].
+- System 보기 드로어(오른쪽, 560px): 머리 "Systems at a glance", 제목 Project 이름, 부제 `<표시명> · Enter details straight from the added Systems.`, [닫기]. 범위가 걸려 있으면 안내 "Filtered to the System range from the list · <범위>. See every System on the Project page." 본문은 "Per Project"와 Revision마다 묶음(머리 + System 줄: 이름, 아래 작은 글씨 System Group, 오른쪽 상태 배지와 [Enter details →]). 없으면 "No Systems added yet."(범위 때문이면 "No Systems added in this range.")와 [+ Add System]. 아래 고정 줄 [See all on the Project page →].
+- System 기준 표: 열 `System · Added to (Project · Revision) · To-do`.
+  - System: 이름(→ S12), 아래 회색 System Group(미분류는 "Ungrouped")과 추가 단위("Per Project"/"Per Revision"), [+ Add to Project].
+  - 추가된 Project · Revision: Project마다 작은 묶음(머리 Project 이름 → 허브, 아래 `<Revision> <상태 배지> →` 버튼 → S5). 처음 3개, [Show all Projects]/[Show fewer Projects]. 없으면 "Not added to any Project in this range."
+  - 남은 일: Project 기준과 같은 카드이고 첫 줄은 `<Project 이름> · <Revision>`. 처음 2개, [Show all to-dos]/[Show less].
+  - 빈 결과: "No Systems match."(보이는 Project가 없으면 "No Projects match.") "Try another System name, Project search or filter." [Show all Systems].
+- Project 선택 창(System 기준 [+ Add to Project], 오른쪽 드로어): 제목 `<System> · Choose a Project`, 머리 "Add System to a Project", 부제 P System "Choose a Project. Where it's already added, you'll go to Enter details." / PR "Choose a Project. You'll pick the Revision on the next screen.", 안내 `Current Project range · Ongoing · All teams`, 검색칸, Project 버튼 목록(이름, 아래 `<표시명> · <Product Type>[ · <상태>]`, 오른쪽 "Select →" 또는 "Enter details →"). 없으면 "No Projects match. Change the search or the list's Project filters.".
 
 ### S3 Project 허브
-- 신규 모드(`/projects/new`): `?plmCode=<PLM Project Code>`가 있으면 그 전사 행을 고른 상태로 시작한다(다른 시스템에서 여는 바로가기, 자동 저장 없음). 이미 등록된 행이면 아래 "이미 등록" 안내를, 전사에 없으면 빈 화면과 "전사에서 찾을 수 없습니다" 안내를 보여준다. `?plmName=<PLM Project Name>`(퍼센트 인코딩, `plmCode`가 함께 오면 `plmCode`만 쓴다, 비어 있으면 없는 것과 같다)은 이름이 같은(앞뒤 공백·대소문자 무시) 등록된 Project가 1개면 그 허브로, 2개 이상이면 `/overview?q=<plmName>&status=all`로 바꿔 이동한다(뒤로 가기에 남지 않음). 등록된 Project는 PLM Project Name이 같은 우리 Project와, 이름이 같은 전사 행에 PLM 코드로 연결된 Project를 합친 것이다. 등록된 Project가 없으면 이름이 같은 전사 행이 1개일 때 그 행을 고른 상태로, 2개 이상일 때 검색 상자에 이름을 채우고 목록을 펼친 상태로 시작한다(이름이 같은 행을 맨 위에, 그 아래 평소 검색 결과. 검색어를 바꾸면 평소 검색만), 없으면 이름으로 목록을 펼친 상태와 "전사에서 찾을 수 없습니다" 안내를 보여준다. 판정하는 동안 검색 상자와 [직접 입력]은 로딩 표시와 함께 비활성이고, 판정 조회가 실패하면 이름으로 목록을 펼친 화면을 연다([P9zh](../plan/P9zh-project-new-plm-name-link.md)). 같은 화면에서 쿼리가 바뀌면(상단 메뉴 [Project 추가] 등) 처음 상태로 다시 시작한다. 전사 Project 검색 상자를 누르면 입력 전에도 전사 Project 앞 20개(코드순)가 보이고, 입력하면 그 내용으로 바로 다시 걸러진다. 보이는 것이 전체보다 적으면 목록 아래에 "전체 N개 중 20개 표시 · PLM Project Name, PLM Project Code, Project NickName을 입력해 좁히세요"를 보여준다. 검색은 PLM Project Name·PLM Project Code·Project NickName으로 하고(Project Code로는 찾지 않는다), 목록 항목은 전사 행 하나이고 `PLM Project Name · PLM Project Code · Project NickName`(없는 값은 생략)로 보인다. 같은 코드의 변형은 나란히 보이며, 고른 행의 값으로 폼을 채운다. 불러오는 동안은 로딩 표시, 맞는 것이 없으면 목록 안에 "맞는 전사 Project가 없습니다"와 [직접 입력] 버튼을 보여준다. 누르면 목록 아래 "전사 목록에 없음 · 직접 입력"과 같이 직접 입력 폼을 열고, 검색어를 Project Code에 미리 채운다. 입력 폼 순서는 Product Type, PLM Project Name, PLM Project Code, Project NickName, Project Code, PRA Date(달력)이고 6개 모두 `*`를 붙인다. 전사 행을 고르면 Product Type, PLM Project Name, PLM Project Code는 전사 값으로 채워져 비활성화되고(전사 값이 비어 있는 칸만 입력한다), Project NickName과 Project Code는 고칠 수 있다. PRA Date는 전사 PRA로 미리 채우되 고칠 수 있고, 전사 값이 비어 있으면 빈 달력이다. 6개가 모두 차야 [저장]이 활성화된다. 같은 PLM Project Code로 등록된 Project가 있으면 "이 전사 Project는 이미 등록되어 있습니다"와 그 Project 링크를 보여준다.
-- 상단: [Project System 현황으로](목록 상태 복원).
-- Project 정보 카드: 제목은 PLM Project Name(없으면 표시명), 그 아래 작은 글씨로 Project NickName(PLM Project Name이 없으면 생략). 메타데이터, "전사 값과 다름" 배지와 [비교·재동기화](PLM Project Name, Product Type, PRA Date), ERP Project인데 우리 PLM Project Code와 같은 전사 행이 없으면 배지 대신 "전사에서 PLM Project Code를 찾을 수 없음"(비교하지 않음). PRA Date 옆 (i) 도움말: "종료일을 따로 정하지 않은 System은 이 Project의 PRA Date를 지원 종료일로 사용합니다. 그 날짜가 지나면 지원 종료로 바뀝니다." 편집 대화상자는 신규 폼과 같은 순서(Project NickName 아래에 Project Code 칸)이고 Project NickName·Project Code·PRA Date에 `*`(PRA Date는 늘 고칠 수 있다), ERP Project는 연결된 전사 행에 값이 있는 Product Type·PLM Project Name·PLM Project Code를 비활성화한다. Project Code 칸 아래에 "변경 이력이 남습니다"를 쓰고, 코드가 바뀐 경우에만 저장할 때 코드 변경도 함께 한다(다른 Project가 쓰는 코드면 칸 아래에 오류와 그 Project 링크를 보이고 아무것도 저장하지 않는다). 관련 팀과 팀별 과제명은 허브에 두지 않는다(ADMIN은 S11에서 편집). ⋯ 메뉴는 [진행으로/종료로 전환] [Project 삭제]다. [Project 삭제] 확인 창은 "Revision, 관련 팀, 팀별 과제명도 함께 지워집니다" 뒤에, 지워질 Registration이 있으면 "추가된 System N건과 입력값도 함께 지워지며 되돌릴 수 없습니다"를 붙인다(N은 공통과 Revision 등록의 합).
-- Revision 열 머리: Revision 이름과 전사 Milestone. 메뉴: [이름 변경] [삭제]. [삭제] 확인 창은 제목 `<이름>을(를) 삭제할까요?`이고, 그 Revision에 등록이 있으면 본문에 "추가된 System N건과 입력값도 함께 지워지며 되돌릴 수 없습니다"를 쓴다(N은 'System 찾기'와 상관없이 그 Revision의 전체 등록 수, P 등록은 넣지 않는다).
-- Project 정보 카드 바로 아래, 남은 일 패널 위에 등록 순서대로 [+ Revision 추가] [+ System 추가]를 나란히 둔다(둘 다 primary, 크기 같음). Revision이 있어야 Revision별 System을 등록할 수 있으므로 Revision 추가가 눈에 띄게 한다. System 추가는 하나뿐이다. Revision별 System 표가 비어 있으면, Revision이 없을 때는 "아직 Revision이 없습니다 · Revision별 System은 먼저 [+ Revision 추가]로 Revision을 추가한 뒤 등록하세요", 있을 때는 "Revision별로 등록된 System이 없습니다 · [+ System 추가]에서 추가하세요"를 보여준다.
-- 순서: Project 정보 카드 → [+ Revision 추가] [+ System 추가] → **남은 일 패널** → [System 찾기] 줄 → Project 공통 System 표 → Revision별 System 매트릭스. 추천 System 카드는 두지 않는다. 기본 System 추천은 허브에 표시하지 않고 S4의 [추천]에서 본다.
-  - **남은 일 패널**: 이 Project에 남은 일을 **현황으로 나열**한다. 순서나 "이것부터"를 정하지 않고, 완료 선언("모두 끝났습니다")도 쓰지 않는다(위 전역 레이아웃). 제목 줄 왼쪽에 `남은 일`, 오른쪽에 집계 `입력 필요 N` `추가 필요 M`(큰 숫자, 입력 필요가 왼쪽. 입력 필요는 0이어도 보이고, 추가 필요는 0이면 숨긴다). [ADR-0039](../adr/0039-s3-hub-actions-and-work-list.md)
-    - 그 아래 한 목록이다. 입력 필요 줄이 먼저, 추가 필요 줄이 그다음이다. 한 줄에 칸 하나: `System 이름 [Revision 칩]  <사유>  [버튼]`. Project 공통이면 칩을 두지 않는다("Project 공통"이라고 쓰지 않는다).
-    - 입력 필요 줄: 사유 `필수 N개 입력 필요`(주황 일반 글자, spec.md → 남은 일 패널), 버튼 [✎ 수정] → S5.
-    - 추가 필요 줄(알람이 도래한 미등록 추천, 기한 지남 포함, 그리고 등록된 후행의 선행이 없는 칸(spec.md → 추천 3번)): 알람 사유는 spec.md "추천 사유 문구"의 알람 상세 문장이고, 선행 누락은 `<후행 이름>의 선행 시스템`이다. 알람과 선행 누락이 함께인 칸은 알람 문구 뒤에 ` · <후행 이름>의 선행 시스템`을 붙인 한 줄이다(예: `dv dashboard [EVT1]  ML2(26-05-15)까지 추가 필요 · 3일 지남 · Bus Config의 선행 시스템`). 기한 지남은 굵은 빨강, 그 밖의 알람은 굵은 주황, 선행 누락만이면 주황 일반 글자다. 버튼 [추가하기]는 System·Revision을 미리 고른 S4로 간다.
-    - 줄이 3개를 넘으면 앞 3개만 보이고, 목록 아래에 `3 / N개 표시`와 [모두 보기 (N개)] / [접기]를 둔다. 숨긴 줄에 기한 지남이 있으면 `모두 보기 (N개 · 기한 지남 K건)`이다. 줄이 없으면 "현재 입력·추가 요청이 없습니다".
-  - **[System 찾기] 줄**: 두 표 위에 라벨 `System 찾기`, 검색칸(자리 표시 "공통·Revision별 System 이름으로 검색"), 검색어가 있을 때만 [검색어 지우기], 오른쪽에 `공통 N개 · Revision별 M개`(보이는 행 수)를 둔다. 두 표를 함께 거르고, 결과가 없으면 그 표에 "공통 System에서 검색 결과가 없습니다" / "Revision별 System에서 검색 결과가 없습니다"를 쓴다.
-  - 카드 제목 아래에 한 줄 설명을 둔다. Project 공통 System: "Revision과 관계없이 Project에 한 번 추가하는 System". Revision별 System: "EVT0, EVT1처럼 개발 차수마다 추가하는 System. Revision이 없으면 먼저 [+ Revision 추가]로 만드세요".
-  - 카드 제목 줄 오른쪽에 보이는 행 수 칩 `N개`를 둔다.
-  - 두 등록 표는 같은 모양: 열 `System Group | System | …`. System 칸은 이름, 기본 표시, 그 아래 설명(길면 줄바꿈). 같은 Group 행은 Group 칸 하나로 묶는다(Group 순, 미분류 마지막, 그 안은 이름 순).
-  - 등록된 칸은 상태 배지(입력 필요면 옆에 주황 `필수 N개`) + 동작 버튼이다. 비활성이 아니면 [✎ 수정], 비활성이면 [보기](둘 다 S5). 공통 표는 열 `System Group | System | 상태 | 작업`이고, 매트릭스는 Revision마다 열이며 칸 안에 배지 위·버튼 아래로 쌓는다. 배지는 눌리지 않는다. 버튼의 접근 가능한 이름은 `<System> <Revision 또는 Project 공통> 수정/보기/추가`이다.
-  - 매트릭스: 등록된 PR System만, 열 = Revision. 등록 안 된 칸은 점선 [+ 추가](System·Revision을 미리 고른 S4. 추천이어도 같은 모양). 표는 패널 안에서 가로·세로로 스크롤하고(높이는 화면의 65%, 최대 560px), 스크롤해도 머리 줄과 System Group·System 열은 고정된다. 표 아래에 "수정할 Revision의 [수정]을 선택하세요. 표 안에서 스크롤해도 System 이름과 Revision 머리글이 유지됩니다."를 둔다.
-  - **돌아왔을 때 복원**: 표나 남은 일에서 [수정]·[보기]·[+ 추가]·[추가하기]를 누르면 그 버튼과 페이지·매트릭스 스크롤 위치를 기억한다(같은 탭, Project마다). 다음에 그 Project 허브가 열리면 한 번 복원하고 지운다. 버튼이 없어졌으면(예: 추가해서 [수정]으로 바뀜) 표의 같은 칸 버튼으로, 그것도 없으면 `남은 일` 제목으로 포커스를 옮긴다.
+- 신규 모드(`/projects/new`): `?plmCode=<PLM Project Code>`가 있으면 그 전사 행을 고른 상태로 시작한다(다른 시스템에서 여는 바로가기, 자동 저장 없음). 이미 등록된 행이면 아래 "이미 등록" 안내를, 전사에 없으면 빈 화면과 "Not found in ERP" 안내를 보여준다. `?plmName=<PLM Project Name>`(퍼센트 인코딩, `plmCode`가 함께 오면 `plmCode`만 쓴다, 비어 있으면 없는 것과 같다)은 이름이 같은(앞뒤 공백·대소문자 무시) 등록된 Project가 1개면 그 허브로, 2개 이상이면 `/overview?q=<plmName>&status=all`로 바꿔 이동한다(뒤로 가기에 남지 않음). 등록된 Project는 PLM Project Name이 같은 우리 Project와, 이름이 같은 전사 행에 PLM 코드로 연결된 Project를 합친 것이다. 등록된 Project가 없으면 이름이 같은 전사 행이 1개일 때 그 행을 고른 상태로, 2개 이상일 때 검색 상자에 이름을 채우고 목록을 펼친 상태로 시작한다(이름이 같은 행을 맨 위에, 그 아래 평소 검색 결과. 검색어를 바꾸면 평소 검색만), 없으면 이름으로 목록을 펼친 상태와 "Not found in ERP" 안내를 보여준다. 판정하는 동안 검색 상자와 [Enter manually]는 로딩 표시와 함께 비활성이고, 판정 조회가 실패하면 이름으로 목록을 펼친 화면을 연다([P9zh](../plan/P9zh-project-new-plm-name-link.md)). 같은 화면에서 쿼리가 바뀌면(상단 메뉴 [Add Project] 등) 처음 상태로 다시 시작한다. 전사 Project 검색 상자를 누르면 입력 전에도 전사 Project 앞 20개(코드순)가 보이고, 입력하면 그 내용으로 바로 다시 걸러진다. 보이는 것이 전체보다 적으면 목록 아래에 "Showing 20 of N · Type a name or code to narrow"를 보여준다. 검색은 PLM Project Name·PLM Project Code·Project NickName으로 하고(Project Code로는 찾지 않는다), 목록 항목은 전사 행 하나이고 `PLM Project Name · PLM Project Code · Project NickName`(없는 값은 생략)로 보인다. 같은 코드의 변형은 나란히 보이며, 고른 행의 값으로 폼을 채운다. 불러오는 동안은 로딩 표시, 맞는 것이 없으면 목록 안에 "No matching ERP Project"와 [Enter manually] 버튼을 보여준다. 누르면 목록 아래 "Not in ERP · Enter manually"와 같이 직접 입력 폼을 열고, 검색어를 Project Code에 미리 채운다. 입력 폼 순서는 Product Type, PLM Project Name, PLM Project Code, Project NickName, Project Code, PRA Date(달력)이고 6개 모두 `*`를 붙인다. 전사 행을 고르면 Product Type, PLM Project Name, PLM Project Code는 전사 값으로 채워져 비활성화되고(전사 값이 비어 있는 칸만 입력한다), Project NickName과 Project Code는 고칠 수 있다. PRA Date는 전사 PRA로 미리 채우되 고칠 수 있고, 전사 값이 비어 있으면 빈 달력이다. 6개가 모두 차야 [Save]가 활성화된다. 같은 PLM Project Code로 등록된 Project가 있으면 "This ERP Project has already been added"와 그 Project 링크 [Open the existing Project]를 보여준다.
+- 상단: [Project Systems](목록 상태 복원).
+- Project 정보 카드: 제목은 PLM Project Name(없으면 표시명), 그 아래 작은 글씨로 Project NickName(PLM Project Name이 없으면 생략). 메타데이터, "Differs from ERP: N" 배지와 [Compare & resync](PLM Project Name, Product Type, PRA Date), ERP Project인데 우리 PLM Project Code와 같은 전사 행이 없으면 배지 대신 "PLM Project Code not found in ERP · Fix it in Edit to compare"(비교하지 않음). PRA Date 옆 (i) 도움말: "Systems without their own end date use this Project's PRA Date as their support end. After that date they change to Support ended." 편집 대화상자는 신규 폼과 같은 순서(Project NickName 아래에 Project Code 칸)이고 Project NickName·Project Code·PRA Date에 `*`(PRA Date는 늘 고칠 수 있다), ERP Project는 연결된 전사 행에 값이 있는 Product Type·PLM Project Name·PLM Project Code를 비활성화한다. Project Code 칸 아래에 "This change is recorded in history"를 쓰고, 코드가 바뀐 경우에만 저장할 때 코드 변경도 함께 한다(다른 Project가 쓰는 코드면 칸 아래에 오류와 그 Project 링크를 보이고 아무것도 저장하지 않는다). 관련 팀과 팀별 과제명은 허브에 두지 않는다(ADMIN은 S11에서 편집). ⋯ 메뉴(접근 이름 "Project menu")는 [Mark as ongoing/Mark as closed] [Delete Project]다. [Delete Project] 확인 창은 제목 "Delete this Project?", 본문 "Its Revisions, related teams and team aliases are deleted too." 뒤에, 지워질 Registration이 있으면 "N added Systems and their values are deleted too. This can't be undone."를 붙인다(N은 공통과 Revision 등록의 합).
+- Revision 열 머리: Revision 이름과 전사 Milestone. 메뉴(접근 이름 `<이름> menu`): [Rename] [Delete]. [Delete] 확인 창은 제목 `Delete <이름>?`이고, 그 Revision에 등록이 있으면 본문에 "N added Systems and their values are deleted too. This can't be undone."를 쓴다(N은 'System 찾기'와 상관없이 그 Revision의 전체 등록 수, P 등록은 넣지 않는다).
+- Project 정보 카드 바로 아래, 남은 일 패널 위에 등록 순서대로 [+ Add Revision] [+ Add System]을 나란히 둔다(둘 다 primary, 크기 같음). Revision이 있어야 Revision별 System을 등록할 수 있으므로 Revision 추가가 눈에 띄게 한다. System 추가는 하나뿐이다. Revision별 System 표가 비어 있으면, Revision이 없을 때는 "No Revisions yet · Add one with [+ Add Revision] before adding per-Revision Systems", 있을 때는 "No per-Revision Systems yet · Add them with [+ Add System]"를 보여준다.
+- 순서: Project 정보 카드 → [+ Add Revision] [+ Add System] → **남은 일 패널** → [Find System] 줄 → Project 공통 System 표 → Revision별 System 매트릭스. 추천 System 카드는 두지 않는다. 기본 System 추천은 허브에 표시하지 않고 S4의 [추천]에서 본다.
+  - **남은 일 패널**: 이 Project에 남은 일을 **현황으로 나열**한다. 순서나 "이것부터"를 정하지 않고, 완료 선언("모두 끝났습니다")도 쓰지 않는다(위 전역 레이아웃). 제목 줄 왼쪽에 `To-do`, 오른쪽에 집계 `Needs input N` `Needs adding M`(큰 숫자, 입력 필요가 왼쪽. 입력 필요는 0이어도 보이고, 추가 필요는 0이면 숨긴다). [ADR-0039](../adr/0039-s3-hub-actions-and-work-list.md)
+    - 그 아래 한 목록이다. 입력 필요 줄이 먼저, 추가 필요 줄이 그다음이다. 한 줄에 칸 하나: `System 이름 [Revision 칩]  <사유>  [버튼]`. Project 공통이면 칩을 두지 않는다("Per Project"라고 쓰지 않는다).
+    - 입력 필요 줄: 사유 `N required fields left`(주황 일반 글자, spec.md → 남은 일 패널), 버튼 [✎ Edit] → S5.
+    - 추가 필요 줄(알람이 도래한 미등록 추천, 기한 지남 포함, 그리고 등록된 후행의 선행이 없는 칸(spec.md → 추천 3번)): 알람 사유는 spec.md "추천 사유 문구"의 알람 상세 문장이고, 선행 누락은 `Required by <후행 이름>`이다. 알람과 선행 누락이 함께인 칸은 알람 문구 뒤에 ` · Required by <후행 이름>`을 붙인 한 줄이다(예: `dv dashboard [EVT1]  Add by ML2 (26-05-15) · D+3 · Required by Bus Config`). 기한 지남은 굵은 빨강, 그 밖의 알람은 굵은 주황, 선행 누락만이면 주황 일반 글자다. 버튼 [Add]는 System·Revision을 미리 고른 S4로 간다.
+    - 줄이 3개를 넘으면 앞 3개만 보이고, 목록 아래에 `Showing 3 of N`과 [Show all (N)] / [Show less]를 둔다. 숨긴 줄에 기한 지남이 있으면 `Show all (N · K overdue)`이다. 줄이 없으면 "Nothing to enter or add right now".
+  - **[Find System] 줄**: 두 표 위에 라벨 `Find System`, 검색칸(자리 표시 "Search per-Project and per-Revision Systems by name"), 검색어가 있을 때만 [Clear search], 오른쪽에 `N per Project · M per Revision`(보이는 행 수)를 둔다. 두 표를 함께 거르고, 결과가 없으면 그 표에 "No per-Project Systems match" / "No per-Revision Systems match"(검색어가 없고 공통 행이 없으면 "No per-Project Systems added")를 쓴다.
+  - 카드 제목 아래에 한 줄 설명을 둔다. 카드 제목은 "Per-Project Systems" / "Per-Revision Systems"다. Per-Project Systems: "Added once per Project, regardless of Revision". Per-Revision Systems: "Added for each build such as EVT0 or EVT1. If there's no Revision yet, create one with [+ Add Revision]."
+  - 카드 제목 줄 오른쪽에 보이는 행 수 칩 `N`을 둔다.
+  - 두 등록 표는 같은 모양: 열 `System Group | System | …`. System 칸은 이름, 기본 표시("Default"), 그 아래 설명(길면 줄바꿈). 같은 Group 행은 Group 칸 하나로 묶는다(Group 순, 미분류("Ungrouped") 마지막, 그 안은 이름 순).
+  - 등록된 칸은 상태 배지(입력 필요면 옆에 주황 `N required`) + 동작 버튼이다. 비활성이 아니면 [✎ Edit], 비활성이면 [View](둘 다 S5). 공통 표는 열 `System Group | System | Status | Action`이고, 매트릭스는 Revision마다 열이며 칸 안에 배지 위·버튼 아래로 쌓는다. 배지는 눌리지 않는다. 버튼의 접근 가능한 이름은 `Edit/View/Add <System> <Revision 또는 Per Project>`이다(남은 일 패널도 `Edit <System> <Revision>` / `Add <System> <Revision>`).
+  - 매트릭스: 등록된 PR System만, 열 = Revision. 등록 안 된 칸은 점선 [+ Add](System·Revision을 미리 고른 S4. 추천이어도 같은 모양). 표는 패널 안에서 가로·세로로 스크롤하고(높이는 화면의 65%, 최대 560px), 스크롤해도 머리 줄과 System Group·System 열은 고정된다. 표 아래에 "Choose [Edit] under the Revision you want to change. System names and Revision headers stay visible while you scroll."를 둔다.
+  - **돌아왔을 때 복원**: 표나 남은 일에서 [Edit]·[View]·[+ Add]·[Add]를 누르면 그 버튼과 페이지·매트릭스 스크롤 위치를 기억한다(같은 탭, Project마다). 다음에 그 Project 허브가 열리면 한 번 복원하고 지운다. 버튼이 없어졌으면(예: 추가해서 [수정]으로 바뀜) 표의 같은 칸 버튼으로, 그것도 없으면 `To-do` 제목으로 포커스를 옮긴다.
 
 ### S4 System 추가
-- 상단: [<Project 이름> Project 현황으로](허브로, S5와 같음). 입력 단계 오른쪽의 [← System 선택]은 이전 단계로 돌아가는 버튼이라 화살표를 둔다.
-- 제목 아래 사용법 한 줄: "추가할 System을 고르세요. Revision별 System은 Revision도 고릅니다. [정보 입력으로]를 누르면 입력 화면이 열리고, **저장해야 추가됩니다**."
-- 흰 패널 하나: 머리 `System 목록 N개`와 오른쪽 [전체 N | 추천 N](기본 전체) → 필터 줄(이름 검색 · 추가 단위 · System Group, 모두 표 전체에 적용) → 표 → 하단 "전체 N개 중 M개 표시". 결과가 없으면 표 안 가운데에 "조건에 맞는 System이 없습니다"와 "System 이름이나 추가 단위·그룹 필터를 바꿔보세요".
-  - 표 열: `선택 | System · 설명 | System Group | 담당 | 선행 | 추가 단위 | 상태`. System 칸은 이름 아래 설명 한 줄. Group이 비어 있으면 "미분류". 이름순.
-  - 상태 열: 미등록은 `추가 전`, 추천이면 그 아래 추천 사유(spec.md → 추천 사유 문구. 알람은 `ML2(26-03-15)까지 추가 필요 · 14일 남음` 상세 문장으로 굵은 주황, 기한 지남은 굵은 빨강. `기본 System`과 선행 사유는 primary 글자). 이미 추가된 System은 행을 흐리게 하고 상태 배지 + `›`, 행이나 배지를 누르면 그 Registration의 S5로 간다. 비활성 등록은 "비활성" 배지와 [해제]([해제]는 아래 확인 대화상자). 열 제목은 Revision이 정해져 있으면 "이 Revision", 아니면 "상태".
+- 상단: [<Project 이름> Project page](허브로, S5와 같음). 입력 단계 오른쪽의 [← Choose System]은 이전 단계로 돌아가는 버튼이라 화살표를 둔다.
+- 제목 아래 사용법 한 줄: "Choose a System to add, and a Revision for per-Revision Systems. [Enter details] opens the form; **the System is added when you save**."
+- 흰 패널 하나: 머리 `Systems N`과 오른쪽 [All N | Recommended N](기본 All) → 필터 줄(이름 검색 · Scope · System Group, 모두 표 전체에 적용) → 표 → 하단 "Showing M of N". 결과가 없으면 표 안 가운데에 "No Systems match."와 "Try another System name, scope or group filter."
+  - 표 열: `선택 | System · Description | System Group | Owners | Predecessors | Scope | Status`. System 칸은 이름 아래 설명 한 줄. Group이 비어 있으면 "Ungrouped", 선행이 없으면 "None". 이름순.
+  - 상태 열: 미등록은 `Not added`, 추천이면 그 아래 추천 사유(spec.md → 추천 사유 문구. 알람은 상세 문장으로 굵은 주황, 기한 지남은 굵은 빨강. `Default System`과 선행 사유는 primary 글자). 이미 추가된 System은 행을 흐리게 하고 상태 배지 + `›`, 행이나 배지를 누르면 그 Registration의 S5로 간다. 비활성 등록은 "Deactivated" 배지와 [Reactivate]([Reactivate]는 아래 확인 대화상자). 열 제목은 Revision이 정해져 있으면 "This Revision", 아니면 "Status".
 - **행 안 추가 설정**: System을 고르면(라디오 또는 행 클릭) 그 행 바로 아래가 옅은 파랑으로 펼쳐진다(한 번에 하나). 딥링크가 System을 정하면(`?system=`) 입력 단계로 바로 가고, Revision별 System인데 Revision이 없을 때만 표에서 그 행을 고르고 펼쳐 둔다. 필터로 고른 System이 빠지면 선택을 해제하고 화면 낭독기로 알린다.
-  - Project 공통: "Project 전체에 한 번 추가합니다. Revision을 선택할 필요가 없습니다."
-  - Revision별: "Revision 선택" 라디오 목록(이 Project의 Revision) + [+ Revision 추가]. Revision이 없으면 "이 Project에는 아직 Revision이 없습니다". [+ Revision 추가]는 같은 자리에 EVT0·EVT1과 전사 Revision 후보 라디오 목록(이미 추가된 것은 `추가됨`, 고를 수 없음), 그 아래 "목록에 없으면 입력" 칸, [추가하고 선택] [취소]를 펼친다. [추가하고 선택]은 서버에 Revision을 만들고 바로 고른다. Escape는 취소다. S3의 [+ Revision 추가]는 같은 내용의 대화상자다.
-  - 미등록 선행이 있으면 읽기 전용 안내("선행 System POM이 아직 추가되어 있지 않습니다. 정보 입력으로를 누르면 함께 추가할지 묻습니다". 안내 자리는 미리 비워 행이 갑자기 길어지지 않게 한다. 등록할 수 없는 선행과, Revision이 없어 묻지 못한 PR 선행은 안내 문구만 둔다).
-  - [정보 입력으로 →]와 오른쪽 한 줄: 대상(`<Project> · Project 공통` / `<Project> · EVT1에 추가합니다`), 버튼이 비활성이면 그 이유("Revision을 고르세요" / "Revision을 먼저 추가하세요" / 고른 Revision의 등록이 비활성이면 "이 Revision에서는 비활성입니다"와 [해제]).
-- 표의 Scope 열과 필터는 "Project 공통"/"Revision별"로 쓴다.
-- [정보 입력으로 →]를 눌렀을 때 고른 System이 그 Project·Revision에 이미 등록되어 있으면(Revision을 새로 추가하면 PR Default System이 자동 등록된다) 입력 단계 대신 그 Registration의 S5로 이동한다. 이때 S5로 `state.autoRegistered`를 넘겨 안내를 한 번 보이게 한다. Revision을 고르거나 새로 추가한 직후에는 `system-candidates`를 그 Revision 기준으로 다시 가져오고, 가져오는 동안 버튼은 비활성이다. 등록된 건이 비활성이면 버튼은 비활성이고 이유 한 줄과 [해제]를 보인다.
-- 고른 System에 **선택할 수 있는 미등록 선행**이 있으면 [정보 입력으로 →]를 눌렀을 때 입력 단계로 가기 전에 **모달**을 연다(위의 이미 등록된 건의 S5 이동이 먼저다). 선행이 없거나 모두 등록되어 있으면 모달 없이 입력 단계로 간다.
-  - 제목 "함께 추가할 System을 선택하세요", 본문 "<System>이/가 정상적으로 동작하려면 아래 System도 <Project 이름>에 추가되어 있어야 합니다." Revision은 본문에 쓰지 않고 목록 줄에 `POM (EVT1)`처럼 붙인다(선행이 Revision별이어도 정확하도록).
-  - 목록: 선행은 단계마다 한 줄이고 기본 체크, `추가되어 있지 않음`을 붙인다. 선택한 System은 고정 체크(해제 불가)이고 `선택한 System`을 붙인다. 등록할 수 없는 선행(발행된 버전 없음, 사용 중지)은 체크박스 없이 회색 줄 `등록할 수 없음 (사유)`로 보인다.
-  - 선행을 해제하면 목록 아래에 "POM/ABC를 추가하지 않으면 Portal이 정상 동작하지 않을 수 있습니다. 해당 System은 나중에 추가할 수도 있습니다."를 보인다(해제한 이름만 `/`로 잇고 조사는 이름에 맞춘다). 모두 체크되어 있으면 이 줄은 없다.
-  - 버튼은 [취소](모달만 닫고 고른 System과 Revision을 그대로 둔다)와 [정보 입력으로 →]다. 확인하면 체크된 단계로 입력 단계가 시작된다.
-- [해제](표와 행 안 추가 설정 공통)는 확인 대화상자를 연다: "<System>: <사용자>님이 <날짜>에 비활성화했습니다. 해제하고 입력할까요?" [해제하고 입력]이면 해제 후 그 Registration의 S5로 이동하고, 취소하면 아무것도 하지 않는다.
-- 등록된 건이 없으면 [정보 입력으로 →]는 같은 S4 주소에서 입력 단계로 넘어간다. 입력 단계 위에는 "아직 저장 전입니다. 저장해야 추가됩니다"를 보인다. 진행 순서(`plan`, 단계 목록)와 현재 단계(`step`)는 URL 쿼리에 두어 새로고침해도 이어서 진행한다. 단계는 PR이면 `systemId:revisionId`, P면 `systemId`다(예: `plan=12:4,12:5,30`). 같은 System이 Revision마다 단계가 될 수 있으므로 [이 System 제외]는 그 단계 하나만 뺀다. 모달의 선행 목록도 단계마다 한 줄(`POM (EVT1)`)이고, Revision이 없어 묻지 못한 PR 선행은 목록 대신 패널의 안내 한 줄이다(spec.md → 선행 System 순차 등록). 이미 저장한 단계는 Registration이 있는지로 판단한다. 선행 단계(`plan`이 2건 이상이고 마지막 단계가 아닌 단계)의 입력 화면 위에는 "Portal을 추가하려고 선택하셨습니다. 먼저 함께 추가하기로 한 POM을 입력합니다(1/2)"를 보인다.
+  - Project 공통: "Added once for the whole Project. No Revision needed."
+  - Revision별: "Choose a Revision"과 "Pick the Revision to add this System to." 아래 라디오 목록(이 Project의 Revision) + [+ Add Revision]. Revision이 없으면 "This Project has no Revisions yet". [+ Add Revision]은 같은 자리에 EVT0·EVT1과 전사 Revision 후보 라디오 목록(이미 추가된 것은 `· already added`, 고를 수 없음), 그 아래 "Not listed? Type it" 칸, [Add and select] [Cancel]을 펼친다. [Add and select]는 서버에 Revision을 만들고 바로 고른다. Escape는 취소다. S3의 [+ Add Revision]은 같은 내용의 대화상자다.
+  - 미등록 선행이 있으면 읽기 전용 안내("Predecessor POM isn't added yet. You'll be asked whether to add it when you click Enter details.". 안내 자리는 미리 비워 행이 갑자기 길어지지 않게 한다. 등록할 수 없는 선행과, Revision이 없어 묻지 못한 PR 선행은 안내 문구만 둔다).
+  - [Enter details →]와 오른쪽 한 줄: 대상(`<Project> · Per Project` / `Adding to <Project> · EVT1`), 버튼이 비활성이면 그 이유("Choose a Revision first" / "Add a Revision first" / 고른 Revision의 등록이 비활성이면 "Deactivated for this Revision"과 [Reactivate]).
+- 표의 Scope 열과 필터는 "Per Project"/"Per Revision"으로 쓴다(필터 전체는 "All scopes").
+- [Enter details →]를 눌렀을 때 고른 System이 그 Project·Revision에 이미 등록되어 있으면(Revision을 새로 추가하면 PR Default System이 자동 등록된다) 입력 단계 대신 그 Registration의 S5로 이동한다. 이때 S5로 `state.autoRegistered`를 넘겨 안내를 한 번 보이게 한다. Revision을 고르거나 새로 추가한 직후에는 `system-candidates`를 그 Revision 기준으로 다시 가져오고, 가져오는 동안 버튼은 비활성이다. 등록된 건이 비활성이면 버튼은 비활성이고 이유 한 줄과 [Reactivate]를 보인다.
+- 고른 System에 **선택할 수 있는 미등록 선행**이 있으면 [Enter details →]를 눌렀을 때 입력 단계로 가기 전에 **모달**을 연다(위의 이미 등록된 건의 S5 이동이 먼저다). 선행이 없거나 모두 등록되어 있으면 모달 없이 입력 단계로 간다.
+  - 제목 "Choose Systems to add too", 본문 "For <System> to work, these Systems must also be added to <Project 이름>." Revision은 본문에 쓰지 않고 목록 줄에 `POM (EVT1)`처럼 붙인다(선행이 Revision별이어도 정확하도록).
+  - 목록: 선행은 단계마다 한 줄이고 기본 체크, `Not added`를 붙인다. 선택한 System은 고정 체크(해제 불가)이고 `Your selection`을 붙인다. 등록할 수 없는 선행(발행된 버전 없음, 사용 중지)은 체크박스 없이 회색 줄 `<System>: can't add (사유)`로 보인다.
+  - 선행을 해제하면 목록 아래에 "Without POM/ABC, Portal may not work properly. You can add it later."를 보인다(해제한 이름만 `/`로 잇는다). 모두 체크되어 있으면 이 줄은 없다.
+  - 버튼은 [Cancel](모달만 닫고 고른 System과 Revision을 그대로 둔다)와 [Enter details →]다. 확인하면 체크된 단계로 입력 단계가 시작된다.
+- [Reactivate](표와 행 안 추가 설정 공통)는 확인 대화상자 "Reactivate this System?"을 연다: "<System>: deactivated by <사용자> on <날짜>. Reactivate and enter details?" [Reactivate and enter]면 해제 후 그 Registration의 S5로 이동하고, 취소하면 아무것도 하지 않는다.
+- 등록된 건이 없으면 [Enter details →]는 같은 S4 주소에서 입력 단계로 넘어간다. 입력 단계 위에는 "Not saved yet. The System is added when you save."를 보인다. 진행 순서(`plan`, 단계 목록)와 현재 단계(`step`)는 URL 쿼리에 두어 새로고침해도 이어서 진행한다. 단계는 PR이면 `systemId:revisionId`, P면 `systemId`다(예: `plan=12:4,12:5,30`). 같은 System이 Revision마다 단계가 될 수 있으므로 [Skip this System]은 그 단계 하나만 뺀다. 모달의 선행 목록도 단계마다 한 줄(`POM (EVT1)`)이고, Revision이 없어 묻지 못한 PR 선행은 목록 대신 패널의 안내 한 줄이다(spec.md → 선행 System 순차 등록). 이미 저장한 단계는 Registration이 있는지로 판단한다. 선행 단계(`plan`이 2건 이상이고 마지막 단계가 아닌 단계)의 입력 화면 위에는 "You chose to add Portal. First, enter POM, which you're adding with it (1/2)."를 보인다.
 - 입력 단계는 S5와 같은 입력 폼 컴포넌트를 쓴다. 저장하기 전이므로 Registration은 아직 없다. 마지막 단계를 저장하면 그 Registration의 S5로 이동한다.
 
 ### S5 정보 입력
-- 상단: [<Project 이름> Project 현황으로](허브로. 어디서 들어왔든 같은 곳. 화살표 없이 Project 아이콘).
-- 헤더: System, Project/Revision, 상태, 버전, 선행 상태 배지, [다른 Project에서 불러오기], [다른 Project와 비교], [변경 이력], 더보기 메뉴([비활성화/해제] [삭제]).
+- 상단: [<Project 이름> Project page](허브로. 어디서 들어왔든 같은 곳. 화살표 없이 Project 아이콘).
+- 헤더: System, Project/Revision, 상태, 버전, 선행 상태 배지, [Copy from another Project], [Compare with other Projects], [History], 더보기 메뉴(접근 이름 "More actions", [Deactivate/Reactivate] [Delete]).
   - 배치(P9zm): 본문 전체 폭이고 아래에 1px 선(`line`)을 둔다. 왼쪽은 세 줄이다: System 이름 · 상태 · 버전 / Project(코드)·Revision / 선행 배지. 버튼은 오른쪽이고, 1199px 이하에서는 버튼 줄이 제목 묶음 아래로 내려간다.
-  - 선행 배지: `선행 시스템:` 라벨 뒤에 선행마다 하나. 이름에 마우스를 올리면 System 설명 한 줄을 보여준다.
-    - 등록됨: 이름 + 상태 배지(누르면 그 Registration의 S5). 이 등록의 필수 Link 칸 중 그 선행에서 값을 받지 못한 칸이 있으면 "값 필요 N"(주황 점선)을 붙이고, 툴팁에 "이 선행에서 받을 값 N칸"을 보여준다.
-    - 미등록: 이름 + `+ 추가` 버튼(그 System·Revision을 미리 고른 S4). S4 입력 단계에서는 버튼 대신 `추가 전` 표시만 둔다(S4 모달에서 이미 물었으므로).
-    - 추가할 수 없음(발행된 버전 없음, 사용 중지): 이름 + 회색 `추가할 수 없음(사용 중지)`. 버튼은 없다.
-    - PR 선행 → P 후행: 집계 배지 하나 `POM [1/2 추가 ▾]`. 누르면 팝오버에 Revision별 상태(등록됨은 S5 링크, 미등록은 [+ 추가], S4 입력 단계에서는 [+ 추가] 비활성)를 보여준다.
-- **미등록 Revision 안내 줄**(PR 선행 → P 후행, spec.md → PR 선행 → P 후행): 헤더 아래에 미등록 Revision마다 "EVT2에 POM이 추가되지 않았습니다(Portal의 선행 시스템) [추가하러 가기 →]". 버튼은 그 System·Revision을 미리 고른 S4를 연다. 툴팁: "이 Revision에 POM이 필요 없으면 추가한 뒤 비활성화하세요". 이 등록이 DONE·DEACTIVATED이거나 선행을 등록할 수 없으면 보이지 않는다.
+  - 선행 배지: `Predecessors:` 라벨 뒤에 선행마다 하나. 이름에 마우스를 올리면 System 설명 한 줄을 보여준다.
+    - 등록됨: 이름 + 상태 배지(누르면 그 Registration의 S5). 이 등록의 필수 Link 칸 중 그 선행에서 값을 받지 못한 칸이 있으면 "N needed"(주황 점선)를 붙이고, 툴팁에 "N fields waiting for this predecessor"를 보여준다.
+    - 미등록: 이름 + `+ Add` 버튼(그 System·Revision을 미리 고른 S4). S4 입력 단계에서는 버튼 대신 `Not added` 표시만 둔다(S4 모달에서 이미 물었으므로).
+    - 추가할 수 없음(발행된 버전 없음, 사용 중지): 이름 + 회색 `Can't add (Retired)`. 버튼은 없다.
+    - PR 선행 → P 후행: 집계 배지 하나 `POM [1/2 added ▾]`. 누르면 팝오버 `POM (per Revision)`에 Revision별 상태(등록됨은 S5 링크, 미등록은 [+ Add], S4 입력 단계에서는 `Not added`)를 보여준다.
+- **미등록 Revision 안내 줄**(PR 선행 → P 후행, spec.md → PR 선행 → P 후행): 헤더 아래에 미등록 Revision마다 "POM isn't added to EVT2 (required by Portal) [Add it →]". 버튼은 그 System·Revision을 미리 고른 S4를 연다. 툴팁: "If this Revision doesn't need POM, add it and then deactivate it". 이 등록이 DONE·DEACTIVATED이거나 선행을 등록할 수 없으면 보이지 않는다.
 - 지원 기간 입력, 공통 Section 폼, Sub Category Section은 Item별 카드(아코디언).
-  - Item 카드 머리의 "입력 필요 N" / "입력 완료"는 마지막 저장 기준이라 [저장]한 뒤에 바뀐다. 저장 전 새 Item, 이름을 바꾸고 저장하지 않은 Item, 비활성, S4 입력 단계, S8 미리보기에서는 보이지 않는다(spec.md → 입력 폼).
-  - **User Defined 추가 영역**(P9zq, 문구와 규칙은 spec.md → 입력 폼 → User Defined Item 추가 영역): 구역 머리(이름 · 필수 N개 남음/✓, 그대로) 아래에 라벨 "`<명칭>` 이름" → 입력 안내(12px 보조 글자, 여러 줄 그대로) → 이름칸과 [+ `<명칭>` 추가](한 줄, 높이를 맞춤) → 칸 아래 오류 → 얇은 선 → 개수 줄 "최소 N개 · `<명칭>` N개"(보조 글자) → Item 카드들. Item이 없으면 카드 자리에 점선 상자 "추가한 `<명칭>` 없음" / "위에서 이름을 입력해 추가하세요". 부족 문구 "`<명칭>` N개 이상 필요"는 주황(`need`) 12px 글자다(황색 Alert가 아님). S4 입력 단계와 S8 미리보기도 같은 모양이고, 미리보기는 샘플 Project 없이도 추가해 볼 수 있다.
-  - **구역**(P9zg, spec.md → 입력 폼): Input Group이나 Item별 Input Group이 있으면 `Common` → Input Group들 → Item별 Input Group들을 같은 모양의 구역으로 나눈다. 구역마다 S8 폼 구성의 Group 상자처럼 흰 카드로 묶고(머리 배경 + 들여쓴 몸통, `Common` 포함), 카드 아래에 저장 줄을 둔다. 폼 구성에만 있는 아이콘·개수·보조 글자·핸들·⋯는 없다. 구역 머리: 이름 · 오른쪽에 "필수 N개 남음"(주황) 또는 ✓. 필수 Input이 없는 구역은 오른쪽 표시가 없다. 숫자는 마지막 저장 기준이라 [저장]한 뒤에 바뀐다(spec.md → 입력 폼). Input이 없는 구역은 보이지 않는다. 구역은 접지 않는다(그래서 [첫 빈 칸으로 이동]과 `?focus=`가 그대로 동작한다). 둘 다 없으면 지금처럼 머리 없이 Input만 나열한다.
-  - **폼 시트**(P9zm): 폼은 가운데 흰 시트(최대 790px)에 Input을 1열로 쌓고, 구역은 시트 안 가로선으로 나눈다(style.md → 입력 폼 시트). 헤더 아래의 안내(미등록 Revision · 자동 등록 · 비활성), 지원 기간, 체크 해제 경고, 저장 결과 배너는 시트 밖에 두되 시트와 같은 790px 폭으로 가운데 정렬한다. [변경 이력] 표는 본문 전체 폭이다. S4 입력 단계는 시트만 같다(헤더는 그대로).
-  - Input이 없는 System이면 Section 자리에 "입력 항목이 없는 System입니다. 추가만으로 등록 완료됩니다."를 보여준다. 지원 기간과 하단 버튼은 그대로다.
-- 하단: [저장]. 변경이 없으면 비활성 대신 "저장됨 ✓"로 보인다.
-- **저장 결과 배너**: [저장]이 성공하면 폼 위에 결과를 알린다. 화면을 옮기지 않는다. 다음 할 일은 정하지 않고 이 등록의 결과만 쓴다. 폼을 다시 고치면 사라진다.
-  - 필수가 모두 찼으면 "✓ 저장했습니다 · 등록 완료 상태입니다" + [Project로 돌아가기].
-  - 필수가 남았으면 "저장했습니다 · 필수 항목 N개가 남았습니다" + [첫 빈 칸으로 이동] [Project로 돌아가기].
-  - 비활성 등록처럼 입력 필요도 등록 완료도 아닌 상태면 "저장했습니다"만 쓴다.
+  - Item 카드 머리의 "N to fill" / "Done"은 마지막 저장 기준이라 [Save]한 뒤에 바뀐다. 저장 전 새 Item, 이름을 바꾸고 저장하지 않은 Item, 비활성, S4 입력 단계, S8 미리보기에서는 보이지 않는다(spec.md → 입력 폼).
+  - **User Defined 추가 영역**(P9zq, 문구와 규칙은 spec.md → 입력 폼 → User Defined Item 추가 영역): 구역 머리(이름 · N required left/✓, 그대로) 아래에 라벨 "`<명칭>` name" → 입력 안내(12px 보조 글자, 여러 줄 그대로) → 이름칸과 [+ Add `<명칭>`](한 줄, 높이를 맞춤) → 칸 아래 오류 → 얇은 선 → 개수 줄 "At least N · N `<명칭>`"(보조 글자) → Item 카드들. Item이 없으면 카드 자리에 점선 상자 "No `<명칭>` yet" / "Type a name above to add one". 부족 문구 "Add at least N `<명칭>`"은 주황(`need`) 12px 글자다(황색 Alert가 아님). S4 입력 단계와 S8 미리보기도 같은 모양이고, 미리보기는 샘플 Project 없이도 추가해 볼 수 있다.
+  - **구역**(P9zg, spec.md → 입력 폼): Input Group이나 Item별 Input Group이 있으면 `Common` → Input Group들 → Item별 Input Group들을 같은 모양의 구역으로 나눈다. 구역마다 S8 폼 구성의 Group 상자처럼 흰 카드로 묶고(머리 배경 + 들여쓴 몸통, `Common` 포함), 카드 아래에 저장 줄을 둔다. 폼 구성에만 있는 아이콘·개수·보조 글자·핸들·⋯는 없다. 구역 머리: 이름 · 오른쪽에 "N required left"(주황) 또는 ✓. 필수 Input이 없는 구역은 오른쪽 표시가 없다. 숫자는 마지막 저장 기준이라 [Save]한 뒤에 바뀐다(spec.md → 입력 폼). Input이 없는 구역은 보이지 않는다. 구역은 접지 않는다(그래서 [Go to first empty field]과 `?focus=`가 그대로 동작한다). 둘 다 없으면 지금처럼 머리 없이 Input만 나열한다.
+  - **폼 시트**(P9zm): 폼은 가운데 흰 시트(최대 790px)에 Input을 1열로 쌓고, 구역은 시트 안 가로선으로 나눈다(style.md → 입력 폼 시트). 헤더 아래의 안내(미등록 Revision · 자동 등록 · 비활성), 지원 기간, 체크 해제 경고, 저장 결과 배너는 시트 밖에 두되 시트와 같은 790px 폭으로 가운데 정렬한다. [History] 표는 본문 전체 폭이다. S4 입력 단계는 시트만 같다(헤더는 그대로).
+  - Input이 없는 System이면 Section 자리에 "This System has no inputs. Adding it makes it Registered."를 보여준다. 지원 기간과 하단 버튼은 그대로다.
+- 하단: [Save]. 변경이 없으면 비활성 대신 "Saved ✓"로 보인다.
+- **저장 결과 배너**: [Save]가 성공하면 폼 위에 결과를 알린다. 화면을 옮기지 않는다. 다음 할 일은 정하지 않고 이 등록의 결과만 쓴다. 폼을 다시 고치면 사라진다.
+  - 필수가 모두 찼으면 "✓ Saved · Registered" + [Back to Project page].
+  - 필수가 남았으면 "Saved · N required fields left" + [Go to first empty field] [Back to Project page].
+  - 비활성 등록처럼 입력 필요도 등록 완료도 아닌 상태면 "Saved"만 쓴다.
   - S4 입력 단계에서 마지막 단계를 저장하고 S5로 넘어온 직후에도 같은 배너를 한 번 보인다.
-- **자동 등록 안내**: S4의 [정보 입력으로 →]가 기본 System으로 자동 등록된 건(ORIGIN `DEFAULT_SYS`)으로 보냈으면 폼 위에 "이 System은 기본 System으로 자동 추가되었습니다"를 한 번 보인다. 새로고침하면 사라진다.
-- **비활성 등록**: 폼 전체를 읽기 전용으로 하고 폼 위에 "비활성 상태입니다 · <사용자>가 <날짜>에 비활성화" + [비활성 해제]를 보인다. [저장]과 [다른 Project에서 불러오기]는 비활성이고, 해제하면 곧바로 입력할 수 있다.
-- 쿼리 옵션 Dropdown·Button은 열 때 화면의 현재 값으로 목록을 가져온다. 참조하는 칸이 비어 있으면 비활성이고 "○○을 먼저 입력하세요"를 보여준다. Checkbox Action은 체크하는 순간 실행하고, FAIL이면 체크하지 않고 메시지를 보여준다. 저장 뒤 서버 재실행으로 해제된 칸은 안내한다.
-- 선행 값이 없는 Link 칸: 원인 문구 뒤에 바로 가기를 붙인다. 선행 Registration이 있으면 [<선행 System>에서 입력 →](선행 S5를 `?focus=<원본 Input Key>&item=`로 열기), 없으면 [<선행 System> 등록 →](그 System·Revision을 미리 고른 S4). `focus`로 열린 S5는 해당 Item 카드를 펼치고 그 칸으로 스크롤해 잠깐 강조한다.
-- Block·Label Section은 [Item 고르기]로 후보 목록에서 여러 개를 고른다. 원본 목록에 없는 Item은 "원본 목록에 없음" 경고를 붙인다.
-- [다른 Project에서 불러오기]: 대상 선택(목록은 같은 System을 추가한 다른 Project·Revision, 같은 Project의 다른 Revision 포함. 대화상자 설명 "같은 System을 추가한 다른 Project에서 값을 가져옵니다. 적용하면 화면에 채워지고, [저장]해야 반영됩니다.", 대상이 없으면 "이 System이 다른 Project에 추가되어 있지 않아 불러올 값이 없습니다.") → 미리보기(가져올 칸, 덮어쓰는 칸, 미매칭 Item 수) → 덮어쓰는 칸이 있으면 확인 → 폼에 채움(저장은 [저장]). [변경 이력]은 폼 대신 이력 목록(최신순, [더 보기])을 보여주는 탭이다. 더보기 메뉴의 [삭제]는 삭제할 수 없으면 비활성이고 이유를 툴팁으로 보여준다.
-- S4의 입력 단계도 같은 폼을 쓴다. 이때는 하위 단계 줄 `[TraceX(선행) ✓] → [Perf]`을 표시하고, 하단 버튼은 [이 System 제외] [나중에 입력] [저장하고 다음]이다.
+- **자동 등록 안내**: S4의 [Enter details →]가 기본 System으로 자동 등록된 건(ORIGIN `DEFAULT_SYS`)으로 보냈으면 폼 위에 "This System was added automatically as a Default System"을 한 번 보인다. 새로고침하면 사라진다.
+- **비활성 등록**: 폼 전체를 읽기 전용으로 하고 폼 위에 "This System is deactivated · Deactivated by <사용자> on <날짜>" + [Reactivate]를 보인다. [Save]와 [Copy from another Project]는 비활성이고, 해제하면 곧바로 입력할 수 있다.
+- 쿼리 옵션 Dropdown·Button은 열 때 화면의 현재 값으로 목록을 가져온다. 참조하는 칸이 비어 있으면 비활성이고 "Enter ○○ first"를 보여준다. Checkbox Action은 체크하는 순간 실행하고, FAIL이면 체크하지 않고 메시지를 보여준다. 저장 뒤 서버 재실행으로 해제된 칸은 안내한다.
+- 선행 값이 없는 Link 칸: 원인 문구 뒤에 바로 가기를 붙인다. 선행 Registration이 있으면 [Enter in <선행 System> →](선행 S5를 `?focus=<원본 Input Key>&item=`로 열기), 없으면 [Add <선행 System> →](그 System·Revision을 미리 고른 S4). `focus`로 열린 S5는 해당 Item 카드를 펼치고 그 칸으로 스크롤해 잠깐 강조한다.
+- Block·Label Section은 [+ Choose <Block/Label>]로 후보 목록에서 여러 개를 고른다(목록을 못 가져오면 "Couldn't load the list", 비었으면 "The list is empty"). 원본 목록에 없는 Item은 "Not in list" 경고를 붙인다. User Defined Item 카드의 지우기 버튼은 [Remove]다.
+- [Copy from another Project]: 대상 선택(목록은 같은 System을 추가한 다른 Project·Revision, 같은 Project의 다른 Revision 포함. 대화상자 설명 "Copies values from another Project that has this System. Applying fills the form; click [Save] to keep them.", 대상이 없으면 "No other Project has this System, so there's nothing to copy.") → 미리보기(가져올 칸, 덮어쓰는 칸, 미매칭 Item 수) → 덮어쓰는 칸이 있으면 확인 → 폼에 채움(저장은 [Save]). [History]는 폼 대신 이력 목록(최신순, [Show more])을 보여주는 탭이고 [Back to form]으로 돌아간다. 더보기 메뉴의 [Delete]는 삭제할 수 없으면 비활성이고 이유를 툴팁으로 보여준다.
+- S4의 입력 단계도 같은 폼을 쓴다. 이때는 하위 단계 줄 `Adding together [✓ TraceX (predecessor)] → [Perf]`을 표시하고, 하단 버튼은 [Skip this System] [Enter later] [Save and next](마지막 단계는 [Save and add])이다.
 
 ### S5-E System 페이지 팝업 진입
 - 사내 포털의 각 System 페이지가 [Config] 팝업 iframe으로 앱 주소를 직접 연다: `<앱 호스트>/embed/registration?projectCode=&systemCode=&revisionName=&userId=`([ADR-0037](../adr/0037-system-page-popup-embed.md)). 규칙은 spec.md → 4. System 추가·입력 페이지 → System 페이지 팝업 진입.
-- **embed 모드**: `/embed/`로 처음 뜬 페이지는 떠 있는 동안 embed 모드다. 상단 가로 메뉴와 사용자 표시가 없고, 포털에 경로를 알리지 않는다. 열 수 있는 화면은 S5-E, S5, S12뿐이고, 그 밖의 경로는 "팝업에서는 열 수 없는 화면입니다" + [← 돌아가기](브라우저 뒤로)를 보인다.
+- **embed 모드**: `/embed/`로 처음 뜬 페이지는 떠 있는 동안 embed 모드다. 상단 가로 메뉴와 사용자 표시가 없고, 포털에 경로를 알리지 않는다. 열 수 있는 화면은 S5-E, S5, S12뿐이고, 그 밖의 경로는 "This page can't be opened in a pop-up" + [← Back](브라우저 뒤로)를 보인다.
 - 진입하면 판정(`GET /embed/registration`)만 하고 아무것도 저장하지 않는다.
   - 추가되어 있으면(비활성 포함) 그 S5로 바꾼다(주소 교체).
-  - 추가 전이면 이 화면에서 S4 입력 단계와 같은 폼을 보인다. 선행 모달·하위 단계 줄·[← System 선택]·[이 System 제외]·[나중에 입력]이 없고 버튼은 [저장하고 추가]뿐이다. 폼 위에는 S4와 같이 "아직 저장 전입니다. 저장해야 추가됩니다"를 보인다. 저장하면 그 S5로 바꾸고 저장 결과 배너를 보인다(자동 등록 안내는 보이지 않는다).
-  - Revision이 이 Project에 없으면 폼 위에 "<Revision>은 이 Project에 아직 없습니다. 저장하면 Revision과 그 Revision의 기본 System이 함께 추가됩니다"를 더한다.
-  - 저장할 때 다른 사용자가 먼저 추가했으면 "다른 사용자가 먼저 추가했습니다"를 보이고 그 S5로 바꾼다.
-  - 안내만 보이는 경우(다른 화면 링크 없음): "Project <code>를 찾을 수 없습니다", "System <code>를 찾을 수 없습니다", "Revision별 System이라 Revision이 필요합니다", "<System>은 추가할 수 없습니다(<사유>)".
-- embed 모드의 S5: [<Project 이름> Project 현황으로]와 저장 결과 배너의 [Project로 돌아가기]가 없고, 헤더의 Project 이름은 링크가 아니다. S4로 가는 바로 가기(선행 배지 `+ 추가`, PR 집계 팝오버 [+ 추가], 미등록 Revision 안내 [추가하러 가기 →], 막힌 Link [<선행> 등록 →])를 보이지 않는다. [다른 Project에서 불러오기]·[다른 Project와 비교]·[변경 이력]·선행 S5 링크·[<선행>에서 입력 →]·더보기 메뉴는 그대로다. 삭제하면 S3 대신 진입 주소로 돌아간다.
-- embed 모드의 S12: [Project System 현황으로] 대신 [← 돌아가기](브라우저 뒤로).
+  - 추가 전이면 이 화면에서 S4 입력 단계와 같은 폼을 보인다. 선행 모달·하위 단계 줄·[← Choose System]·[Skip this System]·[Enter later]가 없고 버튼은 [Save and add]뿐이다. 폼 위에는 S4와 같이 "Not saved yet. The System is added when you save."를 보인다. 저장하면 그 S5로 바꾸고 저장 결과 배너를 보인다(자동 등록 안내는 보이지 않는다).
+  - Revision이 이 Project에 없으면 폼 위에 "<Revision> doesn't exist in this Project yet. Saving adds the Revision and its Default Systems."를 더한다.
+  - 저장할 때 다른 사용자가 먼저 추가했으면 "Someone else added it first"를 보이고 그 S5로 바꾼다.
+  - 안내만 보이는 경우(다른 화면 링크 없음): "Project <code> not found", "System <code> not found", "This is a per-Revision System, so a Revision is required", "<System> can't be added (<사유>)"(사유는 "Not published" / "Retired").
+- embed 모드의 S5: [<Project 이름> Project page]와 저장 결과 배너의 [Back to Project page]가 없고, 헤더의 Project 이름은 링크가 아니다. S4로 가는 바로 가기(선행 배지 `+ Add`, PR 집계 팝오버 [+ Add], 미등록 Revision 안내 [Add it →], 막힌 Link [Add <선행> →])를 보이지 않는다. [Copy from another Project]·[Compare with other Projects]·[History]·선행 S5 링크·[Enter in <선행> →]·더보기 메뉴는 그대로다. 삭제하면 S3 대신 진입 주소로 돌아간다.
+- embed 모드의 S12: [Project Systems] 대신 [← Back](브라우저 뒤로).
 - 팝업 폭은 System 페이지가 `min(뷰포트 92%, 1400px)`(뷰포트 1000px 미만이면 100%)로 정한다. 확인 폭은 1400 / 1100 / 920 / 820 px다.
 
 ### S12 System 기준 화면
-- 상단: [Project System 현황으로], System 이름 · Scope · 설명 · 담당 · 현재 버전, 상태별 건수.
-- Project 목록 탭: 상태 필터, 전체(기본)/내 팀, "표시할 Input" 칩(브라우저에 기억), 체크 후 [선택 N건 비교]. 행을 누르면 S5.
-- 값 비교 탭: 비교 대상 칩(기준 표시, 누르면 기준 변경, ✕로 제외), [+ 비교 대상](이 System을 추가한 다른 Project 고르기), [차이만 보기], 다른 값·한쪽에만 있는 Item 수. 표는 Section 줄 → Item 줄 → Input 행이고 기준 열과 다른 칸을 강조한다.
-- 고른 등록과 기준은 URL(`regs=31,40&base=31`)에 둔다. S5 [다른 Project와 비교]는 `tab=compare&regs=<그 등록>`으로 연다.
+- 상단: [Project Systems] `/ By System`, System 이름 · Scope · 설명 · `Owners: …` · `Current vN`(없으면 `Not published`), 상태별 건수.
+- `Projects · N` 탭: 상태 필터, All(기본)/My team, "Inputs to show" 칩(브라우저에 기억), 체크 후 [Compare N selected]. 행을 누르면 S5.
+- `Compare values` 탭: `Compared` 칩(기준은 `Base ·`, 누르면 기준 변경, ✕로 제외), [+ Add to compare](이 System을 추가한 다른 Project 고르기), [Differences only], "N different values · N Items on one side only". 표는 Section 줄 → Item 줄 → Input 행이고 기준 열과 다른 칸을 강조한다.
+- 고른 등록과 기준은 URL(`regs=31,40&base=31`)에 둔다. S5 [Compare with other Projects]는 `tab=compare&regs=<그 등록>`으로 연다.
 
 ## 시스템 현황
 
 ### S6 히트맵
-- 제목 "시스템 현황", 설명 "Project별 System 상태를 비교하고, 확인이 필요한 항목을 빠르게 찾아보세요.", 오른쪽 [지금 체크](primary)와 그 아래 마지막 체크 시각("체크 MM-DD HH:MM · 매시간"), 진행 중이면 "체크 중 n/m".
-- 요약 패널(한 패널 6칸): 상태별 건수 `오류 · 경고 · 입력 필요 · 정상 · 지원 종료 · 비활성`. 칸을 누르면 그 상태로 필터하고(선택된 칸은 옅은 파랑 배경), 다시 누르면 해제한다.
-- 오류·경고가 있으면 붉은 알림 배너 "오류 N건과 경고 M건이 있습니다."와 오른쪽 [오류 보기 →](오류가 없으면 [경고 보기 →]: 그 상태 필터).
-- 데이터 패널: 밑줄 탭 [Project 단위 | Revision 단위]. 필터 행은 S1과 같은 배치다: 왼쪽 Project 축 `[Project 전체 ▾] [진행 중 Project | 전체] [전체 팀 | 내 팀]`, 세로 구분선, 오른쪽 System 축 `System 범위 [전체 그룹 ▾] › [System 전체 ▾]`. 상태와 팀은 Segmented 토글이고 기본값은 진행 중 Project·전체 팀. Project와 System은 여럿을 고르는 선택(입력해 찾기, 지우기 x로 모두 해제)이다. [초기화]는 두지 않는다. 그 아래 범례(7가지 상태와 칸 우선순위), 표, 하단 결과 수("Project N개 · System M개")와 안내 문구. System 필터의 선택지는 고른 그룹의 System으로 좁히고, 그룹을 바꿀 때 그룹 밖 System 선택은 해제한다. 그룹 필터나 System 필터가 걸리면 그 System 칸이 없는 행은 숨긴다.
-- 표: 행 Project(고정 열, Project 이름 · Product Type, Revision 단위면 Revision 태그), 2단 머리(위 "Project 공통 (P)" / "Revision별 (PR)" 묶음, 아래 System 이름과 Scope), 칸은 점과 상태명을 쓴 작은 버튼(최소 폭 65px). 넘치면 패널 안에서 가로 스크롤한다. Revision 단위에서 P System 칸은 Project의 첫 행에만 표시하고 나머지 행은 "공통"이라고 쓴다.
-- 칸을 누르면 오른쪽 상세 패널(폭 410px): System 이름, Project · Revision, Registration별 상태 · 마지막 체크 · [체크 이력] [입력 화면] [다시 체크].
+- 제목 "System Health", 설명 "Compare System status across Projects and spot what needs attention.", 오른쪽 [Check now](primary)와 그 아래 마지막 체크 시각("Checked MM-DD HH:MM · hourly"), 진행 중이면 "Checking n/m", 실패하면 "Full check failed: <사유>".
+- 요약 패널(한 패널 6칸): 상태별 건수 `Error · Warning · Needs input · Healthy · Support ended · Deactivated`(칸 아래 보조 문구 "Check failed" · "Check needs review" · "Required fields empty" · "Check passed or no check" · "Support period ended" · "Deactivated manually"). 칸을 누르면 그 상태로 필터하고(선택된 칸은 옅은 파랑 배경), 다시 누르면 해제한다.
+- 오류·경고가 있으면 붉은 알림 배너 "N errors and M warnings."(1이면 단수)와 오른쪽 [View errors →](오류가 없으면 [View warnings →]: 그 상태 필터).
+- 데이터 패널: 밑줄 탭 [By Project | By Revision], 오른쪽 보조 정보 "Added Systems only · Click a summary tile to filter by that status". 필터 행은 S1과 같은 배치다: 왼쪽 Project 축 `[All Projects ▾] [Ongoing Projects | All] [All teams | My team]`, 세로 구분선, 오른쪽 System 축 `Systems [All groups ▾] › [All Systems ▾]`. 상태와 팀은 Segmented 토글이고 기본값은 진행 중 Project·전체 팀. Project와 System은 여럿을 고르는 선택(입력해 찾기, 지우기 x로 모두 해제)이다. [초기화]는 두지 않는다. 그 아래 범례(7가지 상태와 "Cell priority: Error > Warning > Needs input > Healthy > Support ended > Deactivated"), 표, 하단 결과 수("N Projects · M Systems", 1이면 단수)와 안내 문구. System 필터의 선택지는 고른 그룹의 System으로 좁히고, 그룹을 바꿀 때 그룹 밖 System 선택은 해제한다. 그룹 필터나 System 필터가 걸리면 그 System 칸이 없는 행은 숨긴다.
+- 표: 행 Project(고정 열, Project 이름 · Product Type, Revision 단위면 Revision 태그), 2단 머리(위 "Per Project (P)" / "Per Revision (PR)" 묶음, 아래 System 이름과 Scope), 칸은 점과 상태명을 쓴 작은 버튼(최소 폭 65px). 넘치면 패널 안에서 가로 스크롤한다. Revision 단위에서 P System 칸은 Project의 첫 행에만 표시하고 나머지 행은 "Per Project"라고 쓴다.
+- 칸을 누르면 오른쪽 상세 패널(폭 410px): System 이름, Project · Revision, Registration별 상태 · "Last checked …" · [Check history] [Open form] [Check again](결과 "Check again: <상태> · <메시지>", 이력이 없으면 "No check history yet").
 
 ## ADMIN 화면
 

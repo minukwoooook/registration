@@ -76,22 +76,22 @@ test("S1: the folded summary adds up the shown rows; tabs work", async ({
 
   const app = await open(page, `/overview?q=${prefix}`);
   // folded until opened (ADR-0038)
-  await expect(app.getByRole("region", { name: "현황 요약" })).toHaveCount(0);
-  await app.getByRole("button", { name: "현황 요약" }).click();
-  const stats = app.getByRole("region", { name: "현황 요약" });
+  await expect(app.getByRole("region", { name: "Summary" })).toHaveCount(0);
+  await app.getByRole("button", { name: "Summary" }).click();
+  const stats = app.getByRole("region", { name: "Summary" });
   await expect(stats).toContainText("Project2");
-  await expect(stats).toContainText("등록 완료1");
-  await expect(stats).toContainText("입력 필요1");
-  await expect(app.getByText("진행 중 Project 2개")).toBeVisible();
+  await expect(stats).toContainText("Registered1");
+  await expect(stats).toContainText("Needs input1");
+  await expect(app.getByText("2 ongoing Projects")).toBeVisible();
 
-  await app.getByRole("tab", { name: "System 기준" }).click();
-  await expect(app.getByRole("tab", { name: "System 기준" })).toHaveAttribute(
+  await app.getByRole("tab", { name: "By System" }).click();
+  await expect(app.getByRole("tab", { name: "By System" })).toHaveAttribute(
     "aria-selected",
     "true",
   );
   await expect(stats).toContainText(/^System\d+/);
 
-  await app.getByRole("tab", { name: "Project 기준" }).click();
+  await app.getByRole("tab", { name: "By Project" }).click();
   await expect(app.getByText(`${prefix}A 칩`, { exact: true })).toBeVisible();
 });
 
@@ -106,20 +106,20 @@ test("S6: a summary cell filters by its state; a cell opens the detail panel", a
   await projectWith(request, `${prefix}B`, opt.id);
 
   const app = await open(page, `/health?systemIds=${req.id},${opt.id}`);
-  const legend = app.getByRole("list", { name: "범례" });
-  await expect(legend).toContainText("지원 종료");
-  await expect(legend).toContainText("추가 전");
+  const legend = app.getByRole("list", { name: "Legend" });
+  await expect(legend).toContainText("Support ended");
+  await expect(legend).toContainText("Not added");
 
   const need = app
-    .getByRole("region", { name: "상태별 건수" })
-    .getByRole("button", { name: /입력 필요/ });
+    .getByRole("region", { name: "Count by status" })
+    .getByRole("button", { name: /Needs input/ });
   await need.click();
   await expect(need).toHaveAttribute("aria-pressed", "true");
   const cell = app
     .getByRole("row", { name: new RegExp(a.name) })
-    .getByLabel(`${req.name}: 입력 필요`);
+    .getByLabel(`${req.name}: Needs input`);
   await expect(cell).toBeVisible();
-  await expect(cell).toContainText("입력 필요");
+  await expect(cell).toContainText("Needs input");
 
   await cell.click();
   const drawer = app.getByRole("dialog");

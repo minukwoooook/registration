@@ -52,7 +52,7 @@ export function SystemPreviewDrawer({
     total += common.length;
     sections.push({
       key: "common",
-      title: "Project 공통",
+      title: "Per Project",
       items: common.filter(inRange).map((s) => ({
         systemId: s.systemId,
         name: s.name,
@@ -89,7 +89,7 @@ export function SystemPreviewDrawer({
       onClose={onClose}
       size={560}
       title={null}
-      aria-label={`${project.name} System 빠른 확인`}
+      aria-label={`Quick look at ${project.name} Systems`}
       styles={{ body: { padding: "22px 28px 32px", background: shown.length ? C.bg : "#fff" } }}
       footer={
         <div style={{ display: "flex", justifyContent: "flex-end" }}>
@@ -98,21 +98,21 @@ export function SystemPreviewDrawer({
             onClick={onLeave}
             style={{ ...linkButton(), gap: 6 }}
           >
-            허브에서 전체 보기 <ArrowRightOutlined aria-hidden />
+            See all on the Project page <ArrowRightOutlined aria-hidden />
           </Link>
         </div>
       }
     >
-      <div className="reg-work-drawer-eyebrow">System 빠른 확인</div>
+      <div className="reg-work-drawer-eyebrow">Systems at a glance</div>
       <h2 className="reg-work-drawer-title">{project.name}</h2>
       <p className="reg-work-drawer-sub">
-        {project.displayName} · 추가된 System에서 바로 정보를 입력하세요.
+        {project.displayName} · Enter details straight from the added Systems.
       </p>
       {scopeText && (
         <p className="reg-work-note-box">
-          S1의 System 범위 적용 중 · {scopeText}
+          Filtered to the System range from the list · {scopeText}
           <br />
-          전체 System은 허브에서 확인할 수 있습니다.
+          See every System on the Project page.
         </p>
       )}
       {!hub.data ? (
@@ -125,7 +125,7 @@ export function SystemPreviewDrawer({
               <div key={it.registrationId} className="reg-work-system">
                 <div className="reg-work-system-main">
                   <strong>{it.name}</strong>
-                  <small>{it.group ?? "미분류"}</small>
+                  <small>{it.group ?? "Ungrouped"}</small>
                 </div>
                 <div className="reg-work-system-actions">
                   <StatusBadge status={it.status} missingCount={it.missingCount} />
@@ -133,9 +133,9 @@ export function SystemPreviewDrawer({
                     to={`/registrations/${it.registrationId}`}
                     onClick={onLeave}
                     style={{ ...linkButton(), gap: 6 }}
-                    aria-label={`${it.name} ${sec.title} 정보 입력으로`}
+                    aria-label={`Enter details for ${it.name} ${sec.title}`}
                   >
-                    정보 입력으로 <ArrowRightOutlined aria-hidden />
+                    Enter details <ArrowRightOutlined aria-hidden />
                   </Link>
                 </div>
               </div>
@@ -145,14 +145,14 @@ export function SystemPreviewDrawer({
       ) : (
         <div style={{ padding: "28px 0", color: C.muted, fontSize: 12 }}>
           <p style={{ margin: 0 }}>
-            {total ? "선택한 범위에 추가된 System이 없습니다." : "아직 추가된 System이 없습니다."}
+            {total ? "No Systems added in this range." : "No Systems added yet."}
           </p>
           <Link
             to={`/projects/${project.projectId}/systems/new`}
             onClick={onLeave}
             style={{ ...linkButton(true), marginTop: 16, gap: 6 }}
           >
-            <PlusOutlined aria-hidden /> System 추가
+            <PlusOutlined aria-hidden /> Add System
           </Link>
         </div>
       )}

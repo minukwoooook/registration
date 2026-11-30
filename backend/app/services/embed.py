@@ -30,10 +30,10 @@ def _not_found(field: str, message: str) -> ApiError:
 def lookup(conn, project_code: str, system_code: str, revision_name: str | None) -> EmbedLookupOut:
     project_id = projects.id_by_code(conn, project_code)
     if project_id is None:
-        raise _not_found("projectCode", "Project를 찾을 수 없습니다")
+        raise _not_found("projectCode", "Project not found")
     system = systems.get_by_code(conn, system_code)
     if system is None:
-        raise _not_found("systemCode", "System을 찾을 수 없습니다")
+        raise _not_found("systemCode", "System not found")
     revision = None
     if system.scope == "PR":
         revision = registrations.named_revision(conn, project_id, revision_name or "")
@@ -76,7 +76,7 @@ def create(conn, body: EmbedRegistrationIn, user: CurrentUser) -> CreateOut:
         raise ApiError(
             400,
             "VALIDATION_FAILED",
-            "Revision 이름은 UTF-8 50바이트 이내로 입력하세요",
+            "Revision names can be up to 50 bytes (UTF-8)",
             [{"field": "revisionName", "reason": "TOO_LONG"}],
         )
     if revision.id is None:

@@ -31,13 +31,13 @@ describe("ZoneBox", () => {
   });
   it("is a group named after the zone, with its head extra and contents", () => {
     render(
-      <ZoneBox name="Regression" extra={<span>필수 2개 남음</span>}>
+      <ZoneBox name="Regression" extra={<span>2 required left</span>}>
         <p>칸</p>
       </ZoneBox>,
     );
     const zone = within(screen.getByRole("group", { name: "Regression" }));
     expect(zone.getByText("Regression")).toBeInTheDocument();
-    expect(zone.getByText("필수 2개 남음")).toBeInTheDocument();
+    expect(zone.getByText("2 required left")).toBeInTheDocument();
     expect(zone.getByText("칸")).toBeInTheDocument();
   });
 

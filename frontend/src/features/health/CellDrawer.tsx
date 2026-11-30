@@ -38,7 +38,7 @@ export function CellDrawer({ row, column, onClose }: Props) {
       </h2>
       <p style={{ color: "#8490a0", fontSize: 12, margin: "0 0 24px" }}>
         <span>{row.displayName}</span>
-        {column.scope === "P" ? " · Project 공통" : " · Revision별"}
+        {column.scope === "P" ? " · Per Project" : " · Per Revision"}
       </p>
       <Space orientation="vertical" size={16} style={{ width: "100%" }}>
         {cell?.detail.map((d) => (
@@ -80,15 +80,15 @@ function Registration({ detail }: { detail: HeatmapDetail }) {
         <CellLines cell={{ state: detail.state, detail: [detail] }} />
         {detail.checkedAt && (
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            마지막 체크 {shortTime(detail.checkedAt)}
+            Last checked {shortTime(detail.checkedAt)}
           </Typography.Text>
         )}
         <Space wrap>
           <Button size="small" onClick={() => setShowHistory((v) => !v)}>
-            체크 이력
+            Check history
           </Button>
           <Link to={`/registrations/${detail.registrationId}`} style={linkButton()}>
-            입력 화면
+            Open form
           </Link>
           <Button
             size="small"
@@ -96,12 +96,12 @@ function Registration({ detail }: { detail: HeatmapDetail }) {
             loading={rerun.isPending}
             onClick={() => rerun.mutate()}
           >
-            다시 체크
+            Check again
           </Button>
         </Space>
         {rerun.isSuccess && (
           <Typography.Text style={{ fontSize: 12 }}>
-            다시 체크: {rerun.data.status} · {rerun.data.message}
+            Check again: {rerun.data.status} · {rerun.data.message}
           </Typography.Text>
         )}
         {rerun.isError && (
@@ -122,7 +122,7 @@ function History({ regId }: { regId: number }) {
   });
   if (!history.data) return null;
   if (history.data.entries.length === 0) {
-    return <Typography.Text type="secondary">체크 이력이 없습니다</Typography.Text>;
+    return <Typography.Text type="secondary">No check history yet</Typography.Text>;
   }
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>

@@ -96,23 +96,23 @@ test("an overdue missing predecessor shows both reasons without a click, and 추
   await request.post(CLOCK, { data: { date: "2026-11-23" } }); // ML2 passed 3 days ago
 
   const app = await open(page, `/projects/${prj.id}`);
-  const panel = app.getByRole("region", { name: "남은 일" });
-  await expect(panel.getByRole("group", { name: "남은 일 집계" })).toHaveText(
-    "입력 필요1추가 필요1",
+  const panel = app.getByRole("region", { name: "To-do" });
+  await expect(panel.getByRole("group", { name: "To-do counts" })).toHaveText(
+    "Needs input1Needs adding1",
   );
   await expect(panel.getByRole("listitem").first()).toContainText(
-    "필수 1개 입력 필요",
+    "1 required field left",
   );
   // no click: the 추가 필요 line is there, alarm first, then the predecessor reason
   await expect(panel.getByRole("button")).toHaveCount(0);
   await expect(
     panel.getByText(
-      `ML2(26-11-20)까지 추가 필요 · 3일 지남 · ${succ.name}의 선행 시스템`,
+      `Add by ML2 (26-11-20) · D+3 · Required by ${succ.name}`,
       { exact: true },
     ),
   ).toHaveAttribute("data-due", "overdue");
 
-  await panel.getByRole("link", { name: `${base.name} 추가하기` }).click();
+  await panel.getByRole("link", { name: `Add ${base.name}` }).click();
   await expect(page.getByTestId("route")).toContainText(
     `/projects/${prj.id}/systems/new?system=${base.id}`,
   );

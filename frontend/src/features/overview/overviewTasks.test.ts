@@ -33,26 +33,28 @@ const task = (t: Partial<OverviewTask>): OverviewTask => ({
 describe("taskReason (spec.md → 추천 사유 문구, S1 남은 일 카드)", () => {
   it("writes an alarm as the detailed sentence, without the Revision", () => {
     expect(taskReason(task({ daysLeft: 3, recommend: [ALARM] }))).toBe(
-      "ML2(26-11-29)까지 추가 필요 · 3일 남음",
+      "Add by ML2 (26-11-29) · D-3",
     );
     expect(taskReason(task({ recommend: [{ ...ALARM, daysLeft: -2 }] }))).toBe(
-      "ML2(26-11-29)까지 추가 필요 · 2일 지남",
+      "Add by ML2 (26-11-29) · D+2",
     );
   });
 
   it("names the successors of a missing predecessor, after an alarm if both", () => {
-    expect(taskReason(task({ recommend: [PRED] }))).toBe("TraceX의 선행 시스템");
+    expect(taskReason(task({ recommend: [PRED] }))).toBe("Required by TraceX");
     expect(taskReason(task({ recommend: [ALARM, PRED] }))).toBe(
-      "ML2(26-11-29)까지 추가 필요 · 3일 남음 · TraceX의 선행 시스템",
+      "Add by ML2 (26-11-29) · D-3 · Required by TraceX",
     );
   });
 
   it("counts the missing required values of 입력 필요, with the days of a due alarm", () => {
-    expect(taskReason(task({ kind: "INCOMPLETE", missingCount: 2 }))).toBe("필수 2개 입력 필요");
-    expect(taskReason(task({ kind: "INCOMPLETE", missingCount: 1, daysLeft: 0 }))).toBe(
-      "필수 1개 입력 필요 · 오늘",
+    expect(taskReason(task({ kind: "INCOMPLETE", missingCount: 2 }))).toBe(
+      "2 required fields left",
     );
-    expect(taskReason(task({ kind: "INCOMPLETE", missingCount: 0 }))).toBe("입력 필요");
+    expect(taskReason(task({ kind: "INCOMPLETE", missingCount: 1, daysLeft: 0 }))).toBe(
+      "1 required field left · D-day",
+    );
+    expect(taskReason(task({ kind: "INCOMPLETE", missingCount: 0 }))).toBe("Needs input");
   });
 });
 
@@ -128,10 +130,10 @@ describe("systemTasks", () => {
         "ADD_NEEDED",
         "A칩",
         "/projects/2/systems/new?revision=6&system=7",
-        "ML2(26-11-29)까지 추가 필요 · 3일 남음",
+        "Add by ML2 (26-11-29) · D-3",
       ],
-      ["INCOMPLETE", "B칩", "/registrations/31", "필수 1개 입력 필요"],
-      ["ADD_NEEDED", "C칩", "/projects/3/systems/new?revision=7&system=7", "TraceX의 선행 시스템"],
+      ["INCOMPLETE", "B칩", "/registrations/31", "1 required field left"],
+      ["ADD_NEEDED", "C칩", "/projects/3/systems/new?revision=7&system=7", "Required by TraceX"],
     ]);
   });
 });

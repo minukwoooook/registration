@@ -31,9 +31,9 @@ describe("RevisionAddDialog", () => {
         onCancel={() => {}}
       />,
     );
-    const add = screen.getByRole("button", { name: "추가" });
+    const add = screen.getByRole("button", { name: "Add" });
     expect(add).toBeDisabled();
-    await userEvent.type(screen.getByLabelText("목록에 없으면 입력"), "evt 2");
+    await userEvent.type(screen.getByLabelText("Not listed? Type it"), "evt 2");
     expect(screen.queryByLabelText("MTO")).toBeNull(); // the PRA Date is per Project (ADR-0028)
     await userEvent.click(add);
     await waitFor(() =>
@@ -54,10 +54,10 @@ describe("RevisionAddDialog", () => {
         onCancel={() => {}}
       />,
     );
-    expect(screen.getByRole("radio", { name: "EVT0 · 추가됨" })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: "EVT0 · already added" })).toBeDisabled();
     const evt1 = screen.getByRole("radio", { name: "EVT1" });
-    const field = screen.getByLabelText("목록에 없으면 입력");
-    expect(screen.queryByRole("radio", { name: "직접 입력" })).toBeNull();
+    const field = screen.getByLabelText("Not listed? Type it");
+    expect(screen.queryByRole("radio", { name: "Enter manually" })).toBeNull();
 
     await userEvent.type(field, "x");
     await userEvent.click(evt1);
@@ -66,7 +66,7 @@ describe("RevisionAddDialog", () => {
     await userEvent.type(field, "WS");
     expect(evt1).not.toBeChecked();
     await userEvent.click(evt1);
-    await userEvent.click(screen.getByRole("button", { name: "추가" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add" }));
     await waitFor(() => expect(sent.body).toEqual({ name: "EVT1" }));
   });
 
@@ -90,12 +90,12 @@ describe("RevisionAddDialog", () => {
         onCancel={() => {}}
       />,
     );
-    expect(await screen.findByRole("radio", { name: "EVT1 (전사 Evt 1)" })).toBeEnabled();
-    expect(screen.getByRole("radio", { name: /EVT0 · 추가됨/ })).toBeDisabled();
+    expect(await screen.findByRole("radio", { name: "EVT1 (ERP Evt 1)" })).toBeEnabled();
+    expect(screen.getByRole("radio", { name: /EVT0 · already added/ })).toBeDisabled();
     expect(screen.getByRole("radio", { name: "EVT2" })).toBeEnabled();
     expect(screen.getAllByRole("radio").map((r) => r.closest("label")?.textContent)).toEqual([
-      "EVT0 · 추가됨",
-      "EVT1 (전사 Evt 1)",
+      "EVT0 · already added",
+      "EVT1 (ERP Evt 1)",
       "EVT2",
     ]);
   });

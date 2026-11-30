@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from html import escape
 
 MAX_VALUE_CHARS = 200
-EMPTY = "(비어 있음)"
+EMPTY = "(empty)"
 
 # Colours follow frontend/src/app/theme.ts. Mail clients need tables and inline styles.
 _PRIMARY, _SOFT, _TEXT, _SUB, _MUTED, _FAINT = (
@@ -102,12 +102,14 @@ def _heading(text: str, size: int, top: int) -> str:
 def _inputs(sections: list[BodySection]) -> str:
     """Everything the user entered: the common Inputs in one table, then each Item Section."""
     common = [r for s in sections if not s.has_items for r in s.rows]
-    out = _heading("입력 정보", 15, 22)
+    out = _heading("Details", 15, 22)
     if common:
-        out += _table(["Input", "값"], common, False)
+        out += _table(["Input", "Value"], common, False)
     for s in sections:
         if s.has_items:
-            out += _heading(escape(s.name), 13, 16) + _table(["Item", "Input", "값"], s.rows, True)
+            out += _heading(escape(s.name), 13, 16) + _table(
+                ["Item", "Input", "Value"], s.rows, True
+            )
     return out
 
 
@@ -123,8 +125,9 @@ def render_body(
     facts = _fact("Project", project)
     if revision is not None:
         facts += _fact("Revision", revision)
-    facts += _fact("System", system) + _fact("등록 완료 시각", completed_at)
-    return _page(link, "입력 화면 열기", escape(system), facts, _inputs(sections))
+    facts += _fact("System", system) + _fact("Registered at", completed_at)
+    lead = f"{escape(system)} is now Registered."
+    return _page(link, "Open form", escape(system), lead, facts, _inputs(sections))
 
 
 def render_bundle_body(
@@ -135,21 +138,22 @@ def render_bundle_body(
     facts = _fact("Project", project)
     if revision is not None:
         facts += _fact("Revision", revision)
-    facts += _fact("등록 완료 시각", completed_at)
+    facts += _fact("Registered at", completed_at)
     rows = "".join(
         f'<tr><td style="padding:8px 12px;border-top:1px solid {_LINE_SOFT};font-size:13px;'
         f'color:{_TEXT}">{escape(name)}</td></tr>'
         for name in systems
     )
-    listing = _heading("System 목록", 15, 22) + (
+    listing = _heading("Systems", 15, 22) + (
         f'<table {_GRID} width="100%" style="border:1px solid {_LINE};border-collapse:separate">'
         f'<tr><th align="left" style="padding:7px 12px;font-size:12px;font-weight:normal;'
         f'color:{_MUTED};background:{_HEAD_BG}">System</th></tr>{rows}</table>'
     )
-    return _page(hub_link, "Project 열기", f"System {len(systems)}건", facts, listing)
+    lead = "These Systems are now Registered."
+    return _page(hub_link, "Open Project", f"{len(systems)} Systems", lead, facts, listing)
 
 
-def _page(link: str, button_label: str, title: str, facts: str, content: str) -> str:
+def _page(link: str, button_label: str, title: str, lead: str, facts: str, content: str) -> str:
     """The shared mail frame: link strip on top, badge and title, the facts card, the content."""
     url = escape(link, quote=True)
     button = (
@@ -159,7 +163,7 @@ def _page(link: str, button_label: str, title: str, facts: str, content: str) ->
     )
     badge = (
         '<span style="display:inline-block;padding:3px 10px;border-radius:10px;'
-        'background:#edf3fd;color:#577bb8;font-size:12px;font-weight:bold">등록 완료</span>'
+        'background:#edf3fd;color:#577bb8;font-size:12px;font-weight:bold">Registered</span>'
     )
     return (
         f'<table {_GRID} width="100%" style="background:{_BG};{_FONT}"><tr>'
@@ -172,12 +176,13 @@ def _page(link: str, button_label: str, title: str, facts: str, content: str) ->
         f'<tr><td style="padding:24px 28px;color:{_TEXT}">'
         f"{badge}"
         f'<div style="margin:10px 0 4px;font-size:20px;font-weight:bold">{title}</div>'
-        f'<div style="font-size:13px;color:{_SUB}">등록이 완료되었습니다.</div>'
+        f'<div style="font-size:13px;color:{_SUB}">{lead}</div>'
         f'<table {_GRID} width="100%" style="margin-top:16px;background:{_HEAD_BG};'
         f'border:1px solid {_LINE}"><tr><td style="padding:10px 16px">'
         f'<table {_GRID} width="100%">{facts}</table></td></tr></table>'
         + content
         + f'</td></tr><tr><td style="padding:14px 28px;border-top:1px solid {_LINE_SOFT};'
-        f'font-size:11px;color:{_FAINT}">System이 처음 등록 완료되면 자동으로 발송되는 메일입니다.'
+        f'font-size:11px;color:{_FAINT}">This email is sent automatically the first time a '
+        "System becomes Registered."
         "</td></tr></table></td></tr></table>"
     )

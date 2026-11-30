@@ -4,12 +4,12 @@ import { HEAT_LABEL, shortTime } from "./heatText";
 describe("heatText", () => {
   it("labels every heatmap state in priority order", () => {
     expect(Object.values(HEAT_LABEL)).toEqual([
-      "오류",
-      "경고",
-      "입력 필요",
-      "정상",
-      "지원 종료",
-      "비활성",
+      "Error",
+      "Warning",
+      "Needs input",
+      "Healthy",
+      "Support ended",
+      "Deactivated",
     ]);
   });
 

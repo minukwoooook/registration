@@ -6,9 +6,9 @@ import type { OverviewChip, OverviewRow, OverviewSystemRow } from "../../api/typ
 import { StatusBadge } from "../../components/StatusBadge";
 import { projectTasks, systemTasks, type WorkTask } from "./overviewTasks";
 
-const SCOPE_LABEL: Record<string, string> = { P: "Project 공통", PR: "Revision별" };
-export const NO_TASK = "현재 범위에 입력·추가 요청이 없습니다.";
-const revLabel = (name: string | null) => name ?? "Project 공통";
+const SCOPE_LABEL: Record<string, string> = { P: "Per Project", PR: "Per Revision" };
+export const NO_TASK = "Nothing to enter or add in this range.";
+const revLabel = (name: string | null) => name ?? "Per Project";
 
 /** Today in the browser's time zone, `YYYY-MM-DD` (PRA 경과). */
 function today(): string {
@@ -19,14 +19,14 @@ function today(): string {
 
 /** A 남은 일 card: → S5 (정보 입력) or → S4 (추가하기). Overdue is outlined red. */
 function TaskCard({ task, onLeave }: { task: WorkTask; onLeave: () => void }) {
-  const verb = task.kind === "INCOMPLETE" ? "정보 입력" : "추가하기";
+  const verb = task.kind === "INCOMPLETE" ? "Enter details" : "Add";
   const overdue = task.daysLeft != null && task.daysLeft < 0;
   return (
     <Link
       to={task.to}
       onClick={onLeave}
       className={`reg-work-task${overdue ? " reg-work-task-overdue" : ""}`}
-      aria-label={`${task.title} ${revLabel(task.revisionName)} ${verb}`}
+      aria-label={`${task.kind === "INCOMPLETE" ? "Enter details for" : "Add"} ${task.title} ${revLabel(task.revisionName)}`}
     >
       <span className="reg-work-task-main">
         <span className="reg-work-task-target">
@@ -92,8 +92,8 @@ function TaskList({
         <More
           items={tasks}
           limit={2}
-          more="남은 일 모두 보기"
-          less="접기"
+          more="Show all to-dos"
+          less="Show less"
           render={(t) => <TaskCard key={t.key} task={t} onLeave={onLeave} />}
         />
       ) : (
@@ -112,20 +112,19 @@ function PraHeader() {
         styles={{ root: { maxWidth: 340 } }}
         title={
           <div style={{ fontSize: 12 }}>
-            <b>PRA Date · 기본 지원 종료일</b>
+            <b>PRA Date · default support end</b>
             <p style={{ margin: "6px 0 0" }}>
-              지원 종료일을 따로 정하지 않은 System은 Project의 PRA Date를 기본 종료일로 씁니다. 이
-              날짜가 지난 뒤 상태를 다시 계산하면 지원 종료가 되고, 필수 입력이 남아 있으면 미완료
-              종료로 표시합니다.
+              Systems without their own end date use the Project&apos;s PRA Date. After that date,
+              they become Support ended, or Ended incomplete if required fields are still empty.
             </p>
             <p style={{ margin: "6px 0 0" }}>
-              종료일을 따로 정한 System은 그 날짜를 따르고, 비활성 System은 비활성을 유지합니다. PRA
-              미정이면 기본 종료일이 없습니다.
+              Systems with their own end date follow it, and deactivated Systems stay deactivated.
+              If PRA is not set, there is no default end date.
             </p>
           </div>
         }
       >
-        <button type="button" className="reg-help-button" aria-label="PRA Date 설명">
+        <button type="button" className="reg-help-button" aria-label="About PRA Date">
           <QuestionCircleOutlined aria-hidden />
         </button>
       </Tooltip>
@@ -171,7 +170,7 @@ export function ProjectTable({ rows, productType, onLeave, onPreview, empty }: P
                     <span className="reg-work-tag">{productType(r.productType)}</span>
                   )}
                   <span className="reg-work-state">
-                    {r.status === "CLOSED" ? "종료" : "진행 중"}
+                    {r.status === "CLOSED" ? "Closed" : "Ongoing"}
                   </span>
                 </div>
               </div>
@@ -189,11 +188,11 @@ export function ProjectTable({ rows, productType, onLeave, onPreview, empty }: P
                   ))}
                 </ul>
               ) : (
-                <span className="reg-work-none">추가한 Revision 없음</span>
+                <span className="reg-work-none">No Revisions added</span>
               ),
           },
           {
-            title: "남은 일",
+            title: "To-do",
             key: "tasks",
             width: "37%",
             render: (_, r) => (
@@ -201,9 +200,7 @@ export function ProjectTable({ rows, productType, onLeave, onPreview, empty }: P
                 tasks={projectTasks(r)}
                 onLeave={onLeave}
                 empty={
-                  r.counts.registered === 0 && !r.tasks.length
-                    ? "추가한 System이 없습니다."
-                    : NO_TASK
+                  r.counts.registered === 0 && !r.tasks.length ? "No Systems added yet." : NO_TASK
                 }
               />
             ),
@@ -214,8 +211,8 @@ export function ProjectTable({ rows, productType, onLeave, onPreview, empty }: P
             width: "13%",
             render: (_, r) => (
               <div>
-                <div className="reg-work-pra">{r.praDate ?? "PRA 미정"}</div>
-                {r.praDate && r.praDate < now && <div className="reg-work-note">PRA 경과</div>}
+                <div className="reg-work-pra">{r.praDate ?? "PRA not set"}</div>
+                {r.praDate && r.praDate < now && <div className="reg-work-note">PRA passed</div>}
               </div>
             ),
           },
@@ -227,20 +224,20 @@ export function ProjectTable({ rows, productType, onLeave, onPreview, empty }: P
               <div className="reg-work-actions">
                 <Button
                   size="small"
-                  aria-label={`${r.displayName} System 보기`}
+                  aria-label={`View ${r.displayName} Systems`}
                   aria-haspopup="dialog"
                   style={{ fontSize: 11 }}
                   onClick={() => onPreview(r)}
                 >
-                  System 보기
+                  View Systems
                 </Button>
                 <Link
                   to={`/projects/${r.projectId}/systems/new`}
                   onClick={onLeave}
                   className="reg-work-add"
-                  aria-label={`${r.displayName} System 추가`}
+                  aria-label={`Add System to ${r.displayName}`}
                 >
-                  <PlusOutlined aria-hidden /> System 추가
+                  <PlusOutlined aria-hidden /> Add System
                 </Link>
               </div>
             ),
@@ -309,17 +306,17 @@ export function SystemTable({ rows, groupOf, onLeave, onPick, empty }: SystemTab
                   size="small"
                   icon={<PlusOutlined aria-hidden />}
                   style={{ marginTop: 10, fontSize: 11 }}
-                  aria-label={`${s.name} Project에 추가`}
+                  aria-label={`Add ${s.name} to a Project`}
                   aria-haspopup="dialog"
                   onClick={() => onPick(s)}
                 >
-                  Project에 추가
+                  Add to Project
                 </Button>
               </div>
             ),
           },
           {
-            title: "추가된 Project · Revision",
+            title: "Added to (Project · Revision)",
             key: "projects",
             width: "44%",
             render: (_, s) => {
@@ -330,8 +327,8 @@ export function SystemTable({ rows, groupOf, onLeave, onPick, empty }: SystemTab
                     <More
                       items={groups}
                       limit={3}
-                      more="Project 모두 보기"
-                      less="Project 목록 접기"
+                      more="Show all Projects"
+                      less="Show fewer Projects"
                       render={(g) => (
                         <div key={g.projectId} className="reg-work-project">
                           <div className="reg-work-project-head">
@@ -346,7 +343,7 @@ export function SystemTable({ rows, groupOf, onLeave, onPick, empty }: SystemTab
                                 to={`/registrations/${c.registrationId}`}
                                 onClick={onLeave}
                                 className="reg-work-reg"
-                                aria-label={`${s.name} ${g.displayName} ${revLabel(c.revisionName)} 정보 입력`}
+                                aria-label={`Enter details for ${s.name} in ${g.displayName} ${revLabel(c.revisionName)}`}
                               >
                                 <span>{revLabel(c.revisionName)}</span>
                                 <StatusBadge
@@ -361,14 +358,14 @@ export function SystemTable({ rows, groupOf, onLeave, onPick, empty }: SystemTab
                       )}
                     />
                   ) : (
-                    <div className="reg-work-none">현재 범위에 추가된 Project가 없습니다.</div>
+                    <div className="reg-work-none">Not added to any Project in this range.</div>
                   )}
                 </div>
               );
             },
           },
           {
-            title: "남은 일",
+            title: "To-do",
             key: "tasks",
             width: "35%",
             render: (_, s) => <TaskList tasks={systemTasks(s)} onLeave={onLeave} empty={NO_TASK} />,

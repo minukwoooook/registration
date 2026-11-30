@@ -7,14 +7,14 @@ type Props = { groups: string[]; value: string; onChange: (value: string) => voi
 export function SystemGroupFilter({ groups, value, onChange }: Props) {
   return (
     <Select
-      aria-label="System Group 필터"
+      aria-label="System Group filter"
       value={value}
       onChange={(v: string) => onChange(v)}
       style={{ width: 160 }}
       options={[
-        { value: "", label: "전체 그룹" },
+        { value: "", label: "All groups" },
         ...groups.map((g) => ({ value: g, label: g })),
-        { value: UNCLASSIFIED, label: "미분류" },
+        { value: UNCLASSIFIED, label: "Ungrouped" },
       ]}
     />
   );

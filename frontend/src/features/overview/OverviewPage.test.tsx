@@ -8,6 +8,7 @@ import type { Overview, OverviewRow, OverviewSystemRow } from "../../api/types";
 import { overviewUrl } from "../../app/overviewReturn";
 import { server } from "../../mocks/server";
 import { CARD, LOOKUPS } from "../../test/projectFixtures";
+import { hangulIn } from "../../test/hangul";
 import { API, newQueryClient } from "../../test/render";
 import { OverviewPage } from "./OverviewPage";
 
@@ -144,33 +145,31 @@ describe("OverviewPage (S1 Project System 현황)", () => {
   it("defaults to every team's ongoing Projects in the Project view, with no alert bar", async () => {
     show();
     expect(await screen.findByText("A칩")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Project Systems" })).toBeInTheDocument();
     expect(
-      screen.getByRole("heading", { level: 1, name: "Project System 현황" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("Project를 찾고, 필요한 System을 추가하거나 정보를 입력하세요."),
+      screen.getByText("Find a Project, then add the Systems it needs or enter their details."),
     ).toBeInTheDocument();
     expect(last().get("view")).toBe("project");
     expect(last().get("team")).toBe("all");
     expect(last().get("status")).toBe("ongoing");
     expect(screen.queryByText("Project 알림")).not.toBeInTheDocument(); // ADR-0038
-    expect(screen.getByRole("radio", { name: "진행 중 Project" })).toBeChecked();
-    expect(screen.getByRole("radio", { name: "전체 팀" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Ongoing Projects" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "All teams" })).toBeChecked();
   });
 
   it("keeps the filters in the URL and refetches", async () => {
     const router = show();
     await screen.findByText("A칩");
-    await userEvent.click(screen.getByText("내 팀"));
+    await userEvent.click(screen.getByText("My team"));
     await waitFor(() => expect(last().get("team")).toBe("mine"));
     expect(router.state.location.search).toContain("team=mine");
-    expect(screen.getByRole("radio", { name: "내 팀" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "My team" })).toBeChecked();
 
-    await userEvent.click(screen.getByText("전체"));
+    await userEvent.click(screen.getByText("All"));
     await waitFor(() => expect(last().get("status")).toBe("all"));
     expect(router.state.location.search).toContain("status=all");
 
-    await userEvent.type(screen.getByLabelText("Project 검색"), "칩");
+    await userEvent.type(screen.getByLabelText("Search Projects"), "칩");
     await waitFor(() => expect(last().get("q")).toBe("칩"));
     expect(overviewUrl()).toContain("q=%EC%B9%A9");
   });
@@ -178,12 +177,12 @@ describe("OverviewPage (S1 Project System 현황)", () => {
   it("puts tabs, search, filters, the list heading and the table in one panel", async () => {
     show();
     await screen.findByText("A칩");
-    const panel = screen.getByRole("region", { name: "Project 목록" });
+    const panel = screen.getByRole("region", { name: "Projects" });
     const order = [
-      screen.getByRole("tab", { name: "Project 기준" }),
-      screen.getByLabelText("Project 검색"),
-      screen.getByRole("radio", { name: "진행 중 Project" }),
-      screen.getByRole("heading", { level: 2, name: "Project 목록" }),
+      screen.getByRole("tab", { name: "By Project" }),
+      screen.getByLabelText("Search Projects"),
+      screen.getByRole("radio", { name: "Ongoing Projects" }),
+      screen.getByRole("heading", { level: 2, name: "Projects" }),
       screen.getByRole("table"),
     ];
     for (const el of order) expect(panel).toContainElement(el);
@@ -191,33 +190,33 @@ describe("OverviewPage (S1 Project System 현황)", () => {
       expect(
         order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
-    expect(screen.getByText("찾는 Project가 없다면 오른쪽 위에서 추가하세요.")).toBeInTheDocument();
+    expect(screen.getByText("Can't find a Project? Add it at the top right.")).toBeInTheDocument();
   });
 
   it("opens the System range under [상세 필터] and keeps it open in the URL", async () => {
     const router = show();
     await screen.findByText("A칩");
-    expect(screen.queryByLabelText("System 필터")).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "상세 필터" }));
+    expect(screen.queryByLabelText("System filter")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "More filters" }));
     expect(router.state.location.search).toContain("adv=1");
-    expect(screen.getByRole("button", { name: "상세 필터" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "More filters" })).toHaveAttribute(
       "aria-expanded",
       "true",
     );
-    await userEvent.click(screen.getByLabelText("System 필터"));
+    await userEvent.click(screen.getByLabelText("System filter"));
     await userEvent.click(await screen.findByTitle("DVFS"));
     await waitFor(() => expect(last().get("system")).toBe("3"));
-    expect(screen.getByRole("button", { name: "상세 필터 적용 중" })).toBeInTheDocument();
-    expect(screen.getByText("진행 중 Project 2개 · DVFS")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "More filters (on)" })).toBeInTheDocument();
+    expect(screen.getByText("2 ongoing Projects · DVFS")).toBeInTheDocument();
   });
 
   it("lets the System filter go by picking System 전체, as the group filter does (P9ze)", async () => {
     const router = show("/overview?system=3&adv=1");
     await screen.findByText("A칩");
-    const panel = screen.getByRole("region", { name: "Project 목록" });
+    const panel = screen.getByRole("region", { name: "Projects" });
     expect(panel.querySelector(".ant-select-clear")).toBeNull();
-    await userEvent.click(screen.getByLabelText("System 필터"));
-    await userEvent.click(await screen.findByTitle("System 전체"));
+    await userEvent.click(screen.getByLabelText("System filter"));
+    await userEvent.click(await screen.findByTitle("All Systems"));
     await waitFor(() => expect(router.state.location.search).not.toContain("system="));
     expect(last().get("system")).toBeNull();
   });
@@ -225,7 +224,7 @@ describe("OverviewPage (S1 Project System 현황)", () => {
   it("narrows the System choices to the group and lets a System outside it go", async () => {
     const router = show("/overview?system=3&adv=1");
     await screen.findByText("A칩");
-    await userEvent.click(screen.getByLabelText("System Group 필터"));
+    await userEvent.click(screen.getByLabelText("System Group filter"));
     await userEvent.click(await screen.findByTitle("Tools"));
     await waitFor(() => expect(last().get("systemGroup")).toBe("Tools"));
     expect(router.state.location.search).toContain("group=Tools");
@@ -233,7 +232,7 @@ describe("OverviewPage (S1 Project System 현황)", () => {
     expect(router.state.location.search).not.toContain("system=");
     expect(last().get("system")).toBeNull();
 
-    await userEvent.click(screen.getByLabelText("System 필터"));
+    await userEvent.click(screen.getByLabelText("System filter"));
     expect(await screen.findByTitle("JIRA")).toBeInTheDocument();
     expect(screen.queryByTitle("DVFS")).not.toBeInTheDocument();
     expect(screen.queryByTitle("OLD")).not.toBeInTheDocument();
@@ -242,8 +241,8 @@ describe("OverviewPage (S1 Project System 현황)", () => {
   it("keeps a System of the picked group and filters unclassified Systems", async () => {
     const router = show("/overview?system=5&adv=1");
     await screen.findByText("A칩");
-    await userEvent.click(screen.getByLabelText("System Group 필터"));
-    await userEvent.click(await screen.findByTitle("미분류"));
+    await userEvent.click(screen.getByLabelText("System Group filter"));
+    await userEvent.click(await screen.findByTitle("Ungrouped"));
     await waitFor(() => expect(last().get("systemGroup")).toBe("__NONE__"));
     expect(last().get("system")).toBe("5");
     expect(router.state.location.search).toContain("system=5");
@@ -252,70 +251,70 @@ describe("OverviewPage (S1 Project System 현황)", () => {
   it("folds the summary by default and sums the shown rows, per view", async () => {
     const router = show();
     await screen.findByText("A칩");
-    expect(screen.queryByRole("region", { name: "현황 요약" })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "현황 요약" }));
+    expect(screen.queryByRole("region", { name: "Summary" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Summary" }));
     expect(router.state.location.search).toContain("summary=1");
-    const stats = screen.getByRole("region", { name: "현황 요약" });
+    const stats = screen.getByRole("region", { name: "Summary" });
     expect(stats).toHaveTextContent("Project2");
-    expect(stats).toHaveTextContent("등록 완료2");
-    expect(stats).toHaveTextContent("입력 필요1");
-    expect(stats).toHaveTextContent("추가 필요0");
+    expect(stats).toHaveTextContent("Registered2");
+    expect(stats).toHaveTextContent("Needs input1");
+    expect(stats).toHaveTextContent("Needs adding0");
     // a PM action above zero stands out in orange
-    expect(within(stats).getByText("입력 필요")).toHaveStyle({ color: "#a85524" });
-    expect(within(stats).getByText("추가 필요")).not.toHaveStyle({ color: "#a85524" });
-    await userEvent.click(screen.getByRole("tab", { name: "System 기준" }));
+    expect(within(stats).getByText("Needs input")).toHaveStyle({ color: "#a85524" });
+    expect(within(stats).getByText("Needs adding")).not.toHaveStyle({ color: "#a85524" });
+    await userEvent.click(screen.getByRole("tab", { name: "By System" }));
     await waitFor(() =>
-      expect(screen.getByRole("region", { name: "현황 요약" })).toHaveTextContent("System2"),
+      expect(screen.getByRole("region", { name: "Summary" })).toHaveTextContent("System2"),
     );
   });
 
   it("drops the rows with nothing to do with 할 일 있는 Project만, the summary too", async () => {
     const router = show("/overview?summary=1");
     await screen.findByText("B칩");
-    await userEvent.click(screen.getByRole("checkbox", { name: "할 일 있는 Project만" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Only Projects with to-dos" }));
     expect(router.state.location.search).toContain("todo=1");
     expect(screen.queryByText("B칩")).not.toBeInTheDocument();
     expect(screen.getByText("A칩")).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "현황 요약" })).toHaveTextContent("Project1");
-    expect(screen.getByText("진행 중 Project 1개")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Summary" })).toHaveTextContent("Project1");
+    expect(screen.getByText("1 ongoing Project")).toBeInTheDocument();
   });
 
   it("switches to the System view: its own search and group, the Project filters still apply", async () => {
     const router = show();
     await screen.findByText("A칩");
-    await userEvent.click(screen.getByRole("tab", { name: "System 기준" }));
+    await userEvent.click(screen.getByRole("tab", { name: "By System" }));
     expect(await screen.findByRole("link", { name: "JIRA" })).toBeInTheDocument();
     expect(router.state.location.search).toContain("view=system");
     expect(last().get("view")).toBe("system");
     expect(
       screen.getByText(
-        "System을 찾고, Project·Revision별로 정보를 입력하거나 필요한 Project에 추가하세요.",
+        "Find a System, enter its details per Project and Revision, or add it to a Project.",
       ),
     ).toBeInTheDocument();
-    expect(screen.getByLabelText("Project 검색")).toHaveAttribute(
+    expect(screen.getByLabelText("Search Projects")).toHaveAttribute(
       "placeholder",
-      "Project 이름·Code로 범위 좁히기 (선택)",
+      "Narrow by Project name or code (optional)",
     );
-    expect(screen.queryByRole("button", { name: "상세 필터" })).not.toBeInTheDocument();
-    expect(screen.getByLabelText("System Group 필터")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "More filters" })).not.toBeInTheDocument();
+    expect(screen.getByLabelText("System Group filter")).toBeInTheDocument();
 
-    await userEvent.type(screen.getByLabelText("System 검색"), "jir");
+    await userEvent.type(screen.getByLabelText("Search Systems"), "jir");
     expect(router.state.location.search).toContain("sq=jir");
     expect(screen.queryByRole("link", { name: "DVFS" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "JIRA" })).toBeInTheDocument();
     expect(last().get("q")).toBeNull(); // the System search is not sent
 
-    await userEvent.clear(screen.getByLabelText("System 검색"));
-    await userEvent.click(screen.getByRole("checkbox", { name: "할 일 있는 System만" }));
+    await userEvent.clear(screen.getByLabelText("Search Systems"));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Only Systems with to-dos" }));
     expect(screen.queryByRole("link", { name: "JIRA" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "DVFS" })).toBeInTheDocument();
-    expect(screen.getByText("System 1개 · 진행 중 Project 범위")).toBeInTheDocument();
+    expect(screen.getByText("1 System · Ongoing Projects")).toBeInTheDocument();
   });
 
   it("has no [초기화] in the filter row (screens.md → S1)", async () => {
     show();
     await screen.findByText("A칩");
-    expect(screen.queryByRole("button", { name: /초기화/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /초기화|Reset/i })).not.toBeInTheDocument();
   });
 
   it("opens the hub from the Project name and remembers the list address", async () => {
@@ -327,34 +326,38 @@ describe("OverviewPage (S1 Project System 현황)", () => {
 
   it("opens S5 from a 남은 일 card", async () => {
     const router = show();
-    await userEvent.click(await screen.findByRole("link", { name: "DVFS Project 공통 정보 입력" }));
+    await userEvent.click(
+      await screen.findByRole("link", { name: "Enter details for DVFS Per Project" }),
+    );
     expect(router.state.location.pathname).toBe("/registrations/31");
   });
 
   it("opens the System preview of a row", async () => {
     show();
-    await userEvent.click(await screen.findByRole("button", { name: "A칩 System 보기" }));
-    const drawer = await screen.findByRole("dialog", { name: "A칩 System 빠른 확인" });
+    await userEvent.click(await screen.findByRole("button", { name: "View A칩 Systems" }));
+    const drawer = await screen.findByRole("dialog", { name: "Quick look at A칩 Systems" });
     expect(
-      await within(drawer).findByRole("link", { name: "DVFS Project 공통 정보 입력으로" }),
+      await within(drawer).findByRole("link", { name: "Enter details for DVFS Per Project" }),
     ).toHaveAttribute("href", "/registrations/31");
   });
 
   it("opens the Project choice from a System row", async () => {
     show("/overview?view=system");
-    await userEvent.click(await screen.findByRole("button", { name: "JIRA Project에 추가" }));
-    expect(await screen.findByRole("dialog", { name: "JIRA · Project 선택" })).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: "Add JIRA to a Project" }));
+    expect(
+      await screen.findByRole("dialog", { name: "JIRA · Choose a Project" }),
+    ).toBeInTheDocument();
   });
 
   it("offers to clear the filters or add a Project when nothing matches", async () => {
     const router = show("/overview?team=mine&q=zz", { rows: [], systemRows: [] });
-    expect(await screen.findByText("조건에 맞는 Project가 없습니다.")).toBeInTheDocument();
-    const empty = screen.getByText("조건에 맞는 Project가 없습니다.").closest("div")!;
-    expect(within(empty).getByRole("link", { name: "Project 추가" })).toHaveAttribute(
+    expect(await screen.findByText("No Projects match.")).toBeInTheDocument();
+    const empty = screen.getByText("No Projects match.").closest("div")!;
+    expect(within(empty).getByRole("link", { name: "Add Project" })).toHaveAttribute(
       "href",
       "/projects/new",
     );
-    await userEvent.click(screen.getByRole("button", { name: "전체 Project 보기" }));
+    await userEvent.click(screen.getByRole("button", { name: "Show all Projects" }));
     await waitFor(() => expect(last().get("status")).toBe("all"));
     expect(router.state.location.search).not.toContain("team=");
     expect(router.state.location.search).not.toContain("q=");
@@ -370,7 +373,7 @@ describe("OverviewPage (S1 Project System 현황)", () => {
   it("keeps a filter changed after load when the list then scrolls", async () => {
     const router = show();
     await screen.findByText("A칩");
-    await userEvent.click(screen.getByRole("tab", { name: "System 기준" }));
+    await userEvent.click(screen.getByRole("tab", { name: "By System" }));
     await waitFor(() => expect(router.state.location.search).toContain("view=system"));
     const root = document.querySelector("[data-scroll-root]")!;
     root.dispatchEvent(new Event("scroll"));
@@ -381,9 +384,41 @@ describe("OverviewPage (S1 Project System 현황)", () => {
   it("links [+ Project 추가] to the new Project screen", async () => {
     show();
     await screen.findByText("A칩");
-    expect(screen.getAllByRole("link", { name: "Project 추가" })[0]).toHaveAttribute(
+    expect(screen.getAllByRole("link", { name: "Add Project" })[0]).toHaveAttribute(
       "href",
       "/projects/new",
     );
+  });
+});
+
+// P9zze (ADR-0040): S1 is in English. Only data keeps its own language (here the Projects' names).
+describe("OverviewPage in English (P9zze)", () => {
+  const DATA_NAMES = ["A칩", "B칩"];
+
+  it("shows no Korean in the Project view, its filters, summary and System preview", async () => {
+    show("/overview?adv=1&summary=1");
+    await screen.findByText("A칩");
+    expect(hangulIn(document.body, DATA_NAMES)).toEqual([]);
+    await userEvent.click(screen.getByRole("button", { name: "View A칩 Systems" }));
+    const drawer = await screen.findByRole("dialog", { name: "Quick look at A칩 Systems" });
+    await within(drawer).findByRole("link", { name: "Enter details for DVFS Per Project" });
+    expect(hangulIn(document.body, DATA_NAMES)).toEqual([]);
+  });
+
+  it("shows no Korean in the System view and its Project choice", async () => {
+    show("/overview?view=system&summary=1");
+    await userEvent.click(await screen.findByRole("button", { name: "Add JIRA to a Project" }));
+    const drawer = await screen.findByRole("dialog", { name: "JIRA · Choose a Project" });
+    await within(drawer).findAllByRole("button", { name: /Select|Enter details/ });
+    expect(hangulIn(document.body, DATA_NAMES)).toEqual([]);
+  });
+
+  it("shows no Korean when nothing matches", async () => {
+    show("/overview?q=zz", { rows: [], systemRows: [] });
+    await screen.findByText("No Projects match.");
+    expect(hangulIn(document.body)).toEqual([]);
+    await userEvent.click(screen.getByRole("tab", { name: "By System" }));
+    await screen.findByRole("button", { name: "Show all Systems" });
+    expect(hangulIn(document.body)).toEqual([]);
   });
 });

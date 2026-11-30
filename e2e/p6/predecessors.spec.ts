@@ -213,11 +213,11 @@ test("adding B registers Z and A first, resumes after a reload, and B shows the 
     page,
     `/projects/${c.pid}/systems/new?revision=${c.evt1}`,
   );
-  await app.getByRole("radio", { name: `${c.b.name} 선택` }).check();
-  const plan = app.getByRole("region", { name: `${c.b.name} 추가 설정` });
-  await plan.getByRole("button", { name: "정보 입력으로 →" }).click();
+  await app.getByRole("radio", { name: `Select ${c.b.name}` }).check();
+  const plan = app.getByRole("region", { name: `Settings for adding ${c.b.name}` });
+  await plan.getByRole("button", { name: "Enter details →" }).click();
   const dialog = app.getByRole("dialog", {
-    name: "함께 추가할 System을 선택하세요",
+    name: "Choose Systems to add too",
   });
   await expect(
     dialog.getByRole("checkbox", { name: new RegExp(c.z.name) }),
@@ -225,25 +225,25 @@ test("adding B registers Z and A first, resumes after a reload, and B shows the 
   await expect(
     dialog.getByRole("checkbox", { name: new RegExp(c.a.name) }),
   ).toBeChecked();
-  await dialog.getByRole("button", { name: "정보 입력으로 →" }).click();
+  await dialog.getByRole("button", { name: "Enter details →" }).click();
 
   await expect(app.getByRole("heading", { name: c.z.name })).toBeVisible();
   await app.getByLabel(/Z 경로/).fill("/z/one");
-  await app.getByRole("button", { name: "저장하고 다음" }).click();
+  await app.getByRole("button", { name: "Save and next" }).click();
   await expect(app.getByRole("heading", { name: c.a.name })).toBeVisible();
 
   await page.reload(); // the plan and the step live in the URL
   const again = page.frameLocator("#app");
   await expect(again.getByRole("heading", { name: c.a.name })).toBeVisible();
   await expect(again.getByLabel(/A 경로/)).toHaveValue("/z/one"); // Link, before saving
-  await again.getByRole("button", { name: "나중에 입력" }).click();
+  await again.getByRole("button", { name: "Enter later" }).click();
 
   await expect(again.getByRole("heading", { name: c.b.name })).toBeVisible();
   await expect(
-    again.getByText(`${c.a.name}에서 연결 · 읽기 전용`),
+    again.getByText(`Linked from ${c.a.name} · read-only`),
   ).toBeVisible();
   await expect(again.getByLabel(/B 경로/)).toHaveValue("/z/one");
-  await again.getByRole("button", { name: "저장하고 추가" }).click();
+  await again.getByRole("button", { name: "Save and add" }).click();
   await expect(again.getByTestId("reg-header")).toBeVisible();
   await expect(
     again
@@ -307,14 +307,14 @@ test("a Z change reaches A and B in every Revision; deactivating A breaks B unti
   const b = regs[0].b.id;
   expect(await status(b)).toBe("IN_PROGRESS");
   const app = await open(page, `/registrations/${regs[0].a.id}`);
-  await app.getByRole("button", { name: "더보기" }).click();
-  await app.getByText("비활성화", { exact: true }).click();
-  await app.getByRole("button", { name: "비활성화" }).click();
+  await app.getByRole("button", { name: "More actions" }).click();
+  await app.getByText("Deactivate", { exact: true }).click();
+  await app.getByRole("button", { name: "Deactivate" }).click();
   await expect.poll(() => status(b)).toBe("INCOMPLETE");
 
   const bApp = await open(page, `/registrations/${b}`);
   await expect(
-    bApp.getByText("선행이 비활성 · 연결이 끊겼습니다"),
+    bApp.getByText("Predecessor deactivated · Link broken"),
   ).toBeVisible();
   await expect(bApp.getByLabel(/B 경로/)).toHaveValue("/z/2"); // the copy is kept
   await ok(request, "post", `/registrations/${regs[0].a.id}/reactivate`);
@@ -329,12 +329,12 @@ test("deleting A first lists the B that Links to it", async ({
   const a = await register(request, c.a, c.pid, c.evt1);
   await register(request, c.b, c.pid, c.evt1);
   const app = await open(page, `/registrations/${a.id}`);
-  await app.getByRole("button", { name: "더보기" }).click();
-  await app.getByText("삭제", { exact: true }).click();
+  await app.getByRole("button", { name: "More actions" }).click();
+  await app.getByText("Delete", { exact: true }).click();
   await expect(
     app.getByText(
       new RegExp(
-        `Link로 받는 후행 1건은 연결이 끊깁니다: ${c.b.name} \\(.* / EVT1\\)`,
+        `1 successor that links to ${c.a.name} will lose the link: ${c.b.name} \\(.* / EVT1\\)`,
       ),
     ),
   ).toBeVisible();
@@ -348,7 +348,7 @@ test("a blocked Link opens S4 for an unregistered predecessor, then the predeces
   const a = await register(request, c.a, c.pid, c.evt1);
   let app = await open(page, `/registrations/${a.id}`);
   await expect(
-    app.getByRole("link", { name: `${c.z.name} 추가 →` }),
+    app.getByRole("link", { name: `Add ${c.z.name} →` }),
   ).toHaveAttribute(
     "href",
     `/projects/${c.pid}/systems/new?revision=${c.evt1}&system=${c.z.id}`,
@@ -356,14 +356,14 @@ test("a blocked Link opens S4 for an unregistered predecessor, then the predeces
 
   const z = await register(request, c.z, c.pid, null); // registered, z_path still empty
   app = await open(page, `/registrations/${a.id}`);
-  await expect(app.getByText("값 필요 1")).toBeVisible();
-  await app.getByRole("link", { name: `${c.z.name}에서 입력 →` }).click();
+  await expect(app.getByText("1 needed")).toBeVisible();
+  await app.getByRole("link", { name: `Enter in ${c.z.name} →` }).click();
   await expect(page.getByTestId("route")).toContainText(
     `/registrations/${z.id}?focus=z_path`,
   );
   const field = app.locator("[data-focused]");
   await expect(field.getByLabel(/Z 경로/)).toBeVisible();
   await field.getByLabel(/Z 경로/).fill("/z/9");
-  await app.getByRole("button", { name: "저장" }).click();
+  await app.getByRole("button", { name: "Save" }).click();
   await expect.poll(() => cell(a.id, "a_path")).toEqual([["/z/9", "LINK"]]);
 });

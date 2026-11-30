@@ -55,7 +55,7 @@ export function RemainingWork({
 
   return (
     <section
-      aria-label="남은 일"
+      aria-label="To-do"
       style={{
         background: "#fff",
         border: `1px solid ${C.line}`,
@@ -74,15 +74,15 @@ export function RemainingWork({
         }}
       >
         <h2 id="hub-work-title" tabIndex={-1} style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>
-          남은 일
+          To-do
         </h2>
-        <div role="group" aria-label="남은 일 집계" style={{ display: "flex", gap: 24 }}>
-          {stat("입력 필요", needInput.length, needInput.length > 0)}
-          {needAdd.length > 0 && stat("추가 필요", needAdd.length, true)}
+        <div role="group" aria-label="To-do counts" style={{ display: "flex", gap: 24 }}>
+          {stat("Needs input", needInput.length, needInput.length > 0)}
+          {needAdd.length > 0 && stat("Needs adding", needAdd.length, true)}
         </div>
       </div>
       {all.length === 0 ? (
-        <p style={{ margin: 0, fontSize: 13, color: C.muted }}>현재 입력·추가 요청이 없습니다</p>
+        <p style={{ margin: 0, fontSize: 13, color: C.muted }}>Nothing to enter or add right now</p>
       ) : (
         <>
           <ul
@@ -119,13 +119,13 @@ export function RemainingWork({
                     <HubAction
                       kind="edit"
                       to={`/registrations/${l.item.registrationId}`}
-                      label={target ? `${name} ${target} 수정` : `${name} 수정`}
+                      label={target ? `Edit ${name} ${target}` : `Edit ${name}`}
                       focusKey={keyOf(l)}
                     />
                   ) : (
                     <Link
                       to={`${addPath}?${l.item.revisionId != null ? `revision=${l.item.revisionId}&` : ""}system=${l.item.systemId}`}
-                      aria-label={target ? `${name} ${target} 추가하기` : `${name} 추가하기`}
+                      aria-label={target ? `Add ${name} ${target}` : `Add ${name}`}
                       data-hub-focus={keyOf(l)}
                       className="reg-need-btn"
                       style={{
@@ -142,7 +142,7 @@ export function RemainingWork({
                         border: `1px solid ${STATE.need.fg}`,
                       }}
                     >
-                      추가하기
+                      Add
                     </Link>
                   )}
                 </li>
@@ -161,7 +161,7 @@ export function RemainingWork({
             }}
           >
             <span>
-              {shown.length} / {all.length}개 표시
+              Showing {shown.length} of {all.length}
             </span>
             {all.length > FOLD_AT && (
               <button
@@ -179,8 +179,8 @@ export function RemainingWork({
                 }}
               >
                 {open
-                  ? "접기"
-                  : `모두 보기 (${all.length}개${hiddenOverdue ? ` · 기한 지남 ${hiddenOverdue}건` : ""})`}
+                  ? "Show less"
+                  : `Show all (${all.length}${hiddenOverdue ? ` · ${hiddenOverdue} overdue` : ""})`}
               </button>
             )}
           </div>

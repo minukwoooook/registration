@@ -47,7 +47,7 @@ def test_a_param_is_required_unless_said_otherwise():
 
 
 def test_dev_prefix_is_ok_when_the_value_starts_with_the_prefix():
-    assert DEV_PREFIX.run({"value": "OK-1"}, CTX) == ("OK", "확인했습니다")
+    assert DEV_PREFIX.run({"value": "OK-1"}, CTX) == ("OK", "Verified")
     assert DEV_PREFIX.run({"value": "AB-1", "prefix": "AB"}, CTX)[0] == "OK"
 
 

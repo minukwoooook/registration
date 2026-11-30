@@ -16,10 +16,7 @@ const add = (
   group: null,
   revisionId,
   target,
-  reason:
-    daysLeft < 0
-      ? "ML2(26-03-15)까지 추가 필요 · 3일 지남"
-      : "ML3(26-12-01)까지 추가 필요 · 14일 남음",
+  reason: daysLeft < 0 ? "Add by ML2 (26-03-15) · D+3" : "Add by ML3 (26-12-01) · D-14",
   daysLeft,
 });
 
@@ -36,7 +33,7 @@ const input = (
   revisionId,
   target,
   registrationId,
-  reason: `필수 ${missing}개 입력 필요`,
+  reason: `${missing} required fields left`,
 });
 
 function show(needInput: NeedInput[], needAdd: NeedAdd[]) {
@@ -45,7 +42,7 @@ function show(needInput: NeedInput[], needAdd: NeedAdd[]) {
       <RemainingWork needInput={needInput} needAdd={needAdd} addPath="/projects/1/systems/new" />
     </MemoryRouter>,
   );
-  return screen.getByRole("region", { name: "남은 일" });
+  return screen.getByRole("region", { name: "To-do" });
 }
 
 const ADDS = [add("Wiki", null, null, 14, 8), add("Bus Config", 11, "EVT0", -3, 2)];
@@ -56,26 +53,26 @@ const lines = (panel: HTMLElement) =>
 describe("RemainingWork (S3 남은 일 패널)", () => {
   it("titles the panel and counts 입력 필요 first and 추가 필요 second", () => {
     const panel = show(INPUTS, ADDS);
-    expect(within(panel).getByRole("heading", { name: "남은 일" })).toBeInTheDocument();
-    const stats = within(panel).getByRole("group", { name: "남은 일 집계" });
-    expect(stats.textContent).toBe("입력 필요2추가 필요2");
+    expect(within(panel).getByRole("heading", { name: "To-do" })).toBeInTheDocument();
+    const stats = within(panel).getByRole("group", { name: "To-do counts" });
+    expect(stats.textContent).toBe("Needs input2Needs adding2");
   });
 
   it("lists 입력 필요 lines before 추가 필요 lines in one list", () => {
     const panel = show(INPUTS.slice(0, 1), ADDS.slice(0, 1));
     expect(lines(panel).map((li) => li.textContent)).toEqual([
-      "Jira필수 2개 입력 필요수정",
-      "WikiML3(26-12-01)까지 추가 필요 · 14일 남음추가하기",
+      "Jira2 required fields leftEdit",
+      "WikiAdd by ML3 (26-12-01) · D-14Add",
     ]);
   });
 
   it("opens the input screen from an 입력 필요 line's [수정]", () => {
     const panel = show(INPUTS, []);
-    expect(within(panel).getByRole("link", { name: "Jira 수정" })).toHaveAttribute(
+    expect(within(panel).getByRole("link", { name: "Edit Jira" })).toHaveAttribute(
       "href",
       "/registrations/20",
     );
-    expect(within(panel).getByRole("link", { name: "Zed EVT1 수정" })).toHaveAttribute(
+    expect(within(panel).getByRole("link", { name: "Edit Zed EVT1" })).toHaveAttribute(
       "href",
       "/registrations/41",
     );
@@ -83,11 +80,11 @@ describe("RemainingWork (S3 남은 일 패널)", () => {
 
   it("opens System 추가 with the System and Revision chosen from [추가하기]", () => {
     const panel = show([], ADDS);
-    expect(within(panel).getByRole("link", { name: "Wiki 추가하기" })).toHaveAttribute(
+    expect(within(panel).getByRole("link", { name: "Add Wiki" })).toHaveAttribute(
       "href",
       "/projects/1/systems/new?system=8",
     );
-    expect(within(panel).getByRole("link", { name: "Bus Config EVT0 추가하기" })).toHaveAttribute(
+    expect(within(panel).getByRole("link", { name: "Add Bus Config EVT0" })).toHaveAttribute(
       "href",
       "/projects/1/systems/new?revision=11&system=2",
     );
@@ -97,16 +94,16 @@ describe("RemainingWork (S3 남은 일 패널)", () => {
     const panel = show(INPUTS.slice(0, 1), ADDS);
     const bus = lines(panel).find((li) => li.textContent?.startsWith("Bus Config"))!;
     expect(within(bus).getByText("EVT0")).toBeInTheDocument();
-    expect(panel).not.toHaveTextContent("Project 공통");
+    expect(panel).not.toHaveTextContent("Per Project");
   });
 
   it("writes the alarm sentence and marks an overdue one", () => {
     const panel = show([], ADDS);
-    expect(within(panel).getByText("ML3(26-12-01)까지 추가 필요 · 14일 남음")).toHaveAttribute(
+    expect(within(panel).getByText("Add by ML3 (26-12-01) · D-14")).toHaveAttribute(
       "data-due",
       "soon",
     );
-    expect(within(panel).getByText("ML2(26-03-15)까지 추가 필요 · 3일 지남")).toHaveAttribute(
+    expect(within(panel).getByText("Add by ML2 (26-03-15) · D+3")).toHaveAttribute(
       "data-due",
       "overdue",
     );
@@ -119,11 +116,11 @@ describe("RemainingWork (S3 남은 일 패널)", () => {
       group: null,
       revisionId: 11,
       target: "EVT0",
-      reason: "Portal의 선행 시스템",
+      reason: "Required by Portal",
       daysLeft: null,
     };
     const panel = show([], [pom]);
-    const reason = within(panel).getByText("Portal의 선행 시스템");
+    const reason = within(panel).getByText("Required by Portal");
     expect(reason).toHaveAttribute("data-due", "predecessor");
     expect(reason).toHaveStyle({ fontWeight: 400 });
   });
@@ -131,43 +128,43 @@ describe("RemainingWork (S3 남은 일 패널)", () => {
   it("shows three lines or fewer without a fold button", () => {
     const panel = show(INPUTS, ADDS.slice(0, 1));
     expect(lines(panel)).toHaveLength(3);
-    expect(within(panel).getByText("3 / 3개 표시")).toBeInTheDocument();
+    expect(within(panel).getByText("Showing 3 of 3")).toBeInTheDocument();
     expect(within(panel).queryByRole("button")).not.toBeInTheDocument();
   });
 
   it("shows the first three of more lines and opens and closes the rest", () => {
     const panel = show(INPUTS, [add("Wiki", null, null, 14, 8), add("Perf", 11, "EVT0", 5, 3)]);
     expect(lines(panel)).toHaveLength(3);
-    expect(within(panel).getByText("3 / 4개 표시")).toBeInTheDocument();
-    const more = within(panel).getByRole("button", { name: "모두 보기 (4개)" });
+    expect(within(panel).getByText("Showing 3 of 4")).toBeInTheDocument();
+    const more = within(panel).getByRole("button", { name: "Show all (4)" });
     expect(more).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(more);
     expect(lines(panel)).toHaveLength(4);
-    expect(within(panel).getByText("4 / 4개 표시")).toBeInTheDocument();
-    fireEvent.click(within(panel).getByRole("button", { name: "접기" }));
+    expect(within(panel).getByText("Showing 4 of 4")).toBeInTheDocument();
+    fireEvent.click(within(panel).getByRole("button", { name: "Show less" }));
     expect(lines(panel)).toHaveLength(3);
   });
 
   it("names the overdue lines the fold hides, and only those", () => {
     const hidden = show(INPUTS, ADDS); // Wiki third, Bus Config (overdue) hidden
     expect(
-      within(hidden).getByRole("button", { name: "모두 보기 (4개 · 기한 지남 1건)" }),
+      within(hidden).getByRole("button", { name: "Show all (4 · 1 overdue)" }),
     ).toBeInTheDocument();
   });
 
   it("does not name an overdue line that is already shown", () => {
     const panel = show(INPUTS.slice(0, 1), [ADDS[1], ADDS[0], add("Perf", 11, "EVT0", 5, 3)]);
-    expect(within(panel).getByRole("button", { name: "모두 보기 (4개)" })).toBeInTheDocument();
+    expect(within(panel).getByRole("button", { name: "Show all (4)" })).toBeInTheDocument();
   });
 
   it("says no request is left without declaring the work done, and hides 추가 필요 at 0", () => {
     const panel = show([], []);
-    expect(within(panel).getByText("현재 입력·추가 요청이 없습니다")).toBeInTheDocument();
-    expect(within(panel).getByRole("group", { name: "남은 일 집계" })).toHaveTextContent(
-      "입력 필요0",
+    expect(within(panel).getByText("Nothing to enter or add right now")).toBeInTheDocument();
+    expect(within(panel).getByRole("group", { name: "To-do counts" })).toHaveTextContent(
+      "Needs input0",
     );
-    expect(within(panel).queryByText(/추가 필요/)).not.toBeInTheDocument();
+    expect(within(panel).queryByText(/Needs adding/)).not.toBeInTheDocument();
     expect(within(panel).queryByRole("list")).not.toBeInTheDocument();
-    expect(panel).not.toHaveTextContent(/끝났|완료/);
+    expect(panel).not.toHaveTextContent(/끝났|완료|all done|complete/i);
   });
 });

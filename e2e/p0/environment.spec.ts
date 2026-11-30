@@ -17,7 +17,7 @@ test("a PM sees their name and team and no ADMIN menu @smoke", async ({ page }) 
   await expect(app.getByText("김하늘")).toBeVisible();
   await expect(app.getByText("SoC개발팀")).toBeVisible();
   await expect(
-    app.getByRole("menuitem", { name: "Project System 현황" }),
+    app.getByRole("menuitem", { name: "Project Systems" }),
   ).toBeVisible();
   await expect(app.getByText("ADMIN ▾", { exact: true })).toHaveCount(0);
 });
@@ -37,7 +37,7 @@ test("the app reports route changes to the portal", async ({ page }) => {
   await page.goto(shell("pm01"));
   const app = page.frameLocator("#app");
   await expect(page.getByTestId("route")).toContainText("/overview");
-  await app.getByRole("menuitem", { name: "시스템 현황" }).click();
+  await app.getByRole("menuitem", { name: "System Health" }).click();
   await expect(page.getByTestId("route")).toHaveText("/health");
 });
 
@@ -53,7 +53,7 @@ test("a portal address opens that app path, and the address follows the app @smo
   await expect.poll(async () => (await frame)!.url()).toMatch(/\/health\?x=1$/);
   await expect(page).toHaveURL(/\/dev-shell\/reg\/health\?x=1$/);
 
-  await app.getByRole("menuitem", { name: "Project System 현황" }).click();
+  await app.getByRole("menuitem", { name: "Project Systems" }).click();
   await expect(page).toHaveURL(/\/dev-shell\/reg\/overview$/);
   await page.reload(); // the address alone brings back the screen and the user
   await expect(page.frameLocator("#app").getByText("김하늘")).toBeVisible();
@@ -83,7 +83,7 @@ test("an unknown user gets the notice screen", async ({ page }) => {
   });
   await page.goto("/overview?userId=ghost");
   await expect(page.locator(".ant-result-title")).toHaveText(
-    "사용자 정보를 확인할 수 없습니다",
+    "We couldn't identify you",
   );
   await page.waitForTimeout(1000);
   expect(

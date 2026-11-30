@@ -16,7 +16,10 @@ const CHIP: CSSProperties = {
   whiteSpace: "nowrap",
 };
 
-const UNAVAILABLE: Record<string, string> = { NOT_PUBLISHED: "미발행", NOT_IN_USE: "사용 중지" };
+const UNAVAILABLE: Record<string, string> = {
+  NOT_PUBLISHED: "Not published",
+  NOT_IN_USE: "Retired",
+};
 
 const addPath = (projectId: number, systemId: number, revisionId: number | null) =>
   `/projects/${projectId}/systems/new?${revisionId != null ? `revision=${revisionId}&` : ""}system=${systemId}`;
@@ -46,22 +49,22 @@ export function PredecessorBadges({
         to={addPath(projectId, systemId, rev)}
         style={{ ...CHIP, color: C.primary, border: `1px dashed ${C.primaryDashed}` }}
       >
-        + 추가
+        + Add
       </Link>
     ) : (
-      <span style={{ ...CHIP, background: STATE.off.bg, color: STATE.off.fg }}>추가 전</span>
+      <span style={{ ...CHIP, background: STATE.off.bg, color: STATE.off.fg }}>Not added</span>
     );
   const name = (p: FormPredecessor) => <span title={p.description ?? undefined}>{p.name}</span>;
   return (
     <span style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-      <span style={{ color: C.muted }}>선행 시스템:</span>
+      <span style={{ color: C.muted }}>Predecessors:</span>
       {predecessors.map((p) => {
         if (!p.available)
           return (
             <span key={p.systemId} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
               {name(p)}
               <span style={{ ...CHIP, color: C.muted, border: `1px solid ${C.line}` }}>
-                {`추가할 수 없음(${UNAVAILABLE[p.unavailableReason ?? ""] ?? "사용 중지"})`}
+                {`Can't add (${UNAVAILABLE[p.unavailableReason ?? ""] ?? "Retired"})`}
               </span>
             </span>
           );
@@ -91,7 +94,7 @@ export function PredecessorBadges({
           return (
             <span key={p.systemId} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
               {name(p)}
-              <Popover content={list} title={`${p.name} (Revision별)`} trigger="click">
+              <Popover content={list} title={`${p.name} (per Revision)`} trigger="click">
                 <button
                   type="button"
                   style={{
@@ -101,7 +104,7 @@ export function PredecessorBadges({
                     border: `1px solid ${done < p.revisions.length ? C.warn : C.line}`,
                   }}
                 >
-                  {`${done}/${p.revisions.length} 추가 ▾`}
+                  {`${done}/${p.revisions.length} added ▾`}
                 </button>
               </Popover>
             </span>
@@ -124,10 +127,10 @@ export function PredecessorBadges({
             <StatusBadge status={p.status!} />
             {waiting[p.systemId] > 0 && (
               <span
-                title={`이 선행에서 받을 값 ${waiting[p.systemId]}칸`}
+                title={`${waiting[p.systemId]} fields waiting for this predecessor`}
                 style={{ ...CHIP, color: C.incText, border: `1.5px dashed ${C.warn}` }}
               >
-                {`값 필요 ${waiting[p.systemId]}`}
+                {`${waiting[p.systemId]} needed`}
               </span>
             )}
           </Link>

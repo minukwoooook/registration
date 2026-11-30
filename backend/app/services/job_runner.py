@@ -58,5 +58,5 @@ def execute(pool: oracledb.ConnectionPool, job_id: int, work: Work) -> None:
 def get(conn, job_id: int) -> JobOut:
     found = repo.get(conn, job_id)
     if found is None:
-        raise ApiError(404, "NOT_FOUND", "작업이 없습니다")
+        raise ApiError(404, "NOT_FOUND", "Job not found")
     return found

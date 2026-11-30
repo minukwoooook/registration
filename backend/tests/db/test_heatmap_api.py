@@ -152,9 +152,7 @@ def test_a_closed_project_shows_only_with_all(api, world):
     r = api.patch(f"{V1}/projects/{world['a']['id']}", json={"status": "CLOSED"}, headers=PM)
     assert r.status_code == 200, r.json()
     assert heatmap(api, "?team=mine")["rows"] == []
-    assert [r["displayName"] for r in heatmap(api, "?team=mine&status=all")["rows"]] == [
-        "A-Chip"
-    ]
+    assert [r["displayName"] for r in heatmap(api, "?team=mine&status=all")["rows"]] == ["A-Chip"]
 
 
 def test_turning_the_check_off_shows_no_check(api, world):

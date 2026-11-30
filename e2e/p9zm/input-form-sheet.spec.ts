@@ -144,17 +144,17 @@ test("S5 and S8 draw the input form as one centred sheet with one column", async
       els.map((e) => Math.round(e.getBoundingClientRect().x)),
     );
   expect(new Set(lefts).size).toBe(1);
-  await app.getByRole("button", { name: "변경 이력" }).click();
+  await app.getByRole("button", { name: "History" }).click();
   const history = app.locator(".ant-table").first();
   await expect(history).toBeVisible();
   expect((await history.boundingBox())!.width).toBeGreaterThan(s5.width);
-  await app.getByRole("button", { name: "입력으로 돌아가기" }).click();
+  await app.getByRole("button", { name: "Back to form" }).click();
   await expect(app.getByLabel(/Env OS/)).toBeVisible();
 
   // 3. 첫 빈 칸으로 이동 and ?focus= land on a cell in the sheet
   await app.getByLabel(/Jira Key/).fill("J-1");
-  await app.getByRole("button", { name: "저장", exact: true }).click();
-  await app.getByRole("button", { name: "첫 빈 칸으로 이동" }).click();
+  await app.getByRole("button", { name: "Save", exact: true }).click();
+  await app.getByRole("button", { name: "Go to first empty field" }).click();
   await expect(
     sheet.locator('[data-input][data-focused="true"]'),
   ).toContainText("Env Path");

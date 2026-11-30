@@ -32,9 +32,9 @@ describe("useLeaveGuard", () => {
     const router = setup(true);
     await userEvent.click(screen.getByText("떠나기"));
     expect(
-      await screen.findByRole("dialog", { name: "저장하지 않은 변경이 있습니다" }),
+      await screen.findByRole("dialog", { name: "You have unsaved changes" }),
     ).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "계속 편집" }));
+    await userEvent.click(screen.getByRole("button", { name: "Keep editing" }));
     expect(router.state.location.pathname).toBe("/edit");
   });
 
@@ -61,14 +61,14 @@ describe("useLeaveGuard", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     await userEvent.click(screen.getByText("떠나기"));
     expect(
-      await screen.findByRole("dialog", { name: "저장하지 않은 변경이 있습니다" }),
+      await screen.findByRole("dialog", { name: "You have unsaved changes" }),
     ).toBeInTheDocument();
   });
 
   it("leaves when confirmed", async () => {
     setup(true);
     await userEvent.click(screen.getByText("떠나기"));
-    await userEvent.click(await screen.findByRole("button", { name: "저장하지 않고 떠나기" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Leave without saving" }));
     expect(await screen.findByText("다른 화면")).toBeInTheDocument();
   });
 });

@@ -61,9 +61,7 @@ def world(api, admin_conn):
         headers=ADMIN,
     )
     assert r.status_code == 201
-    p = create_project(
-        api, "PRA", "A-Chip", source="ERP", productType="SOC", praDate="2026-07-22"
-    )
+    p = create_project(api, "PRA", "A-Chip", source="ERP", productType="SOC", praDate="2026-07-22")
     evt0 = add_revision(api, p["id"], "EVT0")
     evt1 = add_revision(api, p["id"], "EVT1")
     api.put(f"{SYS}/{s['LIB']['id']}/default-ptypes", json={"productTypes": ["SOC"]}, headers=ADMIN)

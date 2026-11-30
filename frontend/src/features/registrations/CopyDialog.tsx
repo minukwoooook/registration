@@ -19,9 +19,9 @@ const where = (s: CopySource) =>
 
 // Cells the preview leaves out, by reason (api.md → copy-preview `skipped`).
 const SKIPPED: Record<string, string> = {
-  LINK: "선행에서 연결되어 불러오지 않는 칸",
-  PREFILL: "선행 값이 있어 불러오지 않는 칸",
-  NOT_IN_VERSION: "이 버전에 없는 Input",
+  LINK: "Linked from a predecessor, so not copied",
+  PREFILL: "Has a predecessor value, so not copied",
+  NOT_IN_VERSION: "Input not in this version",
 };
 
 // S5 [다른 Project에서 불러오기]: pick a source → preview → confirm overwrites → fill the form
@@ -48,10 +48,10 @@ export function CopyDialog({ regId, labels, onCancel, onApply }: Props) {
   const apply = () => {
     if (overwrites.length === 0) return onApply(p!);
     Modal.confirm({
-      title: "기존 값을 덮어쓸까요?",
-      content: `입력되어 있는 ${overwrites.length}칸을 불러온 값으로 바꿉니다.`,
-      okText: "덮어쓰기",
-      cancelText: "취소",
+      title: "Overwrite existing values?",
+      content: `${overwrites.length} filled fields will be replaced with the copied values.`,
+      okText: "Overwrite",
+      cancelText: "Cancel",
       onOk: () => onApply(p!),
     });
   };
@@ -61,22 +61,22 @@ export function CopyDialog({ regId, labels, onCancel, onApply }: Props) {
       <Modal
         open
         width={720}
-        title="다른 Project에서 불러오기"
-        okText="적용"
-        cancelText="취소"
+        title="Copy from another Project"
+        okText="Apply"
+        cancelText="Cancel"
         okButtonProps={{ disabled: !p || (p.changes.length === 0 && p.itemsAdded.length === 0) }}
         onCancel={onCancel}
         onOk={apply}
       >
         <Space orientation="vertical" size={12} style={{ width: "100%" }}>
           <Typography.Text type="secondary">
-            같은 System을 추가한 다른 Project에서 값을 가져옵니다. 적용하면 화면에 채워지고,
-            [저장]해야 반영됩니다.
+            Copies values from another Project that has this System. Applying fills the form; click
+            [Save] to keep them.
           </Typography.Text>
           {!sources.data ? (
             <Spin />
           ) : sources.data.length === 0 ? (
-            <Empty description="이 System이 다른 Project에 추가되어 있지 않아 불러올 값이 없습니다." />
+            <Empty description="No other Project has this System, so there's nothing to copy." />
           ) : (
             <Table
               size="small"
@@ -87,24 +87,24 @@ export function CopyDialog({ regId, labels, onCancel, onApply }: Props) {
               columns={[
                 { title: "Project / Revision", key: "where", render: (_, s) => where(s) },
                 {
-                  title: "상태",
+                  title: "Status",
                   key: "status",
                   render: (_, s) => <StatusBadge status={s.status as never} />,
                 },
-                { title: "버전", key: "v", render: (_, s) => `v${s.versionNo}` },
+                { title: "Version", key: "v", render: (_, s) => `v${s.versionNo}` },
                 {
                   title: "",
                   key: "go",
                   render: (_, s) => (
                     <Button
                       size="small"
-                      aria-label={`${where(s)} 미리보기`}
+                      aria-label={`Preview ${where(s)}`}
                       onClick={() => {
                         setPicked(s);
                         preview.mutate(s.registrationId);
                       }}
                     >
-                      미리보기
+                      Preview
                     </Button>
                   ),
                 },
@@ -116,7 +116,7 @@ export function CopyDialog({ regId, labels, onCancel, onApply }: Props) {
           {p && (
             <Space orientation="vertical" size={6} style={{ width: "100%" }}>
               <Typography.Text strong>
-                {`가져올 칸 ${p.changes.length} · 덮어쓰는 칸 ${overwrites.length} · 추가할 Item ${p.itemsAdded.length}`}
+                {`${p.changes.length} to copy · ${overwrites.length} to overwrite · ${p.itemsAdded.length} Items to add`}
               </Typography.Text>
               {overwrites.map((c) => (
                 <Typography.Text key={`${c.inputKey}-${c.item ?? ""}`}>
@@ -125,7 +125,7 @@ export function CopyDialog({ regId, labels, onCancel, onApply }: Props) {
               ))}
               {p.unmatchedItems.length > 0 && (
                 <Typography.Text type="warning">
-                  {`목록에 없어 가져오지 않는 Item ${p.unmatchedItems.length}개: ${p.unmatchedItems.map((i) => i.name).join(", ")}`}
+                  {`${p.unmatchedItems.length} Items not copied (not in the list): ${p.unmatchedItems.map((i) => i.name).join(", ")}`}
                 </Typography.Text>
               )}
               {Object.entries(SKIPPED).map(([reason, text]) => {
@@ -133,7 +133,7 @@ export function CopyDialog({ regId, labels, onCancel, onApply }: Props) {
                 return (
                   cells.length > 0 && (
                     <Typography.Text key={reason} type="secondary">
-                      {`${text} ${cells.length}개: ${cells
+                      {`${text} (${cells.length}): ${cells
                         .map((s) =>
                           reason === "NOT_IN_VERSION" ? s.inputKey : cell(s.inputKey, s.item),
                         )

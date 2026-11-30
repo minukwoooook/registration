@@ -61,7 +61,7 @@ test("tab edits stay, unsaved tabs are marked, and the preview needs no sample f
 
   // 2. leaving the page asks; 계속 편집 keeps everything
   await app.getByRole("link", { name: "System 목록으로 이동" }).click();
-  await app.getByRole("button", { name: "계속 편집" }).click();
+  await app.getByRole("button", { name: "Keep editing" }).click();
   await expect(basic.getByLabel("설명")).toHaveValue("고친 설명");
 
   // 3. an Input label edit and its selection survive saving basic info

@@ -60,24 +60,24 @@ export function ProjectPickerDrawer({
       onClose={onClose}
       size={560}
       title={null}
-      aria-label={`${system.name} · Project 선택`}
+      aria-label={`${system.name} · Choose a Project`}
       styles={{ body: { padding: "22px 28px 32px" } }}
     >
-      <div className="reg-work-drawer-eyebrow">System을 Project에 추가</div>
-      <h2 className="reg-work-drawer-title">{system.name} · Project 선택</h2>
+      <div className="reg-work-drawer-eyebrow">Add System to a Project</div>
+      <h2 className="reg-work-drawer-title">{system.name} · Choose a Project</h2>
       <p className="reg-work-drawer-sub">
         {system.scope === "P"
-          ? "추가할 Project를 선택하세요. 이미 추가된 곳은 정보 입력으로 이동합니다."
-          : "추가할 Project를 선택하세요. 다음 화면에서 Revision을 선택합니다."}
+          ? "Choose a Project. Where it's already added, you'll go to Enter details."
+          : "Choose a Project. You'll pick the Revision on the next screen."}
       </p>
       <p className="reg-work-note-box">
-        현재 Project 범위 · {status === "all" ? "전체" : "진행 중"} ·{" "}
-        {team === "mine" ? "내 팀" : "전체 팀"}
+        Current Project range · {status === "all" ? "All" : "Ongoing"} ·{" "}
+        {team === "mine" ? "My team" : "All teams"}
       </p>
       <Input
         className="reg-search"
-        aria-label="추가할 Project 검색"
-        placeholder="Project 이름 또는 Code로 검색"
+        aria-label="Search Projects to add to"
+        placeholder="Search by Project name or code"
         prefix={<SearchOutlined style={{ color: C.muted }} />}
         allowClear
         value={search}
@@ -90,7 +90,7 @@ export function ProjectPickerDrawer({
         data.data.rows.map((r) => {
           const reg = existing.get(r.projectId);
           const name = r.plmName ?? r.displayName;
-          const go = reg ? "정보 입력으로" : "선택";
+          const go = reg ? "Enter details" : "Select";
           return (
             <button
               key={r.projectId}
@@ -119,7 +119,7 @@ export function ProjectPickerDrawer({
         })
       ) : (
         <p style={{ padding: "28px 0", color: C.muted, fontSize: 12 }}>
-          조건에 맞는 Project가 없습니다. 검색어나 목록의 Project 필터를 바꿔보세요.
+          No Projects match. Change the search or the list&apos;s Project filters.
         </p>
       )}
     </Drawer>

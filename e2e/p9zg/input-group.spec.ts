@@ -171,10 +171,10 @@ test("Input Groups made in S8 show as zones with remaining counts on S5 after a 
   const zone = (name: string) => s5.getByRole("group", { name, exact: true });
   await expect(zone("Regression")).toBeVisible();
   expect(await zones(s5)).toEqual(["Common", "Environment", "Regression"]);
-  await expect(zone("Common").getByLabel("필수 입력 완료")).toBeVisible();
+  await expect(zone("Common").getByLabel("All required fields filled")).toBeVisible();
   await expect(zone("Environment").getByText(/필수 \d+개 남음/)).toHaveCount(0);
-  await expect(zone("Environment").getByLabel("필수 입력 완료")).toHaveCount(0);
-  await expect(zone("Regression").getByText("필수 2개 남음")).toBeVisible();
+  await expect(zone("Environment").getByLabel("All required fields filled")).toHaveCount(0);
+  await expect(zone("Regression").getByText("2 required left")).toBeVisible();
 
   await zone("Regression")
     .getByLabel(/Reg Owner/)
@@ -182,10 +182,10 @@ test("Input Groups made in S8 show as zones with remaining counts on S5 after a 
   await zone("Regression")
     .getByLabel(/Reg Path/)
     .fill("/reg");
-  await expect(zone("Regression").getByText("필수 2개 남음")).toBeVisible(); // until saved
-  await s5.getByRole("button", { name: "저장", exact: true }).click();
+  await expect(zone("Regression").getByText("2 required left")).toBeVisible(); // until saved
+  await s5.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
-    s5.getByText("✓ 저장했습니다 · 등록 완료 상태입니다", { exact: true }),
+    s5.getByText("✓ Saved · Registered", { exact: true }),
   ).toBeVisible();
-  await expect(zone("Regression").getByLabel("필수 입력 완료")).toBeVisible();
+  await expect(zone("Regression").getByLabel("All required fields filled")).toBeVisible();
 });

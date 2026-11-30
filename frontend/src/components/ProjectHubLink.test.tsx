@@ -6,9 +6,9 @@ import { ProjectHubLink } from "./ProjectHubLink";
 describe("ProjectHubLink", () => {
   it("names the Project's hub as where it goes, with no back arrow", () => {
     renderAt(<ProjectHubLink projectId={3} name="A칩" />);
-    const link = screen.getByRole("link", { name: "A칩 Project 현황으로 이동" });
+    const link = screen.getByRole("link", { name: "Go to A칩 Project page" });
     expect(link).toHaveAttribute("href", "/projects/3");
-    expect(link).toHaveTextContent("A칩 Project 현황으로");
+    expect(link).toHaveTextContent("A칩 Project page");
     expect(link).not.toHaveTextContent("←");
   });
 });

@@ -69,34 +69,36 @@ function show(
 describe("SystemPreviewDrawer (S1 System 빠른 확인)", () => {
   it("groups the added Systems by Project 공통 and Revision, each → S5", async () => {
     show();
-    const common = await screen.findByRole("region", { name: "Project 공통" });
+    const common = await screen.findByRole("region", { name: "Per Project" });
     expect(within(common).getByText("Jira")).toBeInTheDocument();
-    expect(within(common).getByText("등록 완료")).toBeInTheDocument();
+    expect(within(common).getByText("Registered")).toBeInTheDocument();
     expect(within(common).queryByText("LibMgr")).not.toBeInTheDocument(); // not added
     const evt1 = screen.getByRole("region", { name: "EVT1" });
-    expect(within(evt1).getByText("입력 필요 2")).toBeInTheDocument();
-    expect(within(evt1).getByRole("link", { name: "DVFS EVT1 정보 입력으로" })).toHaveAttribute(
+    expect(within(evt1).getByText("Needs input 2")).toBeInTheDocument();
+    expect(within(evt1).getByRole("link", { name: "Enter details for DVFS EVT1" })).toHaveAttribute(
       "href",
       "/registrations/30",
     );
     expect(screen.queryByRole("region", { name: "EVT2" })).not.toBeInTheDocument(); // nothing added
-    expect(screen.getByRole("link", { name: /허브에서 전체 보기/ })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /See all on the Project page/ })).toHaveAttribute(
       "href",
       "/projects/1",
     );
   });
 
   it("keeps to the S1 System range and says so", async () => {
-    show({ group: "Power", scopeText: "Power 그룹" });
+    show({ group: "Power", scopeText: "Power group" });
     expect(await screen.findByText("DVFS")).toBeInTheDocument();
     expect(screen.queryByText("Jira")).not.toBeInTheDocument();
-    expect(screen.getByText(/S1의 System 범위 적용 중 · Power 그룹/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Filtered to the System range from the list · Power group/),
+    ).toBeInTheDocument();
   });
 
   it("tells an empty range from a Project with nothing added", async () => {
     show({ systemId: 99, scopeText: "OLD" });
-    expect(await screen.findByText("선택한 범위에 추가된 System이 없습니다.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /System 추가/ })).toHaveAttribute(
+    expect(await screen.findByText("No Systems added in this range.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Add System/ })).toHaveAttribute(
       "href",
       "/projects/1/systems/new",
     );
@@ -104,7 +106,7 @@ describe("SystemPreviewDrawer (S1 System 빠른 확인)", () => {
 
   it("says when nothing is added at all", async () => {
     show({ hub: { ...HUB, commonSystems: [], revisionMatrix: [] } });
-    expect(await screen.findByText("아직 추가된 System이 없습니다.")).toBeInTheDocument();
+    expect(await screen.findByText("No Systems added yet.")).toBeInTheDocument();
   });
 
   it("closes", async () => {

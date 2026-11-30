@@ -44,7 +44,7 @@ export const createRouter = () =>
             { path: "*", element: <Empty description="없는 화면입니다" /> },
           ],
         },
-        { path: "*", element: <Empty description="없는 화면입니다" /> },
+        { path: "*", element: <Empty description="Page not found" /> },
       ],
     },
   ]);

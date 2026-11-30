@@ -14,7 +14,7 @@ async function newProject(page: Page) {
 }
 
 async function pickErp(app: FrameLocator, q: string, title: string) {
-  await app.getByLabel("전사 Project 검색").fill(q);
+  await app.getByLabel("Search ERP Projects").fill(q);
   await app.getByTitle(title, { exact: true }).click();
 }
 
@@ -42,15 +42,15 @@ test("an ERP project locks its PLM values, keeps our NickName, and resyncs only 
   await app.getByLabel("Project NickName").fill("B센서");
   // The seeded B-Sensor row has no PRA date: the PM must pick one (P9n).
   await expect(app.getByLabel("PRA Date")).toHaveValue("");
-  await expect(app.getByRole("button", { name: "저장" })).toBeDisabled();
+  await expect(app.getByRole("button", { name: "Save" })).toBeDisabled();
   await app.getByLabel("PRA Date").fill("2027-04-30");
-  await app.getByRole("button", { name: "저장" }).click();
+  await app.getByRole("button", { name: "Save" }).click();
   await expect(
     app.getByRole("heading", { name: "B-Sensor Line" }),
   ).toBeVisible();
   await expect(app.getByText("B센서", { exact: true })).toBeVisible();
   await expect(app.getByText("2027-04-30")).toBeVisible();
-  await expect(app.getByText("전사 값과 다름")).toBeHidden(); // the NickName is ours
+  await expect(app.getByText(/^Differs from ERP/)).toBeHidden(); // the NickName is ours
 
   await execute(
     "UPDATE DEV_ERP_PROJECT SET PLM_NAME = 'B-Sensor Line v2', PRA_DATE = DATE '2027-05-31'" +
@@ -58,13 +58,13 @@ test("an ERP project locks its PLM values, keeps our NickName, and resyncs only 
   );
   await page.reload();
   const again = page.frameLocator("#app");
-  await again.getByRole("button", { name: "비교·재동기화" }).click();
+  await again.getByRole("button", { name: "Compare & resync" }).click();
   const dialog = again.getByRole("dialog");
   await expect(
     dialog.getByRole("cell", { name: "B-Sensor Line v2" }),
   ).toBeVisible();
   await dialog.getByRole("checkbox", { name: "PLM Project Name" }).check();
-  await dialog.getByRole("button", { name: "재동기화" }).click();
+  await dialog.getByRole("button", { name: "Update from ERP" }).click();
   await expect(dialog).toBeHidden();
 
   await expect(
@@ -72,7 +72,7 @@ test("an ERP project locks its PLM values, keeps our NickName, and resyncs only 
   ).toBeVisible(); // resynced
   await expect(again.getByText("2027-04-30")).toBeVisible(); // PRA Date kept ours
   await expect(again.getByText("B센서", { exact: true })).toBeVisible();
-  await expect(again.getByText("전사 값과 다름 1")).toBeVisible();
+  await expect(again.getByText("Differs from ERP: 1")).toBeVisible();
 });
 
 // Company DB: PROJECT_CODE repeats for variants (PLM_CODE is unique). Options keyed by code
@@ -87,13 +87,13 @@ test("a variant of a repeated ERP code is found, filled from its row, and regist
   );
   try {
     const app = await newProject(page);
-    await app.getByLabel("전사 Project 검색").click();
+    await app.getByLabel("Search ERP Projects").click();
     await expect(
       app.getByTitle("C-LSI Family · PLM-0031 · C-LSI", {
         exact: true,
       }),
     ).toBeVisible();
-    await app.getByLabel("전사 Project 검색").fill("uly");
+    await app.getByLabel("Search ERP Projects").fill("uly");
     const rows = app.locator(".ant-select-item-option");
     await expect(rows).toHaveText(["Uly Line · PLM-ULY · Uly"]);
     await rows.first().click();
@@ -103,11 +103,11 @@ test("a variant of a repeated ERP code is found, filled from its row, and regist
     // The row has no Product Type, so the PM picks it; saving waits for it.
     const productType = app.getByLabel("Product Type");
     await expect(productType).toBeEnabled();
-    await expect(app.getByRole("button", { name: "저장" })).toBeDisabled();
+    await expect(app.getByRole("button", { name: "Save" })).toBeDisabled();
     await productType.click();
     await app.getByTitle("SoC", { exact: true }).click();
     await codeBox(app).fill("PRJ3-U");
-    await app.getByRole("button", { name: "저장" }).click();
+    await app.getByRole("button", { name: "Save" }).click();
     await expect(app.getByRole("heading", { name: "Uly Line" })).toBeVisible();
     await expect(app.getByText("PRJ3-U")).toBeVisible();
   } finally {
@@ -121,7 +121,7 @@ test("a LOCAL project needs all six fields, cannot take a code in use, and a cod
   const n = Date.now() % 100000;
   const app = await newProject(page);
   await app
-    .getByRole("button", { name: "전사 목록에 없음 · 직접 입력" })
+    .getByRole("button", { name: "Enter manually" })
     .click();
   await app.getByLabel("Product Type").click();
   await app.getByTitle("SoC", { exact: true }).click();
@@ -129,18 +129,18 @@ test("a LOCAL project needs all six fields, cannot take a code in use, and a cod
   await app.getByLabel("PLM Project Code", { exact: true }).fill(`PLM-L${n}`);
   await app.getByLabel("Project NickName").fill("로컬 과제");
   await codeBox(app).fill(`LOCAL-${n}`);
-  await expect(app.getByRole("button", { name: "저장" })).toBeDisabled();
+  await expect(app.getByRole("button", { name: "Save" })).toBeDisabled();
   await app.getByLabel("PRA Date").fill("2027-12-31");
-  await app.getByRole("button", { name: "저장" }).click();
+  await app.getByRole("button", { name: "Save" }).click();
   await expect(app.getByRole("heading", { name: "로컬 라인" })).toBeVisible();
   await expect(app.getByText("로컬 과제", { exact: true })).toBeVisible();
   const id = await hubIdFromUrl(page);
 
-  await app.getByRole("button", { name: "편집" }).click();
+  await app.getByRole("button", { name: "Edit" }).click();
   const dialog = app.getByRole("dialog");
   await dialog.getByLabel("Project Code", { exact: true }).fill("PRJ1"); // the seeded A칩 uses it
-  await dialog.getByRole("button", { name: "저장" }).click();
-  const link = dialog.getByRole("link", { name: "그 Project 열기" });
+  await dialog.getByRole("button", { name: "Save" }).click();
+  const link = dialog.getByRole("link", { name: "Open that Project" });
   await expect(link).toBeVisible();
   const [[a칩]] = await query<[number]>(
     "SELECT PROJECT_ID FROM R_PROJECT WHERE PROJECT_CODE = 'PRJ1'",
@@ -149,7 +149,7 @@ test("a LOCAL project needs all six fields, cannot take a code in use, and a cod
 
   const newCode = `LOCAL-NEW-${n}`;
   await dialog.getByLabel("Project Code", { exact: true }).fill(newCode);
-  await dialog.getByRole("button", { name: "저장" }).click();
+  await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
   await expect(app.getByText(newCode)).toBeVisible();
   const hist = await query<[string]>(
@@ -174,9 +174,9 @@ test("an ERP row already registered by its PLM code points to that project", asy
     "SELECT PROJECT_ID FROM R_PROJECT WHERE PLM_CODE = 'PLM-0012'",
   );
   await expect(
-    app.getByRole("link", { name: "이미 등록된 Project 열기" }),
+    app.getByRole("link", { name: "Open the existing Project" }),
   ).toHaveAttribute("href", `/projects/${a칩}`);
-  await expect(app.getByRole("button", { name: "저장" })).toBeDisabled();
+  await expect(app.getByRole("button", { name: "Save" })).toBeDisabled();
 });
 
 test("Revision 'evt 1' is stored as EVT1 and shows its ERP milestones, with no MTO", async ({
@@ -185,17 +185,17 @@ test("Revision 'evt 1' is stored as EVT1 and shows its ERP milestones, with no M
   const app = await newProject(page);
   await pickErp(app, "PLM-0044", "D-Chip Platform · PLM-0044 · D-Chip");
   await expect(app.getByLabel("PRA Date")).toHaveValue("2027-03-31"); // the ERP row's
-  await app.getByRole("button", { name: "저장" }).click();
+  await app.getByRole("button", { name: "Save" }).click();
   await expect(
     app.getByRole("heading", { name: "D-Chip Platform" }),
   ).toBeVisible();
 
-  await app.getByRole("button", { name: "Revision 추가" }).click();
+  await app.getByRole("button", { name: "+ Add Revision" }).click();
   const dialog = app.getByRole("dialog");
   // the name field is always open below the list (949b1bc): typing is stored upper case
-  await dialog.getByLabel("목록에 없으면 입력").fill("evt 1");
+  await dialog.getByLabel("Not listed? Type it").fill("evt 1");
   await expect(dialog.getByLabel("MTO")).toHaveCount(0); // the PRA Date is per Project
-  await dialog.getByRole("button", { name: "추가" }).click();
+  await dialog.getByRole("button", { name: "Add" }).click();
   await expect(dialog).toBeHidden();
 
   const column = app.locator("[data-revision]").filter({ hasText: "EVT1" });
@@ -217,8 +217,8 @@ test("a team's alias is what that team sees under the PLM name, and search finds
   // Related Teams and Team Aliases are mapped by ADMIN in 기준 정보; the hub does not show them.
   await page.goto(shell("pm01", `/projects/${id}`));
   const app = page.frameLocator("#app");
-  await expect(app.getByText(/관련 팀|팀별 과제명/)).toHaveCount(0);
-  await expect(app.getByRole("button", { name: "관리" })).toHaveCount(0);
+  await expect(app.getByText(/관련 팀|팀별 과제명|Related teams?|Team aliases?/i)).toHaveCount(0);
+  await expect(app.getByRole("button", { name: /관리|Manage/ })).toHaveCount(0);
 
   const mapped = await request.put(`${API}/projects/${id}/aliases`, {
     headers: { "X-User-Id": "adm01" },

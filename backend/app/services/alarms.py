@@ -19,11 +19,11 @@ from app.services.recommendations import ProjectView, World
 from app.services.registrations import display_name
 
 _STATUS_TEXT = {
-    None: "추가 전",
-    "INCOMPLETE": "입력 필요",
-    "IN_PROGRESS": "등록 완료",
-    "DONE": "지원 종료",
-    "DEACTIVATED": "비활성",
+    None: "Not added",
+    "INCOMPLETE": "Needs input",
+    "IN_PROGRESS": "Registered",
+    "DONE": "Support ended",
+    "DEACTIVATED": "Deactivated",
 }
 
 
@@ -168,31 +168,35 @@ def _recipients(world: World, view: ProjectView, system_id: int) -> set[str]:
 def _body(world, view, rule, rev, reg, n, left, ms, link_base) -> tuple[str, str]:
     s = world.systems[rule.system_id]
     where = _where(mail.project_label(view.project), view, rev)
-    subject = f"[등록 알림] {where} · {s.system_name} {rule.milestone} D-{n}"
-    state = "추가 전" if reg is None else f"입력 필요 {reg.missing_count}건"
+    subject = f"[Action needed] Add {s.system_name} to {where} by {rule.milestone} (D-{n})"
+    state = (
+        "Not added"
+        if reg is None
+        else f"Needs input ({reg.missing_count} {'field' if reg.missing_count == 1 else 'fields'})"
+    )
     lines = [
-        f"{where}의 {s.system_name} 등록을 확인해 주세요.",
-        f"Milestone {rule.milestone}: {ms.isoformat()} ({left}일 남음)",
-        f"상태: {state}",
+        f"Please add or complete {s.system_name} for {where}.",
+        f"Milestone {rule.milestone}: {ms.isoformat()} (D-{left})",
+        f"Status: {state}",
     ]
     pred_ids = world.preds.get(s.id, [])
     if pred_ids:
-        lines.append("선행 System:")
+        lines.append("Predecessors:")
         for p in sorted(pred_ids, key=lambda x: world.systems[x].system_code):
             ps = world.systems[p]
             if s.scope == "P" and ps.scope == "PR":  # spec.md → PR 선행 → P 후행
-                lines.append(f"- {ps.system_name} (Revision별):")
+                lines.append(f"- {ps.system_name} (per Revision):")
                 for r in view.revisions:
                     pb = view.regs.get((p, r.id))
                     text = _STATUS_TEXT[pb.status if pb else None]
                     if pb is None:
-                        text += f" · 등록: {mail.link(link_base, _path(view, p, r.id, None))}"
+                        text += f" · Add: {mail.link(link_base, _path(view, p, r.id, None))}"
                     lines.append(f"  - {r.name}: {text}")
                 continue
             pb = view.regs.get((p, None if ps.scope == "P" else rev))
             text = _STATUS_TEXT[pb.status if pb else None]
             lines.append(f"- {ps.system_name}: {text}")
-    lines.append(f"바로가기: {mail.link(link_base, _path(view, rule.system_id, rev, reg))}")
+    lines.append(f"Open: {mail.link(link_base, _path(view, rule.system_id, rev, reg))}")
     return subject, "\n".join(lines)
 
 

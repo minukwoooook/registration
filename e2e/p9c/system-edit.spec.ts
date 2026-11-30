@@ -73,9 +73,9 @@ test("a plugin param takes another Input's value from the list", async ({
 
   // 체크할 때의 동작 is not folded (P9zw).
   await app.getByText("Jira 권한 확인", { exact: true }).first().click();
-  const value = app.getByLabel("확인할 값 *");
+  const value = app.getByLabel("Value to check *");
   await value.fill("OK-");
-  await app.getByRole("button", { name: "확인할 값에 Input 값 넣기" }).click();
+  await app.getByRole("button", { name: "Value to check에 Input 값 넣기" }).click();
   await app.getByText("Jira 프로젝트 키 (jira_project_key)").click();
   await expect(value).toHaveValue("OK-{{in.jira_project_key}}");
   await app.getByRole("button", { name: "Draft 저장", exact: true }).click();

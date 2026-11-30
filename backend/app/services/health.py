@@ -198,7 +198,7 @@ def run_one(conn, reg_id: int, link_base: str, user_id: str) -> CheckOut:
     registrations.reg_or_404(conn, reg_id)
     found = repo.targets(conn, reg_id)
     if not found:
-        raise ApiError(409, "RULE_VIOLATION", "상태 체크 대상이 아닙니다")
+        raise ApiError(409, "RULE_VIOLATION", "This isn't a health check target")
     return _check(conn, found[0], link_base, user_id)
 
 
@@ -276,7 +276,7 @@ def history(conn, reg_id: int, cursor: str | None, limit: int) -> HealthHistoryO
         before = int(cursor) if cursor else None
     except ValueError:
         raise ApiError(
-            400, "VALIDATION_FAILED", "잘못된 cursor입니다", [{"field": "cursor", "reason": "BAD"}]
+            400, "VALIDATION_FAILED", "Invalid cursor", [{"field": "cursor", "reason": "BAD"}]
         ) from None
     rows = repo.history(conn, reg_id, before, limit + 1)
     page = rows[:limit]

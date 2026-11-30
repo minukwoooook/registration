@@ -46,9 +46,7 @@ def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(RequestValidationError)
     def _validation(_: Request, e: RequestValidationError):
         fields = [{"field": _field_path(err["loc"]), "reason": err["type"]} for err in e.errors()]
-        return JSONResponse(
-            _body("VALIDATION_FAILED", "요청 형식을 확인하세요", fields), status_code=400
-        )
+        return JSONResponse(_body("VALIDATION_FAILED", "Invalid request", fields), status_code=400)
 
     @app.exception_handler(StarletteHTTPException)
     def _http(_: Request, e: StarletteHTTPException):

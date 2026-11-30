@@ -30,10 +30,10 @@ def test_lists_the_fake_plugin_with_its_params_only_when_enabled(admin_conn, api
         assert r.json() == [
             {
                 "key": "dev_prefix",
-                "label": "(로컬) 접두어 확인",
+                "label": "(local) prefix check",
                 "params": [
-                    {"name": "value", "label": "확인할 값", "required": True},
-                    {"name": "prefix", "label": "접두어", "required": False},
+                    {"name": "value", "label": "Value to check", "required": True},
+                    {"name": "prefix", "label": "Prefix", "required": False},
                 ],
             }
         ]
@@ -47,8 +47,8 @@ def test_lists_the_jira_plugin_only_when_jira_is_configured(admin_conn, api):
         assert c.get(PLUGINS, headers=ADMIN).json() == [
             {
                 "key": "jira_project_admin",
-                "label": "Jira 프로젝트 admin 확인",
-                "params": [{"name": "project_key", "label": "Jira 프로젝트 키", "required": True}],
+                "label": "Jira project admin check",
+                "params": [{"name": "project_key", "label": "Jira project key", "required": True}],
             }
         ]
     with _client(False) as c:

@@ -117,7 +117,7 @@ export function HubSystemTable<R extends Row>({
                   ...fixed(0, 1),
                 }}
               >
-                {row.group ?? "미분류"}
+                {row.group ?? "Ungrouped"}
               </td>
             )}
             <td
@@ -128,7 +128,7 @@ export function HubSystemTable<R extends Row>({
               }}
             >
               <b>{row.name}</b>
-              {row.defaultSystem && <span style={tag}>기본</span>}
+              {row.defaultSystem && <span style={tag}>Default</span>}
               {row.description && (
                 <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>{row.description}</div>
               )}

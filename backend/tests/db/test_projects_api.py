@@ -78,7 +78,7 @@ def test_new_project_needs_all_six_fields(api):
 def test_erp_source_needs_an_erp_plm_code(api, erp):
     r = api.post(BASE, json=_body("PRJ1", source="ERP", plmCode="NOPE"), headers=PM)
     assert r.status_code == 400
-    assert r.json()["message"] == "전사에 없는 PLM Project Code입니다"
+    assert r.json()["message"] == "This PLM Project Code isn't in ERP"
     assert r.json()["fields"] == [{"field": "plmCode", "reason": "NOT_IN_ERP", "detail": "NOPE"}]
 
 
@@ -114,7 +114,7 @@ def test_an_erp_row_registers_once(api, erp):
     body = _body("PRJ1-B", source="ERP", plmCode="PLM-1", plmName="A-Chip Platform")
     r = api.post(BASE, json=body, headers=PM)
     assert r.status_code == 409
-    assert r.json()["message"] == "이미 다른 Project가 쓰는 PLM Project Code입니다"
+    assert r.json()["message"] == "Another Project already uses this PLM Project Code"
     assert r.json()["fields"] == [
         {"field": "plmCode", "reason": "IN_USE", "detail": str(first["id"])}
     ]

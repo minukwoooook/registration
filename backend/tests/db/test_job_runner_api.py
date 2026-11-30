@@ -67,7 +67,7 @@ def test_a_stale_running_job_is_failed_and_a_new_one_starts(api, admin_conn):
     r = run_all(api)
     assert r.json()["jobId"] != stale
     old = job(api, stale)
-    assert (old["status"], old["error"]) == ("FAILED", "중단됨")
+    assert (old["status"], old["error"]) == ("FAILED", "Stopped")
     assert old["finishedAt"]
     assert job(api, r.json()["jobId"])["status"] == "DONE"
 

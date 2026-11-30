@@ -45,10 +45,10 @@ def current_user(
                 team_name=row[3],
                 is_admin=bool(row[4]),
             )
-    raise ApiError(401, "UNAUTHENTICATED", "사용자 정보를 확인할 수 없습니다")
+    raise ApiError(401, "UNAUTHENTICATED", "We couldn't identify you")
 
 
 def require_admin(user: CurrentUser = Depends(current_user)) -> CurrentUser:
     if not user.is_admin:
-        raise ApiError(403, "FORBIDDEN", "ADMIN 권한이 필요합니다")
+        raise ApiError(403, "FORBIDDEN", "ADMIN access required")
     return user

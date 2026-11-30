@@ -119,20 +119,20 @@ test("hub + 추가 → S4 → save: two required fields missing is 입력 필요
   await register(request, sys.id, prj.id, prj.revs[0]); // gives the System a matrix row
 
   const app = await open(page, `/projects/${prj.id}`);
-  await app.getByRole("link", { name: `${sys.name} EVT2 추가` }).click();
+  await app.getByRole("link", { name: `Add ${sys.name} EVT2` }).click();
   await expect(app.getByRole("heading", { name: sys.name })).toBeVisible();
   await expect(app.getByText(/\/ EVT2$/)).toBeVisible();
-  await app.getByRole("button", { name: "저장하고 추가" }).click();
+  await app.getByRole("button", { name: "Save and add" }).click();
 
   const regId = await regIdFromRoute(page);
-  await expect(app.getByText("입력 필요 2", { exact: true })).toBeVisible();
+  await expect(app.getByText("Needs input 2", { exact: true })).toBeVisible();
   await app.getByLabel(/A 값/).fill("x");
   await app.getByLabel(/B 값/).fill("y");
   await app
     .getByRole("button")
-    .filter({ hasText: /^저장$/ })
+    .filter({ hasText: /^Save$/ })
     .click();
-  await expect(header(app).getByText("등록 완료")).toBeVisible();
+  await expect(header(app).getByText("Registered")).toBeVisible();
 
   const hist = await query<[string, string, string, string]>(
     "SELECT EVENT_TYPE, FROM_VALUE, TO_VALUE, REASON FROM R_REG_EVENT_HIST" +
@@ -166,18 +166,18 @@ test("a System whose required fields all have defaults is 등록 완료 as soon 
   const prj = await newProject(request);
 
   const app = await open(page, `/projects/${prj.id}`);
-  await app.getByRole("link", { name: "+ System 추가" }).first().click();
-  await app.getByLabel("System 이름 검색").fill(sys.name);
-  await app.getByRole("radio", { name: `${sys.name} 선택` }).check();
+  await app.getByRole("link", { name: "+ Add System" }).first().click();
+  await app.getByLabel("Search System name").fill(sys.name);
+  await app.getByRole("radio", { name: `Select ${sys.name}` }).check();
   await app
-    .getByRole("region", { name: `${sys.name} 추가 설정` })
-    .getByRole("button", { name: "정보 입력으로 →" })
+    .getByRole("region", { name: `Settings for adding ${sys.name}` })
+    .getByRole("button", { name: "Enter details →" })
     .click();
-  await expect(app.getByText("기본값")).toBeVisible();
-  await app.getByRole("button", { name: "저장하고 추가" }).click();
+  await expect(app.getByText("Default", { exact: true })).toBeVisible();
+  await app.getByRole("button", { name: "Save and add" }).click();
 
   await regIdFromRoute(page);
-  await expect(header(app).getByText("등록 완료")).toBeVisible();
+  await expect(header(app).getByText("Registered")).toBeVisible();
   await expect(app.getByLabel(/담당/)).toHaveValue("pm01");
 });
 
@@ -196,27 +196,27 @@ test("MIN_ITEMS=1 with no Item is 입력 필요 1; a removed Item added back get
   const reg = await register(request, sys.id, prj.id);
 
   const app = await open(page, `/registrations/${reg.id}`);
-  const saveButton = app.getByRole("button").filter({ hasText: /^저장$/ });
+  const saveButton = app.getByRole("button").filter({ hasText: /^Save$/ });
   await expect(
-    app.getByText("입력 필요 1", { exact: true }).first(),
+    app.getByText("Needs input 1", { exact: true }).first(),
   ).toBeVisible();
-  await expect(app.getByText("Item 1개 이상 필요")).toBeVisible();
+  await expect(app.getByText("Add at least 1 Item")).toBeVisible();
 
-  await app.getByLabel("Item 이름").fill("CPU");
-  await app.getByRole("button", { name: "Item 추가" }).click();
+  await app.getByLabel("Item name").fill("CPU");
+  await app.getByRole("button", { name: "Add Item" }).click();
   await app.getByLabel(/Spec/).fill("/cpu"); // a new card opens by itself (P9zq)
   await saveButton.click();
-  await expect(header(app).getByText("등록 완료")).toBeVisible();
+  await expect(header(app).getByText("Registered")).toBeVisible();
 
-  await app.getByRole("button", { name: "CPU 삭제", exact: true }).click();
+  await app.getByRole("button", { name: "Remove CPU", exact: true }).click();
   await saveButton.click();
-  await expect(app.getByText("Item 1개 이상 필요")).toBeVisible();
-  await expect(header(app).getByText("입력 필요 1")).toBeVisible();
+  await expect(app.getByText("Add at least 1 Item")).toBeVisible();
+  await expect(header(app).getByText("Needs input 1")).toBeVisible();
 
-  await app.getByLabel("Item 이름").fill("CPU");
-  await app.getByRole("button", { name: "Item 추가" }).click();
+  await app.getByLabel("Item name").fill("CPU");
+  await app.getByRole("button", { name: "Add Item" }).click();
   await saveButton.click();
-  await expect(header(app).getByText("등록 완료")).toBeVisible();
+  await expect(header(app).getByText("Registered")).toBeVisible();
   await app.getByText("CPU", { exact: true }).click(); // reloaded cards start closed
   await expect(app.getByLabel(/Spec/)).toHaveValue("/cpu");
 });
@@ -235,21 +235,21 @@ test("past the PRA Date the default end has passed (지원 종료 · 미완료 �
 
   let app = await open(page, `/registrations/${prReg.id}`);
   await expect(
-    header(app).getByText("지원 종료", { exact: true }),
+    header(app).getByText("Support ended", { exact: true }),
   ).toBeVisible();
-  await expect(header(app).getByText("미완료 종료")).toBeVisible();
-  await expect(app.getByText("비우면 PRA Date 2026-10-01")).toBeVisible();
+  await expect(header(app).getByText("Ended incomplete")).toBeVisible();
+  await expect(app.getByText("Defaults to PRA Date 2026-10-01")).toBeVisible();
 
   app = await open(page, `/projects/${prj.id}`);
-  await expect(app.getByText("미완료 종료")).toHaveCount(2); // PR cell and P chip
-  await app.getByRole("button", { name: "편집" }).click();
+  await expect(app.getByText("Ended incomplete")).toHaveCount(2); // PR cell and P chip
+  await app.getByRole("button", { name: "Edit" }).click();
   const dialog = app.getByRole("dialog");
   await dialog.getByLabel("PRA Date").fill("2026-12-31");
-  await dialog.getByRole("button", { name: "저장" }).click();
+  await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
-  await expect(app.getByText("미완료 종료")).toHaveCount(0);
+  await expect(app.getByText("Ended incomplete")).toHaveCount(0);
   // 입력 필요 shows 필수 N개 beside its badge in the tables (ADR-0039)
-  await expect(app.getByText("필수 1개", { exact: true })).toHaveCount(2); // PR cell and P row
+  await expect(app.getByText("1 required", { exact: true })).toHaveCount(2); // PR cell and P row
 });
 
 test("two sessions saving different cells of one Registration keep both values", async ({
@@ -273,12 +273,12 @@ test("two sessions saving different cells of one Registration keep both values",
   await app2.getByLabel(/B 값/).fill("from two");
   await app1
     .getByRole("button")
-    .filter({ hasText: /^저장$/ })
+    .filter({ hasText: /^Save$/ })
     .click();
-  await expect(app1.getByRole("button", { name: "저장됨 ✓" })).toBeDisabled();
+  await expect(app1.getByRole("button", { name: "Saved ✓" })).toBeDisabled();
   await app2
     .getByRole("button")
-    .filter({ hasText: /^저장$/ })
+    .filter({ hasText: /^Save$/ })
     .click();
   await expect(app2.getByLabel(/A 값/)).toHaveValue("from one"); // reloaded after the save
   await expect(app2.getByLabel(/B 값/)).toHaveValue("from two");
@@ -321,11 +321,11 @@ test("a regex mismatch and a value over 4000 bytes are refused with a reason per
   );
   await app
     .getByRole("button")
-    .filter({ hasText: /^저장$/ })
+    .filter({ hasText: /^Save$/ })
     .click();
   expect((await refused).status()).toBe(400);
-  await expect(app.getByText("형식이 맞지 않습니다")).toBeVisible();
-  await expect(app.getByText("4000바이트를 넘습니다")).toBeVisible();
+  await expect(app.getByText("Invalid format")).toBeVisible();
+  await expect(app.getByText("Too long (max 4,000 bytes)")).toBeVisible();
 
   const rows = await query("SELECT 1 FROM R_REG_VALUE WHERE REG_ID = :id", {
     id: reg.id,

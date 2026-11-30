@@ -41,7 +41,7 @@ _FIELD_ATTR = {
 def project_or_404(conn: oracledb.Connection, project_id: int) -> ProjectRow:
     p = projects.get(conn, project_id)
     if p is None:
-        raise ApiError(404, "NOT_FOUND", "Project가 없습니다")
+        raise ApiError(404, "NOT_FOUND", "Project not found")
     return p
 
 
@@ -51,7 +51,7 @@ def check_teams(conn: oracledb.Connection, team_codes: list[str], field: str) ->
         raise ApiError(
             400,
             "VALIDATION_FAILED",
-            "없는 팀입니다",
+            "Unknown team",
             [{"field": field, "reason": "UNKNOWN_TEAM", "detail": t} for t in unknown],
         )
 
@@ -64,7 +64,7 @@ def _code_in_use(existing_id: int) -> ApiError:
     return ApiError(
         409,
         "RULE_VIOLATION",
-        "이미 다른 Project가 쓰는 코드입니다",
+        "Another Project already uses this code",
         [{"field": "code", "reason": "IN_USE", "detail": str(existing_id)}],
     )
 
@@ -76,7 +76,7 @@ def _check_plm_code_free(conn: oracledb.Connection, plm_code: str, project_id: i
         raise ApiError(
             409,
             "RULE_VIOLATION",
-            "이미 다른 Project가 쓰는 PLM Project Code입니다",
+            "Another Project already uses this PLM Project Code",
             [{"field": "plmCode", "reason": "IN_USE", "detail": str(existing)}],
         )
 
@@ -87,7 +87,7 @@ def _check_locked(current: dict, new: dict, erp_values: dict | None) -> None:
         raise ApiError(
             400,
             "VALIDATION_FAILED",
-            "전사 값은 고칠 수 없습니다",
+            "ERP values can't be changed",
             [{"field": f, "reason": "ERP_LOCKED", "detail": erp_values[f]} for f in locked],
         )
 
@@ -123,7 +123,7 @@ def by_plm_name(
         raise ApiError(
             400,
             "VALIDATION_FAILED",
-            "이름이 비어 있습니다",
+            "Name is empty",
             [{"field": "name", "reason": "REQUIRED"}],
         )
     rows = erp.by_plm_name(conn, name)
@@ -144,7 +144,7 @@ def create(
             raise ApiError(
                 400,
                 "VALIDATION_FAILED",
-                "전사에 없는 PLM Project Code입니다",
+                "This PLM Project Code isn't in ERP",
                 [{"field": "plmCode", "reason": "NOT_IN_ERP", "detail": body.plm_code}],
             )
         _check_locked(values, body.model_dump(by_alias=True), values)
@@ -177,7 +177,7 @@ def update(
         raise ApiError(
             400,
             "VALIDATION_FAILED",
-            "PRA Date를 입력하세요",
+            "Enter a PRA Date",
             [{"field": "praDate", "reason": "REQUIRED"}],
         )
     old_pra = p.pra_date
@@ -197,7 +197,7 @@ def update(
             raise ApiError(
                 400,
                 "VALIDATION_FAILED",
-                "없는 확장 속성입니다",
+                "Unknown extra attribute",
                 [{"field": "attrs", "reason": "UNKNOWN_ATTR", "detail": k} for k in unknown],
             )
         projects.set_attrs(conn, project_id, attrs, user.user_id)
@@ -225,12 +225,12 @@ def resync(
         raise ApiError(
             400,
             "VALIDATION_FAILED",
-            "재동기화할 수 없는 필드입니다",
+            "This field can't be resynced",
             [{"field": "fields", "reason": "UNKNOWN_FIELD", "detail": f} for f in bad],
         )
     values = hub.erp_values(conn, p.plm_code)
     if values is None:
-        raise ApiError(409, "RULE_VIOLATION", "전사에서 이 Project의 PLM 코드를 찾을 수 없습니다")
+        raise ApiError(409, "RULE_VIOLATION", "This Project's PLM code isn't in ERP")
     old_pra = p.pra_date
     for f in body.fields:
         if f == "praDate" and values[f] is None:

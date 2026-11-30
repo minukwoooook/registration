@@ -171,8 +171,8 @@ def test_an_unknown_input_is_not_found(api, system, project):
     [
         ("perm_ok", "OK-1", ("OK", "no OK-1")),
         ("perm_ok", "NO-1", ("FAIL", "no NO-1")),
-        ("plug_ok", "OK-1", ("OK", "확인했습니다")),
-        ("plug_ok", "NO-1", ("FAIL", "OK로 시작하지 않습니다")),
+        ("plug_ok", "OK-1", ("OK", "Verified")),
+        ("plug_ok", "NO-1", ("FAIL", "Doesn't start with OK")),
     ],
 )
 def test_action_results(api, system, project, key, jira, expected):

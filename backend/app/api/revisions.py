@@ -25,21 +25,21 @@ def _name(raw: str) -> str:
         raise ApiError(
             400,
             "VALIDATION_FAILED",
-            "Revision 이름을 입력하세요",
+            "Enter a Revision name",
             [{"field": "name", "reason": "BLANK"}],
         ) from None
     if not revision_name_fits(name):
         raise ApiError(
             400,
             "VALIDATION_FAILED",
-            "Revision 이름은 UTF-8 50바이트 이내로 입력하세요",
+            "Revision names can be up to 50 bytes (UTF-8)",
             [{"field": "name", "reason": "TOO_LONG"}],
         )
     return name
 
 
 def _taken() -> ApiError:
-    return ApiError(409, "RULE_VIOLATION", "이미 있는 Revision 이름입니다")
+    return ApiError(409, "RULE_VIOLATION", "A Revision with this name exists")
 
 
 def _out(r: RevisionRow) -> RevisionOut:
@@ -49,7 +49,7 @@ def _out(r: RevisionRow) -> RevisionOut:
 def _revision_or_404(conn: oracledb.Connection, revision_id: int) -> RevisionRow:
     r = revisions.get(conn, revision_id)
     if r is None:
-        raise ApiError(404, "NOT_FOUND", "Revision이 없습니다")
+        raise ApiError(404, "NOT_FOUND", "Revision not found")
     return r
 
 

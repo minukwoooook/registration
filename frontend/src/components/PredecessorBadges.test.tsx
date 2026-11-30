@@ -53,25 +53,25 @@ describe("PredecessorBadges", () => {
         status: "IN_PROGRESS",
       }),
     ]);
-    expect(screen.getByText("선행 시스템:")).toBeInTheDocument();
+    expect(screen.getByText("Predecessors:")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /TraceX/ })).toHaveAttribute(
       "href",
       "/registrations/20",
     );
     expect(screen.getByText("TraceX")).toHaveAttribute("title", "트레이스 수집");
-    expect(screen.getByText("등록 완료")).toBeInTheDocument();
+    expect(screen.getByText("Registered")).toBeInTheDocument();
   });
 
   it("offers + 추가 for a missing one, in this Revision for a PR predecessor", () => {
     show([pred({ systemId: 2, name: "DVFS", scope: "PR" }), pred({ systemId: 3, name: "JIRA" })]);
-    const [dvfs, jira] = screen.getAllByRole("link", { name: "+ 추가" });
+    const [dvfs, jira] = screen.getAllByRole("link", { name: "+ Add" });
     expect(dvfs).toHaveAttribute("href", "/projects/7/systems/new?revision=5&system=2");
     expect(jira).toHaveAttribute("href", "/projects/7/systems/new?system=3");
   });
 
   it("shows 추가 전 without a link in the S4 input step", () => {
     show([pred({ systemId: 2, name: "DVFS" })], { addable: false });
-    expect(screen.getByText("추가 전")).toBeInTheDocument();
+    expect(screen.getByText("Not added")).toBeInTheDocument();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
@@ -80,8 +80,8 @@ describe("PredecessorBadges", () => {
       pred({ systemId: 2, name: "DVFS", available: false, unavailableReason: "NOT_IN_USE" }),
       pred({ systemId: 3, name: "Y", available: false, unavailableReason: "NOT_PUBLISHED" }),
     ]);
-    expect(screen.getByText("추가할 수 없음(사용 중지)")).toBeInTheDocument();
-    expect(screen.getByText("추가할 수 없음(미발행)")).toBeInTheDocument();
+    expect(screen.getByText("Can't add (Retired)")).toBeInTheDocument();
+    expect(screen.getByText("Can't add (Not published)")).toBeInTheDocument();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
@@ -97,12 +97,12 @@ describe("PredecessorBadges", () => {
         ],
       }),
     ]);
-    await userEvent.click(screen.getByRole("button", { name: /1\/2 추가/ }));
+    await userEvent.click(screen.getByRole("button", { name: /1\/2 added/ }));
     expect(await screen.findByRole("link", { name: /EVT1/ })).toHaveAttribute(
       "href",
       "/registrations/30",
     );
-    expect(screen.getByRole("link", { name: "+ 추가" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "+ Add" })).toHaveAttribute(
       "href",
       "/projects/7/systems/new?revision=9&system=4",
     );
@@ -116,12 +116,15 @@ describe("PredecessorBadges", () => {
       ],
       { waiting: { 1: 2 } },
     );
-    expect(screen.getByText("값 필요 2")).toHaveAttribute("title", "이 선행에서 받을 값 2칸");
-    expect(screen.getAllByText(/값 필요/)).toHaveLength(1);
+    expect(screen.getByText("2 needed")).toHaveAttribute(
+      "title",
+      "2 fields waiting for this predecessor",
+    );
+    expect(screen.getAllByText(/needed/)).toHaveLength(1);
   });
 
   it("shows nothing without predecessors", () => {
     show([]);
-    expect(screen.queryByText("선행 시스템:")).not.toBeInTheDocument();
+    expect(screen.queryByText("Predecessors:")).not.toBeInTheDocument();
   });
 });

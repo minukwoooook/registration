@@ -2,12 +2,12 @@ import type { HeatState } from "../api/types";
 
 // Heatmap states in priority order (spec → 칸 우선순위) with their legend names.
 export const HEAT_LABEL: Record<HeatState, string> = {
-  ERROR: "오류",
-  WARNING: "경고",
-  INCOMPLETE: "입력 필요",
-  OK: "정상",
-  DONE: "지원 종료",
-  DEACTIVATED: "비활성",
+  ERROR: "Error",
+  WARNING: "Warning",
+  INCOMPLETE: "Needs input",
+  OK: "Healthy",
+  DONE: "Support ended",
+  DEACTIVATED: "Deactivated",
 };
 
 /** A check time as "MM-DD HH:MM". */

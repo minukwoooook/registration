@@ -182,7 +182,7 @@ test("S8 → health-check: two FAILs in a row mail the Owner once; an OK resets 
     changes: [{ inputKey: "k", item: null, values: ["good"] }],
   });
   await runJob(request);
-  expect(await latest(reg.id)).toEqual(["OK", "문제 없음", 0]);
+  expect(await latest(reg.id)).toEqual(["OK", "No issues", 0]);
 
   const basicTab = app.getByRole("tab", { name: "기본 정보" });
   const healthTab = app.getByRole("tab", { name: "상태 체크" });
@@ -215,7 +215,7 @@ test("a check query that times out is a FAIL with its reason", async ({
     expect(res.ok()).toBeTruthy();
     expect(await latest(reg.id)).toEqual([
       "FAIL",
-      "체크 쿼리 실행 실패: TIMEOUT 5000 ms",
+      "Check query failed: TIMEOUT 5000 ms",
       1,
     ]);
   } finally {
@@ -247,39 +247,39 @@ test("S6: a PR cell shows its worst Revision, no query is green; [지금 체크]
   const app = await open(page, `/health?projectIds=${prj.id}`);
   const row = app.getByRole("row", { name: new RegExp(prj.name) });
   // Nothing checked yet: a checked System shows OK until its first check.
-  await expect(row.getByLabel(`${perf.name}: 정상`)).toBeVisible();
+  await expect(row.getByLabel(`${perf.name}: Healthy`)).toBeVisible();
 
-  await app.getByRole("button", { name: "지금 체크" }).click();
-  await expect(row.getByLabel(`${perf.name}: 오류`)).toBeVisible({
+  await app.getByRole("button", { name: "Check now" }).click();
+  await expect(row.getByLabel(`${perf.name}: Error`)).toBeVisible({
     timeout: 15_000,
   });
   expect((await latest(bad.id))?.[0]).toBe("FAIL");
-  await expect(row.getByLabel(`${jira.name}: 정상`)).toBeVisible();
+  await expect(row.getByLabel(`${jira.name}: Healthy`)).toBeVisible();
 
-  await row.getByLabel(`${jira.name}: 정상`).hover();
-  await expect(app.getByRole("tooltip")).toContainText("체크 없음");
-  await row.getByLabel(`${perf.name}: 오류`).hover();
+  await row.getByLabel(`${jira.name}: Healthy`).hover();
+  await expect(app.getByRole("tooltip")).toContainText("No check");
+  await row.getByLabel(`${perf.name}: Error`).hover();
   const tip = app.getByRole("tooltip").filter({ hasText: perf.name });
-  await expect(tip).toContainText("EVT0오류1회 연속");
-  await expect(tip).toContainText("EVT1정상");
+  await expect(tip).toContainText("EVT0Error1 in a row");
+  await expect(tip).toContainText("EVT1Healthy");
 
-  await app.getByText("Revision 단위").click();
+  await app.getByText("By Revision").click();
   await expect(
-    app.getByRole("row", { name: /EVT1/ }).getByLabel(`${perf.name}: 정상`),
+    app.getByRole("row", { name: /EVT1/ }).getByLabel(`${perf.name}: Healthy`),
   ).toBeVisible();
   await expect(
-    app.getByRole("row", { name: /EVT0/ }).getByLabel(`${perf.name}: 오류`),
+    app.getByRole("row", { name: /EVT0/ }).getByLabel(`${perf.name}: Error`),
   ).toBeVisible();
 
   await app
     .getByRole("row", { name: /EVT0/ })
-    .getByLabel(`${perf.name}: 오류`)
+    .getByLabel(`${perf.name}: Error`)
     .click();
   const drawer = app.getByRole("dialog");
-  await drawer.getByRole("button", { name: "체크 이력" }).click();
+  await drawer.getByRole("button", { name: "Check history" }).click();
   await expect(
     drawer.getByText(`spec 없음: ${prj.code}`).first(),
   ).toBeVisible();
-  await drawer.getByRole("link", { name: "입력 화면" }).click();
+  await drawer.getByRole("link", { name: "Open form" }).click();
   await expect(app.getByText(perf.name).first()).toBeVisible();
 });

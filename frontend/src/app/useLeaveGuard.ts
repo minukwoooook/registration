@@ -21,10 +21,10 @@ export function useLeaveGuard(dirty: boolean, opts?: { allowSearchChange?: boole
     if (asking.current) return; // the blocker object changes identity on every render
     asking.current = true;
     Modal.confirm({
-      title: "저장하지 않은 변경이 있습니다",
-      content: "떠나면 변경 내용이 사라집니다.",
-      okText: "저장하지 않고 떠나기",
-      cancelText: "계속 편집",
+      title: "You have unsaved changes",
+      content: "If you leave, your changes will be lost.",
+      okText: "Leave without saving",
+      cancelText: "Keep editing",
       onOk: () => blocker.proceed(),
       onCancel: () => blocker.reset(),
     });

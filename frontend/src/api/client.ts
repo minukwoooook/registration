@@ -44,7 +44,7 @@ export async function apiFetch<T = unknown>(path: string, opts: Options = {}): P
     if (err && typeof err.code === "string") {
       throw new ApiError(res.status, err.code, err.message ?? "", err.fields ?? []);
     }
-    throw new ApiError(res.status, "UNKNOWN", `요청에 실패했습니다 (${res.status})`);
+    throw new ApiError(res.status, "UNKNOWN", `Request failed (${res.status})`);
   }
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;

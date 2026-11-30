@@ -95,7 +95,7 @@ def test_a_pr_target_needs_its_revision(api, chain):
     c = chain
     body = {"systemId": c["b"]["id"], "projectId": c["p"]["id"], "revisionId": None}
     r = api.post(PLANS, json=body, headers=PM)
-    assert (r.status_code, r.json()["message"]) == (400, "추가할 대상을 확인하세요")
+    assert (r.status_code, r.json()["message"]) == (400, "Check what you're adding")
 
 
 def test_a_predecessor_step_is_created_with_origin_predecessor(api, admin_conn, chain):

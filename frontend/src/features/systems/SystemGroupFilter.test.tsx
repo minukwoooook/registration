@@ -11,10 +11,10 @@ describe("SystemGroupFilter", () => {
   it("offers all, every group, then unclassified", async () => {
     const onChange = vi.fn();
     renderAt(<SystemGroupFilter groups={["Infra", "Tools"]} value="" onChange={onChange} />);
-    expect(screen.getByText("전체 그룹")).toBeInTheDocument();
-    await userEvent.click(screen.getByLabelText("System Group 필터"));
-    expect(shownOptions()).toEqual(["전체 그룹", "Infra", "Tools", "미분류"]);
-    await userEvent.click(screen.getByTitle("미분류"));
+    expect(screen.getByText("All groups")).toBeInTheDocument();
+    await userEvent.click(screen.getByLabelText("System Group filter"));
+    expect(shownOptions()).toEqual(["All groups", "Infra", "Tools", "Ungrouped"]);
+    await userEvent.click(screen.getByTitle("Ungrouped"));
     expect(onChange).toHaveBeenCalledWith("__NONE__");
   });
 });

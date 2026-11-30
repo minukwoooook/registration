@@ -113,23 +113,23 @@ test("registered Systems sit in Group → System tables; the hub shows no recomm
     app.locator(".ant-card").filter({ hasText: title });
 
   // Project 공통: Group, then System with its description; 미분류 last
-  const common = card("Project 공통 System");
+  const common = card("Per-Project Systems");
   await expect(common.getByRole("columnheader")).toHaveText([
     "System Group",
     "System",
-    "상태",
-    "작업",
+    "Status",
+    "Action",
   ]);
   const rows = common.getByRole("row");
   await expect(rows.nth(1)).toContainText(group);
   await expect(rows.nth(1)).toContainText(base.name);
   await expect(rows.nth(1)).toContainText("기준 정보 연동");
-  await expect(rows.nth(1)).toContainText("등록 완료");
-  await expect(rows.nth(2)).toContainText("미분류");
+  await expect(rows.nth(1)).toContainText("Registered");
+  await expect(rows.nth(2)).toContainText("Ungrouped");
   await expect(rows.nth(2)).toContainText(loose.name);
 
   // the unregistered successor is not in the Revision별 table, and no card lists it
-  const matrix = card("Revision별 System");
+  const matrix = card("Per-Revision Systems");
   await expect(matrix.getByText(succ.name)).toHaveCount(0);
   await expect(app.getByText("추천 System · 아직 등록되지 않음")).toHaveCount(
     0,
@@ -139,10 +139,10 @@ test("registered Systems sit in Group → System tables; the hub shows no recomm
   // registered in EVT0: a row in the Revision별 table, EVT1 a [+ 추가]
   await register(request, succ.id, prj.id, evt0.id);
   app = await open(page, `/projects/${prj.id}`);
-  await expect(card("Revision별 System").getByText(succ.name)).toBeVisible();
+  await expect(card("Per-Revision Systems").getByText(succ.name)).toBeVisible();
   await expect(
-    card("Revision별 System").getByRole("link", {
-      name: `${succ.name} EVT1 추가`,
+    card("Per-Revision Systems").getByRole("link", {
+      name: `Add ${succ.name} EVT1`,
     }),
   ).toHaveAttribute(
     "href",
@@ -192,16 +192,16 @@ test("a due alarm is a dated sentence in the 남은 일 panel and on S4", async 
   );
   await request.post(CLOCK, { data: { date: "2026-11-10" } });
 
-  const sentence = "ML2(26-11-20)까지 추가 필요 · 10일 남음";
+  const sentence = "Add by ML2 (26-11-20) · D-10";
   const app = await open(page, `/projects/${prj.id}`);
   // the panel names the target in its own chip, so the sentence has no Revision in it
-  const panel = app.getByRole("region", { name: "남은 일" });
+  const panel = app.getByRole("region", { name: "To-do" });
   await expect(panel.getByText(sentence, { exact: true })).toHaveAttribute(
     "data-due",
     "soon",
   );
   await expect(
-    panel.getByRole("link", { name: `${perf.name} EVT1 추가하기` }),
+    panel.getByRole("link", { name: `Add ${perf.name} EVT1` }),
   ).toHaveAttribute(
     "href",
     `/projects/${prj.id}/systems/new?revision=${evt1.id}&system=${perf.id}`,

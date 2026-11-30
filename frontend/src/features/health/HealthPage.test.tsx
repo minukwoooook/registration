@@ -6,6 +6,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 import type { Heatmap, Job } from "../../api/types";
 import { server } from "../../mocks/server";
+import { hangulIn } from "../../test/hangul";
 import { LOOKUPS } from "../../test/projectFixtures";
 import { API, newQueryClient } from "../../test/render";
 import { HealthPage } from "./HealthPage";
@@ -121,111 +122,121 @@ const last = () => seen[seen.length - 1];
 describe("HealthPage (S6 시스템 현황)", () => {
   it("defaults to every team's ongoing Projects by Project, with counts and a legend", async () => {
     show();
-    expect(await screen.findByLabelText("DVFS: 오류")).toBeInTheDocument();
+    expect(await screen.findByLabelText("DVFS: Error")).toBeInTheDocument();
     expect(Object.fromEntries(last())).toEqual({
       view: "project",
       team: "all",
       status: "ongoing",
     });
-    const cards = screen.getByRole("region", { name: "상태별 건수" });
+    const cards = screen.getByRole("region", { name: "Count by status" });
     expect(within(cards).getAllByRole("button")).toHaveLength(6);
-    expect(within(cards).getByRole("button", { name: /입력 필요\s*2/ })).toBeInTheDocument();
-    expect(within(cards).getByText("필수 입력이 빈 건")).toBeInTheDocument();
+    expect(within(cards).getByRole("button", { name: /Needs input\s*2/ })).toBeInTheDocument();
+    expect(within(cards).getByText("Required fields empty")).toBeInTheDocument();
     expect(
-      screen.getByText("추가된 System 기준 · 요약 칸을 누르면 그 상태만 필터"),
+      screen.getByText("Added Systems only · Click a summary tile to filter by that status"),
     ).toBeInTheDocument();
-    expect(screen.getByText(/정상에는 체크 쿼리 없는 등록 완료 포함/)).toBeInTheDocument();
-    expect(within(cards).getByRole("button", { name: /지원 종료\s*0/ })).toBeInTheDocument();
-    const legend = screen.getByRole("list", { name: "범례" });
+    expect(screen.getByText(/Healthy includes Registered with no check/)).toBeInTheDocument();
+    expect(within(cards).getByRole("button", { name: /Support ended\s*0/ })).toBeInTheDocument();
+    const legend = screen.getByRole("list", { name: "Legend" });
     expect(
       within(legend)
         .getAllByRole("listitem")
         .map((li) => li.textContent),
-    ).toEqual(["오류", "경고", "입력 필요", "정상", "지원 종료", "비활성", "추가 전"]);
-    expect(within(legend).getByText("입력 필요").closest("li")).toHaveStyle({ color: "#a85524" });
+    ).toEqual([
+      "Error",
+      "Warning",
+      "Needs input",
+      "Healthy",
+      "Support ended",
+      "Deactivated",
+      "Not added",
+    ]);
+    expect(within(legend).getByText("Needs input").closest("li")).toHaveStyle({ color: "#a85524" });
     expect(
-      screen.getByText(/칸 우선순위: 오류 > 경고 > 입력 필요 > 정상 > 지원 종료 > 비활성/),
+      screen.getByText(
+        /Cell priority: Error > Warning > Needs input > Healthy > Support ended > Deactivated/,
+      ),
     ).toBeInTheDocument();
-    expect(screen.getByText("체크 10-05 14:00 · 매시간")).toBeInTheDocument();
-    expect(screen.getByText("Project 1개 · System 1개")).toBeInTheDocument();
+    expect(screen.getByText("Checked 10-05 14:00 · hourly")).toBeInTheDocument();
+    expect(screen.getByText("1 Project · 1 System")).toBeInTheDocument();
   });
 
   it("warns about errors and warnings and filters to the errors", async () => {
     show();
-    await screen.findByLabelText("DVFS: 오류");
-    expect(screen.getByRole("status")).toHaveTextContent("오류 1건과 경고 0건이 있습니다.");
-    await userEvent.click(screen.getByRole("button", { name: "오류 보기 →" }));
+    await screen.findByLabelText("DVFS: Error");
+    expect(screen.getByRole("status")).toHaveTextContent("1 error and 0 warnings.");
+    await userEvent.click(screen.getByRole("button", { name: "View errors →" }));
     await waitFor(() => expect(last().get("state")).toBe("ERROR"));
   });
 
   it("has no [초기화] in the filter row (screens.md → S6)", async () => {
     show();
-    await screen.findByLabelText("DVFS: 오류");
-    expect(screen.queryByRole("button", { name: /초기화/ })).not.toBeInTheDocument();
+    await screen.findByLabelText("DVFS: Error");
+    expect(screen.queryByRole("button", { name: /초기화|Reset/ })).not.toBeInTheDocument();
   });
 
   it("filters by a state card and by the toggles, kept in the URL", async () => {
     const { router } = show();
-    await screen.findByLabelText("DVFS: 오류");
-    await userEvent.click(screen.getByRole("button", { name: /오류\s*1/ }));
+    await screen.findByLabelText("DVFS: Error");
+    await userEvent.click(screen.getByRole("button", { name: /Error\s*1/ }));
     await waitFor(() => expect(last().get("state")).toBe("ERROR"));
-    expect(screen.getByRole("button", { name: /오류\s*1/ })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: /Error\s*1/ })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
-    await userEvent.click(screen.getByRole("tab", { name: "Revision 단위" }));
-    expect(screen.getByRole("radio", { name: "전체 팀" })).toBeChecked();
-    await userEvent.click(screen.getByText("내 팀"));
+    await userEvent.click(screen.getByRole("tab", { name: "By Revision" }));
+    expect(screen.getByRole("radio", { name: "All teams" })).toBeChecked();
+    await userEvent.click(screen.getByText("My team"));
     await waitFor(() => expect(last().get("view")).toBe("revision"));
     expect(last().get("team")).toBe("mine");
-    expect(screen.getByRole("radio", { name: "내 팀" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "My team" })).toBeChecked();
     expect(router.state.location.search).toContain("team=mine");
     expect(router.state.location.search).toContain("state=ERROR");
-    expect(screen.getByRole("radio", { name: "진행 중 Project" })).toBeChecked();
-    await userEvent.click(screen.getByText("전체"));
+    expect(screen.getByRole("radio", { name: "Ongoing Projects" })).toBeChecked();
+    await userEvent.click(screen.getByText("All"));
     await waitFor(() => expect(last().get("status")).toBe("all"));
     expect(router.state.location.search).toContain("status=all");
   });
 
   it("lays out the filter row as S1 does: Project axis, then the System axis as one piece (P9zf)", async () => {
     show();
-    await screen.findByLabelText("DVFS: 오류");
+    await screen.findByLabelText("DVFS: Error");
     const order = [
-      screen.getByLabelText("Project 필터"),
-      screen.getByRole("radio", { name: "진행 중 Project" }),
-      screen.getByRole("radio", { name: "전체 팀" }),
-      screen.getByText("System 범위"),
-      screen.getByLabelText("System Group 필터"),
-      screen.getByLabelText("System 필터"),
+      screen.getByLabelText("Project filter"),
+      screen.getByRole("radio", { name: "Ongoing Projects" }),
+      screen.getByRole("radio", { name: "All teams" }),
+      screen.getByText("Systems"),
+      screen.getByLabelText("System Group filter"),
+      screen.getByLabelText("System filter"),
     ];
     for (let i = 1; i < order.length; i++)
       expect(
         order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
-    const axis = screen.getByText("System 범위").closest(".reg-filter-axis");
+    const axis = screen.getByText("Systems").closest(".reg-filter-axis");
     expect(axis).not.toBeNull();
     expect(axis!.querySelector(".reg-filter-divider")).not.toBeNull(); // wraps with it
-    expect(axis).toContainElement(screen.getByLabelText("System Group 필터"));
-    expect(axis).toContainElement(screen.getByLabelText("System 필터"));
+    expect(axis).toContainElement(screen.getByLabelText("System Group filter"));
+    expect(axis).toContainElement(screen.getByLabelText("System filter"));
   });
 
   it("passes the Project and System filters", async () => {
     show("/health?projectIds=10,11&systemIds=3");
-    await screen.findByLabelText("DVFS: 오류");
+    await screen.findByLabelText("DVFS: Error");
     expect(last().get("projectIds")).toBe("10,11");
     expect(last().get("systemIds")).toBe("3");
   });
 
   it("filters by System Group and lets go of Systems outside it", async () => {
     const { router } = show("/health?systemIds=3,4");
-    await screen.findByLabelText("DVFS: 오류");
-    await userEvent.click(screen.getByLabelText("System Group 필터"));
+    await screen.findByLabelText("DVFS: Error");
+    await userEvent.click(screen.getByLabelText("System Group filter"));
     await userEvent.click(await screen.findByTitle("Tools"));
     await waitFor(() => expect(last().get("systemGroup")).toBe("Tools"));
     expect(last().get("systemIds")).toBe("4"); // DVFS is in Power
     expect(router.state.location.search).toContain("group=Tools");
 
-    await userEvent.click(screen.getByLabelText("System 필터"));
+    await userEvent.click(screen.getByLabelText("System filter"));
     await waitFor(() => expect(screen.getAllByTitle("JIRA").length).toBeGreaterThan(0));
     expect(screen.queryByTitle("DVFS")).not.toBeInTheDocument();
     expect(screen.queryByTitle("OLD")).not.toBeInTheDocument();
@@ -233,36 +244,74 @@ describe("HealthPage (S6 시스템 현황)", () => {
 
   it("[지금 체크] shows the progress, then reloads the heatmap", async () => {
     const { calls } = show("/health", [job({ done: 1 }), job({ status: "DONE", done: 2 })]);
-    await screen.findByLabelText("DVFS: 오류");
+    await screen.findByLabelText("DVFS: Error");
     const before = seen.length;
-    await userEvent.click(screen.getByRole("button", { name: "지금 체크" }));
-    expect(await screen.findByText("체크 중 1/2")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Check now" }));
+    expect(await screen.findByText("Checking 1/2")).toBeInTheDocument();
     await waitFor(() => expect(seen.length).toBeGreaterThan(before), { timeout: 4000 });
     expect(calls).toEqual(["run-all"]);
-    await waitFor(() => expect(screen.queryByText(/체크 중/)).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText(/Checking/)).not.toBeInTheDocument());
   });
 
   it("a failed full check says why", async () => {
     show("/health", [job({ status: "FAILED", error: "중단됨" })]);
-    await screen.findByLabelText("DVFS: 오류");
-    await userEvent.click(screen.getByRole("button", { name: "지금 체크" }));
-    expect(await screen.findByText("전체 체크 실패: 중단됨")).toBeInTheDocument();
+    await screen.findByLabelText("DVFS: Error");
+    await userEvent.click(screen.getByRole("button", { name: "Check now" }));
+    expect(await screen.findByText("Full check failed: 중단됨")).toBeInTheDocument();
   });
 
   it("a cell opens its Registrations with history, the input screen and a re-check", async () => {
     const { calls, router } = show();
-    await userEvent.click(await screen.findByLabelText("DVFS: 오류"));
+    await userEvent.click(await screen.findByLabelText("DVFS: Error"));
     const drawer = await screen.findByRole("dialog");
     expect(within(drawer).getByText("SYSTEM HEALTH")).toBeInTheDocument();
     expect(within(drawer).getByText("DVFS")).toBeInTheDocument();
     expect(within(drawer).getByText("A칩")).toBeInTheDocument();
-    expect(within(drawer).getByText(/2회 연속 · spec 경로 없음/)).toBeInTheDocument();
-    await userEvent.click(within(drawer).getByRole("button", { name: "체크 이력" }));
+    expect(within(drawer).getByText(/2 in a row · spec 경로 없음/)).toBeInTheDocument();
+    await userEvent.click(within(drawer).getByRole("button", { name: "Check history" }));
     expect(await within(drawer).findByText("10-05 13:00")).toBeInTheDocument();
-    await userEvent.click(within(drawer).getByRole("button", { name: "다시 체크" }));
+    await userEvent.click(within(drawer).getByRole("button", { name: "Check again" }));
     await waitFor(() => expect(calls).toEqual(["run 31"]));
-    expect(await within(drawer).findByText(/다시 체크: OK/)).toBeInTheDocument();
-    await userEvent.click(within(drawer).getByRole("link", { name: "입력 화면" }));
+    expect(await within(drawer).findByText(/Check again: OK/)).toBeInTheDocument();
+    await userEvent.click(within(drawer).getByRole("link", { name: "Open form" }));
     expect(router.state.location.pathname).toBe("/registrations/31");
+  });
+});
+
+// P9zze (ADR-0040): S6 is in English. Data keeps its own language: Project display names and the
+// check messages from the System's own query (backend wording is step 8).
+describe("HealthPage in English (P9zze)", () => {
+  const NAMES = ["A칩", "B센서", "spec 경로 없음", "문제 없음"];
+
+  it("shows no Korean on the page, its filters, the Revision tab and an empty result", async () => {
+    show();
+    await screen.findByLabelText("DVFS: Error");
+    expect(hangulIn(document.body, NAMES)).toEqual([]);
+    await userEvent.click(screen.getByRole("combobox", { name: "System filter" }));
+    await screen.findAllByRole("option");
+    expect(hangulIn(document.body, NAMES)).toEqual([]);
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(screen.getByRole("tab", { name: "By Revision" }));
+    await waitFor(() => expect(last().get("view")).toBe("revision"));
+    expect(hangulIn(document.body, NAMES)).toEqual([]);
+  });
+
+  it("shows no Korean in a cell's drawer, its history and a re-check", async () => {
+    show();
+    await userEvent.click(await screen.findByLabelText("DVFS: Error"));
+    const drawer = await screen.findByRole("dialog");
+    await userEvent.click(within(drawer).getByRole("button", { name: "Check history" }));
+    await within(drawer).findByText("10-05 13:00");
+    await userEvent.click(within(drawer).getByRole("button", { name: "Check again" }));
+    await within(drawer).findByText(/Check again: OK/);
+    expect(hangulIn(document.body, NAMES)).toEqual([]);
+  });
+
+  it("shows no Korean while a full check runs or after it fails", async () => {
+    show("/health", [job({ status: "FAILED", error: "stopped" })]);
+    await screen.findByLabelText("DVFS: Error");
+    await userEvent.click(screen.getByRole("button", { name: "Check now" }));
+    await screen.findByText("Full check failed: stopped");
+    expect(hangulIn(document.body, NAMES)).toEqual([]);
   });
 });

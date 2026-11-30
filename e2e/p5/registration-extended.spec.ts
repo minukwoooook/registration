@@ -86,7 +86,7 @@ async function open(
 }
 
 const saveButton = (app: FrameLocator) =>
-  app.getByRole("button").filter({ hasText: /^저장$/ });
+  app.getByRole("button").filter({ hasText: /^Save$/ });
 
 async function values(regId: number, key: string) {
   return query<[string | null, string, string]>(
@@ -135,9 +135,9 @@ test("a query Button lists with the unsaved Jira Key, and waits while it is empt
   const reg = await register(request, sys.id, prj);
 
   const app = await open(page, `/registrations/${reg.id}`);
-  const lookUp = app.getByRole("button", { name: "담당 모듈 조회" });
+  const lookUp = app.getByRole("button", { name: "Look up 담당 모듈" });
   await expect(lookUp).toBeDisabled();
-  await expect(app.getByText("Jira Key을(를) 먼저 입력하세요")).toBeVisible();
+  await expect(app.getByText("Enter Jira Key first")).toBeVisible();
 
   await app.getByLabel(/Jira Key/).fill("DV-A"); // not saved yet
   await expect(lookUp).toBeEnabled();
@@ -145,7 +145,7 @@ test("a query Button lists with the unsaved Jira Key, and waits while it is empt
   const dialog = app.getByRole("dialog");
   await dialog.getByLabel("DV-A 모듈 1").check();
   await dialog.getByLabel("DV-A 모듈 2").check();
-  await dialog.getByRole("button", { name: "선택" }).click();
+  await dialog.getByRole("button", { name: "Select" }).click();
   await saveButton(app).click();
 
   await expect
@@ -207,7 +207,7 @@ test("a failing Action blocks the check; a save whose rerun fails clears only th
   await saveButton(app).click();
   await expect(
     app.getByText(
-      "저장했지만 확인에 실패해 체크를 해제했습니다: 권한 확인 (Jira 권한 없음: NO-2)",
+      "Saved, but these checks failed verification and were unticked: 권한 확인 (Jira 권한 없음: NO-2)",
     ),
   ).toBeVisible();
   await expect(check).not.toBeChecked();
@@ -228,11 +228,11 @@ test("Blocks are picked from the list; one that leaves the list is flagged", asy
   const reg = await register(request, sys.id, prj);
 
   const app = await open(page, `/registrations/${reg.id}`);
-  await app.getByRole("button", { name: "+ Block 선택" }).click();
-  const dialog = app.getByRole("dialog", { name: "Block 선택" });
+  await app.getByRole("button", { name: "+ Choose Block" }).click();
+  const dialog = app.getByRole("dialog", { name: "Choose Block" });
   await dialog.getByLabel("CPU").check();
   await dialog.getByLabel("NPU").check();
-  await dialog.getByRole("button", { name: "추가" }).click();
+  await dialog.getByRole("button", { name: "Add" }).click();
   await saveButton(app).click();
   await expect
     .poll(() =>
@@ -251,9 +251,9 @@ test("Blocks are picked from the list; one that leaves the list is flagged", asy
   );
   await page.reload();
   const npu = app.locator("[data-item]").filter({ hasText: "NPU" });
-  await expect(npu.getByText("목록에 없음")).toBeVisible();
+  await expect(npu.getByText("Not in list")).toBeVisible();
   const cpu = app.locator("[data-item]").filter({ hasText: "CPU" });
-  await expect(cpu.getByText("목록에 없음")).toHaveCount(0);
+  await expect(cpu.getByText("Not in list")).toHaveCount(0);
 });
 
 test("값 불러오기 from another Project fills only the Blocks with the same name, as COPY", async ({
@@ -280,18 +280,18 @@ test("값 불러오기 from another Project fills only the Blocks with the same 
   const dst = await register(request, sys.id, b);
 
   const app = await open(page, `/registrations/${dst.id}`);
-  await app.getByRole("button", { name: "다른 Project에서 불러오기" }).click();
-  const dialog = app.getByRole("dialog", { name: "다른 Project에서 불러오기" });
+  await app.getByRole("button", { name: "Copy from another Project" }).click();
+  const dialog = app.getByRole("dialog", { name: "Copy from another Project" });
   await dialog
-    .getByRole("button", { name: `${a.code} / EVT1 미리보기` })
+    .getByRole("button", { name: `Preview ${a.code} / EVT1` })
     .click();
   await expect(
-    dialog.getByText("목록에 없어 가져오지 않는 Item 1개: GPU"),
+    dialog.getByText("1 Items not copied (not in the list): GPU"),
   ).toBeVisible();
   await expect(
-    dialog.getByText("가져올 칸 3 · 덮어쓰는 칸 0 · 추가할 Item 2"),
+    dialog.getByText("3 to copy · 0 to overwrite · 2 Items to add"),
   ).toBeVisible();
-  await dialog.getByRole("button", { name: "적용" }).click();
+  await dialog.getByRole("button", { name: "Apply" }).click();
   await expect(app.getByLabel(/Jira Key/)).toHaveValue("DV-A");
   await saveButton(app).click();
 
@@ -330,26 +330,26 @@ test("a PM cannot delete a registration with typed values but an ADMIN can; hist
   });
 
   let app = await open(page, `/registrations/${reg.id}`);
-  await app.getByRole("button", { name: "변경 이력" }).click();
-  await expect(app.getByText("추가 방식: 직접 추가")).toBeVisible();
-  await expect(app.getByText("상태: (없음) → 등록 완료 (생성)")).toBeVisible();
-  await expect(app.getByText("Item 추가: Core")).toBeVisible();
-  await expect(app.getByText("Jira Key: (없음) → DV-A")).toBeVisible();
-  await expect(app.getByText("메모 · Core: (없음) → n1")).toBeVisible();
+  await app.getByRole("button", { name: "History" }).click();
+  await expect(app.getByText("Added: Added manually")).toBeVisible();
+  await expect(app.getByText("Status: (none) → Registered (Created)")).toBeVisible();
+  await expect(app.getByText("Item added: Core")).toBeVisible();
+  await expect(app.getByText("Jira Key: (none) → DV-A")).toBeVisible();
+  await expect(app.getByText("메모 · Core: (none) → n1")).toBeVisible();
 
-  await app.getByRole("button", { name: "더보기" }).click();
-  await app.getByRole("menuitem", { name: "삭제" }).click();
+  await app.getByRole("button", { name: "More actions" }).click();
+  await app.getByRole("menuitem", { name: "Delete" }).click();
   await expect(
     app.getByText(
-      "직접 입력하거나 불러온 값이 있는 System은 ADMIN만 지울 수 있습니다.",
+      "Only an ADMIN can delete a System with values you entered or copied.",
     ),
   ).toBeVisible();
-  await app.getByRole("button", { name: "확인" }).click();
+  await app.getByRole("button", { name: "OK" }).click();
 
   app = await open(page, `/registrations/${reg.id}`, "adm01");
-  await app.getByRole("button", { name: "더보기" }).click();
-  await app.getByRole("menuitem", { name: "삭제" }).click();
-  await app.getByRole("button", { name: "삭제", exact: true }).click();
+  await app.getByRole("button", { name: "More actions" }).click();
+  await app.getByRole("menuitem", { name: "Delete" }).click();
+  await app.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(page.getByTestId("route")).toHaveText(`/projects/${prj.id}`);
   expect(
     await query("SELECT COUNT(*) FROM R_REGISTRATION WHERE REG_ID = :r", {
@@ -375,24 +375,24 @@ test("a Revision별 System on a Project without Revisions: add the Revision from
   );
 
   const app = await open(page, `/projects/${id}`);
-  await expect(app.getByRole("link", { name: "+ System 추가" })).toHaveCount(1);
-  await app.getByRole("link", { name: "+ System 추가" }).click();
-  await app.getByLabel("System 이름 검색").fill(sys.name);
+  await expect(app.getByRole("link", { name: "+ Add System" })).toHaveCount(1);
+  await app.getByRole("link", { name: "+ Add System" }).click();
+  await app.getByLabel("Search System name").fill(sys.name);
   await expect(
-    app.getByRole("row").filter({ hasText: sys.name }).getByText("Revision별"),
+    app.getByRole("row").filter({ hasText: sys.name }).getByText("Per Revision"),
   ).toBeVisible();
-  await app.getByRole("radio", { name: `${sys.name} 선택` }).check();
-  const plan = app.getByRole("region", { name: `${sys.name} 추가 설정` });
-  await expect(plan.getByRole("group", { name: /Revision 선택/ })).toBeVisible();
+  await app.getByRole("radio", { name: `Select ${sys.name}` }).check();
+  const plan = app.getByRole("region", { name: `Settings for adding ${sys.name}` });
+  await expect(plan.getByRole("group", { name: /Choose a Revision/ })).toBeVisible();
   await expect(
-    plan.getByText("이 Project에는 아직 Revision이 없습니다"),
+    plan.getByText("This Project has no Revisions yet"),
   ).toBeVisible();
-  await plan.getByRole("button", { name: "Revision 추가" }).click();
-  await plan.getByLabel("목록에 없으면 입력").fill("evt 0");
-  await plan.getByRole("button", { name: "추가하고 선택" }).click();
+  await plan.getByRole("button", { name: "Add Revision" }).click();
+  await plan.getByLabel("Not listed? Type it").fill("evt 0");
+  await plan.getByRole("button", { name: "Add and select" }).click();
   await expect(plan.getByRole("radio", { name: "EVT0" })).toBeChecked();
-  await plan.getByRole("button", { name: "정보 입력으로 →" }).click();
+  await plan.getByRole("button", { name: "Enter details →" }).click();
   await expect(app.getByText(/\/ EVT0$/)).toBeVisible();
-  await app.getByRole("button", { name: "저장하고 추가" }).click();
+  await app.getByRole("button", { name: "Save and add" }).click();
   await expect(page.getByTestId("route")).toHaveText(/^\/registrations\/\d+/);
 });

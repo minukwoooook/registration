@@ -12,13 +12,13 @@ def _run(params: dict[str, str], ctx: ActionContext) -> tuple[str, str]:
     if value == "ERROR":
         raise RuntimeError("fake plugin error")
     if value.startswith(prefix):
-        return "OK", "확인했습니다"
-    return "FAIL", f"{prefix}로 시작하지 않습니다"
+        return "OK", "Verified"
+    return "FAIL", f"Doesn't start with {prefix}"
 
 
 DEV_PREFIX = Plugin(
     key="dev_prefix",
-    label="(로컬) 접두어 확인",
-    params=(Param("value", "확인할 값"), Param("prefix", "접두어", required=False)),
+    label="(local) prefix check",
+    params=(Param("value", "Value to check"), Param("prefix", "Prefix", required=False)),
     run=_run,
 )

@@ -18,7 +18,7 @@ import { RemainingWork } from "./RemainingWork";
 import { RevisionAddDialog } from "./RevisionAddDialog";
 import { RevisionHeaders } from "./RevisionHeaders";
 
-const VERB = { edit: "수정", view: "보기", add: "추가" } as const;
+const VERB = { edit: "Edit", view: "View", add: "Add" } as const;
 
 // A registered cell's status (screens.md → S3): the badge, with 필수 N개 when input is needed.
 // The badge is not a link; the action beside it is (ADR-0039).
@@ -31,7 +31,7 @@ function statusOf(status: string, missingCount?: number | null) {
       <StatusBadge status={status} missingCount={status === "DONE" ? (missingCount ?? 0) : 0} />
       {status === "INCOMPLETE" && (missingCount ?? 0) > 0 && (
         <span style={{ fontSize: 12, color: STATE.need.fg, whiteSpace: "nowrap" }}>
-          필수 {missingCount}개
+          {missingCount} required
         </span>
       )}
     </span>
@@ -50,7 +50,7 @@ function actionOf(
     <HubAction
       kind={kind}
       to={cell.registrationId != null ? `/registrations/${cell.registrationId}` : addTo}
-      label={`${row.name} ${revision?.name ?? "Project 공통"} ${VERB[kind]}`}
+      label={`${VERB[kind]} ${row.name} ${revision?.name ?? "Per Project"}`}
       focusKey={`table:${row.systemId}:${revision?.id ?? "P"}`}
     />
   );
@@ -67,7 +67,7 @@ const countChip = (n: number) => (
       fontWeight: 400,
     }}
   >
-    {n}개
+    {n}
   </span>
 );
 
@@ -184,7 +184,7 @@ export function ProjectHubPage() {
   return (
     <div ref={rootRef} onClickCapture={remember}>
       <Space orientation="vertical" size={14} style={{ width: "100%" }}>
-        <ParentLink to={overviewUrl()} text="Project System 현황으로" icon={<TableOutlined />} />
+        <ParentLink to={overviewUrl()} text="Project Systems" icon={<TableOutlined />} />
         <ProjectInfoCard
           card={project}
           lookups={lookups.data}
@@ -195,11 +195,11 @@ export function ProjectHubPage() {
         {/* In registration order: Revision별 Systems need a Revision first (screens.md → S3). */}
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
           <Button type="primary" style={linkButton(true)} onClick={() => setAddingRevision(true)}>
-            + Revision 추가
+            + Add Revision
           </Button>
           {/* One way in: S4 lists every System, Project 공통 and Revision별 alike. */}
           <Link to={addPath} style={linkButton(true)}>
-            + System 추가
+            + Add System
           </Link>
         </div>
         <RemainingWork needInput={needInput} needAdd={needAdd} addPath={addPath} />
@@ -219,7 +219,7 @@ export function ProjectHubPage() {
         {/* One search over both tables (spec.md → Project 허브). */}
         <div
           role="search"
-          aria-label="추가된 System 검색"
+          aria-label="Search added Systems"
           style={{
             display: "flex",
             alignItems: "center",
@@ -229,14 +229,14 @@ export function ProjectHubPage() {
           }}
         >
           <label htmlFor="hub-system-search" style={{ fontWeight: 600 }}>
-            System 찾기
+            Find System
           </label>
           <Input
             id="hub-system-search"
             ref={searchRef}
             prefix={<SearchOutlined style={{ color: C.muted }} />}
-            placeholder="공통·Revision별 System 이름으로 검색"
-            style={{ width: 340, maxWidth: "100%" }}
+            placeholder="Search per-Project and per-Revision Systems by name"
+            style={{ width: 420, maxWidth: "100%" }}
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />
@@ -249,34 +249,34 @@ export function ProjectHubPage() {
                 searchRef.current?.focus();
               }}
             >
-              검색어 지우기
+              Clear search
             </Button>
           )}
           <span role="status" style={{ marginLeft: "auto", fontSize: 12, color: C.textSub }}>
-            공통 {shownCommon.length}개 · Revision별 {shownMatrix.length}개
+            {shownCommon.length} per Project · {shownMatrix.length} per Revision
           </span>
         </div>
-        <Card size="small" title="Project 공통 System" extra={countChip(shownCommon.length)}>
-          {note("Revision과 관계없이 Project에 한 번 추가하는 System")}
+        <Card size="small" title="Per-Project Systems" extra={countChip(shownCommon.length)}>
+          {note("Added once per Project, regardless of Revision")}
           <HubSystemTable
             rows={shownCommon}
             columns={[
-              { key: "status", title: "상태", width: 180 },
-              { key: "action", title: "작업", width: 140 },
+              { key: "status", title: "Status", width: 180 },
+              { key: "action", title: "Action", width: 140 },
             ]}
             empty={
               query && registeredCommon.length > 0
-                ? "공통 System에서 검색 결과가 없습니다"
-                : "추가된 공통 System이 없습니다"
+                ? "No per-Project Systems match"
+                : "No per-Project Systems added"
             }
             renderCell={(s, col) =>
               col === "status" ? statusOf(s.status!, s.missingCount) : actionOf(s, null, s, addPath)
             }
           />
         </Card>
-        <Card size="small" title="Revision별 System" extra={countChip(shownMatrix.length)}>
+        <Card size="small" title="Per-Revision Systems" extra={countChip(shownMatrix.length)}>
           {note(
-            "EVT0, EVT1처럼 개발 차수마다 추가하는 System. Revision이 없으면 먼저 [+ Revision 추가]로 만드세요",
+            "Added for each build such as EVT0 or EVT1. If there's no Revision yet, create one with [+ Add Revision].",
           )}
           <RevisionHeaders
             revisions={revisions}
@@ -285,12 +285,12 @@ export function ProjectHubPage() {
             registrationCounts={perRevision}
             scroll={{
               id: "hub-matrix",
-              label: "Revision별 System 표 스크롤",
+              label: "Per-Revision Systems table, scrollable",
               describedBy: "hub-matrix-help",
             }}
             empty={
               query && revisions.length > 0 && revisionMatrix.length > 0
-                ? "Revision별 System에서 검색 결과가 없습니다"
+                ? "No per-Revision Systems match"
                 : undefined
             }
             renderCell={(row: HubMatrixRow, r) => {
@@ -317,8 +317,8 @@ export function ProjectHubPage() {
             type="secondary"
             style={{ display: "block", fontSize: 12, marginTop: 12 }}
           >
-            수정할 Revision의 [수정]을 선택하세요. 표 안에서 스크롤해도 System 이름과 Revision
-            머리글이 유지됩니다.
+            Choose [Edit] under the Revision you want to change. System names and Revision headers
+            stay visible while you scroll.
           </Typography.Text>
         </Card>
       </Space>

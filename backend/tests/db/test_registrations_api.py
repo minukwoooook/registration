@@ -223,7 +223,7 @@ def test_p_system_takes_no_revision(api, project):
         headers=PM,
         json={"systemId": s["id"], "projectId": project["id"], "revisionId": project["rev"]},
     )
-    assert (r.status_code, r.json()["message"]) == (400, "추가할 대상을 확인하세요")
+    assert (r.status_code, r.json()["message"]) == (400, "Check what you're adding")
     assert r.json()["fields"][0]["reason"] == "REVISION_NOT_ALLOWED"
     assert register(api, s["id"], project["id"])["status"] == "IN_PROGRESS"
 
@@ -239,7 +239,7 @@ def test_the_same_system_twice_is_409(api, project, pr_system):
             "revisionId": project["rev"],
         },
     )
-    assert (r.status_code, r.json()["message"]) == (409, "이미 추가된 System입니다")
+    assert (r.status_code, r.json()["message"]) == (409, "This System is already added")
     assert r.json()["fields"] == [
         {"field": "systemId", "reason": "ALREADY_ADDED", "detail": str(first["id"])}
     ]
@@ -297,7 +297,10 @@ def test_the_same_system_added_concurrently_is_409_with_one_registration(
         json={"systemId": s["id"], "projectId": project["id"], "revisionId": rev},
     )
     assert r.status_code == 409, r.json()
-    assert (r.json()["code"], r.json()["message"]) == ("RULE_VIOLATION", "이미 추가된 System입니다")
+    assert (r.json()["code"], r.json()["message"]) == (
+        "RULE_VIOLATION",
+        "This System is already added",
+    )
     assert r.json()["fields"] == [
         {"field": "systemId", "reason": "ALREADY_ADDED", "detail": str(theirs[0])}
     ]
@@ -317,7 +320,7 @@ def test_unused_or_unpublished_systems_take_no_new_registrations(api, project, p
     )
     assert (r.status_code, r.json()["message"]) == (
         409,
-        "사용 중지된 System은 새로 추가할 수 없습니다",
+        "Retired Systems can't be added",
     )
     draft_only = api.post(
         "/api/v1/admin/systems",

@@ -29,7 +29,7 @@
 
 ```json
 { "code": "VALIDATION_FAILED",
-  "message": "입력값을 확인하세요",
+  "message": "Check your input",
   "fields": [ { "inputKey": "jira_key", "item": null, "reason": "REGEX_MISMATCH" } ] }
 ```
 

@@ -24,8 +24,8 @@ def _perm(have: bool) -> dict:
 def test_declares_its_key_label_and_a_required_project_key():
     p = make_plugin("https://jira", "t", FakeJira(200, _perm(True)))
     assert p.key == "jira_project_admin"
-    assert p.label == "Jira 프로젝트 admin 확인"
-    assert p.params == (Param("project_key", "Jira 프로젝트 키"),)
+    assert p.label == "Jira project admin check"
+    assert p.params == (Param("project_key", "Jira project key"),)
 
 
 def test_asks_mypermissions_for_the_project_with_the_bearer_token():
@@ -60,7 +60,7 @@ def test_fail_when_it_does_not():
 @pytest.mark.parametrize("code", [400, 404])
 def test_fail_when_the_project_does_not_exist(code):
     p = make_plugin("https://jira", "t", FakeJira(code))
-    assert p.run({"project_key": "NOPE"}, CTX) == ("FAIL", "Jira 프로젝트를 찾을 수 없습니다: NOPE")
+    assert p.run({"project_key": "NOPE"}, CTX) == ("FAIL", "Jira project not found: NOPE")
 
 
 @pytest.mark.parametrize("code", [401, 403, 500])

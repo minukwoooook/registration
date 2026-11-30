@@ -38,7 +38,7 @@ import { STATUS_TEXT } from "../../components/statusText";
 const yy = (d: string) => d.slice(2);
 
 function period(r: ListRow) {
-  const end = r.supportEnd ? yy(r.supportEnd) : "PRA 미정";
+  const end = r.supportEnd ? yy(r.supportEnd) : "PRA not set";
   const start = r.supportStart ? `${yy(r.supportStart)} ` : "";
   return `${start}~ ${end}${r.supportEndDefault ? " (PRA)" : ""}`;
 }
@@ -126,27 +126,27 @@ function ListTab({ sid, data }: { sid: number; data: RegistrationList }) {
     <Space orientation="vertical" size={12} style={{ width: "100%" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
         <Select
-          aria-label="상태"
+          aria-label="Status"
           size="small"
           value={params.get("status") ?? ""}
           onChange={(v) => update({ status: v || null })}
           options={[
-            { value: "", label: "전체" },
+            { value: "", label: "All" },
             ...Object.entries(STATUS_TEXT).map(([value, label]) => ({ value, label })),
           ]}
-          style={{ width: 110 }}
+          style={{ width: 140 }}
         />
         <Segmented
           size="small"
           value={team}
           onChange={(v) => update({ team: v === "all" ? null : String(v) })}
           options={[
-            { value: "all", label: "전체" },
-            { value: "mine", label: "내 팀" },
+            { value: "all", label: "All" },
+            { value: "mine", label: "My team" },
           ]}
         />
         <span style={{ fontSize: 12, fontWeight: 600, color: C.textStrong, marginLeft: 8 }}>
-          표시할 Input
+          Inputs to show
         </span>
         {data.columns.map((c) => {
           const on = shown.includes(c.key);
@@ -170,7 +170,7 @@ function ListTab({ sid, data }: { sid: number; data: RegistrationList }) {
             })
           }
         >
-          {`선택 ${picked.size}건 비교`}
+          {`Compare ${picked.size} selected`}
         </Button>
       </div>
       <Table<ListRow>
@@ -184,7 +184,7 @@ function ListTab({ sid, data }: { sid: number; data: RegistrationList }) {
             width: 34,
             render: (_, r) => (
               <Checkbox
-                aria-label="비교 선택"
+                aria-label="Select to compare"
                 checked={picked.has(r.registrationId)}
                 onChange={(e) => toggleRow(r.registrationId, e.target.checked)}
               />
@@ -200,23 +200,23 @@ function ListTab({ sid, data }: { sid: number; data: RegistrationList }) {
             ),
           },
           {
-            title: "상태",
+            title: "Status",
             key: "status",
             render: (_, r) => <StatusBadge status={r.status} missingCount={r.missingCount} />,
           },
           {
-            title: "버전",
+            title: "Version",
             key: "ver",
             render: (_, r) => <Tag variant="filled">{`v${r.versionNo}`}</Tag>,
           },
-          { title: "지원 기간", key: "period", render: (_, r) => period(r) },
+          { title: "Support period", key: "period", render: (_, r) => period(r) },
           ...visible.map((c: ListColumn) => ({
             title: c.label,
             key: `col-${c.key}`,
             render: (_: unknown, r: ListRow) => {
               const vals = r.values[c.key] ?? [];
               if (!vals.length)
-                return <span style={{ color: C.faint }}>{c.kind === "SECTION" ? "0개" : "─"}</span>;
+                return <span style={{ color: C.faint }}>{c.kind === "SECTION" ? "0" : "─"}</span>;
               return (
                 <span className={c.kind === "INPUT" ? "mono" : undefined}>{vals.join(", ")}</span>
               );
@@ -225,8 +225,8 @@ function ListTab({ sid, data }: { sid: number; data: RegistrationList }) {
         ]}
       />
       <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-        행 = 이 System을 추가한 Project·Revision 전체 · 고른 Input 열은 브라우저에 기억 · Item별
-        Input Group은 Item 목록으로 요약
+        Rows: every Project and Revision with this System · Your column choice is remembered in this
+        browser · Per-Item Input Groups show as Item lists
       </Typography.Text>
     </Space>
   );
@@ -236,8 +236,8 @@ function ListTab({ sid, data }: { sid: number; data: RegistrationList }) {
 
 function ValueCell({ cell, regId }: { cell: CompareCell; regId: number }) {
   if (cell.absent === "NOT_IN_VERSION")
-    return <span style={{ color: C.muted }}>{`해당 버전(v${cell.versionNo})에 없음`}</span>;
-  if (cell.absent === "NO_ITEM") return <span style={{ color: C.muted }}>Item 없음</span>;
+    return <span style={{ color: C.muted }}>{`Not in v${cell.versionNo}`}</span>;
+  if (cell.absent === "NO_ITEM") return <span style={{ color: C.muted }}>No Items</span>;
   if (!cell.values.length) return <StatusBadge status="INCOMPLETE" missingCount={0} />;
   return (
     <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
@@ -246,7 +246,7 @@ function ValueCell({ cell, regId }: { cell: CompareCell; regId: number }) {
       </Link>
       {cell.source === "DEFAULT" && <SourceBadge kind="default" />}
       {cell.source === "LINK" && (
-        <span style={{ fontSize: 11, fontWeight: 600, color: C.primary }}>연결</span>
+        <span style={{ fontSize: 11, fontWeight: 600, color: C.primary }}>Linked</span>
       )}
     </span>
   );
@@ -298,7 +298,7 @@ function CompareTab({ sid }: { sid: number }) {
     if (r.sectionKey !== lastSection) {
       lines.push({
         kind: "section",
-        text: r.item != null ? `${r.sectionName} · 같은 이름의 Item끼리 비교` : r.sectionName,
+        text: r.item != null ? `${r.sectionName} · Items compared by name` : r.sectionName,
       });
       lastSection = r.sectionKey;
       lastItem = null;
@@ -314,10 +314,10 @@ function CompareTab({ sid }: { sid: number }) {
   return (
     <Space orientation="vertical" size={12} style={{ width: "100%" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-        <span style={{ fontSize: 12, fontWeight: 600, color: C.textStrong }}>비교 대상</span>
+        <span style={{ fontSize: 12, fontWeight: 600, color: C.textStrong }}>Compared</span>
         {data?.columns.map((c) => {
           const isBase = c.registrationId === data.base;
-          const text = `${isBase ? "기준 · " : ""}${c.label} · v${c.versionNo}`;
+          const text = `${isBase ? "Base · " : ""}${c.label} · v${c.versionNo}`;
           return (
             <span key={c.registrationId} style={{ display: "inline-flex", alignItems: "center" }}>
               <Pick on onClick={() => go(regs, c.registrationId)}>
@@ -326,7 +326,7 @@ function CompareTab({ sid }: { sid: number }) {
               <Button
                 type="text"
                 size="small"
-                aria-label={`${c.label} 제외`}
+                aria-label={`Remove ${c.label}`}
                 onClick={() =>
                   go(
                     regs.filter((x) => x !== c.registrationId),
@@ -340,9 +340,9 @@ function CompareTab({ sid }: { sid: number }) {
           );
         })}
         <Select
-          aria-label="+ 비교 대상"
+          aria-label="+ Add to compare"
           size="small"
-          placeholder="+ 비교 대상"
+          placeholder="+ Add to compare"
           value={null}
           showSearch
           optionFilterProp="label"
@@ -352,22 +352,22 @@ function CompareTab({ sid }: { sid: number }) {
         />
         <span style={{ flexGrow: 1 }} />
         <Checkbox checked={onlyDiff} onChange={(e) => setOnlyDiff(e.target.checked)}>
-          차이만 보기
+          Differences only
         </Checkbox>
         {data && (
           <span style={{ fontSize: 12, color: C.muted }}>
-            {`다른 값 ${diffCount} · 한쪽에만 있는 Item ${lonelyItems}`}
+            {`${diffCount} different values · ${lonelyItems} Items on one side only`}
           </span>
         )}
       </div>
       {regs.length === 0 ? (
-        <Typography.Text type="secondary">비교할 Project를 고르세요</Typography.Text>
+        <Typography.Text type="secondary">Choose Projects to compare</Typography.Text>
       ) : !data ? (
         <Spin />
       ) : (
         <>
           {data.columns.length < 2 && (
-            <Typography.Text type="secondary">비교할 Project를 추가하세요</Typography.Text>
+            <Typography.Text type="secondary">Add Projects to compare</Typography.Text>
           )}
           <table
             className="cmp"
@@ -439,8 +439,9 @@ function CompareTab({ sid }: { sid: number }) {
             </tbody>
           </table>
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            첫 열이 기준(칩을 눌러 변경) · 기준과 다른 칸을 강조 · Input Key로 행을 맞추므로 버전이
-            달라도 비교 가능 · 값을 누르면 그 Project의 입력 화면
+            The first column is the base (click a chip to change it) · Cells that differ are
+            highlighted · Rows match by Input Key, so different versions compare · Click a value to
+            open that Project's form
           </Typography.Text>
         </>
       )}
@@ -484,8 +485,8 @@ export function SystemViewPage() {
   const total = Object.values(list.data.counts).reduce((a, b) => a + b, 0);
   const desc = [
     s.description,
-    `담당 ${s.owners.join(", ") || "없음"}`,
-    s.latestVersionNo != null ? `현재 v${s.latestVersionNo}` : "미발행",
+    `Owners: ${s.owners.join(", ") || "none"}`,
+    s.latestVersionNo != null ? `Current v${s.latestVersionNo}` : "Not published",
   ]
     .filter(Boolean)
     .join(" · ");
@@ -495,11 +496,11 @@ export function SystemViewPage() {
       <div style={{ display: "flex", gap: 8, fontSize: 12 }}>
         {/* A System page popup has no S1, and no browser back button (screens.md → S5-E). */}
         {isEmbedded() ? (
-          <Typography.Link onClick={() => navigate(-1)}>← 돌아가기</Typography.Link>
+          <Typography.Link onClick={() => navigate(-1)}>← Back</Typography.Link>
         ) : (
-          <ParentLink to={overviewUrl()} text="Project System 현황으로" icon={<TableOutlined />} />
+          <ParentLink to={overviewUrl()} text="Project Systems" icon={<TableOutlined />} />
         )}
-        <span style={{ color: C.muted }}>/ System 기준</span>
+        <span style={{ color: C.muted }}>/ By System</span>
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
         <Typography.Title level={1} style={TITLE}>
@@ -528,10 +529,10 @@ export function SystemViewPage() {
         items={[
           {
             key: "list",
-            label: `Project 목록 · ${total}`,
+            label: `Projects · ${total}`,
             children: <ListTab sid={sid} data={list.data} />,
           },
-          { key: "compare", label: "값 비교", children: <CompareTab sid={sid} /> },
+          { key: "compare", label: "Compare values", children: <CompareTab sid={sid} /> },
         ]}
       />
     </Space>

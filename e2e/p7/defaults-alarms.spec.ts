@@ -127,7 +127,7 @@ async function origins(pid: number) {
 async function mails(projectName: string) {
   return query<[string, string]>(
     "SELECT RECIPIENT, SUBJECT FROM DEV_MAIL_OUTBOX WHERE SUBJECT LIKE :s ORDER BY MAIL_ID",
-    { s: `[등록 알림]%${projectName}%` },
+    { s: `[Action needed]%${projectName}%` },
   );
 }
 
@@ -283,12 +283,12 @@ test("S1: a row's 남은 일 cards lead to the right screen; the hub returns to 
   const row = app.getByRole("row").filter({ hasText: prj.code });
   // no alert bar; the row lists both: PERF's due cell first, then BUS's 입력 필요 (ADR-0038)
   await expect(app.getByText("Project 알림", { exact: true })).toHaveCount(0);
-  const due = row.getByRole("link", { name: `${perf.name} EVT1 추가하기` });
-  await expect(due).toContainText("ML2(26-11-20)까지 추가 필요 · 10일 남음");
+  const due = row.getByRole("link", { name: `Add ${perf.name} EVT1` });
+  await expect(due).toContainText("Add by ML2 (26-11-20) · D-10");
   const input = row.getByRole("link", {
-    name: `${bus.name} Project 공통 정보 입력`,
+    name: `Enter details for ${bus.name} Per Project`,
   });
-  await expect(input).toContainText("필수 1개 입력 필요");
+  await expect(input).toContainText("1 required field left");
   await expect(row.getByText("EVT1", { exact: true })).toBeVisible(); // the Revision column
 
   await due.click(); // → S4 with the System and Revision picked: the input step
@@ -309,10 +309,10 @@ test("S1: a row's 남은 일 cards lead to the right screen; the hub returns to 
   await expect(page.getByTestId("route")).toContainText(`scroll=${top}`);
   await target.getByRole("link").first().dispatchEvent("click");
   await expect(page.getByTestId("route")).toContainText(`/projects/${prj.id}`);
-  await app.getByRole("link", { name: "Project System 현황으로 이동" }).click();
+  await app.getByRole("link", { name: "Go to Project Systems" }).click();
   await expect(page.getByTestId("route")).toContainText("status=all");
   await expect(page.getByTestId("route")).toContainText("adv=1");
-  await expect(app.getByLabel("System 필터")).toBeVisible();
+  await expect(app.getByLabel("System filter")).toBeVisible();
   await expect(
     app.getByRole("row").filter({ hasText: prj.code }),
   ).toBeVisible();
@@ -341,14 +341,14 @@ test("a closed Project gets no recommendation and no alarm", async ({
   const app = await open(page, `/overview?status=all&q=${prj.code}`);
   const row = app.getByRole("row").filter({ hasText: prj.code });
   await expect(row).toBeVisible();
-  await expect(row.getByText("종료", { exact: true })).toBeVisible();
+  await expect(row.getByText("Closed", { exact: true })).toBeVisible();
   // no 추가 필요 card for PERF's due alarm
-  await expect(row.getByRole("link", { name: /추가하기/ })).toHaveCount(0);
+  await expect(row.getByRole("link", { name: /추가하기|^Add .+ (EVT\d+|Per Project)$/ })).toHaveCount(0);
 
   const hub = await open(page, `/projects/${prj.id}`);
   await expect(hub.getByText("EVT1", { exact: true })).toBeVisible();
   // no alarm in the 남은 일 panel either (P9e: the hub has no recommendation card)
-  const panel = hub.getByRole("region", { name: "남은 일" });
+  const panel = hub.getByRole("region", { name: "To-do" });
   await expect(panel).toBeVisible();
-  await expect(panel.getByText(/추가 필요/)).toHaveCount(0);
+  await expect(panel.getByText(/추가 필요|Needs adding|Add by/)).toHaveCount(0);
 });

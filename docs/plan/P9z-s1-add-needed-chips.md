@@ -42,7 +42,7 @@
   - [`models/overview.py`](../../backend/app/models/overview.py): `Counts.recommended`, `SystemCounts.recommended` 삭제.
   - `make gen-api`.
 - Frontend
-  - [`components/RecommendChip.tsx`](../../frontend/src/components/RecommendChip.tsx): S1(`OverviewTables`)에서만 쓴다(2026-10-23 확인). 알람 없는 칸은 이제 선행 누락뿐이므로 파란 점선 모양을 주황 테두리 일반 굵기로 바꾼다(`data-due`는 그대로 `none`). 앞 기호(`+`/`!`)는 지금처럼 둔다.
+  - `components/RecommendChip.tsx`(P9zze에서 삭제): S1(`OverviewTables`)에서만 쓴다(2026-10-23 확인). 알람 없는 칸은 이제 선행 누락뿐이므로 파란 점선 모양을 주황 테두리 일반 굵기로 바꾼다(`data-due`는 그대로 `none`). 앞 기호(`+`/`!`)는 지금처럼 둔다.
   - [`features/overview/OverviewTables.tsx`](../../frontend/src/features/overview/OverviewTables.tsx) 주석, 테스트 fixture의 `recommended` 삭제.
 - 쓰는 곳이 없으면 `recommended` 관련 타입도 지운다.
 

@@ -24,7 +24,7 @@ describe("InputRenderer (preview)", () => {
     expect(screen.getByLabelText(/Jira Project Key/)).toHaveValue("ABC-D");
     expect(screen.getByText("*")).toBeInTheDocument();
     expect(screen.getByText("대문자-대문자")).toBeInTheDocument();
-    expect(screen.getByText("기본값")).toBeInTheDocument();
+    expect(screen.getByText("Default")).toBeInTheDocument();
   });
 
   it("renders a static Dropdown with its default selected", () => {
@@ -105,9 +105,9 @@ describe("InputRenderer (preview)", () => {
       ],
     };
     render(<InputRenderer input={input} unavailable="샘플 Project를 고르면 조회합니다" />);
-    expect(screen.getByRole("button", { name: /목록에서 선택/ })).toBeDisabled();
-    expect(screen.getByText(/여러 개 선택/)).toBeInTheDocument();
-    expect(screen.getByText(/쿼리 결과/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Choose from list/ })).toBeDisabled();
+    expect(screen.getByText(/multiple/)).toBeInTheDocument();
+    expect(screen.getByText(/query results/)).toBeInTheDocument();
     expect(screen.getByText("샘플 Project를 고르면 조회합니다")).toBeInTheDocument();
   });
 
@@ -177,10 +177,10 @@ describe("InputRenderer (preview)", () => {
     const { rerender } = render(
       <InputRenderer input={input} values={["x"]} source="DEFAULT" onChange={() => {}} />,
     );
-    expect(screen.getByText("기본값")).toBeInTheDocument();
+    expect(screen.getByText("Default")).toBeInTheDocument();
     rerender(<InputRenderer input={input} values={[]} missing onChange={() => {}} />);
     const field = screen.getByLabelText(/A/);
-    expect(field).toHaveAttribute("placeholder", "필수 입력");
+    expect(field).toHaveAttribute("placeholder", "Required");
     expect(field.closest(".ant-input-status-warning, .ant-input")).toHaveClass(
       "ant-input-status-warning",
     );
@@ -219,7 +219,7 @@ describe("InputRenderer (preview)", () => {
       attrs: [{ key: "option_source", values: ["QUERY"] }],
     };
     render(<InputRenderer input={input} values={[]} onChange={() => {}} blockedBy={["Jira"]} />);
-    expect(screen.getByText("Jira을(를) 먼저 입력하세요")).toBeInTheDocument();
+    expect(screen.getByText("Enter Jira first")).toBeInTheDocument();
   });
 
   it("renders a Checkbox and notes its Action", () => {
@@ -232,7 +232,7 @@ describe("InputRenderer (preview)", () => {
     };
     render(<InputRenderer input={input} />);
     expect(screen.getByRole("checkbox", { name: "권한 확인" })).toBeInTheDocument();
-    expect(screen.getByText(/체크하면 확인/)).toBeInTheDocument();
+    expect(screen.getByText(/Ticking this runs a check/)).toBeInTheDocument();
   });
 });
 
@@ -254,15 +254,17 @@ describe("InputRenderer (Link / Prefill)", () => {
     expect(box).toHaveAttribute("readonly");
     await userEvent.type(box, "x");
     expect(onChange).not.toHaveBeenCalled();
-    expect(screen.getByText("DVFS에서 연결 · 읽기 전용")).toBeInTheDocument();
+    expect(screen.getByText("Linked from DVFS · read-only")).toBeInTheDocument();
   });
 
   it("says why a Link has no value: the predecessor, not the PM", () => {
     const { rerender } = render(
       <InputRenderer input={linked} values={[]} onChange={() => {}} linkIssue="PRED_EMPTY" />,
     );
-    expect(screen.getByText("선행 값 없음 · 선행 System에서 입력하세요")).toBeInTheDocument();
-    expect(screen.queryByPlaceholderText("필수 입력")).not.toBeInTheDocument();
+    expect(
+      screen.getByText("Predecessor value missing · Fill it in the predecessor System"),
+    ).toBeInTheDocument();
+    expect(screen.queryByPlaceholderText("Required")).not.toBeInTheDocument();
     rerender(
       <InputRenderer
         input={linked}
@@ -271,14 +273,14 @@ describe("InputRenderer (Link / Prefill)", () => {
         linkIssue="PRED_DEACTIVATED"
       />,
     );
-    expect(screen.getByText("선행이 비활성 · 연결이 끊겼습니다")).toBeInTheDocument();
+    expect(screen.getByText("Predecessor deactivated · Link broken")).toBeInTheDocument();
   });
 
   it("leaves a Prefill value editable", async () => {
     const prefill = { ...linked, reuse: { ...linked.reuse!, mode: "PREFILL" as const } };
     const onChange = vi.fn();
     render(<InputRenderer input={prefill} values={["/a"]} source="PREFILL" onChange={onChange} />);
-    expect(screen.queryByText(/에서 연결/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Linked from/)).not.toBeInTheDocument();
     await userEvent.type(screen.getByLabelText(/결과 경로/), "b");
     expect(onChange).toHaveBeenCalledWith(["/ab"]);
   });

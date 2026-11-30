@@ -137,12 +137,12 @@ describe("PreviewPane", () => {
     ];
     renderAt(<PreviewPane state={ud} querySqlById={SQL} subcatTypes={types} scope="PR" />);
     await userEvent.type(screen.getByLabelText(/Jira/), "DV-A");
-    await userEvent.type(screen.getByLabelText("Dashboard 이름"), "버그{Enter}");
+    await userEvent.type(screen.getByLabelText("Dashboard name"), "버그{Enter}");
     expect(screen.getByText("버그", { selector: "b" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "시험 값 초기화" }));
     expect(screen.getByLabelText(/Jira/)).toHaveValue("");
     expect(screen.queryByText("버그", { selector: "b" })).not.toBeInTheDocument();
-    expect(screen.getByText("추가한 Dashboard 없음")).toBeInTheDocument();
+    expect(screen.getByText("No Dashboard yet")).toBeInTheDocument();
   });
 
   it("resets the tried values but keeps the chosen sample (P9zx)", async () => {
@@ -214,10 +214,10 @@ describe("PreviewPane", () => {
     renderAt(<PreviewPane state={state} querySqlById={SQL} subcatTypes={SUBCATS} scope="P" />);
     await userEvent.click(screen.getByRole("checkbox", { name: "확인함" }));
     expect(screen.getByRole("checkbox", { name: "확인함" })).toBeChecked();
-    expect(screen.queryByText("미리보기에서는 검증하지 않음")).not.toBeInTheDocument();
+    expect(screen.queryByText("Not checked in preview")).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("checkbox", { name: "Jira 확인" }));
     expect(screen.getByRole("checkbox", { name: "Jira 확인" })).toBeChecked();
-    expect(screen.getByText("미리보기에서는 검증하지 않음")).toBeInTheDocument();
+    expect(screen.getByText("Not checked in preview")).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: "SQL 확인" })).toBeDisabled();
     expect(screen.getByText("샘플 Project를 고르면 조회합니다")).toBeInTheDocument();
   });
@@ -260,7 +260,7 @@ describe("PreviewPane", () => {
     await userEvent.click(await screen.findByTitle("PRJ1 · A칩"));
     await userEvent.click(await screen.findByRole("checkbox", { name: "Jira 확인" }));
     expect(screen.getByRole("checkbox", { name: "Jira 확인" })).toBeChecked();
-    expect(screen.getByText("미리보기에서는 검증하지 않음")).toBeInTheDocument();
+    expect(screen.getByText("Not checked in preview")).toBeInTheDocument();
     expect(ran).toBe(false);
   });
 
@@ -293,9 +293,9 @@ describe("PreviewPane", () => {
       },
     ];
     renderAt(<PreviewPane state={ud} querySqlById={SQL} subcatTypes={types} scope="PR" />);
-    expect(screen.getByText("추가한 Dashboard 없음")).toBeInTheDocument();
+    expect(screen.getByText("No Dashboard yet")).toBeInTheDocument();
     expect(screen.getByLabelText(/Power Domain/)).toBeInTheDocument(); // the rest as before
-    const name = screen.getByLabelText("Dashboard 이름");
+    const name = screen.getByLabelText("Dashboard name");
     expect(name).toHaveAttribute("placeholder", "예: ABC 버그 현황");
     await userEvent.type(name, "버그{Enter}");
     expect(screen.getByText("버그", { selector: "b" })).toBeInTheDocument();
@@ -457,7 +457,7 @@ describe("PreviewPane query defaults", () => {
     await userEvent.click(await screen.findByTitle("PRJ1 · A칩"));
   };
   const checked = async () => {
-    await userEvent.click(await screen.findByRole("button", { name: "담당 모듈 조회" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Look up 담당 모듈" }));
     const dialog = await screen.findByRole("dialog");
     await within(dialog).findByText("Mod 1");
     return [...within(dialog).queryAllByRole("checkbox"), ...within(dialog).queryAllByRole("radio")]
@@ -495,8 +495,8 @@ describe("PreviewPane query defaults", () => {
       <PreviewPane state={button([])} querySqlById={sqls} subcatTypes={SUBCATS} scope="P" />,
     );
     await pickSample();
-    expect(await screen.findByRole("button", { name: "담당 모듈 조회" })).toBeEnabled();
-    expect(screen.getByText("선택 없음")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Look up 담당 모듈" })).toBeEnabled();
+    expect(screen.getByText("Nothing selected")).toBeInTheDocument();
     expect(await checked()).toEqual([]);
   });
 
@@ -507,8 +507,8 @@ describe("PreviewPane query defaults", () => {
       <PreviewPane state={button([])} querySqlById={sqls} subcatTypes={SUBCATS} scope="P" />,
     );
     await pickSample();
-    expect(await screen.findByRole("button", { name: "담당 모듈 조회" })).toBeEnabled();
-    expect(screen.getByText("선택 없음")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Look up 담당 모듈" })).toBeEnabled();
+    expect(screen.getByText("Nothing selected")).toBeInTheDocument();
     expect(purposes).not.toContain("DEFAULT");
   });
 });

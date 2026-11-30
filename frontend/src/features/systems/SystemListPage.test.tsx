@@ -172,16 +172,16 @@ describe("SystemListPage (S7)", () => {
     expect(within(old).getByText("미분류")).toBeInTheDocument();
 
     const pick = async (label: string) => {
-      await userEvent.click(screen.getByLabelText("System Group 필터"));
+      await userEvent.click(screen.getByLabelText("System Group filter"));
       await userEvent.click(await screen.findByTitle(label));
     };
     await pick("Tools");
     expect(screen.getByText("Jira")).toBeInTheDocument();
     expect(screen.queryByText("Bus Config")).not.toBeInTheDocument();
-    await pick("미분류");
+    await pick("Ungrouped");
     expect(screen.getByText("Old")).toBeInTheDocument();
     expect(screen.queryByText("Jira")).not.toBeInTheDocument();
-    await pick("전체 그룹");
+    await pick("All groups");
     expect(screen.getByText("Bus Config")).toBeInTheDocument();
   });
 

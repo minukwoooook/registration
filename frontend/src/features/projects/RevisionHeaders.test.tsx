@@ -25,7 +25,7 @@ function show(onChanged = vi.fn()) {
 }
 
 async function openMenu(name: string) {
-  await userEvent.click(screen.getByRole("button", { name: `${name} 메뉴` }));
+  await userEvent.click(screen.getByRole("button", { name: `${name} menu` }));
 }
 
 describe("RevisionHeaders", () => {
@@ -60,12 +60,12 @@ describe("RevisionHeaders", () => {
     expect(headers.slice(0, 2)).toEqual(["System Group", "System"]);
     expect(screen.getByRole("cell", { name: "Power" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "DVFS@PROTO" })).toBeInTheDocument();
-    expect(screen.getByRole("cell", { name: "DVFS기본" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "DVFSDefault" })).toBeInTheDocument();
   });
 
   it("leaves adding a Revision to the hub's top button", () => {
     show();
-    expect(screen.queryByRole("button", { name: /Revision 추가/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Add Revision/ })).not.toBeInTheDocument();
     expect(screen.getAllByRole("columnheader")).toHaveLength(REVS.length + 2);
   });
 
@@ -73,13 +73,13 @@ describe("RevisionHeaders", () => {
     renderAt(<RevisionHeaders revisions={[]} onChanged={vi.fn()} />);
     expect(
       screen.getByText(
-        "아직 Revision이 없습니다 · Revision별 System은 먼저 [+ Revision 추가]로 Revision을 추가한 뒤 System을 추가하세요",
+        "No Revisions yet · Add one with [+ Add Revision] before adding per-Revision Systems",
       ),
     ).toBeInTheDocument();
     cleanup();
     show();
     expect(
-      screen.getByText("Revision별로 추가된 System이 없습니다 · [+ System 추가]에서 추가하세요"),
+      screen.getByText("No per-Revision Systems yet · Add them with [+ Add System]"),
     ).toBeInTheDocument();
   });
 
@@ -93,11 +93,11 @@ describe("RevisionHeaders", () => {
     );
     show();
     await openMenu("PROTO");
-    await userEvent.click(await screen.findByText("이름 변경"));
+    await userEvent.click(await screen.findByText("Rename"));
     const dialog = await screen.findByRole("dialog");
-    await userEvent.clear(within(dialog).getByLabelText("Revision 이름"));
-    await userEvent.type(within(dialog).getByLabelText("Revision 이름"), "proto 1");
-    await userEvent.click(within(dialog).getByRole("button", { name: "저장" }));
+    await userEvent.clear(within(dialog).getByLabelText("Revision name"));
+    await userEvent.type(within(dialog).getByLabelText("Revision name"), "proto 1");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(body).toEqual({ name: "proto 1" }));
   });
 
@@ -105,7 +105,7 @@ describe("RevisionHeaders", () => {
     show();
     await openMenu("EVT1");
     const items = await screen.findAllByRole("menuitem");
-    expect(items.map((i) => i.textContent)).toEqual(["이름 변경", "삭제"]);
+    expect(items.map((i) => i.textContent)).toEqual(["Rename", "Delete"]);
   });
 
   it("deletes after confirmation", async () => {
@@ -118,8 +118,8 @@ describe("RevisionHeaders", () => {
     );
     show();
     await openMenu("PROTO");
-    await userEvent.click(await screen.findByText("삭제"));
-    await userEvent.click(await screen.findByRole("button", { name: "삭제" }));
+    await userEvent.click(await screen.findByText("Delete"));
+    await userEvent.click(await screen.findByRole("button", { name: "Delete" }));
     await waitFor(() => expect(deleted).toBe(true));
   });
 
@@ -128,11 +128,13 @@ describe("RevisionHeaders", () => {
       <RevisionHeaders revisions={REVS} onChanged={vi.fn()} registrationCounts={{ 11: 2 }} />,
     );
     await openMenu("EVT1");
-    await userEvent.click(await screen.findByText("삭제"));
+    await userEvent.click(await screen.findByText("Delete"));
     const dialog = await screen.findByRole("dialog");
-    expect(dialog).toHaveTextContent("EVT1을(를) 삭제할까요?");
+    expect(dialog).toHaveTextContent("Delete EVT1?");
     expect(
-      within(dialog).getByText("추가된 System 2건과 입력값도 함께 지워지며 되돌릴 수 없습니다."),
+      within(dialog).getByText(
+        "2 added Systems and their values are deleted too. This can't be undone.",
+      ),
     ).toBeInTheDocument();
   });
 
@@ -141,9 +143,9 @@ describe("RevisionHeaders", () => {
       <RevisionHeaders revisions={REVS} onChanged={vi.fn()} registrationCounts={{ 11: 2 }} />,
     );
     await openMenu("PROTO");
-    await userEvent.click(await screen.findByText("삭제"));
+    await userEvent.click(await screen.findByText("Delete"));
     const dialog = await screen.findByRole("dialog");
-    expect(dialog).toHaveTextContent("PROTO을(를) 삭제할까요?");
-    expect(within(dialog).queryByText(/추가된 System/)).toBeNull();
+    expect(dialog).toHaveTextContent("Delete PROTO?");
+    expect(within(dialog).queryByText(/added System/)).toBeNull();
   });
 });

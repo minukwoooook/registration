@@ -5,10 +5,10 @@ import { StatusBadge } from "./StatusBadge";
 
 describe("StatusBadge", () => {
   it.each([
-    ["IN_PROGRESS", 0, "등록 완료"],
-    ["INCOMPLETE", 2, "입력 필요 2"],
-    ["DONE", 0, "지원 종료"],
-    ["DEACTIVATED", 0, "비활성"],
+    ["IN_PROGRESS", 0, "Registered"],
+    ["INCOMPLETE", 2, "Needs input 2"],
+    ["DONE", 0, "Support ended"],
+    ["DEACTIVATED", 0, "Deactivated"],
   ] as const)("shows %s as text, not by colour alone", (status, missing, text) => {
     render(<StatusBadge status={status} missingCount={missing} />);
     expect(screen.getByText(text)).toBeInTheDocument();
@@ -29,13 +29,13 @@ describe("StatusBadge", () => {
     expect(screen.getByText("JIRA").closest("[data-status]")).toHaveTextContent(/^JIRA$/);
     rerender(<StatusBadge status="INCOMPLETE" missingCount={2} name="BusCfg" chip />);
     expect(screen.getByText(/BusCfg/).closest("[data-status]")).toHaveTextContent(
-      "BusCfg 입력 필요 2",
+      "BusCfg Needs input 2",
     );
   });
 
   it("marks a Registration that ended incomplete", () => {
     render(<StatusBadge status="DONE" missingCount={3} />);
-    expect(screen.getByText("지원 종료")).toBeInTheDocument();
-    expect(screen.getByText("미완료 종료")).toBeInTheDocument();
+    expect(screen.getByText("Support ended")).toBeInTheDocument();
+    expect(screen.getByText("Ended incomplete")).toBeInTheDocument();
   });
 });

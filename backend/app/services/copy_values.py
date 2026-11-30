@@ -68,12 +68,12 @@ def preview(conn, reg_id: int, source_id: int, user: CurrentUser) -> CopyPreview
     target = reg_or_404(conn, reg_id)
     source = repo.get(conn, source_id)
     if source is None:
-        raise ApiError(404, "NOT_FOUND", "불러올 Registration이 없습니다")
+        raise ApiError(404, "NOT_FOUND", "Nothing to copy from")
     if source.id == target.id or source.system_id != target.system_id:
         raise ApiError(
             400,
             "VALIDATION_FAILED",
-            "같은 System의 다른 Registration에서만 불러올 수 있습니다",
+            "You can only copy from the same System in another Project",
             [{"field": "sourceId", "reason": "NOT_SAME_SYSTEM"}],
         )
     t_ctx, s_ctx = reg_context(conn, target), reg_context(conn, source)

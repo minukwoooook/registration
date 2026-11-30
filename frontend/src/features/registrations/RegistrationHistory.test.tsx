@@ -74,13 +74,13 @@ describe("RegistrationHistory", () => {
     );
     renderAt(<RegistrationHistory regId={1} />);
     expect(await screen.findByText("Jira Project Key: DV-A → DV-B")).toBeInTheDocument();
-    expect(screen.getByText("상태: 입력 필요 → 등록 완료 (값 저장)")).toBeInTheDocument();
+    expect(screen.getByText("Status: Needs input → Registered (Values saved)")).toBeInTheDocument();
     expect(screen.getAllByText("김하늘")).toHaveLength(2);
 
-    await userEvent.click(screen.getByRole("button", { name: "더 보기" }));
-    expect(await screen.findByText("Item 추가: CPU")).toBeInTheDocument();
-    expect(screen.getByText("Spec · CPU: (없음) → /cpu (불러오기)")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "더 보기" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Show more" }));
+    expect(await screen.findByText("Item added: CPU")).toBeInTheDocument();
+    expect(screen.getByText("Spec · CPU: (none) → /cpu (Copied)")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show more" })).not.toBeInTheDocument();
   });
 
   it("names a status change by a PRA Date change", async () => {
@@ -95,7 +95,7 @@ describe("RegistrationHistory", () => {
     );
     renderAt(<RegistrationHistory regId={1} />);
     expect(
-      await screen.findByText("상태: 등록 완료 → 지원 종료 (PRA Date 변경)"),
+      await screen.findByText("Status: Registered → Support ended (PRA Date changed)"),
     ).toBeInTheDocument();
   });
 
@@ -110,6 +110,6 @@ describe("RegistrationHistory", () => {
       ),
     );
     renderAt(<RegistrationHistory regId={1} />);
-    expect(await screen.findByText("추가 방식: 기본 System")).toBeInTheDocument();
+    expect(await screen.findByText("Added: Default System")).toBeInTheDocument();
   });
 });

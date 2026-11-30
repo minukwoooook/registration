@@ -54,30 +54,30 @@ test("an unchecked P predecessor comes back in the hub's 추가 필요 and 추�
 
   // S4: pick the successor, leave its predecessor out in the dialog, save
   const app = await open(page, `/projects/${projectId}/systems/new`);
-  await app.getByRole("radio", { name: `${succ.name} 선택` }).click();
+  await app.getByRole("radio", { name: `Select ${succ.name}` }).click();
   await app
-    .getByRole("region", { name: `${succ.name} 추가 설정` })
-    .getByRole("button", { name: "정보 입력으로 →" })
+    .getByRole("region", { name: `Settings for adding ${succ.name}` })
+    .getByRole("button", { name: "Enter details →" })
     .click();
   const dialog = app.getByRole("dialog", {
-    name: "함께 추가할 System을 선택하세요",
+    name: "Choose Systems to add too",
   });
   await dialog
     .getByRole("checkbox", { name: new RegExp(`^${base.name}`) })
     .click();
-  await dialog.getByRole("button", { name: "정보 입력으로 →" }).click();
-  await app.getByRole("button", { name: "저장하고 추가" }).click();
+  await dialog.getByRole("button", { name: "Enter details →" }).click();
+  await app.getByRole("button", { name: "Save and add" }).click();
   await expect(page.getByTestId("route")).toContainText("/registrations/");
 
   // the hub asks for it again: `BASE  SUCC의 선행 시스템`, no "Project 공통"
   const hub = await open(page, `/projects/${projectId}`);
-  const work = hub.getByRole("region", { name: "남은 일" });
+  const work = hub.getByRole("region", { name: "To-do" });
   const line = work
     .locator(".reg-work-row")
-    .filter({ hasText: `${succ.name}의 선행 시스템` });
+    .filter({ hasText: `Required by ${succ.name}` });
   await expect(line).toContainText(base.name);
-  await expect(line).not.toContainText("Project 공통");
-  await line.getByRole("link", { name: `${base.name} 추가하기` }).click();
+  await expect(line).not.toContainText("Per Project");
+  await line.getByRole("link", { name: `Add ${base.name}` }).click();
   await expect(page.getByTestId("route")).toContainText(
     `/projects/${projectId}/systems/new?system=${base.id}`,
   );

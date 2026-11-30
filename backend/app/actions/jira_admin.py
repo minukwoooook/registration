@@ -35,16 +35,16 @@ def make_plugin(base_url: str, token: str, get_json: GetJson = _get_json) -> Plu
             {"Authorization": f"Bearer {token}", "Accept": "application/json"},
         )
         if status in (400, 404):
-            return "FAIL", f"Jira 프로젝트를 찾을 수 없습니다: {key}"
+            return "FAIL", f"Jira project not found: {key}"
         if status != 200:
-            raise RuntimeError(f"Jira 응답 {status}")
+            raise RuntimeError(f"Jira responded {status}")
         if body["permissions"]["ADMINISTER_PROJECTS"]["havePermission"]:
             return "OK", ""
-        return "FAIL", f"Jira 연동 계정에 {key} 프로젝트 admin 권한이 없습니다"
+        return "FAIL", f"The Jira integration account isn't an admin of project {key}"
 
     return Plugin(
         key="jira_project_admin",
-        label="Jira 프로젝트 admin 확인",
-        params=(Param("project_key", "Jira 프로젝트 키"),),
+        label="Jira project admin check",
+        params=(Param("project_key", "Jira project key"),),
         run=run,
     )

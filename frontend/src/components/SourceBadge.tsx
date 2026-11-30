@@ -19,7 +19,7 @@ export function SourceBadge(props: Props) {
         color: link ? C.primary : C.defaultText,
       }}
     >
-      {link ? `${props.from}에서 연결 · 읽기 전용` : "기본값"}
+      {link ? `Linked from ${props.from} · read-only` : "Default"}
     </span>
   );
 }

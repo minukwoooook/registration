@@ -40,7 +40,10 @@ const capture = (method: "patch" | "post" | "put", path: string) => {
 describe("ProjectInfoCard", () => {
   it("suggests closing once the PRA Date has passed (switching stays manual)", () => {
     show({ ...CARD, closeSuggested: true });
-    expect(screen.getByText("종료 제안")).toHaveAttribute("title", "PRA Date가 지났습니다");
+    expect(screen.getByText("Close this Project?")).toHaveAttribute(
+      "title",
+      "The PRA Date has passed",
+    );
   });
 
   it("shows the PRA Date", () => {
@@ -50,22 +53,22 @@ describe("ProjectInfoCard", () => {
 
   it("explains next to the PRA Date that it is the default support end", async () => {
     show();
-    await userEvent.hover(screen.getByRole("button", { name: "PRA Date 설명" }));
+    await userEvent.hover(screen.getByRole("button", { name: "About PRA Date" }));
     expect(
       await screen.findByText(
-        "종료일을 따로 정하지 않은 System은 이 Project의 PRA Date를 지원 종료일로 사용합니다. 그 날짜가 지나면 지원 종료로 바뀝니다.",
+        "Systems without their own end date use this Project's PRA Date as their support end. After that date they change to Support ended.",
       ),
     ).toBeInTheDocument();
   });
 
   it("says PRA 미정 when the project has no PRA Date", () => {
     show({ ...CARD, praDate: null });
-    expect(screen.getByText("PRA 미정")).toBeInTheDocument();
+    expect(screen.getByText("PRA not set")).toBeInTheDocument();
   });
 
   it("shows no close suggestion otherwise", () => {
     show();
-    expect(screen.queryByText("종료 제안")).not.toBeInTheDocument();
+    expect(screen.queryByText("Close this Project?")).not.toBeInTheDocument();
   });
 
   it("shows the project with its PLM name, NickName and attributes", () => {
@@ -75,9 +78,9 @@ describe("ProjectInfoCard", () => {
     expect(screen.queryByText(/공통명/)).not.toBeInTheDocument();
     expect(screen.getByText("SoC")).toBeInTheDocument();
     expect(screen.getByText("System LSI")).toBeInTheDocument();
-    expect(screen.getByText("진행 중")).toBeInTheDocument();
+    expect(screen.getByText("Ongoing")).toBeInTheDocument();
     expect(screen.getByText("PLM-0012").parentElement).toHaveTextContent("PLM Project Code");
-    expect(screen.queryByText(/전사 값과 다름/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Differs from ERP/)).not.toBeInTheDocument();
   });
 
   it("falls back to the display name when there is no PLM name", () => {
@@ -88,15 +91,15 @@ describe("ProjectInfoCard", () => {
 
   it("shows no related teams or team aliases (ADMIN maps them in 기준 정보)", () => {
     show();
-    expect(screen.queryByText(/관련 팀/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/팀별 과제명/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/related teams/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/team aliases/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "관리" })).not.toBeInTheDocument();
   });
 
   it("has no 코드 변경 in the menu: the code is edited in 편집", async () => {
     show();
-    await userEvent.click(screen.getByRole("button", { name: "Project 메뉴" }));
-    expect(await screen.findByRole("menuitem", { name: "종료로 전환" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Project menu" }));
+    expect(await screen.findByRole("menuitem", { name: "Mark as closed" })).toBeInTheDocument();
     expect(screen.queryByRole("menuitem", { name: "코드 변경" })).not.toBeInTheDocument();
   });
 
@@ -109,19 +112,19 @@ describe("ProjectInfoCard", () => {
         { field: "praDate", ours: "2026-12-15", erp: "2027-01-31" },
       ],
     });
-    expect(screen.getByText("전사 값과 다름 2")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "비교·재동기화" }));
+    expect(screen.getByText("Differs from ERP: 2")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Compare & resync" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("v2")).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole("checkbox", { name: "PLM Project Name" }));
-    await userEvent.click(within(dialog).getByRole("button", { name: "재동기화" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Update from ERP" }));
     await waitFor(() => expect(seen.body).toEqual({ fields: ["plmName"] }));
     expect(onChanged).toHaveBeenCalled();
   });
 
   it("names a PRA Date difference in the comparison", async () => {
     show({ ...CARD, erpDiff: [{ field: "praDate", ours: "2026-12-15", erp: "2027-01-31" }] });
-    await userEvent.click(screen.getByRole("button", { name: "비교·재동기화" }));
+    await userEvent.click(screen.getByRole("button", { name: "Compare & resync" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByRole("checkbox", { name: "PRA Date" })).toBeInTheDocument();
   });
@@ -129,9 +132,9 @@ describe("ProjectInfoCard", () => {
   it("says when no ERP row has our PLM code, instead of comparing", () => {
     show({ ...CARD, source: "ERP", erpRowMissing: true });
     expect(
-      screen.getByText("전사에서 PLM Project Code를 찾을 수 없음 · 편집에서 고치면 비교합니다"),
+      screen.getByText("PLM Project Code not found in ERP · Fix it in Edit to compare"),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "비교·재동기화" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Compare & resync" })).not.toBeInTheDocument();
   });
 
   const EDIT_LABELS = [
@@ -148,7 +151,7 @@ describe("ProjectInfoCard", () => {
 
   async function openEdit(card: ProjectCard = CARD) {
     show(card);
-    await userEvent.click(screen.getByRole("button", { name: "편집" }));
+    await userEvent.click(screen.getByRole("button", { name: "Edit" }));
     return screen.findByRole("dialog");
   }
 
@@ -175,11 +178,11 @@ describe("ProjectInfoCard", () => {
   it("cannot save without a PRA Date and sends a changed one", async () => {
     const seen = capture("patch", "/projects/1");
     const dialog = await openEdit({ ...CARD, praDate: null });
-    expect(within(dialog).getByRole("button", { name: "저장" })).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
     fireEvent.change(within(dialog).getByLabelText("PRA Date"), {
       target: { value: "2027-02-28" },
     });
-    await userEvent.click(within(dialog).getByRole("button", { name: "저장" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(seen.body).toMatchObject({ praDate: "2027-02-28" }));
   });
 
@@ -208,7 +211,7 @@ describe("ProjectInfoCard", () => {
     await userEvent.clear(within(dialog).getByLabelText("PLM Project Name"));
     await userEvent.type(within(dialog).getByLabelText("PLM Project Name"), "A-Chip v2");
     await userEvent.clear(within(dialog).getByLabelText("담당 사업부"));
-    await userEvent.click(within(dialog).getByRole("button", { name: "저장" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     await waitFor(() =>
       expect(seen.body).toEqual({
         name: "A-Chip 2",
@@ -225,13 +228,13 @@ describe("ProjectInfoCard", () => {
     const code = capture("patch", "/projects/1/code");
     const patch = capture("patch", "/projects/1");
     const { onChanged } = show();
-    await userEvent.click(screen.getByRole("button", { name: "편집" }));
+    await userEvent.click(screen.getByRole("button", { name: "Edit" }));
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText("변경 이력이 남습니다.")).toBeInTheDocument();
+    expect(within(dialog).getByText("This change is recorded in history.")).toBeInTheDocument();
     expect(within(dialog).getByLabelText("Project Code")).toHaveValue(CARD.code);
     await userEvent.clear(within(dialog).getByLabelText("Project Code"));
     await userEvent.type(within(dialog).getByLabelText("Project Code"), "PRJ9");
-    await userEvent.click(within(dialog).getByRole("button", { name: "저장" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
     expect(code.body).toEqual({ code: "PRJ9" });
     expect(patch.body).toMatchObject({ name: CARD.name });
@@ -241,9 +244,9 @@ describe("ProjectInfoCard", () => {
     const code = capture("patch", "/projects/1/code");
     const patch = capture("patch", "/projects/1");
     const { onChanged } = show();
-    await userEvent.click(screen.getByRole("button", { name: "편집" }));
+    await userEvent.click(screen.getByRole("button", { name: "Edit" }));
     await userEvent.click(
-      within(await screen.findByRole("dialog")).getByRole("button", { name: "저장" }),
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Save" }),
     );
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
     expect(code.body).toBeUndefined();
@@ -257,7 +260,7 @@ describe("ProjectInfoCard", () => {
         HttpResponse.json(
           {
             code: "RULE_VIOLATION",
-            message: "이미 다른 Project가 쓰는 코드입니다",
+            message: "Another Project already uses this code",
             fields: [{ field: "code", reason: "IN_USE", detail: "7" }],
           },
           { status: 409 },
@@ -265,12 +268,12 @@ describe("ProjectInfoCard", () => {
       ),
     );
     const { onChanged } = show();
-    await userEvent.click(screen.getByRole("button", { name: "편집" }));
+    await userEvent.click(screen.getByRole("button", { name: "Edit" }));
     const dialog = await screen.findByRole("dialog");
     await userEvent.clear(within(dialog).getByLabelText("Project Code"));
     await userEvent.type(within(dialog).getByLabelText("Project Code"), "PRJ7");
-    await userEvent.click(within(dialog).getByRole("button", { name: "저장" }));
-    expect(await within(dialog).findByRole("link", { name: "그 Project 열기" })).toHaveAttribute(
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(await within(dialog).findByRole("link", { name: "Open that Project" })).toHaveAttribute(
       "href",
       "/projects/7",
     );
@@ -281,38 +284,38 @@ describe("ProjectInfoCard", () => {
   it("closes the project", async () => {
     const seen = capture("patch", "/projects/1");
     show();
-    await userEvent.click(screen.getByRole("button", { name: "Project 메뉴" }));
-    await userEvent.click(await screen.findByRole("menuitem", { name: "종료로 전환" }));
+    await userEvent.click(screen.getByRole("button", { name: "Project menu" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Mark as closed" }));
     await waitFor(() => expect(seen.body).toEqual({ status: "CLOSED" }));
   });
 
   it("deletes after confirmation", async () => {
     server.use(http.delete(`${API}/projects/1`, () => new HttpResponse(null, { status: 204 })));
     const { onDeleted } = show();
-    await userEvent.click(screen.getByRole("button", { name: "Project 메뉴" }));
-    await userEvent.click(await screen.findByRole("menuitem", { name: "Project 삭제" }));
-    await userEvent.click(await screen.findByRole("button", { name: "삭제" }));
+    await userEvent.click(screen.getByRole("button", { name: "Project menu" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Delete Project" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Delete" }));
     await waitFor(() => expect(onDeleted).toHaveBeenCalled());
   });
 
   it("tells how many Registrations the delete removes", async () => {
     show(CARD, vi.fn(), vi.fn(), 3);
-    await userEvent.click(screen.getByRole("button", { name: "Project 메뉴" }));
-    await userEvent.click(await screen.findByRole("menuitem", { name: "Project 삭제" }));
+    await userEvent.click(screen.getByRole("button", { name: "Project menu" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Delete Project" }));
     expect(
       await screen.findByText(
-        "Revision, 관련 팀, 팀별 과제명도 함께 지워집니다. 추가된 System 3건과 입력값도 함께 지워지며 되돌릴 수 없습니다.",
+        "Its Revisions, related teams and team aliases are deleted too. 3 added Systems and their values are deleted too. This can't be undone.",
       ),
     ).toBeInTheDocument();
   });
 
   it("names no Registrations when the Project has none", async () => {
     show();
-    await userEvent.click(screen.getByRole("button", { name: "Project 메뉴" }));
-    await userEvent.click(await screen.findByRole("menuitem", { name: "Project 삭제" }));
+    await userEvent.click(screen.getByRole("button", { name: "Project menu" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Delete Project" }));
     expect(
-      await screen.findByText("Revision, 관련 팀, 팀별 과제명도 함께 지워집니다."),
+      await screen.findByText("Its Revisions, related teams and team aliases are deleted too."),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/추가된 System/)).toBeNull();
+    expect(screen.queryByText(/added System/)).toBeNull();
   });
 });

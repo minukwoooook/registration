@@ -61,14 +61,14 @@ test("Item guidance set in S8 words the PM's add area, and a display edit reache
   let app = await open(page, `/admin/systems/${id}?tab=inputs`, "adm01");
   const canvas = app.getByRole("region", { name: "폼 구성 영역" });
   const zone = canvas.getByRole("group", { name: "Dashboards", exact: true });
-  await expect(zone.getByLabel("Item 이름")).toBeDisabled();
+  await expect(zone.getByLabel("Item name")).toBeDisabled();
   await zone.getByRole("button", { name: "Dashboards", exact: true }).click();
   await app.getByLabel(/^Item 명칭/).fill("Dashboard");
   await app
     .getByLabel(/^입력 안내/)
     .fill("같은 Jira Project라도 JQL별로 Dashboard를 추가하세요.");
   await app.getByLabel(/^이름 입력 예시/).fill("예: ABC 버그 현황");
-  await expect(zone.getByLabel("Dashboard 이름")).toHaveAttribute(
+  await expect(zone.getByLabel("Dashboard name")).toHaveAttribute(
     "placeholder",
     "예: ABC 버그 현황",
   );
@@ -76,8 +76,8 @@ test("Item guidance set in S8 words the PM's add area, and a display edit reache
   // the preview adds an Item without a sample Project
   await showMode(app, "미리보기");
   const preview = app.getByRole("region", { name: "미리보기", exact: true });
-  await preview.getByLabel("Dashboard 이름").fill("시험");
-  await preview.getByLabel("Dashboard 이름").press("Enter");
+  await preview.getByLabel("Dashboard name").fill("시험");
+  await preview.getByLabel("Dashboard name").press("Enter");
   await expect(preview.getByText("시험", { exact: true })).toBeVisible();
   await showMode(app, "폼 구성");
 
@@ -96,26 +96,26 @@ test("Item guidance set in S8 words the PM's add area, and a display edit reache
     revisionId: null,
   });
   let s5 = await open(page, `/registrations/${reg.id}`, "pm01");
-  const name = s5.getByLabel("Dashboard 이름");
+  const name = s5.getByLabel("Dashboard name");
   await expect(
     s5.getByText("같은 Jira Project라도 JQL별로 Dashboard를 추가하세요."),
   ).toBeVisible();
   await expect(name).toHaveAttribute("placeholder", "예: ABC 버그 현황");
-  await expect(s5.getByText("추가한 Dashboard 없음")).toBeVisible();
-  await expect(s5.getByText("Dashboard 1개 이상 필요")).toBeVisible();
+  await expect(s5.getByText("No Dashboard yet")).toBeVisible();
+  await expect(s5.getByText("Add at least 1 Dashboard")).toBeVisible();
   await name.fill("ABC 버그 현황");
   await name.press("Enter");
   await expect(s5.getByLabel(/JQL/)).toBeFocused();
   await name.fill("ABC 버그 현황");
   await expect(
-    s5.getByText("이미 추가한 이름입니다. 다른 이름을 입력하세요."),
+    s5.getByText("That name is already added. Enter a different one."),
   ).toBeVisible();
   await expect(
-    s5.getByRole("button", { name: "Dashboard 추가" }),
+    s5.getByRole("button", { name: "Add Dashboard" }),
   ).toBeDisabled();
   await s5.getByLabel(/JQL/).fill("project = ABC AND issuetype = Bug");
-  await s5.getByRole("button", { name: "저장", exact: true }).click();
-  await expect(s5.getByText("저장했습니다 · 등록 완료 상태입니다")).toBeVisible();
+  await s5.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(s5.getByText("✓ Saved · Registered")).toBeVisible();
 
   // a display edit on the published version: S5 shows it after a reload, values kept
   app = await open(page, `/admin/systems/${id}?tab=inputs`, "adm01");
@@ -129,7 +129,7 @@ test("Item guidance set in S8 words the PM's add area, and a display edit reache
   s5 = await open(page, `/registrations/${reg.id}`, "pm01");
   await expect(s5.getByText("JQL마다 하나씩 추가하세요.")).toBeVisible();
   await expect(s5.getByText("ABC 버그 현황", { exact: true })).toBeVisible();
-  await expect(s5.getByText("최소 1개 · Dashboard 1개")).toBeVisible();
+  await expect(s5.getByText("At least 1 · 1 Dashboard")).toBeVisible();
 });
 
 test("a User Defined Section without guidance keeps the Item wording on S5", async ({
@@ -154,11 +154,11 @@ test("a User Defined Section without guidance keeps the Item wording on S5", asy
     revisionId: null,
   });
   const s5 = await open(page, `/registrations/${reg.id}`, "pm01");
-  await expect(s5.getByLabel("Item 이름")).toHaveAttribute(
+  await expect(s5.getByLabel("Item name")).toHaveAttribute(
     "placeholder",
-    "Item 이름",
+    "Item name",
   );
-  await expect(s5.getByRole("button", { name: "Item 추가" })).toBeDisabled();
-  await expect(s5.getByText("추가한 Item 없음")).toBeVisible();
-  await expect(s5.getByText("Item 1개 이상 필요")).toBeVisible();
+  await expect(s5.getByRole("button", { name: "Add Item" })).toBeDisabled();
+  await expect(s5.getByText("No Item yet")).toBeVisible();
+  await expect(s5.getByText("Add at least 1 Item")).toBeVisible();
 });

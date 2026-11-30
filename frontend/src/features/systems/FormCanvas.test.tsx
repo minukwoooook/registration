@@ -92,8 +92,8 @@ describe("FormCanvas", () => {
       state: fromDefinition({ sections: [commonSection(), ud, blockSection("blk", "Block별")] }),
       userDefinedTypes: ["USER_DEFINED"],
     });
-    expect(zone("Dashboards").getByLabelText("Dashboard 이름")).toBeDisabled();
-    expect(zone("Dashboards").getByRole("button", { name: "Dashboard 추가" })).toBeDisabled();
+    expect(zone("Dashboards").getByLabelText("Dashboard name")).toBeDisabled();
+    expect(zone("Dashboards").getByRole("button", { name: "Add Dashboard" })).toBeDisabled();
     expect(zone("Dashboards").getByText("JQL별로 추가하세요.")).toBeInTheDocument();
     expect(zone("Block별").queryByText(/이름$/)).not.toBeInTheDocument();
   });
@@ -152,7 +152,7 @@ describe("FormCanvas", () => {
     expect(card(0).getByText("텍스트 직접 입력")).toBeInTheDocument();
     expect(card(1).getByText("선택지 설정 필요")).toBeInTheDocument();
     expect(card(3).getByText("확인 여부만 입력")).toBeInTheDocument();
-    expect(card(0).getByText("SRC에서 연결 · 읽기 전용")).toBeInTheDocument();
+    expect(card(0).getByText("Linked from SRC · read-only")).toBeInTheDocument();
     for (const n of [0, 1, 2, 3]) {
       const row = screen.getByRole("button", { name: `Label ${n}` });
       expect(row.querySelector("[data-input-type], input, select, textarea, button")).toBeNull();

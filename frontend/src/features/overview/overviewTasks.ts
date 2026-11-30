@@ -1,5 +1,5 @@
 import type { OverviewRow, OverviewSystemRow, Reason } from "../../api/types";
-import { alarmText } from "../../components/recommendText";
+import { alarmText, dueText } from "../../components/recommendText";
 
 /** One 남은 일 card (spec.md → Project System 현황 페이지): an INCOMPLETE Registration (→ S5) or
  *  a 추가 필요 cell (→ S4). `title` is the System (Project view) or the Project (System view). */
@@ -13,9 +13,6 @@ export type WorkTask = {
   daysLeft: number | null;
 };
 
-const when = (left: number) =>
-  left === 0 ? "오늘" : left > 0 ? `${left}일 남음` : `${-left}일 지남`;
-
 /** The second line of a card (spec.md → 추천 사유 문구, S1 남은 일 카드). */
 export function taskReason(t: {
   kind: string;
@@ -25,17 +22,17 @@ export function taskReason(t: {
 }): string {
   if (t.kind === "INCOMPLETE") {
     const n = t.missingCount ?? 0;
-    const head = n > 0 ? `필수 ${n}개 입력 필요` : "입력 필요";
-    return t.daysLeft != null ? `${head} · ${when(t.daysLeft)}` : head;
+    const head = n > 0 ? `${n} required ${n === 1 ? "field" : "fields"} left` : "Needs input";
+    return t.daysLeft != null ? `${head} · ${dueText(t.daysLeft)}` : head;
   }
   const reasons = t.recommend ?? [];
   const alarm = reasons.find((r) => r.kind === "ALARM_DUE");
   const successors = reasons
     .filter((r) => r.kind === "PREDECESSOR_OF_REGISTERED")
     .flatMap((r) => r.successors);
-  const pred = successors.length ? `${successors.join(", ")}의 선행 시스템` : "";
+  const pred = successors.length ? `Required by ${successors.join(", ")}` : "";
   if (alarm) return pred ? `${alarmText(alarm)} · ${pred}` : alarmText(alarm);
-  return pred || "추가 필요";
+  return pred || "Needs adding";
 }
 
 const addPath = (projectId: number, systemId: number, revisionId: number | null) =>

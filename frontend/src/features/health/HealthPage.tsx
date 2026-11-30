@@ -19,12 +19,12 @@ const ids = (text: string | null) => (text ? text.split(",").map(Number).filter(
 
 // What each summary cell counts (screens.md → S6, spec → 시스템 현황).
 const FOOT: Record<HeatState, string> = {
-  ERROR: "체크 결과 실패",
-  WARNING: "체크 기준 확인 필요",
-  INCOMPLETE: "필수 입력이 빈 건",
-  OK: "체크 정상 또는 체크 없음",
-  DONE: "지원 기간 종료",
-  DEACTIVATED: "수동 비활성",
+  ERROR: "Check failed",
+  WARNING: "Check needs review",
+  INCOMPLETE: "Required fields empty",
+  OK: "Check passed or no check",
+  DONE: "Support period ended",
+  DEACTIVATED: "Deactivated manually",
 };
 // Label colours of the summary (ui/style.md → 상태 표시, `STATE`).
 const TONE: Partial<Record<HeatState, string>> = {
@@ -96,12 +96,12 @@ export function HealthPage() {
   const filters = (
     <>
       <Select
-        aria-label="Project 필터"
+        aria-label="Project filter"
         mode="multiple"
         allowClear
         showSearch
         optionFilterProp="label"
-        placeholder="Project 전체"
+        placeholder="All Projects"
         maxTagCount="responsive"
         style={{ minWidth: 200 }}
         value={projectIds}
@@ -112,29 +112,29 @@ export function HealthPage() {
         }))}
       />
       <Segmented
-        aria-label="Project 상태"
+        aria-label="Project status"
         name="status"
         value={status}
         onChange={(v) => update({ status: v === "ongoing" ? null : v })}
         options={[
-          { value: "ongoing", label: "진행 중 Project" },
-          { value: "all", label: "전체" },
+          { value: "ongoing", label: "Ongoing Projects" },
+          { value: "all", label: "All" },
         ]}
       />
       <Segmented
-        aria-label="팀"
+        aria-label="Team"
         name="team"
         value={team}
         onChange={(v) => update({ team: v === "all" ? null : v })}
         options={[
-          { value: "all", label: "전체 팀" },
-          { value: "mine", label: "내 팀" },
+          { value: "all", label: "All teams" },
+          { value: "mine", label: "My team" },
         ]}
       />
       {/* The System axis wraps as one piece with its divider, as on S1 (P9zf). */}
       <span className="reg-filter-axis">
         <span className="reg-filter-divider" aria-hidden />
-        <span className="reg-filter-label">System 범위</span>
+        <span className="reg-filter-label">Systems</span>
         <SystemGroupFilter
           groups={lookups.data?.systemGroups ?? []}
           value={group}
@@ -142,12 +142,12 @@ export function HealthPage() {
         />
         <span aria-hidden>›</span>
         <Select
-          aria-label="System 필터"
+          aria-label="System filter"
           mode="multiple"
           allowClear
           showSearch
           optionFilterProp="label"
-          placeholder="System 전체"
+          placeholder="All Systems"
           maxTagCount="responsive"
           style={{ minWidth: 170 }}
           value={systemIds}
@@ -163,11 +163,11 @@ export function HealthPage() {
   return (
     <div>
       <PageHeader
-        title="시스템 현황"
-        description="Project별 System 상태를 비교하고, 확인이 필요한 항목을 빠르게 찾아보세요."
+        title="System Health"
+        description="Compare System status across Projects and spot what needs attention."
         actions={
           <CheckAll
-            checked={heat?.checkedAt ? `체크 ${shortTime(heat.checkedAt)} · 매시간` : null}
+            checked={heat?.checkedAt ? `Checked ${shortTime(heat.checkedAt)} · hourly` : null}
           />
         }
       />
@@ -176,7 +176,7 @@ export function HealthPage() {
       ) : (
         <>
           <StatPanel
-            label="상태별 건수"
+            label="Count by status"
             selected={state}
             onSelect={(s) => update({ state: state === s ? null : s })}
             items={STATES.map((s) => ({
@@ -188,12 +188,7 @@ export function HealthPage() {
                 </>
               ),
               tone: TONE[s],
-              value: (
-                <>
-                  {heat.summary[s] ?? 0}
-                  <small>건</small>
-                </>
-              ),
+              value: <>{heat.summary[s] ?? 0}</>,
               foot: FOOT[s],
             }))}
           />
@@ -206,29 +201,31 @@ export function HealthPage() {
                   type="button"
                   onClick={() => update({ state: errors > 0 ? "ERROR" : "WARNING" })}
                 >
-                  {errors > 0 ? "오류 보기 →" : "경고 보기 →"}
+                  {errors > 0 ? "View errors →" : "View warnings →"}
                 </button>
               }
             >
-              오류 <b>{errors}</b>건과 경고 <b>{warnings}</b>건이 있습니다.
+              <b>{errors}</b> {errors === 1 ? "error" : "errors"} and <b>{warnings}</b>{" "}
+              {warnings === 1 ? "warning" : "warnings"}.
             </Notice>
           )}
           <Panel
-            label="Project별 System 상태"
+            label="System status by Project"
             tabs={[
-              { key: "project", label: "Project 단위" },
-              { key: "revision", label: "Revision 단위" },
+              { key: "project", label: "By Project" },
+              { key: "revision", label: "By Revision" },
             ]}
             tab={view}
             onTab={(v) => update({ view: v === "project" ? null : v })}
-            meta="추가된 System 기준 · 요약 칸을 누르면 그 상태만 필터"
+            meta="Added Systems only · Click a summary tile to filter by that status"
             filters={filters}
             footer={
               <>
-                <span>{`Project ${projects}개 · System ${heat.columns.length}개`}</span>
+                <span>{`${projects} ${projects === 1 ? "Project" : "Projects"} · ${heat.columns.length} ${heat.columns.length === 1 ? "System" : "Systems"}`}</span>
                 <span>
-                  Project 열 고정 · 보이는 Project 중 아무도 안 쓰는 System 열은 숨김 · PR 칸 =
-                  Revision 중 가장 나쁜 상태 · 정상에는 체크 쿼리 없는 등록 완료 포함
+                  Project column pinned · Systems no visible Project uses are hidden · A
+                  per-Revision cell shows its worst Revision · Healthy includes Registered with no
+                  check
                 </span>
               </>
             }
@@ -259,12 +256,13 @@ function Legend() {
   );
   return (
     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline" }}>
-      <ul aria-label="범례" className="reg-legend">
+      <ul aria-label="Legend" className="reg-legend">
         {STATES.map((s) => item(s, s, HEAT_LABEL[s]))}
-        {item("NONE", null, "추가 전")}
+        {item("NONE", null, "Not added")}
       </ul>
       <Typography.Text type="secondary" style={{ fontSize: 11, padding: "0 23px 17px" }}>
-        칸 우선순위: 오류 &gt; 경고 &gt; 입력 필요 &gt; 정상 &gt; 지원 종료 &gt; 비활성
+        Cell priority: Error &gt; Warning &gt; Needs input &gt; Healthy &gt; Support ended &gt;
+        Deactivated
       </Typography.Text>
     </div>
   );
@@ -289,7 +287,7 @@ function CheckAll({ checked }: { checked: string | null }) {
   });
   const status = job.data?.status;
   const running = jobId != null && status !== "DONE" && status !== "FAILED";
-  const failed = status === "FAILED" ? (job.data?.error ?? "알 수 없는 오류") : null;
+  const failed = status === "FAILED" ? (job.data?.error ?? "Unknown error") : null;
   const finished = jobId != null && !running;
   useEffect(() => {
     if (finished) qc.invalidateQueries({ queryKey: ["heatmap"] });
@@ -303,18 +301,18 @@ function CheckAll({ checked }: { checked: string | null }) {
         onClick={() => start.mutate()}
         loading={start.isPending || running}
       >
-        지금 체크
+        Check now
       </Button>
       {running && job.data ? (
         <small role="status">
-          체크 중 {job.data.done}/{job.data.total}
+          Checking {job.data.done}/{job.data.total}
         </small>
       ) : (
         checked && <small>{checked}</small>
       )}
       {failed && (
         <Typography.Text type="danger" style={{ fontSize: 11 }}>
-          전체 체크 실패: {failed}
+          Full check failed: {failed}
         </Typography.Text>
       )}
     </>

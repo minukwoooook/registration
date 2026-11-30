@@ -359,7 +359,7 @@ def test_a_default_target_keeps_one_registration_with_the_values(api, admin_conn
     assert regs_of(admin_conn, soc["p"]["id"]) == [("DFLT", "EVT2", "DEFAULT_SYS", "IN_PROGRESS")]
     assert cell(api, body["id"], "k") == ["kv"]
     # Completed by this save: the one input-complete mail for it.
-    assert [m[1] for m in outbox(admin_conn)] == ["[등록 완료] One/EVT2 · DFLT name"]
+    assert [m[1] for m in outbox(admin_conn)] == ["[Registered] One/EVT2 · DFLT name"]
 
 
 def test_a_default_target_complete_by_its_defaults_mails_once_and_syncs_the_last_values(

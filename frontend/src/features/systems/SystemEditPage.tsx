@@ -144,6 +144,7 @@ export function SystemEditPage() {
       <ParentLink
         to="/admin/systems"
         text="System 목록으로"
+        label="System 목록으로 이동"
         icon={<UnorderedListOutlined />}
         style={{ fontSize: 12 }}
       />

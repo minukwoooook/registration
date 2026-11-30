@@ -13,7 +13,7 @@ const HEAT_LOOK: Record<HeatState, { bg: string; fg: string }> = {
   DEACTIVATED: STATE.off,
 };
 const look = (state: HeatState | null) => (state ? HEAT_LOOK[state] : STATE.off);
-const label = (state: HeatState | null) => (state ? HEAT_LABEL[state] : "추가 전");
+const label = (state: HeatState | null) => (state ? HEAT_LABEL[state] : "Not added");
 
 /** The coloured dot of a heatmap state (legend, summary). */
 export function HeatSquare({ state }: { state: HeatState | null }) {

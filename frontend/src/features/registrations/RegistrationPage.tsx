@@ -31,7 +31,6 @@ import type {
 import { getEmbedEntry, isEmbedded } from "../../app/session";
 import { C, TITLE } from "../../app/theme";
 import { useLeaveGuard } from "../../app/useLeaveGuard";
-import { josa } from "../../components/josa";
 import { PredecessorBadges } from "../../components/PredecessorBadges";
 import { waitingValues } from "../../components/waitingValues";
 import { StatusBadge } from "../../components/StatusBadge";
@@ -126,7 +125,7 @@ function RegistrationScreen({ regId }: { regId: number }) {
       setFocus(undefined);
       setSaved({ status: r.status, missingCount: r.missingCount });
       if (r.warnings.length) {
-        message.warning(`옵션에 없는 기본값 ${r.warnings.length}건을 채우지 않았습니다`);
+        message.warning(`Skipped ${r.warnings.length} default values that aren't in the options`);
       }
       refresh();
     },
@@ -149,9 +148,9 @@ function RegistrationScreen({ regId }: { regId: number }) {
     });
     if (!plan.deletable) {
       Modal.warning({
-        title: "삭제할 수 없습니다",
-        content: "직접 입력하거나 불러온 값이 있는 System은 ADMIN만 지울 수 있습니다.",
-        okText: "확인",
+        title: "This System can't be deleted",
+        content: "Only an ADMIN can delete a System with values you entered or copied.",
+        okText: "OK",
       });
       return;
     }
@@ -160,20 +159,20 @@ function RegistrationScreen({ regId }: { regId: number }) {
         `${s.systemName} (${s.projectDisplayName}${s.revisionName ? ` / ${s.revisionName}` : ""})`,
     );
     Modal.confirm({
-      title: `이 Project${reg.revision ? `의 ${reg.revision.name}` : ""}에서 ${josa(reg.system.name, "을/를")} 삭제할까요?`,
+      title: `Delete ${reg.system.name} from this Project${reg.revision ? ` (${reg.revision.name})` : ""}?`,
       content: (
         <Space orientation="vertical" size={6}>
-          <span>값, Item, 변경 이력이 함께 지워지고 되돌릴 수 없습니다.</span>
+          <span>This deletes values, Items and history. It can't be undone.</span>
           {successors.length > 0 && (
             <Typography.Text style={{ color: C.incText }}>
-              {`${reg.system.name}의 값을 Link로 받는 후행 ${successors.length}건은 연결이 끊깁니다: ${successors.join(", ")}`}
+              {`${successors.length} ${successors.length === 1 ? "successor that links" : "successors that link"} to ${reg.system.name} will lose the link: ${successors.join(", ")}`}
             </Typography.Text>
           )}
         </Space>
       ),
-      okText: "삭제",
+      okText: "Delete",
       okButtonProps: { danger: true },
-      cancelText: "취소",
+      cancelText: "Cancel",
       onOk: async () => {
         await apiFetch(`/registrations/${regId}`, { method: "DELETE" });
         setDirty(false);
@@ -224,28 +223,28 @@ function RegistrationScreen({ regId }: { regId: number }) {
           )}
         </div>
         <div className="reg-page-actions">
-          <Tooltip title={dirty ? "저장하지 않은 변경을 먼저 저장하세요" : undefined}>
+          <Tooltip title={dirty ? "Save your changes first" : undefined}>
             <Button
               disabled={dirty || view !== "form" || deactivated}
               onClick={() => setCopying(true)}
             >
-              다른 Project에서 불러오기
+              Copy from another Project
             </Button>
           </Tooltip>
-          <Tooltip title={dirty ? "저장하지 않은 변경을 먼저 저장하세요" : undefined}>
+          <Tooltip title={dirty ? "Save your changes first" : undefined}>
             <Button
               disabled={dirty}
               onClick={() => navigate(`/systems/${reg.system.id}?tab=compare&regs=${reg.id}`)}
             >
-              다른 Project와 비교
+              Compare with other Projects
             </Button>
           </Tooltip>
           {view === "form" ? (
             <Button disabled={dirty} onClick={() => setView("history")}>
-              변경 이력
+              History
             </Button>
           ) : (
-            <Button onClick={() => setView("form")}>입력으로 돌아가기</Button>
+            <Button onClick={() => setView("form")}>Back to form</Button>
           )}
           <Dropdown
             trigger={["click"]}
@@ -253,24 +252,24 @@ function RegistrationScreen({ regId }: { regId: number }) {
               items: [
                 {
                   key: "active",
-                  label: deactivated ? "비활성 해제" : "비활성화",
+                  label: deactivated ? "Reactivate" : "Deactivate",
                   onClick: () =>
                     deactivated
                       ? setActive.mutate(true)
                       : Modal.confirm({
-                          title: "비활성화할까요?",
+                          title: "Deactivate this System?",
                           content:
-                            "비활성화하면 이 Project의 지원 대상에서 빠집니다. 언제든 해제할 수 있습니다.",
-                          okText: "비활성화",
-                          cancelText: "취소",
+                            "Deactivating removes it from this Project's support. You can reactivate it any time.",
+                          okText: "Deactivate",
+                          cancelText: "Cancel",
                           onOk: () => setActive.mutateAsync(false),
                         }),
                 },
-                { key: "delete", danger: true, label: "삭제", onClick: () => void askDelete() },
+                { key: "delete", danger: true, label: "Delete", onClick: () => void askDelete() },
               ],
             }}
           >
-            <Button aria-label="더보기">⋯</Button>
+            <Button aria-label="More actions">⋯</Button>
           </Dropdown>
         </div>
       </div>
@@ -291,9 +290,9 @@ function RegistrationScreen({ regId }: { regId: number }) {
                       showIcon
                       title={
                         <span
-                          title={`이 Revision에 ${josa(p.name, "이/가")} 필요 없으면 추가한 뒤 비활성화하세요`}
+                          title={`If this Revision doesn't need ${p.name}, add it and then deactivate it`}
                         >
-                          {`${r.revisionName}에 ${josa(p.name, "이/가")} 추가되지 않았습니다(${reg.system.name}의 선행 시스템)`}
+                          {`${p.name} isn't added to ${r.revisionName} (required by ${reg.system.name})`}
                         </span>
                       }
                       action={
@@ -301,7 +300,7 @@ function RegistrationScreen({ regId }: { regId: number }) {
                           <Link
                             to={`/projects/${reg.project.id}/systems/new?revision=${r.revisionId}&system=${p.systemId}`}
                           >
-                            추가하러 가기 →
+                            Add it →
                           </Link>
                         )
                       }
@@ -310,18 +309,22 @@ function RegistrationScreen({ regId }: { regId: number }) {
               : [],
           )}
         {autoRegistered && reg.origin === "DEFAULT_SYS" && (
-          <Alert type="info" showIcon title="이 System은 기본 System으로 자동 추가되었습니다" />
+          <Alert
+            type="info"
+            showIcon
+            title="This System was added automatically as a Default System"
+          />
         )}
         {deactivated && (
           <Alert
             type="warning"
             showIcon
-            title="비활성 상태입니다"
+            title="This System is deactivated"
             description={
               reg.deactivatedBy || reg.deactivatedAt
-                ? `${reg.deactivatedBy ? `${reg.deactivatedBy}님이 ` : ""}${
-                    reg.deactivatedAt ? `${reg.deactivatedAt.slice(0, 10)}에 ` : ""
-                  }비활성화했습니다`
+                ? `Deactivated${reg.deactivatedBy ? ` by ${reg.deactivatedBy}` : ""}${
+                    reg.deactivatedAt ? ` on ${reg.deactivatedAt.slice(0, 10)}` : ""
+                  }`
                 : undefined
             }
             action={
@@ -330,7 +333,7 @@ function RegistrationScreen({ regId }: { regId: number }) {
                 loading={setActive.isPending}
                 onClick={() => setActive.mutate(true)}
               >
-                비활성 해제
+                Reactivate
               </Button>
             }
           />
@@ -348,7 +351,7 @@ function RegistrationScreen({ regId }: { regId: number }) {
             showIcon
             closable
             onClose={() => setCleared([])}
-            message={`저장했지만 확인에 실패해 체크를 해제했습니다: ${cleared
+            message={`Saved, but these checks failed verification and were unticked: ${cleared
               .map(
                 (c) =>
                   `${labels.get(c.inputKey) ?? c.inputKey}${c.item ? ` · ${c.item}` : ""} (${c.message})`,
@@ -426,21 +429,21 @@ function SavedBanner({
       type={complete ? "success" : "info"}
       title={
         complete
-          ? "✓ 저장했습니다 · 등록 완료 상태입니다"
+          ? "✓ Saved · Registered"
           : left
-            ? `저장했습니다 · 필수 항목 ${saved.missingCount}개가 남았습니다`
-            : "저장했습니다"
+            ? `Saved · ${saved.missingCount} required ${saved.missingCount === 1 ? "field" : "fields"} left`
+            : "Saved"
       }
       action={
         <Space>
           {left && firstMissing && (
             <Button size="small" onClick={() => onJump(firstMissing)}>
-              첫 빈 칸으로 이동
+              Go to first empty field
             </Button>
           )}
           {onBack && (
             <Button size="small" onClick={onBack}>
-              Project로 돌아가기
+              Back to Project page
             </Button>
           )}
         </Space>
@@ -463,9 +466,9 @@ function SupportPeriod({ reg, onSaved }: { reg: RegistrationHeader; onSaved: () 
   const changed = (start || null) !== reg.supportStart || (end || null) !== reg.supportEnd;
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-      <span className="reg-label">지원 기간</span>
+      <span className="reg-label">Support period</span>
       <Input
-        aria-label="지원 시작일"
+        aria-label="Support start"
         type="date"
         style={{ width: 150 }}
         value={start}
@@ -473,7 +476,7 @@ function SupportPeriod({ reg, onSaved }: { reg: RegistrationHeader; onSaved: () 
       />
       ~
       <Input
-        aria-label="지원 종료일"
+        aria-label="Support end"
         type="date"
         style={{ width: 150 }}
         value={end}
@@ -481,12 +484,12 @@ function SupportPeriod({ reg, onSaved }: { reg: RegistrationHeader; onSaved: () 
       />
       <Typography.Text type="secondary">
         {reg.supportEndDefault
-          ? `비우면 PRA Date ${reg.supportEndDefault}`
-          : "비우면 종료일 없음 (PRA 미정)"}
+          ? `Defaults to PRA Date ${reg.supportEndDefault}`
+          : "No default end (PRA not set)"}
       </Typography.Text>
       {changed && (
         <Button size="small" loading={save.isPending} onClick={() => save.mutate()}>
-          기간 저장
+          Save period
         </Button>
       )}
     </div>

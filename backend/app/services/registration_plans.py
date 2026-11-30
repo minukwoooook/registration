@@ -13,7 +13,7 @@ def _bad(reason: str) -> ApiError:
     return ApiError(
         400,
         "VALIDATION_FAILED",
-        "추가할 대상을 확인하세요",
+        "Check what you're adding",
         [{"field": "revisionId", "reason": reason}],
     )
 
@@ -21,7 +21,7 @@ def _bad(reason: str) -> ApiError:
 def plan(conn, body: PlanIn) -> PlanOut:
     target = systems.get(conn, body.system_id)
     if target is None or projects.get(conn, body.project_id) is None:
-        raise ApiError(404, "NOT_FOUND", "System이나 Project가 없습니다")
+        raise ApiError(404, "NOT_FOUND", "System or Project not found")
     if target.scope == "PR":
         rev = revisions.get(conn, body.revision_id) if body.revision_id else None
         if rev is None or rev.project_id != body.project_id:

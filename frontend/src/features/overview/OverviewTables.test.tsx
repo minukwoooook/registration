@@ -91,7 +91,7 @@ describe("ProjectTable (S1 Project 기준)", () => {
     expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual([
       "Project",
       "Revision",
-      "남은 일",
+      "To-do",
       "PRA Date",
       "System",
     ]);
@@ -107,10 +107,10 @@ describe("ProjectTable (S1 Project 기준)", () => {
     expect(within(row).getByText("A칩")).toHaveClass("reg-sub");
     expect(within(row).queryByText("PRJ1")).not.toBeInTheDocument();
     expect(within(row).getByText("SoC")).toBeInTheDocument();
-    expect(within(row).getByText("진행 중")).toBeInTheDocument();
+    expect(within(row).getByText("Ongoing")).toBeInTheDocument();
     const closed = screen.getByRole("link", { name: "D커스텀" }).closest("tr")!;
     expect(closed.querySelector(".reg-sub")).toBeNull();
-    expect(within(closed).getByText("종료")).toBeInTheDocument();
+    expect(within(closed).getByText("Closed")).toBeInTheDocument();
     await userEvent.click(row.querySelector("td")!); // a cell is not a link
     expect(onLeave).not.toHaveBeenCalled();
   });
@@ -123,24 +123,24 @@ describe("ProjectTable (S1 Project 기준)", () => {
         .getAllByRole("listitem")
         .map((li) => li.textContent),
     ).toEqual(["EVT0", "EVT1"]);
-    expect(screen.getByText("추가한 Revision 없음")).toBeInTheDocument();
+    expect(screen.getByText("No Revisions added")).toBeInTheDocument();
   });
 
   it("links each 남은 일 card to S4 or S5 with its reason", () => {
     showProjects([ROW]);
-    const add = screen.getByRole("link", { name: "Perf EVT1 추가하기" });
+    const add = screen.getByRole("link", { name: "Add Perf EVT1" });
     expect(add).toHaveAttribute("href", "/projects/1/systems/new?revision=5&system=7");
-    expect(add).toHaveTextContent("ML2(26-05-15)까지 추가 필요 · 14일 남음");
-    const input = screen.getByRole("link", { name: "BusCfg Project 공통 정보 입력" });
+    expect(add).toHaveTextContent("Add by ML2 (26-05-15) · D-14");
+    const input = screen.getByRole("link", { name: "Enter details for BusCfg Per Project" });
     expect(input).toHaveAttribute("href", "/registrations/31");
-    expect(input).toHaveTextContent("필수 2개 입력 필요");
+    expect(input).toHaveTextContent("2 required fields left");
   });
 
   it("outlines an overdue card", () => {
     showProjects([
       { ...ROW, tasks: [task({ daysLeft: -3, recommend: [{ ...ALARM, daysLeft: -3 }] })] },
     ]);
-    expect(screen.getByRole("link", { name: "Perf EVT1 추가하기" })).toHaveClass(
+    expect(screen.getByRole("link", { name: "Add Perf EVT1" })).toHaveClass(
       "reg-work-task-overdue",
     );
   });
@@ -148,17 +148,17 @@ describe("ProjectTable (S1 Project 기준)", () => {
   it("shows two cards, then all of them and back", async () => {
     const tasks = ["A", "B", "C"].map((n, i) => task({ systemId: i, systemName: n }));
     showProjects([{ ...ROW, tasks }]);
-    expect(screen.queryByRole("link", { name: "C EVT1 추가하기" })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "남은 일 모두 보기" }));
-    expect(screen.getByRole("link", { name: "C EVT1 추가하기" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "접기" }));
-    expect(screen.queryByRole("link", { name: "C EVT1 추가하기" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Add C EVT1" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Show all to-dos" }));
+    expect(screen.getByRole("link", { name: "Add C EVT1" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Show less" }));
+    expect(screen.queryByRole("link", { name: "Add C EVT1" })).not.toBeInTheDocument();
   });
 
   it("says why a row has no card", () => {
     showProjects([{ ...ROW, tasks: [] }, EMPTY]);
-    expect(screen.getByText("현재 범위에 입력·추가 요청이 없습니다.")).toBeInTheDocument();
-    expect(screen.getByText("추가한 System이 없습니다.")).toBeInTheDocument();
+    expect(screen.getByText("Nothing to enter or add in this range.")).toBeInTheDocument();
+    expect(screen.getByText("No Systems added yet.")).toBeInTheDocument();
   });
 
   it("writes the PRA Date, PRA 미정 and PRA 경과", () => {
@@ -168,24 +168,24 @@ describe("ProjectTable (S1 Project 기준)", () => {
       { ...ROW, projectId: 9, displayName: "옛칩", plmName: null, praDate: "2020-01-01" },
     ]);
     expect(screen.getByText("2099-07-22")).toBeInTheDocument();
-    expect(screen.getByText("PRA 미정")).toBeInTheDocument();
+    expect(screen.getByText("PRA not set")).toBeInTheDocument();
     const old = screen.getByRole("link", { name: "옛칩" }).closest("tr")!;
-    expect(within(old).getByText("PRA 경과")).toBeInTheDocument();
-    expect(screen.getAllByText("PRA 경과")).toHaveLength(1);
+    expect(within(old).getByText("PRA passed")).toBeInTheDocument();
+    expect(screen.getAllByText("PRA passed")).toHaveLength(1);
   });
 
   it("explains PRA Date from the header's help button", async () => {
     showProjects([ROW]);
-    await userEvent.hover(screen.getByRole("button", { name: "PRA Date 설명" }));
-    expect(await screen.findByRole("tooltip")).toHaveTextContent("PRA Date · 기본 지원 종료일");
+    await userEvent.hover(screen.getByRole("button", { name: "About PRA Date" }));
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("PRA Date · default support end");
   });
 
   it("opens the System preview and links [+ System 추가] to S4", async () => {
     const onPreview = vi.fn();
     showProjects([ROW], { onPreview });
-    await userEvent.click(screen.getByRole("button", { name: "A칩 System 보기" }));
+    await userEvent.click(screen.getByRole("button", { name: "View A칩 Systems" }));
     expect(onPreview).toHaveBeenCalledWith(ROW);
-    expect(screen.getByRole("link", { name: "A칩 System 추가" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Add System to A칩" })).toHaveAttribute(
       "href",
       "/projects/1/systems/new",
     );
@@ -252,35 +252,36 @@ describe("SystemTable (S1 System 기준)", () => {
     const onPick = showSystems([SYSTEM]);
     expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual([
       "System",
-      "추가된 Project · Revision",
-      "남은 일",
+      "Added to (Project · Revision)",
+      "To-do",
     ]);
     expect(screen.getByRole("link", { name: "Perf" })).toHaveAttribute("href", "/systems/7");
     const cell = screen.getByRole("link", { name: "Perf" }).closest("td")!;
     expect(cell).toHaveTextContent("Power");
-    expect(cell).toHaveTextContent("Revision별");
-    await userEvent.click(screen.getByRole("button", { name: "Perf Project에 추가" }));
+    expect(cell).toHaveTextContent("Per Revision");
+    await userEvent.click(screen.getByRole("button", { name: "Add Perf to a Project" }));
     expect(onPick).toHaveBeenCalledWith(SYSTEM);
   });
 
   it("groups the Registrations by Project, each → S5", () => {
     showSystems([SYSTEM]);
     expect(screen.getByRole("link", { name: "A칩" })).toHaveAttribute("href", "/projects/1");
-    expect(screen.getByRole("link", { name: "Perf A칩 EVT0 정보 입력" })).toHaveAttribute(
-      "href",
-      "/registrations/33",
-    );
+    expect(
+      screen.getByRole("link", { name: "Enter details for Perf in A칩 EVT0" }),
+    ).toHaveAttribute("href", "/registrations/33");
     // the unregistered cell is a 남은 일 card, not a Registration
-    expect(screen.queryByRole("link", { name: "Perf A칩 EVT1 정보 입력" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Enter details for Perf in A칩 EVT1" }),
+    ).not.toBeInTheDocument();
   });
 
   it("lists its 남은 일 by Project", () => {
     showSystems([SYSTEM]);
-    expect(screen.getByRole("link", { name: "A칩 EVT1 추가하기" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Add A칩 EVT1" })).toHaveAttribute(
       "href",
       "/projects/1/systems/new?revision=5&system=7",
     );
-    expect(screen.getByRole("link", { name: "B칩 EVT0 정보 입력" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Enter details for B칩 EVT0" })).toHaveAttribute(
       "href",
       "/registrations/40",
     );
@@ -297,14 +298,14 @@ describe("SystemTable (S1 System 기준)", () => {
     }));
     showSystems([{ ...SYSTEM, chips }]);
     expect(screen.queryByRole("link", { name: "P4" })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Project 모두 보기" }));
+    await userEvent.click(screen.getByRole("button", { name: "Show all Projects" }));
     expect(screen.getByRole("link", { name: "P4" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Project 목록 접기" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Show fewer Projects" })).toBeInTheDocument();
   });
 
   it("says when nothing is added or to do in range", () => {
     showSystems([{ ...SYSTEM, chips: [] }]);
-    expect(screen.getByText("현재 범위에 추가된 Project가 없습니다.")).toBeInTheDocument();
-    expect(screen.getByText("현재 범위에 입력·추가 요청이 없습니다.")).toBeInTheDocument();
+    expect(screen.getByText("Not added to any Project in this range.")).toBeInTheDocument();
+    expect(screen.getByText("Nothing to enter or add in this range.")).toBeInTheDocument();
   });
 });

@@ -45,11 +45,11 @@ export function RevisionHeaders({
   });
   const confirmDelete = (r: Revision) =>
     Modal.confirm({
-      title: `${r.name}을(를) 삭제할까요?`,
+      title: `Delete ${r.name}?`,
       content: removesRegistrations(registrationCounts[r.id] ?? 0) || undefined,
-      okText: "삭제",
+      okText: "Delete",
       okButtonProps: { danger: true },
-      cancelText: "취소",
+      cancelText: "Cancel",
       onOk: () => remove.mutateAsync(r.id),
     });
   const byId = new Map(revisions.map((r) => [String(r.id), r]));
@@ -63,8 +63,8 @@ export function RevisionHeaders({
         empty={
           empty ??
           (revisions.length === 0
-            ? "아직 Revision이 없습니다 · Revision별 System은 먼저 [+ Revision 추가]로 Revision을 추가한 뒤 System을 추가하세요"
-            : "Revision별로 추가된 System이 없습니다 · [+ System 추가]에서 추가하세요")
+            ? "No Revisions yet · Add one with [+ Add Revision] before adding per-Revision Systems"
+            : "No per-Revision Systems yet · Add them with [+ Add System]")
         }
         columns={revisions.map((r) => ({
           key: String(r.id),
@@ -76,8 +76,8 @@ export function RevisionHeaders({
                   trigger={["click"]}
                   menu={{
                     items: [
-                      { key: "rename", label: "이름 변경" },
-                      { key: "delete", label: "삭제", danger: true },
+                      { key: "rename", label: "Rename" },
+                      { key: "delete", label: "Delete", danger: true },
                     ],
                     onClick: ({ key }) => (key === "delete" ? confirmDelete(r) : setEditing(r)),
                   }}
@@ -86,7 +86,7 @@ export function RevisionHeaders({
                     size="small"
                     type="text"
                     icon={<MoreOutlined />}
-                    aria-label={`${r.name} 메뉴`}
+                    aria-label={`${r.name} menu`}
                   />
                 </Dropdown>
               </div>
@@ -123,15 +123,19 @@ function RenameDialog({
   return (
     <Modal
       open
-      title="Revision 이름 변경"
-      okText="저장"
-      cancelText="취소"
+      title="Rename Revision"
+      okText="Save"
+      cancelText="Cancel"
       okButtonProps={{ disabled: !name.trim(), loading: save.isPending }}
       onOk={() => save.mutate()}
       onCancel={onCancel}
     >
       <Form layout="vertical">
-        <Form.Item label="Revision 이름" htmlFor="rename-rev" extra="변경 이력이 남습니다">
+        <Form.Item
+          label="Revision name"
+          htmlFor="rename-rev"
+          extra="This change is recorded in history"
+        >
           <Input id="rename-rev" value={name} onChange={(e) => setName(e.target.value)} />
         </Form.Item>
       </Form>

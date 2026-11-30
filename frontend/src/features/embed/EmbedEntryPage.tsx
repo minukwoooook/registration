@@ -4,19 +4,18 @@ import { Navigate, useNavigate, useSearchParams } from "react-router";
 import { ApiError, apiFetch } from "../../api/client";
 import { useLookups } from "../../api/lookups";
 import type { EmbedLookup, Hub } from "../../api/types";
-import { josa } from "../../components/josa";
 import { InputStep } from "../registrations/SystemAddPage";
 
 const UNAVAILABLE: Record<string, string> = {
-  NOT_PUBLISHED: "발행된 버전 없음",
-  NOT_IN_USE: "사용 중지",
+  NOT_PUBLISHED: "Not published",
+  NOT_IN_USE: "Retired",
 };
 
 function problem(e: Error, projectCode: string, systemCode: string): string {
   const field = e instanceof ApiError ? e.fields[0]?.field : undefined;
-  if (field === "projectCode") return `Project ${josa(projectCode, "을/를")} 찾을 수 없습니다`;
-  if (field === "systemCode") return `System ${josa(systemCode, "을/를")} 찾을 수 없습니다`;
-  if (field === "revisionName") return "Revision별 System이라 Revision이 필요합니다";
+  if (field === "projectCode") return `Project ${projectCode} not found`;
+  if (field === "systemCode") return `System ${systemCode} not found`;
+  if (field === "revisionName") return "This is a per-Revision System, so a Revision is required";
   return e.message;
 }
 
@@ -53,20 +52,12 @@ export function EmbedEntryPage() {
   if (!entry.available) {
     const name = lookups.data?.systems.find((s) => s.systemId === entry.systemId)?.name;
     const reason = UNAVAILABLE[entry.unavailableReason ?? ""] ?? entry.unavailableReason;
-    return (
-      <Result
-        status="warning"
-        title={`${josa(name ?? systemCode, "은/는")} 추가할 수 없습니다(${reason})`}
-      />
-    );
+    return <Result status="warning" title={`${name ?? systemCode} can't be added (${reason})`} />;
   }
   if (hub.isError) return <Result status="warning" title={hub.error.message} />;
   const system = lookups.data?.systems.find((s) => s.systemId === entry.systemId);
   if (!hub.data || !lookups.data) return <Spin />;
-  if (!system)
-    return (
-      <Result status="warning" title={`System ${josa(systemCode, "을/를")} 찾을 수 없습니다`} />
-    );
+  if (!system) return <Result status="warning" title={`System ${systemCode} not found`} />;
   const pending = entry.scope === "PR" && entry.revisionId == null ? entry.revisionName! : null;
   return (
     <InputStep
@@ -79,7 +70,7 @@ export function EmbedEntryPage() {
       why={null}
       notice={
         pending
-          ? `${josa(pending, "은/는")} 이 Project에 아직 없습니다. 저장하면 Revision과 그 Revision의 기본 System이 함께 추가됩니다`
+          ? `${pending} doesn't exist in this Project yet. Saving adds the Revision and its Default Systems.`
           : undefined
       }
       onDone={(regId, saved) =>
@@ -87,7 +78,7 @@ export function EmbedEntryPage() {
       }
       onConflict={async (e) => {
         const again = await found.refetch();
-        if (again.data?.registrationId != null) message.info("다른 사용자가 먼저 추가했습니다");
+        if (again.data?.registrationId != null) message.info("Someone else added it first");
         else message.error(e.message);
       }}
     />

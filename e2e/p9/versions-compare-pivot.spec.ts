@@ -220,18 +220,18 @@ test("S12: compare three Projects' values — differences marked, a missing Item
       .getByRole("row", { name: new RegExp(prj.name) })
       .getByRole("checkbox")
       .check();
-  await app.getByRole("button", { name: "선택 3건 비교" }).click();
-  await expect(app.getByRole("tab", { name: "값 비교", selected: true })).toBeVisible();
+  await app.getByRole("button", { name: "Compare 3 selected" }).click();
+  await expect(app.getByRole("tab", { name: "Compare values", selected: true })).toBeVisible();
 
   const jira = app.getByRole("row", { name: /^Jira Key/ });
   await expect(jira.locator("td[data-base]")).toHaveText("J-A");
   await expect(jira.locator("td[data-diff]")).toHaveCount(1);
   await expect(jira.locator("td[data-diff]")).toHaveText("J-C");
   await expect(app.getByText("NPU", { exact: true })).toBeVisible();
-  await expect(app.getByText("Item 없음")).toHaveCount(2);
-  await expect(app.getByText("다른 값 2 · 한쪽에만 있는 Item 1")).toBeVisible();
+  await expect(app.getByText("No Items")).toHaveCount(2);
+  await expect(app.getByText("2 different values · 1 Items on one side only")).toBeVisible();
 
-  await app.getByRole("checkbox", { name: "차이만 보기" }).check();
+  await app.getByRole("checkbox", { name: "Differences only" }).check();
   await expect(app.getByRole("row", { name: /^Spec 경로/ })).toHaveCount(1); // NPU only
 });
 

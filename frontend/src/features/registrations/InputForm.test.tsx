@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import type { Form, FormInput, SubcatType } from "../../api/types";
+import { hangulIn } from "../../test/hangul";
 import { InputForm } from "./InputForm";
 import type { Runtime } from "./runtime";
 
@@ -104,25 +105,25 @@ describe("InputForm", () => {
   it("shows saved values, defaults and what is missing", () => {
     show();
     expect(screen.getByLabelText(/메모/)).toHaveValue("old");
-    expect(screen.getByLabelText(/Jira/)).toHaveAttribute("placeholder", "필수 입력");
-    expect(screen.getByText("최소 1개 · Item 1개")).toBeInTheDocument();
+    expect(screen.getByLabelText(/Jira/)).toHaveAttribute("placeholder", "Required");
+    expect(screen.getByText("At least 1 · 1 Item")).toBeInTheDocument();
   });
 
   it("shows an Item row collapsed with its status and values, and its fields when opened", async () => {
     show();
     const cpu = screen.getByText("CPU").closest("[data-item]") as HTMLElement;
-    expect(within(cpu).getByText("입력 완료")).toBeInTheDocument();
+    expect(within(cpu).getByText("Done")).toBeInTheDocument();
     expect(within(cpu).getByText("/cpu")).toBeInTheDocument();
     expect(within(cpu).queryByLabelText(/Spec/)).not.toBeInTheDocument();
     await userEvent.click(within(cpu).getByRole("button", { expanded: false }));
     expect(within(cpu).getByLabelText(/Spec/)).toHaveValue("/cpu");
-    expect(within(cpu).getByText("기본값")).toBeInTheDocument();
+    expect(within(cpu).getByText("Default")).toBeInTheDocument();
   });
 
   it("sends only the cells that changed", async () => {
     const { onSave } = show();
     await userEvent.type(screen.getByLabelText(/Jira/), "DV-A");
-    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(onSave).toHaveBeenCalledWith({
       changes: [{ inputKey: "jira_key", item: null, values: ["DV-A"] }],
       itemsAdded: [],
@@ -131,18 +132,18 @@ describe("InputForm", () => {
   });
 
   it("can save without changes when asked (a new Registration made of defaults)", async () => {
-    const { onSave } = show(FORM, { saveUnchanged: true, saveLabel: "저장하고 추가" });
-    await userEvent.click(screen.getByRole("button", { name: "저장하고 추가" }));
+    const { onSave } = show(FORM, { saveUnchanged: true, saveLabel: "Save and add" });
+    await userEvent.click(screen.getByRole("button", { name: "Save and add" }));
     expect(onSave).toHaveBeenCalledWith({ changes: [], itemsAdded: [], itemsRemoved: [] });
   });
 
   it("tells a System without Inputs is complete once registered, and still saves", async () => {
     const empty = { ...FORM, sections: [], items: [], values: [], missing: [] };
-    const { onSave } = show(empty, { saveUnchanged: true, saveLabel: "저장하고 추가" });
+    const { onSave } = show(empty, { saveUnchanged: true, saveLabel: "Save and add" });
     expect(
-      screen.getByText("입력 항목이 없는 System입니다. 추가만으로 등록 완료됩니다."),
+      screen.getByText("This System has no inputs. Adding it makes it Registered."),
     ).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "저장하고 추가" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save and add" }));
     expect(onSave).toHaveBeenCalledWith({ changes: [], itemsAdded: [], itemsRemoved: [] });
   });
 
@@ -153,31 +154,31 @@ describe("InputForm", () => {
     expect(onDirtyChange).toHaveBeenLastCalledWith(true);
     await userEvent.type(memo, "{backspace}");
     expect(onDirtyChange).toHaveBeenLastCalledWith(false);
-    expect(screen.getByRole("button", { name: "저장됨 ✓" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Saved ✓" })).toBeDisabled();
   });
 
   it("shows 저장됨 ✓ instead of a dead 저장 while nothing has changed, 저장 once it has", async () => {
     show();
-    expect(screen.getByRole("button", { name: "저장됨 ✓" })).toBeDisabled();
-    expect(screen.queryByRole("button", { name: "저장" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Saved ✓" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
     await userEvent.type(screen.getByLabelText(/메모/), "x");
-    expect(screen.getByRole("button", { name: "저장" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
   });
 
   it("keeps the custom label when saving without changes is allowed (S4)", () => {
-    show(FORM, { saveUnchanged: true, saveLabel: "저장하고 추가" });
-    expect(screen.getByRole("button", { name: "저장하고 추가" })).toBeEnabled();
-    expect(screen.queryByText("저장됨 ✓")).not.toBeInTheDocument();
+    show(FORM, { saveUnchanged: true, saveLabel: "Save and add" });
+    expect(screen.getByRole("button", { name: "Save and add" })).toBeEnabled();
+    expect(screen.queryByText("Saved ✓")).not.toBeInTheDocument();
   });
 
   it("adds a User Defined Item and saves its values with it", async () => {
     const { onSave } = show();
-    await userEvent.type(screen.getByLabelText("Item 이름"), "GPU");
-    await userEvent.click(screen.getByRole("button", { name: "Item 추가" }));
+    await userEvent.type(screen.getByLabelText("Item name"), "GPU");
+    await userEvent.click(screen.getByRole("button", { name: "Add Item" }));
     const gpu = screen.getByText("GPU").closest("[data-item]")!;
     // A new card opens by itself (spec.md → 입력 폼 → User Defined Item 추가 영역).
     await userEvent.type(within(gpu as HTMLElement).getByLabelText(/Spec/), "/gpu");
-    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(onSave).toHaveBeenCalledWith({
       changes: [{ inputKey: "spec", item: "GPU", values: ["/gpu"] }],
       itemsAdded: [{ sectionKey: "items", name: "GPU" }],
@@ -199,40 +200,40 @@ describe("InputForm", () => {
 
     it("words the add area with the Item label, shows the guidance and the example", () => {
       show(guided(DASHBOARD));
-      const name = screen.getByLabelText("Dashboard 이름");
+      const name = screen.getByLabelText("Dashboard name");
       expect(name).toHaveAttribute("placeholder", "예: ABC 버그 현황");
       expect(name).toHaveAccessibleDescription(/같은 Jira Project라도/);
       expect(screen.getByText(/JQL별로 추가하세요/)).toBeVisible();
-      expect(screen.getByRole("button", { name: "Dashboard 추가" })).toBeInTheDocument();
-      expect(screen.getByText("최소 1개 · Dashboard 1개")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Add Dashboard" })).toBeInTheDocument();
+      expect(screen.getByText("At least 1 · 1 Dashboard")).toBeInTheDocument();
     });
 
     it("falls back to Item and '<label> 이름' when the guidance is not set", () => {
       show(guided({ itemLabel: "Board" }));
-      expect(screen.getByLabelText("Board 이름")).toHaveAttribute("placeholder", "Board 이름");
+      expect(screen.getByLabelText("Board name")).toHaveAttribute("placeholder", "Board name");
       show(guided({}), {});
-      expect(screen.getAllByLabelText("Item 이름").at(-1)).toHaveAttribute(
+      expect(screen.getAllByLabelText("Item name").at(-1)).toHaveAttribute(
         "placeholder",
-        "Item 이름",
+        "Item name",
       );
     });
 
     it("tells what is missing without particles, from minItems", () => {
       show(guided({ ...DASHBOARD, minItems: 2 }, []));
-      expect(screen.getByText("추가한 Dashboard 없음")).toBeInTheDocument();
-      expect(screen.getByText("위에서 이름을 입력해 추가하세요")).toBeInTheDocument();
-      expect(screen.getByText("Dashboard 2개 이상 필요")).toBeInTheDocument();
+      expect(screen.getByText("No Dashboard yet")).toBeInTheDocument();
+      expect(screen.getByText("Type a name above to add one")).toBeInTheDocument();
+      expect(screen.getByText("Add at least 2 Dashboard")).toBeInTheDocument();
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
 
     it("has no shortage line when no Item is required", () => {
       show(guided({ ...DASHBOARD, minItems: 0 }, []));
-      expect(screen.queryByText(/개 이상 필요/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Add at least/)).not.toBeInTheDocument();
     });
 
     it("adds with Enter, but not while a Korean word is being composed", async () => {
       const { onSave } = show(guided(DASHBOARD));
-      const name = screen.getByLabelText("Dashboard 이름");
+      const name = screen.getByLabelText("Dashboard name");
       await userEvent.type(name, "버그");
       name.dispatchEvent(
         new KeyboardEvent("keydown", { key: "Enter", bubbles: true, isComposing: true }),
@@ -241,26 +242,26 @@ describe("InputForm", () => {
       await userEvent.type(name, "{Enter}");
       expect(screen.getByText("버그", { selector: "b" })).toBeInTheDocument();
       expect(name).toHaveValue("");
-      await userEvent.click(screen.getByRole("button", { name: "저장" }));
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
       expect(onSave.mock.calls[0][0].itemsAdded).toEqual([{ sectionKey: "items", name: "버그" }]);
     });
 
     it("cannot add a blank name and says why a duplicate is not added", async () => {
       show(guided(DASHBOARD));
-      const add = screen.getByRole("button", { name: "Dashboard 추가" });
+      const add = screen.getByRole("button", { name: "Add Dashboard" });
       expect(add).toBeDisabled();
-      await userEvent.type(screen.getByLabelText("Dashboard 이름"), "   ");
+      await userEvent.type(screen.getByLabelText("Dashboard name"), "   ");
       expect(add).toBeDisabled();
-      await userEvent.clear(screen.getByLabelText("Dashboard 이름"));
-      await userEvent.type(screen.getByLabelText("Dashboard 이름"), " CPU ");
-      expect(screen.getByText("이미 추가한 이름입니다. 다른 이름을 입력하세요.")).toBeVisible();
+      await userEvent.clear(screen.getByLabelText("Dashboard name"));
+      await userEvent.type(screen.getByLabelText("Dashboard name"), " CPU ");
+      expect(screen.getByText("That name is already added. Enter a different one.")).toBeVisible();
       expect(add).toBeDisabled();
-      expect(screen.getByLabelText("Dashboard 이름")).toHaveAttribute("aria-invalid", "true");
+      expect(screen.getByLabelText("Dashboard name")).toHaveAttribute("aria-invalid", "true");
     });
 
     it("opens the new card and focuses its first Input", async () => {
       show(guided(DASHBOARD));
-      await userEvent.type(screen.getByLabelText("Dashboard 이름"), "버그{Enter}");
+      await userEvent.type(screen.getByLabelText("Dashboard name"), "버그{Enter}");
       const card = screen.getByText("버그", { selector: "b" }).closest("[data-item]")!;
       expect(within(card as HTMLElement).getByRole("button", { expanded: true })).toBeVisible();
       expect(within(card as HTMLElement).getByLabelText(/Spec/)).toHaveFocus();
@@ -268,15 +269,15 @@ describe("InputForm", () => {
 
     it("adds an Item in the preview without a sample Project", async () => {
       show(guided(DASHBOARD), { preview: true });
-      await userEvent.type(screen.getByLabelText("Dashboard 이름"), "버그{Enter}");
+      await userEvent.type(screen.getByLabelText("Dashboard name"), "버그{Enter}");
       expect(screen.getByText("버그", { selector: "b" })).toBeInTheDocument();
     });
   });
 
   it("removes an Item", async () => {
     const { onSave } = show();
-    await userEvent.click(screen.getByRole("button", { name: "CPU 삭제" }));
-    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    await userEvent.click(screen.getByRole("button", { name: "Remove CPU" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(onSave).toHaveBeenCalledWith({
       changes: [],
       itemsAdded: [],
@@ -286,12 +287,12 @@ describe("InputForm", () => {
 
   it("has no save button as a preview", () => {
     show(FORM, { preview: true });
-    expect(screen.queryByRole("button", { name: "저장" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
   });
 
   it("shows the reason a cell was refused", () => {
     show(FORM, { errors: [{ inputKey: "jira_key", item: null, reason: "REGEX_MISMATCH" }] });
-    expect(screen.getByText("형식이 맞지 않습니다")).toBeInTheDocument();
+    expect(screen.getByText("Invalid format")).toBeInTheDocument();
   });
 });
 
@@ -351,9 +352,9 @@ describe("InputForm runtime (P5)", () => {
   it("keeps a query option closed until the Input it reads is filled", async () => {
     const runtime = fakeRuntime();
     show(withCommon(queryInput("pd", "DROPDOWN")), { runtime });
-    expect(screen.getByText("Jira을(를) 먼저 입력하세요")).toBeInTheDocument();
+    expect(screen.getByText("Enter Jira first")).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText(/Jira/), "DV-A");
-    expect(screen.queryByText("Jira을(를) 먼저 입력하세요")).not.toBeInTheDocument();
+    expect(screen.queryByText("Enter Jira first")).not.toBeInTheDocument();
   });
 
   it("lists a query Dropdown with the unsaved value and saves the pick", async () => {
@@ -366,7 +367,7 @@ describe("InputForm runtime (P5)", () => {
       common: { jira_key: "DV-A" },
       item: {},
     });
-    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(onSave).toHaveBeenCalledWith({
       changes: [
         { inputKey: "jira_key", item: null, values: ["DV-A"] },
@@ -381,14 +382,14 @@ describe("InputForm runtime (P5)", () => {
     const runtime = fakeRuntime();
     const { onSave } = show(withCommon(queryInput("mods", "BUTTON", true)), { runtime });
     await userEvent.type(screen.getByLabelText(/Jira/), "DV-A");
-    expect(screen.getByText("선택 없음")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "담당 모듈 조회" }));
+    expect(screen.getByText("Nothing selected")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Look up 담당 모듈" }));
     const dialog = await screen.findByRole("dialog", { name: "담당 모듈" });
     await userEvent.click(within(dialog).getByLabelText("Core"));
     await userEvent.click(within(dialog).getByLabelText("L2"));
-    await userEvent.click(within(dialog).getByRole("button", { name: "선택" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Select" }));
     expect(screen.getByText("Core")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(onSave.mock.calls[0][0].changes).toContainEqual({
       inputKey: "mods",
       item: null,
@@ -419,7 +420,7 @@ describe("InputForm runtime (P5)", () => {
     await userEvent.type(screen.getByLabelText(/Jira/), "DV-A");
     await userEvent.click(screen.getByRole("checkbox", { name: /권한 확인/ }));
     expect(await screen.findByRole("checkbox", { name: /권한 확인/ })).toBeChecked();
-    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(onSave.mock.calls[0][0].changes).toContainEqual({
       inputKey: "perm_ok",
       item: null,
@@ -447,18 +448,18 @@ describe("InputForm runtime (P5)", () => {
     const runtime = fakeRuntime();
     const { onSave } = show(blockForm, { runtime });
     const gpu = screen.getByText("GPU").closest("[data-item]") as HTMLElement;
-    expect(within(gpu).getByText("목록에 없음")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Item 추가" })).not.toBeInTheDocument();
+    expect(within(gpu).getByText("Not in list")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add Item" })).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: "+ Block 선택" }));
-    const dialog = await screen.findByRole("dialog", { name: "Block 선택" });
+    await userEvent.click(screen.getByRole("button", { name: "+ Choose Block" }));
+    const dialog = await screen.findByRole("dialog", { name: "Choose Block" });
     await userEvent.click(within(dialog).getByLabelText("CPU cluster"));
-    await userEvent.click(within(dialog).getByRole("button", { name: "추가" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Add" }));
     expect(runtime.candidates).toHaveBeenCalledWith("blk", {
       common: {},
       item: {},
     });
-    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(onSave).toHaveBeenCalledWith({
       changes: [],
       itemsAdded: [{ sectionKey: "blk", name: "CPU" }],
@@ -477,7 +478,7 @@ describe("InputForm runtime (P5)", () => {
     });
     expect(screen.getByLabelText(/Jira/)).toHaveValue("DV-C");
     expect(screen.getByText("NPU")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(onSave).toHaveBeenCalledWith({
       changes: [{ inputKey: "jira_key", item: null, values: ["DV-C"], source: "COPY" }],
       itemsAdded: [{ sectionKey: "items", name: "NPU" }],
@@ -517,11 +518,13 @@ describe("InputForm runtime (P5)", () => {
     };
     show(form);
     expect(screen.getByLabelText(/경로/)).toHaveAttribute("readonly");
-    expect(screen.getByText("선행 값 없음 · 선행 System에서 입력하세요")).toBeInTheDocument();
+    expect(
+      screen.getByText("Predecessor value missing · Fill it in the predecessor System"),
+    ).toBeInTheDocument();
     // The CPU card counts its Link as missing although a copied value is kept.
-    expect(screen.getByText("입력 필요 1")).toBeInTheDocument();
+    expect(screen.getByText("1 to fill")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /CPU/, expanded: false }));
-    expect(screen.getByText("선행이 비활성 · 연결이 끊겼습니다")).toBeInTheDocument();
+    expect(screen.getByText("Predecessor deactivated · Link broken")).toBeInTheDocument();
   });
 
   describe("blocked Link exits and focus (spec.md → 막힌 Link 안내)", () => {
@@ -564,12 +567,12 @@ describe("InputForm runtime (P5)", () => {
         },
         { linkExits: { projectId: 1, revisionId: 5 } },
       );
-      expect(screen.getByRole("link", { name: "Zeta 추가 →" })).toHaveAttribute(
+      expect(screen.getByRole("link", { name: "Add Zeta →" })).toHaveAttribute(
         "href",
         "/projects/1/systems/new?revision=5&system=9",
       );
       await userEvent.click(screen.getByRole("button", { name: /CPU/, expanded: false }));
-      expect(screen.getByRole("link", { name: "Zeta에서 입력 →" })).toHaveAttribute(
+      expect(screen.getByRole("link", { name: "Enter in Zeta →" })).toHaveAttribute(
         "href",
         "/registrations/20?focus=o&item=CPU",
       );
@@ -591,7 +594,9 @@ describe("InputForm runtime (P5)", () => {
         },
         {},
       );
-      expect(screen.getByText("선행 값 없음 · 선행 System에서 입력하세요")).toBeInTheDocument();
+      expect(
+        screen.getByText("Predecessor value missing · Fill it in the predecessor System"),
+      ).toBeInTheDocument();
       expect(screen.queryByRole("link")).not.toBeInTheDocument();
     });
 
@@ -678,19 +683,23 @@ describe("InputForm zones (P9zg)", () => {
 
   it("counts the saved missing list per zone: N left, ✓, or nothing without required Inputs", () => {
     show(ZONED);
-    expect(within(zone("Common")).getByText("필수 1개 남음")).toBeInTheDocument();
-    expect(within(zone("Regression")).getByText("필수 2개 남음")).toBeInTheDocument();
-    expect(within(zone("Environment")).getByLabelText("필수 입력 완료")).toBeInTheDocument();
-    expect(within(zone("Notes")).queryByText(/남음/)).not.toBeInTheDocument();
-    expect(within(zone("Notes")).queryByLabelText("필수 입력 완료")).not.toBeInTheDocument();
+    expect(within(zone("Common")).getByText("1 required left")).toBeInTheDocument();
+    expect(within(zone("Regression")).getByText("2 required left")).toBeInTheDocument();
+    expect(
+      within(zone("Environment")).getByLabelText("All required fields filled"),
+    ).toBeInTheDocument();
+    expect(within(zone("Notes")).queryByText(/required left/)).not.toBeInTheDocument();
+    expect(
+      within(zone("Notes")).queryByLabelText("All required fields filled"),
+    ).not.toBeInTheDocument();
     // MIN_ITEMS counts the Items short (2 - 1) in the Item zone, plus CPU's empty Spec.
-    expect(within(zone("모듈별")).getByText("필수 2개 남음")).toBeInTheDocument();
+    expect(within(zone("모듈별")).getByText("2 required left")).toBeInTheDocument();
   });
 
   it("keeps the counts until the next save, whatever is typed", async () => {
     show(ZONED);
     await userEvent.type(screen.getByLabelText(/Reg A/), "v");
-    expect(within(zone("Regression")).getByText("필수 2개 남음")).toBeInTheDocument();
+    expect(within(zone("Regression")).getByText("2 required left")).toBeInTheDocument();
   });
 
   it.each([
@@ -703,26 +712,26 @@ describe("InputForm zones (P9zg)", () => {
     ["the S8 preview", ZONED, { preview: true }],
   ])("hides the counts and Item card states on %s", (_, form, extra) => {
     show(form, extra);
-    expect(screen.queryByText(/남음/)).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("필수 입력 완료")).not.toBeInTheDocument();
-    expect(screen.queryByText(/입력 필요 \d/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/required left/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("All required fields filled")).not.toBeInTheDocument();
+    expect(screen.queryByText(/\d to fill/)).not.toBeInTheDocument();
   });
 
   it("states an Item card from the saved missing list, not from what is typed", async () => {
     show(ZONED);
     const cpu = screen.getByText("CPU").closest("[data-item]") as HTMLElement;
-    expect(within(cpu).getByText("입력 필요 1")).toBeInTheDocument();
+    expect(within(cpu).getByText("1 to fill")).toBeInTheDocument();
     await userEvent.click(within(cpu).getByRole("button", { expanded: false }));
     await userEvent.type(within(cpu).getByLabelText(/Spec/), "x");
-    expect(within(cpu).getByText("입력 필요 1")).toBeInTheDocument();
+    expect(within(cpu).getByText("1 to fill")).toBeInTheDocument();
   });
 
   it("shows no state on an Item card not saved yet", async () => {
     show(ZONED);
-    await userEvent.type(screen.getByLabelText("Item 이름"), "GPU");
-    await userEvent.click(screen.getByRole("button", { name: "Item 추가" }));
+    await userEvent.type(screen.getByLabelText("Item name"), "GPU");
+    await userEvent.click(screen.getByRole("button", { name: "Add Item" }));
     const gpu = screen.getByText("GPU").closest("[data-item]") as HTMLElement;
-    expect(within(gpu).queryByText(/입력 (필요|완료)/)).not.toBeInTheDocument();
+    expect(within(gpu).queryByText(/\d to fill|^Done$/)).not.toBeInTheDocument();
   });
 
   describe("form sheet (P9zm)", () => {
@@ -731,11 +740,11 @@ describe("InputForm zones (P9zg)", () => {
       [...sheet().querySelectorAll("[data-input]")].map((f) => f.parentElement!);
 
     it("draws the zones and the save row inside one sheet", () => {
-      show(ZONED, { extraActions: <button>나중에 입력</button> });
+      show(ZONED, { extraActions: <button>Enter later</button> });
       expect(sheet()).toContainElement(zone("Common"));
       expect(sheet()).toContainElement(zone("모듈별"));
-      expect(sheet()).toContainElement(screen.getByRole("button", { name: "나중에 입력" }));
-      expect(sheet()).toContainElement(screen.getByRole("button", { name: /저장됨/ }));
+      expect(sheet()).toContainElement(screen.getByRole("button", { name: "Enter later" }));
+      expect(sheet()).toContainElement(screen.getByRole("button", { name: /Saved ✓/ }));
     });
 
     it("stacks the Inputs in one column in a zone and in an opened Item", async () => {
@@ -767,5 +776,66 @@ describe("InputForm zones (P9zg)", () => {
   it("has no Input Group move buttons on the PM screen", () => {
     show(ZONED);
     expect(screen.queryByRole("button", { name: /위로|아래로/ })).not.toBeInTheDocument();
+  });
+});
+
+// P9zze (ADR-0040): the form's own words are in English (S5, the S4 input step and the S8
+// preview share it). Data keeps its own language: the ADMIN's Section names and labels.
+describe("InputForm in English (P9zze)", () => {
+  const DATA = ["공통", "모듈별", "메모", "Block별"];
+  const MIXED: Form = {
+    ...FORM,
+    sections: [
+      {
+        ...FORM.sections[0],
+        inputs: [
+          text("jira_key", "Jira", true),
+          { ...text("env", "Env", true), inputGroup: "Env" },
+        ],
+      },
+      { ...FORM.sections[1], minItems: 2 },
+      {
+        sectionKey: "blk",
+        name: "Block별",
+        subcatType: "BLOCK",
+        minItems: 0,
+        inputs: [text("b", "B")],
+      },
+      {
+        sectionKey: "none",
+        name: "Board",
+        subcatType: "UD",
+        minItems: 1,
+        inputs: [text("n", "N")],
+      },
+    ],
+    items: [...FORM.items, { sectionKey: "blk", name: "GPU", inSourceList: false }],
+    values: [{ inputKey: "env", item: null, values: ["x"], source: "USER" }],
+    missing: [
+      { sectionKey: "common", inputKey: "jira_key", item: null, cause: "DIRECT", detail: null },
+      { sectionKey: "items", inputKey: "spec", item: "CPU", cause: "DIRECT", detail: null },
+    ],
+  };
+
+  it("shows no Korean in zones, Item cards, the add area and its errors", async () => {
+    show(MIXED, { runtime: fakeRuntime() });
+    expect(hangulIn(document.body, DATA)).toEqual([]);
+    const name = screen.getAllByLabelText("Item name")[0];
+    await userEvent.type(name, "CPU{Enter}");
+    await screen.findByText("That name is already added. Enter a different one.");
+    expect(hangulIn(document.body, DATA)).toEqual([]);
+  });
+
+  it("shows no Korean in the Block picker", async () => {
+    show(MIXED, { runtime: fakeRuntime() });
+    await userEvent.click(screen.getByRole("button", { name: "+ Choose Block" }));
+    await screen.findByLabelText("CPU cluster");
+    expect(hangulIn(document.body, DATA)).toEqual([]);
+  });
+
+  it("shows no Korean for a System without Inputs", () => {
+    show({ ...FORM, sections: [], items: [], values: [], missing: [] });
+    expect(screen.getByText(/This System has no inputs/)).toBeInTheDocument();
+    expect(hangulIn(document.body, DATA)).toEqual([]);
   });
 });

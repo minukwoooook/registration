@@ -150,17 +150,17 @@ test("S1 and S6 narrow rows and counts to the System Group", async ({
   let app = await open(page, `/overview?q=P9A-&group=${group}&summary=1`);
   // ADR-0038: the range shows on [상세 필터] and under the table, not in an alert bar.
   await expect(
-    app.getByRole("button", { name: "상세 필터 적용 중" }),
+    app.getByRole("button", { name: "More filters (on)" }),
   ).toBeVisible();
   await expect(
-    app.getByText(`진행 중 Project 1개 · ${group}`, { exact: true }),
+    app.getByText(`1 ongoing Project · ${group}`, { exact: true }),
   ).toBeVisible();
   const row = app.getByRole("row", { name: new RegExp(both.code) });
   await expect(row).toBeVisible();
-  const stats = app.getByRole("region", { name: "현황 요약" });
+  const stats = app.getByRole("region", { name: "Summary" });
   await expect(stats).toContainText("Project1");
-  await expect(stats).toContainText("등록 완료1");
-  await expect(stats).toContainText("입력 필요0");
+  await expect(stats).toContainText("Registered1");
+  await expect(stats).toContainText("Needs input0");
   await expect(
     app.getByRole("row", { name: new RegExp(otherOnly.code) }),
   ).toHaveCount(0);
@@ -170,7 +170,7 @@ test("S1 and S6 narrow rows and counts to the System Group", async ({
 
   app = await open(page, "/overview?q=P9A-&group=__NONE__");
   await expect(
-    app.getByText("진행 중 Project 1개 · 미분류", { exact: true }),
+    app.getByText("1 ongoing Project · Ungrouped", { exact: true }),
   ).toBeVisible();
   await expect(
     app.getByRole("row", { name: new RegExp(looseOnly.code) }),
@@ -182,7 +182,7 @@ test("S1 and S6 narrow rows and counts to the System Group", async ({
   // S6: the group narrows columns and hides rows without its cells.
   app = await open(page, `/health?group=${group}`);
   const heatRow = app.getByRole("row", { name: new RegExp(both.name) });
-  await expect(heatRow.getByLabel(`${grouped.name}: 정상`)).toBeVisible();
+  await expect(heatRow.getByLabel(`${grouped.name}: Healthy`)).toBeVisible();
   await expect(heatRow.getByLabel(new RegExp(`^${other.name}:`))).toHaveCount(
     0,
   );

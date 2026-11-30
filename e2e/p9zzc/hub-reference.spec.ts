@@ -95,30 +95,30 @@ test("the 남은 일 list folds past three lines and one search filters both tab
 }) => {
   const { prj, need, bus } = await wideHub(request);
   const app = await open(page, `/projects/${prj.id}`);
-  const panel = app.getByRole("region", { name: "남은 일" });
+  const panel = app.getByRole("region", { name: "To-do" });
 
-  await expect(panel.getByRole("group", { name: "남은 일 집계" })).toHaveText(
-    "입력 필요5",
+  await expect(panel.getByRole("group", { name: "To-do counts" })).toHaveText(
+    "Needs input5",
   );
   await expect(panel.getByRole("listitem")).toHaveCount(3);
-  await expect(panel.getByText("3 / 5개 표시")).toBeVisible();
-  await panel.getByRole("button", { name: "모두 보기 (5개)" }).click();
+  await expect(panel.getByText("Showing 3 of 5")).toBeVisible();
+  await panel.getByRole("button", { name: "Show all (5)" }).click();
   await expect(panel.getByRole("listitem")).toHaveCount(5);
-  await panel.getByRole("button", { name: "접기" }).click();
+  await panel.getByRole("button", { name: "Show less" }).click();
   await expect(panel.getByRole("listitem")).toHaveCount(3);
 
   const counts = app.getByRole("search").getByRole("status");
-  await expect(counts).toHaveText("공통 1개 · Revision별 2개");
-  await app.getByLabel("System 찾기").fill(need.name.slice(0, 7).toLowerCase());
-  await expect(counts).toHaveText("공통 0개 · Revision별 1개");
+  await expect(counts).toHaveText("1 per Project · 2 per Revision");
+  await app.getByLabel("Find System").fill(need.name.slice(0, 7).toLowerCase());
+  await expect(counts).toHaveText("0 per Project · 1 per Revision");
   await expect(
-    app.getByText("공통 System에서 검색 결과가 없습니다"),
+    app.getByText("No per-Project Systems match"),
   ).toBeVisible();
   await expect(app.getByRole("row").filter({ hasText: bus.name })).toHaveCount(
     0,
   );
-  await app.getByRole("button", { name: "검색어 지우기" }).click();
-  await expect(counts).toHaveText("공통 1개 · Revision별 2개");
+  await app.getByRole("button", { name: "Clear search" }).click();
+  await expect(counts).toHaveText("1 per Project · 2 per Revision");
 });
 
 test("back from S5, the pressed [수정] has the focus and the matrix keeps its scroll", async ({
@@ -128,7 +128,7 @@ test("back from S5, the pressed [수정] has the focus and the matrix keeps its 
   const { prj, need } = await wideHub(request);
   const app = await open(page, `/projects/${prj.id}`);
   const scroller = app.getByRole("region", {
-    name: "Revision별 System 표 스크롤",
+    name: "Per-Revision Systems table, scrollable",
   });
   await scroller.evaluate((el) => (el.scrollLeft = 400));
   const left = await scroller.evaluate((el) => el.scrollLeft);
@@ -141,13 +141,13 @@ test("back from S5, the pressed [수정] has the focus and the matrix keeps its 
   expect(box!.x).toBeGreaterThan(frame!.x);
   expect(box!.x).toBeLessThan(frame!.x + 400);
 
-  await scroller.getByRole("link", { name: `${need.name} DVT0 수정` }).click();
+  await scroller.getByRole("link", { name: `Edit ${need.name} DVT0` }).click();
   await expect(page.getByTestId("route")).toContainText("/registrations/");
-  await app.getByRole("link", { name: /Project 현황으로 이동$/ }).click();
+  await app.getByRole("link", { name: /Project page$/ }).click();
   await expect(page.getByTestId("route")).toContainText(`/projects/${prj.id}`);
 
   await expect(
-    scroller.getByRole("link", { name: `${need.name} DVT0 수정` }),
+    scroller.getByRole("link", { name: `Edit ${need.name} DVT0` }),
   ).toBeFocused();
   await expect.poll(() => scroller.evaluate((el) => el.scrollLeft)).toBe(left);
 });
@@ -158,13 +158,13 @@ test("back from adding a cell, the same cell's [수정] has the focus", async ({
 }) => {
   const { prj, done } = await wideHub(request);
   const app = await open(page, `/projects/${prj.id}`);
-  await app.getByRole("link", { name: `${done.name} EVT1 추가` }).click();
+  await app.getByRole("link", { name: `Add ${done.name} EVT1` }).click();
   await expect(app.getByRole("heading", { name: done.name })).toBeVisible();
-  await app.getByRole("button", { name: "저장하고 추가" }).click();
+  await app.getByRole("button", { name: "Save and add" }).click();
   await expect(page.getByTestId("route")).toContainText("/registrations/");
-  await app.getByRole("link", { name: /Project 현황으로 이동$/ }).click();
+  await app.getByRole("link", { name: /Project page$/ }).click();
 
   await expect(
-    app.getByRole("link", { name: `${done.name} EVT1 수정` }),
+    app.getByRole("link", { name: `Edit ${done.name} EVT1` }),
   ).toBeFocused();
 });

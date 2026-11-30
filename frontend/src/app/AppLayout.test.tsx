@@ -48,9 +48,9 @@ describe("AppLayout", () => {
     renderLayout();
     expect(await screen.findByText("김하늘")).toBeInTheDocument();
     expect(screen.getByText("SoC개발팀")).toBeInTheDocument();
-    expect(screen.getByText("Project System 현황")).toBeInTheDocument();
-    expect(screen.getByText("시스템 현황")).toBeInTheDocument();
-    expect(screen.getByText("Project 추가")).toBeInTheDocument();
+    expect(screen.getByText("Project Systems")).toBeInTheDocument();
+    expect(screen.getByText("System Health")).toBeInTheDocument();
+    expect(screen.getByText("Add Project")).toBeInTheDocument();
     expect(screen.queryByText("ADMIN ▾")).not.toBeInTheDocument();
     expect(screen.getByText("overview page")).toBeInTheDocument();
   });
@@ -79,7 +79,7 @@ describe("AppLayout", () => {
       ),
     );
     renderLayout();
-    expect(await screen.findByText("사용자 정보를 확인할 수 없습니다")).toBeInTheDocument();
+    expect(await screen.findByText("We couldn't identify you")).toBeInTheDocument();
     expect(screen.queryByText("overview page")).not.toBeInTheDocument();
   });
 });
@@ -96,7 +96,7 @@ describe("AppLayout in a System page popup (S5-E · ADR-0037)", () => {
     server.use(me(false));
     renderLayout(path);
     expect(await screen.findByText(page)).toBeInTheDocument();
-    expect(screen.queryByText("Project System 현황")).not.toBeInTheDocument();
+    expect(screen.queryByText("Project Systems")).not.toBeInTheDocument();
     expect(screen.queryByText("김하늘")).not.toBeInTheDocument();
   });
 
@@ -110,8 +110,8 @@ describe("AppLayout in a System page popup (S5-E · ADR-0037)", () => {
     setEmbedEntry("/embed/registration?projectCode=P1");
     server.use(me(false));
     renderLayout(path);
-    expect(await screen.findByText("팝업에서는 열 수 없는 화면입니다")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "← 돌아가기" })).toBeInTheDocument();
+    expect(await screen.findByText("This page can't be opened in a pop-up")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "← Back" })).toBeInTheDocument();
     expect(screen.queryByText(/page$/)).not.toBeInTheDocument();
   });
 });

@@ -59,11 +59,11 @@ def test_body_starts_with_the_direct_access_link():
 
 def test_body_has_a_status_badge_and_a_header_row_per_section():
     html = body([BodySection("Basics", False, [BodyRow(None, "Owner", ["kim"])])])
-    assert ">등록 완료<" in html
-    assert "등록 완료 시각" in html and "입력 완료" not in html
-    assert "등록이 완료되었습니다." in html
-    assert "System이 처음 등록 완료되면 자동으로 발송되는 메일입니다." in html
-    assert ">Input<" in html and ">값<" in html
+    assert ">Registered<" in html
+    assert "Registered at" in html and "입력 완료" not in html
+    assert "Sys A is now Registered." in html
+    assert "This email is sent automatically the first time a System becomes Registered." in html
+    assert ">Input<" in html and ">Value<" in html
 
 
 def test_body_shows_project_revision_system_and_time():
@@ -86,9 +86,9 @@ def test_common_sections_are_merged_under_one_input_heading():
             BodySection("Extras", False, [BodyRow(None, "Note", ["x"])]),
         ]
     )
-    assert html.count("입력 정보") == 1
+    assert html.count("Details") == 1
     assert "Basics" not in html and "Extras" not in html
-    order = [html.index(t) for t in ("입력 정보", "Owner", "kim", "Tier", "Note")]
+    order = [html.index(t) for t in ("Details", "Owner", "kim", "Tier", "Note")]
     assert order == sorted(order)
     assert html.count(">Input<") == 1  # one table
 
@@ -100,14 +100,14 @@ def test_item_sections_follow_the_common_inputs_under_the_same_heading():
             BodySection("Basics", False, [BodyRow(None, "Owner", ["kim"])]),
         ]
     )
-    assert html.count("입력 정보") == 1
-    order = [html.index(t) for t in ("입력 정보", "Owner", "Ports", "eth0", "10G")]
+    assert html.count("Details") == 1
+    order = [html.index(t) for t in ("Details", "Owner", "Ports", "eth0", "10G")]
     assert order == sorted(order)
 
 
 def test_only_item_sections_still_get_the_input_heading():
     html = body([BodySection("Ports", True, [BodyRow("eth0", "Speed", ["10G"])])])
-    assert html.index("입력 정보") < html.index("Ports")
+    assert html.index("Details") < html.index("Ports")
 
 
 def test_input_names_do_not_wrap():
@@ -127,7 +127,7 @@ def test_multiple_values_are_joined_and_an_empty_one_is_marked():
         [BodySection("S", False, [BodyRow(None, "Tags", ["a", "b"]), BodyRow(None, "Memo", [])])]
     )
     assert "a, b" in html
-    assert "(비어 있음)" in html
+    assert "(empty)" in html
 
 
 def test_values_and_names_are_html_escaped():
@@ -147,14 +147,14 @@ def test_a_bundle_starts_with_the_hub_link_and_lists_the_systems_in_order():
     html = bundle(["Sys B", "Sys A"])
     assert html.index(f'href="{HUB}"') < html.index("Proj")
     assert html.index("Sys B") < html.index("Sys A")
-    assert "2건" in html
+    assert "2 Systems" in html and "These Systems are now Registered." in html
     assert "2026-10-20 09:30" in html
 
 
 def test_a_bundle_shows_the_project_and_the_revision_but_no_input_values():
     html = bundle()
     assert "Proj" in html and "EVT0" in html
-    assert "등록 완료 시각" in html and "입력 완료" not in html
+    assert "Registered at" in html and "입력 완료" not in html
     assert ">Input<" not in html
     assert "Revision" not in bundle(revision=None)
 

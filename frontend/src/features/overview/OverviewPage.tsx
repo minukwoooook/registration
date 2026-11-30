@@ -120,11 +120,11 @@ export function OverviewPage() {
   };
   const ptype = (code: string) =>
     lookups.data?.productTypes.find((p) => p.code === code)?.name ?? code;
-  const groupLabel = group === UNCLASSIFIED ? "미분류" : group;
+  const groupLabel = group === UNCLASSIFIED ? "Ungrouped" : group;
   const groupOf = (systemId: number) =>
-    allSystems.find((s) => s.systemId === systemId)?.group ?? "미분류";
+    allSystems.find((s) => s.systemId === systemId)?.group ?? "Ungrouped";
   const scopeText = [
-    group && `${groupLabel}${group === UNCLASSIFIED ? "" : " 그룹"}`,
+    group && `${groupLabel}${group === UNCLASSIFIED ? "" : " group"}`,
     system != null && systemName,
   ]
     .filter(Boolean)
@@ -153,26 +153,22 @@ export function OverviewPage() {
     });
   const projectEmpty = (
     <div className="reg-work-empty">
-      <h3>조건에 맞는 Project가 없습니다.</h3>
-      <p>검색어나 필터를 바꾸거나, 필요한 Project를 추가하세요.</p>
+      <h3>No Projects match.</h3>
+      <p>Change the search or filters, or add the Project you need.</p>
       <div className="reg-work-empty-actions">
-        <Button onClick={clearAll}>전체 Project 보기</Button>
+        <Button onClick={clearAll}>Show all Projects</Button>
         <Link to="/projects/new" style={{ ...linkButton(true), height: 32 }}>
-          Project 추가
+          Add Project
         </Link>
       </div>
     </div>
   );
   const systemEmpty = (
     <div className="reg-work-empty">
-      <h3>
-        {data.data?.systemRows.length
-          ? "조건에 맞는 System이 없습니다."
-          : "조건에 맞는 Project가 없습니다."}
-      </h3>
-      <p>System 이름, Project 검색 또는 필터를 바꿔보세요.</p>
+      <h3>{data.data?.systemRows.length ? "No Systems match." : "No Projects match."}</h3>
+      <p>Try another System name, Project search or filter.</p>
       <div className="reg-work-empty-actions">
-        <Button onClick={clearAll}>전체 System 보기</Button>
+        <Button onClick={clearAll}>Show all Systems</Button>
       </div>
     </div>
   );
@@ -180,13 +176,13 @@ export function OverviewPage() {
   const shownCount = isSystem ? systemRows.length : projectRows.length;
   const result = isSystem
     ? [
-        `System ${shownCount}개`,
-        `${status === "ongoing" ? "진행 중" : "전체"} Project 범위`,
-        team === "mine" && "내 팀",
+        `${shownCount} ${shownCount === 1 ? "System" : "Systems"}`,
+        `${status === "ongoing" ? "Ongoing" : "All"} Projects`,
+        team === "mine" && "My team",
         group && groupLabel,
       ]
     : [
-        `${status === "ongoing" ? "진행 중" : "전체"} Project ${shownCount}개`,
+        `${shownCount} ${status === "ongoing" ? "ongoing" : "all"} ${shownCount === 1 ? "Project" : "Projects"}`,
         group && groupLabel,
         system != null && systemName,
       ];
@@ -194,24 +190,24 @@ export function OverviewPage() {
   return (
     <div ref={rootRef}>
       <PageHeader
-        title="Project System 현황"
+        title="Project Systems"
         description={
           isSystem
-            ? "System을 찾고, Project·Revision별로 정보를 입력하거나 필요한 Project에 추가하세요."
-            : "Project를 찾고, 필요한 System을 추가하거나 정보를 입력하세요."
+            ? "Find a System, enter its details per Project and Revision, or add it to a Project."
+            : "Find a Project, then add the Systems it needs or enter their details."
         }
         actions={
           <Link
             to="/projects/new"
             style={{ ...linkButton(true), height: 36, padding: "0 16px", fontSize: 14, gap: 7 }}
           >
-            <PlusOutlined aria-hidden /> Project 추가
+            <PlusOutlined aria-hidden /> Add Project
           </Link>
         }
       />
-      <section aria-label={isSystem ? "System 목록" : "Project 목록"} className="reg-panel">
+      <section aria-label={isSystem ? "Systems" : "Projects"} className="reg-panel">
         <div className="reg-panel-top">
-          <div role="tablist" className="reg-tabs" aria-label="현황 보기 기준">
+          <div role="tablist" className="reg-tabs" aria-label="View by">
             {(["project", "system"] as const).map((key) => (
               <button
                 key={key}
@@ -220,7 +216,7 @@ export function OverviewPage() {
                 aria-selected={key === view}
                 onClick={() => update({ view: key === "project" ? null : key })}
               >
-                {key === "project" ? "Project 기준" : "System 기준"}
+                {key === "project" ? "By Project" : "By System"}
               </button>
             ))}
           </div>
@@ -230,8 +226,8 @@ export function OverviewPage() {
             <div className="reg-work-system-search">
               <Input
                 className="reg-search"
-                aria-label="System 검색"
-                placeholder="System 이름으로 검색"
+                aria-label="Search Systems"
+                placeholder="Search by System name"
                 prefix={<SearchOutlined style={{ color: C.muted }} />}
                 allowClear
                 value={sq}
@@ -250,11 +246,11 @@ export function OverviewPage() {
           <div className="reg-work-search">
             <Input
               className="reg-search"
-              aria-label="Project 검색"
+              aria-label="Search Projects"
               placeholder={
                 isSystem
-                  ? "Project 이름·Code로 범위 좁히기 (선택)"
-                  : "Project 이름, NickName 또는 Code로 검색"
+                  ? "Narrow by Project name or code (optional)"
+                  : "Search by Project name, NickName or code"
               }
               prefix={<SearchOutlined style={{ color: C.muted }} />}
               allowClear
@@ -263,36 +259,36 @@ export function OverviewPage() {
             />
             <p className="reg-work-search-tip" style={{ margin: 0 }}>
               {isSystem
-                ? "아래 Project 검색·상태·팀 조건이 System 목록과 집계에 적용됩니다."
-                : "찾는 Project가 없다면 오른쪽 위에서 추가하세요."}
+                ? "The Project search, status and team filters below apply to the System list and counts."
+                : "Can't find a Project? Add it at the top right."}
             </p>
           </div>
           <div className="reg-work-filters">
             <Segmented
-              aria-label="Project 상태"
+              aria-label="Project status"
               name="status"
               value={status}
               onChange={(v) => update({ status: v === "ongoing" ? null : v })}
               options={[
-                { value: "ongoing", label: "진행 중 Project" },
-                { value: "all", label: "전체" },
+                { value: "ongoing", label: "Ongoing Projects" },
+                { value: "all", label: "All" },
               ]}
             />
             <Segmented
-              aria-label="팀"
+              aria-label="Team"
               name="team"
               value={team}
               onChange={(v) => update({ team: v === "all" ? null : v })}
               options={[
-                { value: "all", label: "전체 팀" },
-                { value: "mine", label: "내 팀" },
+                { value: "all", label: "All teams" },
+                { value: "mine", label: "My team" },
               ]}
             />
             <Checkbox
               checked={todo}
               onChange={(e) => update({ todo: e.target.checked ? "1" : null })}
             >
-              {isSystem ? "할 일 있는 System만" : "할 일 있는 Project만"}
+              {isSystem ? "Only Systems with to-dos" : "Only Projects with to-dos"}
             </Checkbox>
             <span className="reg-work-spacer" />
             {!isSystem && (
@@ -305,7 +301,7 @@ export function OverviewPage() {
                 onClick={() => update({ adv: advanced ? null : "1" })}
                 style={{ color: C.primary }}
               >
-                {ranged ? "상세 필터 적용 중" : "상세 필터"}
+                {ranged ? "More filters (on)" : "More filters"}
               </Button>
             )}
           </div>
@@ -321,31 +317,29 @@ export function OverviewPage() {
               </span>
               <span className="reg-work-label">
                 System
-                {/* Like the group filter: "System 전체" is an option, not a clear button (P9ze). */}
+                {/* Like the group filter: "All Systems" is an option, not a clear button (P9ze). */}
                 <Select
-                  aria-label="System 필터"
+                  aria-label="System filter"
                   showSearch
                   optionFilterProp="label"
                   style={{ width: 170 }}
                   value={system ?? ""}
                   onChange={(v: number | "") => update({ system: v ? String(v) : null })}
                   options={[
-                    { value: "", label: "System 전체" },
+                    { value: "", label: "All Systems" },
                     ...systems.map((s) => ({ value: s.systemId, label: s.name })),
                   ]}
                 />
               </span>
-              <span className="reg-work-scope">
-                선택한 범위의 System과 관련된 남은 일을 표시합니다.
-              </span>
+              <span className="reg-work-scope">Shows to-dos for the Systems in this range.</span>
             </div>
           )}
         </ConfigProvider>
         <div className="reg-work-heading">
           <div>
-            <h2 style={{ display: "inline" }}>{isSystem ? "System 목록" : "Project 목록"}</h2>
+            <h2 style={{ display: "inline" }}>{isSystem ? "Systems" : "Projects"}</h2>
             <span className="reg-work-count" role="status">
-              {shownCount}개
+              {shownCount}
             </span>
           </div>
           <button
@@ -355,27 +349,27 @@ export function OverviewPage() {
             aria-controls="s1-summary"
             onClick={() => update({ summary: summaryOpen ? null : "1" })}
           >
-            현황 요약 <DownOutlined aria-hidden />
+            Summary <DownOutlined aria-hidden />
           </button>
         </div>
         {summaryOpen && (
           <div className="reg-work-summary" id="s1-summary">
-            <p className="reg-work-summary-caption">현재 검색·필터 결과 기준입니다.</p>
+            <p className="reg-work-summary-caption">Based on the current search and filters.</p>
             <StatPanel
-              label="현황 요약"
+              label="Summary"
               items={[
                 { key: "first", label: stats.first.label, value: stats.first.value },
-                { key: "inProgress", label: "등록 완료", value: stats.inProgress },
+                { key: "inProgress", label: "Registered", value: stats.inProgress },
                 {
                   key: "incomplete",
-                  label: "입력 필요",
+                  label: "Needs input",
                   value: stats.incomplete,
                   tone: stats.incomplete > 0 ? STATE.need.fg : undefined,
                   toneValue: true,
                 },
                 {
                   key: "addNeeded",
-                  label: "추가 필요",
+                  label: "Needs adding",
                   value: stats.addNeeded,
                   tone: stats.addNeeded > 0 ? STATE.need.fg : undefined,
                   toneValue: true,
@@ -409,8 +403,8 @@ export function OverviewPage() {
           <span>{result.filter(Boolean).join(" · ")}</span>
           <span>
             {isSystem
-              ? "Project 이름 → 허브 · Revision·상태 버튼 → 정보 입력"
-              : "Project 이름 → 허브 · System 보기 → 빠른 확인과 정보 입력"}
+              ? "Project name → Project page · Revision or status button → Enter details"
+              : "Project name → Project page · View Systems → quick look and details"}
           </span>
         </div>
       </section>

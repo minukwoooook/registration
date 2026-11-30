@@ -240,10 +240,10 @@ test("leaving with unsaved changes asks first", async ({ page, request }) => {
   ).toBeVisible();
   await app.getByRole("link", { name: "System 목록으로 이동" }).click();
   const ask = app.getByRole("dialog", {
-    name: "저장하지 않은 변경이 있습니다",
+    name: "You have unsaved changes",
   });
   await expect(ask).toBeVisible();
-  await ask.getByRole("button", { name: "계속 편집" }).click();
+  await ask.getByRole("button", { name: "Keep editing" }).click();
   await app.getByRole("tab", { name: /^입력 정의/ }).click();
   await expect(app.getByText("저장하지 않은 변경")).toBeVisible();
 });

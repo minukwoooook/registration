@@ -308,7 +308,7 @@ def test_a_failing_query_is_a_fail(api, admin_conn):
     _, reg_id = setup_reg(api, admin_conn, sql)
     status, message, streak = latest_after_run(api, admin_conn, reg_id)
     assert (status, streak) == ("FAIL", 1)
-    assert message.startswith("체크 쿼리 실행 실패: SQL_ERROR")
+    assert message.startswith("Check query failed: SQL_ERROR")
 
 
 def test_a_timeout_is_a_fail(api, admin_conn):
@@ -318,7 +318,7 @@ def test_a_timeout_is_a_fail(api, admin_conn):
     )
     _, reg_id = setup_reg(api, admin_conn, slow)
     status, message, _ = latest_after_run(api, admin_conn, reg_id)
-    assert (status, message) == ("FAIL", "체크 쿼리 실행 실패: TIMEOUT 5000 ms")
+    assert (status, message) == ("FAIL", "Check query failed: TIMEOUT 5000 ms")
 
 
 def latest_after_run(api, conn, reg_id):

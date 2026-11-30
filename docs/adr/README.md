@@ -45,6 +45,7 @@
 | [0037](0037-system-page-popup-embed.md) | System 페이지 팝업은 앱 주소를 직접 iframe으로 열고, 없는 Revision은 저장할 때 추가한다 | integration, ui, backend |
 | [0038](0038-s1-row-remaining-work.md) | S1은 알림 배너 대신 행마다 남은 일을 보여 준다 ([0030](0030-s1-filters-scope.md)의 배치를 대체) | ui |
 | [0039](0039-s3-hub-actions-and-work-list.md) | S3 등록 표는 배지와 동작 버튼을 나누고, 남은 일은 한 목록으로 접어 보인다 (P9x·P9zb의 남은 일 규칙을 대체) | ui |
+| [0040](0040-pm-screens-in-english.md) | PM 화면과 PM이 받는 메일은 영어, ADMIN 화면은 한국어 (i18n 라이브러리 없음) | ui |
 
 [0036](0036-sync-target-admin-responsibility.md)은 [0033](0033-sync-query-writes-to-system-db.md)의 쓰기 대상 제한(앱 스키마, `R_` 접두어)을 대체했다.
 

@@ -68,7 +68,7 @@ export function StatusBadge({ status, missingCount = 0, name, chip = false }: Pr
             fontWeight: 600,
           }}
         >
-          미완료 종료
+          Ended incomplete
         </span>
       )}
     </span>

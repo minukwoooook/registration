@@ -49,19 +49,19 @@ type Props = {
 type Edit = { inputKey: string; item: string | null; values: string[]; source?: "COPY" };
 
 const REASON: Record<string, string> = {
-  REGEX_MISMATCH: "형식이 맞지 않습니다",
-  TOO_LONG: "4000바이트를 넘습니다",
-  NOT_IN_OPTIONS: "목록에 없는 값입니다",
-  OPTIONS_UNAVAILABLE: "목록을 확인할 수 없습니다",
-  MULTI_NOT_ALLOWED: "값을 하나만 고를 수 있습니다",
-  DUPLICATE_VALUE: "같은 값이 두 번 있습니다",
-  BAD_CHECKBOX_VALUE: "체크 값이 올바르지 않습니다",
-  UNKNOWN_ITEM: "없는 Item입니다",
-  UNKNOWN_INPUT: "없는 입력입니다",
+  REGEX_MISMATCH: "Invalid format",
+  TOO_LONG: "Too long (max 4,000 bytes)",
+  NOT_IN_OPTIONS: "Not one of the options",
+  OPTIONS_UNAVAILABLE: "Couldn't check the options",
+  MULTI_NOT_ALLOWED: "Choose only one value",
+  DUPLICATE_VALUE: "Duplicate value",
+  BAD_CHECKBOX_VALUE: "Invalid checkbox value",
+  UNKNOWN_ITEM: "Unknown Item",
+  UNKNOWN_INPUT: "Unknown Input",
 };
 
 /** A System without Inputs: the Registration itself is the point (spec.md → System 정의). */
-export const NO_INPUTS = "입력 항목이 없는 System입니다. 추가만으로 등록 완료됩니다.";
+export const NO_INPUTS = "This System has no inputs. Adding it makes it Registered.";
 
 const keyOf = (inputKey: string, item: string | null) => `${inputKey}\u0000${item ?? ""}`;
 const same = (a: string[], b: string[]) => a.length === b.length && a.every((v, i) => v === b[i]);
@@ -74,7 +74,7 @@ export function InputForm({
   onSave,
   onDirtyChange,
   errors,
-  saveLabel = "저장",
+  saveLabel = "Save",
   saveUnchanged = false,
   runtime,
   copy,
@@ -117,14 +117,14 @@ export function InputForm({
     if (issue.predecessorRegistrationId != null) {
       const item = issue.item != null ? `&item=${encodeURIComponent(issue.item)}` : "";
       return {
-        label: `${systemName}에서 입력 →`,
+        label: `Enter in ${systemName} →`,
         to: `/registrations/${issue.predecessorRegistrationId}?focus=${inputKey}${item}`,
       };
     }
     if (linkExits.toAdd === false) return undefined;
     const revision = linkExits.revisionId != null ? `revision=${linkExits.revisionId}&` : "";
     return {
-      label: `${systemName} 추가 →`,
+      label: `Add ${systemName} →`,
       to: `/projects/${linkExits.projectId}/systems/new?${revision}system=${issue.predecessorSystemId}`,
     };
   };
@@ -359,7 +359,7 @@ export function InputForm({
             loading={saving}
             onClick={save}
           >
-            {dirty || saveUnchanged ? saveLabel : "저장됨 ✓"}
+            {dirty || saveUnchanged ? saveLabel : "Saved ✓"}
           </Button>
         </div>
       )}
@@ -385,10 +385,10 @@ const pill = (missing: number): React.CSSProperties => ({
 function Left({ n }: { n: number }) {
   return n > 0 ? (
     <span style={{ fontSize: 12, color: STATE.need.fg, whiteSpace: "nowrap" }}>
-      {`필수 ${n}개 남음`}
+      {`${n} required left`}
     </span>
   ) : (
-    <span aria-label="필수 입력 완료" style={{ fontSize: 12, color: C.muted }}>
+    <span aria-label="All required fields filled" style={{ fontSize: 12, color: C.muted }}>
       ✓
     </span>
   );
@@ -426,7 +426,7 @@ export function ItemAdder({
         htmlFor={`${id}-name`}
         style={{ display: "block", fontSize: 12, fontWeight: 600, color: C.textStrong }}
       >
-        {`${label} 이름`}
+        {`${label} name`}
       </label>
       {section.itemDescription && (
         <div
@@ -441,7 +441,7 @@ export function ItemAdder({
           id={`${id}-name`}
           value={name}
           disabled={disabled}
-          placeholder={section.itemPlaceholder ?? `${label} 이름`}
+          placeholder={section.itemPlaceholder ?? `${label} name`}
           autoComplete="off"
           status={duplicate ? "error" : undefined}
           aria-invalid={duplicate}
@@ -459,17 +459,17 @@ export function ItemAdder({
           }}
         />
         <Button
-          aria-label={`${label} 추가`}
+          aria-label={`Add ${label}`}
           icon={<PlusOutlined />}
           disabled={disabled || !trimmed || duplicate}
           onClick={add}
         >
-          {`${label} 추가`}
+          {`Add ${label}`}
         </Button>
       </div>
       {duplicate && (
         <Typography.Text id={`${id}-error`} type="danger" style={{ fontSize: 12 }}>
-          이미 추가한 이름입니다. 다른 이름을 입력하세요.
+          That name is already added. Enter a different one.
         </Typography.Text>
       )}
     </div>
@@ -535,7 +535,7 @@ export function ItemSection({
   const short = section.minItems - items.length;
   const count = (
     <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-      {`최소 ${section.minItems}개 · ${label} ${items.length}개`}
+      {`At least ${section.minItems} · ${items.length} ${label}`}
     </Typography.Text>
   );
   // Drawn inside its zone, whose head carries the name and the remaining count.
@@ -570,15 +570,15 @@ export function ItemSection({
             background: C.headBg,
           }}
         >
-          <div style={{ fontSize: 13, color: C.textSub }}>{`추가한 ${label} 없음`}</div>
+          <div style={{ fontSize: 13, color: C.textSub }}>{`No ${label} yet`}</div>
           <div style={{ fontSize: 12, color: C.muted, marginTop: 4 }}>
-            위에서 이름을 입력해 추가하세요
+            Type a name above to add one
           </div>
         </div>
       )}
       {short > 0 && (
         <span style={{ fontSize: 12, color: STATE.need.fg }}>
-          {`${label} ${section.minItems}개 이상 필요`}
+          {`Add at least ${section.minItems} ${label}`}
         </span>
       )}
       {items.map((item) => {
@@ -617,11 +617,9 @@ export function ItemSection({
               >
                 <span aria-hidden>{expanded ? "▼" : "▶"}</span>
                 <b>{item}</b>
-                {notInList.has(item) && <span style={WARN_PILL}>목록에 없음</span>}
+                {notInList.has(item) && <span style={WARN_PILL}>Not in list</span>}
                 {missing != null && (
-                  <span style={pill(missing)}>
-                    {missing ? `입력 필요 ${missing}` : "입력 완료"}
-                  </span>
+                  <span style={pill(missing)}>{missing ? `${missing} to fill` : "Done"}</span>
                 )}
                 {!expanded && (
                   <span
@@ -640,10 +638,10 @@ export function ItemSection({
                 type="text"
                 size="small"
                 style={{ color: C.primary }}
-                aria-label={`${item} 삭제`}
+                aria-label={`Remove ${item}`}
                 onClick={() => onRemove(item)}
               >
-                삭제
+                Remove
               </Button>
             </div>
             {expanded && (
@@ -696,19 +694,19 @@ function CandidatePicker({
     try {
       setCandidates(await load!());
     } catch (e) {
-      setError(e instanceof Error ? e.message : "목록을 가져오지 못했습니다");
+      setError(e instanceof Error ? e.message : "Couldn't load the list");
     }
   };
   return (
     <>
       <Button size="small" disabled={!load} onClick={start}>
-        {`+ ${typeName} 선택`}
+        {`+ Choose ${typeName}`}
       </Button>
       <Modal
         open={open}
-        title={`${typeName} 선택`}
-        okText="추가"
-        cancelText="취소"
+        title={`Choose ${typeName}`}
+        okText="Add"
+        cancelText="Cancel"
         okButtonProps={{ disabled: picked.length === 0 }}
         onCancel={() => setOpen(false)}
         onOk={() => {
@@ -721,7 +719,7 @@ function CandidatePicker({
         ) : !candidates ? (
           <Spin />
         ) : candidates.length === 0 ? (
-          <Typography.Text type="secondary">목록이 비어 있습니다</Typography.Text>
+          <Typography.Text type="secondary">The list is empty</Typography.Text>
         ) : (
           <Checkbox.Group
             style={{ display: "flex", flexDirection: "column", gap: 6 }}

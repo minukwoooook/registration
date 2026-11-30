@@ -37,7 +37,7 @@ def fail_stale(conn: oracledb.Connection, job_type: str) -> None:
     """A RUNNING job older than 30 minutes was cut off (e.g. a restart)."""
     with conn.cursor() as cur:
         cur.execute(
-            "UPDATE R_JOB_RUN SET STATUS = 'FAILED', ERROR_MSG = '중단됨',"
+            "UPDATE R_JOB_RUN SET STATUS = 'FAILED', ERROR_MSG = 'Stopped',"
             " FINISHED_AT = SYSTIMESTAMP, UPDATED_AT = SYSTIMESTAMP"
             " WHERE JOB_TYPE = :t AND STATUS = 'RUNNING'"
             # STARTED_AT holds the server's wall clock (DEFAULT SYSTIMESTAMP); comparing with the

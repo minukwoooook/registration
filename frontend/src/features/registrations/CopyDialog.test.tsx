@@ -51,46 +51,48 @@ function show(preview: CopyPreview = PREVIEW, sources: CopySource[] = SOURCES) {
 describe("CopyDialog", () => {
   it("says it takes values from another Project that added the same System", async () => {
     show();
-    const dialog = await screen.findByRole("dialog", { name: "다른 Project에서 불러오기" });
+    const dialog = await screen.findByRole("dialog", { name: "Copy from another Project" });
     expect(
       within(dialog).getByText(
-        "같은 System을 추가한 다른 Project에서 값을 가져옵니다. 적용하면 화면에 채워지고, [저장]해야 반영됩니다.",
+        "Copies values from another Project that has this System. Applying fills the form; click [Save] to keep them.",
       ),
     ).toBeInTheDocument();
   });
 
   it("explains an empty list by the System not being added to another Project", async () => {
     show(PREVIEW, []);
-    const dialog = await screen.findByRole("dialog", { name: "다른 Project에서 불러오기" });
+    const dialog = await screen.findByRole("dialog", { name: "Copy from another Project" });
     expect(
       await within(dialog).findByText(
-        "이 System이 다른 Project에 추가되어 있지 않아 불러올 값이 없습니다.",
+        "No other Project has this System, so there's nothing to copy.",
       ),
     ).toBeInTheDocument();
   });
 
   it("previews a source and applies it after confirming the overwrite", async () => {
     const { onApply, asked } = show();
-    const dialog = await screen.findByRole("dialog", { name: "다른 Project에서 불러오기" });
+    const dialog = await screen.findByRole("dialog", { name: "Copy from another Project" });
     await userEvent.click(
-      await within(dialog).findByRole("button", { name: "A칩 / EVT1 미리보기" }),
+      await within(dialog).findByRole("button", { name: "Preview A칩 / EVT1" }),
     );
 
     expect(
-      await within(dialog).findByText("가져올 칸 2 · 덮어쓰는 칸 1 · 추가할 Item 1"),
+      await within(dialog).findByText("2 to copy · 1 to overwrite · 1 Items to add"),
     ).toBeInTheDocument();
     expect(within(dialog).getByText("Jira Project Key: DV-B → DV-A")).toBeInTheDocument();
-    expect(within(dialog).getByText("목록에 없어 가져오지 않는 Item 1개: GPU")).toBeInTheDocument();
-    expect(within(dialog).getByText("이 버전에 없는 Input 1개: old_key")).toBeInTheDocument();
+    expect(
+      within(dialog).getByText("1 Items not copied (not in the list): GPU"),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByText("Input not in this version (1): old_key")).toBeInTheDocument();
     expect(asked()).toEqual({ sourceId: 40 });
 
-    await userEvent.click(within(dialog).getByRole("button", { name: "적용" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Apply" }));
     // Both dialogs get the same id under test (rc-util), so the confirm is found by its text.
     expect(
-      await screen.findByText("입력되어 있는 1칸을 불러온 값으로 바꿉니다."),
+      await screen.findByText("1 filled fields will be replaced with the copied values."),
     ).toBeInTheDocument();
     expect(onApply).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole("button", { name: "덮어쓰기" }));
+    await userEvent.click(screen.getByRole("button", { name: "Overwrite" }));
     expect(onApply).toHaveBeenCalledWith(PREVIEW);
   });
 
@@ -102,27 +104,29 @@ describe("CopyDialog", () => {
         { inputKey: "spec", item: "CPU", reason: "PREFILL" },
       ],
     });
-    const dialog = await screen.findByRole("dialog", { name: "다른 Project에서 불러오기" });
+    const dialog = await screen.findByRole("dialog", { name: "Copy from another Project" });
     await userEvent.click(
-      await within(dialog).findByRole("button", { name: "A칩 / EVT1 미리보기" }),
+      await within(dialog).findByRole("button", { name: "Preview A칩 / EVT1" }),
     );
     expect(
-      await within(dialog).findByText("선행에서 연결되어 불러오지 않는 칸 1개: Jira Project Key"),
+      await within(dialog).findByText(
+        "Linked from a predecessor, so not copied (1): Jira Project Key",
+      ),
     ).toBeInTheDocument();
     expect(
-      within(dialog).getByText("선행 값이 있어 불러오지 않는 칸 1개: Spec · CPU"),
+      within(dialog).getByText("Has a predecessor value, so not copied (1): Spec · CPU"),
     ).toBeInTheDocument();
-    expect(within(dialog).queryByText(/이 버전에 없는 Input/)).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(/Input not in this version/)).not.toBeInTheDocument();
   });
 
   it("applies without asking when nothing is overwritten", async () => {
     const preview = { ...PREVIEW, changes: [PREVIEW.changes[1]] };
     const { onApply } = show(preview);
-    const dialog = await screen.findByRole("dialog", { name: "다른 Project에서 불러오기" });
+    const dialog = await screen.findByRole("dialog", { name: "Copy from another Project" });
     await userEvent.click(
-      await within(dialog).findByRole("button", { name: "A칩 / EVT1 미리보기" }),
+      await within(dialog).findByRole("button", { name: "Preview A칩 / EVT1" }),
     );
-    await userEvent.click(await within(dialog).findByRole("button", { name: "적용" }));
+    await userEvent.click(await within(dialog).findByRole("button", { name: "Apply" }));
     expect(onApply).toHaveBeenCalledWith(preview);
   });
 });

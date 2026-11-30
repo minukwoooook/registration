@@ -77,7 +77,7 @@ test("S1 shows a missing predecessor as a 남은 일 card and no Default-System-
   let app = await open(page, `/overview?q=${code}`);
   const row = app.getByRole("row").filter({ hasText: code });
   await expect(
-    row.getByRole("link", { name: `${base.name} Project 공통 추가하기` }),
+    row.getByRole("link", { name: `Add ${base.name} Per Project` }),
   ).toHaveAttribute(
     "href",
     `/projects/${projectId}/systems/new?system=${base.id}`,
@@ -88,8 +88,8 @@ test("S1 shows a missing predecessor as a 남은 일 card and no Default-System-
 
   // System 기준 보기: BASE has the 선행 누락 card, DEF has no row
   app = await open(page, `/overview?view=system&q=${code}`);
-  const card = app.getByRole("link", { name: `${name} Project 공통 추가하기` });
-  await expect(card).toContainText(`${succ.name}의 선행 시스템`);
+  const card = app.getByRole("link", { name: `Add ${name} Per Project` });
+  await expect(card).toContainText(`Required by ${succ.name}`);
   await expect(
     app.getByRole("link", { name: succ.name, exact: true }),
   ).toBeVisible();
@@ -99,6 +99,6 @@ test("S1 shows a missing predecessor as a 남은 일 card and no Default-System-
 
   // System 필터 on DEF: no Project is left
   app = await open(page, `/overview?q=${code}&system=${def.id}`);
-  await expect(app.getByText("조건에 맞는 Project가 없습니다.")).toBeVisible();
+  await expect(app.getByText("No Projects match.")).toBeVisible();
   await expect(app.getByRole("row").filter({ hasText: code })).toHaveCount(0);
 });

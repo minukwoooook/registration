@@ -69,7 +69,7 @@ def milestones_by_revision(conn: oracledb.Connection, code: str) -> dict[str, li
 def hub(conn: oracledb.Connection, project_id: int, viewer_team: str | None) -> HubOut:
     p = projects.get(conn, project_id)
     if p is None:
-        raise ApiError(404, "NOT_FOUND", "Project가 없습니다")
+        raise ApiError(404, "NOT_FOUND", "Project not found")
     aliases = projects.aliases(conn, project_id)
     values = erp_values(conn, p.plm_code) if p.source == "ERP" else None
     diff = erp_diff(compare_view(p), values)

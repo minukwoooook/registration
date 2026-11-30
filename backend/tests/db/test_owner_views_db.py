@@ -250,6 +250,7 @@ def test_value_view_keeps_its_columns_and_adds_status_at_the_end(admin_conn):
         "MISSING_CNT",
     ]
 
+
 _BLANK_COLS = (
     "SECTION_KEY",
     "SECTION_NAME",
@@ -336,6 +337,7 @@ def test_a_registration_with_values_has_no_blank_row(api, admin_conn, project):
     _save(api, r["id"], [{"inputKey": "a", "item": None, "values": ["x"]}])  # b stays empty
     assert [v["INPUT_KEY"] for v in _values(admin_conn, "PRSYS")] == ["a"]
 
+
 def test_a_deactivated_registration_without_values_keeps_its_status(api, admin_conn, project):
     pr = publish_system(api, "PRSYS", "PR", section("common", text_input("a")))
     r = register(api, pr["id"], project["id"], project["evt0"])
@@ -390,6 +392,7 @@ def test_every_summary_registration_has_value_rows_and_blank_rows_match_it(
         [("PRSYS", "PRJ1", "EVT1"), ("PSYS", "PRJ1", None)], key=str
     )
     assert all((v["STATUS"], v["MISSING_CNT"]) == summary[key(v)] for v in values)
+
 
 def _set_group(conn, system_id: int, group: str | None) -> None:
     with conn.cursor() as cur:

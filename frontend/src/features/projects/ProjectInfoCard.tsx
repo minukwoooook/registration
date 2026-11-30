@@ -32,7 +32,7 @@ const FIELD_LABEL: Record<string, string> = {
 
 // The default support end of a Registration (CONTEXT: 지원 기간, screens.md → S3).
 const PRA_HELP =
-  "종료일을 따로 정하지 않은 System은 이 Project의 PRA Date를 지원 종료일로 사용합니다. 그 날짜가 지나면 지원 종료로 바뀝니다.";
+  "Systems without their own end date use this Project's PRA Date as their support end. After that date they change to Support ended.";
 
 type ErpField = "productType" | "plmName" | "plmCode";
 
@@ -78,16 +78,16 @@ export function ProjectInfoCard({ card, lookups, registrationCount, onChanged, o
   const closed = card.status === "CLOSED";
   const confirmDelete = () =>
     Modal.confirm({
-      title: "Project를 삭제할까요?",
+      title: "Delete this Project?",
       content: [
-        "Revision, 관련 팀, 팀별 과제명도 함께 지워집니다.",
+        "Its Revisions, related teams and team aliases are deleted too.",
         removesRegistrations(registrationCount),
       ]
         .filter(Boolean)
         .join(" "),
-      okText: "삭제",
+      okText: "Delete",
       okButtonProps: { danger: true },
-      cancelText: "취소",
+      cancelText: "Cancel",
       onOk: () => remove.mutateAsync(),
     });
   const strong = (v: string | null) => (
@@ -118,7 +118,7 @@ export function ProjectInfoCard({ card, lookups, registrationCount, onChanged, o
           <Pill closed={closed} />
           {card.closeSuggested && (
             <span
-              title="PRA Date가 지났습니다"
+              title="The PRA Date has passed"
               style={{
                 display: "inline-flex",
                 alignItems: "center",
@@ -130,14 +130,14 @@ export function ProjectInfoCard({ card, lookups, registrationCount, onChanged, o
                 color: C.textSub,
               }}
             >
-              종료 제안
+              Close this Project?
             </span>
           )}
           <span style={{ flexGrow: 1 }} />
           {/* The ERP row is found by our PLM code (ADR-0025); without it nothing is compared. */}
           {card.erpRowMissing && (
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              전사에서 PLM Project Code를 찾을 수 없음 · 편집에서 고치면 비교합니다
+              PLM Project Code not found in ERP · Fix it in Edit to compare
             </Typography.Text>
           )}
           {card.erpDiff.length > 0 && (
@@ -155,23 +155,23 @@ export function ProjectInfoCard({ card, lookups, registrationCount, onChanged, o
                   color: C.incText,
                 }}
               >
-                전사 값과 다름 {card.erpDiff.length}
+                Differs from ERP: {card.erpDiff.length}
               </span>
               <Button size="small" onClick={() => setDialog("resync")}>
-                비교·재동기화
+                Compare &amp; resync
               </Button>
             </>
           )}
           <Button size="small" onClick={() => setDialog("edit")}>
-            편집
+            Edit
           </Button>
           <Dropdown
             trigger={["click"]}
             menu={{
               items: [
-                { key: "status", label: closed ? "진행으로 전환" : "종료로 전환" },
+                { key: "status", label: closed ? "Mark as ongoing" : "Mark as closed" },
                 { type: "divider" },
-                { key: "delete", label: "Project 삭제", danger: true },
+                { key: "delete", label: "Delete Project", danger: true },
               ],
               onClick: ({ key }) =>
                 key === "status"
@@ -179,7 +179,7 @@ export function ProjectInfoCard({ card, lookups, registrationCount, onChanged, o
                   : confirmDelete(),
             }}
           >
-            <Button size="small" icon={<MoreOutlined />} aria-label="Project 메뉴" />
+            <Button size="small" icon={<MoreOutlined />} aria-label="Project menu" />
           </Dropdown>
         </div>
         <div style={{ display: "flex", gap: 18, flexWrap: "wrap", fontSize: 12, color: C.muted }}>
@@ -187,12 +187,12 @@ export function ProjectInfoCard({ card, lookups, registrationCount, onChanged, o
           {/* The default support end of every Registration (ADR-0028). */}
           <span>
             PRA Date{" "}
-            {card.praDate ? strong(card.praDate) : <b style={{ color: C.warn }}>PRA 미정</b>}
+            {card.praDate ? strong(card.praDate) : <b style={{ color: C.warn }}>PRA not set</b>}
             <Tooltip title={PRA_HELP}>
               <Button
                 type="text"
                 size="small"
-                aria-label="PRA Date 설명"
+                aria-label="About PRA Date"
                 icon={<InfoCircleOutlined />}
                 style={{ marginLeft: 2, width: 18, height: 18, color: C.muted }}
               />
@@ -229,7 +229,7 @@ function Pill({ closed }: { closed: boolean }) {
           : { background: C.primary, color: "#fff" }),
       }}
     >
-      {closed ? "종료" : "진행 중"}
+      {closed ? "Closed" : "Ongoing"}
     </span>
   );
 }
@@ -246,15 +246,15 @@ function ResyncDialog({ card, onDone, onCancel }: DialogProps) {
     <Modal
       open
       width={640}
-      title="전사 값과 비교"
-      okText="재동기화"
-      cancelText="취소"
+      title="Compare with ERP"
+      okText="Update from ERP"
+      cancelText="Cancel"
       okButtonProps={{ disabled: fields.length === 0, loading: resync.isPending }}
       onOk={() => resync.mutate()}
       onCancel={onCancel}
     >
       <Typography.Paragraph type="secondary">
-        고른 필드만 전사 값으로 바꿉니다. 나머지는 우리 값을 유지합니다.
+        Only the fields you select are replaced with ERP values. The rest keep their current values.
       </Typography.Paragraph>
       <Table
         rowKey="field"
@@ -276,9 +276,9 @@ function ResyncDialog({ card, onDone, onCancel }: DialogProps) {
               />
             ),
           },
-          { title: "필드", render: (_, d) => FIELD_LABEL[d.field] ?? d.field },
-          { title: "우리 값", dataIndex: "ours" },
-          { title: "전사 값", render: (_, d) => d.erp ?? "(없음)" },
+          { title: "Field", render: (_, d) => FIELD_LABEL[d.field] ?? d.field },
+          { title: "Current value", dataIndex: "ours" },
+          { title: "ERP value", render: (_, d) => d.erp ?? "(none)" },
         ]}
       />
     </Modal>
@@ -324,9 +324,9 @@ function EditDialog({ card, lookups, onDone, onCancel }: DialogProps & { lookups
   return (
     <Modal
       open
-      title="Project 정보 수정"
-      okText="저장"
-      cancelText="취소"
+      title="Edit Project details"
+      okText="Save"
+      cancelText="Cancel"
       okButtonProps={{
         loading: save.isPending,
         disabled: !v.name.trim() || !code.trim() || !v.praDate,
@@ -364,14 +364,19 @@ function EditDialog({ card, lookups, onDone, onCancel }: DialogProps & { lookups
         <Form.Item label="Project NickName" htmlFor="e-name" required>
           <Input id="e-name" value={v.name} onChange={(e) => set({ name: e.target.value })} />
         </Form.Item>
-        <Form.Item label="Project Code" htmlFor="e-code" required extra="변경 이력이 남습니다.">
+        <Form.Item
+          label="Project Code"
+          htmlFor="e-code"
+          required
+          extra="This change is recorded in history."
+        >
           <Input id="e-code" value={code} onChange={(e) => setCode(e.target.value)} />
         </Form.Item>
         <Form.Item
           label="PRA Date"
           htmlFor="e-pra-date"
           required
-          extra="지원 기간의 기본 종료일입니다"
+          extra="Default end of the support period"
         >
           <Input
             id="e-pra-date"
@@ -395,8 +400,8 @@ function EditDialog({ card, lookups, onDone, onCancel }: DialogProps & { lookups
         <Alert
           type="error"
           showIcon
-          message="이미 다른 Project가 쓰는 코드입니다"
-          description={<Link to={`/projects/${inUse}`}>그 Project 열기</Link>}
+          message="Another Project already uses this code"
+          description={<Link to={`/projects/${inUse}`}>Open that Project</Link>}
         />
       )}
       {save.isError && !inUse && <Alert type="error" showIcon message={save.error.message} />}

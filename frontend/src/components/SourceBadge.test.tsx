@@ -5,8 +5,8 @@ import { SourceBadge } from "./SourceBadge";
 describe("SourceBadge", () => {
   it("names where a value came from", () => {
     const { rerender } = render(<SourceBadge kind="default" />);
-    expect(screen.getByText("기본값")).toBeInTheDocument();
+    expect(screen.getByText("Default")).toBeInTheDocument();
     rerender(<SourceBadge kind="link" from="DVFS" />);
-    expect(screen.getByText("DVFS에서 연결 · 읽기 전용")).toBeInTheDocument();
+    expect(screen.getByText("Linked from DVFS · read-only")).toBeInTheDocument();
   });
 });

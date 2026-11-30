@@ -83,19 +83,19 @@ function show(system: OverviewSystemRow) {
 describe("ProjectPickerDrawer (S1 System 기준 [+ Project에 추가])", () => {
   it("lists the Projects of the list's Project filters", async () => {
     show(JIRA);
-    expect(await screen.findByRole("button", { name: "B칩 선택" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "B칩 Select" })).toBeInTheDocument();
     expect(seen[0].get("view")).toBe("project");
     expect(seen[0].get("team")).toBe("mine");
     expect(seen[0].get("status")).toBe("ongoing");
     expect(seen[0].get("q")).toBe("칩");
-    expect(screen.getByText("현재 Project 범위 · 진행 중 · 내 팀")).toBeInTheDocument();
-    expect(screen.getByLabelText("추가할 Project 검색")).toHaveValue("칩");
+    expect(screen.getByText("Current Project range · Ongoing · My team")).toBeInTheDocument();
+    expect(screen.getByLabelText("Search Projects to add to")).toHaveValue("칩");
   });
 
   it("opens S5 where the P System is already added, S4 elsewhere", async () => {
     const { router, onLeave } = show(JIRA);
-    const added = await screen.findByRole("button", { name: "A칩 정보 입력으로" });
-    expect(added).toHaveTextContent("A칩 · SoC · 등록 완료");
+    const added = await screen.findByRole("button", { name: "A칩 Enter details" });
+    expect(added).toHaveTextContent("A칩 · SoC · Registered");
     await userEvent.click(added);
     expect(router.state.location.pathname).toBe("/registrations/20");
     expect(onLeave).toHaveBeenCalled();
@@ -103,16 +103,16 @@ describe("ProjectPickerDrawer (S1 System 기준 [+ Project에 추가])", () => {
 
   it("opens S4 with the System picked, a PR System even where it is added", async () => {
     const { router } = show({ ...JIRA, scope: "PR" });
-    await userEvent.click(await screen.findByRole("button", { name: "A칩 선택" }));
+    await userEvent.click(await screen.findByRole("button", { name: "A칩 Select" }));
     expect(router.state.location.pathname).toBe("/projects/1/systems/new");
     expect(router.state.location.search).toBe("?system=4");
   });
 
   it("searches again as you type", async () => {
     show(JIRA);
-    await screen.findByRole("button", { name: "B칩 선택" });
-    await userEvent.clear(screen.getByLabelText("추가할 Project 검색"));
-    await userEvent.type(screen.getByLabelText("추가할 Project 검색"), "B");
+    await screen.findByRole("button", { name: "B칩 Select" });
+    await userEvent.clear(screen.getByLabelText("Search Projects to add to"));
+    await userEvent.type(screen.getByLabelText("Search Projects to add to"), "B");
     await waitFor(() => expect(seen[seen.length - 1].get("q")).toBe("B"));
   });
 });

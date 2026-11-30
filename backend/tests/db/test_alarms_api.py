@@ -142,13 +142,17 @@ def test_job_sends_the_smallest_reached_step_once_per_recipient(api, admin_conn,
     mails = outbox(admin_conn)
     assert [m[0] for m in mails] == ["own01@example.com, pm01@example.com"]
     _, subject, body = mails[0]
-    assert "Platform/EVT1" in subject and "PERF name" in subject and "D-14" in subject
+    assert subject.startswith("[Action needed] Add PERF name to ")
+    assert subject.endswith("Platform/EVT1 by ML2 (D-14)")
+    assert "Please add or complete PERF name for " in body
+    assert "Milestone ML2: 2026-05-15 (D-10)" in body
+    assert "\nOpen: " in body
     path = (
         f"/projects/{perf['project']['id']}/systems/new?revision={perf['rev']['id']}"
         f"&system={perf['system']['id']}"
     )
     assert path in body
-    assert "상태: 추가 전" in body
+    assert "Status: Not added" in body
     assert run_job(api, "2026-05-05") == 0  # NOTI_LOG keeps it to once
     assert run_job(api, "2026-05-06") == 0  # still the D-14 step
 
@@ -177,6 +181,10 @@ def test_incomplete_registration_is_alarmed_with_its_link(api, admin_conn, perf)
     assert run_job(api, "2026-05-05") == 1  # + the Registration's creator, in the same mail
     assert outbox(admin_conn)[0][0].count("@") == 3
     assert f"/registrations/{reg['id']}" in outbox(admin_conn)[0][2]
+    n = reg["missingCount"]
+    assert (
+        f"Status: Needs input ({n} {'field' if n == 1 else 'fields'})" in outbox(admin_conn)[0][2]
+    )
 
 
 def test_in_progress_registration_stops_the_alarm(api, perf):
@@ -226,7 +234,7 @@ def test_p_system_uses_the_earliest_revision_and_logs_no_revision(api, admin_con
     assert run_job(api, "2026-05-05") == 1  # only A-Chip (EVT1); B-Chip has no Revision yet
     add_revision(api, p["id"], "EVT0")
     assert run_job(api, "2026-05-12") == 1  # B-Chip EVT0: 13 days left, mail to the creator
-    assert "Platform · JIRA name" in outbox(admin_conn)[1][1]
+    assert outbox(admin_conn)[1][1] == "[Action needed] Add JIRA name to Platform by ML2 (D-14)"
     add_revision(api, p["id"], "EVT1")  # an earlier ML2 now, same step: not sent again
     assert run_job(api, "2026-05-13") == 0
     with admin_conn.cursor() as cur:
@@ -296,10 +304,10 @@ def test_mail_shows_predecessor_status(api, admin_conn, perf):
     register(api, dvfs["id"], perf["project"]["id"], perf["rev"]["id"])
     register(api, done["id"], perf["project"]["id"], perf["rev"]["id"])
     run_job(api, "2026-05-05")
-    body = next(m[2] for m in outbox(admin_conn) if m[1].startswith("[등록 알림]"))
-    assert "DVFS name: 입력 필요" in body
-    assert "DONE1 name: 등록 완료" in body
-    assert "TRACE name: 추가 전" in body
+    body = next(m[2] for m in outbox(admin_conn) if m[1].startswith("[Action needed]"))
+    assert "DVFS name: Needs input" in body
+    assert "DONE1 name: Registered" in body
+    assert "TRACE name: Not added" in body
 
 
 def test_mail_lists_a_pr_predecessor_of_a_p_system_per_revision(api, admin_conn, perf):
@@ -317,7 +325,7 @@ def test_mail_lists_a_pr_predecessor_of_a_p_system_per_revision(api, admin_conn,
     evt2 = add_revision(api, pid, "EVT2")
     run_job(api, "2026-05-05")
     body = outbox(admin_conn)[0][2]
-    assert "- PERF name (Revision별):\n  - EVT1: 입력 필요\n  - EVT2: 추가 전 · 등록: " in body
+    assert "- PERF name (per Revision):\n  - EVT1: Needs input\n  - EVT2: Not added · Add: " in body
     assert (
         f"/projects/{pid}/systems/new?revision={evt2['id']}&system={perf['system']['id']}" in body
     )

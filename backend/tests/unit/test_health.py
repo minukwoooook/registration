@@ -11,7 +11,7 @@ COLS = ["STATUS", "MESSAGE"]
 
 
 def test_no_rows_is_ok():
-    assert judge(COLS, []) == ("OK", "문제 없음")
+    assert judge(COLS, []) == ("OK", "No issues")
 
 
 def test_one_row_is_taken_as_is():
@@ -34,12 +34,12 @@ def test_column_order_does_not_matter():
 def test_unknown_status_is_a_failed_query():
     assert judge(COLS, [["OK", "a"], ["ERROR", "b"]]) == (
         "FAIL",
-        "체크 쿼리 실행 실패: 알 수 없는 STATUS ERROR",
+        "Check query failed: Unknown STATUS ERROR",
     )
 
 
 def test_query_failed_message():
-    assert query_failed("TIMEOUT 5000 ms") == ("FAIL", "체크 쿼리 실행 실패: TIMEOUT 5000 ms")
+    assert query_failed("TIMEOUT 5000 ms") == ("FAIL", "Check query failed: TIMEOUT 5000 ms")
 
 
 # --- consecutive FAIL count and mail ---------------------------------------------------------

@@ -13,25 +13,25 @@ describe("HealthBadge", () => {
 describe("HeatSquare", () => {
   it("names its heatmap state for screen readers", () => {
     render(<HeatSquare state="ERROR" />);
-    expect(screen.getByLabelText("오류")).toBeInTheDocument();
+    expect(screen.getByLabelText("Error")).toBeInTheDocument();
   });
 
   it("is the faint dot when nothing is registered", () => {
     render(<HeatSquare state={null} />);
-    expect(screen.getByLabelText("추가 전")).toBeInTheDocument();
+    expect(screen.getByLabelText("Not added")).toBeInTheDocument();
   });
 });
 
 describe("HeatBadge", () => {
   it("writes the state name next to its dot, not colour alone", () => {
     render(<HeatBadge state="DONE" />);
-    const badge = screen.getByText("지원 종료");
+    const badge = screen.getByText("Support ended");
     expect(badge.closest("[data-heat]")).toHaveStyle({ background: STATE.end.bg });
   });
 
   it("shows 입력 필요 in the PM action orange", () => {
     render(<HeatBadge state="INCOMPLETE" />);
-    expect(screen.getByText("입력 필요").closest("[data-heat]")).toHaveStyle({
+    expect(screen.getByText("Needs input").closest("[data-heat]")).toHaveStyle({
       background: "#fdf0e8",
       color: "#a85524",
     });
@@ -39,6 +39,6 @@ describe("HeatBadge", () => {
 
   it("writes 추가 전 when nothing is registered", () => {
     render(<HeatBadge state={null} />);
-    expect(screen.getByText("추가 전")).toBeInTheDocument();
+    expect(screen.getByText("Not added")).toBeInTheDocument();
   });
 });

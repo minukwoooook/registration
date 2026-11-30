@@ -94,13 +94,13 @@ test("S5-E: an added System opens its S5 without the menu, and S12 comes back to
   const errors = await open(page, entry(s.code, s.tgt.code, "evt 1"));
   await expect(page).toHaveURL(new RegExp(`/registrations/${reg.id}$`));
   await expect(page.getByRole("heading", { name: s.tgt.name })).toBeVisible();
-  await expect(page.getByText("Project System 현황")).toHaveCount(0);
+  await expect(page.getByText("Project Systems")).toHaveCount(0);
   await expect(page.getByRole("link", { name: new RegExp(`${s.code} 칩`) })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "다른 Project와 비교" }).click();
+  await page.getByRole("button", { name: "Compare with other Projects" }).click();
   await expect(page).toHaveURL(/\/systems\//);
-  await expect(page.getByText("Project System 현황")).toHaveCount(0);
-  await page.getByText("← 돌아가기").click();
+  await expect(page.getByText("Project Systems")).toHaveCount(0);
+  await page.getByText("← Back").click();
   await expect(page).toHaveURL(new RegExp(`/registrations/${reg.id}$`));
   expect(errors).toEqual([]);
 });
@@ -111,14 +111,14 @@ test("S5-E: a System not added yet is added only by its save", async ({ page, re
 
   await open(page, entry(s.code, s.tgt.code, "EVT1"));
   await expect(page.getByRole("heading", { name: s.tgt.name })).toBeVisible();
-  await expect(page.getByRole("button", { name: "← System 선택" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "← Choose System" })).toHaveCount(0);
   expect((await regs(s.projectId)).map((r) => r[0])).toEqual([s.dflt.code]);
 
   await page.getByLabel(/값/).fill("v1");
-  await page.getByRole("button", { name: "저장하고 추가" }).click();
+  await page.getByRole("button", { name: "Save and add" }).click();
   await expect(page).toHaveURL(/\/registrations\/\d+$/);
-  await expect(page.getByText("✓ 저장했습니다 · 등록 완료 상태입니다")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Project로 돌아가기" })).toHaveCount(0);
+  await expect(page.getByText("✓ Saved · Registered")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Back to Project page" })).toHaveCount(0);
   expect(await regs(s.projectId)).toEqual([
     [s.dflt.code, "DEFAULT_SYS", "INCOMPLETE"],
     [s.tgt.code, "MANUAL", "IN_PROGRESS"],
@@ -134,16 +134,16 @@ test("S5-E: a Revision not added yet is added with its Default System only when 
   await open(page, entry(s.code, s.dflt.code, "evt 2"));
   await expect(
     page.getByText(
-      "EVT2는 이 Project에 아직 없습니다. 저장하면 Revision과 그 Revision의 기본 System이 함께 추가됩니다",
+      "EVT2 doesn't exist in this Project yet. Saving adds the Revision and its Default Systems.",
     ),
   ).toBeVisible();
   expect(await revisions(s.projectId)).toEqual([]);
   expect(await regs(s.projectId)).toEqual([]);
 
   await page.getByLabel(/값/).fill("v2");
-  await page.getByRole("button", { name: "저장하고 추가" }).click();
+  await page.getByRole("button", { name: "Save and add" }).click();
   await expect(page).toHaveURL(/\/registrations\/\d+$/);
-  await expect(page.getByText("✓ 저장했습니다 · 등록 완료 상태입니다")).toBeVisible();
+  await expect(page.getByText("✓ Saved · Registered")).toBeVisible();
   expect(await revisions(s.projectId)).toEqual([["EVT2"]]);
   // the target is the Default System the new Revision registered: one Registration, saved
   expect(await regs(s.projectId)).toEqual([[s.dflt.code, "DEFAULT_SYS", "IN_PROGRESS"]]);
@@ -157,5 +157,5 @@ test("S5-E: S1 and the hub do not open in the popup", async ({ page, request }) 
     window.history.pushState(null, "", "/overview");
     window.dispatchEvent(new PopStateEvent("popstate"));
   });
-  await expect(page.getByText("팝업에서는 열 수 없는 화면입니다")).toBeVisible();
+  await expect(page.getByText("This page can't be opened in a pop-up")).toBeVisible();
 });

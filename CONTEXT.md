@@ -112,10 +112,11 @@ _Avoid_: Action(Checkbox 검증과 혼동), Hook, 반영 쿼리, 연동 쿼리
 **Registration**:
 특정 System을 특정 Project(Scope가 PR이면 Project와 Revision)에 지원하기로 하고 필요한 Input 값을 담은 단위.
 PM 화면에서는 Registration을 만드는 일을 **System 추가**, Input 값을 채우는 일을 **정보 입력**이라 부르고, Registration이 없는 곳은 "추가 전"으로 표시한다(빈 칸에 `+ 추가` 버튼이 있으면 버튼만 둔다). 화면에서 Registration 한 건은 그 System 이름(S12에서는 Project)으로 부르고, 건수는 "건"으로 센다. 화면 문구의 "등록"은 IN_PROGRESS 표시명 "등록 완료"에만 쓴다. 문서 본문의 "등록된", "미등록"은 Registration이 있다/없다는 뜻이다. [ADR-0032](docs/adr/0032-pm-wording-add-and-registered.md)
+PM 화면(영어)에서는 System 추가 "Add System", 정보 입력 "Enter details", 추가 전 "Not added", 추가 필요 "Needs adding", 남은 일 "To-do", Scope P "Per Project", Scope PR "Per Revision", 기한 "D-N"(남음)·"D+N"(지남)·"D-day"(오늘)이다. 건수는 단위 없이 명사 복수형으로 센다. [ADR-0040](docs/adr/0040-pm-screens-in-english.md)
 _Avoid_: 신청, Subscription, 화면에서 Registration을 만드는 일이나 Registration 한 건을 "등록"이라 부르는 것
 
 **Registration Status**:
-Registration의 상태. INCOMPLETE(필수 입력 누락), IN_PROGRESS(지원 중), DONE(지원 기간 종료), DEACTIVATED(수동 비활성) 중 하나다. 화면 표시명은 INCOMPLETE "입력 필요", IN_PROGRESS "등록 완료", DONE "지원 종료", DEACTIVATED "비활성"이다.
+Registration의 상태. INCOMPLETE(필수 입력 누락), IN_PROGRESS(지원 중), DONE(지원 기간 종료), DEACTIVATED(수동 비활성) 중 하나다. 화면 표시명은 INCOMPLETE "입력 필요", IN_PROGRESS "등록 완료", DONE "지원 종료", DEACTIVATED "비활성"이다. PM 화면(영어, [ADR-0040](docs/adr/0040-pm-screens-in-english.md))에서는 INCOMPLETE "Needs input", IN_PROGRESS "Registered", DONE "Support ended", DEACTIVATED "Deactivated", 미완료 종료 "Ended incomplete"다.
 _Avoid_: Submit, Active, IN_PROGRESS를 "입력 완료"로 표시하는 것(Item 카드의 "입력 완료"는 Item 단위라 따로 쓴다), Done을 "준비 완료"의 뜻으로 쓰는 것, IN_PROGRESS를 "지원 중"·DONE을 "완료"로 표시하는 것
 
 **Support Period (지원 기간)**:
@@ -126,7 +127,7 @@ System Owner가 등록한 쿼리로, IN_PROGRESS인 Registration이 실제로 �
 
 **Recommendation (추천)**:
 아직 등록되지 않았지만 등록이 필요해 보이는 System. 대상은 기본 System 미등록, 알람 도래, 등록된 후행의 선행 누락이다.
-_Avoid_: 제안, 권장
+_Avoid_: 제안, 권장, 영어 화면의 "Suggested"
 
 **System 사용 중지**:
 System이 신규 Registration을 더 받지 않는 상태. 기존 Registration은 영향을 받지 않는다.

@@ -5,9 +5,9 @@ import { isEmbedded } from "./session";
 import { useRouteNotifier } from "./useRouteNotifier";
 
 const PM_MENU: MenuProps["items"] = [
-  { key: "/overview", label: "Project System 현황" },
-  { key: "/health", label: "시스템 현황" },
-  { key: "/projects/new", label: "Project 추가" },
+  { key: "/overview", label: "Project Systems" },
+  { key: "/health", label: "System Health" },
+  { key: "/projects/new", label: "Add Project" },
 ];
 
 const ADMIN_MENU: NonNullable<MenuProps["items"]>[number] = {
@@ -37,8 +37,8 @@ export function AppLayout() {
     return (
       <Result
         status="403"
-        title="사용자 정보를 확인할 수 없습니다"
-        subTitle="포털에서 다시 열어 주세요."
+        title="We couldn't identify you"
+        subTitle="Open this page again from the portal."
       />
     );
   }
@@ -54,8 +54,8 @@ export function AppLayout() {
             ) : (
               <Result
                 status="info"
-                title="팝업에서는 열 수 없는 화면입니다"
-                extra={<Button onClick={() => navigate(-1)}>← 돌아가기</Button>}
+                title="This page can't be opened in a pop-up"
+                extra={<Button onClick={() => navigate(-1)}>← Back</Button>}
               />
             )}
           </div>

@@ -136,9 +136,9 @@ test("reordered static options set the default and the saved order", async ({
   await page.keyboard.press("Escape");
   await app
     .getByRole("button")
-    .filter({ hasText: /^저장$/ })
+    .filter({ hasText: /^Save$/ })
     .click();
-  await expect(app.getByRole("button", { name: "저장됨 ✓" })).toBeDisabled();
+  await expect(app.getByRole("button", { name: "Saved ✓" })).toBeDisabled();
   expect(await saved(request, reg.id)).toEqual(["C", "A", "B"]);
   expect(errors).toEqual([]);
 });

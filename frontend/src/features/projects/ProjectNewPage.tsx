@@ -27,8 +27,8 @@ const EMPTY: Fields = {
 const erpLabel = (e: ErpProject) => [e.plmName, e.plmCode, e.name].filter(Boolean).join(" · ");
 const SEARCHED = "PLM Project Name, PLM Project Code, Project NickName";
 const IN_USE_MESSAGE: Record<string, string> = {
-  code: "이미 다른 Project가 쓰는 Project Code입니다",
-  plmCode: "이미 등록된 PLM Project Code입니다",
+  code: "Another Project already uses this Project Code",
+  plmCode: "This PLM Project Code is already in use",
 };
 // One option per ERP row: a code repeats for variants of a Project and the PLM code is unique
 // (ADR-0025). Keying by code left stale rows on screen.
@@ -161,16 +161,16 @@ function NewProject() {
   return (
     <Space orientation="vertical" size="large" style={{ width: "100%", maxWidth: 720 }}>
       <Typography.Title level={4} style={{ margin: 0 }}>
-        Project 추가
+        Add Project
       </Typography.Title>
       <Card size="small">
         <Form layout="vertical">
-          <Form.Item label="전사 Project 검색" htmlFor="erp-search">
+          <Form.Item label="Search ERP Projects" htmlFor="erp-search">
             <Select
               id="erp-search"
               showSearch
               filterOption={false}
-              placeholder={`${SEARCHED}으로 검색`}
+              placeholder={`Search by ${SEARCHED}`}
               disabled={named.isLoading}
               loading={named.isLoading}
               value={picked?.key}
@@ -184,9 +184,9 @@ function NewProject() {
                   <Spin size="small" />
                 ) : (
                   <Space>
-                    <span>맞는 전사 Project가 없습니다</span>
+                    <span>No matching ERP Project</span>
                     <Button size="small" onClick={() => enterLocal(q.trim())}>
-                      직접 입력
+                      Enter manually
                     </Button>
                   </Space>
                 )
@@ -199,7 +199,7 @@ function NewProject() {
                       type="secondary"
                       style={{ display: "block", padding: "4px 12px", fontSize: 12 }}
                     >
-                      전체 {total}개 중 {items.length}개 표시 · {SEARCHED}을 입력해 좁히세요
+                      Showing {items.length} of {total} · Type a name or code to narrow
                     </Typography.Text>
                   )}
                 </>
@@ -229,21 +229,21 @@ function NewProject() {
             disabled={named.isLoading}
             onClick={() => enterLocal()}
           >
-            전사 목록에 없음 · 직접 입력
+            Not in ERP · Enter manually
           </Button>
         </Form>
       </Card>
       {(linked.isError || (named.data && namedRows.length === 0)) && (
-        <Alert type="warning" showIcon message="전사에서 찾을 수 없습니다" />
+        <Alert type="warning" showIcon message="Not found in ERP" />
       )}
       {alreadyRegistered && (
         <Alert
           type="info"
           showIcon
-          message="이 전사 Project는 이미 등록되어 있습니다"
+          message="This ERP Project has already been added"
           description={
             <Link to={`/projects/${picked!.row.registeredProjectId}`}>
-              이미 등록된 Project 열기
+              Open the existing Project
             </Link>
           }
         />
@@ -253,8 +253,8 @@ function NewProject() {
           size="small"
           title={
             local
-              ? "직접 입력 (LOCAL)"
-              : "전사 값 (Project NickName, Project Code, PRA Date는 고칠 수 있음)"
+              ? "Manual entry (LOCAL)"
+              : "ERP values (you can change Project NickName, Project Code and PRA Date)"
           }
         >
           <Form layout="vertical">
@@ -305,7 +305,7 @@ function NewProject() {
               label="PRA Date"
               htmlFor="p-pra-date"
               required
-              extra="지원 기간의 기본 종료일입니다"
+              extra="Default end of the support period"
             >
               <Input
                 id="p-pra-date"
@@ -322,7 +322,7 @@ function NewProject() {
               showIcon
               style={{ marginBottom: 12 }}
               message={IN_USE_MESSAGE[inUse.field] ?? IN_USE_MESSAGE.code}
-              description={<Link to={`/projects/${inUse.id}`}>그 Project 열기</Link>}
+              description={<Link to={`/projects/${inUse.id}`}>Open that Project</Link>}
             />
           )}
           {error && <Alert type="error" showIcon style={{ marginBottom: 12 }} message={error} />}
@@ -335,7 +335,7 @@ function NewProject() {
               save.mutate();
             }}
           >
-            저장
+            Save
           </Button>
         </Card>
       )}

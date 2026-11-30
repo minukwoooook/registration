@@ -19,7 +19,7 @@ def _ids(text: str) -> set[int]:
     try:
         return {int(x) for x in text.split(",") if x.strip()}
     except ValueError:
-        raise ApiError(400, "VALIDATION_FAILED", "id 목록이 잘못되었습니다") from None
+        raise ApiError(400, "VALIDATION_FAILED", "Invalid id list") from None
 
 
 @router.get("/heatmap", response_model=HeatmapOut)

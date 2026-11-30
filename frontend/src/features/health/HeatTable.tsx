@@ -63,9 +63,9 @@ export function CellLines({ cell }: { cell: HeatmapCell }) {
     <>
       {cell.detail.map((d) => {
         const extra = d.noCheck
-          ? "체크 없음"
+          ? "No check"
           : [
-              d.streak > 0 ? `${d.streak}회 연속` : null,
+              d.streak > 0 ? `${d.streak} in a row` : null,
               d.state === "ERROR" || d.state === "WARNING" ? d.message : null,
             ]
               .filter(Boolean)
@@ -94,7 +94,7 @@ export function HeatTable({ data, view, productType, onOpen }: Props) {
   if (data.rows.length === 0) {
     return (
       <div style={{ textAlign: "center", padding: 50, color: "#929baa", fontSize: 12 }}>
-        보여줄 Project가 없습니다
+        No Projects to show
       </div>
     );
   }
@@ -114,7 +114,7 @@ export function HeatTable({ data, view, productType, onOpen }: Props) {
             </th>
             {pCols.length > 0 && (
               <th colSpan={pCols.length} style={group}>
-                Project 공통 (P)
+                Per Project (P)
               </th>
             )}
             {prCols.length > 0 && (
@@ -122,7 +122,7 @@ export function HeatTable({ data, view, productType, onOpen }: Props) {
                 colSpan={prCols.length}
                 style={{ ...group, borderLeft: pCols.length ? line : undefined }}
               >
-                Revision별 (PR)
+                Per Revision (PR)
               </th>
             )}
           </tr>
@@ -175,7 +175,7 @@ export function HeatTable({ data, view, productType, onOpen }: Props) {
                   if (view === "revision" && !first && c.scope === "P") {
                     return (
                       <td key={c.systemId} style={{ ...td, borderLeft: edge }}>
-                        <span style={{ color: "#b5bdc9", fontSize: 10 }}>공통</span>
+                        <span style={{ color: "#b5bdc9", fontSize: 10 }}>Per Project</span>
                       </td>
                     );
                   }
@@ -185,7 +185,7 @@ export function HeatTable({ data, view, productType, onOpen }: Props) {
                       {cell ? (
                         <Cell cell={cell} row={row} column={c} onOpen={onOpen} />
                       ) : (
-                        <span aria-label={`${c.name}: 추가 전`}>
+                        <span aria-label={`${c.name}: Not added`}>
                           <HeatBadge state={null} style={{ minWidth: 65 }} />
                         </span>
                       )}
@@ -216,7 +216,7 @@ function Cell({ cell, row, column, onOpen }: CellProps) {
         {column.name} · {row.displayName}
       </b>
       <CellLines cell={cell} />
-      {at && <span style={{ color: C.faint }}>마지막 체크 {shortTime(at)}</span>}
+      {at && <span style={{ color: C.faint }}>Last checked {shortTime(at)}</span>}
     </div>
   );
   return (
