@@ -176,7 +176,7 @@ def _body(world, view, rule, rev, reg, n, left, ms, link_base) -> tuple[str, str
     )
     lines = [
         f"Please add or complete {s.system_name} for {where}.",
-        f"Milestone {rule.milestone}: {ms.isoformat()} (D-{left})",
+        f"Milestone {rule.milestone}: {ms.isoformat()} ({'D-day' if left == 0 else f'D-{left}'})",
         f"Status: {state}",
     ]
     pred_ids = world.preds.get(s.id, [])

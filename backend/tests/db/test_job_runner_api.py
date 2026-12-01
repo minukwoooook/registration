@@ -91,7 +91,7 @@ def test_a_query_timeout_that_closes_the_connection_fails_the_job(api, admin_con
     monkeypatch.setattr(health, "run_all", lost)
     got = job(api, run_all(api).json()["jobId"])
     assert (got["status"], got["total"], got["done"]) == ("FAILED", 5, 1)
-    assert got["error"] == "쿼리 타임아웃으로 DB 연결이 끊겼습니다"
+    assert got["error"] == "The query timed out and the DB connection was closed"
     assert got["finishedAt"]
 
 

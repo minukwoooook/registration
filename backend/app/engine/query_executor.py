@@ -59,7 +59,7 @@ class QueryRejected(ApiError):
         super().__init__(
             422,
             "QUERY_REJECTED",
-            "쿼리 규약을 위반했습니다",
+            "The query could not run",
             [{"reason": r, "detail": d} for r, d in violations],
         )
 
@@ -73,7 +73,7 @@ class QueryConnectionLost(ApiError):
         super().__init__(
             422,
             "QUERY_REJECTED",
-            "쿼리 타임아웃으로 DB 연결이 끊겼습니다",
+            "The query timed out and the DB connection was closed",
             [{"reason": "TIMEOUT", "detail": f"{timeout_ms} ms"}],
         )
 

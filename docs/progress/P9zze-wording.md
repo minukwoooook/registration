@@ -511,6 +511,7 @@ API 오류 message와 Action·Health 결과. ADMIN 전용 API 메시지는 범�
 | G11-33 | id 목록이 잘못되었습니다 | api/health:22 | Invalid id list |  |  |
 | G11-34 | 비교 대상을 확인하세요 | system_view:160 | Check what you're comparing | Invalid comparison selection |  |
 | G11-35 | 작업이 없습니다 / 중단됨 | job_runner (S6 지금 체크) | Job not found / Stopped |  |  |
+| G11-36 | 쿼리 규약을 위반했습니다 / 쿼리 타임아웃으로 DB 연결이 끊겼습니다 | engine/query_executor:60-76 (S4·S5 목록, S6 지금 체크) | The query could not run / The query timed out and the DB connection was closed |  | P9zze 완료 뒤 독립 검토로 추가(2026-12-01). ADMIN 화면은 `reason`으로 한국어 문구를 만든다 |
 
 ## G12 알람 메일 [등록 알림]
 

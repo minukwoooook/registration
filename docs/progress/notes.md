@@ -242,3 +242,6 @@ EVT0·EVT1을 모든 Project에 늘 후보로 보이고 전사 후보와 이름�
 
 ## 화면의 ERP 표기를 PLM으로 (2026-12-01)
 S3 신규 모드·Project 정보 카드·Revision 추가 창의 화면 문구와 백엔드 오류 메시지 4개에서 "ERP"를 "PLM"으로 바꿨다(코드 값 `source: "ERP"`, `erp*` 이름, `V_ERP_*`, reason 코드는 그대로). screens.md S3·spec.md 인용 문구 갱신. `verify.py focused` PASS(Vitest 149), `tests/db/test_projects_api.py` 40 passed, E2E `p3/project.spec.ts` 6 passed.
+
+## P9zze 독립 검토 후속: 쿼리 오류 영어, 알림 메일 D-day (2026-12-01)
+PM 화면(S4·S5 목록, S6 지금 체크)에 그대로 나오는 Query executor 오류 메시지 2개를 영어로 바꿨다(코드·`reason`은 그대로, ADMIN 화면은 `reason`으로 한국어 문구를 만든다). 알림 메일 본문은 Milestone 당일이면 `D-0` 대신 `D-day`. spec.md 메일 형식·문구 표 G11-36 갱신. 테스트 먼저 실패 확인 3건(`test_runtime_api` 옵션 쿼리 오류, `test_job_runner_api` 타임아웃, `test_alarms_api` 당일) + 단수/복수 고정값 단언. `verify.py focused` PASS, `tests/db` 전체 765 passed.

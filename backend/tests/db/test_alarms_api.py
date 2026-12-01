@@ -181,10 +181,29 @@ def test_incomplete_registration_is_alarmed_with_its_link(api, admin_conn, perf)
     assert run_job(api, "2026-05-05") == 1  # + the Registration's creator, in the same mail
     assert outbox(admin_conn)[0][0].count("@") == 3
     assert f"/registrations/{reg['id']}" in outbox(admin_conn)[0][2]
-    n = reg["missingCount"]
-    assert (
-        f"Status: Needs input ({n} {'field' if n == 1 else 'fields'})" in outbox(admin_conn)[0][2]
-    )
+    assert reg["missingCount"] == 1
+    assert "Status: Needs input (1 field)" in outbox(admin_conn)[0][2]
+
+
+def test_two_missing_fields_are_plural(api, admin_conn):
+    add_user(admin_conn, "own01", "DESIGN_SYS")
+    add_erp_project(admin_conn, "PRA", "A-Chip", milestones=[("Evt 1", "ML2", "2026-05-15")])
+    two = section("common", text_input("k", required=True), text_input("k2", required=True))
+    s = publish_system(api, "PERF", "PR", two)
+    rule(api, s["id"])
+    p = create_project(api, "PRA", "A-Chip", source="ERP", productType="SOC")
+    rev = add_revision(api, p["id"], "EVT1")
+    reg = register(api, s["id"], p["id"], rev["id"])
+    assert reg["missingCount"] == 2
+    assert run_job(api, "2026-05-05") == 1
+    assert "Status: Needs input (2 fields)" in outbox(admin_conn)[0][2]
+
+
+def test_on_the_milestone_day_the_mail_says_d_day(api, admin_conn, perf):
+    assert run_job(api, "2026-05-15") == 1  # 0 days left: still the D-7 step
+    _, subject, body = outbox(admin_conn)[0]
+    assert subject.endswith("by ML2 (D-7)")
+    assert "Milestone ML2: 2026-05-15 (D-day)" in body
 
 
 def test_in_progress_registration_stops_the_alarm(api, perf):

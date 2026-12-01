@@ -310,7 +310,7 @@
 - 수신자는 Project 생성자, 해당 Project에 System을 등록한 이력이 있는 사람, System Owner다. Registration이 이미 있으면 그 Registration을 만든 사람도 포함한다.
 - 알람 대상은 **미등록이거나 INCOMPLETE인** System이다. Registration이 IN_PROGRESS, DONE, DEACTIVATED 중 하나가 되면 그 System의 알람을 멈춘다.
 - 화면 표시: 미등록 건은 "추가 필요"(추천 → System 추가 화면)로, INCOMPLETE 건은 "입력 필요"에 남은 날짜를 덧붙여(→ 입력 화면) 보여준다. Project System 현황에서는 행의 남은 일 카드로 나온다(2장 '남은 일'). 한 건이 입력 필요와 추가 필요로 중복되지 않는다.
-- 메일은 영어다([ADR-0040](adr/0040-pm-screens-in-english.md)). 제목 `[Action needed] Add <System> to <Project>/<Revision> by <Milestone> (D-<N>)`(P System은 Revision 생략), 본문은 "Please add or complete <System> for <Project>/<Revision>.", "Milestone <M>: <날짜> (D-<남은 일수>)", "Status: Not added" 또는 "Status: Needs input (<n> fields)", 선행 목록 "Predecessors:", 마지막 줄 "Open: <링크>"다. 상태명은 화면과 같다.
+- 메일은 영어다([ADR-0040](adr/0040-pm-screens-in-english.md)). 제목 `[Action needed] Add <System> to <Project>/<Revision> by <Milestone> (D-<N>)`(P System은 Revision 생략), 본문은 "Please add or complete <System> for <Project>/<Revision>.", "Milestone <M>: <날짜> (D-<남은 일수>)"(당일이면 `D-day`), "Status: Not added" 또는 "Status: Needs input (<n> fields)"(1개면 `1 field`), 선행 목록 "Predecessors:", 마지막 줄 "Open: <링크>"다. 상태명은 화면과 같다.
 - 메일에는 선행 System의 상태와 딥링크를 넣는다. 미등록이면 `/projects/{id}/systems/new?revision={rev}&system={sid}`(P System이면 `revision` 생략), INCOMPLETE이면 `/registrations/{regId}`다. 제목과 본문의 Project 이름은 PLM Project Name을 쓴다(비면 Project NickName). 팀 Alias는 메일에 쓰지 않는다.
 - 같은 대상(규칙, Project, Revision, 단계)의 메일은 수신자 전원을 한 통에 담는다(→ 메일 수신자).
 - `NOTI_LOG`의 UK(규칙, Project, Revision, 일수, 수신자)로 중복 발송을 막는다. P System은 Revision을 NULL로 기록해, 기준 Revision이 바뀌어도 같은 단계는 한 번만 보낸다.

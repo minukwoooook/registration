@@ -121,6 +121,18 @@ def test_options_need_the_referenced_input(api, system, project):
     assert r.json()["fields"] == [{"inputKey": "jira_key", "item": None, "reason": "INPUT_EMPTY"}]
 
 
+def test_an_option_query_that_fails_is_422_with_an_english_message(api, project):
+    # The PM sees this message under the field (P9zze: PM-visible server messages are English).
+    broken = create_query(api, "OPTION", "SELECT 1/0 VALUE, 'x' LABEL FROM DUAL")
+    s = publish_system(api, "RTX", "PR", section("common", query_button("opts", broken)))
+    body = _body({"id": s["id"], "version": s["latestVersionId"]}, project, inputKey="opts")
+    r = _post(api, "options", {**body, "formValues": {"common": {}}})
+    assert r.status_code == 422
+    assert r.json()["code"] == "QUERY_REJECTED"
+    assert r.json()["message"] == "The query could not run"
+    assert r.json()["fields"][0]["reason"] == "SQL_ERROR"
+
+
 def test_an_item_input_binds_its_item_and_the_same_item_values(api, system, project):
     body = _body(
         system,
