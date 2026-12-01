@@ -80,7 +80,7 @@ describe("ProjectInfoCard", () => {
     expect(screen.getByText("System LSI")).toBeInTheDocument();
     expect(screen.getByText("Ongoing")).toBeInTheDocument();
     expect(screen.getByText("PLM-0012").parentElement).toHaveTextContent("PLM Project Code");
-    expect(screen.queryByText(/Differs from ERP/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Differs from PLM/)).not.toBeInTheDocument();
   });
 
   it("falls back to the display name when there is no PLM name", () => {
@@ -112,12 +112,12 @@ describe("ProjectInfoCard", () => {
         { field: "praDate", ours: "2026-12-15", erp: "2027-01-31" },
       ],
     });
-    expect(screen.getByText("Differs from ERP: 2")).toBeInTheDocument();
+    expect(screen.getByText("Differs from PLM: 2")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Compare & resync" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("v2")).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole("checkbox", { name: "PLM Project Name" }));
-    await userEvent.click(within(dialog).getByRole("button", { name: "Update from ERP" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Update from PLM" }));
     await waitFor(() => expect(seen.body).toEqual({ fields: ["plmName"] }));
     expect(onChanged).toHaveBeenCalled();
   });
@@ -132,7 +132,7 @@ describe("ProjectInfoCard", () => {
   it("says when no ERP row has our PLM code, instead of comparing", () => {
     show({ ...CARD, source: "ERP", erpRowMissing: true });
     expect(
-      screen.getByText("PLM Project Code not found in ERP · Fix it in Edit to compare"),
+      screen.getByText("PLM Project Code not found in PLM · Fix it in Edit to compare"),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Compare & resync" })).not.toBeInTheDocument();
   });

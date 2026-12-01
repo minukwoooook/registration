@@ -482,7 +482,7 @@ describe("ProjectHubPage in English (P9zze)", () => {
     await userEvent.keyboard("{Escape}");
 
     await userEvent.click(screen.getByRole("button", { name: "Compare & resync" }));
-    await screen.findByRole("dialog", { name: "Compare with ERP" });
+    await screen.findByRole("dialog", { name: "Compare with PLM" });
     expect(hangulIn(document.body, DATA)).toEqual([]);
     await userEvent.click(screen.getAllByRole("button", { name: "Cancel" }).at(-1)!);
 

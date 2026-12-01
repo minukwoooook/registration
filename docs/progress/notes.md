@@ -239,3 +239,6 @@ EVT0·EVT1을 모든 Project에 늘 후보로 보이고 전사 후보와 이름�
 
 ## S8 미리보기: 샘플 Revision에 EVT0·EVT1과 직접 입력 (2026-11-24)
 미리보기 샘플 Revision 칸이 그 Project의 Revision에 아직 없는 EVT0·EVT1을 더해 보이고, 목록에 없는 이름도 입력해 고를 수 있다(대문자·공백 제거). 아직 없는 Revision은 쿼리 테스트 API의 새 선택 필드 `sampleRevisionName`으로 `:revision`에만 바인딩한다(상태 체크·Sync 테스트는 그대로). api.md·screens.md S8 갱신. 테스트 먼저 실패 확인: `tests/db/test_admin_queries_api.py` 3건(31 passed), Vitest `SampleProjectPicker` 5건·`PreviewPane` 1건. `verify.py focused` PASS(backend unit 519, Vitest 236). 실제 앱 1440·1100·820px에서 PVT1 입력 → `sampleRevisionName: "PVT1"` 요청 확인(콘솔 오류 없음).
+
+## 화면의 ERP 표기를 PLM으로 (2026-12-01)
+S3 신규 모드·Project 정보 카드·Revision 추가 창의 화면 문구와 백엔드 오류 메시지 4개에서 "ERP"를 "PLM"으로 바꿨다(코드 값 `source: "ERP"`, `erp*` 이름, `V_ERP_*`, reason 코드는 그대로). screens.md S3·spec.md 인용 문구 갱신. `verify.py focused` PASS(Vitest 149), `tests/db/test_projects_api.py` 40 passed, E2E `p3/project.spec.ts` 6 passed.

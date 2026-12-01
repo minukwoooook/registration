@@ -67,7 +67,7 @@ function Choices({ s, inline }: { s: ReturnType<typeof useRevisionAdd>; inline?:
           return (
             <Radio key={c.name} value={c.name} disabled={done}>
               {c.name}
-              {c.erpName !== c.name && ` (ERP ${c.erpName})`}
+              {c.erpName !== c.name && ` (PLM ${c.erpName})`}
               {done && " · already added"}
             </Radio>
           );

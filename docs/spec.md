@@ -163,7 +163,7 @@
   - 전사 행을 고르면 Product Type, PLM Project Name, PLM Project Code는 전사 값으로 고정되고(그 칸의 전사 값이 비어 있으면 입력한다), Project NickName과 Project Code는 고칠 수 있다.
   - 전사 행이 이미 등록되었는지는 PLM Project Code로 판단한다. 같은 PLM Project Code는 두 Project가 쓸 수 없다. 같은 Project Code의 변형은 각각 등록할 수 있다(Project Code는 다르게).
   - Milestone·Revision 후보·알람은 우리 Project Code로 전사 데이터를 찾는다. Project Code를 전사와 다르게 고치면 그 Project에는 전사 Milestone이 없다. Related Team은 자동으로 정하지 않는다. 생성 직후에는 비어 있고, ADMIN이 매핑하면 그때부터 그 팀의 "내 팀" Project가 된다.
-- 전사 Project에서 가져온 값과 전사의 현재 값이 다르면 "Differs from ERP"를 표시하고 [Compare & resync](대화상자 확인 버튼 "Update from ERP")를 제공한다. [ADR-0003](adr/0003-snapshot-erp-project.md)
+- 전사 Project에서 가져온 값과 전사의 현재 값이 다르면 "Differs from PLM"를 표시하고 [Compare & resync](대화상자 확인 버튼 "Update from PLM")를 제공한다. [ADR-0003](adr/0003-snapshot-erp-project.md)
 - 상단에 [Project Systems]를 둔다(PM 화면은 영어, [ADR-0040](adr/0040-pm-screens-in-english.md)). 누르면 목록의 필터, 상세 필터·현황 요약의 펼침, 스크롤이 복원된다.
 - 허브 맨 위에는 **남은 일 패널**이 있고, 그 아래에 **등록된 System** 표(Project 공통, Revision별)가 있다. 표에는 등록된 칸만 상태 배지로 보인다. 허브에는 추천 System 카드가 없다. 알람이 도래한 추천(추가 필요)만 남은 일 패널에 나오고, 나머지 추천은 System 추가 화면의 [추천]에서 본다.
   - 두 등록 표는 같은 모양이다. 왼쪽 열은 System Group → System 순서이고, System 칸에는 이름 아래에 설명 한 줄(길면 줄바꿈)과 기본·선행 표시를 둔다. 행은 Group 이름 순(미분류는 마지막), 그 안에서 System 이름 순이며, 같은 Group은 한 칸으로 묶는다.
@@ -187,7 +187,7 @@
   - S1 남은 일 카드: 추가 필요는 위 상세 문장(Revision 이름은 카드 제목에 있으므로 붙이지 않는다), 알람과 선행 누락이 함께면 상세 문장 뒤에 ` · Required by <후행 이름>`을 붙인다. 입력 필요는 `N required fields left`(N이 0이면 `Needs input`)이고, 알람이 도래했으면 ` · <기한>`을 붙인다.
 - Revision 이름 후보는 EVT0·EVT1(어느 Project에나 늘 보인다)과 전사 목록이다. 정규화한 이름이 같으면 한 번만 보이고, 이미 추가된 Revision은 고를 수 없다. 후보에 없으면 목록 아래의 입력칸에 직접 입력한다. 저장할 때 대문자로 바꾸고 공백을 없앤다('evt 1' → 'EVT1'). 전사 Milestone과 맞출 때는 전사 쪽 이름도 같은 방식으로 정규화한다.
 - Project Code 변경은 코드와 이력만 바꾸고 SOURCE는 바꾸지 않는다. 그 코드를 이미 다른 Project가 쓰고 있으면 막고, 그 Project로 가는 링크를 보여준다. System 담당자에게 따로 알리지는 않는다.
-- 연결된 전사 행은 우리 PLM Project Code와 같은 PLM_CODE의 행이다(전사 Table에는 같은 PROJECT_CODE의 변형 행이 여러 개 있을 수 있고 PLM_CODE가 유일하다). 비교·재동기화는 그 행과만 한다. PLM Project Code는 연결 키라 비교하지 않는다. 그 행이 없으면 비교하지 않고 "PLM Project Code not found in ERP"를 안내한다. [ADR-0025](adr/0025-erp-row-by-plm-code.md)
+- 연결된 전사 행은 우리 PLM Project Code와 같은 PLM_CODE의 행이다(전사 Table에는 같은 PROJECT_CODE의 변형 행이 여러 개 있을 수 있고 PLM_CODE가 유일하다). 비교·재동기화는 그 행과만 한다. PLM Project Code는 연결 키라 비교하지 않는다. 그 행이 없으면 비교하지 않고 "PLM Project Code not found in PLM"를 안내한다. [ADR-0025](adr/0025-erp-row-by-plm-code.md)
   - 전사 값과 비교·재동기화하는 필드는 PLM Project Name, Product Type, PRA Date다. PRA Date는 편집에서도 늘 고칠 수 있고 필수다(비울 수 없다). 전사 PRA가 비어 있으면 PRA Date는 비교하지 않는다. Project NickName과 Project Code는 우리 값이라 비교하지 않는다.
   - 편집: ERP Project의 Product Type, PLM Project Name, PLM Project Code는 연결된 전사 행에 값이 있으면 고칠 수 없고 [재동기화]로만 바뀐다. 전사 행을 찾지 못하면 모두 고칠 수 있다(PLM Project Code를 고쳐 다시 연결한다). LOCAL은 모두 고칠 수 있고, PLM Project Code를 전사에 있는 값으로 바꾸면 ERP가 된다(우리 값은 덮어쓰지 않고 차이는 "전사 값과 다름"으로 보인다). [ADR-0027](adr/0027-erp-link-by-plm-code-free-project-code.md)
 - Revision 이름은 바꿀 수 있고 이력을 남긴다.

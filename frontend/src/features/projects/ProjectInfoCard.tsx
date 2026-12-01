@@ -137,7 +137,7 @@ export function ProjectInfoCard({ card, lookups, registrationCount, onChanged, o
           {/* The ERP row is found by our PLM code (ADR-0025); without it nothing is compared. */}
           {card.erpRowMissing && (
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              PLM Project Code not found in ERP · Fix it in Edit to compare
+              PLM Project Code not found in PLM · Fix it in Edit to compare
             </Typography.Text>
           )}
           {card.erpDiff.length > 0 && (
@@ -155,7 +155,7 @@ export function ProjectInfoCard({ card, lookups, registrationCount, onChanged, o
                   color: C.incText,
                 }}
               >
-                Differs from ERP: {card.erpDiff.length}
+                Differs from PLM: {card.erpDiff.length}
               </span>
               <Button size="small" onClick={() => setDialog("resync")}>
                 Compare &amp; resync
@@ -246,15 +246,15 @@ function ResyncDialog({ card, onDone, onCancel }: DialogProps) {
     <Modal
       open
       width={640}
-      title="Compare with ERP"
-      okText="Update from ERP"
+      title="Compare with PLM"
+      okText="Update from PLM"
       cancelText="Cancel"
       okButtonProps={{ disabled: fields.length === 0, loading: resync.isPending }}
       onOk={() => resync.mutate()}
       onCancel={onCancel}
     >
       <Typography.Paragraph type="secondary">
-        Only the fields you select are replaced with ERP values. The rest keep their current values.
+        Only the fields you select are replaced with PLM values. The rest keep their current values.
       </Typography.Paragraph>
       <Table
         rowKey="field"
@@ -278,7 +278,7 @@ function ResyncDialog({ card, onDone, onCancel }: DialogProps) {
           },
           { title: "Field", render: (_, d) => FIELD_LABEL[d.field] ?? d.field },
           { title: "Current value", dataIndex: "ours" },
-          { title: "ERP value", render: (_, d) => d.erp ?? "(none)" },
+          { title: "PLM value", render: (_, d) => d.erp ?? "(none)" },
         ]}
       />
     </Modal>

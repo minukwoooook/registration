@@ -165,7 +165,7 @@ function NewProject() {
       </Typography.Title>
       <Card size="small">
         <Form layout="vertical">
-          <Form.Item label="Search ERP Projects" htmlFor="erp-search">
+          <Form.Item label="Search PLM Projects" htmlFor="erp-search">
             <Select
               id="erp-search"
               showSearch
@@ -184,7 +184,7 @@ function NewProject() {
                   <Spin size="small" />
                 ) : (
                   <Space>
-                    <span>No matching ERP Project</span>
+                    <span>No matching PLM Project</span>
                     <Button size="small" onClick={() => enterLocal(q.trim())}>
                       Enter manually
                     </Button>
@@ -229,18 +229,18 @@ function NewProject() {
             disabled={named.isLoading}
             onClick={() => enterLocal()}
           >
-            Not in ERP · Enter manually
+            Not in PLM · Enter manually
           </Button>
         </Form>
       </Card>
       {(linked.isError || (named.data && namedRows.length === 0)) && (
-        <Alert type="warning" showIcon message="Not found in ERP" />
+        <Alert type="warning" showIcon message="Not found in PLM" />
       )}
       {alreadyRegistered && (
         <Alert
           type="info"
           showIcon
-          message="This ERP Project has already been added"
+          message="This PLM Project has already been added"
           description={
             <Link to={`/projects/${picked!.row.registeredProjectId}`}>
               Open the existing Project
@@ -254,7 +254,7 @@ function NewProject() {
           title={
             local
               ? "Manual entry (LOCAL)"
-              : "ERP values (you can change Project NickName, Project Code and PRA Date)"
+              : "PLM values (you can change Project NickName, Project Code and PRA Date)"
           }
         >
           <Form layout="vertical">

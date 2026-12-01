@@ -14,7 +14,7 @@ async function newProject(page: Page) {
 }
 
 async function pickErp(app: FrameLocator, q: string, title: string) {
-  await app.getByLabel("Search ERP Projects").fill(q);
+  await app.getByLabel("Search PLM Projects").fill(q);
   await app.getByTitle(title, { exact: true }).click();
 }
 
@@ -50,7 +50,7 @@ test("an ERP project locks its PLM values, keeps our NickName, and resyncs only 
   ).toBeVisible();
   await expect(app.getByText("B센서", { exact: true })).toBeVisible();
   await expect(app.getByText("2027-04-30")).toBeVisible();
-  await expect(app.getByText(/^Differs from ERP/)).toBeHidden(); // the NickName is ours
+  await expect(app.getByText(/^Differs from PLM/)).toBeHidden(); // the NickName is ours
 
   await execute(
     "UPDATE DEV_ERP_PROJECT SET PLM_NAME = 'B-Sensor Line v2', PRA_DATE = DATE '2027-05-31'" +
@@ -64,7 +64,7 @@ test("an ERP project locks its PLM values, keeps our NickName, and resyncs only 
     dialog.getByRole("cell", { name: "B-Sensor Line v2" }),
   ).toBeVisible();
   await dialog.getByRole("checkbox", { name: "PLM Project Name" }).check();
-  await dialog.getByRole("button", { name: "Update from ERP" }).click();
+  await dialog.getByRole("button", { name: "Update from PLM" }).click();
   await expect(dialog).toBeHidden();
 
   await expect(
@@ -72,7 +72,7 @@ test("an ERP project locks its PLM values, keeps our NickName, and resyncs only 
   ).toBeVisible(); // resynced
   await expect(again.getByText("2027-04-30")).toBeVisible(); // PRA Date kept ours
   await expect(again.getByText("B센서", { exact: true })).toBeVisible();
-  await expect(again.getByText("Differs from ERP: 1")).toBeVisible();
+  await expect(again.getByText("Differs from PLM: 1")).toBeVisible();
 });
 
 // Company DB: PROJECT_CODE repeats for variants (PLM_CODE is unique). Options keyed by code
@@ -87,13 +87,13 @@ test("a variant of a repeated ERP code is found, filled from its row, and regist
   );
   try {
     const app = await newProject(page);
-    await app.getByLabel("Search ERP Projects").click();
+    await app.getByLabel("Search PLM Projects").click();
     await expect(
       app.getByTitle("C-LSI Family · PLM-0031 · C-LSI", {
         exact: true,
       }),
     ).toBeVisible();
-    await app.getByLabel("Search ERP Projects").fill("uly");
+    await app.getByLabel("Search PLM Projects").fill("uly");
     const rows = app.locator(".ant-select-item-option");
     await expect(rows).toHaveText(["Uly Line · PLM-ULY · Uly"]);
     await rows.first().click();

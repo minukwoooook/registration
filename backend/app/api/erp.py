@@ -23,7 +23,7 @@ def search(q: str = "", conn: oracledb.Connection = Depends(get_conn, scope="fun
 def by_plm_code(plm_code: str, conn: oracledb.Connection = Depends(get_conn, scope="function")):
     row = erp.get_by_plm(conn, plm_code)
     if row is None:
-        raise ApiError(404, "NOT_FOUND", "ERP Project not found")
+        raise ApiError(404, "NOT_FOUND", "PLM Project not found")
     return row
 
 

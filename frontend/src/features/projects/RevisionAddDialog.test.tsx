@@ -90,12 +90,12 @@ describe("RevisionAddDialog", () => {
         onCancel={() => {}}
       />,
     );
-    expect(await screen.findByRole("radio", { name: "EVT1 (ERP Evt 1)" })).toBeEnabled();
+    expect(await screen.findByRole("radio", { name: "EVT1 (PLM Evt 1)" })).toBeEnabled();
     expect(screen.getByRole("radio", { name: /EVT0 · already added/ })).toBeDisabled();
     expect(screen.getByRole("radio", { name: "EVT2" })).toBeEnabled();
     expect(screen.getAllByRole("radio").map((r) => r.closest("label")?.textContent)).toEqual([
       "EVT0 · already added",
-      "EVT1 (ERP Evt 1)",
+      "EVT1 (PLM Evt 1)",
       "EVT2",
     ]);
   });

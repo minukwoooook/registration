@@ -78,7 +78,7 @@ def test_new_project_needs_all_six_fields(api):
 def test_erp_source_needs_an_erp_plm_code(api, erp):
     r = api.post(BASE, json=_body("PRJ1", source="ERP", plmCode="NOPE"), headers=PM)
     assert r.status_code == 400
-    assert r.json()["message"] == "This PLM Project Code isn't in ERP"
+    assert r.json()["message"] == "This PLM Project Code isn't in PLM"
     assert r.json()["fields"] == [{"field": "plmCode", "reason": "NOT_IN_ERP", "detail": "NOPE"}]
 
 

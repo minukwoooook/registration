@@ -87,7 +87,7 @@ def _check_locked(current: dict, new: dict, erp_values: dict | None) -> None:
         raise ApiError(
             400,
             "VALIDATION_FAILED",
-            "ERP values can't be changed",
+            "PLM values can't be changed",
             [{"field": f, "reason": "ERP_LOCKED", "detail": erp_values[f]} for f in locked],
         )
 
@@ -144,7 +144,7 @@ def create(
             raise ApiError(
                 400,
                 "VALIDATION_FAILED",
-                "This PLM Project Code isn't in ERP",
+                "This PLM Project Code isn't in PLM",
                 [{"field": "plmCode", "reason": "NOT_IN_ERP", "detail": body.plm_code}],
             )
         _check_locked(values, body.model_dump(by_alias=True), values)
@@ -230,7 +230,7 @@ def resync(
         )
     values = hub.erp_values(conn, p.plm_code)
     if values is None:
-        raise ApiError(409, "RULE_VIOLATION", "This Project's PLM code isn't in ERP")
+        raise ApiError(409, "RULE_VIOLATION", "This Project's PLM code isn't in PLM")
     old_pra = p.pra_date
     for f in body.fields:
         if f == "praDate" and values[f] is None:
