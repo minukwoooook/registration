@@ -255,8 +255,10 @@ test("the copied PIVOT SQL gives one wide row per Registration to the owner acco
   await register(request, s.id, prj.id, prj.revs[1], [cell("jira", ["J-2"])]);
 
   const app = await open(page, `/admin/systems/${s.id}?tab=pivot`, "adm01");
-  await expect(app.locator("pre")).toContainText("PIVOT (MAX(VALUE_TEXT)");
-  await app.getByRole("button", { name: "복사" }).click();
+  await expect(app.locator("pre").filter({ hasText: "PIVOT (" })).toContainText(
+    "PIVOT (MAX(VALUE_TEXT)",
+  );
+  await app.getByRole("button", { name: "PIVOT SQL 복사" }).click();
   const sql = await page.evaluate(() => navigator.clipboard.readText());
   expect(sql).toContain(`s.SYSTEM_CODE = '${s.code}'`);
 
@@ -265,6 +267,17 @@ test("the copied PIVOT SQL gives one wide row per Registration to the owner acco
   expect(rows).toEqual([
     [prj.code, "EVT0", "J-1", "/p"],
     [prj.code, "EVT1", "J-2", null],
+  ]);
+
+  // the long-format SQL: one row per value as INPUT_DATA (P9zzf)
+  await app.getByRole("button", { name: "값 목록 SQL 복사" }).click();
+  const longSql = await page.evaluate(() => navigator.clipboard.readText());
+  const long = await queryAsOwner(longSql);
+  expect(long.columns.at(-1)).toBe("INPUT_DATA");
+  expect(long.rows.map((r) => [r[1], r[4], r[6]])).toEqual([
+    ["EVT0", "jira", "J-1"],
+    ["EVT0", "path", "/p"],
+    ["EVT1", "jira", "J-2"],
   ]);
 });
 

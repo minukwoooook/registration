@@ -135,7 +135,7 @@ export function SystemEditPage() {
         />
       ),
     },
-    { key: "pivot", label: "PIVOT SQL", children: <PivotTab systemId={sid} /> },
+    { key: "pivot", label: "조회 SQL", children: <PivotTab systemId={sid} /> },
   ].map((t) => ({ ...t, destroyOnHidden: !KEPT.has(t.key) }));
   const tab = items.some((t) => t.key === params.get("tab")) ? params.get("tab")! : "basic";
 

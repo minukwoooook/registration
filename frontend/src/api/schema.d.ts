@@ -3014,6 +3014,8 @@ export interface components {
             sections: components["schemas"]["PivotSection"][];
             /** Sql */
             sql: string;
+            /** Longsql */
+            longSql: string;
         };
         /** PivotSection */
         PivotSection: {

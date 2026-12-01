@@ -26,12 +26,13 @@ function mock(seen: URLSearchParams[]) {
           { sectionKey: "blk", name: "Block" },
         ],
         sql: `SELECT * -- ${q.get("section") ?? "common"} ${q.get("activeOnly") ?? "false"}`,
+        longSql: `SELECT INPUT_DATA -- ${q.get("activeOnly") ?? "false"}`,
       });
     }),
   );
 }
 
-describe("PivotTab (S8 PIVOT SQL)", () => {
+describe("PivotTab (S8 조회 SQL)", () => {
   it("shows the SQL of the latest version's common Section, only supported ones", async () => {
     const seen: URLSearchParams[] = [];
     mock(seen);
@@ -64,7 +65,23 @@ describe("PivotTab (S8 PIVOT SQL)", () => {
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     renderAt(<PivotTab systemId={1} />);
     await screen.findByText("SELECT * -- common true");
-    await userEvent.click(screen.getByRole("button", { name: "복사" }));
+    await userEvent.click(screen.getByRole("button", { name: "PIVOT SQL 복사" }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith("SELECT * -- common true"));
+  });
+
+  it("shows and copies the long-format SQL, which follows 등록 완료만", async () => {
+    const seen: URLSearchParams[] = [];
+    mock(seen);
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    renderAt(<PivotTab systemId={1} />);
+    expect(
+      await screen.findByText("SELECT INPUT_DATA -- true", {}, { timeout: 4000 }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("값 목록 SQL")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "값 목록 SQL 복사" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("SELECT INPUT_DATA -- true"));
+    await userEvent.click(screen.getByRole("checkbox", { name: "등록 완료만" }));
+    expect(await screen.findByText("SELECT INPUT_DATA -- false")).toBeInTheDocument();
   });
 });

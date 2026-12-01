@@ -1,9 +1,9 @@
-"""The owner's PIVOT SQL for one System Version and Section (spec.md → PIVOT SQL 복사, ADR-0015).
+"""The owner's PIVOT SQL for one System Version and Section (spec.md → 조회 SQL 복사, ADR-0015).
 
 Pure: builds text only. Rows come from V_REG_SUMMARY so a Registration without values still
 shows; values come from V_REG_VALUE, several values of a cell joined in VALUE_SEQ order. Columns
 are the Input Keys as quoted lower-case identifiers, so they never clash with the fixed columns
-or reserved words.
+or reserved words. build_long gives the owner's long-format SQL for the whole System (P9zzf).
 """
 
 from dataclasses import dataclass
@@ -52,4 +52,25 @@ def build(spec: PivotSpec) -> str:
         f"         GROUP BY {group})\n"
         f" PIVOT (MAX(VALUE_TEXT) FOR INPUT_KEY IN ({pivot_in}))\n"
         f" ORDER BY {', '.join(order)}"
+    )
+
+
+def build_long(system_code: str, scope: str, active_only: bool) -> str:
+    """Every Section's values, one row per value as INPUT_DATA, inputs of the pinned version only.
+
+    A Registration without values keeps the view's one blank row.
+    """
+    keys = ["PROJECT_CODE"] + (["REVISION_NAME"] if scope == "PR" else [])
+    order = ", ".join(
+        f"v.{k}" for k in [*keys, "SECTION_KEY", "ITEM_NAME", "INPUT_KEY", "VALUE_SEQ"]
+    )
+    where = f"v.SYSTEM_CODE = {_lit(system_code)}\n   AND v.IN_VERSION_YN = 'Y'"
+    if active_only:
+        where += "\n   AND v.STATUS = 'IN_PROGRESS'"
+    return (
+        f"SELECT {order},\n"
+        f"       v.VALUE_TEXT AS INPUT_DATA\n"
+        f"  FROM R_V_REG_VALUE v\n"
+        f" WHERE {where}\n"
+        f" ORDER BY {order}"
     )

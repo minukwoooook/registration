@@ -81,6 +81,7 @@
 | [P9zzc S3 허브 시안 적용](plan/P9zzc-s3-hub-reference.md) | 완료 | 2026-11-27 | `p9zzc-done` |
 | [P9zzd 담당자 값 View에 상태 열 · 빈 행](plan/P9zzd-owner-value-status.md) | 완료 | 2026-11-27 | `p9zzd-done` |
 | [P9zze PM 화면 영어 전환](plan/P9zze-pm-english-ui.md) | 완료 | 2026-12-01 | `p9zze-done` |
+| [P9zzf 담당자용 값 목록 SQL 복사](plan/P9zzf-long-format-sql.md) | 완료 | 2026-12-01 | `p9zzf-done` |
 | P10 이관 준비 | 대기 | | |
 | P11 배치 연동 (Airflow) | 대기 | | |
 

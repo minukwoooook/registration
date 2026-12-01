@@ -83,7 +83,8 @@ flowchart LR
     P9zzb --> P9zzc[P9zzc S3 허브 시안 적용]
     P9zzc --> P9zzd[P9zzd 담당자 값 View 상태 열 · 빈 행]
     P9zzd --> P9zze[P9zze PM 화면 영어 전환]
-    P9zze --> P10
+    P9zze --> P9zzf[P9zzf 담당자용 값 목록 SQL 복사]
+    P9zzf --> P10
     P10 --> P11[P11 배치 연동 · Airflow]
 ```
 
@@ -210,6 +211,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 | P9zzc. S3 허브 시안 적용 | [plan/P9zzc-s3-hub-reference.md](plan/P9zzc-s3-hub-reference.md) |
 | P9zzd. 담당자 값 View에 상태 열 · 빈 행 | [plan/P9zzd-owner-value-status.md](plan/P9zzd-owner-value-status.md) |
 | P9zze. PM 화면 영어 전환 | [plan/P9zze-pm-english-ui.md](plan/P9zze-pm-english-ui.md) |
+| P9zzf. 담당자용 값 목록 SQL 복사 | [plan/P9zzf-long-format-sql.md](plan/P9zzf-long-format-sql.md) |
 
 ## P10. 이관 준비 · 전체 회귀
 

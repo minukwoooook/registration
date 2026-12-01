@@ -118,11 +118,12 @@
   - 전체 의존 그래프 화면을 제공한다(1차 범위에 포함).
 - **Default System**: System 화면에서 "기본 적용 Product Type"을 체크한다. Product Type별 목록 탭도 따로 둔다. 선행 System이 기본 목록에 없으면 경고한다.
 - **Alarm Rule**: System, Product Type, Milestone, 사전 알림 일수 목록(예: 30, 14, 7)으로 구성한다.
-- **PIVOT SQL 복사**: 해당 System의 가로형 조회 SQL을 만들어 준다. [ADR-0015](adr/0015-long-format-owner-views.md)
+- **조회 SQL 복사**(S8 조회 SQL 탭): 해당 System의 가로형 조회 SQL(PIVOT SQL)과 값 목록 SQL을 만들어 준다. [ADR-0015](adr/0015-long-format-owner-views.md)
   - 기준 버전(기본: 최신 발행 버전)과 Section(기본: 공통)을 고르면, 그 버전·Section의 Input이 열이 된다. 행은 Registration마다 1행이고, Sub Category Section이면 `ITEM_NAME` 열이 붙고 Item마다 1행이다. 값이 하나도 없는 Registration도 빈 행으로 나온다.
   - 다중 값은 `VALUE_SEQ` 순서로 `, `로 잇는다(4000바이트를 넘으면 잘림).
   - "등록 완료만"을 켜면 `STATUS = 'IN_PROGRESS'`인 Registration만 나온다.
   - 열 이름은 Input Key를 큰따옴표로 감싼 소문자 식별자다(`"jira_key"`). 고정 열(`PROJECT_CODE` 등)이나 예약어와 겹치지 않게 하기 위해서다.
+  - 값 목록 SQL은 `V_REG_VALUE`에서 그 System의 값을 값 1개당 1행으로 고른다(기존 시스템과 같은 모양, P9zzf). 모든 Section을 한 SQL에 담고 기준 버전·Section 선택과 관계없다. 열은 `PROJECT_CODE`, `REVISION_NAME`(PR System만), `SECTION_KEY`, `ITEM_NAME`, `INPUT_KEY`, `VALUE_SEQ`, `INPUT_DATA`(`VALUE_TEXT`의 별칭)이고 이 순서로 정렬한다. 다중 값은 `VALUE_SEQ`마다 1행이다. 값이 없는 Registration은 빈 행으로 나온다. Registration이 따르는 버전에 있는 Input만 나온다(`IN_VERSION_YN = 'Y'`. 값이 버전에서 빠진 Input에만 남은 Registration은 나오지 않는다). "등록 완료만"도 똑같이 적용된다.
 - **기준 정보**: Sub Category 타입, Project 확장 속성, 팀별 과제명·관련 팀 일괄 관리, 코드를 다룬다.
   - Sub Category 타입: **User Defined**(`USER_DEFINED`, 목록 쿼리 없음)는 마이그레이션으로 제공하며, 이름만 바꿀 수 있고 삭제할 수 없다. 기준 정보 화면에서 새로 추가하는 타입은 모두 목록형이므로 목록 쿼리가 반드시 있어야 한다. Section이 쓰고 있는 타입은 삭제할 수 없다.
   - Sub Category 타입의 이름은 코드처럼 겹칠 수 없다(대소문자만 다른 이름도 같은 이름으로 본다). 입력 정의 화면은 이름만 보여주고, 목록형 Section의 이름도 타입 이름에서 오기 때문이다. 추가와 이름 변경 모두에 적용한다.

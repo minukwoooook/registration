@@ -1,4 +1,4 @@
-"""GET /admin/systems/{id}/pivot-sql, run as the owner account (spec.md → PIVOT SQL 복사)."""
+"""GET /admin/systems/{id}/pivot-sql, run as the owner account (spec.md → 조회 SQL 복사)."""
 
 import oracledb
 import pytest
@@ -10,6 +10,7 @@ from tests.db.helpers import (
     add_revision,
     create_project,
     publish_system,
+    put_draft,
     register,
     section,
     text_input,
@@ -123,3 +124,78 @@ def test_unknown_version_or_section_is_404(api, system):
 def test_pivot_sql_is_admin_only(api, system):
     r = api.get(f"/api/v1/admin/systems/{system['id']}/pivot-sql", headers=PM)
     assert r.status_code == 403
+
+
+# --- long format (P9zzf): every Section, one row per value, INPUT_DATA -------------------------
+
+
+def test_long_sql_gives_one_row_per_value_for_every_section(api, system):
+    body = _pivot(api, system["id"], section="blk").json()  # Section choice does not matter
+    assert body["longSql"] == _pivot(api, system["id"]).json()["longSql"]
+    cols, rows = _as_owner(body["longSql"])
+    assert cols == [
+        "PROJECT_CODE",
+        "REVISION_NAME",
+        "SECTION_KEY",
+        "ITEM_NAME",
+        "INPUT_KEY",
+        "VALUE_SEQ",
+        "INPUT_DATA",
+    ]
+    assert rows == [
+        ("PRJ1", "EVT0", "blk", "CPU", "spec", 1, "/c"),
+        ("PRJ1", "EVT0", "blk", "GPU", "spec", 1, "/g"),
+        ("PRJ1", "EVT0", "common", None, "jira_key", 1, "DVFS-A"),
+        ("PRJ1", "EVT0", "common", None, "mods", 1, "m1"),
+        ("PRJ1", "EVT0", "common", None, "mods", 2, "m2"),
+        ("PRJ1", "EVT1", None, None, None, None, None),  # no values: one empty row
+    ]
+
+
+def test_long_sql_active_only_keeps_in_progress_registrations(api, admin_conn, system):
+    with admin_conn.cursor() as cur:
+        cur.execute(
+            "UPDATE R_REGISTRATION SET STATUS = 'DEACTIVATED' WHERE REVISION_ID ="
+            " (SELECT REVISION_ID FROM R_PROJECT_REVISION WHERE REVISION_NAME = 'EVT1')"
+        )
+    admin_conn.commit()
+    _, rows = _as_owner(_pivot(api, system["id"], activeOnly="true").json()["longSql"])
+    assert {r[1] for r in rows} == {"EVT0"}
+
+
+def test_long_sql_leaves_out_inputs_dropped_from_the_version(api, admin_conn, system):
+    sid = system["id"]
+    api.post(f"/api/v1/admin/systems/{sid}/draft", headers=ADMIN)
+    put_draft(
+        api,
+        sid,
+        section("common", _button("mods")),  # jira_key dropped in v2
+        section("blk", text_input("spec"), subcat="USER_DEFINED", name="Parts"),
+    )
+    v2 = api.post(f"/api/v1/admin/systems/{sid}/draft/publish", json={}, headers=ADMIN).json()
+    with admin_conn.cursor() as cur:
+        cur.execute("SELECT REG_ID FROM R_REGISTRATION WHERE SYSTEM_ID = :s", s=sid)
+        regs = [r[0] for r in cur.fetchall()]
+    r = api.post(
+        f"/api/v1/admin/versions/{v2['versionId']}/apply",
+        json={"registrationIds": regs},
+        headers=ADMIN,
+    )
+    assert r.status_code == 200, r.json()
+    _, rows = _as_owner(_pivot(api, sid).json()["longSql"])
+    assert [(r[1], r[4]) for r in rows] == [
+        ("EVT0", "spec"),
+        ("EVT0", "spec"),
+        ("EVT0", "mods"),
+        ("EVT0", "mods"),
+        ("EVT1", None),
+    ]
+
+
+def test_long_sql_p_system_has_no_revision_column(api):
+    s = publish_system(api, "PSYS", "P", section("common", text_input("note")))
+    p = create_project(api, "PRJ2", "Two")
+    register(api, s["id"], p["id"])
+    cols, rows = _as_owner(_pivot(api, s["id"]).json()["longSql"])
+    assert "REVISION_NAME" not in cols
+    assert rows == [("PRJ2", None, None, None, None, None)]  # other Systems' rows stay out

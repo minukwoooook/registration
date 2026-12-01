@@ -1,9 +1,9 @@
-"""PIVOT SQL for System owners: one System Version and Section (spec.md → PIVOT SQL 복사)."""
+"""PIVOT SQL for System owners: one System Version and Section (spec.md → 조회 SQL 복사)."""
 
 import oracledb
 
 from app.api.errors import ApiError
-from app.engine.pivot_sql import PivotSpec, build
+from app.engine.pivot_sql import PivotSpec, build, build_long
 from app.models.systems import PivotOut, PivotSection, SystemOut
 from app.repositories import versioning
 
@@ -38,4 +38,5 @@ def pivot_sql(
         section_key=section_key,
         sections=[PivotSection(section_key=s.section_key, name=s.name) for s in defn.sections],
         sql=build(spec),
+        long_sql=build_long(system.system_code, system.scope, active_only),
     )

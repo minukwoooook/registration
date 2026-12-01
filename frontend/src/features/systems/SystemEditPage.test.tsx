@@ -153,7 +153,7 @@ describe("SystemEditPage (S8)", () => {
       "상태 체크",
       "Sync",
       "버전 · 일괄 적용",
-      "PIVOT SQL",
+      "조회 SQL",
     ]) {
       expect(screen.getByRole("tab", { name })).toBeInTheDocument();
     }
@@ -261,7 +261,7 @@ describe("SystemEditPage (S8)", () => {
     await userEvent.type(screen.getByLabelText("문장 1 SQL"), "DELETE FROM T");
     const syncTab = () => screen.getByRole("tab", { name: /^Sync/ });
     expect(within(syncTab()).getByLabelText("저장하지 않은 변경")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("tab", { name: "PIVOT SQL" }));
+    await userEvent.click(screen.getByRole("tab", { name: "조회 SQL" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     await userEvent.click(syncTab());
     expect(screen.getByLabelText("문장 1 SQL")).toHaveValue("DELETE FROM T");
@@ -275,7 +275,7 @@ describe("SystemEditPage (S8)", () => {
     expect(names.indexOf("Sync")).toBe(names.indexOf("상태 체크") + 1);
   });
 
-  it("shows the PIVOT SQL tab", async () => {
+  it("shows the 조회 SQL tab", async () => {
     setup("/admin/systems/1?tab=pivot");
     expect(await screen.findByText("발행된 버전이 없습니다")).toBeInTheDocument();
   });
@@ -375,7 +375,7 @@ describe("SystemEditPage (S8)", () => {
     expect(await screen.findByText("발행된 버전이 없습니다")).toBeInTheDocument();
     const first = loads;
     await userEvent.click(screen.getByRole("tab", { name: /^기본 정보/ }));
-    await userEvent.click(screen.getByRole("tab", { name: "PIVOT SQL" }));
+    await userEvent.click(screen.getByRole("tab", { name: "조회 SQL" }));
     await waitFor(() => expect(loads).toBeGreaterThan(first));
   });
 

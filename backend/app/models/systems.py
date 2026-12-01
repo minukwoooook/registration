@@ -296,3 +296,4 @@ class PivotOut(CamelModel):
     section_key: str
     sections: list[PivotSection]
     sql: str
+    long_sql: str  # every Section, one row per value (P9zzf)
