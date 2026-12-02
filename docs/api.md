@@ -20,6 +20,7 @@
 | 사용자 | 모든 요청에 `X-User-Id` 헤더. Frontend는 포털이 iframe에 넘긴 ID를 메모리에 보관해 붙인다. Backend는 auth adapter에서만 읽는다. (확정·위조 위험 수용, [ADR-0022](adr/0022-portal-integration-contract.md)) |
 | 권한 | `/admin/*`은 ADMIN만 호출할 수 있다. 그 밖의 API는 로그인한 사용자 누구나 호출할 수 있다. |
 | 내부 API | `/internal/*`는 Airflow만 호출하며, 공유 토큰(`Authorization: Bearer …`)으로 보호한다. |
+| 외부 조회 API | `/api/v1/ext/*`는 부서 시스템이 호출하는 읽기 전용 API다. `X-User-Id` 대신 공유 키(`Authorization: Bearer <EXTERNAL_API_TOKEN>`, 내부 API 토큰과 다름)로 보호한다. [ADR-0041](adr/0041-external-read-api-shared-token.md) |
 | 조회와 쓰기 | **조회는 화면 단위**로, 상태·추천·우선순위를 계산한 결과를 돌려준다. **쓰기는 자원 단위**다. [ADR-0018](adr/0018-screen-level-read-apis.md) |
 | 페이지 나누기 | 목록은 전체를 반환한다. **이력만** 커서 방식(`?cursor=&limit=`, 응답 `nextCursor`)이다. |
 | 커밋 | 쓰기 요청의 2xx 응답은 트랜잭션이 커밋된 뒤에만 나간다. 커밋이 실패하면 오류 응답이고 아무것도 저장되지 않는다. [ADR-0034](adr/0034-commit-before-response-and-after-commit.md) |
@@ -167,6 +168,20 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 `Authorization: Bearer <INTERNAL_API_TOKEN>`이 없거나 틀리면 401 `UNAUTHENTICATED`다. `milestone-alarm`(P7)의 응답은 `{ "sent": 3 }`(이번에 넣은 메일 수), `health-check`(P8)는 `{ "checked": n }`, `purge-history`(P8)는 `{ "healthHist": n, "jobRuns": m }`, `recompute-status`(P9)는 `{ "changed": n }`(상태가 바뀐 건수, 이벤트 이력 `DATE`, 변경자 `SYSTEM`)이다. `sync-retry`(P9zo)는 끊긴 시도를 실패 1번으로 처리하고, 새로 실패가 된 건을 System별 `[Sync 실패]` 메일로 묶어 넣고, 반영할 것이 남았고 실행 시각이 된 Registration(Sync 멈춤인 System 제외)을 그 프로세스의 Sync worker queue에 빈 자리만큼 넘긴 뒤 바로 `{ "recovered": r, "failMails": m, "queued": q, "pending": k }`(끊긴 시도로 처리한 수, 넣은 실패 메일 수, 이번에 넘긴 수, 넘기지 못하고 남은 수)를 돌려준다. Sync Query는 요청 안에서 실행하지 않으며, 결과는 S8 실행 결과(`sync-states`)에서 본다. `purge-history`는 P9zo부터 `syncRuns`·`syncStates`도 돌려준다.
 
 `POST /internal/dev/clock` `{ "date": "YYYY-MM-DD" | null }`: 테스트용으로 "오늘"을 고정하거나 푼다(D7). 로컬 설정(`DEV_CLOCK_ENABLED=true`)에서만 라우트를 등록하고, 운영에는 없다.
+
+### 외부 조회
+부서 시스템이 호출한다(P9zzg, [ADR-0041](adr/0041-external-read-api-shared-token.md)). 읽기만 하고, 조회는 담당자 View([erd.md](erd.md#8-system-담당자-제공-view))와 같은 기준이다. `Authorization: Bearer <EXTERNAL_API_TOKEN>`이 없거나 틀리면, 또는 서버에 키가 설정되지 않았으면 401 `UNAUTHENTICATED`다. `Bearer`는 이 표기 그대로 쓴다. `{systemCode}`는 `SYSTEM_CODE`이고, 없는 System이면 404다. 사용 중지된 System도 조회할 수 있다.
+
+| 메서드 · 경로 | 용도 |
+|---|---|
+| `GET /ext/systems/{systemCode}/registrations?status=&updatedSince=` | 그 System의 Registration 목록과 값. `status`는 여러 번 줄 수 있고(`INCOMPLETE`, `IN_PROGRESS`, `DONE`, `DEACTIVATED`), 없으면 `IN_PROGRESS`만 돌려준다. `updatedSince`(ISO 8601, 시간대 없음)를 주면 값·상태·지원 기간이 그 시각 이후(같은 시각 포함)에 바뀐 건만 돌려준다. 알 수 없는 상태나 틀린 시각 형식은 400 `VALIDATION_FAILED`다. |
+| `GET /ext/systems/{systemCode}/registrations/{projectCode}?revision=` | 단건 확인. 상태에 상관없이 그 Registration을 목록의 한 건과 같은 모양으로 돌려주고, 없으면 404다. PR System에 `revision`이 없거나 P System에 `revision`이 있으면 400 `VALIDATION_FAILED`다. |
+| `GET /ext/systems/{systemCode}/inputs` | 최신 발행 버전의 Section·Input 정의. 발행된 버전이 없으면 `versionNo: null`, `sections: []`. |
+
+- 값은 Input Key마다 **문자열 배열**이다(단일 값도 배열, 다중 값은 `VALUE_SEQ` 순서). 값이 없는 Input은 키가 없다. 버전에서 빠진 Input의 값과 삭제된 Item의 값은 넣지 않는다. Link 값은 들어간다.
+- `projectCode`, `revision`은 현재 값이다. 바뀌면 이전 값으로는 찾을 수 없다. 단건 조회의 Project Code는 대소문자를 그대로 비교하고, `revision`은 저장 규칙대로 정규화해 찾는다(`evt 1` → `EVT1`).
+- 목록·단건 조회는 읽기 전용 트랜잭션 하나에서 읽으므로, 목록과 값은 같은 시점의 것이다.
+- 증분 조회: `updatedSince`로는 삭제된 Registration을 알 수 없고, `status=IN_PROGRESS`와 함께 쓰면 DONE이나 DEACTIVATED로 바뀐 건이 빠진다. 증분으로 받으려면 모든 상태를 요청하고, 가끔 전체를 다시 받는다.
 
 ## 주요 요청 · 응답 예시
 
@@ -438,3 +453,29 @@ Input의 `inputGroup`이 바뀌면 `changes`에 `{ "kind": "INPUT_GROUP_CHANGED"
   "noRevision": [] }
 ```
 `steps`는 아직 등록되지 않은 선행 전부(선행의 선행까지, 중간 선행이 등록되어 있어도)를 선후행 순서로 담고, 요청한 System이 마지막이다. 선행이 P System이면 `revisionId`는 `null`이다. DEACTIVATED인 Registration은 등록된 것으로 본다. 등록할 수 없는 선행(`NOT_PUBLISHED`, `NOT_IN_USE`)은 `unavailable`에 담는다. 요청한 System이 P이고 선행이 PR이면 그 선행이 없는 Revision마다 단계가 하나씩 생겨, 같은 System이 `revisionId`만 다르게 여러 번 나온다. 이 Project에 Revision이 없어 묻지 못한 PR 선행은 `noRevision: [ { systemId, systemName } ]`에 담는다. 요청한 System이 PR이면 연쇄 중간에 P가 있어도 PR 선행은 요청한 Revision으로만 묻는다(spec.md → 선행 System 순차 등록).
+
+### `GET /ext/systems/BUSCFG/registrations?status=IN_PROGRESS`
+```json
+{ "system": { "systemCode": "BUSCFG", "systemName": "Bus Config", "scope": "PR", "systemGroup": "Verification" },
+  "registrations": [
+    { "projectCode": "ALPHA", "projectName": "Alpha", "revision": "EVT0",
+      "status": "IN_PROGRESS", "missingCount": 0,
+      "supportStart": "2026-10-01", "supportEnd": "2027-03-31",
+      "versionNo": 3, "updatedAt": "2026-11-30T09:12:44.512301",
+      "values": { "jira_key": ["ALPHA"], "regions": ["KR", "US"] },
+      "items": [
+        { "section": "blocks", "subcatType": "BLOCK", "name": "CPU",
+          "values": { "owner_mail": ["a@samsung.com"] } } ] } ] }
+```
+`values`는 공통 Section의 값, `items`는 Item별 Input Group의 Item마다 그 Item의 값이다. 단건 조회는 `registrations`의 한 건과 같은 모양에 `system`을 더한 것이다. `supportEnd`는 지원 종료일이 비어 있으면 PRA Date이고, 둘 다 없으면 `null`이다. `updatedAt`은 DB에 저장된 시각 그대로이고 시간대가 없다(DB 서버 시간대를 따른다). `updatedSince`도 시간대 없이 같은 기준으로 주고, 시간대를 붙이면 400 `VALIDATION_FAILED`다. 증분으로 받을 때는 이전 응답의 `updatedAt` 최댓값을 다시 넘긴다. 목록은 Project Code, Revision 순이고, `items`는 Section Key, Item 이름 순이다.
+
+### `GET /ext/systems/BUSCFG/inputs`
+```json
+{ "system": { "systemCode": "BUSCFG", "systemName": "Bus Config", "scope": "PR", "systemGroup": "Verification" },
+  "versionNo": 3,
+  "sections": [
+    { "key": "common", "name": "Common", "subcatType": null,
+      "inputs": [ { "key": "jira_key", "label": "Jira Project Key", "type": "TEXT", "required": true, "multi": false } ] },
+    { "key": "blocks", "name": "Blocks", "subcatType": "BLOCK",
+      "inputs": [ { "key": "owner_mail", "label": "Owner", "type": "TEXT", "required": false, "multi": false } ] } ] }
+```

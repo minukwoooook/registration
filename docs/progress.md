@@ -82,6 +82,7 @@
 | [P9zzd 담당자 값 View에 상태 열 · 빈 행](plan/P9zzd-owner-value-status.md) | 완료 | 2026-11-27 | `p9zzd-done` |
 | [P9zze PM 화면 영어 전환](plan/P9zze-pm-english-ui.md) | 완료 | 2026-12-01 | `p9zze-done` |
 | [P9zzf 담당자용 값 목록 SQL 복사](plan/P9zzf-long-format-sql.md) | 완료 | 2026-12-01 | `p9zzf-done` |
+| [P9zzg 외부 조회 API](plan/P9zzg-external-read-api.md) | 완료 | 2026-12-02 | `p9zzg-done` |
 | P10 이관 준비 | 대기 | | |
 | P11 배치 연동 (Airflow) | 대기 | | |
 
@@ -114,6 +115,7 @@ P10(이관 준비) 이전에 정리해 둔 것이다. 각 항목의 출처는 �
 - Vitest 전체 실행에서 `HealthTab` "shows the binds of this System's check query"가 한 번씩 실패한다(P9ze·P9zf에서 각 1회, 단독 재실행은 통과). 원인은 조사하지 않았다 ([P9zf](progress/P9zf-s6-filters.md)).
 
 **보완이 필요한 오류**
+- `/internal/jobs/*`의 토큰 검사(`app/api/jobs.py` `require_token`)는 `Authorization`에 ASCII가 아닌 문자가 있으면 `hmac.compare_digest`가 `TypeError`를 내 401 대신 500이다(우회는 없음). P9zzg 독립 검토에서 확인했고, 외부 조회 API는 바이트로 비교하도록 고쳤다 ([P9zzg](progress/P9zzg-external-read-api.md)).
 - 요청 모델이 글자 수로만 제한하고 DB 컬럼은 바이트인 곳이 더 있다(2026-11-16 Revision·Input 이름 수정 중 확인, 재현은 안 함): Input `description`(4000자 / `VARCHAR2(4000)`), Section `name`(200자 / 200), Project `name`·`code` 등(`models/projects.py`). 한글이 많으면 ORA-12899로 500일 수 있다.
 - S8 상태 체크 탭에서 저장하지 않은 SQL·사용 여부는 탭을 옮기면 경고 없이 사라진다(P9zv 이전과 같음). 미저장 판정이 없어 탭 점·이탈 경고 대상이 아니고, 최근 결과를 다시 불러오려고 숨길 때 내린다. 보존하려면 미저장 판정과 점을 넣고, 내용은 남기되 최근 결과는 다시 불러오게 해야 한다(사용자 결정 2026-11-11: 열린 항목으로 남김) ([P9zv](progress/P9zv-s8-edit-keep-and-preview.md)).
 

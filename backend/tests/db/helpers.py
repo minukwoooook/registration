@@ -13,6 +13,7 @@ def make_settings() -> Settings:
         db_user=TEST_DB["user"],
         db_password=TEST_DB["password"],
         internal_api_token="test-token",
+        external_api_token="ext-token",  # /api/v1/ext (ADR-0041)
         dev_plugins_enabled=True,  # the fake plugin (app.actions.dev_fake)
         mail_allowed_domains="samsung.com, @example.com",
         sync_workers=0,  # tests run Sync attempts themselves (sync_runner.run)

@@ -1598,6 +1598,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ext/systems/{system_code}/registrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Registrations */
+        get: operations["list_registrations_api_v1_ext_systems__system_code__registrations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ext/systems/{system_code}/registrations/{project_code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Registration */
+        get: operations["get_registration_api_v1_ext_systems__system_code__registrations__project_code__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ext/systems/{system_code}/inputs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Inputs */
+        get: operations["list_inputs_api_v1_ext_systems__system_code__inputs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2256,6 +2307,133 @@ export interface components {
             toValue: string | null;
             /** Reason */
             reason: string | null;
+        };
+        /** ExtInput */
+        ExtInput: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            type: components["schemas"]["InputType"];
+            /** Required */
+            required: boolean;
+            /** Multi */
+            multi: boolean;
+        };
+        /** ExtInputs */
+        ExtInputs: {
+            system: components["schemas"]["ExtSystem"];
+            /** Versionno */
+            versionNo: number | null;
+            /** Sections */
+            sections: components["schemas"]["ExtSection"][];
+        };
+        /** ExtItem */
+        ExtItem: {
+            /** Section */
+            section: string;
+            /** Subcattype */
+            subcatType: string;
+            /** Name */
+            name: string;
+            /** Values */
+            values: {
+                [key: string]: string[];
+            };
+        };
+        /** ExtRegistration */
+        ExtRegistration: {
+            /** Projectcode */
+            projectCode: string;
+            /** Projectname */
+            projectName: string;
+            /** Revision */
+            revision: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "INCOMPLETE" | "IN_PROGRESS" | "DONE" | "DEACTIVATED";
+            /** Missingcount */
+            missingCount: number;
+            /** Supportstart */
+            supportStart: string | null;
+            /** Supportend */
+            supportEnd: string | null;
+            /** Versionno */
+            versionNo: number;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+            /** Values */
+            values: {
+                [key: string]: string[];
+            };
+            /** Items */
+            items: components["schemas"]["ExtItem"][];
+        };
+        /** ExtRegistrationList */
+        ExtRegistrationList: {
+            system: components["schemas"]["ExtSystem"];
+            /** Registrations */
+            registrations: components["schemas"]["ExtRegistration"][];
+        };
+        /** ExtRegistrationOne */
+        ExtRegistrationOne: {
+            /** Projectcode */
+            projectCode: string;
+            /** Projectname */
+            projectName: string;
+            /** Revision */
+            revision: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "INCOMPLETE" | "IN_PROGRESS" | "DONE" | "DEACTIVATED";
+            /** Missingcount */
+            missingCount: number;
+            /** Supportstart */
+            supportStart: string | null;
+            /** Supportend */
+            supportEnd: string | null;
+            /** Versionno */
+            versionNo: number;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+            /** Values */
+            values: {
+                [key: string]: string[];
+            };
+            /** Items */
+            items: components["schemas"]["ExtItem"][];
+            system: components["schemas"]["ExtSystem"];
+        };
+        /** ExtSection */
+        ExtSection: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /** Subcattype */
+            subcatType: string | null;
+            /** Inputs */
+            inputs: components["schemas"]["ExtInput"][];
+        };
+        /** ExtSystem */
+        ExtSystem: {
+            /** Systemcode */
+            systemCode: string;
+            /** Systemname */
+            systemName: string;
+            scope: components["schemas"]["Scope"];
+            /** Systemgroup */
+            systemGroup: string | null;
         };
         /** FormInput */
         FormInput: {
@@ -8470,6 +8648,111 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PivotOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_registrations_api_v1_ext_systems__system_code__registrations_get: {
+        parameters: {
+            query?: {
+                status?: ("INCOMPLETE" | "IN_PROGRESS" | "DONE" | "DEACTIVATED")[] | null;
+                updatedSince?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                system_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtRegistrationList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_registration_api_v1_ext_systems__system_code__registrations__project_code__get: {
+        parameters: {
+            query?: {
+                revision?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                system_code: string;
+                project_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtRegistrationOne"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_inputs_api_v1_ext_systems__system_code__inputs_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                system_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtInputs"];
                 };
             };
             /** @description Validation Error */

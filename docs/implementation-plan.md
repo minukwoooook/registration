@@ -84,7 +84,8 @@ flowchart LR
     P9zzc --> P9zzd[P9zzd 담당자 값 View 상태 열 · 빈 행]
     P9zzd --> P9zze[P9zze PM 화면 영어 전환]
     P9zze --> P9zzf[P9zzf 담당자용 값 목록 SQL 복사]
-    P9zzf --> P10
+    P9zzf --> P9zzg[P9zzg 외부 조회 API]
+    P9zzg --> P10
     P10 --> P11[P11 배치 연동 · Airflow]
 ```
 
@@ -212,13 +213,14 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 | P9zzd. 담당자 값 View에 상태 열 · 빈 행 | [plan/P9zzd-owner-value-status.md](plan/P9zzd-owner-value-status.md) |
 | P9zze. PM 화면 영어 전환 | [plan/P9zze-pm-english-ui.md](plan/P9zze-pm-english-ui.md) |
 | P9zzf. 담당자용 값 목록 SQL 복사 | [plan/P9zzf-long-format-sql.md](plan/P9zzf-long-format-sql.md) |
+| P9zzg. 외부 조회 API | [plan/P9zzg-external-read-api.md](plan/P9zzg-external-read-api.md) |
 
 ## P10. 이관 준비 · 전체 회귀
 
 **목표**: 회사 19c 환경으로 옮길 수 있는 상태를 만든다. Airflow 연동은 P11로 넘긴다.
 
 - 전체 E2E 회귀, 운영 규모 seed(예: Project 50 × System 30)로 화면 단위 조회 응답 시간 확인.
-- 이관 문서: 환경 변수 목록(`INTERNAL_API_TOKEN` 포함), `V_` View 재정의 대상과 컬럼 대응표, 메일 adapter 교체 지점, auth adapter 교체 지점, 마이그레이션 적용 절차, `V013` 적용 뒤 기존 System의 `SYSTEM_GROUP`을 ADMIN이 DB에서 채우는 절차(앞뒤 공백 없이, 같은 그룹은 같은 표기로).
+- 이관 문서: 환경 변수 목록(`INTERNAL_API_TOKEN`, `EXTERNAL_API_TOKEN` 포함), `V_` View 재정의 대상과 컬럼 대응표, 메일 adapter 교체 지점, auth adapter 교체 지점, 마이그레이션 적용 절차, `V013` 적용 뒤 기존 System의 `SYSTEM_GROUP`을 ADMIN이 DB에서 채우는 절차(앞뒤 공백 없이, 같은 그룹은 같은 표기로).
 - 배치 작업 명세(P11에서 회사 Airflow repo의 DAG가 따를 내용): 작업 5종의 엔드포인트, 주기(`recompute-status` 00:10, `milestone-alarm` 08:00, `health-check` 매시간, `purge-history` 매일, `sync-retry` 5분마다, KST), 인증 헤더, 응답, 다시 실행해도 되는지, 겹쳐 실행하면 안 되는지.
 - 19c 스모크 테스트 체크리스트: 마이그레이션 적용, `/me`, System 정의·발행, Registration 생성·저장, Link 동기화, 배치 5종(`scripts/run-job.sh`나 curl로 회사 Backend의 `/internal/jobs/*`를 직접 호출), 담당자 View 조회.
 - `README.md`의 미결 사항(iframe 높이, 외부 테이블 이름, ID 전달, 딥링크) 중 확정된 것을 반영한다.

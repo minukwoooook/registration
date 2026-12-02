@@ -1,0 +1,465 @@
+"""/api/v1/ext/*: the read API other department systems call with the shared key (ADR-0041)."""
+
+from datetime import datetime, timedelta
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import create_app
+from tests.db.helpers import (
+    ADMIN,
+    PM,
+    add_revision,
+    create_project,
+    create_system,
+    make_settings,
+    publish_system,
+    put_draft,
+    register,
+    section,
+    text_input,
+)
+
+EXT = "/api/v1/ext/systems"
+KEY = {"Authorization": "Bearer ext-token"}
+REG = "/api/v1/registrations"
+
+
+def _button(key: str) -> dict:
+    return {
+        "inputKey": key,
+        "type": "BUTTON",
+        "label": key,
+        "attrs": [
+            {"key": "option_source", "values": ["STATIC"]},
+            {"key": "multi_yn", "values": ["Y"]},
+        ],
+        # Not alphabetical: saved values take this order (VALUE_SEQ), so "m2, m3" is kept m3, m2.
+        "options": [{"value": o, "label": o} for o in ("m3", "m1", "m2")],
+    }
+
+
+def _set_status(conn, revision: str, status: str) -> None:
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE R_REGISTRATION SET STATUS = :st WHERE REVISION_ID ="
+            " (SELECT REVISION_ID FROM R_PROJECT_REVISION WHERE REVISION_NAME = :r)",
+            st=status,
+            r=revision,
+        )
+    conn.commit()
+
+
+@pytest.fixture
+def system(api):
+    """PR System DVFS: Project PRJ1, EVT0 with values, EVT1 without."""
+    s = publish_system(
+        api,
+        "DVFS",
+        "PR",
+        section("common", text_input("jira_key", required=True), _button("mods")),
+        section("blk", text_input("spec"), subcat="USER_DEFINED", name="Parts"),
+    )
+    p = create_project(api, "PRJ1", "One")
+    evt0 = add_revision(api, p["id"], "EVT0")
+    evt1 = add_revision(api, p["id"], "EVT1")
+    r0 = register(api, s["id"], p["id"], evt0["id"])
+    register(api, s["id"], p["id"], evt1["id"])
+    r = api.patch(
+        f"{REG}/{r0['id']}/values",
+        json={
+            "changes": [
+                {"inputKey": "jira_key", "item": None, "values": ["DVFS-A"]},
+                {"inputKey": "mods", "item": None, "values": ["m2", "m3"]},
+                {"inputKey": "spec", "item": "CPU", "values": ["/c"]},
+                {"inputKey": "spec", "item": "GPU", "values": ["/g"]},
+            ],
+            "itemsAdded": [
+                {"sectionKey": "blk", "name": "CPU"},
+                {"sectionKey": "blk", "name": "GPU"},
+            ],
+        },
+        headers=PM,
+    )
+    assert r.status_code == 200, r.json()
+    return s
+
+
+def _list(api, code="DVFS", **params):
+    return api.get(f"{EXT}/{code}/registrations", params=params, headers=KEY)
+
+
+def _support_start(conn, revision: str) -> str | None:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT SUPPORT_START FROM R_V_REG_SUMMARY WHERE REVISION_NAME = :r", r=revision
+        )
+        start = cur.fetchone()[0]
+        return start.date().isoformat() if start else None
+
+
+def _summary_updated_at(conn, revision: str) -> datetime:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT UPDATED_AT FROM R_V_REG_SUMMARY WHERE REVISION_NAME = :r", r=revision
+        )
+        return cur.fetchone()[0]
+
+
+# --- the shared key ---------------------------------------------------------------------------
+
+
+def test_the_key_is_required_and_no_user_id_is_needed(api, system):
+    url = f"{EXT}/DVFS/registrations"
+    assert api.get(url).status_code == 401
+    assert api.get(url, headers={"Authorization": "Bearer wrong"}).status_code == 401
+    assert api.get(url, headers=PM).status_code == 401  # a portal user is not a caller
+    r = api.get(url, headers=KEY)  # no X-User-Id
+    assert r.status_code == 200, r.json()
+    assert r.json()["registrations"]
+
+
+def test_the_internal_token_and_the_ext_key_do_not_open_each_other(api, system):
+    r = api.get(f"{EXT}/DVFS/registrations", headers={"Authorization": "Bearer test-token"})
+    assert r.status_code == 401
+    assert r.json()["code"] == "UNAUTHENTICATED"
+    assert api.post("/internal/jobs/recompute-status", headers=KEY).status_code == 401
+
+
+def test_a_key_with_non_ascii_bytes_is_401_not_500(api, system):
+    r = api.get(f"{EXT}/DVFS/registrations", headers={"Authorization": b"Bearer \xff\xfe"})
+    assert r.status_code == 401
+    assert r.json()["code"] == "UNAUTHENTICATED"
+
+
+def test_without_a_configured_key_every_call_is_refused(admin_conn):
+    settings = make_settings().model_copy(update={"external_api_token": ""})
+    with TestClient(create_app(settings)) as client:
+        url = f"{EXT}/DVFS/registrations"
+        assert client.get(url, headers={"Authorization": "Bearer "}).status_code == 401
+        assert client.get(url, headers={"Authorization": "Bearer"}).status_code == 401
+        assert client.get(url, headers=KEY).status_code == 401
+
+
+# --- list -------------------------------------------------------------------------------------
+
+
+def test_list_gives_in_progress_registrations_with_their_values(api, admin_conn, system):
+    _set_status(admin_conn, "EVT1", "INCOMPLETE")
+    r = _list(api)
+    assert r.status_code == 200, r.json()
+    body = r.json()
+    assert body["system"] == {
+        "systemCode": "DVFS",
+        "systemName": "DVFS name",
+        "scope": "PR",
+        "systemGroup": "Core",
+    }
+    [reg] = body["registrations"]
+    updated = reg.pop("updatedAt")
+    assert datetime.fromisoformat(updated) == _summary_updated_at(admin_conn, "EVT0")
+    assert reg == {
+        "projectCode": "PRJ1",
+        "projectName": "One",
+        "revision": "EVT0",
+        "status": "IN_PROGRESS",
+        "missingCount": 0,
+        "supportStart": _support_start(admin_conn, "EVT0"),
+        "supportEnd": "2099-12-31",  # empty end → the Project's PRA Date
+        "versionNo": 1,
+        "values": {"jira_key": ["DVFS-A"], "mods": ["m3", "m2"]},  # always arrays, VALUE_SEQ order
+        "items": [
+            {"section": "blk", "subcatType": "USER_DEFINED", "name": "CPU",
+             "values": {"spec": ["/c"]}},
+            {"section": "blk", "subcatType": "USER_DEFINED", "name": "GPU",
+             "values": {"spec": ["/g"]}},
+        ],
+    }
+
+
+def test_status_filter_takes_several_and_empty_registrations_have_no_values(
+    api, admin_conn, system
+):
+    _set_status(admin_conn, "EVT1", "INCOMPLETE")
+    regs = _list(api, status=["IN_PROGRESS", "INCOMPLETE"]).json()["registrations"]
+    assert [(g["revision"], g["status"]) for g in regs] == [
+        ("EVT0", "IN_PROGRESS"),
+        ("EVT1", "INCOMPLETE"),
+    ]
+    assert regs[1]["values"] == {}
+    assert regs[1]["items"] == []
+    assert regs[1]["missingCount"] == 2  # the required jira_key and the one Item Parts needs
+    assert [g["revision"] for g in _list(api, status="INCOMPLETE").json()["registrations"]] == [
+        "EVT1"
+    ]
+
+
+def test_an_unknown_status_is_400_and_an_unknown_system_404(api, system):
+    r = _list(api, status="ACTIVE")
+    assert r.status_code == 400
+    assert r.json()["code"] == "VALIDATION_FAILED"
+    r = _list(api, code="NOPE")
+    assert r.status_code == 404
+    assert r.json()["code"] == "NOT_FOUND"
+
+
+def test_a_system_out_of_use_still_lists(api, admin_conn, system):
+    with admin_conn.cursor() as cur:
+        cur.execute("UPDATE R_SYS_SYSTEM SET USE_YN = 'N' WHERE SYSTEM_CODE = 'DVFS'")
+    admin_conn.commit()
+    assert len(_list(api, status=["IN_PROGRESS", "INCOMPLETE"]).json()["registrations"]) == 2
+
+
+def test_deleted_items_and_inputs_dropped_from_the_version_are_left_out(api, admin_conn, system):
+    sid = system["id"]
+    api.post(f"/api/v1/admin/systems/{sid}/draft", headers=ADMIN)
+    put_draft(
+        api,
+        sid,
+        section("common", _button("mods")),  # jira_key dropped in v2
+        section("blk", text_input("spec"), subcat="USER_DEFINED", name="Parts"),
+    )
+    v2 = api.post(f"/api/v1/admin/systems/{sid}/draft/publish", json={}, headers=ADMIN).json()
+    with admin_conn.cursor() as cur:
+        cur.execute("SELECT REG_ID FROM R_REGISTRATION WHERE SYSTEM_ID = :s", s=sid)
+        regs = [r[0] for r in cur.fetchall()]
+        cur.execute("UPDATE R_REG_ITEM SET USE_YN = 'N' WHERE ITEM_NAME = 'GPU'")
+    admin_conn.commit()
+    r = api.post(
+        f"/api/v1/admin/versions/{v2['versionId']}/apply",
+        json={"registrationIds": regs},
+        headers=ADMIN,
+    )
+    assert r.status_code == 200, r.json()
+    reg = next(g for g in _list(api).json()["registrations"] if g["revision"] == "EVT0")
+    assert reg["versionNo"] == 2
+    assert reg["values"] == {"mods": ["m3", "m2"]}
+    assert [i["name"] for i in reg["items"]] == ["CPU"]
+
+
+def test_values_of_every_source_are_given(api, admin_conn, system):
+    with admin_conn.cursor() as cur:
+        cur.execute(
+            "UPDATE R_REG_VALUE SET VALUE_SOURCE = 'LINK' WHERE INPUT_ID ="
+            " (SELECT INPUT_ID FROM R_SYS_INPUT WHERE INPUT_KEY = 'jira_key')"
+        )
+    admin_conn.commit()
+    [reg] = [g for g in _list(api).json()["registrations"] if g["revision"] == "EVT0"]
+    assert reg["values"]["jira_key"] == ["DVFS-A"]
+
+
+def test_updated_since_includes_the_same_moment_and_excludes_later(api, admin_conn, system):
+    t = _summary_updated_at(admin_conn, "EVT0")
+    all_states = ["IN_PROGRESS", "INCOMPLETE", "DONE", "DEACTIVATED"]
+    at = _list(api, status=all_states, updatedSince=t.isoformat()).json()["registrations"]
+    assert "EVT0" in [g["revision"] for g in at]
+    later = (t + timedelta(microseconds=1)).isoformat()
+    after = _list(api, status=all_states, updatedSince=later).json()["registrations"]
+    assert "EVT0" not in [g["revision"] for g in after]
+    assert _list(api, updatedSince="2999-01-01T00:00:00").json()["registrations"] == []
+
+
+def test_a_malformed_updated_since_is_400(api, system):
+    r = _list(api, updatedSince="yesterday")
+    assert r.status_code == 400
+    assert r.json()["code"] == "VALIDATION_FAILED"
+
+
+def test_a_p_system_has_no_revision(api):
+    s = publish_system(api, "PSYS", "P", section("common", text_input("note")))
+    p = create_project(api, "PRJ2", "Two")
+    register(api, s["id"], p["id"])
+    [reg] = _list(api, code="PSYS").json()["registrations"]
+    assert reg["projectCode"] == "PRJ2"
+    assert reg["revision"] is None
+    assert reg["values"] == {}
+
+
+# --- one Registration -------------------------------------------------------------------------
+
+
+def test_one_registration_in_any_status(api, admin_conn, system):
+    _set_status(admin_conn, "EVT1", "DEACTIVATED")
+    r = api.get(f"{EXT}/DVFS/registrations/PRJ1", params={"revision": "evt 1"}, headers=KEY)
+    assert r.status_code == 200, r.json()
+    body = r.json()
+    assert body["system"]["systemCode"] == "DVFS"
+    assert (body["projectCode"], body["revision"], body["status"]) == (
+        "PRJ1",
+        "EVT1",
+        "DEACTIVATED",
+    )
+    one = api.get(f"{EXT}/DVFS/registrations/PRJ1", params={"revision": "EVT0"}, headers=KEY)
+    listed = next(g for g in _list(api).json()["registrations"] if g["revision"] == "EVT0")
+    assert {k: v for k, v in one.json().items() if k != "system"} == listed
+
+
+def test_one_registration_not_there_is_404(api, system):
+    url = f"{EXT}/DVFS/registrations"
+    assert api.get(f"{url}/PRJ1", params={"revision": "EVT9"}, headers=KEY).status_code == 404
+    assert api.get(f"{url}/NOPRJ", params={"revision": "EVT0"}, headers=KEY).status_code == 404
+    r = api.get(f"{EXT}/NOPE/registrations/PRJ1", params={"revision": "EVT0"}, headers=KEY)
+    assert r.status_code == 404
+
+
+def test_the_revision_must_match_the_scope(api, system):
+    r = api.get(f"{EXT}/DVFS/registrations/PRJ1", headers=KEY)  # PR without a Revision
+    assert r.status_code == 400
+    assert r.json()["code"] == "VALIDATION_FAILED"
+    s = publish_system(api, "PSYS", "P", section("common", text_input("note")))
+    p = create_project(api, "PRJ2", "Two")
+    register(api, s["id"], p["id"])
+    assert api.get(f"{EXT}/PSYS/registrations/PRJ2", headers=KEY).status_code == 200
+    r = api.get(f"{EXT}/PSYS/registrations/PRJ2", params={"revision": "EVT0"}, headers=KEY)
+    assert r.status_code == 400
+
+
+def test_one_registration_needs_the_key(api, system):
+    r = api.get(f"{EXT}/DVFS/registrations/PRJ1", params={"revision": "EVT0"}, headers=PM)
+    assert r.status_code == 401
+
+
+# --- Input definition -------------------------------------------------------------------------
+
+
+def test_inputs_of_the_latest_published_version(api, system):
+    api.post(f"/api/v1/admin/systems/{system['id']}/draft", headers=ADMIN)  # a Draft is not shown
+    put_draft(api, system["id"], section("common", text_input("draft_only")))
+    r = api.get(f"{EXT}/DVFS/inputs", headers=KEY)
+    assert r.status_code == 200, r.json()
+    body = r.json()
+    assert body["system"]["systemCode"] == "DVFS"
+    assert body["versionNo"] == 1
+    assert body["sections"] == [
+        {
+            "key": "common",
+            "name": "Common",
+            "subcatType": None,
+            "inputs": [
+                {"key": "jira_key", "label": "jira_key", "type": "TEXT", "required": True,
+                 "multi": False},
+                {"key": "mods", "label": "mods", "type": "BUTTON", "required": False,
+                 "multi": True},
+            ],
+        },
+        {
+            "key": "blk",
+            "name": "Parts",
+            "subcatType": "USER_DEFINED",
+            "inputs": [
+                {"key": "spec", "label": "spec", "type": "TEXT", "required": False,
+                 "multi": False},
+            ],
+        },
+    ]
+
+
+def test_inputs_of_a_system_never_published(api):
+    create_system(api, "NEWSYS", "P")
+    body = api.get(f"{EXT}/NEWSYS/inputs", headers=KEY).json()
+    assert body["versionNo"] is None
+    assert body["sections"] == []
+    assert api.get(f"{EXT}/NOPE/inputs", headers=KEY).status_code == 404
+    assert api.get(f"{EXT}/NEWSYS/inputs", headers=PM).status_code == 401
+
+
+# --- review follow-up: other statuses, zones, Systems sharing a Project, updatedAt ---------------
+
+
+def _fill_evt1(api, admin_conn) -> None:
+    with admin_conn.cursor() as cur:
+        cur.execute(
+            "SELECT r.REG_ID FROM R_REGISTRATION r JOIN R_PROJECT_REVISION v"
+            " ON v.REVISION_ID = r.REVISION_ID WHERE v.REVISION_NAME = 'EVT1'"
+        )
+        reg_id = cur.fetchone()[0]
+    r = api.patch(
+        f"{REG}/{reg_id}/values",
+        json={"changes": [{"inputKey": "jira_key", "item": None, "values": ["DVFS-B"]}]},
+        headers=PM,
+    )
+    assert r.status_code == 200, r.json()
+
+
+def test_registrations_in_other_statuses_carry_their_values(api, admin_conn, system):
+    _fill_evt1(api, admin_conn)
+    _set_status(admin_conn, "EVT1", "DONE")
+    listed = _list(api, status=["DONE"]).json()["registrations"]
+    assert [(g["revision"], g["values"]) for g in listed] == [("EVT1", {"jira_key": ["DVFS-B"]})]
+    one = api.get(f"{EXT}/DVFS/registrations/PRJ1", params={"revision": "EVT1"}, headers=KEY)
+    assert one.json()["values"] == {"jira_key": ["DVFS-B"]}
+    assert "EVT1" not in [g["revision"] for g in _list(api).json()["registrations"]]
+
+
+@pytest.mark.parametrize("zone", ["+09:00", "Z"])
+def test_a_zoned_updated_since_is_400(api, admin_conn, system, zone):
+    """Stored times carry no zone (the DB server's); a zone cannot be compared with them."""
+    t = _summary_updated_at(admin_conn, "EVT0")
+    r = _list(api, updatedSince=t.isoformat() + zone)
+    assert r.status_code == 400
+    assert r.json()["code"] == "VALIDATION_FAILED"
+    assert r.json()["fields"] == [{"field": "updatedSince", "reason": "HAS_TIME_ZONE"}]
+
+
+def _id(conn, sql: str, **binds) -> int:
+    with conn.cursor() as cur:
+        cur.execute(sql, **binds)
+        return cur.fetchone()[0]
+
+
+def test_systems_on_the_same_project_keep_their_own_values(api, admin_conn, system):
+    other = publish_system(api, "OTHER", "PR", section("common", text_input("jira_key")))
+    evt0 = _id(
+        admin_conn, "SELECT REVISION_ID FROM R_PROJECT_REVISION WHERE REVISION_NAME = 'EVT0'"
+    )
+    pid = _id(admin_conn, "SELECT PROJECT_ID FROM R_PROJECT WHERE PROJECT_CODE = 'PRJ1'")
+    reg = register(api, other["id"], pid, evt0)
+    r = api.patch(
+        f"{REG}/{reg['id']}/values",
+        json={"changes": [{"inputKey": "jira_key", "item": None, "values": ["OTHER-X"]}]},
+        headers=PM,
+    )
+    assert r.status_code == 200, r.json()
+    [mine] = [g for g in _list(api).json()["registrations"] if g["revision"] == "EVT0"]
+    assert mine["values"]["jira_key"] == ["DVFS-A"]
+    [theirs] = _list(api, code="OTHER").json()["registrations"]
+    assert theirs["values"] == {"jira_key": ["OTHER-X"]}
+    assert theirs["items"] == []
+
+
+def test_a_saved_value_brings_the_registration_into_updated_since(api, admin_conn, system):
+    before = _summary_updated_at(admin_conn, "EVT0")
+    later = (before + timedelta(microseconds=1)).isoformat()
+    assert _list(api, updatedSince=later).json()["registrations"] == []
+    reg_id = _id(
+        admin_conn,
+        "SELECT r.REG_ID FROM R_REGISTRATION r JOIN R_PROJECT_REVISION v"
+        " ON v.REVISION_ID = r.REVISION_ID WHERE v.REVISION_NAME = 'EVT0'",
+    )
+    r = api.patch(
+        f"{REG}/{reg_id}/values",
+        json={"changes": [{"inputKey": "jira_key", "item": None, "values": ["DVFS-C"]}]},
+        headers=PM,
+    )
+    assert r.status_code == 200, r.json()
+    [reg] = _list(api, updatedSince=later).json()["registrations"]
+    assert reg["values"]["jira_key"] == ["DVFS-C"]
+    assert datetime.fromisoformat(reg["updatedAt"]) > before
+
+
+@pytest.mark.parametrize("call", ["list", "one"])
+def test_list_and_values_are_read_in_one_read_only_snapshot(admin_conn, system, call):
+    """Both queries see the same moment: a status saved between them cannot drop the values."""
+    import oracledb
+
+    from app.services import ext as service
+    from tests.db.conftest import TEST_DB
+
+    with oracledb.connect(**TEST_DB) as conn:
+        if call == "list":
+            service.registrations(conn, "DVFS", None, None)
+        else:
+            service.registration(conn, "DVFS", "PRJ1", "EVT0")
+        with conn.cursor() as cur, pytest.raises(oracledb.DatabaseError, match="ORA-01456"):
+            cur.execute("UPDATE R_REGISTRATION SET MISSING_CNT = MISSING_CNT WHERE 1 = 0")
+        conn.rollback()

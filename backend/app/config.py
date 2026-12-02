@@ -14,6 +14,9 @@ class Settings(BaseSettings):
     sync_workers: int = 2
     sync_queue_size: int = 1000
     internal_api_token: str
+    # /api/v1/ext/* (ADR-0041): one key shared by department systems. Empty = every call is
+    # refused, so the API stays closed until the key is set.
+    external_api_token: str = ""
     # Mail deep links: this prefix + the app path (the portal's /common/v3/reg in the company).
     mail_link_base: str = ""
     # Mail goes only to these domains, comma separated (spec.md → 메일 수신자). The default is the

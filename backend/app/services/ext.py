@@ -1,0 +1,160 @@
+"""/api/v1/ext/*: what department systems read about a System (ADR-0041, api.md → 외부 조회)."""
+
+from datetime import datetime
+
+import oracledb
+
+from app.api.errors import ApiError
+from app.engine.project_rules import normalize_revision
+from app.models.ext import (
+    ExtInput,
+    ExtInputs,
+    ExtItem,
+    ExtRegistration,
+    ExtRegistrationList,
+    ExtRegistrationOne,
+    ExtSection,
+    ExtSystem,
+)
+from app.models.systems import Scope, SystemOut
+from app.repositories import ext as repo
+from app.repositories import systems, versioning
+from app.repositories.ext import SummaryRow, ValueRow
+
+
+def _one_snapshot(conn: oracledb.Connection) -> None:
+    """The list and its values are two queries; a read-only transaction makes them see the same
+    moment, so a status or value saved in between cannot drop or mix values. Must run first."""
+    with conn.cursor() as cur:
+        cur.execute("SET TRANSACTION READ ONLY")
+
+
+def _system(conn: oracledb.Connection, code: str) -> SystemOut:
+    system = systems.get_by_code(conn, code)
+    if system is None:
+        raise ApiError(404, "NOT_FOUND", "No such System")
+    return system
+
+
+def _ext_system(s: SystemOut) -> ExtSystem:
+    return ExtSystem(
+        system_code=s.system_code, system_name=s.system_name, scope=s.scope,
+        system_group=s.system_group,
+    )
+
+
+def assemble(summaries: list[SummaryRow], values: list[ValueRow]) -> list[ExtRegistration]:
+    """One Registration per summary row; each value goes to the common values or its Item.
+    Values come sorted (Section, Item, Input Key, VALUE_SEQ), so the arrays keep that order."""
+    regs: dict[tuple, ExtRegistration] = {}
+    for s in summaries:
+        regs[(s.project_code, s.revision)] = ExtRegistration(
+            project_code=s.project_code,
+            project_name=s.project_name,
+            revision=s.revision,
+            status=s.status,
+            missing_count=s.missing_count,
+            support_start=s.support_start.date() if s.support_start else None,
+            support_end=s.support_end.date() if s.support_end else None,
+            version_no=s.version_no,
+            updated_at=s.updated_at,
+            values={},
+            items=[],
+        )
+    for v in values:
+        reg = regs.get((v.project_code, v.revision))
+        if reg is None:  # not asked for (another status or not updated since)
+            continue
+        if v.item is None:
+            target = reg.values
+        else:
+            if not reg.items or (reg.items[-1].section, reg.items[-1].name) != (v.section, v.item):
+                reg.items.append(
+                    ExtItem(section=v.section, subcat_type=v.subcat_type, name=v.item, values={})
+                )
+            target = reg.items[-1].values
+        target.setdefault(v.input_key, []).append(v.text)
+    return list(regs.values())
+
+
+def _no_zone(t: datetime | None) -> None:
+    """Stored times have no zone (the DB server's own), so a zoned time cannot be compared."""
+    if t is not None and t.tzinfo is not None:
+        raise ApiError(
+            400,
+            "VALIDATION_FAILED",
+            "Give updatedSince without a time zone",
+            [{"field": "updatedSince", "reason": "HAS_TIME_ZONE"}],
+        )
+
+
+def registrations(
+    conn: oracledb.Connection,
+    system_code: str,
+    statuses: list[str] | None,
+    updated_since: datetime | None,
+) -> ExtRegistrationList:
+    _no_zone(updated_since)
+    _one_snapshot(conn)
+    system = _system(conn, system_code)
+    statuses = sorted(set(statuses)) if statuses else ["IN_PROGRESS"]
+    rows = repo.summaries(
+        conn, system.system_code, statuses=statuses, updated_since=updated_since
+    )
+    vals = repo.values(conn, system.system_code, statuses=statuses) if rows else []
+    return ExtRegistrationList(system=_ext_system(system), registrations=assemble(rows, vals))
+
+
+def _bad_revision(reason: str) -> ApiError:
+    return ApiError(
+        400, "VALIDATION_FAILED", "Check the Revision", [{"field": "revision", "reason": reason}]
+    )
+
+
+def registration(
+    conn: oracledb.Connection, system_code: str, project_code: str, revision: str | None
+) -> ExtRegistrationOne:
+    _one_snapshot(conn)
+    system = _system(conn, system_code)
+    if system.scope == Scope.P:
+        if revision is not None:
+            raise _bad_revision("NOT_ALLOWED")
+        name = None
+    else:
+        try:
+            name = normalize_revision(revision or "")
+        except ValueError:
+            raise _bad_revision("REQUIRED") from None
+    key = {"project_code": project_code, "revision": name}
+    rows = repo.summaries(conn, system.system_code, **key)
+    if not rows:
+        raise ApiError(404, "NOT_FOUND", "No such Registration")
+    [reg] = assemble(rows, repo.values(conn, system.system_code, **key))
+    return ExtRegistrationOne(system=_ext_system(system), **reg.model_dump())
+
+
+def inputs(conn: oracledb.Connection, system_code: str) -> ExtInputs:
+    system = _system(conn, system_code)
+    version = versioning.latest_published(conn, system.id)
+    if version is None:
+        return ExtInputs(system=_ext_system(system), version_no=None, sections=[])
+    definition = versioning.load_definition(conn, version.version_id)
+    sections = [
+        ExtSection(
+            key=s.section_key,
+            name=s.name,
+            subcat_type=s.subcat_type,
+            inputs=[
+                ExtInput(
+                    key=i.input_key,
+                    label=i.label,
+                    type=i.type,
+                    required=i.required,
+                    multi=any(a.key == "multi_yn" and a.values[:1] == ["Y"] for a in i.attrs),
+                )
+                for i in s.inputs
+            ],
+        )
+        for s in definition.sections
+    ]
+    return ExtInputs(system=_ext_system(system), version_no=version.version_no, sections=sections)

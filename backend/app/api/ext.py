@@ -1,0 +1,51 @@
+"""/api/v1/ext/*: the read-only API department systems call with one shared key (ADR-0041).
+
+No X-User-Id: callers are systems, not portal users. The key is not the internal job token.
+"""
+
+import hmac
+from datetime import datetime
+
+import oracledb
+from fastapi import APIRouter, Depends, Header, Query, Request
+
+from app.api.errors import ApiError
+from app.db import get_conn
+from app.models.ext import ExtInputs, ExtRegistrationList, ExtRegistrationOne, ExtStatus
+from app.services import ext as service
+
+
+def require_key(request: Request, authorization: str | None = Header(default=None)) -> None:
+    key = request.app.state.settings.external_api_token
+    # Bytes, not str: compare_digest raises on a non-ASCII str (a header may carry any byte).
+    given = (authorization or "").encode("utf-8", "surrogateescape")
+    if not key or not hmac.compare_digest(given, f"Bearer {key}".encode()):
+        raise ApiError(401, "UNAUTHENTICATED", "A valid API key is required")
+
+
+router = APIRouter(prefix="/ext/systems/{system_code}", dependencies=[Depends(require_key)])
+
+
+@router.get("/registrations", response_model=ExtRegistrationList)
+def list_registrations(
+    system_code: str,
+    status: list[ExtStatus] | None = Query(None),
+    updated_since: datetime | None = Query(None, alias="updatedSince"),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
+):
+    return service.registrations(conn, system_code, status, updated_since)
+
+
+@router.get("/registrations/{project_code}", response_model=ExtRegistrationOne)
+def get_registration(
+    system_code: str,
+    project_code: str,
+    revision: str | None = None,
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
+):
+    return service.registration(conn, system_code, project_code, revision)
+
+
+@router.get("/inputs", response_model=ExtInputs)
+def list_inputs(system_code: str, conn: oracledb.Connection = Depends(get_conn, scope="function")):
+    return service.inputs(conn, system_code)

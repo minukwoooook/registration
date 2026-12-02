@@ -1,0 +1,67 @@
+"""Responses of /api/v1/ext/*, the read API for department systems (ADR-0041)."""
+
+from datetime import date, datetime
+from typing import Literal
+
+from app.models.base import CamelModel
+from app.models.systems import InputType, Scope
+
+ExtStatus = Literal["INCOMPLETE", "IN_PROGRESS", "DONE", "DEACTIVATED"]
+
+
+class ExtSystem(CamelModel):
+    system_code: str
+    system_name: str
+    scope: Scope
+    system_group: str | None
+
+
+class ExtItem(CamelModel):
+    section: str
+    subcat_type: str
+    name: str
+    values: dict[str, list[str]]
+
+
+class ExtRegistration(CamelModel):
+    project_code: str
+    project_name: str
+    revision: str | None  # None for a P System
+    status: ExtStatus
+    missing_count: int
+    support_start: date | None
+    support_end: date | None  # the PRA Date when empty; None when both are empty
+    version_no: int
+    updated_at: datetime
+    values: dict[str, list[str]]  # common Section, every Input Key an array
+    items: list[ExtItem]
+
+
+class ExtRegistrationList(CamelModel):
+    system: ExtSystem
+    registrations: list[ExtRegistration]
+
+
+class ExtRegistrationOne(ExtRegistration):
+    system: ExtSystem
+
+
+class ExtInput(CamelModel):
+    key: str
+    label: str
+    type: InputType
+    required: bool
+    multi: bool
+
+
+class ExtSection(CamelModel):
+    key: str
+    name: str
+    subcat_type: str | None
+    inputs: list[ExtInput]
+
+
+class ExtInputs(CamelModel):
+    system: ExtSystem
+    version_no: int | None  # None = never published
+    sections: list[ExtSection]

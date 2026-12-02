@@ -80,6 +80,8 @@ flowchart LR
 
 내부 API는 Airflow만 호출할 수 있도록 공유 토큰으로 보호한다.
 
+부서 시스템이 호출하는 외부 조회 API(`/api/v1/ext/*`)는 읽기 전용이고, 내부 API와 다른 공유 키(`EXTERNAL_API_TOKEN`)로 보호한다. 키가 설정되지 않으면 모든 호출을 거부한다. [ADR-0041](adr/0041-external-read-api-shared-token.md)
+
 ## 연동 가정
 
 - 외부 테이블은 모두 `V_` 접두어의 읽기 전용 View 뒤에 둔다(물리 이름은 `R_V_…`, [ADR-0021](adr/0021-r-prefix-for-db-objects.md)). 실제 이름이 확정되면 View만 다시 정의한다.

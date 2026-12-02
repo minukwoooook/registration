@@ -10,6 +10,7 @@ from app.api import (
     admin,
     dev,
     erp,
+    ext,
     health,
     job_runner,
     jobs,
@@ -76,6 +77,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         health.router,
         job_runner.router,
         admin.router,
+        ext.router,
     ):
         app.include_router(router, prefix="/api/v1")
 
