@@ -31,6 +31,7 @@
 | [Sync Query](#sync-query) | 등록 완료·변경을 System 운영 테이블에 쓰는 쿼리의 정의, 트리거, 실행, 재시도, 실패 메일 ([ADR-0033](adr/0033-sync-query-writes-to-system-db.md)) |
 | [추천 (Recommendation)](#추천-recommendation) | 기본 System·선행·알람 추천과 사유 문구 |
 | [ADMIN Query 바인드 변수](#admin-query-바인드-변수) | ADMIN이 쓰는 SQL의 바인드, 실행 제한 ([ADR-0005](adr/0005-admin-query-execution-policy.md)) |
+| [옵션 API](#옵션-api) | Dropdown·Button 목록을 등록된 외부 조회(Jira 등)로 가져오기, 인자, Jira 연결 ([ADR-0042](adr/0042-predefined-option-apis.md)) |
 | [저장과 동시 편집](#저장과-동시-편집) | 값 저장 방식, 마지막 저장 우선 ([ADR-0017](adr/0017-changed-fields-last-write-wins.md)) |
 | [결과 규약](#결과-규약) | 쿼리 결과 컬럼 규약(옵션, 기본값, Action, Health Check, Sync) |
 
@@ -89,11 +90,11 @@
   | 타입 | 동작 | 저장 |
   |---|---|---|
   | Text | 자유롭게 입력, 입력 검증(정규식, 선택. 저장할 때 값에 패턴이 있는지 `re.search`로 검사하므로 값 전체를 검사하려면 `^…$`로 쓴다) | 값 1행 |
-  | Dropdown | 정적 목록이나 ADMIN Query에서 선택 | 값 1행 |
-  | Button | 누르면 ADMIN Query를 실행해 목록을 보여주고, 단일 또는 다중 선택 | 선택값 1개당 1행 |
+  | Dropdown | 정적 목록, ADMIN Query, [옵션 API](#옵션-api)에서 선택 | 값 1행 |
+  | Button | 누르면 ADMIN Query나 [옵션 API](#옵션-api)를 실행해 목록을 보여주고, 단일 또는 다중 선택 | 선택값 1개당 1행 |
   | Checkbox | 체크할 때 Action을 실행하고, FAIL이면 체크를 막고 메시지를 보여줌 | `Y` + 검증 시각 |
 
-  - **다중 선택 값의 순서**: 정적 목록 Button은 고른 순서와 관계없이 정적 옵션 순서(`SORT_ORDER`)대로 저장한다(사용자 입력, 값 불러오기, 기본값). 쿼리 옵션 Button은 고른 순서대로 저장한다. Link·Prefill은 원본의 순서를 그대로 복사한다. 고른 순서로 이미 저장된 값은 그 칸을 다시 저장할 때 옵션 순서로 바뀐다(사용자 결정 2026-11-11).
+  - **다중 선택 값의 순서**: 정적 목록 Button은 고른 순서와 관계없이 정적 옵션 순서(`SORT_ORDER`)대로 저장한다(사용자 입력, 값 불러오기, 기본값). 쿼리 옵션과 옵션 API Button은 고른 순서대로 저장한다. Link·Prefill은 원본의 순서를 그대로 복사한다. 고른 순서로 이미 저장된 값은 그 칸을 다시 저장할 때 옵션 순서로 바뀐다(사용자 결정 2026-11-11).
 
 - **버전 관리**: 편집하면 Draft가 생기고, 발행하면 새 System Version이 된다.
   - 라벨, 설명(도움말 역할), 순서, User Defined Section의 Item 입력 안내는 새 버전 없이 **최신 발행 버전**을 직접 수정할 수 있다. Draft가 있으면 같은 수정을 Draft에도 반영한다. 옛 버전은 수정하지 않는다.
@@ -219,6 +220,13 @@
     - Item 입력 안내는 Registration이 따르는 버전의 것을 쓴다. 옛 버전을 따르는 Registration은 일괄 적용 전까지 그 버전의 안내를 본다.
   - Input Group이 있으면 공통 Section을 구역으로 나눈다: `Common`(Input Group 없는 Input) → Input Group들(정의 순서). 그 뒤에 Item별 Input Group(Sub Category Section)이 온다. 모든 구역은 같은 모양이고, 머리에는 이름만 둔다(구역 종류를 설명하는 문구는 없다). Input이 없는 구역은 보이지 않는다. Input Group도 Item별 Input Group도 없으면 지금처럼 머리 없이 Input만 나열한다.
   - 구역 머리에 그 구역의 남은 필수 수를 보인다: 필수 Input이 없으면 표시 없음, 모두 찼으면 ✓, 남았으면 "N required left". 셈은 따로 하지 않고, 상태 계산이 돌려준 마지막 저장 기준 누락 목록(입력 폼 응답의 `missing`)을 구역별로 나눈다(Link 선행 원인 포함, Item 수 부족(`MIN_ITEMS`)은 그 Item별 Input Group 구역에 센다). 그래서 구역별 수의 합은 저장 결과 배너의 "N required fields left"와 늘 같고, 입력하는 동안에는 바뀌지 않고 [Save]한 뒤에 바뀐다. 저장 결과 배너를 보이지 않는 상태(비활성, 아직 Registration이 없는 S4 입력 단계, S8 미리보기)에서는 숫자를 숨긴다. 구역은 접지 않는다.
+  - **목록에서 고르는 칸**(Dropdown, Button)
+    - Dropdown은 입력한 글자로 목록을 거른다. label에 그 글자가 들어간 항목만 남는다(포함 일치, 대소문자 무시). 화면에서만 거르고 서버를 다시 부르지 않는다. 옵션 출처와 관계없이 같다.
+    - 쿼리 옵션과 옵션 API의 목록은 열 때 서버에서 받는다. 받아 둔 **후보 목록**과 사용자가 **고른 값**은 따로 다룬다.
+      - 요청을 보낼 때의 참조 값(`:in_*`, `{{in.*}}`)이 지금 값과 같은 응답만 목록에 반영한다. 늦게 도착한 이전 응답은 버린다.
+      - 참조하는 Input 값이 바뀌면 받아 둔 목록을 버리고, 다시 열 때 새로 받는다.
+      - 목록을 받지 못하면 목록을 비우고 오류만 보인다. 이전 후보는 고를 수 없다.
+      - 고른 값은 참조 값이 바뀌어도 비우지 않는다. 저장할 때 서버가 확인한다(아래 '저장과 동시 편집').
   - Link 값은 "Linked from ○○ · read-only", 기본값은 "Default" 배지로 구분한다. 선행 값이 없는 Link 칸은 원인과 바로 가기를 보여준다(아래 비즈니스 규칙 '막힌 Link 안내').
   - 상단에 Project 허브로 가는 [<Project 이름> Project page]를 둔다. 어디서 들어왔든 같은 곳(허브)으로 간다.
   - [Copy from another Project], [Compare with other Projects](System 기준 화면으로 이동), [History] 버튼을 둔다.
@@ -397,7 +405,7 @@
 - **값의 출처(`VALUE_SOURCE`)**는 마지막으로 값을 쓴 경로다. 사용자가 입력하면 `USER`, 값 불러오기를 적용하면 `COPY`가 된다. `LINK`, `PREFILL`, `DEFAULT`는 서버만 쓴다.
 - 기본값은 없음, 고정 값(여러 개 가능. 정적 목록 Dropdown·Button이면 그 옵션 중에서 고른다), ADMIN Query 결과(`VALUE` 컬럼, 여러 행 가능) 중 하나다.
   - Action이 붙은 Checkbox와 Link Input에는 기본값을 둘 수 없다.
-  - **기본값 출처는 옵션 출처를 따른다**: 정적 목록 Dropdown·Button은 없음 또는 고정 값(정적 옵션에서 고름)만, 쿼리 옵션 Dropdown·Button은 없음 또는 쿼리만 쓸 수 있다. 다른 조합은 Draft 저장·발행 때 `DEFAULT_SOURCE_MISMATCH`로 거부한다. 이미 발행된 버전은 그대로 동작한다(사용자 결정 2026-11-11, P9zu).
+  - **기본값 출처는 옵션 출처를 따른다**: 정적 목록 Dropdown·Button은 없음 또는 고정 값(정적 옵션에서 고름)만, 쿼리 옵션 Dropdown·Button은 없음 또는 쿼리만, 옵션 API Dropdown·Button은 없음만 쓸 수 있다(P9zzh). 다른 조합은 Draft 저장·발행 때 `DEFAULT_SOURCE_MISMATCH`로 거부한다. 이미 발행된 버전은 그대로 동작한다(사용자 결정 2026-11-11, P9zu).
 - 기본값은 **값 칸이 생길 때 자동으로** 채운다. 값 칸이 생기는 시점은 Registration 생성, Item 추가, 버전 일괄 적용이다.
   - 이미 값이 있으면 덮어쓰지 않는다.
   - 참조하는 `:in_xxx`가 비어 있어 채우지 못했으면, 나중에 저장할 때 참조 값이 채워져 있고 기본값 칸이 **비어 있으면** 채운다(Prefill과 같은 규칙).
@@ -570,12 +578,46 @@ System 담당자가 등록한 쓰기 문장으로, Registration이 등록 완료
   - 로컬 테스트용 가짜 플러그인은 로컬 설정에서만 등록되고 운영에서는 고를 수 없다.
   - **Jira 프로젝트 admin 확인**(`jira_project_admin`, 인자 `project_key`): Jira 연동 계정(`at.sec`, Server/DC PAT)이 그 Jira 프로젝트에 `ADMINISTER_PROJECTS` 권한이 있으면 OK, 없으면 FAIL이다. 프로젝트가 없으면 FAIL이고, 인증·연결 실패는 실행 오류다. Jira 주소가 설정된 환경에서만 등록된다.
 
+### 옵션 API
+
+Dropdown·Button의 목록을 Backend 코드에 등록된 외부 조회로 가져오는 옵션 출처다(`option_source = API`, 화면 이름 "API로 가져오기"). ADMIN은 등록된 것 중에서 고르고 인자만 적는다. URL이나 인증 정보를 ADMIN이 적는 방식은 없다. [ADR-0042](adr/0042-predefined-option-apis.md)
+
+- **등록**: 옵션 API는 키, 이름, 받을 **인자 목록**(이름, 필수 여부, 종류)을 코드에 선언한다. ADMIN은 Input에 옵션 API를 고르고(`option_api_key`), 인자마다 값을 적는다(`option_api_param.<인자 이름>`).
+- **인자 종류**
+  - **일반 인자**: 고정 글자나 `{{in.<key>}}` 템플릿. `{{in.<key>}}`는 [ADMIN Query 바인드 변수](#admin-query-바인드-변수)의 `:in_<key>`와 같은 규칙을 따른다. 단일 값 Input만 참조할 수 있고, 같은 Item 또는 공통 값을 쓰며, 참조하는 Input이 비면 그 칸은 비활성이다.
+  - **Jira 연결 인자**: 어느 Jira를 쓸지 정한다. 둘 중 하나다.
+    - 고정: Backend 설정에 등록된 Jira 연결 키 중 하나. 사용자 화면에 Jira 선택 칸이 없다.
+    - Input 참조: 같은 System에서 옵션 API가 "Jira 목록"(`jira_instances`)인 Input의 `{{in.<key>}}`. 사용자가 Registration마다 Jira를 고른다. 정적 목록·쿼리·Text Input은 참조할 수 없다. 설정의 키와 어긋나는 값이 들어오는 것을 막기 위해서다.
+- **실행**: 옵션 API는 인자와 등록 대상 정보(Project 코드, Revision, Item 이름)를 받고 `(value, label)` 목록을 돌려준다. 저장 값은 `value`이고 `label`은 화면 표시에만 쓴다.
+  - ADMIN Query의 1000행 상한을 적용하지 않는다(`truncated`는 항상 `false`). 호출 하나의 타임아웃은 5초다.
+  - 실패로 보는 경우: 설정에 없는 Jira 연결 키, 없는 대상(404), 인증·연결 실패, 타임아웃, 예상하지 못한 응답. 목록 대신 오류를 보인다.
+  - Jira는 연동 계정(`at.sec`) 권한으로 조회한다. 그래서 사용자 본인이 아니라 연동 계정이 볼 수 있는 것이 나온다.
+- **Draft 저장 때 막는 것**
+  - 옵션 API를 고르지 않음, 없는 옵션 API, 선언하지 않은 인자, 빠진 필수 인자
+  - 일반 인자의 `{{in.*}}`가 바인드 규칙을 어김
+  - 설정에 없는 고정 Jira 키
+  - Jira 연결 인자가 Jira 목록이 아닌 Input을 참조함
+  - 기본값 출처가 없음이 아님([값의 출처와 기본값](#값의-출처와-기본값))
+- 로컬 테스트용 가짜 옵션 API와 가짜 Jira 연결은 로컬 설정에서만 등록되고 운영에서는 고를 수 없다.
+- **Jira 옵션 API** (Jira Data Center 10.3 이상, `Authorization: Bearer <PAT>`)
+
+  | 키 | 이름 | 인자 | 목록 | value / label |
+  |---|---|---|---|---|
+  | `jira_instances` | Jira 목록 | 없음 | Backend 설정에 등록된 Jira 연결(호출 없음) | 연결 키 / 설정의 표시 이름 |
+  | `jira_projects` | Jira – Project 목록 | `jira`(Jira 연결, 필수) | `GET /rest/api/2/project`에서 보관(`archived`)되지 않은 Project | Project Key / `KEY - 이름` |
+  | `jira_issue_types` | Jira – Issue Type 목록 | `jira`(Jira 연결, 필수), `project_key`(일반, 필수) | `GET /rest/api/2/project/{key}`의 `issueTypes` 중 하위 작업(`subtask`)이 아닌 것 | 이름 / 이름 |
+
+  - Issue Type은 그 Project의 Issue Type scheme 전체다. 연동 계정에는 Browse Projects 권한만 있으면 된다.
+  - 예: DS Jira만 쓰는 System은 Project 목록 Input 하나에 Jira를 고정한다. 한 Registration에 Jira를 여러 개 넣으려면 User Defined Item별 Input Group에 Jira 목록·Project 목록·Issue Type 목록 Input을 두고, 같은 Item의 값을 참조하게 한다(Item마다 다른 Jira).
+
 ### 저장과 동시 편집
 
 - 입력 화면은 [저장]을 한 번 눌러 저장하되, 요청에는 **이번에 바뀐 칸만** 담는다. 다른 사람이 고친 다른 칸은 덮어쓰지 않는다.
 - 편집 잠금은 두지 않는다. 같은 칸을 두 사람이 고치면 **마지막 저장이 이긴다.** 모든 변경은 `REG_VALUE_HIST`에 남는다. [ADR-0017](adr/0017-changed-fields-last-write-wins.md)
 - 형식 오류(정규식 불일치, 옵션에 없는 값, 값 하나가 4000바이트 초과)는 저장을 막는다. 필수 누락은 저장을 허용하고 상태만 INCOMPLETE가 된다.
-  - 쿼리 옵션(Dropdown·Button의 옵션 출처가 QUERY)은 서버가 옵션 쿼리를 다시 실행해 확인한다. 대상은 이번 저장에서 바뀐 칸(값 불러오기 포함)과, 값이 있고 옵션 쿼리가 참조하는 Input(`:in_*`)이 이번 저장에서 바뀐 칸이다(Checkbox Action 재실행과 같은 기준). `:in_*`에는 이번 저장을 반영한 값을 바인딩한다. 목록에 없으면 막고, 옵션 쿼리가 실패해도 막는다. 참조 칸이 바뀌어도 화면은 고른 값을 비우지 않으며, 저장할 때 이 확인으로 걸러진다.
+  - 쿼리 옵션과 옵션 API(Dropdown·Button의 옵션 출처가 QUERY·API)는 서버가 목록을 다시 받아 확인한다. 대상은 **저장할 값이 있고**, 이번 저장에서 바뀌었거나(값 불러오기 포함) 참조하는 Input(`:in_*`, `{{in.*}}`)이 이번 저장에서 바뀐 칸이다(Checkbox Action 재실행과 같은 기준). 참조에는 이번 저장을 반영한 값을 쓴다. 목록에 없으면 막고(`NOT_IN_OPTIONS`), 목록을 받지 못해도 막는다(`OPTIONS_UNAVAILABLE`). 참조 칸이 바뀌어도 화면은 고른 값을 비우지 않으며, 저장할 때 이 확인으로 걸러진다.
+    - 값을 비우는 칸, 삭제하는 Item의 칸, 그 칸과 참조 Input이 모두 그대로인 칸은 확인하지 않는다. 그래서 외부 시스템이 내려가 있어도 이런 저장은 된다. 값 불러오기는 모든 칸을 바뀐 칸으로 보므로 막힐 수 있다.
+    - 옵션 API는 저장 한 번 안에서 같은 옵션 API·같은 인자의 결과를 재사용한다(호출 1번). 한 Jira 연결 호출이 타임아웃이나 연결 실패로 끝나면, 같은 저장 안의 그 연결 호출은 부르지 않고 `OPTIONS_UNAVAILABLE`로 처리한다.
 - System Draft는 편집기의 [Draft 저장] 버튼으로 Draft 전체를 저장한다. 저장하지 않은 변경이 있으면 "저장하지 않은 변경"을 표시하고, 떠날 때 경고한다(같은 System 편집 화면 안의 탭 이동은 떠나는 것이 아니다). 발행 전 검토 대화상자의 [vN 발행하기]를 누르면 먼저 저장한 뒤 발행한다(대화상자를 여는 것만으로는 저장하지 않는다).
 - Input 쿼리(옵션·기본값·Action)의 예제: 옵션 출처·기본값 출처를 쿼리로, Action 종류를 SQL로 고를 때 SQL이 비어 있으면 S8이 용도별 예제를 넣는다(문장은 [ui/screens.md](ui/screens.md) → S8 System 편집). 예제의 자리 표시 `<CODE_COLUMN>`·`<NAME_COLUMN>`·`<VALUE_COLUMN>`·`<CONDITION>`·`<MESSAGE_COLUMN>`·`<YOUR_TABLE>`이 남은 쿼리는 Draft 저장은 되지만 **발행을 막는다**(422 `QUERY_REJECTED`, 남은 문구마다 `TEMPLATE_PLACEHOLDER`). Draft 저장은 다른 칸의 변경도 함께 담으므로 막지 않는다.
 - Draft 저장에는 충돌 검사가 없다. 두 사람이 같은 Draft를 고치면 마지막 저장이 이긴다(ADMIN 수가 적어 드물다고 본다).

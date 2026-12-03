@@ -100,6 +100,10 @@ ADMIN이 Input에 지정한 초기값. 고정 값 목록이거나 쿼리 결과�
 **ADMIN Query**:
 ADMIN 페이지에서 부서원이 입력하는 조회 쿼리. 옵션 목록, Sub Category 목록, 기본값, Action, Health Check에 쓰인다.
 
+**옵션 API (Option API)**:
+Dropdown·Button의 선택 목록을 Backend 코드에 미리 등록된 외부 조회(예: Jira Project 목록, Jira Issue Type 목록)로 가져오는 옵션 출처. ADMIN은 등록된 것 중에서 고르고 인자만 적으며, 주소나 인증 정보는 적지 않는다. 화면에서는 "API로 가져오기"라고 부른다.
+_Avoid_: 플러그인(Checkbox Action에만 쓰는 말), 외부 API(외부 조회 API와 혼동된다)
+
 **Action**:
 Checkbox Input을 체크할 때 실행하는 검증 동작(예: Jira에서 Admin 권한 확인). 결과는 OK 또는 FAIL이다.
 

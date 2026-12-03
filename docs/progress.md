@@ -83,6 +83,7 @@
 | [P9zze PM 화면 영어 전환](plan/P9zze-pm-english-ui.md) | 완료 | 2026-12-01 | `p9zze-done` |
 | [P9zzf 담당자용 값 목록 SQL 복사](plan/P9zzf-long-format-sql.md) | 완료 | 2026-12-01 | `p9zzf-done` |
 | [P9zzg 외부 조회 API](plan/P9zzg-external-read-api.md) | 완료 | 2026-12-02 | `p9zzg-done` |
+| [P9zzh 옵션 출처 API](plan/P9zzh-option-api.md) | 진행 중 | | |
 | P10 이관 준비 | 대기 | | |
 | P11 배치 연동 (Airflow) | 대기 | | |
 
@@ -105,6 +106,8 @@ P10(이관 준비) 이전에 정리해 둔 것이다. 각 항목의 출처는 �
   - 적용 전에 `SELECT QUERY_ID, PURPOSE FROM R_ADMIN_QUERY WHERE UPPER(SQL_TEXT) LIKE '%V_REG_VALUE%'`로 저장된 SQL을 점검한다.
   - 담당자에게 공지한다: 열 개수에 기대는 SQL(`INSERT INTO … SELECT *`)은 열 이름을 적고, 빈 행 때문에 `COUNT(*)`·`GROUP BY INPUT_KEY`·`VALUE_TEXT IS NULL`·행 단위 동기화 결과가 달라질 수 있다. 상태 변경을 따라가려면 `V_REG_SUMMARY.UPDATED_AT`을 쓴다.
 - 실제 Jira 연결 확인(`jira_project_admin` 플러그인, `JIRA_BASE_URL`, `at.sec` PAT)은 회사 환경에서 한다 ([P5](progress/P5-registration-extensions.md)).
+- 회사 DB `V027` 적용([P9zzh](plan/P9zzh-option-api.md)): 옵션 출처 코드 `API`와 S8 속성 정의 행만 넣는다. **코드를 먼저 배포한 뒤** 적용한다. API 출처 Input을 발행한 뒤에는 코드 롤백을 하지 않고 Jira 연결 설정을 빼는 것으로 되돌린다(발행 전 코드 롤백이면 `V027`의 `R_CODE` 행도 지운다).
+- Jira 옵션 API 연결 환경 변수(`JIRA_INSTANCES`와 키마다 `_URL`·`_NAME`·`_TOKEN`, Jira 5개)를 설정하고, 회사 환경에서 401·타임아웃 응답과 실제 목록을 확인한다 ([P9zzh](plan/P9zzh-option-api.md)).
 
 **외부 전달**
 - 포털 팀에 [ADR-0022](adr/0022-portal-integration-contract.md)의 "포털이 지킬 것"을 전달한다(특히 `userId` 덮어쓰기) ([notes.md](progress/notes.md) 「포털 연동 확정」).

@@ -85,7 +85,8 @@ flowchart LR
     P9zzd --> P9zze[P9zze PM 화면 영어 전환]
     P9zze --> P9zzf[P9zzf 담당자용 값 목록 SQL 복사]
     P9zzf --> P9zzg[P9zzg 외부 조회 API]
-    P9zzg --> P10
+    P9zzg --> P9zzh[P9zzh 옵션 출처 API]
+    P9zzh --> P10
     P10 --> P11[P11 배치 연동 · Airflow]
 ```
 
@@ -214,6 +215,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 | P9zze. PM 화면 영어 전환 | [plan/P9zze-pm-english-ui.md](plan/P9zze-pm-english-ui.md) |
 | P9zzf. 담당자용 값 목록 SQL 복사 | [plan/P9zzf-long-format-sql.md](plan/P9zzf-long-format-sql.md) |
 | P9zzg. 외부 조회 API | [plan/P9zzg-external-read-api.md](plan/P9zzg-external-read-api.md) |
+| P9zzh. 옵션 출처 API (Jira Project · Issue Type 목록) | [plan/P9zzh-option-api.md](plan/P9zzh-option-api.md) |
 
 ## P10. 이관 준비 · 전체 회귀
 

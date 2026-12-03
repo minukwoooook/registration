@@ -122,8 +122,10 @@ Block과 Label 목록은 `SUBCAT_TYPE.LIST_QUERY_ID`의 ADMIN Query로 조회한
 | ATTR_KEY | 대상 타입 | 값 |
 |---|---|---|
 | `regex` | Text | 입력값 형식 검사(정규식) |
-| `option_source` | Dropdown, Button | STATIC / QUERY |
+| `option_source` | Dropdown, Button | STATIC / QUERY / API(코드 그룹 `OPTION_SOURCE`. `API`는 `V027`, P9zzh) |
 | `option_query_id` | Dropdown, Button | ADMIN_QUERY ID |
+| `option_api_key` | Dropdown, Button (API) | 옵션 API 키 (예: `jira_projects`). [spec.md](spec.md#옵션-api) |
+| `option_api_param.<name>` | Dropdown, Button (API) | 인자 값. 일반 인자는 고정 글자나 템플릿(`{{in.jira_project}}`), Jira 연결 인자는 설정의 연결 키(`JIRA_A`)나 Jira 목록 Input 템플릿. `<name>`은 고른 옵션 API가 코드에 선언한 인자만 쓸 수 있어서 `INPUT_TYPE_ATTR_DEF`에는 행이 없다. |
 | `multi_yn` | Button | Y / N |
 | `action_type` | Checkbox | SQL / PLUGIN |
 | `action_query_id` | Checkbox (SQL) | ADMIN_QUERY ID |
