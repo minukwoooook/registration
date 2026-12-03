@@ -245,3 +245,6 @@ S3 신규 모드·Project 정보 카드·Revision 추가 창의 화면 문구와
 
 ## P9zze 독립 검토 후속: 쿼리 오류 영어, 알림 메일 D-day (2026-12-01)
 PM 화면(S4·S5 목록, S6 지금 체크)에 그대로 나오는 Query executor 오류 메시지 2개를 영어로 바꿨다(코드·`reason`은 그대로, ADMIN 화면은 `reason`으로 한국어 문구를 만든다). 알림 메일 본문은 Milestone 당일이면 `D-0` 대신 `D-day`. spec.md 메일 형식·문구 표 G11-36 갱신. 테스트 먼저 실패 확인 3건(`test_runtime_api` 옵션 쿼리 오류, `test_job_runner_api` 타임아웃, `test_alarms_api` 당일) + 단수/복수 고정값 단언. `verify.py focused` PASS, `tests/db` 전체 765 passed.
+
+## 외부 조회 API 사용 안내 문서 (2026-12-03)
+호출하는 부서 시스템에 전달할 `docs/ext-api-guide.md`를 추가했다(키, curl·Python 호출 예, 응답 필드, 값 다루기, 증분 조회, 오류). 기준은 api.md → 외부 조회이고 바뀌면 함께 고친다. docs/README.md 색인에 추가. `verify.py quick` 실행.

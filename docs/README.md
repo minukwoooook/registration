@@ -11,6 +11,7 @@
 | [implementation-plan.md](implementation-plan.md) | 진행 방식, 단계 완료 기준, 테스트 전략, 남은 단계 P10~P11, 결정 D1~D10 | 단계를 시작·마무리할 때, 테스트 방식을 정할 때 |
 | [spec.md](spec.md) | 기능 명세(페이지별)와 비즈니스 규칙 | 기능 동작·업무 규칙을 바꿀 때 (목차에서 절만) |
 | [erd.md](erd.md) | 테이블, 관계, 담당자 View | SQL, 마이그레이션, 테이블·컬럼을 건드릴 때 |
+| [ext-api-guide.md](ext-api-guide.md) | 외부 조회 API 사용 안내: 키, 호출 예, 응답 필드, 증분 조회, 오류. 호출하는 부서 시스템에 그대로 전달하는 문서 | 외부 조회 API를 바꿨을 때(api.md와 함께 고침), 호출 시스템에 안내할 때 |
 | [api.md](api.md) | API 규약, 엔드포인트, 요청·응답 예시 | 엔드포인트나 응답 모양을 건드릴 때 |
 | [architecture.md](architecture.md) | 시스템 구성, Backend 모듈, 배치, 외부 연동, 개발·검증 환경 | 새 모듈·배치·연동을 만들 때, 환경 차이를 확인할 때 |
 | [ui/screens.md](ui/screens.md) | 라우트, 화면 간 이동, S1~S12 화면별 동작 | 화면을 만들거나 고칠 때 (해당 화면 절만) |
