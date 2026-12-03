@@ -29,3 +29,5 @@ class Settings(BaseSettings):
     # Jira Server/DC for the jira_project_admin plugin; unset (local) means not registered.
     jira_base_url: str = ""
     jira_token: str = ""
+    # The Jira option API connections (JIRA_INSTANCES and per-key <KEY>_URL/_NAME/_TOKEN) are
+    # read from the environment by app.option_apis.jira, since their names vary.

@@ -45,9 +45,15 @@ export const QUERY_ATTR_PURPOSE: Record<string, QueryPurpose> = {
  * INPUT_TYPE_ATTR_DEF (spec.md → 플러그인 Action). */
 export const PARAM_PREFIX = "action_param.";
 
+/** Option API params: `option_api_param.<name>`, declared by the option API (spec.md → 옵션 API). */
+export const API_PARAM_PREFIX = "option_api_param.";
+/** The option API a JIRA param's Input must use (spec.md → 옵션 API → 인자 종류). */
+export const JIRA_LIST_API = "jira_instances";
+
 // Attributes that only apply when another attribute has a given value.
 const SHOWN_WHEN: Record<string, [string, string]> = {
   option_query_id: ["option_source", "QUERY"],
+  option_api_key: ["option_source", "API"],
   default_value: ["default_source", "STATIC"],
   default_query_id: ["default_source", "QUERY"],
   action_query_id: ["action_type", "SQL"],
@@ -149,6 +155,7 @@ export function defaultSources(input: InputDef): string[] {
       : undefined;
   if (options === "STATIC") return ["NONE", "STATIC"];
   if (options === "QUERY") return ["NONE", "QUERY"];
+  if (options === "API") return ["NONE"]; // an option API takes no default (P9zzh)
   return ["NONE", "STATIC", "QUERY"];
 }
 
@@ -190,17 +197,32 @@ export function canLink(
 /** Inputs a plugin param of `inputUid` may put in as `{{in.<key>}}`: single-value Inputs of the
  * common Section, plus its own Section's when that is an Item Section (spec.md → 플러그인
  * Action; the server's draft_validator._bind_not_allowed checks the same). */
-export function templateCandidates(
-  state: EditorState,
-  inputUid: string,
-): { inputKey: string; label: string }[] {
+export type TemplateInput = {
+  inputKey: string;
+  label: string;
+  /** Its options come from the "Jira list" option API: a JIRA param may refer to it. */
+  jiraList?: boolean;
+};
+
+export function templateCandidates(state: EditorState, inputUid: string): TemplateInput[] {
   const own = state.find((s) => s.inputs.some((i) => i.uid === inputUid));
   return state
     .filter((s) => s.subcatType === null || s === own)
     .flatMap((s) => s.inputs)
     .filter((i) => i.uid !== inputUid)
     .filter((i) => !(i.type === "BUTTON" && getAttr(i, "multi_yn")[0] === "Y"))
-    .map((i) => ({ inputKey: i.inputKey, label: i.label }));
+    .map((i) => ({
+      inputKey: i.inputKey,
+      label: i.label,
+      ...(isJiraList(i) ? { jiraList: true } : {}),
+    }));
+}
+
+export function isJiraList(input: InputDef): boolean {
+  return (
+    getAttr(input, "option_source")[0] === "API" &&
+    getAttr(input, "option_api_key")[0] === JIRA_LIST_API
+  );
 }
 
 /** Edited SQL to save as ADMIN Queries before the Draft: only the query fields in use. SQL of a
@@ -238,7 +260,11 @@ export function toDefinition(state: EditorState, defs: InputTypeAttrDef[]): Defi
       inputs: s.inputs.map((i) => {
         const shown = new Set(visibleAttrs(i, defs).map((d) => d.attrKey));
         const plugin = getAttr(i, "action_type")[0] === "PLUGIN";
-        const kept = (key: string) => shown.has(key) || (plugin && key.startsWith(PARAM_PREFIX));
+        const api = shown.has("option_api_key");
+        const kept = (key: string) =>
+          shown.has(key) ||
+          (plugin && key.startsWith(PARAM_PREFIX)) ||
+          (api && key.startsWith(API_PARAM_PREFIX));
         return {
           inputKey: i.inputKey,
           type: i.type,

@@ -5,11 +5,11 @@ they work before the Registration exists and before the PM saves.
 """
 
 import oracledb
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 
 from app.api.errors import ApiError
-from app.auth.adapter import CurrentUser, current_user
-from app.db import get_conn
+from app.auth.adapter import CurrentUser, current_user, current_user_released
+from app.db import get_conn, unit_of_work
 from app.models.registrations import (
     ActionOut,
     CandidatesOut,
@@ -73,16 +73,20 @@ def _lookup(values: FormValues) -> runtime.Lookup:
 
 
 @router.post("/options", response_model=OptionsOut)
-def options(
-    body: RuntimeIn,
-    conn: oracledb.Connection = Depends(get_conn, scope="function"),
-    user: CurrentUser = Depends(current_user),
-):
-    ctx = _ctx(conn, body)
-    inp = _input(ctx, body.input_key)
-    pairs, truncated = runtime.options(
-        conn, ctx, inp, body.item, _lookup(body.form_values), user.user_id
-    )
+def options(body: RuntimeIn, request: Request, user: CurrentUser = Depends(current_user_released)):
+    """An option query runs inside the unit of work; an option API is called after the
+    connection is back in the pool, so a slow outside system holds none (ADR-0042)."""
+    with unit_of_work(request.app.state.pool) as conn:
+        ctx = _ctx(conn, body)
+        inp = _input(ctx, body.input_key)
+        lookup = _lookup(body.form_values)
+        if runtime.is_api(inp):
+            call = runtime.prepare_api(ctx, inp, body.item, lookup, user.user_id)
+        else:
+            call = None
+            pairs, truncated = runtime.options(conn, ctx, inp, body.item, lookup, user.user_id)
+    if call is not None:
+        pairs, truncated = runtime.OptionApiCalls().run(call), False
     return OptionsOut(
         options=[OptionOut(value=v, label=lab) for v, lab in pairs], truncated=truncated
     )

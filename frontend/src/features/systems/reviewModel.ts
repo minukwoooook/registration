@@ -41,6 +41,8 @@ export function draftProblems(state: EditorState, attrDefs: InputTypeAttrDef[]):
       add("MISSING_OPTIONS", undefined, "rules");
     else if (options && source === "QUERY" && !has(i, "option_query_id"))
       add("MISSING_ATTR", "option_query_id", "rules");
+    else if (options && source === "API" && !has(i, "option_api_key"))
+      add("MISSING_ATTR", "option_api_key", "rules");
     else {
       const missing = attrDefs.find(
         (d) => d.inputType === i.type && d.required && !has(i, d.attrKey),

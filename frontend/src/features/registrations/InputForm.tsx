@@ -213,8 +213,12 @@ export function InputForm({
     (inp.dependsOn ?? [])
       .filter((k) => valueOf(k, commonKeys.has(k) ? null : item).length === 0)
       .map((k) => labelOf.get(k) ?? k);
-  const queryOptions = (inp: FormInput) =>
-    inp.attrs.some((a) => a.key === "option_source" && a.values[0] === "QUERY");
+  // Options the server lists when the field opens: an option query or an option API.
+  const fetchedOptions = (inp: FormInput) =>
+    inp.attrs.some((a) => a.key === "option_source" && ["QUERY", "API"].includes(a.values[0]));
+  // The referenced values a fetched list was made for (a change drops the list, spec.md → 입력 폼).
+  const optionsKey = (inp: FormInput, item: string | null) =>
+    JSON.stringify((inp.dependsOn ?? []).map((k) => valueOf(k, commonKeys.has(k) ? null : item)));
   const hasAction = (inp: FormInput) => inp.attrs.some((a) => a.key === "action_type");
   const removeItem = (s: FormSection, name: string) => {
     const isNew = added.some((a) => a.sectionKey === s.sectionKey && a.name === name);
@@ -251,10 +255,11 @@ export function InputForm({
           onChange={(v) => setValue(inp.inputKey, item, v)}
           blockedBy={runtime ? blockedBy(inp, item) : []}
           loadOptions={
-            runtime && queryOptions(inp)
+            runtime && fetchedOptions(inp)
               ? () => runtime.options(inp.inputKey, item, formValues(item)).then((r) => r.options)
               : undefined
           }
+          optionsKey={optionsKey(inp, item)}
           runAction={
             runtime && hasAction(inp)
               ? () => runtime.action(inp.inputKey, item, formValues(item))

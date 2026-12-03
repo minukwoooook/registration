@@ -47,23 +47,33 @@ const FIX: Record<string, (detail: string, attr: (key: string) => string) => str
   MISSING_OPTIONS: () => "선택지를 하나 이상 추가하세요.",
   MISSING_ATTR: (d, attr) =>
     d === "option_source"
-      ? "선택지를 직접 작성할지, 쿼리로 가져올지 고르세요."
+      ? "선택지를 직접 작성할지, 쿼리나 API로 가져올지 고르세요."
       : d === "option_query_id"
         ? "선택지를 가져올 조회 쿼리를 작성하세요."
-        : d.startsWith("action_param.")
-          ? `${d.slice("action_param.".length)}을 입력하세요.`
-          : `${attr(d)}을 설정하세요.`,
+        : d === "option_api_key"
+          ? "선택지를 가져올 API를 고르세요."
+          : d.startsWith("action_param.")
+            ? `${d.slice("action_param.".length)}을 입력하세요.`
+            : d.startsWith("option_api_param.")
+              ? `${d.slice("option_api_param.".length)}을 입력하세요.`
+              : `${attr(d)}을 설정하세요.`,
   DUPLICATE_OPTION: () => "선택지의 저장 값이 서로 같아요. 다른 값으로 바꾸세요.",
   BAD_REGEX: () => "입력 검증 규칙을 올바른 정규식으로 수정하세요.",
   EMPTY_ATTR: (d, attr) => `${attr(d)}의 값을 채우세요.`,
   BAD_VALUE: (d, attr) =>
     d === "action_key"
       ? "연결한 Action을 찾을 수 없습니다. Action을 다시 고르세요."
-      : `${attr(d)}의 값 형식을 확인하세요.`,
+      : d === "option_api_key"
+        ? "등록되지 않은 API입니다. API를 다시 고르세요."
+        : d.startsWith("option_api_param.")
+          ? `${d.slice("option_api_param.".length)}에 설정된 Jira가 아닙니다. Jira를 다시 고르세요.`
+          : `${attr(d)}의 값 형식을 확인하세요.`,
   UNKNOWN_QUERY: () => "연결한 쿼리를 찾을 수 없습니다. SQL을 다시 작성하세요.",
   WRONG_PURPOSE: () => "다른 용도의 쿼리가 연결되어 있습니다. SQL을 다시 작성하세요.",
   OPTIONS_NOT_ALLOWED: () =>
-    "쿼리로 가져올 때는 직접 작성한 선택지를 둘 수 없습니다. 선택지를 지우세요.",
+    "쿼리나 API로 가져올 때는 직접 작성한 선택지를 둘 수 없습니다. 선택지를 지우세요.",
+  JIRA_REF_NOT_LIST: () =>
+    "Jira는 'Jira 목록' API를 쓰는 Input에서만 고를 수 있습니다. Jira를 고르는 Input을 다시 고르세요.",
   DEFAULT_SOURCE_MISMATCH: () => "선택지를 가져오는 방법이 바뀌었어요. 기본값을 다시 선택하세요.",
   DEFAULT_NOT_ALLOWED: () =>
     "Action을 연결한 Checkbox와 Link로 받는 Input은 기본값을 둘 수 없습니다. 기본값을 지우세요.",

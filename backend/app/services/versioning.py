@@ -18,6 +18,7 @@ from app.models.systems import (
     SectionDef,
     VersionDefinitionOut,
 )
+from app.option_apis import registry as option_apis
 from app.repositories import (
     admin_queries,
     codes,
@@ -77,6 +78,10 @@ def build_context(
         plugins={
             p.key: {x.name: x.required for x in p.params} for p in action_registry.all_plugins()
         },
+        option_apis={
+            a.key: {x.name: (x.required, x.kind) for x in a.params} for a in option_apis.all_apis()
+        },
+        jira_keys=frozenset(option_apis.jira_connections()),
         predecessor_codes=frozenset(p.code for p in preds),
         pr_predecessor_codes=frozenset(p.code for p in preds if p.scope == "PR"),
         sources=sources,

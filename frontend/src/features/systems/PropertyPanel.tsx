@@ -36,6 +36,7 @@ import {
   Input,
   InputNumber,
   Modal,
+  Radio,
   Segmented,
   Select,
   Space,
@@ -45,11 +46,19 @@ import {
 } from "antd";
 import { Link } from "react-router";
 import { apiFetch } from "../../api/client";
-import type { ActionPlugin, InputType, InputTypeAttrDef, Scope, SubcatType } from "../../api/types";
+import type {
+  ActionPlugin,
+  InputType,
+  InputTypeAttrDef,
+  OptionApis,
+  Scope,
+  SubcatType,
+} from "../../api/types";
 import { C, STATE } from "../../app/theme";
 import { inOptionOrder } from "../../components/optionOrder";
 import { INPUT_QUERY_PLACEHOLDERS } from "../../components/queryExamples";
 import {
+  API_PARAM_PREFIX,
   PARAM_PREFIX,
   QUERY_ATTR_PURPOSE,
   canLink,
@@ -63,6 +72,7 @@ import {
   type ESection,
   type ItemGuideKey,
   type LinkEnd,
+  type TemplateInput,
 } from "./definitionModel";
 import { KeyHelp } from "./KeyHelp";
 import { QueryModal } from "./QueryModal";
@@ -122,6 +132,7 @@ function attrLabel(d: InputTypeAttrDef, input: EInput): ReactNode {
 /** Help under 기본값 출처: its second sentence follows the option source (screens.md → S8, P9zu). */
 function defaultHelp(input: EInput): string {
   const sources = defaultSources(input);
+  if (sources.length === 1) return "API로 가져오는 선택지에는 기본값을 둘 수 없습니다.";
   const what = !sources.includes("QUERY")
     ? "정적 목록은 위 옵션 중 고른 값입니다."
     : !sources.includes("STATIC")
@@ -158,8 +169,9 @@ type Props = {
   linkSources?: LinkSource[];
   /** Successor Inputs that link to the selected Input ("Perf.dvfs_spec (LINK)"). */
   referencedBy?: string[];
-  /** Inputs a plugin param may put in as {{in.<key>}} (definitionModel.templateCandidates). */
-  templateInputs?: { inputKey: string; label: string }[];
+  /** Inputs a plugin or option API param may put in as {{in.<key>}}
+   * (definitionModel.templateCandidates). */
+  templateInputs?: TemplateInput[];
   attrDefs: InputTypeAttrDef[];
   codes: CodeList;
   subcatTypes: SubcatType[];
@@ -494,6 +506,16 @@ function InputPanel(props: Props & { input: EInput }) {
     queryFn: () => apiFetch<ActionPlugin[]>("/admin/action-plugins"),
     enabled: input.type === "CHECKBOX",
   });
+  const optionApis = useQuery({
+    queryKey: ["option-apis"],
+    queryFn: () => apiFetch<OptionApis>("/admin/option-apis"),
+    enabled: getAttr(input, "option_source")[0] === "API",
+  });
+  const optionApiRequired = (key: string) =>
+    optionApis.data?.apis
+      .find((a) => a.key === key)
+      ?.params.filter((p) => p.required)
+      .map((p) => p.name);
   const placeholders = placeholderIssues(input, attrs, props.querySqlById);
   const linkWarning = optionalLinkSource(input, props.linkSources ?? []);
   const issues: SummaryContext["issues"] = {};
@@ -509,6 +531,8 @@ function InputPanel(props: Props & { input: EInput }) {
       input.reuse?.systemName ??
       undefined,
     pluginLabel: (key) => plugins.data?.find((p) => p.key === key)?.label,
+    optionApiLabel: (key) => optionApis.data?.apis.find((a) => a.key === key)?.label,
+    optionApiRequired,
     issues,
   });
   // A set default or a Text's pattern opens its area; an area with an error or a warning opens
@@ -539,17 +563,31 @@ function InputPanel(props: Props & { input: EInput }) {
           ADMIN Query로 선택 목록을 가져옵니다.
         </Typography.Paragraph>
       )}
+      {d.attrKey === "option_api_key" && (
+        <Typography.Paragraph style={{ fontSize: 12, marginBottom: 8 }}>
+          미리 등록된 API로 선택 목록을 가져옵니다.
+        </Typography.Paragraph>
+      )}
       <Form.Item
         // The option source is a switch whose two choices name themselves, and the option
         // query is introduced by the sentence above.
         label={
-          ["option_source", "option_query_id"].includes(d.attrKey) ? undefined : attrLabel(d, input)
+          ["option_source", "option_query_id", "option_api_key"].includes(d.attrKey)
+            ? undefined
+            : attrLabel(d, input)
         }
         htmlFor={`attr-${d.attrKey}`}
         extra={attrHelp(d.attrKey, input)}
       >
         {d.attrKey === "action_key" ? (
           <PluginFields
+            input={input}
+            templateInputs={props.templateInputs ?? []}
+            onInputChange={change}
+            disabled={!edit}
+          />
+        ) : d.attrKey === "option_api_key" ? (
+          <OptionApiFields
             input={input}
             templateInputs={props.templateInputs ?? []}
             onInputChange={change}
@@ -697,6 +735,7 @@ function InputPanel(props: Props & { input: EInput }) {
               (cardSummary(input, {
                 attrDefs: props.attrDefs,
                 pluginLabel: () => undefined,
+                optionApiRequired,
               }).needs === "선택지 설정 필요" ? (
                 <SettingNote
                   tone="need"
@@ -957,18 +996,23 @@ function AttrField({
   const noneByDefault = def.attrKey === "default_source";
   switch (def.valueKind) {
     case "CODE": {
-      if (def.attrKey === "option_source")
-        // [직접 목록 작성] [쿼리로 가져오기]; nothing is picked until the ADMIN picks one.
+      if (def.attrKey === "option_source") {
+        // [직접 목록 작성] [쿼리로 가져오기] [API로 가져오기]; nothing is picked until the ADMIN
+        // picks one. Three do not fit side by side in the settings column, so they stack.
+        const sources = codes.OPTION_SOURCE ?? [];
         return (
           <Segmented<string>
             id={id}
             aria-label={def.label}
             disabled={disabled}
+            block={sources.length > 2}
+            orientation={sources.length > 2 ? "vertical" : "horizontal"}
             value={values[0] ?? (null as unknown as string)}
             onChange={(v) => set([v])}
-            options={(codes.OPTION_SOURCE ?? []).map((c) => ({ value: c.code, label: c.name }))}
+            options={sources.map((c) => ({ value: c.code, label: c.name }))}
           />
         );
+      }
       // The default source follows the option source; a fixed one is 정적 목록 there (P9zu).
       const allowed = noneByDefault ? defaultSources(input) : null;
       const name = (c: { code: string; name: string }) =>
@@ -1120,52 +1164,17 @@ function PluginFields({
       />
       {plugin && plugin.params.length > 0 && (
         <>
-          {plugin.params.map((p) => {
-            const attrKey = PARAM_PREFIX + p.name;
-            const value = getAttr(input, attrKey)[0] ?? "";
-            const put = (text: string) => change(setAttr(input, attrKey, text ? [text] : []));
-            const none = templateInputs.length === 0;
-            return (
-              <Form.Item
-                key={p.name}
-                label={`${p.label}${p.required ? " *" : ""}`}
-                htmlFor={`param-${p.name}`}
-                style={{ marginBottom: 8 }}
-              >
-                <Space.Compact style={{ width: "100%" }}>
-                  <Input
-                    id={`param-${p.name}`}
-                    disabled={disabled}
-                    value={value}
-                    onChange={(e) => put(e.target.value)}
-                  />
-                  <Dropdown
-                    disabled={disabled || none}
-                    trigger={["click"]}
-                    menu={{
-                      items: templateInputs.map((t) => ({
-                        key: t.inputKey,
-                        label: `${t.label} (${t.inputKey})`,
-                      })),
-                      onClick: ({ key }) => put(`${value}{{in.${key}}}`),
-                    }}
-                  >
-                    <Tooltip
-                      title={
-                        none
-                          ? "넣을 수 있는 Input이 없습니다 (공통 Section이나 같은 Item Section의 단일 값 Input)"
-                          : undefined
-                      }
-                    >
-                      <Button aria-label={`${p.label}에 Input 값 넣기`} disabled={disabled || none}>
-                        Input 값 넣기 ▾
-                      </Button>
-                    </Tooltip>
-                  </Dropdown>
-                </Space.Compact>
-              </Form.Item>
-            );
-          })}
+          {plugin.params.map((p) => (
+            <TemplateParamField
+              key={p.name}
+              param={p}
+              input={input}
+              attrKey={PARAM_PREFIX + p.name}
+              templateInputs={templateInputs}
+              onInputChange={change}
+              disabled={disabled}
+            />
+          ))}
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
             고정 값을 적거나 [Input 값 넣기]로 입력된 값을 쓸 수 있습니다. 예: Text Input &apos;Jira
             프로젝트 키&apos;를 만들고 project_key에 {"{{in.jira_project_key}}"}를 넣습니다.
@@ -1173,6 +1182,237 @@ function PluginFields({
         </>
       )}
     </Space>
+  );
+}
+
+/** A param field: fixed text, or [Input 값 넣기 ▾] to append `{{in.<key>}}` (plugin and option
+ * API params, spec.md → 플러그인 Action, 옵션 API). */
+function TemplateParamField({
+  param: p,
+  input,
+  attrKey,
+  templateInputs,
+  onInputChange: change,
+  disabled,
+}: {
+  param: { name: string; label: string; required: boolean };
+  input: EInput;
+  attrKey: string;
+  templateInputs: TemplateInput[];
+  onInputChange: (next: EInput) => void;
+  disabled: boolean;
+}) {
+  const value = getAttr(input, attrKey)[0] ?? "";
+  const put = (text: string) => change(setAttr(input, attrKey, text ? [text] : []));
+  const none = templateInputs.length === 0;
+  return (
+    <Form.Item
+      key={p.name}
+      label={`${p.label}${p.required ? " *" : ""}`}
+      htmlFor={`param-${p.name}`}
+      style={{ marginBottom: 8 }}
+    >
+      <Space.Compact style={{ width: "100%" }}>
+        <Input
+          id={`param-${p.name}`}
+          disabled={disabled}
+          value={value}
+          onChange={(e) => put(e.target.value)}
+        />
+        <Dropdown
+          disabled={disabled || none}
+          trigger={["click"]}
+          menu={{
+            items: templateInputs.map((t) => ({
+              key: t.inputKey,
+              label: `${t.label} (${t.inputKey})`,
+            })),
+            onClick: ({ key }) => put(`${value}{{in.${key}}}`),
+          }}
+        >
+          <Tooltip
+            title={
+              none
+                ? "넣을 수 있는 Input이 없습니다 (공통 Section이나 같은 Item Section의 단일 값 Input)"
+                : undefined
+            }
+          >
+            <Button aria-label={`${p.label}에 Input 값 넣기`} disabled={disabled || none}>
+              Input 값 넣기 ▾
+            </Button>
+          </Tooltip>
+        </Dropdown>
+      </Space.Compact>
+    </Form.Item>
+  );
+}
+
+/** An option API: the registered API, then a field per param it declares
+ * (`option_api_param.<name>`, spec.md → 옵션 API). A Jira param is a configured Jira, or a
+ * "Jira list" Input the user picks from. */
+function OptionApiFields({
+  input,
+  templateInputs,
+  onInputChange: change,
+  disabled,
+}: {
+  input: EInput;
+  templateInputs: TemplateInput[];
+  onInputChange: (next: EInput) => void;
+  disabled: boolean;
+}) {
+  const apis = useQuery({
+    queryKey: ["option-apis"],
+    queryFn: () => apiFetch<OptionApis>("/admin/option-apis"),
+  });
+  const key = getAttr(input, "option_api_key")[0];
+  const api = apis.data?.apis.find((a) => a.key === key);
+  const choose = (next?: string) => {
+    // Params belong to the API: switching drops the old ones, after asking.
+    const kept = {
+      ...input,
+      attrs: input.attrs.filter((a) => !a.key.startsWith(API_PARAM_PREFIX)),
+    };
+    const apply = () => change(setAttr(kept, "option_api_key", next ? [next] : []));
+    if (kept.attrs.length === input.attrs.length) return apply();
+    Modal.confirm({
+      title: "API를 바꾸면 입력한 인자가 지워집니다",
+      okText: "바꾸기",
+      cancelText: "취소",
+      onOk: apply,
+    });
+  };
+  const text = api?.params.filter((p) => p.kind !== "JIRA") ?? [];
+  return (
+    <Space orientation="vertical" style={{ width: "100%" }}>
+      <Select
+        id="attr-option_api_key"
+        aria-label="API"
+        allowClear
+        disabled={disabled}
+        loading={apis.isLoading}
+        value={key}
+        placeholder="등록된 API"
+        onChange={choose}
+        options={(apis.data?.apis ?? []).map((a) => ({
+          value: a.key,
+          label: a.label,
+          title: a.label,
+        }))}
+      />
+      {api?.params
+        .filter((p) => p.kind === "JIRA")
+        .map((p) => (
+          <JiraParamField
+            key={p.name}
+            param={p}
+            input={input}
+            jiraInstances={apis.data?.jiraInstances ?? []}
+            jiraLists={templateInputs.filter((t) => t.jiraList)}
+            onInputChange={change}
+            disabled={disabled}
+          />
+        ))}
+      {text.map((p) => (
+        <TemplateParamField
+          key={p.name}
+          param={p}
+          input={input}
+          attrKey={API_PARAM_PREFIX + p.name}
+          templateInputs={templateInputs}
+          onInputChange={change}
+          disabled={disabled}
+        />
+      ))}
+      {text.length > 0 && (
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          고정 값을 적거나 [Input 값 넣기]로 입력된 값을 쓸 수 있습니다. 예: project_key에{" "}
+          {"{{in.jira_project}}"}
+        </Typography.Text>
+      )}
+      {api && (
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          목록은 사용자가 열 때마다 API를 호출해 가져옵니다. &apos;미리보기&apos;에서 실제 목록을
+          확인하세요.
+        </Typography.Text>
+      )}
+    </Space>
+  );
+}
+
+/** Which Jira an option API asks: one the user picks in a "Jira list" Input, or a fixed one. */
+function JiraParamField({
+  param: p,
+  input,
+  jiraInstances,
+  jiraLists,
+  onInputChange: change,
+  disabled,
+}: {
+  param: { name: string; label: string; required: boolean };
+  input: EInput;
+  jiraInstances: { key: string; name: string }[];
+  jiraLists: TemplateInput[];
+  onInputChange: (next: EInput) => void;
+  disabled: boolean;
+}) {
+  const attrKey = API_PARAM_PREFIX + p.name;
+  const value = getAttr(input, attrKey)[0] ?? "";
+  const fromInput = value.match(/^\{\{\s*in\.([a-z][a-z0-9_]*)\s*\}\}$/)?.[1];
+  const [picked, setPicked] = useState<"input" | "fixed">();
+  const mode = fromInput ? "input" : value ? "fixed" : (picked ?? "input");
+  const put = (v?: string) => change(setAttr(input, attrKey, v ? [v] : []));
+  return (
+    <Form.Item label={`${p.label}${p.required ? " *" : ""}`} style={{ marginBottom: 8 }}>
+      <Radio.Group
+        aria-label={`${p.label} 고르는 방법`}
+        disabled={disabled}
+        value={mode}
+        onChange={(e) => {
+          setPicked(e.target.value);
+          put();
+        }}
+        options={[
+          { value: "input", label: "사용자가 고른 Jira" },
+          { value: "fixed", label: "고정" },
+        ]}
+      />
+      {mode === "input" ? (
+        <Tooltip
+          title={
+            jiraLists.length === 0 ? "먼저 'Jira 목록' API를 쓰는 Dropdown을 추가하세요" : undefined
+          }
+        >
+          <Select
+            aria-label="Jira를 고르는 Input"
+            style={{ width: "100%", marginTop: 8 }}
+            disabled={disabled || jiraLists.length === 0}
+            value={fromInput}
+            placeholder="Jira 목록 Input"
+            onChange={(k?: string) => put(k ? `{{in.${k}}}` : undefined)}
+            options={jiraLists.map((t) => ({
+              value: t.inputKey,
+              label: `${t.label} (${t.inputKey})`,
+            }))}
+          />
+        </Tooltip>
+      ) : (
+        <>
+          <Select
+            aria-label="고정할 Jira"
+            style={{ width: "100%", marginTop: 8 }}
+            disabled={disabled}
+            value={value || undefined}
+            placeholder="설정된 Jira"
+            onChange={(k?: string) => put(k)}
+            options={jiraInstances.map((j) => ({ value: j.key, label: `${j.name} (${j.key})` }))}
+          />
+          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            고정하면 사용자 화면에 Jira 선택 칸이 없습니다.
+          </Typography.Text>
+        </>
+      )}
+    </Form.Item>
   );
 }
 

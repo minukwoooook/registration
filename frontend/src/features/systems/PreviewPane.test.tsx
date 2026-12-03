@@ -365,6 +365,69 @@ describe("PreviewPane", () => {
     expect(screen.queryByRole("button", { name: "저장" })).not.toBeInTheDocument();
   });
 
+  it("runs an option API with the unsaved params filled from the preview (P9zzh)", async () => {
+    const state = fromDefinition({
+      sections: [
+        {
+          sectionKey: "common",
+          name: "공통",
+          subcatType: null,
+          minItems: 0,
+          inputs: [
+            {
+              inputKey: "jira",
+              type: "TEXT",
+              label: "Jira",
+              required: false,
+              attrs: [],
+              options: [],
+            },
+            {
+              inputKey: "proj",
+              type: "DROPDOWN",
+              label: "Jira Project",
+              required: false,
+              attrs: [
+                { key: "option_source", values: ["API"] },
+                { key: "option_api_key", values: ["jira_projects"] },
+                { key: "option_api_param.jira", values: ["{{in.jira}}"] },
+              ],
+              options: [],
+            },
+          ],
+        },
+      ],
+    });
+    let body: unknown;
+    server.use(
+      http.get(`${API}/projects`, () =>
+        HttpResponse.json([{ id: 1, code: "PRJ1", displayName: "A칩" }]),
+      ),
+      http.get(`${API}/projects/1/hub`, () => HttpResponse.json(HUB)),
+      http.post(`${API}/admin/option-apis/test`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({
+          options: [{ value: "ABC", label: "ABC - Alpha" }],
+          truncated: false,
+        });
+      }),
+    );
+    renderAt(<PreviewPane state={state} querySqlById={{}} subcatTypes={SUBCATS} scope="P" />);
+    expect(screen.getByText("샘플 Project를 고르면 조회합니다")).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("샘플 Project"), "A");
+    await userEvent.click(await screen.findByTitle("PRJ1 · A칩"));
+
+    expect(await screen.findByText("Enter Jira first")).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText(/^Jira$/), "JIRA_A");
+    await userEvent.click(screen.getByLabelText(/Jira Project/));
+    expect(await screen.findByTitle("ABC - Alpha")).toBeInTheDocument();
+    expect(body).toEqual({
+      apiKey: "jira_projects",
+      params: { jira: "JIRA_A" },
+      projectId: 1,
+    });
+  });
+
   it("runs a query with EVT0 the sample Project does not have yet, by name", async () => {
     let body: unknown;
     server.use(

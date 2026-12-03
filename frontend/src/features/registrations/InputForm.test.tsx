@@ -839,3 +839,30 @@ describe("InputForm in English (P9zze)", () => {
     expect(hangulIn(document.body, DATA)).toEqual([]);
   });
 });
+
+// spec.md → 옵션 API, 입력 폼 → 목록에서 고르는 칸 (P9zzh)
+describe("InputForm option APIs", () => {
+  const apiInput = {
+    ...text("proj", "Jira Project"),
+    type: "DROPDOWN" as const,
+    attrs: [
+      { key: "option_source", values: ["API"] },
+      { key: "option_api_key", values: ["jira_projects"] },
+      { key: "option_api_param.jira", values: ["{{in.jira_key}}"] },
+    ],
+    dependsOn: ["jira_key"],
+  };
+
+  it("lists an option API field with the unsaved value it reads", async () => {
+    const runtime = fakeRuntime();
+    show(withCommon(apiInput), { runtime });
+    expect(screen.getByText("Enter Jira first")).toBeInTheDocument();
+    await userEvent.type(screen.getByRole("textbox", { name: /^Jira/ }), "JIRA_A");
+    await userEvent.click(screen.getByLabelText(/Jira Project/));
+    expect(await screen.findByTitle("L2")).toBeInTheDocument();
+    expect(runtime.options).toHaveBeenCalledWith("proj", null, {
+      common: { jira_key: "JIRA_A" },
+      item: {},
+    });
+  });
+});

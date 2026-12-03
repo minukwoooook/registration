@@ -103,13 +103,17 @@ function InputHarness({
   linkSources,
   templateInputs,
   scope = "P",
+  defs = DEFS,
+  codes = CODES,
 }: {
   start: EInput;
   mode?: "edit" | "display" | "readonly";
   onChange?: (i: EInput) => void;
   linkSources?: LinkSource[];
-  templateInputs?: { inputKey: string; label: string }[];
+  templateInputs?: { inputKey: string; label: string; jiraList?: boolean }[];
   scope?: Scope;
+  defs?: InputTypeAttrDef[];
+  codes?: typeof CODES;
 }) {
   const [input, setInput] = useState(start);
   return (
@@ -119,8 +123,8 @@ function InputHarness({
         input={input}
         linkSources={linkSources}
         templateInputs={templateInputs}
-        attrDefs={DEFS}
-        codes={CODES}
+        attrDefs={defs}
+        codes={codes}
         subcatTypes={[]}
         querySqlById={{ 88: "SELECT 'x' VALUE, 'x' LABEL FROM DUAL" }}
         mode={mode}
@@ -1538,5 +1542,166 @@ describe("PropertyPanel · 기본 설정과 상세 설정 (P9zk)", () => {
     expect(expanded("선행 연결")).toBe(true);
     expect(header("선행 연결")).toHaveTextContent("경고Link · Jira");
     expect(header("기본값")).toHaveTextContent("Link로 사용 안 함");
+  });
+});
+
+// --- option APIs (spec.md → 옵션 API, P9zzh) ---------------------------------------------------
+
+const API_DEFS = [
+  ...DEFS,
+  d("DROPDOWN", "option_api_key", "옵션 API", "TEXT", 3),
+  d("BUTTON", "option_api_key", "옵션 API", "TEXT", 4),
+];
+const API_CODES = {
+  ...CODES,
+  OPTION_SOURCE: [...CODES.OPTION_SOURCE, { code: "API", name: "API로 가져오기" }],
+};
+const OPTION_APIS = {
+  apis: [
+    { key: "jira_instances", label: "Jira 목록", params: [] },
+    {
+      key: "jira_projects",
+      label: "Jira – Project 목록",
+      params: [{ name: "jira", label: "Jira", required: true, kind: "JIRA" }],
+    },
+    {
+      key: "jira_issue_types",
+      label: "Jira – Issue Type 목록",
+      params: [
+        { name: "jira", label: "Jira", required: true, kind: "JIRA" },
+        { name: "project_key", label: "Jira Project Key", required: true, kind: "TEXT" },
+      ],
+    },
+  ],
+  jiraInstances: [
+    { key: "JIRA_A", name: "DS Jira" },
+    { key: "JIRA_B", name: "MX Jira" },
+  ],
+};
+
+describe("PropertyPanel option APIs", () => {
+  beforeEach(() =>
+    server.use(
+      meHandler(ADMIN_ME),
+      http.get(`${API}/admin/option-apis`, () => HttpResponse.json(OPTION_APIS)),
+    ),
+  );
+  const dropdown = (attrs: { key: string; values: string[] }[]) => {
+    const s = addInput(saved, saved[0].uid, { inputKey: "proj", type: "DROPDOWN", label: "P" });
+    return { ...s[0].inputs[1], attrs };
+  };
+  const last = (fn: ReturnType<typeof vi.fn>) => fn.mock.calls.at(-1)![0] as EInput;
+
+  it("picks the API source and a registered option API", async () => {
+    const onChange = vi.fn();
+    render(
+      <InputHarness start={dropdown([])} onChange={onChange} defs={API_DEFS} codes={API_CODES} />,
+    );
+    await userEvent.click(screen.getByText("API로 가져오기"));
+    expect(screen.getByText("미리 등록된 API로 선택 목록을 가져옵니다.")).toBeInTheDocument();
+    await userEvent.click(screen.getByLabelText("API"));
+    await userEvent.click(await screen.findByTitle("Jira 목록"));
+    expect(last(onChange).attrs).toEqual([
+      { key: "option_source", values: ["API"] },
+      { key: "option_api_key", values: ["jira_instances"] },
+    ]);
+  });
+
+  it("takes the Jira from a Jira list Input only, or fixes a configured one", async () => {
+    const onChange = vi.fn();
+    const start = dropdown([
+      { key: "option_source", values: ["API"] },
+      { key: "option_api_key", values: ["jira_projects"] },
+    ]);
+    render(
+      <InputHarness
+        start={start}
+        onChange={onChange}
+        defs={API_DEFS}
+        codes={API_CODES}
+        templateInputs={[
+          { inputKey: "memo", label: "Memo" },
+          { inputKey: "jira", label: "Jira 종류", jiraList: true },
+        ]}
+      />,
+    );
+    await userEvent.click(await screen.findByLabelText("Jira를 고르는 Input"));
+    expect(await screen.findByTitle("Jira 종류 (jira)")).toBeInTheDocument();
+    expect(screen.queryByTitle("Memo (memo)")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByTitle("Jira 종류 (jira)"));
+    expect(last(onChange).attrs).toContainEqual({
+      key: "option_api_param.jira",
+      values: ["{{in.jira}}"],
+    });
+
+    await userEvent.click(screen.getByLabelText("고정"));
+    await userEvent.click(screen.getByLabelText("고정할 Jira"));
+    await userEvent.click(await screen.findByTitle("MX Jira (JIRA_B)"));
+    expect(last(onChange).attrs).toContainEqual({
+      key: "option_api_param.jira",
+      values: ["JIRA_B"],
+    });
+    expect(screen.getByText("고정하면 사용자 화면에 Jira 선택 칸이 없습니다.")).toBeInTheDocument();
+  });
+
+  it("asks for a Jira list Input first when there is none", async () => {
+    const start = dropdown([
+      { key: "option_source", values: ["API"] },
+      { key: "option_api_key", values: ["jira_projects"] },
+    ]);
+    render(
+      <InputHarness
+        start={start}
+        defs={API_DEFS}
+        codes={API_CODES}
+        templateInputs={[{ inputKey: "memo", label: "Memo" }]}
+      />,
+    );
+    expect(await screen.findByLabelText("Jira를 고르는 Input")).toBeDisabled();
+  });
+
+  it("fills a text param of the option API from another Input", async () => {
+    const onChange = vi.fn();
+    const start = dropdown([
+      { key: "option_source", values: ["API"] },
+      { key: "option_api_key", values: ["jira_issue_types"] },
+      { key: "option_api_param.jira", values: ["JIRA_A"] },
+    ]);
+    render(
+      <InputHarness
+        start={start}
+        onChange={onChange}
+        defs={API_DEFS}
+        codes={API_CODES}
+        templateInputs={[{ inputKey: "jira_project", label: "Project" }]}
+      />,
+    );
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Jira Project Key에 Input 값 넣기" }),
+    );
+    await userEvent.click(await screen.findByText("Project (jira_project)"));
+    expect(last(onChange).attrs).toContainEqual({
+      key: "option_api_param.project_key",
+      values: ["{{in.jira_project}}"],
+    });
+  });
+
+  it("allows no default for an API source", async () => {
+    const start = dropdown([
+      { key: "option_source", values: ["API"] },
+      { key: "option_api_key", values: ["jira_instances"] },
+    ]);
+    render(<InputHarness start={start} defs={API_DEFS} codes={API_CODES} />);
+    await openArea("기본값");
+    expect(
+      screen.getByText("API로 가져오는 선택지에는 기본값을 둘 수 없습니다."),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByLabelText("기본값 출처"));
+    const list = await screen.findByRole("listbox");
+    expect(
+      within(list)
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual(["NONE"]);
   });
 });

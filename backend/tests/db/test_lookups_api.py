@@ -78,7 +78,12 @@ def test_form_builder_labels_follow_the_s8_wording(api):
     assert {c["code"]: c["name"] for c in body["codes"]["OPTION_SOURCE"]} == {
         "STATIC": "직접 목록 작성",
         "QUERY": "쿼리로 가져오기",
+        "API": "API로 가져오기",  # P9zzh (V027)
     }
+    # P9zzh: the option API sits where the option query would, ahead of the multi switch.
+    assert labels[("DROPDOWN", "option_api_key")] == "옵션 API"
+    order = {(d["inputType"], d["attrKey"]): d["sortOrder"] for d in body["inputTypeAttrDefs"]}
+    assert order[("BUTTON", "option_api_key")] < order[("BUTTON", "multi_yn")]
 
 
 def test_systems_are_the_published_ones(api):

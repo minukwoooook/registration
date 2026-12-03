@@ -665,7 +665,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Options */
+        /**
+         * Options
+         * @description An option query runs inside the unit of work; an option API is called after the
+         *     connection is back in the pool, so a slow outside system holds none (ADR-0042).
+         */
         post: operations["options_api_v1_runtime_options_post"];
         delete?: never;
         options?: never;
@@ -1592,6 +1596,40 @@ export interface paths {
         get: operations["pivot_sql_api_v1_admin_systems__system_id__pivot_sql_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/option-apis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Option Apis */
+        get: operations["list_option_apis_api_v1_admin_option_apis_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/option-apis/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test Option Api */
+        post: operations["test_option_api_api_v1_admin_option_apis_test_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2954,6 +2992,13 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** JiraInstanceOut */
+        JiraInstanceOut: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+        };
         /** JobOut */
         JobOut: {
             /** Jobid */
@@ -3135,6 +3180,49 @@ export interface components {
             daysBefore: number;
             /** Label */
             label: string;
+        };
+        /** OptionApiOut */
+        OptionApiOut: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Params */
+            params: components["schemas"]["OptionApiParamOut"][];
+        };
+        /** OptionApiParamOut */
+        OptionApiParamOut: {
+            /** Name */
+            name: string;
+            /** Label */
+            label: string;
+            /** Required */
+            required: boolean;
+            /** Kind */
+            kind: string;
+        };
+        /** OptionApiTestIn */
+        OptionApiTestIn: {
+            /** Apikey */
+            apiKey: string;
+            /**
+             * Params
+             * @default {}
+             */
+            params: {
+                [key: string]: string;
+            };
+            /** Projectid */
+            projectId?: number | null;
+            /** Revisionid */
+            revisionId?: number | null;
+        };
+        /** OptionApisOut */
+        OptionApisOut: {
+            /** Apis */
+            apis: components["schemas"]["OptionApiOut"][];
+            /** Jirainstances */
+            jiraInstances: components["schemas"]["JiraInstanceOut"][];
         };
         /** OptionDef */
         OptionDef: {
@@ -8648,6 +8736,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PivotOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_option_apis_api_v1_admin_option_apis_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionApisOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_option_api_api_v1_admin_option_apis_test_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OptionApiTestIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionsOut"];
                 };
             };
             /** @description Validation Error */

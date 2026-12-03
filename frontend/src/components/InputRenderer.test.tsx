@@ -1,5 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type React from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { InputDef } from "../api/types";
 import { InputRenderer } from "./InputRenderer";
@@ -283,5 +284,150 @@ describe("InputRenderer (Link / Prefill)", () => {
     expect(screen.queryByText(/Linked from/)).not.toBeInTheDocument();
     await userEvent.type(screen.getByLabelText(/결과 경로/), "b");
     expect(onChange).toHaveBeenCalledWith(["/ab"]);
+  });
+});
+
+// spec.md → 입력 폼 → 목록에서 고르는 칸 (P9zzh)
+describe("InputRenderer (fetched lists)", () => {
+  const api: InputDef = {
+    ...base,
+    inputKey: "proj",
+    type: "DROPDOWN",
+    label: "Project",
+    attrs: [
+      { key: "option_source", values: ["API"] },
+      { key: "option_api_key", values: ["jira_projects"] },
+    ],
+  };
+  const open = () => userEvent.click(screen.getByLabelText(/Project/));
+  const titles = () =>
+    [...document.querySelectorAll(".ant-select-item-option")].map((o) => o.getAttribute("title"));
+  /** A request that answers when told to. */
+  const deferred = () => {
+    let resolve!: (v: { value: string; label: string }[]) => void;
+    let reject!: (e: Error) => void;
+    const promise = new Promise<{ value: string; label: string }[]>((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    return { promise, resolve, reject };
+  };
+
+  it("loads an option API list when opened, like a query list", async () => {
+    const loadOptions = vi.fn(async () => [{ value: "ABC", label: "ABC - Alpha" }]);
+    render(<InputRenderer input={api} values={[]} onChange={() => {}} loadOptions={loadOptions} />);
+    await open();
+    expect(await screen.findByTitle("ABC - Alpha")).toBeInTheDocument();
+    expect(loadOptions).toHaveBeenCalledOnce();
+  });
+
+  it("narrows a Dropdown to the labels that contain the typed text, ignoring case", async () => {
+    const loadOptions = vi.fn(async () => [
+      { value: "ABC", label: "ABC - Alpha" },
+      { value: "XAB", label: "XAB - Xylo" },
+      { value: "QQQ", label: "QQQ - Quiet" },
+    ]);
+    render(<InputRenderer input={api} values={[]} onChange={() => {}} loadOptions={loadOptions} />);
+    await open();
+    await screen.findByTitle("QQQ - Quiet");
+    await userEvent.type(screen.getByLabelText(/Project/), "ab");
+    await waitFor(() => expect(titles()).toEqual(["ABC - Alpha", "XAB - Xylo"]));
+  });
+
+  it("narrows a static Dropdown too", async () => {
+    const input: InputDef = {
+      ...base,
+      inputKey: "pd",
+      type: "DROPDOWN",
+      label: "Power",
+      attrs: [{ key: "option_source", values: ["STATIC"] }],
+      options: [
+        { value: "a", label: "Main" },
+        { value: "b", label: "Aux" },
+      ],
+    };
+    render(<InputRenderer input={input} values={[]} onChange={() => {}} />);
+    await userEvent.type(screen.getByLabelText(/Power/), "AU");
+    await waitFor(() => expect(titles()).toEqual(["Aux"]));
+  });
+
+  /** The field beside a button: clicking it closes the list, so opening fetches again. */
+  const withAway = (field: React.ReactNode) => (
+    <>
+      {field}
+      <button type="button">away</button>
+    </>
+  );
+  const away = () => userEvent.click(screen.getByRole("button", { name: "away" }));
+
+  it("keeps the list of the latest request when an earlier one answers late", async () => {
+    const first = deferred();
+    const second = deferred();
+    const loadOptions = vi
+      .fn()
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise);
+    const field = (key: string) =>
+      withAway(
+        <InputRenderer
+          input={api}
+          values={[]}
+          onChange={() => {}}
+          loadOptions={loadOptions}
+          optionsKey={key}
+        />,
+      );
+    const { rerender } = render(field("A"));
+    await open(); // asked with Jira A
+    await away();
+    rerender(field("B"));
+    await open(); // asked with Jira B
+    expect(loadOptions).toHaveBeenCalledTimes(2);
+    second.resolve([{ value: "B1", label: "From B" }]);
+    expect(await screen.findByTitle("From B")).toBeInTheDocument();
+    first.resolve([{ value: "A1", label: "From A" }]);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByTitle("From A")).not.toBeInTheDocument();
+    expect(screen.getByTitle("From B")).toBeInTheDocument();
+  });
+
+  it("drops the list when a referenced value changes, but keeps the chosen value", async () => {
+    const loadOptions = vi.fn(async () => [{ value: "ABC", label: "ABC - Alpha" }]);
+    const field = (key: string) =>
+      withAway(
+        <InputRenderer
+          input={api}
+          values={["ABC"]}
+          onChange={() => {}}
+          loadOptions={loadOptions}
+          optionsKey={key}
+        />,
+      );
+    const { rerender } = render(field("A"));
+    await open();
+    expect((await screen.findAllByTitle("ABC - Alpha")).length).toBeGreaterThan(0);
+    await away();
+    rerender(field("B"));
+    const select = screen.getByLabelText(/Project/).closest(".ant-select")!;
+    await waitFor(() => expect(select).not.toHaveTextContent("Alpha"));
+    expect(select).toHaveTextContent("ABC"); // the chosen value stays, without the old label
+  });
+
+  it("leaves nothing to pick when the list fails, and shows why", async () => {
+    const loadOptions = vi
+      .fn()
+      .mockResolvedValueOnce([{ value: "ABC", label: "ABC - Alpha" }])
+      .mockRejectedValueOnce(new Error("Test Jira A could not be reached"));
+    render(
+      withAway(
+        <InputRenderer input={api} values={[]} onChange={() => {}} loadOptions={loadOptions} />,
+      ),
+    );
+    await open();
+    await screen.findByTitle("ABC - Alpha");
+    await away();
+    await open();
+    expect(await screen.findByText("Test Jira A could not be reached")).toBeInTheDocument();
+    expect(titles()).toEqual([]);
   });
 });

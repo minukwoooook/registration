@@ -29,6 +29,11 @@ KEY_FORMAT = re.compile(r"^[a-z][a-z0-9_]{0,29}$")
 
 # Plugin Checkbox params: action_param.<name>, for the names the chosen plugin declares.
 PARAM_PREFIX = "action_param."
+# Option API params: option_api_param.<name>, for the names the chosen option API declares.
+API_PARAM_PREFIX = "option_api_param."
+# The option API whose Input a JIRA param may refer to (spec.md → 옵션 API → 인자 종류).
+JIRA_LIST_API = "jira_instances"
+_WHOLE_TEMPLATE = re.compile(r"^\{\{\s*in\.([a-z][a-z0-9_]*)\s*\}\}$")
 
 # Attribute key -> purpose its ADMIN Query must have.
 QUERY_ATTRS = {
@@ -79,6 +84,9 @@ class DraftContext:
     fixed_inputs: dict[str, tuple[str, str]]  # published INPUT_KEY -> (type, SECTION_KEY)
     listed_subcats: frozenset[str] = frozenset()  # types with a list query: one Section each
     plugins: dict[str, dict[str, bool]] = field(default_factory=dict)  # key -> param -> required
+    # option API key -> param -> (required, kind TEXT/JIRA)
+    option_apis: dict[str, dict[str, tuple[bool, str]]] = field(default_factory=dict)
+    jira_keys: frozenset[str] = frozenset()  # configured Jira connection keys
     predecessor_codes: frozenset[str] = frozenset()  # SYSTEM_CODE of the listed predecessors
     pr_predecessor_codes: frozenset[str] = frozenset()  # those of them with Scope PR
     sources: dict[tuple[str, str], SourceInput] = field(default_factory=dict)  # (code, key)
@@ -112,11 +120,19 @@ def _check_attr_values(sk: str, inp: InputDef, ctx: DraftContext) -> list[Field]
     out: list[Field] = []
     specs = ctx.attr_specs.get(inp.type, {})
     params = _plugin_params(inp, ctx)
+    api_params = _api_params(inp, ctx)
+    from_api = _first(_attrs(inp), "option_source") == "API"
     seen: set[str] = set()
     for a in inp.attrs:
         spec = specs.get(a.key)
         if a.key.startswith(PARAM_PREFIX) and params is not None:
             spec = _PARAM_SPEC if a.key[len(PARAM_PREFIX) :] in params else None
+        if a.key.startswith(API_PARAM_PREFIX) and api_params is not None:
+            spec = _PARAM_SPEC if a.key[len(API_PARAM_PREFIX) :] in api_params else None
+        if (a.key == "option_api_key" and not from_api) or (
+            a.key == "option_query_id" and from_api
+        ):
+            spec = None  # only the chosen option source's attributes
         if spec is None:
             out.append(_f(sk, inp.input_key, "UNKNOWN_ATTR", a.key))
             continue
@@ -131,6 +147,10 @@ def _check_attr_values(sk: str, inp: InputDef, ctx: DraftContext) -> list[Field]
             out.append(_f(sk, inp.input_key, "MULTI_NOT_ALLOWED", a.key))
         for v in a.values:
             reason = _bad_value(a.key, v, spec, ctx)
+            if not reason and a.key.startswith(API_PARAM_PREFIX) and api_params is not None:
+                kind = api_params[a.key[len(API_PARAM_PREFIX) :]][1]
+                if kind == "JIRA" and v not in ctx.jira_keys and not _WHOLE_TEMPLATE.match(v):
+                    reason = "BAD_VALUE"  # a configured key, or one Jira list Input
             if reason:
                 out.append(_f(sk, inp.input_key, reason, a.key))
                 break
@@ -148,9 +168,41 @@ def _plugin_params(inp: InputDef, ctx: DraftContext) -> dict[str, bool] | None:
     return ctx.plugins.get(_first(attrs, "action_key") or "")
 
 
+def _api_params(inp: InputDef, ctx: DraftContext) -> dict[str, tuple[bool, str]] | None:
+    """The params of the option API an API-source Input uses (None: not one, or unknown)."""
+    attrs = _attrs(inp)
+    if inp.type not in (InputType.DROPDOWN, InputType.BUTTON):
+        return None
+    if _first(attrs, "option_source") != "API":
+        return None
+    return ctx.option_apis.get(_first(attrs, "option_api_key") or "")
+
+
+def option_api_call_violations(
+    api_key: str, params: dict[str, str], ctx: DraftContext
+) -> list[Field]:
+    """The Draft checks of an option API and its params, for params already rendered (the S8
+    preview test): unknown API, undeclared or missing param, unknown Jira connection."""
+    declared = ctx.option_apis.get(api_key)
+    if declared is None:
+        return [_f(None, None, "BAD_VALUE", "option_api_key")]
+    out = [
+        _f(None, None, "UNKNOWN_ATTR", API_PARAM_PREFIX + n) for n in params if n not in declared
+    ]
+    for name, (required, kind) in declared.items():
+        value = params.get(name, "")
+        if required and not value:
+            out.append(_f(None, None, "MISSING_ATTR", API_PARAM_PREFIX + name))
+        elif kind == "JIRA" and value and value not in ctx.jira_keys:
+            out.append(_f(None, None, "BAD_VALUE", API_PARAM_PREFIX + name))
+    return out
+
+
 def _bad_value(key: str, value: str, spec: AttrSpec, ctx: DraftContext) -> str | None:
     kind = spec.value_kind
     if key == "action_key" and value not in ctx.plugins:
+        return "BAD_VALUE"
+    if key == "option_api_key" and value not in ctx.option_apis:
         return "BAD_VALUE"
     if kind == "YN" and value not in ("Y", "N"):
         return "BAD_VALUE"
@@ -187,6 +239,8 @@ def _check_pairing(sk: str, inp: InputDef) -> list[Field]:
         out.append(_f(sk, key, "OPTIONS_NOT_ALLOWED"))
     if option_source == "QUERY":
         need("option_query_id")
+    if option_source == "API":
+        need("option_api_key")
     if option_source == "STATIC" and not inp.options:
         out.append(_f(sk, key, "MISSING_OPTIONS"))
     values = [o.value for o in inp.options]
@@ -204,9 +258,9 @@ def _check_pairing(sk: str, inp: InputDef) -> list[Field]:
     if (
         has_options
         and default_source in ("STATIC", "QUERY")
-        and option_source in ("STATIC", "QUERY")
+        and option_source in ("STATIC", "QUERY", "API")
     ):
-        if default_source != option_source:
+        if default_source != option_source:  # an option API takes no default at all
             out.append(_f(sk, key, "DEFAULT_SOURCE_MISMATCH", default_source))
 
     action_type = _first(attrs, "action_type")
@@ -219,11 +273,16 @@ def _check_pairing(sk: str, inp: InputDef) -> list[Field]:
 
 def _check_params(sk: str, inp: InputDef, ctx: DraftContext) -> list[Field]:
     params = _plugin_params(inp, ctx) or {}
+    api_params = _api_params(inp, ctx) or {}
     attrs = _attrs(inp)
     return [
         _f(sk, inp.input_key, "MISSING_ATTR", PARAM_PREFIX + name)
         for name, required in params.items()
         if required and not attrs.get(PARAM_PREFIX + name)
+    ] + [
+        _f(sk, inp.input_key, "MISSING_ATTR", API_PARAM_PREFIX + name)
+        for name, (required, _) in api_params.items()
+        if required and not attrs.get(API_PARAM_PREFIX + name)
     ]
 
 
@@ -327,6 +386,7 @@ def structure_violations(defn: Definition, ctx: DraftContext) -> list[Field]:
     out: list[Field] = []
     if sum(s.subcat_type is None for s in defn.sections) != 1:
         out.append(_f(None, None, "SECTION_COUNT"))
+    out += _jira_ref_violations(defn, ctx)
     listed_seen: set[str] = set()
     for s in defn.sections:
         sk = s.section_key
@@ -362,6 +422,29 @@ def structure_violations(defn: Definition, ctx: DraftContext) -> list[Field]:
             if s.subcat_type is not None and inp.input_group is not None:
                 out.append(_f(sk, inp.input_key, "INPUT_GROUP_NOT_COMMON"))
     return out + input_group_order_violations(defn)
+
+
+def _jira_ref_violations(defn: Definition, ctx: DraftContext) -> list[Field]:
+    """A JIRA param may refer only to a "Jira list" Input (spec.md → 옵션 API → 인자 종류).
+    A reference to no Input at all is a bind error (422)."""
+    inputs = {i.input_key: i for s in defn.sections for i in s.inputs}
+    out: list[Field] = []
+    for s in defn.sections:
+        for inp in s.inputs:
+            for name, (_, kind) in (_api_params(inp, ctx) or {}).items():
+                m = _WHOLE_TEMPLATE.match(_first(_attrs(inp), API_PARAM_PREFIX + name) or "")
+                target = inputs.get(m.group(1)) if kind == "JIRA" and m else None
+                if target is None:
+                    continue
+                t = _attrs(target)
+                if (
+                    _first(t, "option_source") != "API"
+                    or _first(t, "option_api_key") != JIRA_LIST_API
+                ):
+                    out.append(
+                        _f(s.section_key, inp.input_key, "JIRA_REF_NOT_LIST", f"in_{m.group(1)}")
+                    )
+    return out
 
 
 def input_group_order_violations(defn: Definition) -> list[Field]:
@@ -422,7 +505,7 @@ def query_violations(defn: Definition, ctx: DraftContext) -> list[Field]:
         sk, is_common = s.section_key, s.subcat_type is None
         for inp in s.inputs:
             for attr, values in _attrs(inp).items():
-                if attr.startswith(PARAM_PREFIX):
+                if attr.startswith((PARAM_PREFIX, API_PARAM_PREFIX)):
                     for key in template_keys(values[0] if values else ""):
                         if _bind_not_allowed(f"in_{key}", sk, is_common, where, multi, ctx.scope):
                             out.append(_f(sk, inp.input_key, "BIND_NOT_ALLOWED", f"in_{key}"))

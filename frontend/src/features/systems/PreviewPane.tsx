@@ -21,6 +21,7 @@ import type { Runtime } from "../registrations/runtime";
 import { ZoneBox } from "../registrations/ZoneBox";
 import { zonesOf } from "../registrations/zones";
 import {
+  API_PARAM_PREFIX,
   getAttr,
   itemGuideOf,
   type EInput,
@@ -167,7 +168,7 @@ const SKIPPED = { status: NOT_CHECKED_IN_PREVIEW, message: "" };
 /** An Input whose query (options, default or SQL Action) needs a sample Project to run. */
 function needsSample(i: InputDef): boolean {
   return (
-    getAttr(i, "option_source")[0] === "QUERY" ||
+    ["QUERY", "API"].includes(getAttr(i, "option_source")[0]) ||
     getAttr(i, "default_source")[0] === "QUERY" ||
     getAttr(i, "action_type")[0] === "SQL"
   );
@@ -279,7 +280,8 @@ function toForm(state: EditorState): Form {
         inputGroup: i.inputGroup,
         attrs: i.attrs,
         options: i.options,
-        dependsOn: [],
+        // An option API field waits for the Inputs its params read, as on the PM screen.
+        dependsOn: apiReads(i),
       })),
     })),
     items: [],
@@ -378,6 +380,39 @@ async function withQueryDefaults(
   return { ...form, values };
 }
 
+/** The Input Keys an option API Input's params read as {{in.<key>}}. */
+function apiReads(i: InputDef): string[] {
+  if (getAttr(i, "option_source")[0] !== "API") return [];
+  const params = i.attrs.filter((a) => a.key.startsWith(API_PARAM_PREFIX));
+  const keys = params.flatMap((a) => [...(a.values[0] ?? "").matchAll(TEMPLATE)].map((m) => m[1]));
+  return [...new Set(keys)];
+}
+
+const TEMPLATE = /\{\{\s*in\.([a-z][a-z0-9_]*)\s*\}\}/g;
+
+/** Runs the option API with the unsaved definition: the params' templates filled from the
+ * preview's values (POST /admin/option-apis/test). */
+async function runOptionApi(input: InputDef, sample: Sample, values: FormValues) {
+  const filled = { ...values.common, ...values.item };
+  const params = Object.fromEntries(
+    input.attrs
+      .filter((a) => a.key.startsWith(API_PARAM_PREFIX))
+      .map((a) => [
+        a.key.slice(API_PARAM_PREFIX.length),
+        (a.values[0] ?? "").replace(TEMPLATE, (_, k: string) => filled[k] ?? ""),
+      ]),
+  );
+  return apiFetch<{ options: RuntimeOption[]; truncated: boolean }>("/admin/option-apis/test", {
+    method: "POST",
+    body: {
+      apiKey: getAttr(input, "option_api_key")[0] ?? "",
+      params,
+      projectId: sample.projectId,
+      ...(sample.revisionId != null && { revisionId: sample.revisionId }),
+    },
+  });
+}
+
 /** A query of the Input: its unsaved edit, else the saved ADMIN Query. */
 function sqlOf(input: EInput, attr: string, querySqlById: Record<number, string>): string {
   return input.querySql[attr] ?? querySqlById[Number(getAttr(input, attr)[0])] ?? "";
@@ -433,6 +468,8 @@ function previewRuntime(
     runQuery(sample, purpose, sqlText, item, values);
   return {
     options: async (key, item, values) => {
+      const input = inputs.get(key)!;
+      if (getAttr(input, "option_source")[0] === "API") return runOptionApi(input, sample, values);
       const r = await run("OPTION", sqlOfKey(key, "option_query_id"), item, values);
       return { options: pairs(r), truncated: r.truncated };
     },

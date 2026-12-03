@@ -55,7 +55,7 @@ test("a new System reaches v1 through the next-step guide, preview and review", 
   await expect(addInput).toBeHidden();
   // A new Dropdown has no option source yet; then a direct list needs an option.
   await expect(guide).toContainText(
-    "실행 환경 · 선택지를 직접 작성할지, 쿼리로 가져올지 고르세요.",
+    "실행 환경 · 선택지를 직접 작성할지, 쿼리나 API로 가져올지 고르세요.",
   );
   await expect(
     guide.getByRole("button", { name: "설정 이어하기" }),

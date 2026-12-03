@@ -588,7 +588,7 @@ Dropdown·Button의 목록을 Backend 코드에 등록된 외부 조회로 가�
   - **Jira 연결 인자**: 어느 Jira를 쓸지 정한다. 둘 중 하나다.
     - 고정: Backend 설정에 등록된 Jira 연결 키 중 하나. 사용자 화면에 Jira 선택 칸이 없다.
     - Input 참조: 같은 System에서 옵션 API가 "Jira 목록"(`jira_instances`)인 Input의 `{{in.<key>}}`. 사용자가 Registration마다 Jira를 고른다. 정적 목록·쿼리·Text Input은 참조할 수 없다. 설정의 키와 어긋나는 값이 들어오는 것을 막기 위해서다.
-- **실행**: 옵션 API는 인자와 등록 대상 정보(Project 코드, Revision, Item 이름)를 받고 `(value, label)` 목록을 돌려준다. 저장 값은 `value`이고 `label`은 화면 표시에만 쓴다.
+- **실행**: 옵션 API는 인자와 등록 대상 정보(Project 코드, Revision)를 받고 `(value, label)` 목록을 돌려준다. Item 이름은 받지 않는다. Item마다 다른 값이 필요하면 인자에 그 Item의 Input을 `{{in.<key>}}`로 넘긴다(저장 때 같은 인자의 결과를 재사용할 수 있게 하려는 것이다). 저장 값은 `value`이고 `label`은 화면 표시에만 쓴다.
   - ADMIN Query의 1000행 상한을 적용하지 않는다(`truncated`는 항상 `false`). 호출 하나의 타임아웃은 5초다.
   - 실패로 보는 경우: 설정에 없는 Jira 연결 키, 없는 대상(404), 인증·연결 실패, 타임아웃, 예상하지 못한 응답. 목록 대신 오류를 보인다.
   - Jira는 연동 계정(`at.sec`) 권한으로 조회한다. 그래서 사용자 본인이 아니라 연동 계정이 볼 수 있는 것이 나온다.

@@ -294,3 +294,38 @@ describe("cardSummary (P9zw Input 카드)", () => {
     expect(cardSummary(input("TEXT"), required).needs).toBe("설정 확인 필요");
   });
 });
+
+describe("cardSummary for an option API (P9zzh)", () => {
+  const apiCtx = {
+    ...ctx,
+    optionApiLabel: (k: string) => (k === "jira_projects" ? "Jira – Project 목록" : undefined),
+  };
+
+  it("asks for an option API until one is chosen, then names it", () => {
+    const none = input("DROPDOWN", { attrs: attrs({ option_source: ["API"] }) });
+    expect(cardSummary(none, apiCtx).needs).toBe("선택지 설정 필요");
+    const chosen = input("DROPDOWN", {
+      attrs: attrs({ option_source: ["API"], option_api_key: ["jira_projects"] }),
+    });
+    expect(cardSummary(chosen, apiCtx)).toEqual({
+      text: "Jira – Project 목록에서 가져옴",
+      api: true,
+    });
+  });
+
+  it("asks for options while a required param of the option API is empty", () => {
+    const required = { ...apiCtx, optionApiRequired: () => ["jira"] };
+    const noJira = input("DROPDOWN", {
+      attrs: attrs({ option_source: ["API"], option_api_key: ["jira_projects"] }),
+    });
+    expect(cardSummary(noJira, required).needs).toBe("선택지 설정 필요");
+    const withJira = input("DROPDOWN", {
+      attrs: attrs({
+        option_source: ["API"],
+        option_api_key: ["jira_projects"],
+        "option_api_param.jira": ["JIRA_A"],
+      }),
+    });
+    expect(cardSummary(withJira, required).needs).toBeUndefined();
+  });
+});

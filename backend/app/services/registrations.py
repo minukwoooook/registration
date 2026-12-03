@@ -204,6 +204,11 @@ def _query_options(inp: InputDef) -> bool:
     return _attr(inp, "option_source")[:1] == ["QUERY"]
 
 
+def _fetched_options(inp: InputDef) -> bool:
+    """Options the server fetches again to check a save: an option query or an option API."""
+    return _query_options(inp) or runtime.is_api(inp)
+
+
 def _lookup(state: State) -> runtime.Lookup:
     return lambda key, item: state.value((key, item))
 
@@ -731,20 +736,22 @@ def _check_new_items(conn, ctx: Ctx, state: State, body: ValuesPatch, user_id: s
 def _check_query_options(
     conn, ctx: Ctx, active: dict[str, list[str]], changed: set[Cell], after, user_id: str
 ) -> list[dict]:
-    """Query option cells changed now, or whose referenced Inputs changed now, must be in the
-    option query result for the values after this save (spec → 저장과 동시 편집)."""
+    """Query option and option API cells changed now, or whose referenced Inputs changed now,
+    must be in the options for the values after this save (spec → 저장과 동시 편집). One save
+    calls each option API with the same arguments once, and a failed connection not again."""
     errors: list[dict] = []
-    for inp, s, cell in _cells_of(ctx, active, _query_options):
+    calls = runtime.OptionApiCalls()
+    for inp, s, cell in _cells_of(ctx, active, _fetched_options):
         values = after(*cell)
         refs = _refs(ctx, inp, s, cell[1], runtime.OPTION_ATTRS)
         if not values or (cell not in changed and not refs & changed):
             continue
         where = {"inputKey": cell[0], "item": cell[1]}
         try:
-            pairs, _ = runtime.options(conn, ctx, inp, cell[1], after, user_id)
+            pairs, _ = runtime.options(conn, ctx, inp, cell[1], after, user_id, calls)
         except runtime.InputsEmpty:
             pairs = []
-        except QueryRejected:
+        except (QueryRejected, runtime.OptionApiFailed):
             errors.append({**where, "reason": "OPTIONS_UNAVAILABLE"})
             continue
         if not set(values) <= {v for v, _ in pairs}:

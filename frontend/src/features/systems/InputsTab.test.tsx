@@ -999,7 +999,9 @@ describe("InputsTab (S8 입력 정의)", () => {
     await userEvent.click(within(dialog).getByRole("radio", { name: /Dropdown/ }));
     await clickLast(ADD_INPUT.name);
     expect(
-      await screen.findByText("실행 환경 · 선택지를 직접 작성할지, 쿼리로 가져올지 고르세요."),
+      await screen.findByText(
+        "실행 환경 · 선택지를 직접 작성할지, 쿼리나 API로 가져올지 고르세요.",
+      ),
     ).toBeInTheDocument();
     expect(within(guide()).getByRole("button", { name: "설정 이어하기" })).toBeInTheDocument();
   });
@@ -1027,7 +1029,7 @@ describe("InputsTab (S8 입력 정의)", () => {
     const review = await screen.findByRole("dialog", { name: "발행 전 검토" });
     expect(within(review).getByText("1가지 설정을 먼저 확인해 주세요")).toBeInTheDocument();
     expect(
-      within(review).getByText("선택지를 직접 작성할지, 쿼리로 가져올지 고르세요."),
+      within(review).getByText("선택지를 직접 작성할지, 쿼리나 API로 가져올지 고르세요."),
     ).toBeInTheDocument();
     await clickLast("수정하기 ›");
     expect(

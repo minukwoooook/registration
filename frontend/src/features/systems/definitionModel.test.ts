@@ -762,3 +762,74 @@ describe("defaultSources (기본값 출처는 옵션 출처를 따른다, P9zu)"
     ]);
   });
 });
+
+describe("option API Inputs (P9zzh)", () => {
+  const [sec] = addSection([], { sectionKey: "common", name: "Common", subcatType: null });
+  const withInputs = (...attrsList: { key: string; values: string[] }[][]) => {
+    let state: EditorState = [sec];
+    attrsList.forEach((attrs, n) => {
+      state = addInput(state, sec.uid, { inputKey: `in${n}`, type: "DROPDOWN", label: `L${n}` });
+      state = updateInput(state, state[0].inputs[n].uid, (x) => ({ ...x, attrs }));
+    });
+    return state;
+  };
+  const API_DEFS = [
+    {
+      inputType: "DROPDOWN",
+      attrKey: "option_source",
+      label: "",
+      valueKind: "CODE",
+      required: true,
+      multi: false,
+      sortOrder: 1,
+    },
+    {
+      inputType: "DROPDOWN",
+      attrKey: "option_api_key",
+      label: "",
+      valueKind: "TEXT",
+      required: false,
+      multi: false,
+      sortOrder: 3,
+    },
+  ] as InputTypeAttrDef[];
+
+  it("takes no default", () => {
+    const [i] = withInputs([{ key: "option_source", values: ["API"] }])[0].inputs;
+    expect(defaultSources(i)).toEqual(["NONE"]);
+  });
+
+  it("saves the option API params only while the source is API", () => {
+    const params = [
+      { key: "option_api_key", values: ["jira_projects"] },
+      { key: "option_api_param.jira", values: ["JIRA_A"] },
+    ];
+    const api = withInputs([{ key: "option_source", values: ["API"] }, ...params]);
+    expect(toDefinition(api, API_DEFS).sections[0].inputs[0].attrs).toEqual([
+      { key: "option_source", values: ["API"] },
+      ...params,
+    ]);
+    const query = withInputs([{ key: "option_source", values: ["QUERY"] }, ...params]);
+    expect(toDefinition(query, API_DEFS).sections[0].inputs[0].attrs).toEqual([
+      { key: "option_source", values: ["QUERY"] },
+    ]);
+  });
+
+  it("marks the Jira list Inputs a Jira param may refer to", () => {
+    const state = withInputs(
+      [
+        { key: "option_source", values: ["API"] },
+        { key: "option_api_key", values: ["jira_instances"] },
+      ],
+      [{ key: "option_source", values: ["STATIC"] }],
+      [
+        { key: "option_source", values: ["API"] },
+        { key: "option_api_key", values: ["jira_projects"] },
+      ],
+    );
+    expect(templateCandidates(state, state[0].inputs[2].uid)).toEqual([
+      { inputKey: "in0", label: "L0", jiraList: true },
+      { inputKey: "in1", label: "L1" },
+    ]);
+  });
+});

@@ -64,6 +64,8 @@ type Props = {
   typeNames?: Record<string, string>;
   attrDefs?: InputTypeAttrDef[];
   pluginLabel?: (pluginKey: string) => string | undefined;
+  optionApiLabel?: (apiKey: string) => string | undefined;
+  optionApiRequired?: (apiKey: string) => string[] | undefined;
 };
 
 const typeDescription = (i: EInput) =>
@@ -510,6 +512,8 @@ function InputNode({
   const summary = cardSummary(i, {
     attrDefs: props.attrDefs ?? [],
     pluginLabel: props.pluginLabel ?? (() => undefined),
+    optionApiLabel: props.optionApiLabel,
+    optionApiRequired: props.optionApiRequired,
     rejected: props.errorKeys.has(i.inputKey),
   });
   return (
@@ -566,6 +570,7 @@ function InputNode({
               </Tag>
             )}
             {summary.query && <Tag className="reg-canvas-tag">조회 쿼리</Tag>}
+            {summary.api && <Tag className="reg-canvas-tag">API</Tag>}
             {summary.text && <span>{summary.text}</span>}
             {summary.defaultName && (
               <Tag

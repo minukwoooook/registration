@@ -15,6 +15,10 @@ export type SummaryContext = {
   attrDefs: InputTypeAttrDef[];
   systemName: (systemCode: string) => string | undefined;
   pluginLabel: (pluginKey: string) => string | undefined;
+  /** The name of an option API (e.g. "Jira – Project 목록"); the key when unknown. */
+  optionApiLabel?: (apiKey: string) => string | undefined;
+  /** The required params of an option API, once the list of option APIs has loaded. */
+  optionApiRequired?: (apiKey: string) => string[] | undefined;
   issues?: Partial<Record<SettingArea, { errors: number; warning?: boolean }>>;
 };
 
@@ -110,7 +114,9 @@ function rulesText(input: EInput, ctx: SummaryContext): string {
       ? `정적 목록 · ${input.options.length}개`
       : source === "QUERY"
         ? "쿼리 사용"
-        : "옵션 출처 미설정";
+        : source === "API"
+          ? apiName(input, ctx)
+          : "옵션 출처 미설정";
   if (input.type !== "BUTTON") return text;
   return `${text} · ${getAttr(input, "multi_yn")[0] === "Y" ? "다중 선택" : "단일 선택"}`;
 }
@@ -121,6 +127,8 @@ export type CardSummary = {
   text?: string;
   /** The options come from a query (the `조회 쿼리` tag). */
   query?: boolean;
+  /** The options come from an option API (the `API` tag). */
+  api?: boolean;
   /** The default's display name (the purple `기본값 <이름>` tag). */
   defaultName?: string;
 };
@@ -129,7 +137,9 @@ export type CardSummary = {
  * follows the refusals of a save (draft_validator) and adds no rule of its own. */
 export function cardSummary(
   input: EInput,
-  ctx: Pick<SummaryContext, "attrDefs" | "pluginLabel"> & { rejected?: boolean },
+  ctx: Pick<SummaryContext, "attrDefs" | "pluginLabel" | "optionApiLabel" | "optionApiRequired"> & {
+    rejected?: boolean;
+  },
 ): CardSummary {
   const has = (key: string) => getAttr(input, key).length > 0 || key in input.querySql;
   const missingRequired = ctx.attrDefs.some(
@@ -142,12 +152,15 @@ export function cardSummary(
     if (
       !source ||
       (source === "STATIC" && input.options.length === 0) ||
-      (source === "QUERY" && !has("option_query_id"))
+      (source === "QUERY" && !has("option_query_id")) ||
+      (source === "API" && !has("option_api_key")) ||
+      (source === "API" && missingApiParam(input, ctx))
     )
       return { needs: "선택지 설정 필요" };
     const needs = ctx.rejected || missingRequired ? { needs: "설정 확인 필요" as const } : {};
     if (source === "QUERY")
       return { ...needs, text: "선택지를 쿼리로 가져옴", query: true, ...tags };
+    if (source === "API") return { ...needs, text: `${apiName(input, ctx)}에서 가져옴`, api: true };
     return { ...needs, text: input.options.map((o) => o.label).join(" · "), ...tags };
   }
   const needs = ctx.rejected || missingRequired ? { needs: "설정 확인 필요" as const } : {};
@@ -161,6 +174,18 @@ export function cardSummary(
   }
   const text = getAttr(input, "regex")[0] ? "입력 검증 규칙 있음" : "텍스트 직접 입력";
   return { ...needs, text, ...tags };
+}
+
+/** An option API param the API requires is still empty (spec.md → 옵션 API). */
+function missingApiParam(input: EInput, ctx: Pick<SummaryContext, "optionApiRequired">): boolean {
+  const key = getAttr(input, "option_api_key")[0];
+  const required = (key && ctx.optionApiRequired?.(key)) || [];
+  return required.some((name) => getAttr(input, `option_api_param.${name}`).length === 0);
+}
+
+function apiName(input: EInput, ctx: Pick<SummaryContext, "optionApiLabel">): string {
+  const key = getAttr(input, "option_api_key")[0];
+  return (key && (ctx.optionApiLabel?.(key) ?? key)) || "API";
 }
 
 function cardDefault(input: EInput): string | undefined {

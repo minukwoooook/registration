@@ -135,3 +135,4 @@ export type FormValues = { common: Record<string, string>; item: Record<string, 
 export type RuntimeOption = S["OptionOut"];
 export type ActionResult = S["ActionOut"];
 export type ActionPlugin = S["ActionPluginOut"];
+export type OptionApis = S["OptionApisOut"];

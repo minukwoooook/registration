@@ -1,3 +1,4 @@
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -16,6 +17,7 @@ from app.api import (
     jobs,
     lookups,
     me,
+    option_apis,
     overview,
     projects,
     registration_plans,
@@ -29,6 +31,9 @@ from app.api.errors import install_error_handlers
 from app.config import Settings
 from app.db import lifespan
 from app.logging_config import configure_logging
+from app.option_apis import dev_fake as dev_option_apis
+from app.option_apis import jira as jira_option_apis
+from app.option_apis import registry as option_registry
 from app.services import sync_runner
 
 
@@ -62,6 +67,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         action_registry.register(DEV_PREFIX)
     if settings.jira_base_url:
         action_registry.register(make_plugin(settings.jira_base_url, settings.jira_token))
+    option_registry.clear()
+    if settings.dev_plugins_enabled:  # local only: in-memory Jira connections
+        dev_option_apis.register()
+    if jira_conns := jira_option_apis.connections_from_env(os.environ):
+        jira_option_apis.register(jira_conns)
     for router in (
         me.router,
         lookups.router,
@@ -77,6 +87,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         health.router,
         job_runner.router,
         admin.router,
+        option_apis.router,
         ext.router,
     ):
         app.include_router(router, prefix="/api/v1")

@@ -12,6 +12,7 @@ import { ApiError, apiFetch, type ErrorField } from "../../api/client";
 import { useLookups } from "../../api/lookups";
 import type {
   ActionPlugin,
+  OptionApis,
   AdminQuery,
   Change,
   Definition,
@@ -403,6 +404,17 @@ function Editor(p: EditorProps) {
     enabled: state.some((s) => s.inputs.some((i) => getAttr(i, "action_type")[0] === "PLUGIN")),
   });
   const pluginLabel = (key: string) => plugins.data?.find((x) => x.key === key)?.label;
+  const optionApis = useQuery({
+    queryKey: ["option-apis"],
+    queryFn: () => apiFetch<OptionApis>("/admin/option-apis"),
+    enabled: state.some((s) => s.inputs.some((i) => getAttr(i, "option_source")[0] === "API")),
+  });
+  const optionApiLabel = (key: string) => optionApis.data?.apis.find((x) => x.key === key)?.label;
+  const optionApiRequired = (key: string) =>
+    optionApis.data?.apis
+      .find((x) => x.key === key)
+      ?.params.filter((p) => p.required)
+      .map((p) => p.name);
   // Inputs whose card asks for more settings (screens.md → S8 → 패널 아래 줄).
   const needing = state
     .flatMap((s) => s.inputs)
@@ -411,6 +423,8 @@ function Editor(p: EditorProps) {
         cardSummary(i, {
           attrDefs: defs,
           pluginLabel,
+          optionApiLabel,
+          optionApiRequired,
           rejected: rejection.keys.has(i.inputKey),
         }).needs,
     ).length;
@@ -878,7 +892,7 @@ function Editor(p: EditorProps) {
               kind: `${typeNames[i.type] ?? i.type} · ${
                 s.subcatType ? s.name : (i.inputGroup ?? "별도 Group 없음")
               }`,
-              summary: cardSummary(i, { attrDefs: defs, pluginLabel }).text,
+              summary: cardSummary(i, { attrDefs: defs, pluginLabel, optionApiLabel }).text,
             })),
           )}
           problems={problems}
@@ -989,6 +1003,8 @@ function Editor(p: EditorProps) {
                 typeNames={typeNames}
                 attrDefs={defs}
                 pluginLabel={pluginLabel}
+                optionApiLabel={optionApiLabel}
+                optionApiRequired={optionApiRequired}
               />
               {inputCount > 0 && (
                 <div className="reg-canvas-end">

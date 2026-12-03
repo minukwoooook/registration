@@ -1,5 +1,5 @@
 import { Button, Checkbox, Input, Modal, Radio, Select, Space, Spin, Tag, Typography } from "antd";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { ActionResult, InputDef, RuntimeOption } from "../api/types";
 import { C } from "../app/theme";
@@ -19,8 +19,10 @@ type Props = {
   missing?: boolean;
   /** Labels of the referenced Inputs that are still empty: the query or Action waits. */
   blockedBy?: string[];
-  /** Runs the option query with the screen's current values (query Dropdown/Button). */
+  /** Runs the option query or option API with the screen's current values. */
   loadOptions?: () => Promise<RuntimeOption[]>;
+  /** The referenced values the list depends on: when it changes, a fetched list is dropped. */
+  optionsKey?: string;
   /** Runs the Checkbox Action with the screen's current values. */
   runAction?: () => Promise<ActionResult>;
   /** A Link Input whose predecessor gives no value: PRED_EMPTY / PRED_DEACTIVATED. */
@@ -69,6 +71,7 @@ function Field({
   missing,
   blockedBy = [],
   loadOptions,
+  optionsKey,
   runAction,
   linkIssue,
   linkExit,
@@ -83,7 +86,8 @@ function Field({
     attr(input, "default_source")[0] === "STATIC" ? attr(input, "default_value") : [];
   const shown = values ?? staticDefaults;
   const isDefault = editing ? source === "DEFAULT" : staticDefaults.length > 0;
-  const fromQuery = attr(input, "option_source")[0] === "QUERY";
+  // Options the server lists (an option query or an option API, spec.md → 옵션 API).
+  const fromQuery = ["QUERY", "API"].includes(attr(input, "option_source")[0]);
   const multi = attr(input, "multi_yn")[0] === "Y";
   const options = input.options.map((o) => ({ value: o.value, label: o.label, title: o.label }));
   const set = (v: string[]) => onChange?.(v);
@@ -144,6 +148,7 @@ function Field({
         status={status}
         onChange={set}
         loadOptions={loadOptions}
+        optionsKey={optionsKey}
       />
     );
   } else if (fromQuery && editing) {
@@ -155,6 +160,7 @@ function Field({
         disabled={blocked}
         onChange={set}
         loadOptions={loadOptions}
+        optionsKey={optionsKey}
       />
     );
   } else if (input.type === "DROPDOWN" || editing) {
@@ -171,6 +177,7 @@ function Field({
         value={many ? shown : shown[0]}
         placeholder={fromQuery ? "Choose from query results" : missing ? "Required" : "Select"}
         options={options}
+        {...SEARCH}
         onChange={(v?: string | string[]) =>
           // Static options set the saved order (spec.md → 다중 선택 값의 순서).
           set(v == null ? [] : Array.isArray(v) ? inOptionOrder(v, input.options) : [v])
@@ -225,24 +232,46 @@ function Field({
   );
 }
 
-/** Loads the option query when asked; a failure shows as a message, not as an empty list. */
-function useOptions(loadOptions?: () => Promise<RuntimeOption[]>) {
-  const [options, setOptions] = useState<RuntimeOption[]>();
+/** Typing in a Dropdown narrows its list to the labels that contain the text, ignoring case
+ * (spec.md → 입력 폼 → 목록에서 고르는 칸). */
+const SEARCH = {
+  showSearch: {
+    filterOption: (text: string, option?: { label?: unknown }) =>
+      String(option?.label ?? "")
+        .toLowerCase()
+        .includes(text.toLowerCase()),
+  },
+};
+
+/** Loads the options when asked; a failure shows as a message, not as an empty list. The list
+ * belongs to the referenced values it was asked with (`key`): a later request wins over an
+ * earlier one that answers late, and a changed reference or a failure leaves no list to pick
+ * from (spec.md → 입력 폼 → 목록에서 고르는 칸). */
+function useOptions(loadOptions?: () => Promise<RuntimeOption[]>, key = "") {
+  const [got, setGot] = useState<{ key: string; options?: RuntimeOption[]; error?: string }>({
+    key,
+  });
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string>();
+  const latest = useRef(0);
+  const mine = got.key === key;
+  const options = mine ? got.options : undefined;
+  const error = mine ? got.error : undefined;
   const load = async () => {
     if (!loadOptions) return undefined;
+    const request = ++latest.current;
     setLoading(true);
-    setError(undefined);
+    setGot({ key });
     try {
-      const got = await loadOptions();
-      setOptions(got);
-      return got;
+      const list = await loadOptions();
+      if (request !== latest.current) return undefined; // a newer request owns the list
+      setGot({ key, options: list });
+      return list;
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't load the list");
+      if (request !== latest.current) return undefined;
+      setGot({ key, error: e instanceof Error ? e.message : "Couldn't load the list" });
       return undefined;
     } finally {
-      setLoading(false);
+      if (request === latest.current) setLoading(false);
     }
   };
   const labelOf = (v: string) => options?.find((o) => o.value === v)?.label ?? v;
@@ -256,6 +285,7 @@ function QueryDropdown({
   status,
   onChange,
   loadOptions,
+  optionsKey,
 }: {
   id: string;
   values: string[];
@@ -263,8 +293,9 @@ function QueryDropdown({
   status?: "warning";
   onChange: (values: string[]) => void;
   loadOptions?: () => Promise<RuntimeOption[]>;
+  optionsKey?: string;
 }) {
-  const q = useOptions(loadOptions);
+  const q = useOptions(loadOptions, optionsKey);
   // Until the list is loaded, the saved value is shown as it is.
   const options = (q.options ?? values.map((v) => ({ value: v, label: v }))).map((o) => ({
     ...o,
@@ -283,6 +314,7 @@ function QueryDropdown({
         loading={q.loading}
         notFoundContent={q.loading ? <Spin size="small" /> : "No options"}
         options={options}
+        {...SEARCH}
         onOpenChange={(open) => open && q.load()}
         onChange={(v?: string) => onChange(v ? [v] : [])}
       />
@@ -298,6 +330,7 @@ function QueryButton({
   disabled,
   onChange,
   loadOptions,
+  optionsKey,
 }: {
   input: InputDef;
   multi: boolean;
@@ -305,8 +338,9 @@ function QueryButton({
   disabled: boolean;
   onChange: (values: string[]) => void;
   loadOptions?: () => Promise<RuntimeOption[]>;
+  optionsKey?: string;
 }) {
-  const q = useOptions(loadOptions);
+  const q = useOptions(loadOptions, optionsKey);
   const [picking, setPicking] = useState<string[]>();
   const open = async () => {
     if (await q.load()) setPicking(values);

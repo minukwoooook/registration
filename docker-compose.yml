@@ -43,7 +43,7 @@ services:
       MAIL_LINK_BASE: http://localhost:5173/dev-shell/reg  # mail deep links (portal /common/v3/reg in the company, ADR-0022)
       MAIL_ALLOWED_DOMAINS: samsung.com,partner.sec.co.kr,partner.samsung.com,example.com  # local only: example.com for the seed users
       DEV_CLOCK_ENABLED: "true"  # local only: POST /internal/dev/clock (D7)
-      DEV_PLUGINS_ENABLED: "true"  # local only: the fake Checkbox plugin dev_prefix
+      DEV_PLUGINS_ENABLED: "true"  # local only: the fake Checkbox plugin dev_prefix and the in-memory Jira option APIs (DEV_A, DEV_B)
     ports:
       - "8000:8000"
     volumes:

@@ -68,7 +68,7 @@ describe("draftProblems", () => {
         sectionKey: "common",
         name: "실행 환경",
         area: "rules",
-        text: "선택지를 직접 작성할지, 쿼리로 가져올지 고르세요.",
+        text: "선택지를 직접 작성할지, 쿼리나 API로 가져올지 고르세요.",
       },
       expect.objectContaining({ uid: empty.uid, text: "선택지를 하나 이상 추가하세요." }),
       expect.objectContaining({

@@ -22,12 +22,33 @@
   - `CONTEXT.md`: 옵션 API 용어. [ADR-0042](../adr/0042-predefined-option-apis.md)와 ADR 목록.
   - [progress.md](../progress.md) 열린 항목: `V027` 적용 순서, Jira 연결 환경 변수.
 
+- 2026-12-03: 구현(커밋 `9d88884` 이후).
+  - 테스트 먼저. Red(구현 전):
+    - unit: `ModuleNotFoundError: No module named 'app.option_apis'`, `TypeError: DraftContext.__init__() got an unexpected keyword argument 'option_apis'`.
+    - db: 같은 import 오류로 수집 실패.
+    - Vitest(후보 목록 갱신, 옛 `InputRenderer`에 쿼리 출처로 돌림): 필터 `expected ['Main','Aux'] to deeply equal ['Aux']`, 늦은 응답 `expect(element).not.toBeInTheDocument()`, 실패 후 `expected ['ABC - Alpha'] to deeply equal []` 등 5건.
+  - Backend: `app/option_apis/`(registry, jira, dev_fake), `draft_validator`(옵션 API 검사, `JIRA_REF_NOT_LIST`, `option_api_call_violations`), `runtime`(`is_api`, `prepare_api`, `OptionApiCalls`, `OptionApiFailed` 502), `registrations`(저장 재확인에 API, 저장당 `OptionApiCalls` 하나), `/runtime/options`(연결을 돌려준 뒤 호출), `/admin/option-apis`·`/test`(새 라우터), `auth/adapter`(`current_user_released`, `require_admin_released`), `versioning`(DraftContext), `main`(등록), `V027`.
+  - Frontend: `PropertyPanel`(API 선택, Jira 연결 인자, 공용 `TemplateParamField`, 출처 선택지 세로 배치, API 기본값 안내), `definitionModel`(`API_PARAM_PREFIX`, `isJiraList`, 기본값 없음), `settingSummary`(API 태그, 필수 인자 확인), `reviewModel`, `labels`, `InputsTab`/`FormCanvas`(API 이름), `InputRenderer`(API 조회, 모든 Dropdown 포함 일치 필터, `useOptions` 갱신 규칙), `InputForm`(API에 `loadOptions`, `optionsKey`), `PreviewPane`(API는 옵션 API 테스트로).
+  - 문서와 달라진 점(문서는 고쳤음):
+    - 옵션 API가 받는 등록 정보에서 Item 이름을 뺐다(저장 때 같은 인자 결과 재사용을 위해. spec.md → 옵션 API → 실행).
+    - S8 미리보기의 API 출처 칸도 샘플 Project가 필요하다(앞 칸 값을 받는 흐름이 샘플 폼에서만 이어진다. screens.md, plan 결정 11).
+    - 출처 선택지 3개는 설정 영역에 나란히 들어가지 않아 세로로 쌓는다(screens.md).
+    - `V027`의 `option_api_key` 정렬을 2로(조회 쿼리 자리, Button의 다중 선택 스위치보다 앞). 로컬 `REG`·`REG_E2E`에 이미 적용된 행은 UPDATE로 맞췄다.
+  - 기존 테스트 변경: 문구 변경("쿼리나 API로")에 따른 기대 문구 3곳, `test_lookups_api.py`의 OPTION_SOURCE 기대값에 `API` 추가(+ option_api_key 라벨·순서 확인).
+
 ## 확인
 - `verify.py quick` PASS(3/3, 문서만 바뀜).
+- 새 테스트: unit 141 passed(옵션 API 검증·Jira·호출 재사용 포함), `tests/db/test_option_apis_api.py` 24 passed, 관련 tests/db(runtime, registration_checks, action_plugins, auth_adapter, versioning, codes) 함께 124 passed.
+- `verify.py full`(1차): 17/18. tests/db 818 passed 1 failed(`test_lookups_api.py`, OPTION_SOURCE에 `API`가 생겨 기대값이 달라짐) → 기대값 갱신 뒤 31 passed. Vitest 1034 passed, build PASS.
+- 1차 full 도중 Frontend(S8 패널 세로 배치, 필수 인자 확인)와 V027 정렬을 고쳐 `verify.py focused` 다시: PASS 15/15(Vitest changed 508 passed).
+- E2E: `make e2e-stage S=p9zzh` 1 passed.
+- 전체 회귀 `make e2e`: 99 passed, 1 failed. 실패는 `p9zx/publish-review.spec.ts`의 안내 문구 기대값("쿼리로 가져올지" → "쿼리나 API로 가져올지")이라 기대값을 고친 뒤 그 파일 2 passed. 새 `p9zzh` 시나리오도 전체 회귀에서 통과.
+- 화면(Playwright MCP, E2E 환경): S8 선택지 설정 1440 / 1100 / 820 px, 콘솔 오류 0. 1440px에서 출처 선택지가 잘리던 것과, 필수 인자가 비어도 "준비되었어요"로 나오던 것을 찾아 고쳤다.
 - 회사 Jira 응답 모양(사용자 확인 2026-12-03): `/rest/api/2/project` 항목에 `key`·`name`·`archived`, `/rest/api/2/project/{key}`의 `issueTypes[]`에 `name`·`subtask`가 있다.
 
 ## 남은 일
-- 테스트 먼저(Draft 검증, 저장 재확인), 그다음 구현.
+- 독립 검토(`REVIEW REQUIRED`: auth adapter, registrations, runtime, versioning, V027).
+- 사용자 확인 후 완료 처리와 `p9zzh-done` 태그.
 
 ## 다음 할 일
-- 테스트 먼저: Draft 검증(`tests/unit`)과 저장 재확인(`tests/db`)의 Red를 확인한 뒤 구현한다.
+- 독립 검토 여부를 사용자에게 묻고, 검토 후속을 반영한 뒤 `verify.py full`을 한 번 더 돌린다(1차 full 이후 Frontend와 V027을 고쳤다).

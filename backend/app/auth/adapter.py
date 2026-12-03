@@ -5,10 +5,10 @@ changes.
 """
 
 import oracledb
-from fastapi import Depends, Header
+from fastapi import Depends, Header, Request
 
 from app.api.errors import ApiError
-from app.db import get_conn
+from app.db import get_conn, unit_of_work
 from app.models.base import CamelModel
 
 
@@ -33,6 +33,19 @@ def current_user(
     x_user_id: str | None = Header(default=None),
     conn: oracledb.Connection = Depends(get_conn, scope="function"),
 ) -> CurrentUser:
+    return _resolve(conn, x_user_id)
+
+
+def current_user_released(
+    request: Request, x_user_id: str | None = Header(default=None)
+) -> CurrentUser:
+    """current_user on a connection that goes back to the pool at once, for routes that then
+    wait on an outside system and open their own short unit of work (option APIs, ADR-0042)."""
+    with unit_of_work(request.app.state.pool) as conn:
+        return _resolve(conn, x_user_id)
+
+
+def _resolve(conn: oracledb.Connection, x_user_id: str | None) -> CurrentUser:
     if x_user_id:
         with conn.cursor() as cur:
             cur.execute(_SQL, user_id=x_user_id)
@@ -52,3 +65,7 @@ def require_admin(user: CurrentUser = Depends(current_user)) -> CurrentUser:
     if not user.is_admin:
         raise ApiError(403, "FORBIDDEN", "ADMIN access required")
     return user
+
+
+def require_admin_released(user: CurrentUser = Depends(current_user_released)) -> CurrentUser:
+    return require_admin(user)

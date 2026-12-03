@@ -86,6 +86,33 @@ class ActionPluginOut(CamelModel):
     params: list[PluginParamOut]
 
 
+class OptionApiParamOut(PluginParamOut):
+    kind: str  # TEXT (fixed text or {{in.<key>}}) / JIRA (a Jira connection)
+
+
+class OptionApiOut(CamelModel):
+    key: str
+    label: str
+    params: list[OptionApiParamOut]
+
+
+class JiraInstanceOut(CamelModel):
+    key: str
+    name: str
+
+
+class OptionApisOut(CamelModel):
+    apis: list[OptionApiOut]
+    jira_instances: list[JiraInstanceOut]
+
+
+class OptionApiTestIn(CamelModel):
+    api_key: str
+    params: dict[str, str] = {}  # templates already filled with the preview's values
+    project_id: int | None = None  # the preview's sample, for the call context
+    revision_id: int | None = None
+
+
 # --- Sub Category type -----------------------------------------------------------------------
 
 

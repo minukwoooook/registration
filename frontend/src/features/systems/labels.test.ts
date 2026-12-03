@@ -72,7 +72,7 @@ describe("violationLabel (P9zx)", () => {
   it("names the Input and says how to fix it", () => {
     expect(at("MISSING_OPTIONS")).toBe("실행 환경 · 선택지를 하나 이상 추가하세요.");
     expect(at("MISSING_ATTR", "option_source")).toBe(
-      "실행 환경 · 선택지를 직접 작성할지, 쿼리로 가져올지 고르세요.",
+      "실행 환경 · 선택지를 직접 작성할지, 쿼리나 API로 가져올지 고르세요.",
     );
     expect(at("MISSING_ATTR", "option_query_id")).toBe(
       "실행 환경 · 선택지를 가져올 조회 쿼리를 작성하세요.",
