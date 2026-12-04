@@ -1,5 +1,5 @@
 import { Button, Checkbox, Input, Modal, Radio, Select, Space, Spin, Tag, Typography } from "antd";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { ActionResult, InputDef, RuntimeOption } from "../api/types";
 import { C } from "../app/theme";
@@ -254,7 +254,9 @@ function useOptions(loadOptions?: () => Promise<RuntimeOption[]>, key = "") {
   const [loading, setLoading] = useState(false);
   const latest = useRef(0);
   const current = useRef(key);
-  current.current = key;
+  useEffect(() => {
+    current.current = key;
+  }, [key]);
   const mine = got.key === key;
   const options = mine ? got.options : undefined;
   const error = mine ? got.error : undefined;

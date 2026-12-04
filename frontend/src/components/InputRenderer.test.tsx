@@ -436,7 +436,8 @@ describe("InputRenderer (fetched lists)", () => {
       />
     );
     const { rerender } = render(field("ABC"));
-    const lookUp = () => userEvent.click(screen.getByRole("button", { name: "Look up Issue Types" }));
+    const lookUp = () =>
+      userEvent.click(screen.getByRole("button", { name: "Look up Issue Types" }));
     await lookUp(); // asked for Project ABC
     rerender(field("XYZ")); // the Project changes while it loads
     first.resolve([{ value: "Defect", label: "Defect" }]);

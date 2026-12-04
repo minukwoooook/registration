@@ -56,9 +56,12 @@
 
 - 독립 검토 후속: unit(Jira 13, Draft 옵션 API 17) passed, `tests/db/test_option_apis_api.py` 27 passed, Vitest InputRenderer·InputForm 75 passed.
 
+- 검토 후속 커밋(`04946c1`) 뒤 `verify.py full`: 17/18. tests/db 822 passed, Vitest 1036 passed, build PASS. 실패는 lint 1건(`useOptions`에서 렌더 중 ref 갱신, `react-hooks/refs`) → `useEffect`로 옮겨 lint PASS, `verify.py focused` 6/6 PASS.
+- `make e2e-stage S=p9zzh`: 1 passed.
+
 ## 남은 일
 - 사용자 확인 후 완료 처리와 `p9zzh-done` 태그.
 
 ## 다음 할 일
-- 검토 후속 반영 뒤 `verify.py full`과 `make e2e-stage S=p9zzh` 결과를 확인하고 사용자 확인을 받는다.
+- 사용자에게 완료 확인을 받는다.
 - 다음 단계: Dropdown 다중 선택 허용(사용자 선택 C, 새 단계로 계획).
