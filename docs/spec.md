@@ -90,11 +90,11 @@
   | 타입 | 동작 | 저장 |
   |---|---|---|
   | Text | 자유롭게 입력, 입력 검증(정규식, 선택. 저장할 때 값에 패턴이 있는지 `re.search`로 검사하므로 값 전체를 검사하려면 `^…$`로 쓴다) | 값 1행 |
-  | Dropdown | 정적 목록, ADMIN Query, [옵션 API](#옵션-api)에서 선택 | 값 1행 |
+  | Dropdown | 정적 목록, ADMIN Query, [옵션 API](#옵션-api)에서 단일 또는 다중 선택(펼친 목록에서 고름) | 선택값 1개당 1행 |
   | Button | 누르면 ADMIN Query나 [옵션 API](#옵션-api)를 실행해 목록을 보여주고, 단일 또는 다중 선택 | 선택값 1개당 1행 |
   | Checkbox | 체크할 때 Action을 실행하고, FAIL이면 체크를 막고 메시지를 보여줌 | `Y` + 검증 시각 |
 
-  - **다중 선택 값의 순서**: 정적 목록 Button은 고른 순서와 관계없이 정적 옵션 순서(`SORT_ORDER`)대로 저장한다(사용자 입력, 값 불러오기, 기본값). 쿼리 옵션과 옵션 API Button은 고른 순서대로 저장한다. Link·Prefill은 원본의 순서를 그대로 복사한다. 고른 순서로 이미 저장된 값은 그 칸을 다시 저장할 때 옵션 순서로 바뀐다(사용자 결정 2026-11-11).
+  - **다중 선택 값의 순서**: 정적 목록 Dropdown·Button은 고른 순서와 관계없이 정적 옵션 순서(`SORT_ORDER`)대로 저장한다(사용자 입력, 값 불러오기, 기본값). 쿼리 옵션과 옵션 API Dropdown·Button은 고른 순서대로 저장한다. Link·Prefill은 원본의 순서를 그대로 복사한다. 고른 순서로 이미 저장된 값은 그 칸을 다시 저장할 때 옵션 순서로 바뀐다(사용자 결정 2026-11-11).
 
 - **버전 관리**: 편집하면 Draft가 생기고, 발행하면 새 System Version이 된다.
   - 라벨, 설명(도움말 역할), 순서, User Defined Section의 Item 입력 안내는 새 버전 없이 **최신 발행 버전**을 직접 수정할 수 있다. Draft가 있으면 같은 수정을 Draft에도 반영한다. 옛 버전은 수정하지 않는다.
@@ -115,6 +115,7 @@
   - 순환 관계는 금지한다. PR 선행 → P 후행은 지정할 수 있지만 **등록 안내 전용**이라 Input 연결(Link/Prefill)을 할 수 없다(비즈니스 규칙 'PR 선행 → P 후행'). Scope를 바꿔 PR 선행 → P 후행 Input 연결이 생기면 막는다.
   - Input 연결은 선행 목록에 있는 System만 가리킬 수 있다. 이 System의 최신 발행 버전이나 Draft에 어떤 선행을 가리키는 연결이 있으면, 그 선행은 목록에서 뺄 수 없다.
   - 선행 System 화면에는 "이 Input을 참조하는 후행 System"을 표시한다. 참조되는 Input을 바꾸거나 삭제하려 하면 경고한다.
+  - **연결을 깨는 다중 선택 여부 변경은 막는다**: 다른 System의 최신 발행 버전이 Link·Prefill 원본으로 쓰는 Input의 다중 선택 여부를 바꿔 [타입 호환](#선행-input-연결-link--prefill)이 깨지면 Draft 저장과 발행을 막고, 걸리는 후행 Input을 알려 준다(Dropdown·Button, P9zzi). 후행의 Draft에만 있는 연결은 보지 않는다(그 Draft는 저장할 때 타입 호환 검사에 걸린다). 연결이 없는 Input은 바꿀 수 있고, 다중에서 단일로 바꾸면 이미 저장된 여러 값은 남아 그 칸을 다시 저장할 때 막힌다.
   - **필수 Link가 필수 아닌 원본을 가리키면 경고한다**(막지 않음). 원본 칸이 비어도 선행은 IN_PROGRESS가 될 수 있어, 후행이 계속 INCOMPLETE로 남을 수 있기 때문이다. Draft 조회와 발행 응답의 경고로 돌려주고, 변경 요약·발행 확인과 그 Input의 속성 패널에 보여준다. 원본의 필수 여부는 연결 원본과 같이 선행의 최신 발행 버전 기준이다. Prefill과 필수가 아닌 Link는 대상이 아니다.
   - 전체 의존 그래프 화면을 제공한다(1차 범위에 포함).
 - **Default System**: System 화면에서 "기본 적용 Product Type"을 체크한다. Product Type별 목록 탭도 따로 둔다. 선행 System이 기본 목록에 없으면 경고한다.
@@ -376,7 +377,7 @@
   - 공통 → Item: 후행의 모든 Item이 같은 값을 받는다.
   - Item → Item: 두 Section의 Sub Category 타입이 같아야 하고, 이름이 같은 Item끼리 연결한다. 선행에 같은 이름의 Item이 없으면 선행 값이 없는 것으로 본다.
   - Item → 공통: 금지한다(어느 Item의 값인지 정할 수 없다).
-- **타입 호환**: 같은 타입끼리 연결한다. Button은 다중 선택 여부도 같아야 한다. 예외로 Text는 Dropdown과 단일 선택 Button에서 값을 받을 수 있다. Checkbox는 연결할 수 없다. 다중 값은 순서(`VALUE_SEQ`)를 유지해 모두 복사한다.
+- **타입 호환**: 같은 타입끼리 연결한다. Dropdown·Button은 다중 선택 여부도 같아야 한다. 예외로 Text는 단일 선택 Dropdown·Button에서 값을 받을 수 있다. Checkbox는 연결할 수 없다. 다중 값은 순서(`VALUE_SEQ`)를 유지해 모두 복사한다.
 - **연쇄**: Link Input도 다른 Link의 원본이 될 수 있다(A → B → C). 원본 값이 바뀌면 연쇄를 따라 끝까지 전파한다.
 - **동기화 시점**: 값 저장, Registration 생성(자기 연결을 채우고 이미 있는 후행에도 반영), Item 추가·삭제, 버전 일괄 적용, 선행 비활성화·해제·삭제 때 동기화한다. 원래 작업과 같은 트랜잭션에서 후행 값 갱신, 상태 재계산, 이력 기록까지 처리한다.
 - **Prefill 복사 시점**: 값 칸이 생길 때 선행 값을 복사한다. 그때 선행 값이 없었으면, 나중에 선행 값이 생길 때 후행 칸이 **비어 있으면** 복사한다. 후행 칸에 값이 있으면 어떤 경우에도 덮어쓰지 않는다.
@@ -403,7 +404,7 @@
 
 - **새 값 칸을 채우는 순서**: 값 칸이 생길 때 Link Input이면 `LINK`, 그 외에는 `PREFILL`(선행 값이 있으면) → `DEFAULT`(기본값이 있으면) → 빈 칸 순으로 채운다.
 - **값의 출처(`VALUE_SOURCE`)**는 마지막으로 값을 쓴 경로다. 사용자가 입력하면 `USER`, 값 불러오기를 적용하면 `COPY`가 된다. `LINK`, `PREFILL`, `DEFAULT`는 서버만 쓴다.
-- 기본값은 없음, 고정 값(여러 개 가능. 정적 목록 Dropdown·Button이면 그 옵션 중에서 고른다), ADMIN Query 결과(`VALUE` 컬럼, 여러 행 가능) 중 하나다.
+- 기본값은 없음, 고정 값(다중 선택 Dropdown·Button만 여러 개 가능하고 단일이면 1개. 정적 목록 Dropdown·Button이면 그 옵션 중에서 고른다), ADMIN Query 결과(`VALUE` 컬럼. 다중 선택 Dropdown·Button은 모든 행, 그 밖은 첫 행) 중 하나다.
   - Action이 붙은 Checkbox와 Link Input에는 기본값을 둘 수 없다.
   - **기본값 출처는 옵션 출처를 따른다**: 정적 목록 Dropdown·Button은 없음 또는 고정 값(정적 옵션에서 고름)만, 쿼리 옵션 Dropdown·Button은 없음 또는 쿼리만, 옵션 API Dropdown·Button은 없음만 쓸 수 있다(P9zzh). 다른 조합은 Draft 저장·발행 때 `DEFAULT_SOURCE_MISMATCH`로 거부한다. 이미 발행된 버전은 그대로 동작한다(사용자 결정 2026-11-11, P9zu).
 - 기본값은 **값 칸이 생길 때 자동으로** 채운다. 값 칸이 생기는 시점은 Registration 생성, Item 추가, 버전 일괄 적용이다.
@@ -467,7 +468,7 @@ System 담당자가 등록한 쓰기 문장으로, Registration이 등록 완료
 **바인드**
 - `:project_code`, `:revision`(PR System만), `:item_name`(Item 단위 문장만), `:in_<key>`를 쓸 수 있다. `:user_id`는 쓸 수 없다(사용자 없이 실행될 수 있다).
 - `Registration당 1번` 문장은 공통 Section의 `:in_*`만 쓸 수 있다. `Item마다 (<Section>)` 문장은 공통 Section과 **고른 Section**의 `:in_*`를 쓸 수 있고, 고른 Section의 값은 그 Item의 값이다. 다른 Item Section은 참조할 수 없다.
-- **다중 선택 Button도 참조할 수 있고** 값을 저장된 순서(`VALUE_SEQ`, 정적 목록 Button이면 옵션 순서. 「1. 시스템 관리 (ADMIN) 페이지」 → 다중 선택 값의 순서)대로 `,`로 이은 문자열로 바인딩한다(값 사이 공백 없음). 나누어 써야 하면 담당자가 문장 안에서 나눈다.
+- **다중 선택 Dropdown·Button도 참조할 수 있고** 값을 저장된 순서(`VALUE_SEQ`, 정적 목록이면 옵션 순서. 「1. 시스템 관리 (ADMIN) 페이지」 → 다중 선택 값의 순서)대로 `,`로 이은 문자열로 바인딩한다(값 사이 공백 없음). 나누어 써야 하면 담당자가 문장 안에서 나눈다.
 - 참조 Input은 **최신 발행 버전**(발행 전이면 Draft)에 있어야 저장할 수 있다. 바인드 표도 같은 기준이다.
 - 값은 **실행을 시작할 때 저장되어 있는 최신 값**이다. 바인드 값과 Item 목록은 실행을 시작할 때 한 번 읽고, 그 시도의 모든 문장이 같은 값을 쓴다. 비어 있거나 그 Registration의 버전에 없는 Input이면 저장된 값이 있으면 그 값, 없으면 NULL이다.
 
@@ -560,7 +561,7 @@ System 담당자가 등록한 쓰기 문장으로, Registration이 등록 완료
 `:project_code`, `:revision`, `:item_name`(Sub Category Section), `:user_id`, `:in_<input_key>`(같은 Registration의 다른 Input 값이며, Link된 선행 값도 포함). 참조하는 Input이 비어 있으면 해당 버튼이나 Action을 비활성화한다. Sync Query의 바인드는 「Sync Query」 절의 규칙을 따른다(다중 값 허용, `:user_id` 금지).
 
 - **P System의 쿼리는 `:revision`을 쓸 수 없다.** 쿼리를 저장하거나 [테스트 실행]할 때 검사해서 막는다. 아래의 금지 규칙도 같은 방식으로 검사한다.
-- `:in_<key>`는 **단일 값 Input만** 참조할 수 있다. 다중 선택 Button은 참조할 수 없다.
+- `:in_<key>`는 **단일 값 Input만** 참조할 수 있다. 다중 선택 Dropdown·Button은 참조할 수 없다.
 - Item Section의 Input이 `:in_<key>`를 참조하면, 참조 대상이 같은 Section에 있을 때는 **같은 Item의 값**을, 공통 Section에 있을 때는 공통 값을 쓴다. 다른 Item Section의 Input은 참조할 수 없다.
 - 공통 Section의 Input은 Item Section의 Input을 `:in_<key>`로 참조할 수 없고(어느 Item의 값인지 정할 수 없다), `:item_name`도 쓸 수 없다.
 - `:user_id`는 그 동작을 일으킨 사용자다. Project 생성으로 인한 자동 등록은 생성자, 저장으로 인한 Link 동기화는 저장한 사람이다. **Health Check 쿼리는 사용자 없이 실행되므로 `:user_id`를 쓸 수 없다.**
