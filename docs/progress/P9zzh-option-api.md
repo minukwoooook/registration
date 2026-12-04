@@ -64,4 +64,4 @@
 - 없음. 완료(사용자 확인 2026-12-04), `p9zzh-done`.
 
 ## 다음 할 일
-- 다음 단계 P9zzi Dropdown 다중 선택(별도 worktree에서 계획 중).
+- 다음 단계 [P9zzi Dropdown 다중 선택](../plan/P9zzi-dropdown-multi.md).
