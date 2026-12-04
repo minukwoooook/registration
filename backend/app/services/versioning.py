@@ -48,7 +48,10 @@ def build_context(
     scope: Scope,
     *,
     query_override: tuple[int, QueryPurpose, str] | None = None,
+    with_dependents: bool = True,
 ) -> DraftContext:
+    """Everything the Draft checks read. `with_dependents=False` skips the other Systems' links
+    (read for every successor version) where only query or warning checks run."""
     specs: dict[str, dict[str, AttrSpec]] = {}
     for d in lookups.input_type_attr_defs(conn):
         specs.setdefault(d.input_type, {})[d.attr_key] = AttrSpec(d.value_kind, d.required, d.multi)
@@ -86,7 +89,7 @@ def build_context(
         pr_predecessor_codes=frozenset(p.code for p in preds if p.scope == "PR"),
         sources=sources,
         sync_refs=sync_query.sync_refs(conn, system_id),
-        dependents=_dependents(conn, system_id),
+        dependents=_dependents(conn, system_id) if with_dependents else (),
     )
 
 
@@ -167,7 +170,7 @@ def view_version(conn: oracledb.Connection, version_id: int) -> VersionDefinitio
 
 
 def _warnings(conn, system_id: int, scope: Scope, defn: Definition) -> list[DraftWarning]:
-    ctx = build_context(conn, system_id, scope)
+    ctx = build_context(conn, system_id, scope, with_dependents=False)
     return [DraftWarning(**w) for w in draft_validator.draft_warnings(defn, ctx)]
 
 
@@ -335,7 +338,13 @@ def check_query_edit(
     }
     for version_id, system_id in sorted(uses):
         system = systems.get(conn, system_id)
-        ctx = build_context(conn, system_id, system.scope, query_override=(query_id, purpose, sql))
+        ctx = build_context(
+            conn,
+            system_id,
+            system.scope,
+            query_override=(query_id, purpose, sql),
+            with_dependents=False,
+        )
         for f in draft_validator.query_violations(repo.load_definition(conn, version_id), ctx):
             if f not in fields:
                 fields.append(f)

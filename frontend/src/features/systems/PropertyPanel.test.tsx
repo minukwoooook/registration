@@ -336,6 +336,22 @@ describe("PropertyPanel", () => {
       expect(getAttrOf(last(onChange), "default_value")).toEqual(["A", "C"]);
     });
 
+    it("keeps one fixed default for a single Dropdown with no option source yet (P9zzi)", async () => {
+      // V028 lets a Dropdown's default_value hold several values; only a multi-select one may.
+      const onChange = vi.fn();
+      const s = addInput(saved, saved[0].uid, { inputKey: "dd", type: "DROPDOWN", label: "DD" });
+      const start: EInput = { ...s[0].inputs[1], attrs: [STATIC_DEFAULT] };
+      const defs = DEFS.map((x) =>
+        x.inputType === "DROPDOWN" && x.attrKey === "default_value" ? { ...x, multi: true } : x,
+      );
+      render(<InputHarness start={start} onChange={onChange} defs={defs} />);
+      await openArea("기본값");
+      await userEvent.type(screen.getByLabelText("기본값"), "x");
+      expect(getAttrOf(last(onChange), "default_value")).toEqual(["x"]);
+      await userEvent.type(screen.getByLabelText("기본값"), "y");
+      expect(getAttrOf(last(onChange), "default_value")).toEqual(["xy"]);
+    });
+
     // The default source follows the option source (spec.md → 값의 출처와 기본값).
     const sourcesOffered = async () => {
       await userEvent.click(screen.getByLabelText("기본값 출처"));

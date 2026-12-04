@@ -108,6 +108,8 @@ P10(이관 준비) 이전에 정리해 둔 것이다. 각 항목의 출처는 �
   - 담당자에게 공지한다: 열 개수에 기대는 SQL(`INSERT INTO … SELECT *`)은 열 이름을 적고, 빈 행 때문에 `COUNT(*)`·`GROUP BY INPUT_KEY`·`VALUE_TEXT IS NULL`·행 단위 동기화 결과가 달라질 수 있다. 상태 변경을 따라가려면 `V_REG_SUMMARY.UPDATED_AT`을 쓴다.
 - 실제 Jira 연결 확인(`jira_project_admin` 플러그인, `JIRA_BASE_URL`, `at.sec` PAT)은 회사 환경에서 한다 ([P5](progress/P5-registration-extensions.md)).
 - 회사 DB `V027` 적용([P9zzh](plan/P9zzh-option-api.md)): 옵션 출처 코드 `API`와 S8 속성 정의 행만 넣는다. **코드를 먼저 배포한 뒤** 적용한다. API 출처 Input을 발행한 뒤에는 코드 롤백을 하지 않고 Jira 연결 설정을 빼는 것으로 되돌린다(발행 전 코드 롤백이면 `V027`의 `R_CODE` 행도 지운다).
+- 회사 DB `V028` 적용([P9zzi](plan/P9zzi-dropdown-multi.md)): Dropdown `multi_yn` 속성 행과 Dropdown `default_value`의 여러 값 허용. **코드를 먼저 배포한 뒤** 적용한다. 적용 전에 고정 기본값이 2개 이상인 단일 Dropdown·Button을 조회해(0행이어야 한다) 있으면 담당 ADMIN에게 알린다(다음 Draft 저장이 막힌다).
+  - `SELECT s.SYSTEM_CODE, i.INPUT_KEY, a.SYS_VERSION_ID, COUNT(*) FROM R_SYS_INPUT_ATTR a JOIN R_SYS_INPUT i ON i.INPUT_ID = a.INPUT_ID JOIN R_SYS_SYSTEM s ON s.SYSTEM_ID = i.SYSTEM_ID WHERE a.ATTR_KEY = 'default_value' AND NOT EXISTS (SELECT 1 FROM R_SYS_INPUT_ATTR m WHERE m.SYS_VERSION_ID = a.SYS_VERSION_ID AND m.INPUT_ID = a.INPUT_ID AND m.ATTR_KEY = 'multi_yn' AND m.ATTR_VALUE = 'Y') GROUP BY s.SYSTEM_CODE, i.INPUT_KEY, a.SYS_VERSION_ID HAVING COUNT(*) > 1`
 - Jira 옵션 API 연결 환경 변수(`JIRA_INSTANCES`와 키마다 `_URL`·`_NAME`·`_TOKEN`, Jira 5개)를 설정하고, 회사 환경에서 401·타임아웃 응답과 실제 목록을 확인한다 ([P9zzh](plan/P9zzh-option-api.md)).
 
 **외부 전달**

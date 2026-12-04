@@ -304,3 +304,112 @@ def test_the_external_api_gives_a_multi_dropdown_like_a_multi_button(api, projec
         "/api/v1/ext/systems/MDX/registrations/PRJ8", params={"revision": "EVT1"}, headers=key
     ).json()
     assert got["values"] == {"tags": ["A", "C"]}
+
+
+# --- independent review follow-up -------------------------------------------------------------
+
+
+def test_a_link_that_never_fit_the_published_source_does_not_block_other_changes(
+    api, admin_conn, linked
+):
+    """A link made before the rule (here: Z's published pick turned multi behind A's Text link)
+    is A's to fix; Z may still save Drafts that do not break a link themselves."""
+    z = linked["z"]
+    with admin_conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO R_SYS_INPUT_ATTR"
+            " (SYS_VERSION_ID, INPUT_ID, ATTR_KEY, ATTR_SEQ, ATTR_VALUE)"
+            " SELECT :v, INPUT_ID, 'multi_yn', 1, 'Y' FROM R_SYS_INPUT"
+            " WHERE SYSTEM_ID = :s AND INPUT_KEY = 'pick'",
+            v=z["latestVersionId"],
+            s=z["id"],
+        )
+    admin_conn.commit()
+    pick = static("pick", "BUTTON", multi=True)
+    assert draft(api, z["id"], pick, static("dd", options=("A", "B"))).status_code == 200
+    # a new break is still refused
+    assert refusals(draft(api, z["id"], pick, static("dd", multi=True))) == [
+        ("dd", "LINK_TARGET_MISMATCH", "LA.d2")
+    ]
+
+
+def test_each_successor_input_in_item_sections_is_named(api):
+    z = publish_system(
+        api,
+        "IZ",
+        "P",
+        section("common"),
+        section("ud", static("pick", "BUTTON"), subcat="USER_DEFINED"),
+    )
+    for code, keys in (("IA", ("t",)), ("IB", ("t1", "t2"))):
+        s = new_system(api, code)
+        preds(api, s["id"], z["id"])
+        inputs = [text_input(k, reuse=link("IZ", "pick")) for k in keys]
+        ud = section("ud", *inputs, subcat="USER_DEFINED")
+        r = put_draft(api, s["id"], section("common"), ud)
+        assert r.status_code == 200, r.json()
+        assert publish(api, s["id"]).status_code == 200
+    api.post(f"{SYS}/{z['id']}/draft", headers=ADMIN)
+    got = put_draft(
+        api,
+        z["id"],
+        section("common"),
+        section("ud", static("pick", "BUTTON", multi=True), subcat="USER_DEFINED"),
+    )
+    assert refusals(got) == [
+        ("pick", "LINK_TARGET_MISMATCH", "IA.t"),
+        ("pick", "LINK_TARGET_MISMATCH", "IB.t1"),
+        ("pick", "LINK_TARGET_MISMATCH", "IB.t2"),
+    ]
+
+
+def test_making_a_linked_multi_dropdown_single_is_refused(api):
+    z = publish_system(api, "MSZ", "P", section("common", static("tags", multi=True)))
+    a = new_system(api, "MSA")
+    preds(api, a["id"], z["id"])
+    by_link = {**static("by_link", multi=True), "reuse": link("MSZ", "tags")}
+    by_prefill = {**static("by_prefill", multi=True), "reuse": link("MSZ", "tags", "PREFILL")}
+    assert draft(api, a["id"], by_link, by_prefill).status_code == 200
+    assert publish(api, a["id"]).status_code == 200
+    assert refusals(draft(api, z["id"], static("tags"))) == [
+        ("tags", "LINK_TARGET_MISMATCH", "MSA.by_link"),
+        ("tags", "LINK_TARGET_MISMATCH", "MSA.by_prefill"),
+    ]
+
+
+def test_a_scope_change_also_reports_a_saved_change_that_now_breaks_a_link(api, linked):
+    """The Scope check runs every Draft rule; a saved multi change that a successor's newer
+    publish breaks shows up there too (spec.md → 선후행 관계)."""
+    z, a = linked["z"], linked["a"]
+    assert draft(api, a["id"], text_input("t"), static("d2")).status_code == 200
+    assert publish(api, a["id"]).status_code == 200
+    multi = static("pick", "BUTTON", multi=True)
+    assert draft(api, z["id"], multi, static("dd")).status_code == 200
+    assert draft(api, a["id"], text_input("t", reuse=link("LZ", "pick"))).status_code == 200
+    assert publish(api, a["id"]).status_code == 200
+    got = api.patch(f"{SYS}/{z['id']}", json={"scope": "PR"}, headers=ADMIN)
+    assert ("pick", "LINK_TARGET_MISMATCH", "LA.t") in refusals(got)
+
+
+def test_a_single_button_with_several_fixed_defaults_is_refused(api):
+    s = new_system(api, "SBD")
+    got = put_draft(api, s["id"], section("common", static("pick", "BUTTON", default=("A", "B"))))
+    assert got.status_code == 400, got.json()
+    assert [(f["inputKey"], f["reason"], f["detail"]) for f in got.json()["fields"]] == [
+        ("pick", "MULTI_NOT_ALLOWED", "default_value")
+    ]
+
+
+def test_owner_views_and_the_pivot_sql_show_a_multi_dropdown_like_a_multi_button(
+    api, admin_conn, project
+):
+    from tests.db.test_owner_views_db import _values
+    from tests.db.test_pivot_sql_api import _as_owner, _pivot
+
+    s = publish_system(api, "MDV", "PR", section("common", static("tags", multi=True)))
+    r = register(api, s["id"], project["id"], project["rev"])
+    assert save(api, r["id"], "tags", ["C", "A"]).status_code == 200
+    rows = [(v["INPUT_KEY"], v["VALUE_SEQ"], v["VALUE_TEXT"]) for v in _values(admin_conn, "MDV")]
+    assert rows == [("tags", 1, "A"), ("tags", 2, "C")]
+    cols, got = _as_owner(_pivot(api, s["id"]).json()["sql"])
+    assert (cols, got) == (["PROJECT_CODE", "REVISION_NAME", "tags"], [("PRJ8", "EVT1", "A, C")])

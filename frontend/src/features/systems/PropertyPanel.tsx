@@ -1102,7 +1102,8 @@ function AttrField({
           />
         );
       }
-      return def.multi ? (
+      // Several fixed defaults only for a multi-select Input (spec.md → 값의 출처와 기본값).
+      return (def.attrKey === "default_value" ? isMulti(input) : def.multi) ? (
         <Select id={id} mode="tags" disabled={disabled} value={values} onChange={set} />
       ) : (
         <Input

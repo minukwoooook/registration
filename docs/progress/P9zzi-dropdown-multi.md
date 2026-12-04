@@ -13,13 +13,22 @@
   - Red: InputRenderer 4(다중 Dropdown 여러 값 선택·옵션 순서·고른 순서·저장값 표시), PropertyPanel 2(다중 Dropdown 고정 기본값 여러 개, 연결 원본 후보), definitionModel 2(Text ← 다중 Dropdown, `{{in.*}}` 후보), settingSummary 2(요약 "· 다중 선택", 오류 위치), labels 1(`LINK_TARGET_MISMATCH` 문구), FormCanvas 1(타입 설명), PreviewPane 1(기본값 쿼리 모든 행).
   - 구현: `isMulti()`(다중 판단 한 곳), `InputRenderer`(직접 목록·쿼리·API Dropdown 다중 모드), `canLink`, `templateCandidates`, `FormCanvas`, `settingSummary`, `labels`, `PropertyPanel`, `PreviewPane`, `InputsTab`.
 
+- 화면 확인·E2E(new_harness로 합친 뒤, 사용자 선택): S5 1440 / 820, S8 1440 / 1100 / 820. 태그 표시, 타입 설명 "목록에서 여러 개 선택", 스위치 정상. 콘솔 오류는 Draft 없는 발행 System의 404뿐(기존 동작).
+- 독립 검토(`harness/prompts/test-reviewer.md`, 사용자 확인 후 권장대로 반영): 막는 결함 없음.
+  - 고침: S8 고정 기본값 칸이 옵션 출처 없는 단일 Dropdown에서 여러 값을 받던 것(V028로 속성 정의가 다중이 됨. Vitest Red: `onChange` 호출 없음 → Green). Draft·버전 조회 경고와 공용 쿼리 편집 검사에서 후행 정의 읽기를 건너뜀.
+  - 테스트 추가(tests/db 6): 이전부터 맞지 않던 연결 제외(그 제외 코드를 끄면 `assert 409 == 200`으로 실패하는 것 확인), Item Section·후행 둘·한 후행 두 Input, 다중 → 단일 Dropdown(Link·Prefill), Scope 변경 때의 동작 고정, 단일 Button 고정 기본값 2개 400, 담당자 View·pivot SQL.
+  - 기록: plan 위험(단일 Button 기존 데이터, 옛 버전 Registration, 동시 발행, Scope 변경 문구, 성능), progress.md 열린 항목(회사 DB `V028` 적용과 사전 조회 SQL. 로컬 REG에서 실행해 0행 확인).
+
 ## 확인
+- `verify.py full`(worktree, frontend 커밋 뒤): 17/18. tests/db 838 passed, Vitest 1051 passed, build PASS. 실패는 링크 검사 1건(worktree에 git 밖 `design-references/` 없음).
+- `make e2e-stage S=p9zzi` 1 passed, `make e2e-smoke` 12 passed, 전체 회귀 `make e2e` 101 passed(마이그레이션·System Version 검사 변경이라 실행).
+- 독립 검토 후속 뒤: 관련 tests/db(versioning, systems, admin_queries, predecessors, link_sync, multi_dropdown) 157 passed, `verify.py focused` PASS 9/9(Vitest changed 145 passed).
 - frontend Green: typecheck·lint PASS, Vitest(InputRenderer + features/systems) 485 passed.
 - backend Green: ruff PASS, unit 590 passed, `test_multi_dropdown_api.py` 16 passed, 관련 tests/db 16개 파일 292 passed(versioning, predecessors, pr_predecessor, link_sync, registrations·rules·checks, defaults, ext, lookups, option_apis, version_apply, runtime, sync_query, systems, copy_values).
 - `verify.py quick`: 링크 검사 1건 실패는 worktree에 git 밖 `design-references/`가 없어서다(기존 링크). 그 폴더를 잠시 연결하면 링크 검사 PASS.
 
 ## 남은 일
-- 화면 확인 → E2E → `verify.py full` → 독립 검토.
+- `verify.py full` 다시(검토 후속 반영분 포함), 사용자 완료 확인, `p9zzi-done` 태그.
 
 ## 다음 할 일
-- E2E `e2e/p9zzi/` 시나리오를 쓰고, 화면을 1440 / 1100 / 820 px로 확인한다.
+- `verify.py full`을 돌리고 사용자에게 완료 확인을 받는다.
