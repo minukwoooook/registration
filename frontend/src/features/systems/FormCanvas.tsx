@@ -32,7 +32,7 @@ import { ItemAdder } from "../registrations/InputForm";
 import { COMMON, zonesOf, type Zone } from "../registrations/zones";
 import {
   canMoveInput,
-  getAttr,
+  isMulti,
   groupNodeId,
   moveGroupTo,
   moveInputTo,
@@ -69,8 +69,10 @@ type Props = {
 };
 
 const typeDescription = (i: EInput) =>
-  i.type === "BUTTON" && getAttr(i, "multi_yn")[0] === "Y"
-    ? "여러 개 선택"
+  isMulti(i)
+    ? i.type === "DROPDOWN"
+      ? "목록에서 여러 개 선택"
+      : "여러 개 선택"
     : TYPE_DESCRIPTION[i.type];
 type CanvasZone = Zone<ESection, EInput>;
 type CanvasProps = Props & { dragNode?: Node; dropRejected?: boolean };

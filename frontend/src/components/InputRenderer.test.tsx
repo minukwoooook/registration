@@ -466,3 +466,104 @@ describe("InputRenderer (fetched lists)", () => {
     expect(titles()).toEqual([]);
   });
 });
+
+describe("InputRenderer (multi-select Dropdown, P9zzi)", () => {
+  const multi = { key: "multi_yn", values: ["Y"] };
+  const titles = () =>
+    [...document.querySelectorAll(".ant-select-item-option")].map((o) => o.getAttribute("title"));
+  const staticDd: InputDef = {
+    ...base,
+    inputKey: "tags",
+    type: "DROPDOWN",
+    label: "Tags",
+    attrs: [{ key: "option_source", values: ["STATIC"] }, multi],
+    options: [
+      { value: "a", label: "Alpha" },
+      { value: "b", label: "Beta" },
+      { value: "c", label: "Gamma" },
+    ],
+  };
+  const apiDd: InputDef = {
+    ...base,
+    inputKey: "types",
+    type: "DROPDOWN",
+    label: "Issue Types",
+    attrs: [
+      { key: "option_source", values: ["API"] },
+      { key: "option_api_key", values: ["jira_issue_types"] },
+      multi,
+    ],
+  };
+
+  it("picks several static options and keeps them in the option order", async () => {
+    const onChange = vi.fn();
+    render(<InputRenderer input={staticDd} values={["c"]} onChange={onChange} />);
+    await userEvent.click(screen.getByLabelText(/Tags/));
+    await userEvent.click(await screen.findByTitle("Alpha"));
+    expect(onChange).toHaveBeenLastCalledWith(["a", "c"]);
+  });
+
+  it("shows every saved value of a static multi Dropdown", () => {
+    render(<InputRenderer input={staticDd} values={["a", "c"]} onChange={() => {}} />);
+    const field = screen.getByLabelText(/Tags/).closest(".ant-select")!;
+    expect(field).toHaveTextContent("Alpha");
+    expect(field).toHaveTextContent("Gamma");
+  });
+
+  it("narrows a static multi Dropdown by the typed text", async () => {
+    render(<InputRenderer input={staticDd} values={[]} onChange={() => {}} />);
+    await userEvent.type(screen.getByLabelText(/Tags/), "MM");
+    await waitFor(() => expect(titles()).toEqual(["Gamma"]));
+  });
+
+  it("picks several fetched options in the chosen order, narrowing by the typed text", async () => {
+    const onChange = vi.fn();
+    const loadOptions = vi.fn(async () => [
+      { value: "Bug", label: "Bug" },
+      { value: "Drop", label: "Drop" },
+      { value: "Defect", label: "Defect" },
+    ]);
+    const { rerender } = render(
+      <InputRenderer input={apiDd} values={[]} onChange={onChange} loadOptions={loadOptions} />,
+    );
+    await userEvent.click(screen.getByLabelText(/Issue Types/));
+    await userEvent.type(screen.getByLabelText(/Issue Types/), "dr");
+    await waitFor(() => expect(titles()).toEqual(["Drop"]));
+    await userEvent.click(screen.getByTitle("Drop"));
+    expect(onChange).toHaveBeenLastCalledWith(["Drop"]);
+    rerender(
+      <InputRenderer
+        input={apiDd}
+        values={["Drop"]}
+        onChange={onChange}
+        loadOptions={loadOptions}
+      />,
+    );
+    await userEvent.type(screen.getByLabelText(/Issue Types/), "bu");
+    await userEvent.click(await screen.findByTitle("Bug"));
+    expect(onChange).toHaveBeenLastCalledWith(["Drop", "Bug"]); // the chosen order
+  });
+
+  it("shows every saved value of a fetched multi Dropdown before its list loads", () => {
+    render(
+      <InputRenderer
+        input={apiDd}
+        values={["Drop", "Bug"]}
+        onChange={() => {}}
+        loadOptions={async () => []}
+      />,
+    );
+    const field = screen.getByLabelText(/Issue Types/).closest(".ant-select")!;
+    expect(field).toHaveTextContent("Drop");
+    expect(field).toHaveTextContent("Bug");
+  });
+
+  it("still takes one value on a single Dropdown", async () => {
+    const onChange = vi.fn();
+    const single = { ...staticDd, attrs: [{ key: "option_source", values: ["STATIC"] }] };
+    render(<InputRenderer input={single} values={["a"]} onChange={onChange} />);
+    await userEvent.click(screen.getByLabelText(/Tags/));
+    await userEvent.click(await screen.findByTitle("Beta"));
+    expect(onChange).toHaveBeenLastCalledWith(["b"]);
+  });
+});

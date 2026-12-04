@@ -80,6 +80,14 @@ describe("settingSummary — 값 규칙", () => {
     expect(settingSummary(multi, ctx).rules?.text).toBe("정적 목록 · 1개 · 다중 선택");
   });
 
+  it("Dropdown: 다중 선택이면 출처 뒤에 다중 선택 (P9zzi)", () => {
+    const multi = input("DROPDOWN", {
+      attrs: attrs({ option_source: ["STATIC"], multi_yn: ["Y"] }),
+      options: opts("a"),
+    });
+    expect(settingSummary(multi, ctx).rules?.text).toBe("정적 목록 · 1개 · 다중 선택");
+  });
+
   it("Checkbox: Action 없음 / SQL 검증 / 플러그인 표시명", () => {
     expect(settingSummary(input("CHECKBOX"), ctx).rules?.text).toBe("Action 없음");
     const sql = input("CHECKBOX", { attrs: attrs({ action_type: ["SQL"] }) });
@@ -191,6 +199,8 @@ describe("violationArea — 서버 오류가 가리키는 구역", () => {
     expect(at("DEFAULT_NOT_ALLOWED")).toEqual({ area: "default" });
     expect(at("DEFAULT_SOURCE_MISMATCH", "STATIC")).toEqual({ area: "default" });
     expect(at("LINK_TYPE_MISMATCH", "JIRA.out")).toEqual({ area: "link" });
+    // a successor's link: the multi switch is in the option settings (P9zzi)
+    expect(at("LINK_TARGET_MISMATCH", "ACME.t")).toEqual({ area: "rules" });
   });
 
   it("finds the query that holds the placeholder or uses the bind", () => {

@@ -143,6 +143,7 @@ function Field({
     control = (
       <QueryDropdown
         id={id}
+        multi={multi}
         values={shown}
         disabled={blocked}
         status={status}
@@ -164,17 +165,16 @@ function Field({
       />
     );
   } else if (input.type === "DROPDOWN" || editing) {
-    const many = input.type === "BUTTON" && multi;
     control = (
       <Select
         id={id}
         style={{ width: "100%" }}
-        mode={many ? "multiple" : undefined}
+        mode={multi ? "multiple" : undefined}
         allowClear={editing}
         open={editing ? undefined : false}
         disabled={off || undefined}
         status={status}
-        value={many ? shown : shown[0]}
+        value={multi ? shown : shown[0]}
         placeholder={fromQuery ? "Choose from query results" : missing ? "Required" : "Select"}
         options={options}
         {...SEARCH}
@@ -285,6 +285,7 @@ function useOptions(loadOptions?: () => Promise<RuntimeOption[]>, key = "") {
 
 function QueryDropdown({
   id,
+  multi,
   values,
   disabled,
   status,
@@ -293,6 +294,7 @@ function QueryDropdown({
   optionsKey,
 }: {
   id: string;
+  multi: boolean;
   values: string[];
   disabled: boolean;
   status?: "warning";
@@ -314,14 +316,16 @@ function QueryDropdown({
         allowClear
         disabled={disabled}
         status={status}
-        value={values[0]}
+        mode={multi ? "multiple" : undefined}
+        value={multi ? values : values[0]}
         placeholder="Choose from list"
         loading={q.loading}
         notFoundContent={q.loading ? <Spin size="small" /> : "No options"}
         options={options}
         {...SEARCH}
         onOpenChange={(open) => open && q.load()}
-        onChange={(v?: string) => onChange(v ? [v] : [])}
+        // A fetched list keeps the chosen order (spec.md → 다중 선택 값의 순서).
+        onChange={(v?: string | string[]) => onChange(v == null ? [] : Array.isArray(v) ? v : [v])}
       />
       {q.error && <Typography.Text type="danger">{q.error}</Typography.Text>}
     </>

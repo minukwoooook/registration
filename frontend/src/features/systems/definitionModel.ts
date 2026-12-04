@@ -109,6 +109,14 @@ export function getAttr(input: InputDef, key: string): string[] {
   return input.attrs.find((a) => a.key === key)?.values ?? [];
 }
 
+/** A Dropdown or Button with multi_yn = Y takes several values (spec.md → Input 타입; the
+ * server's InputDef.takes_many). Every multi-value rule asks this. */
+export function isMulti(input: InputDef): boolean {
+  return (
+    (input.type === "DROPDOWN" || input.type === "BUTTON") && getAttr(input, "multi_yn")[0] === "Y"
+  );
+}
+
 export function setAttr<T extends InputDef>(input: T, key: string, values: string[]): T {
   const others = input.attrs.filter((a) => a.key !== key);
   const exists = input.attrs.some((a) => a.key === key);
@@ -190,7 +198,8 @@ export function canLink(
   if (source.type === target.type) return source.multi === target.multi;
   return (
     target.type === "TEXT" &&
-    (source.type === "DROPDOWN" || (source.type === "BUTTON" && !source.multi))
+    (source.type === "DROPDOWN" || source.type === "BUTTON") &&
+    !source.multi
   );
 }
 
@@ -210,7 +219,7 @@ export function templateCandidates(state: EditorState, inputUid: string): Templa
     .filter((s) => s.subcatType === null || s === own)
     .flatMap((s) => s.inputs)
     .filter((i) => i.uid !== inputUid)
-    .filter((i) => !(i.type === "BUTTON" && getAttr(i, "multi_yn")[0] === "Y"))
+    .filter((i) => !isMulti(i))
     .map((i) => ({
       inputKey: i.inputKey,
       label: i.label,

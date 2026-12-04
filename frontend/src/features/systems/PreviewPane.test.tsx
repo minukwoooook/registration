@@ -543,6 +543,16 @@ describe("PreviewPane query defaults", () => {
     expect(await checked()).toEqual(["Mod 2", "Mod 3"]);
   });
 
+  it("fills a multi-select Dropdown with every query default row too (P9zzi)", async () => {
+    const { sqls } = mock([["m2"], ["m3"]]);
+    const state = button([{ key: "multi_yn", values: ["Y"] }]);
+    state[0].inputs[0] = { ...state[0].inputs[0], type: "DROPDOWN" };
+    renderAt(<PreviewPane state={state} querySqlById={sqls} subcatTypes={SUBCATS} scope="P" />);
+    await pickSample();
+    const field = screen.getByLabelText(/담당 모듈/).closest(".ant-select")!;
+    await waitFor(() => expect(field).toHaveTextContent(/m2.*m3/));
+  });
+
   it("keeps only the first query default for a single-choice Button", async () => {
     const { sqls } = mock([["m3"], ["m1"]]);
     renderAt(

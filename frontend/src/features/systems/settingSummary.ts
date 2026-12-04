@@ -1,7 +1,7 @@
 // Summaries on the folded detail settings of an S8 Input (plan P9zk → 접힌 머리의 요약).
 import type { InputTypeAttrDef } from "../../api/types";
 import { usedBinds } from "../../components/bindPreview";
-import { PARAM_PREFIX, getAttr, hasStaticOptions, type EInput } from "./definitionModel";
+import { PARAM_PREFIX, getAttr, hasStaticOptions, isMulti, type EInput } from "./definitionModel";
 
 export type SettingArea = "rules" | "link" | "default" | "key";
 
@@ -79,6 +79,8 @@ export function violationArea(
   if (own.some((d) => d.attrKey === detail))
     return { area: areaOfAttr(detail), ...(queryAttrs.includes(detail) ? { attr: detail } : {}) };
   if (REASON_AREA[f.reason]) return { area: REASON_AREA[f.reason] };
+  // A successor's link stops a multi change: the switch is in the option settings (P9zzi).
+  if (f.reason === "LINK_TARGET_MISMATCH") return { area: "rules" };
   if (f.reason.startsWith("LINK_")) return { area: "link" };
   const sqlOf = (key: string) =>
     input.querySql[key] ?? querySqlById[Number(getAttr(input, key)[0])] ?? "";
@@ -117,8 +119,8 @@ function rulesText(input: EInput, ctx: SummaryContext): string {
         : source === "API"
           ? apiName(input, ctx)
           : "옵션 출처 미설정";
-  if (input.type !== "BUTTON") return text;
-  return `${text} · ${getAttr(input, "multi_yn")[0] === "Y" ? "다중 선택" : "단일 선택"}`;
+  if (input.type !== "BUTTON") return isMulti(input) ? `${text} · 다중 선택` : text;
+  return `${text} · ${isMulti(input) ? "다중 선택" : "단일 선택"}`;
 }
 
 export type CardSummary = {

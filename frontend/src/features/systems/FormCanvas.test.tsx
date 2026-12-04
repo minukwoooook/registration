@@ -196,6 +196,28 @@ describe("FormCanvas", () => {
     expect(team.getByText("선택지를 쿼리로 가져옴")).toBeInTheDocument();
   });
 
+  it("names a multi-select Dropdown (P9zzi)", () => {
+    const dd = (key: string, label: string, multi: string): InputDef => ({
+      ...text(key, label),
+      type: "DROPDOWN",
+      attrs: [
+        { key: "option_source", values: ["STATIC"] },
+        { key: "multi_yn", values: [multi] },
+      ],
+      options: [{ value: "a", label: "A" }],
+    });
+    setup({
+      state: fromDefinition({
+        sections: [commonSection(dd("tags", "Tags", "Y"), dd("pick", "Pick", "N"))],
+      }),
+      typeNames: { DROPDOWN: "Dropdown" },
+    });
+    const tags = within(screen.getByRole("button", { name: "Tags" }));
+    expect(tags.getByText("Dropdown · 목록에서 여러 개 선택")).toBeInTheDocument();
+    const pick = within(screen.getByRole("button", { name: "Pick" }));
+    expect(pick.getByText("Dropdown · 목록에서 하나 선택")).toBeInTheDocument();
+  });
+
   it("says what an empty zone takes, and keeps empty Common as a place to drop", async () => {
     const p = setup({
       state: addGroup(

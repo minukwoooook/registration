@@ -98,6 +98,8 @@ const FIX: Record<string, (detail: string, attr: (key: string) => string) => str
     "Item별 Input Group의 값은 Common·Input Group의 Input에 연결할 수 없습니다.",
   LINK_SUBCAT_MISMATCH: () => "Item Type이 다른 Item별 Input Group끼리는 연결할 수 없습니다.",
   LINK_TYPE_MISMATCH: () => "연결한 선행 Input과 타입이 다릅니다. 같은 타입의 Input을 고르세요.",
+  LINK_TARGET_MISMATCH: (d) =>
+    `다른 System이 이 Input을 연결로 받고 있어 여러 개 선택 허용을 바꿀 수 없습니다(${d}). 후행 System의 연결을 먼저 바꾸세요.`,
   LINK_PR_TO_P: () =>
     "Revision마다(PR) 받는 선행의 Input은 Project마다 한 번(P) System에 연결할 수 없습니다.",
   LABEL_TOO_LONG: () => "Input 이름을 UTF-8 200바이트 이내로 줄이세요.",

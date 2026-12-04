@@ -65,6 +65,7 @@ import {
   chooseAttr,
   defaultSources,
   getAttr,
+  isMulti,
   hasStaticOptions,
   setAttr,
   visibleAttrs,
@@ -888,7 +889,7 @@ function LinkField({
   disabled: boolean;
   onInputChange: (next: EInput) => void;
 }) {
-  const multi = input.type === "BUTTON" && getAttr(input, "multi_yn")[0] === "Y";
+  const multi = isMulti(input);
   // A PR predecessor of a P System is guidance only (spec.md → PR 선행 → P 후행).
   const prOnly = scope === "P" ? sources.filter((s) => s.scope === "PR") : [];
   const options = sources
@@ -1082,7 +1083,7 @@ function AttrField({
     default:
       if (def.attrKey === "default_value" && hasStaticOptions(input)) {
         // A fixed default comes from the static options (screens.md → S8, P9zu).
-        const many = input.type === "BUTTON" && getAttr(input, "multi_yn")[0] === "Y";
+        const many = isMulti(input);
         const options = input.options
           .filter((o) => o.value)
           .map((o) => ({ value: o.value, label: o.label || o.value, title: o.label || o.value }));

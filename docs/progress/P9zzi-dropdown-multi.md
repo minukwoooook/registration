@@ -9,13 +9,17 @@
 - backend(테스트 먼저):
   - Red: unit 9 failed(예: `compatible(Port('DROPDOWN', True), Port('TEXT', False))`가 True, 다중 Dropdown 2값이 `MULTI_NOT_ALLOWED`, 단일 Input 고정 기본값 2개가 통과), `test_draft_validator_dependents.py`는 `Dependent` import 오류. tests/db `test_multi_dropdown_api.py` 12 failed(`KeyError ('DROPDOWN', 'multi_yn')`, `UNKNOWN_ATTR multi_yn`, 결정 9는 `assert 200 == 409`와 발행 성공).
   - 구현: `V028`, `InputDef.takes_many`(다중 판단 한 곳), `link_rules.compatible`, `value_rules`, `draft_validator`(링크·바인드·단일 기본값 여러 개·`LINK_TARGET_MISMATCH`), `versioning._dependents`, `registrations`, `ext`.
+- frontend(Vitest 먼저):
+  - Red: InputRenderer 4(다중 Dropdown 여러 값 선택·옵션 순서·고른 순서·저장값 표시), PropertyPanel 2(다중 Dropdown 고정 기본값 여러 개, 연결 원본 후보), definitionModel 2(Text ← 다중 Dropdown, `{{in.*}}` 후보), settingSummary 2(요약 "· 다중 선택", 오류 위치), labels 1(`LINK_TARGET_MISMATCH` 문구), FormCanvas 1(타입 설명), PreviewPane 1(기본값 쿼리 모든 행).
+  - 구현: `isMulti()`(다중 판단 한 곳), `InputRenderer`(직접 목록·쿼리·API Dropdown 다중 모드), `canLink`, `templateCandidates`, `FormCanvas`, `settingSummary`, `labels`, `PropertyPanel`, `PreviewPane`, `InputsTab`.
 
 ## 확인
+- frontend Green: typecheck·lint PASS, Vitest(InputRenderer + features/systems) 485 passed.
 - backend Green: ruff PASS, unit 590 passed, `test_multi_dropdown_api.py` 16 passed, 관련 tests/db 16개 파일 292 passed(versioning, predecessors, pr_predecessor, link_sync, registrations·rules·checks, defaults, ext, lookups, option_apis, version_apply, runtime, sync_query, systems, copy_values).
 - `verify.py quick`: 링크 검사 1건 실패는 worktree에 git 밖 `design-references/`가 없어서다(기존 링크). 그 폴더를 잠시 연결하면 링크 검사 PASS.
 
 ## 남은 일
-- frontend(Vitest 먼저) → 화면 확인 → E2E → `verify.py full` → 독립 검토.
+- 화면 확인 → E2E → `verify.py full` → 독립 검토.
 
 ## 다음 할 일
-- frontend: InputRenderer 다중 Dropdown, PropertyPanel 스위치·기본값, definitionModel, 요약 문구, 오류 문구의 Vitest를 먼저 쓴다.
+- E2E `e2e/p9zzi/` 시나리오를 쓰고, 화면을 1440 / 1100 / 820 px로 확인한다.

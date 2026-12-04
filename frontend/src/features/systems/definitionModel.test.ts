@@ -611,6 +611,9 @@ describe("canLink (spec.md → 선행 Input 연결)", () => {
     [src("BUTTON", null, true), "TEXT", false, null, false],
     [src("BUTTON", null, true), "BUTTON", true, null, true],
     [src("BUTTON"), "BUTTON", true, null, false], // Button: the same multi
+    [src("DROPDOWN", null, true), "DROPDOWN", true, null, true], // Dropdown too (P9zzi)
+    [src("DROPDOWN"), "DROPDOWN", true, null, false],
+    [src("DROPDOWN", null, true), "TEXT", false, null, false], // Text: a single Dropdown only
     [src("TEXT"), "DROPDOWN", false, null, false],
     [src("CHECKBOX"), "CHECKBOX", false, null, false],
     [src("TEXT"), "TEXT", false, "BLOCK", true], // 공통 → Item
@@ -831,5 +834,34 @@ describe("option API Inputs (P9zzh)", () => {
       { inputKey: "in0", label: "L0", jiraList: true },
       { inputKey: "in1", label: "L1" },
     ]);
+  });
+});
+
+describe("templateCandidates leaves out a multi-select Dropdown (P9zzi)", () => {
+  it("like a multi-select Button", () => {
+    const dd = (inputKey: string, multi: string): InputDef => ({
+      inputKey,
+      type: "DROPDOWN",
+      label: inputKey,
+      required: false,
+      attrs: [
+        { key: "option_source", values: ["STATIC"] },
+        { key: "multi_yn", values: [multi] },
+      ],
+      options: [],
+    });
+    const state = fromDefinition({
+      sections: [
+        {
+          sectionKey: "common",
+          name: "Common",
+          subcatType: null,
+          minItems: 0,
+          inputs: [dd("many", "Y"), dd("one", "N"), dd("me", "N")],
+        },
+      ],
+    });
+    const keys = templateCandidates(state, state[0].inputs[2].uid).map((c) => c.inputKey);
+    expect(keys).toEqual(["one"]);
   });
 });

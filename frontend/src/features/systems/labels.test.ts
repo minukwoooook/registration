@@ -102,6 +102,9 @@ describe("violationLabel (P9zx)", () => {
     expect(at("LINK_TYPE_MISMATCH", "JIRA.mods")).toBe(
       "실행 환경 · 연결한 선행 Input과 타입이 다릅니다. 같은 타입의 Input을 고르세요.",
     );
+    expect(at("LINK_TARGET_MISMATCH", "ACME.t")).toBe(
+      "실행 환경 · 다른 System이 이 Input을 연결로 받고 있어 여러 개 선택 허용을 바꿀 수 없습니다(ACME.t). 후행 System의 연결을 먼저 바꾸세요.",
+    );
     expect(at("PRED_NOT_LISTED", "JIRA.out")).toBe(
       "실행 환경 · 연결한 System이 선행 목록에 없습니다. 선후행 · 연결 탭에서 선행으로 추가하세요.",
     );

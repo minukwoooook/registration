@@ -318,6 +318,24 @@ describe("PropertyPanel", () => {
       expect(getAttrOf(last(onChange), "default_value")).toEqual(["B"]);
     });
 
+    it("picks several fixed defaults for a multi-select Dropdown, in the option order (P9zzi)", async () => {
+      const onChange = vi.fn();
+      const s = addInput(saved, saved[0].uid, { inputKey: "dd", type: "DROPDOWN", label: "DD" });
+      const start: EInput = {
+        ...s[0].inputs[1],
+        attrs: [{ key: "option_source", values: ["STATIC"] }, MULTI, STATIC_DEFAULT],
+        options: [opt("A"), opt("B"), opt("C")],
+      };
+      const defs = [...DEFS, d("DROPDOWN", "multi_yn", "여러 개 선택 허용", "YN", 3)];
+      render(<InputHarness start={start} onChange={onChange} defs={defs} />);
+      expect(screen.getByLabelText("여러 개 선택 허용")).toBeChecked();
+      await openArea("기본값");
+      await userEvent.click(screen.getByLabelText("기본값"));
+      await userEvent.click(await screen.findByTitle("C"));
+      await userEvent.click(await screen.findByTitle("A"));
+      expect(getAttrOf(last(onChange), "default_value")).toEqual(["A", "C"]);
+    });
+
     // The default source follows the option source (spec.md → 값의 출처와 기본값).
     const sourcesOffered = async () => {
       await userEvent.click(screen.getByLabelText("기본값 출처"));
@@ -1020,6 +1038,35 @@ describe("PropertyPanel · 선행 연결", () => {
     await openArea("선행 연결");
     return onChange;
   }
+
+  it("offers a multi-select Dropdown only the multi-select Dropdowns (P9zzi)", async () => {
+    const dd = (inputKey: string, label: string, multi: boolean) => ({
+      inputKey,
+      label,
+      type: "DROPDOWN",
+      multi,
+      subcatType: null,
+      required: false,
+    });
+    const sources: LinkSource[] = [
+      {
+        ...SOURCES[0],
+        inputs: [...SOURCES[0].inputs, dd("tags", "태그", true), dd("pick", "선택", false)],
+      },
+    ];
+    const start: EInput = {
+      ...saved[0].inputs[0],
+      type: "DROPDOWN",
+      attrs: [
+        { key: "option_source", values: ["STATIC"] },
+        { key: "multi_yn", values: ["Y"] },
+      ],
+    };
+    await show(start, vi.fn(), "edit", sources);
+    await userEvent.click(screen.getByLabelText("연결 원본"));
+    expect(await screen.findByTitle("Jira · 태그 (tags)")).toBeInTheDocument();
+    expect(screen.queryByTitle("Jira · 선택 (pick)")).not.toBeInTheDocument();
+  });
 
   it("points to the 선후행 · 연결 tab when there is no predecessor yet", async () => {
     await show(saved[0].inputs[0], vi.fn(), "edit", []);

@@ -23,6 +23,7 @@ import { zonesOf } from "../registrations/zones";
 import {
   API_PARAM_PREFIX,
   getAttr,
+  isMulti,
   itemGuideOf,
   type EInput,
   type ESection,
@@ -363,8 +364,7 @@ async function withQueryDefaults(
       const r = await runQuery(sample, "DEFAULT", sqls[0], null, bound);
       const col = r.columns.indexOf("VALUE");
       let found = r.rows.filter((row) => row[col] != null).map((row) => String(row[col]));
-      const multi = i.type === "BUTTON" && getAttr(i, "multi_yn")[0] === "Y";
-      found = multi ? [...new Set(found)] : found.slice(0, 1);
+      found = isMulti(i) ? [...new Set(found)] : found.slice(0, 1);
       const listed = new Set(
         queryOptions
           ? pairs(await runQuery(sample, "OPTION", sqls[1], null, bound)).map((o) => o.value)
