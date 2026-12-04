@@ -58,10 +58,10 @@
 
 - 검토 후속 커밋(`04946c1`) 뒤 `verify.py full`: 17/18. tests/db 822 passed, Vitest 1036 passed, build PASS. 실패는 lint 1건(`useOptions`에서 렌더 중 ref 갱신, `react-hooks/refs`) → `useEffect`로 옮겨 lint PASS, `verify.py focused` 6/6 PASS.
 - `make e2e-stage S=p9zzh`: 1 passed.
+- lint 수정(`81531c7`) 뒤 frontend full: lint·typecheck PASS, Vitest 1차 1035/1036(`InputsTab.test.tsx` P9zx 검토 이동 테스트 `waitFor` 시간 초과. 그 파일만 3회 50 passed) → 다시 전체 1036 passed, build PASS. backend는 `04946c1` 뒤 바뀌지 않아 그 full 결과(tests/db 822 passed)를 쓴다.
 
 ## 남은 일
-- 사용자 확인 후 완료 처리와 `p9zzh-done` 태그.
+- 없음. 완료(사용자 확인 2026-12-04), `p9zzh-done`.
 
 ## 다음 할 일
-- 사용자에게 완료 확인을 받는다.
-- 다음 단계: Dropdown 다중 선택 허용(사용자 선택 C, 새 단계로 계획).
+- 다음 단계 P9zzi Dropdown 다중 선택(별도 worktree에서 계획 중).
