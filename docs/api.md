@@ -299,7 +299,7 @@ Section과 Input은 System 정의(Draft 저장 형식)와 같은 모양이다. `
   "linkedUpdated": 3,
   "warnings": [ { "inputKey": "power_domain", "item": null, "reason": "DEFAULT_NOT_IN_OPTIONS" } ] }
 ```
-형식 오류는 칸마다 `{ inputKey, item, reason }`로 돌려주고 아무것도 저장하지 않는다. `reason`: `UNKNOWN_INPUT`, `UNKNOWN_ITEM`, `REGEX_MISMATCH`, `TOO_LONG`(4000바이트 초과), `NOT_IN_OPTIONS`(정적 옵션, 또는 쿼리 옵션·옵션 API 칸을 다시 받은 목록으로 확인한 결과. 대상은 값이 있고, 바뀌었거나 참조 Input이 바뀐 칸. [spec.md](spec.md#저장과-동시-편집)), `OPTIONS_UNAVAILABLE`(그 확인용 옵션 쿼리나 옵션 API가 실패), `MULTI_NOT_ALLOWED`, `DUPLICATE_VALUE`, `BAD_CHECKBOX_VALUE`(Checkbox는 `["Y"]` 또는 `[]`). Item 추가·삭제 오류는 `{ sectionKey, item, reason }`(`UNKNOWN_SECTION`, `UNKNOWN_ITEM`, `NOT_IN_LIST`(새로 추가하거나 다시 살리는 Block·Label Item이 목록 쿼리 결과에 없음), `LIST_UNAVAILABLE`(목록 쿼리 실패))이다. `values: []`는 칸을 비운다.
+형식 오류는 칸마다 `{ inputKey, item, reason }`로 돌려주고 아무것도 저장하지 않는다. `reason`: `UNKNOWN_INPUT`, `UNKNOWN_ITEM`, `REGEX_MISMATCH`, `TOO_LONG`(4000바이트 초과), `NOT_IN_OPTIONS`(정적 옵션, 또는 쿼리 옵션·옵션 API 칸을 다시 받은 목록으로 확인한 결과. 대상은 값이 있고, 바뀌었거나 참조 Input이 바뀐 칸. [spec.md](spec.md#저장과-동시-편집)), `OPTIONS_UNAVAILABLE`(그 확인용 옵션 쿼리나 옵션 API가 실패. 옵션 API 실패면 `detail`에 실패 메시지(Jira 이름 포함)를 넣는다), `MULTI_NOT_ALLOWED`, `DUPLICATE_VALUE`, `BAD_CHECKBOX_VALUE`(Checkbox는 `["Y"]` 또는 `[]`). Item 추가·삭제 오류는 `{ sectionKey, item, reason }`(`UNKNOWN_SECTION`, `UNKNOWN_ITEM`, `NOT_IN_LIST`(새로 추가하거나 다시 살리는 Block·Label Item이 목록 쿼리 결과에 없음), `LIST_UNAVAILABLE`(목록 쿼리 실패))이다. `values: []`는 칸을 비운다.
 
 요청의 `source`는 `USER`(생략 시 기본) 또는 `COPY`(값 불러오기 적용)만 받는다. Link Input을 바꾸려 하면 400(`reason: READ_ONLY`)이다. 저장 뒤 참조 값이 채워진 빈 기본값 칸은 서버가 채운다.
 

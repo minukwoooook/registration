@@ -253,6 +253,8 @@ function useOptions(loadOptions?: () => Promise<RuntimeOption[]>, key = "") {
   });
   const [loading, setLoading] = useState(false);
   const latest = useRef(0);
+  const current = useRef(key);
+  current.current = key;
   const mine = got.key === key;
   const options = mine ? got.options : undefined;
   const error = mine ? got.error : undefined;
@@ -264,6 +266,7 @@ function useOptions(loadOptions?: () => Promise<RuntimeOption[]>, key = "") {
     try {
       const list = await loadOptions();
       if (request !== latest.current) return undefined; // a newer request owns the list
+      if (current.current !== key) return undefined; // asked before a referenced value changed
       setGot({ key, options: list });
       return list;
     } catch (e) {

@@ -106,7 +106,10 @@ export function InputForm({
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
 
   const errorOf = new Map(
-    (errors ?? []).map((e) => [keyOf(e.inputKey ?? "", e.item ?? null), e.reason]),
+    (errors ?? []).map((e) => {
+      const text = REASON[e.reason] ?? e.reason;
+      return [keyOf(e.inputKey ?? "", e.item ?? null), e.detail ? `${text}: ${e.detail}` : text];
+    }),
   );
   const linkIssueOf = new Map(
     (form.linkIssues ?? []).map((l) => [keyOf(l.inputKey, l.item ?? null), l]),
@@ -266,7 +269,7 @@ export function InputForm({
               : undefined
           }
         />
-        {reason && <Typography.Text type="danger">{REASON[reason] ?? reason}</Typography.Text>}
+        {reason && <Typography.Text type="danger">{reason}</Typography.Text>}
       </div>
     );
   };

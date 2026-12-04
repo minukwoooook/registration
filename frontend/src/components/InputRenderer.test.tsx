@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type React from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -411,6 +411,40 @@ describe("InputRenderer (fetched lists)", () => {
     const select = screen.getByLabelText(/Project/).closest(".ant-select")!;
     await waitFor(() => expect(select).not.toHaveTextContent("Alpha"));
     expect(select).toHaveTextContent("ABC"); // the chosen value stays, without the old label
+  });
+
+  it("does not open a Button's list that was asked for before a referenced value changed", async () => {
+    const button: InputDef = {
+      ...api,
+      inputKey: "types",
+      type: "BUTTON",
+      label: "Issue Types",
+      attrs: [...api.attrs, { key: "multi_yn", values: ["Y"] }],
+    };
+    const first = deferred();
+    const loadOptions = vi
+      .fn()
+      .mockReturnValueOnce(first.promise)
+      .mockResolvedValueOnce([{ value: "Task", label: "Task" }]);
+    const field = (key: string) => (
+      <InputRenderer
+        input={button}
+        values={[]}
+        onChange={() => {}}
+        loadOptions={loadOptions}
+        optionsKey={key}
+      />
+    );
+    const { rerender } = render(field("ABC"));
+    const lookUp = () => userEvent.click(screen.getByRole("button", { name: "Look up Issue Types" }));
+    await lookUp(); // asked for Project ABC
+    rerender(field("XYZ")); // the Project changes while it loads
+    first.resolve([{ value: "Defect", label: "Defect" }]);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await lookUp(); // asked again, for XYZ
+    const dialog = await screen.findByRole("dialog", { name: "Issue Types" });
+    expect(within(dialog).getByLabelText("Task")).toBeInTheDocument();
   });
 
   it("leaves nothing to pick when the list fails, and shows why", async () => {

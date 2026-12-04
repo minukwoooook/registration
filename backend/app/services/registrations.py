@@ -751,8 +751,11 @@ def _check_query_options(
             pairs, _ = runtime.options(conn, ctx, inp, cell[1], after, user_id, calls)
         except runtime.InputsEmpty:
             pairs = []
-        except (QueryRejected, runtime.OptionApiFailed):
+        except QueryRejected:
             errors.append({**where, "reason": "OPTIONS_UNAVAILABLE"})
+            continue
+        except runtime.OptionApiFailed as e:  # names the failing Jira
+            errors.append({**where, "reason": "OPTIONS_UNAVAILABLE", "detail": e.message})
             continue
         if not set(values) <= {v for v, _ in pairs}:
             errors.append({**where, "reason": "NOT_IN_OPTIONS"})

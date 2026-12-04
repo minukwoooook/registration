@@ -294,6 +294,22 @@ describe("InputForm", () => {
     show(FORM, { errors: [{ inputKey: "jira_key", item: null, reason: "REGEX_MISMATCH" }] });
     expect(screen.getByText("Invalid format")).toBeInTheDocument();
   });
+
+  it("adds the server's detail to the reason, such as the Jira that failed", () => {
+    show(FORM, {
+      errors: [
+        {
+          inputKey: "jira_key",
+          item: null,
+          reason: "OPTIONS_UNAVAILABLE",
+          detail: "DS Jira could not be reached: timed out",
+        },
+      ],
+    });
+    expect(
+      screen.getByText("Couldn't check the options: DS Jira could not be reached: timed out"),
+    ).toBeInTheDocument();
+  });
 });
 
 // --- P5: queries and Actions run against the screen's current values ------------------------

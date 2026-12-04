@@ -36,6 +36,14 @@
     - `V027`의 `option_api_key` 정렬을 2로(조회 쿼리 자리, Button의 다중 선택 스위치보다 앞). 로컬 `REG`·`REG_E2E`에 이미 적용된 행은 UPDATE로 맞췄다.
   - 기존 테스트 변경: 문구 변경("쿼리나 API로")에 따른 기대 문구 3곳, `test_lookups_api.py`의 OPTION_SOURCE 기대값에 `API` 추가(+ option_api_key 라벨·순서 확인).
 
+- 2026-12-04: 구현 커밋 `575f808`. 독립 검토(`harness/prompts/test-reviewer.md`): 운영 코드 확정 결함 없음. 반영(사용자 확인).
+  - Jira redirect를 따라가지 않는다(토큰이 다른 주소로 가지 않게). Project 키 `.`·`..`는 호출하지 않는다. Red: `assert 200 == 302`, dot 키 호출됨.
+  - 저장의 `OPTIONS_UNAVAILABLE`(옵션 API 실패)에 `detail`로 실패 메시지(Jira 이름)를 넣고 S5에 사유 뒤에 보인다. Red: `KeyError: 'detail'`, Vitest 문구 없음.
+  - Button 목록을 불러오는 중 참조 값이 바뀌면 옛 결과로 창을 열지 않는다(`useOptions`). Red: 빈 대화상자가 열림.
+  - 테스트 보강: 401(헤더 없음·모르는 사용자, `/admin/option-apis`·`/test`·`/runtime/options`), 참조 체인 목록 조회도 연결 없이 호출, dev 끔·Jira 설정 없음이면 API 목록이 비고 Draft 거부, JIRA 인자 템플릿의 바인드 규칙(다중 Button, 다른 Item Section). 마지막 둘은 처음부터 통과(공백 보강).
+  - 수용하고 plan 위험에 기록: 타임아웃이 호출 전체 상한이 아님, 장애 때 요청 스레드 점유, ADMIN 시험 호출의 `revisionId` 소속 미확인.
+  - 문서: spec.md(타임아웃 설명, redirect 실패, 저장 오류 메시지), api.md(`OPTIONS_UNAVAILABLE`의 `detail`), plan 위험.
+
 ## 확인
 - `verify.py quick` PASS(3/3, 문서만 바뀜).
 - 새 테스트: unit 141 passed(옵션 API 검증·Jira·호출 재사용 포함), `tests/db/test_option_apis_api.py` 24 passed, 관련 tests/db(runtime, registration_checks, action_plugins, auth_adapter, versioning, codes) 함께 124 passed.
@@ -46,9 +54,11 @@
 - 화면(Playwright MCP, E2E 환경): S8 선택지 설정 1440 / 1100 / 820 px, 콘솔 오류 0. 1440px에서 출처 선택지가 잘리던 것과, 필수 인자가 비어도 "준비되었어요"로 나오던 것을 찾아 고쳤다.
 - 회사 Jira 응답 모양(사용자 확인 2026-12-03): `/rest/api/2/project` 항목에 `key`·`name`·`archived`, `/rest/api/2/project/{key}`의 `issueTypes[]`에 `name`·`subtask`가 있다.
 
+- 독립 검토 후속: unit(Jira 13, Draft 옵션 API 17) passed, `tests/db/test_option_apis_api.py` 27 passed, Vitest InputRenderer·InputForm 75 passed.
+
 ## 남은 일
-- 독립 검토(`REVIEW REQUIRED`: auth adapter, registrations, runtime, versioning, V027).
 - 사용자 확인 후 완료 처리와 `p9zzh-done` 태그.
 
 ## 다음 할 일
-- 독립 검토 여부를 사용자에게 묻고, 검토 후속을 반영한 뒤 `verify.py full`을 한 번 더 돌린다(1차 full 이후 Frontend와 V027을 고쳤다).
+- 검토 후속 반영 뒤 `verify.py full`과 `make e2e-stage S=p9zzh` 결과를 확인하고 사용자 확인을 받는다.
+- 다음 단계: Dropdown 다중 선택 허용(사용자 선택 C, 새 단계로 계획).

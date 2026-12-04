@@ -43,10 +43,20 @@ def connections_from_env(env: Mapping[str, str]) -> list[JiraConnection]:
     return out
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """A redirect comes back as its 3xx status: following it would send the token on."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_opener = urllib.request.build_opener(_NoRedirect)
+
+
 def _get_json(url: str, headers: dict[str, str]) -> tuple[int, Any]:
     req = urllib.request.Request(url, headers=headers)
     try:
-        with urllib.request.urlopen(req, timeout=TIMEOUT_S) as r:
+        with _opener.open(req, timeout=TIMEOUT_S) as r:
             return r.status, json.load(r)
     except urllib.error.HTTPError as e:
         return e.code, None
@@ -87,6 +97,8 @@ def make_apis(conns: list[JiraConnection], get_json: GetJson = _get_json) -> lis
     def issue_types(params: dict[str, str], ctx: OptionContext) -> list[tuple[str, str]]:
         c = connection(params)
         key = params.get("project_key", "")
+        if key in (".", ".."):  # kept by URL encoding: would be another path
+            raise OptionApiError(f"Jira project not found in {c.name}: {key}")
         status, body = fetch(c, "/rest/api/2/project/" + urllib.parse.quote(key, safe=""))
         if status == 404:
             raise OptionApiError(f"Jira project not found in {c.name}: {key}")

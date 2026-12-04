@@ -225,3 +225,17 @@ def test_a_jira_template_to_an_unknown_input_is_a_bind_error_not_a_rule_error():
         422,
         [("common", "proj", "BIND_NOT_ALLOWED", "in_ghost")],
     )
+
+
+def test_a_jira_template_follows_the_bind_rules_too():
+    # A multi-value Jira list Button, and a common Input reading an Item Section's Jira list.
+    multi = api_input(
+        "jira", "jira_instances", type="BUTTON", extra=[{"key": "multi_yn", "values": ["Y"]}]
+    )
+    for defn in (
+        d(common(multi, projects())),
+        d(common(projects()), block(jira_list(), subcat="UD")),
+    ):
+        status, fields = fails(defn, API_CTX)
+        assert status == 422
+        assert ("common", "proj", "BIND_NOT_ALLOWED", "in_jira") in fields

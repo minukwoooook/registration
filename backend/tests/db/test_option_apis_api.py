@@ -172,6 +172,38 @@ def test_the_list_and_the_test_are_admin_only(api, fake):
     assert r.status_code == 403
 
 
+@pytest.mark.parametrize("headers", [{}, {"X-User-Id": "ghost"}])
+def test_the_list_the_test_and_runtime_options_need_a_known_user(api, fake, headers):
+    assert api.get(APIS, headers=headers).status_code == 401
+    body = {"apiKey": "jira_instances", "params": {}}
+    assert api.post(f"{APIS}/test", json=body, headers=headers).status_code == 401
+    r = api.post(f"{RT}/options", json={"systemId": 1, "inputKey": "x"}, headers=headers)
+    assert r.status_code == 401
+    assert fake.calls == []
+
+
+def test_without_dev_fakes_or_jira_settings_there_is_no_option_api(admin_conn, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+    from tests.db.helpers import add_user, make_settings
+
+    monkeypatch.delenv("JIRA_INSTANCES", raising=False)
+    add_user(admin_conn, "adm01", "DESIGN_SYS", admin=True)
+    settings = make_settings().model_copy(update={"dev_plugins_enabled": False})
+    with TestClient(create_app(settings)) as client:
+        r = client.get(APIS, headers=ADMIN)
+        assert r.json() == {"apis": [], "jiraInstances": []}
+        s = create_system(client, "JN", "PR")
+        bad = api_input("proj", "jira_projects", ("jira", "DEV_A"))
+        r = put_draft(client, s["id"], section("common", bad))
+        assert r.status_code == 400
+        assert [(f["reason"], f["detail"]) for f in r.json()["fields"]] == [
+            ("BAD_VALUE", "option_api_key"),
+            ("UNKNOWN_ATTR", "option_api_param.jira"),  # no API, so no params either
+        ]
+
+
 # --- ADMIN test (S8 preview) -----------------------------------------------------------------
 
 
@@ -257,7 +289,7 @@ def test_the_form_lists_what_each_api_input_depends_on(api, system, project):
 # --- /runtime/options ------------------------------------------------------------------------
 
 
-def test_options_follow_the_chain_of_screen_values(api, system, project):
+def test_options_follow_the_chain_of_screen_values(api, system, project, fake):
     r = _options(api, _rt(system, project, "jira"))
     assert r.json()["options"] == [
         {"value": "T_A", "label": "Test Jira A"},
@@ -273,6 +305,7 @@ def test_options_follow_the_chain_of_screen_values(api, system, project):
     }
     r = _options(api, _rt(system, project, "types", {"jira": "T_A", "proj": "XYZ"}))
     assert [o["value"] for o in r.json()["options"]] == ["XYZ-Defect", "Drop"]
+    assert fake.busy == [0, 0]  # read from other Inputs, still called without a connection
 
 
 def test_options_need_the_referenced_inputs(api, system, project):
@@ -389,6 +422,10 @@ def test_a_failed_connection_is_not_called_again_in_the_same_save(api, reg, fake
     r = _save(api, reg["id"], *values, itemsAdded=items)
     assert r.status_code == 400
     assert len(fake.calls) == 1  # the first timeout; the rest of Jira A is not called
+    fields = r.json()["fields"]
+    assert {f["reason"] for f in fields} == {"OPTIONS_UNAVAILABLE"}
+    assert {f["item"] for f in fields} == {"CPU", "GPU"}
+    assert all("Test Jira A" in f["detail"] for f in fields)  # names the failing Jira
 
 
 def test_copying_values_is_blocked_while_jira_is_down(api, reg, fake):

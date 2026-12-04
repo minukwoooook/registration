@@ -130,3 +130,57 @@ def test_an_unexpected_response_fails():
     jira = FakeJira({"https://jira-a.example/rest/api/2/project": (200, {"not": "a list"})})
     with pytest.raises(OptionApiError):
         _apis(jira)["jira_projects"].run({"jira": "JIRA_A"}, CTX)
+
+
+def test_a_dot_project_key_fails_without_a_call():
+    # "." and ".." survive URL encoding and would call another path of the same Jira.
+    for key in (".", ".."):
+        jira = FakeJira({})
+        with pytest.raises(OptionApiError):
+            _apis(jira)["jira_issue_types"].run({"jira": "JIRA_A", "project_key": key}, CTX)
+        assert jira.calls == []
+
+
+class _Server:
+    """A local HTTP server: /moved redirects to /elsewhere, which records its headers."""
+
+    def __enter__(self):
+        import http.server
+        import threading
+
+        seen = self.seen = []
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.path == "/moved":
+                    self.send_response(302)
+                    self.send_header("Location", "/elsewhere")
+                    self.end_headers()
+                    return
+                seen.append(dict(self.headers))
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(b"[]")
+
+            def log_message(self, *args):
+                pass
+
+        self.httpd = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+        self.url = f"http://127.0.0.1:{self.httpd.server_port}"
+        return self
+
+    def __exit__(self, *exc):
+        self.httpd.shutdown()
+        self.httpd.server_close()
+
+
+def test_a_redirect_is_not_followed_so_the_token_stays_with_the_jira():
+    from app.option_apis.jira import _get_json
+
+    with _Server() as s:
+        status, _ = _get_json(f"{s.url}/moved", {"Authorization": "Bearer token-a"})
+        assert status == 302
+        assert s.seen == []  # the token was not sent on
+        assert _get_json(f"{s.url}/elsewhere", {})[0] == 200  # a plain call still works
