@@ -150,7 +150,7 @@ def inputs(conn: oracledb.Connection, system_code: str) -> ExtInputs:
                     label=i.label,
                     type=i.type,
                     required=i.required,
-                    multi=any(a.key == "multi_yn" and a.values[:1] == ["Y"] for a in i.attrs),
+                    multi=i.takes_many,
                 )
                 for i in s.inputs
             ],

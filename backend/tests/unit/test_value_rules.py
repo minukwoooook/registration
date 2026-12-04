@@ -49,6 +49,12 @@ def test_single_button_takes_one_value_multi_button_many_without_repeats():
     assert validate_values(multi, ["a", "a"]) == "DUPLICATE_VALUE"
 
 
+def test_a_multi_select_dropdown_takes_many_without_repeats():
+    multi = InputRules(type="DROPDOWN", regex=None, multi=True, options=None)
+    assert validate_values(multi, ["a", "b"]) is None
+    assert validate_values(multi, ["a", "a"]) == "DUPLICATE_VALUE"
+
+
 def test_static_options_limit_the_values():
     r = InputRules(type="DROPDOWN", regex=None, multi=False, options={"PD_MAIN", "PD_AUX"})
     assert validate_values(r, ["PD_MAIN"]) is None

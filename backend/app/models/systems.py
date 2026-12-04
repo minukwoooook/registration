@@ -60,6 +60,14 @@ class InputDef(CamelModel):
     reuse: ReuseDef | None = None
     input_group: str | None = None  # display-only zone of a common Section Input (ADR-0031)
 
+    @property
+    def takes_many(self) -> bool:
+        """A Dropdown or Button with multi_yn = Y: several values, one row each (spec.md →
+        Input 타입). Every multi-value rule asks this."""
+        return self.type in (InputType.DROPDOWN, InputType.BUTTON) and any(
+            a.key == "multi_yn" and a.values[:1] == ["Y"] for a in self.attrs
+        )
+
 
 # The common Section's name is fixed; it is also the Common zone's name (spec.md → Section).
 COMMON_SECTION_NAME = "Common"

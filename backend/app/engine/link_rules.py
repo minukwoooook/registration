@@ -8,22 +8,21 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class Port:
-    """The end of a link: an Input's type and, for a Button, whether it takes many values."""
+    """The end of a link: an Input's type and, for a Dropdown or Button, whether it takes many
+    values."""
 
     type: str
     multi: bool
 
 
 def compatible(src: Port, dst: Port) -> bool:
-    """Same type (a Button also the same multi), or Text taking a Dropdown or a single Button.
-    Checkbox never links."""
+    """Same type (a Dropdown or Button also the same multi), or Text taking a single Dropdown
+    or Button. Checkbox never links."""
     if "CHECKBOX" in (src.type, dst.type):
         return False
     if src == dst:
         return True
-    return dst.type == "TEXT" and (
-        src.type == "DROPDOWN" or (src.type == "BUTTON" and not src.multi)
-    )
+    return dst.type == "TEXT" and src.type in ("DROPDOWN", "BUTTON") and not src.multi
 
 
 def _ancestors(deps: dict, start, skip) -> set:

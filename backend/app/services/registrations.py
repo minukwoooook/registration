@@ -231,8 +231,7 @@ def _default(
             return [], False  # a failing default query leaves the cell empty
         col = result.columns.index("VALUE")
         found = [str(r[col]) for r in result.rows if r[col] is not None]
-        multi = inp.type == "BUTTON" and _attr(inp, "multi_yn")[:1] == ["Y"]
-        found = list(dict.fromkeys(found)) if multi else found[:1]
+        found = list(dict.fromkeys(found)) if inp.takes_many else found[:1]
     else:
         return [], False
     if not _query_options(inp):
@@ -612,7 +611,7 @@ def _apply(
         rules = InputRules(
             type=inp.type,
             regex=(_attr(inp, "regex") or [None])[0],
-            multi=_attr(inp, "multi_yn")[:1] == ["Y"],
+            multi=inp.takes_many,
             options=_static_options(inp),
         )
         reason = validate_values(rules, values)

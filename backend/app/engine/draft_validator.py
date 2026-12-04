@@ -74,6 +74,18 @@ class SyncRef:
 
 
 @dataclass(frozen=True)
+class Dependent:
+    """A Link/Prefill Input in another System's latest published version that reads one of
+    this System's Inputs (spec.md → 선후행 관계: 연결을 깨는 다중 선택 여부 변경)."""
+
+    source_key: str  # this System's Input
+    system_code: str
+    input_key: str
+    type: str
+    multi: bool
+
+
+@dataclass(frozen=True)
 class DraftContext:
     scope: Scope
     subcat_need_revision: dict[str, bool]  # SUBCAT_TYPE.TYPE_CODE -> NEED_REVISION_YN
@@ -91,6 +103,7 @@ class DraftContext:
     pr_predecessor_codes: frozenset[str] = frozenset()  # those of them with Scope PR
     sources: dict[tuple[str, str], SourceInput] = field(default_factory=dict)  # (code, key)
     sync_refs: tuple[SyncRef, ...] = ()  # the System's Sync Query statements
+    dependents: tuple[Dependent, ...] = ()  # other Systems' published links to this System
 
 
 Field = dict[str, str | None]
@@ -143,7 +156,9 @@ def _check_attr_values(sk: str, inp: InputDef, ctx: DraftContext) -> list[Field]
         if not a.values:
             out.append(_f(sk, inp.input_key, "EMPTY_ATTR", a.key))
             continue
-        if len(a.values) > 1 and not spec.multi:
+        if len(a.values) > 1 and (
+            not spec.multi or (a.key == "default_value" and not inp.takes_many)
+        ):  # several fixed defaults only for a multi-select Input
             out.append(_f(sk, inp.input_key, "MULTI_NOT_ALLOWED", a.key))
         for v in a.values:
             reason = _bad_value(a.key, v, spec, ctx)
@@ -421,6 +436,12 @@ def structure_violations(defn: Definition, ctx: DraftContext) -> list[Field]:
                 out.append(_f(sk, inp.input_key, reason, detail))
             if s.subcat_type is not None and inp.input_group is not None:
                 out.append(_f(sk, inp.input_key, "INPUT_GROUP_NOT_COMMON"))
+            for dep in ctx.dependents:
+                if dep.source_key == inp.input_key and not compatible(
+                    Port(inp.type, inp.takes_many), Port(dep.type, dep.multi)
+                ):
+                    detail = f"{dep.system_code}.{dep.input_key}"
+                    out.append(_f(sk, inp.input_key, "LINK_TARGET_MISMATCH", detail))
     return out + input_group_order_violations(defn)
 
 
@@ -488,8 +509,7 @@ def _link_violation(inp: InputDef, subcat_type: str | None, ctx: DraftContext) -
             return "LINK_ITEM_TO_COMMON"
         if src.subcat_type != subcat_type:
             return "LINK_SUBCAT_MISMATCH"
-    multi = inp.type == InputType.BUTTON and _first(_attrs(inp), "multi_yn") == "Y"
-    if not compatible(Port(src.type, src.multi), Port(inp.type, multi)):
+    if not compatible(Port(src.type, src.multi), Port(inp.type, inp.takes_many)):
         return "LINK_TYPE_MISMATCH"
     return None
 
@@ -558,7 +578,7 @@ def _input_places(defn: Definition) -> tuple[dict[str, tuple[str, bool]], set[st
     for s in defn.sections:
         for inp in s.inputs:
             where[inp.input_key] = (s.section_key, s.subcat_type is None)
-            if inp.type == InputType.BUTTON and _first(_attrs(inp), "multi_yn") == "Y":
+            if inp.takes_many:
                 multi.add(inp.input_key)
     return where, multi
 
@@ -575,7 +595,7 @@ def sync_bind_violations(
 ) -> list[tuple[str, str]]:
     """(reason, bind) for the binds a Sync Query statement may not use. `section_key` is the
     Item Section it runs for, None for once per Registration; `defn` is the latest definition.
-    Unlike other queries, multi-value Buttons may be bound (spec.md → Sync Query → 바인드)."""
+    Unlike other queries, multi-select Inputs may be bound (spec.md → Sync Query → 바인드)."""
     where, _ = _input_places(defn)
     out: list[tuple[str, str]] = []
     for b in binds:

@@ -239,3 +239,17 @@ def test_a_jira_template_follows_the_bind_rules_too():
         status, fields = fails(defn, API_CTX)
         assert status == 422
         assert ("common", "proj", "BIND_NOT_ALLOWED", "in_jira") in fields
+
+
+def test_a_jira_param_cannot_name_a_multi_select_jira_list():
+    # P9zzi 결정 4: like a multi-select Button, a multi-select Dropdown is not bound
+    many = api_input("jira", "jira_instances", extra=[{"key": "multi_yn", "values": ["Y"]}])
+    specs = {
+        **API_CTX.attr_specs,
+        "DROPDOWN": {**API_CTX.attr_specs["DROPDOWN"], "multi_yn": AttrSpec("YN", False, False)},
+    }
+    ctx = replace(API_CTX, attr_specs=specs)
+    assert fails(d(common(many, projects())), ctx) == (
+        422,
+        [("common", "proj", "BIND_NOT_ALLOWED", "in_jira")],
+    )

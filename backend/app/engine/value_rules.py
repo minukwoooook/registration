@@ -14,7 +14,7 @@ MAX_BYTES = 4000  # REG_VALUE.VALUE_TEXT VARCHAR2(4000 BYTE)
 class InputRules:
     type: str  # TEXT / DROPDOWN / BUTTON / CHECKBOX
     regex: str | None
-    multi: bool  # Button multi_yn
+    multi: bool  # a multi-select Dropdown or Button (InputDef.takes_many)
     options: set[str] | None  # static options; None when the list comes from a query
 
 
@@ -27,7 +27,7 @@ def validate_values(rules: InputRules, values: list[str]) -> str | None:
     """The reason the values cannot be saved, or None."""
     if rules.type == "CHECKBOX":
         return None if values in ([], ["Y"]) else "BAD_CHECKBOX_VALUE"
-    if len(values) > 1 and not (rules.type == "BUTTON" and rules.multi):
+    if len(values) > 1 and not rules.multi:
         return "MULTI_NOT_ALLOWED"
     if len(values) != len(set(values)):
         return "DUPLICATE_VALUE"

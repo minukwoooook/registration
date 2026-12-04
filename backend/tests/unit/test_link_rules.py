@@ -15,6 +15,7 @@ from app.engine.link_rules import (
 
 TEXT = Port("TEXT", False)
 DROPDOWN = Port("DROPDOWN", False)
+DROPDOWN_N = Port("DROPDOWN", True)
 BUTTON1 = Port("BUTTON", False)
 BUTTON_N = Port("BUTTON", True)
 CHECKBOX = Port("CHECKBOX", False)
@@ -33,6 +34,11 @@ CHECKBOX = Port("CHECKBOX", False)
         (BUTTON_N, TEXT, False),
         (TEXT, DROPDOWN, False),
         (DROPDOWN, BUTTON1, False),
+        (DROPDOWN_N, DROPDOWN_N, True),  # Dropdown: multi must match too (P9zzi)
+        (DROPDOWN, DROPDOWN_N, False),
+        (DROPDOWN_N, DROPDOWN, False),
+        (DROPDOWN_N, TEXT, False),  # Text takes only a single Dropdown
+        (DROPDOWN_N, BUTTON_N, False),
         (CHECKBOX, CHECKBOX, False),  # Checkbox never links
         (CHECKBOX, TEXT, False),
     ],

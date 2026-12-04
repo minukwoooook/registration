@@ -5,7 +5,8 @@ import oracledb
 from app.actions import registry as action_registry
 from app.api.errors import ApiError
 from app.engine import draft_validator
-from app.engine.draft_validator import AttrSpec, DraftContext, SourceInput
+from app.engine.draft_validator import AttrSpec, Dependent, DraftContext, SourceInput
+from app.engine.link_rules import Port, compatible
 from app.engine.query_executor import QueryPurpose
 from app.engine.version_diff import diff
 from app.models.systems import (
@@ -62,9 +63,8 @@ def build_context(
     for p in preds:
         for s in getattr(_latest_definition(conn, p.id), "sections", []):
             for i in s.inputs:
-                multi = any(a.key == "multi_yn" and a.values[:1] == ["Y"] for a in i.attrs)
                 sources[(p.code, i.input_key)] = SourceInput(
-                    i.type, multi, s.subcat_type, i.required
+                    i.type, i.takes_many, s.subcat_type, i.required
                 )
     return DraftContext(
         scope=scope,
@@ -86,7 +86,44 @@ def build_context(
         pr_predecessor_codes=frozenset(p.code for p in preds if p.scope == "PR"),
         sources=sources,
         sync_refs=sync_query.sync_refs(conn, system_id),
+        dependents=_dependents(conn, system_id),
     )
+
+
+def _dependents(conn: oracledb.Connection, system_id: int) -> tuple[Dependent, ...]:
+    """The other Systems' latest published Inputs that link to this System's Inputs. A link
+    that already does not fit this System's latest published version (made before the rule) is
+    left out: the rule refuses a change that breaks a link, and that successor's own Draft check
+    reports it."""
+    published = _latest_definition(conn, system_id)
+    now = {i.input_key: i for s in getattr(published, "sections", []) for i in s.inputs}
+    links = predecessors.current_links(
+        conn,
+        "AND src.SYSTEM_ID = :s AND v.SYSTEM_ID <> :s AND v.STATE = 'PUBLISHED'",
+        s=system_id,
+    )
+    out: list[Dependent] = []
+    for version_id in dict.fromkeys(link.version_id for link in links):
+        defn = repo.load_definition(conn, version_id)
+        inputs = {i.input_key: i for s in defn.sections for i in s.inputs}
+        for link in links:
+            if link.version_id == version_id:
+                inp = inputs[link.input_key]
+                src = now.get(link.source_input_key)
+                if src is not None and not compatible(
+                    Port(src.type, src.takes_many), Port(inp.type, inp.takes_many)
+                ):
+                    continue
+                out.append(
+                    Dependent(
+                        link.source_input_key,
+                        link.system_code,
+                        link.input_key,
+                        inp.type,
+                        inp.takes_many,
+                    )
+                )
+    return tuple(out)
 
 
 def _draft_or_404(conn: oracledb.Connection, system_id: int) -> int:

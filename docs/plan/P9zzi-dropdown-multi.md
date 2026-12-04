@@ -28,8 +28,9 @@
   - `app/engine/draft_validator.py`: Link 타입 호환(491), 바인드 대상 다중 판단(561), 단일 Dropdown 기본값 여러 개 검사(새로).
   - `app/engine/link_rules.py`: `compatible()`의 Text 예외를 단일 Dropdown만으로.
   - `app/services/registrations.py`: 기본값 쿼리 결과를 다중이면 모두 쓰는 곳(234).
-  - 결정 9: Draft 저장·발행 검사에 "후행 최신 발행 버전의 연결 호환" 검사를 더한다. 호환 판단은 `link_rules.compatible()` 하나를 쓴다.
-  - 이미 타입과 관계없이 `multi_yn`을 보는 곳(값 형식 검사 615, `versioning` 연결 원본, `ext`)은 테스트로만 확인한다.
+  - 결정 9: Draft 저장·발행 검사에 "후행 최신 발행 버전의 연결 호환" 검사를 더한다. 호환 판단은 `link_rules.compatible()` 하나를 쓴다. 이 규칙 전에 이미 선행의 최신 발행 버전과 맞지 않던 연결은 대상에서 뺀다(바꾸지 않은 Input 때문에 선행의 모든 Draft 저장이 막히지 않게. 그 후행의 Draft 저장이 `LINK_TYPE_MISMATCH`로 알린다).
+  - `app/engine/value_rules.py`: 저장 값 개수 검사가 Button만 다중으로 보던 곳(구현 중 발견).
+  - 이미 타입과 관계없이 `multi_yn`을 보는 곳(값 형식 검사 615, `versioning` 연결 원본, `ext`)도 같은 판단 함수(`InputDef.takes_many`)를 쓰게 하고 테스트로 확인한다.
 - Frontend:
   - `InputRenderer.tsx`: 직접 목록 Dropdown과 `QueryDropdown`에 다중 모드. 직접 목록이면 옵션 순서로 저장한다.
   - `PropertyPanel.tsx`: Dropdown의 스위치, 고정 기본값을 여러 개 고르기(891, 1085).
@@ -73,7 +74,7 @@
   - 저장: 다중 Dropdown 직접 목록(옵션 순서), 쿼리·API(고른 순서), 단일 Dropdown 2개 거부, 재확인에서 일부 값이 목록에 없을 때.
   - 기본값: 고정 여러 개, 쿼리 여러 행.
   - Link·Prefill: 다중 Dropdown 복사.
-  - Sync 바인드: 다중 Dropdown 값이 `,`로 이어짐.
+  - Sync 바인드: 실행 때 값을 잇는 곳(`sync_rules`)은 타입을 보지 않으므로, Draft 검사(unit)로 다중 Dropdown 참조 허용만 확인한다.
   - `test_lookups_api.py`: Dropdown 속성 정의에 `multi_yn`.
   - 외부 조회 API: 다중 Dropdown 값이 배열.
 - Vitest
