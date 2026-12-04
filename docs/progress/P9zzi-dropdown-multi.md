@@ -26,9 +26,10 @@
 - frontend Green: typecheck·lint PASS, Vitest(InputRenderer + features/systems) 485 passed.
 - backend Green: ruff PASS, unit 590 passed, `test_multi_dropdown_api.py` 16 passed, 관련 tests/db 16개 파일 292 passed(versioning, predecessors, pr_predecessor, link_sync, registrations·rules·checks, defaults, ext, lookups, option_apis, version_apply, runtime, sync_query, systems, copy_values).
 - `verify.py quick`: 링크 검사 1건 실패는 worktree에 git 밖 `design-references/`가 없어서다(기존 링크). 그 폴더를 잠시 연결하면 링크 검사 PASS.
+- 독립 검토 후속 커밋(`776e4df`) 뒤 `verify.py full`: 17/18. tests/db 844 passed, build PASS, 나머지 PASS. 실패는 Vitest 1건(`SystemEditPage.test.tsx` P9zx 첫 발행 뒤 버전 탭 테스트, 문구 대기 시간 초과. 그 파일만 3회 14 passed) → frontend 전체 다시: Vitest 1052 passed, build PASS. 전체 실행에서만 나는 실패로 progress.md 열린 항목에 기록.
 
 ## 남은 일
-- `verify.py full` 다시(검토 후속 반영분 포함), 사용자 완료 확인, `p9zzi-done` 태그.
+- 없음. 완료(사용자 확인 2026-12-04), `p9zzi-done`.
 
 ## 다음 할 일
-- `verify.py full`을 돌리고 사용자에게 완료 확인을 받는다.
+- 없음. 회사 DB `V028` 적용은 progress.md 열린 항목을 따른다.
