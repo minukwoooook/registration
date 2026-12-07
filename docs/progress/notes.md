@@ -2,6 +2,11 @@
 
 단계에 속하지 않는 날짜별 작업과 작은 변경(단계 등록 기준은 [루트 CLAUDE.md](../../CLAUDE.md) → Rules everywhere)의 기록이다. 작은 변경은 제목과 1~3줄로 적는다. 단계별 기록은 같은 폴더의 `PN-*.md`.
 
+## 외부 조회 API의 브라우저 호출 허용: `/ext/*`에만 CORS (2026-12-07)
+
+[ADR-0043](../adr/0043-ext-api-browser-cors.md). `main.py`의 `ExtCors`가 `/api/v1/ext/`에만 CORSMiddleware를 거친다(localhost·127.0.0.1 모든 포트 + `CORS_ALLOWED_ORIGINS`, GET·Authorization만, credentials 없음). `.env.example`·`docker-compose.yml`에 예시 origin 2개. api.md·architecture.md·ADR-0041 갱신.
+검사: 허용 origin preflight가 405로 먼저 실패함을 확인 → `tests/unit/test_ext_cors.py` 15/15, `tests/db/test_ext_api.py` 40/40, `verify.py focused` 15/15 PASS, 로컬 backend에 curl로 헤더 확인.
+
 ## S3·S12·S8 상위 화면 링크: 화살표 없이 목적지로 (2026-11-26)
 
 P9zza의 S4·S5 방식대로 `← Project System 현황`(S3·S12)과 `← System 목록`(S8)을 아이콘 + `Project System 현황으로`/`System 목록으로`(접근 가능한 이름 "… 이동")로 바꿨다. 공용 `components/ParentLink.tsx`(ProjectHubLink도 이를 씀), embed S12의 [← 돌아가기]는 실제 뒤로라 유지. screens.md 공통 규칙·S1/S3·S12·S8, spec.md 2곳 갱신. 검사: 바뀐 이름으로 Vitest 먼저 실패 확인 → 관련 Vitest 836/836, E2E p2·p7·p9zv 11/11, `verify.py focused`, 1440·1100·820px 화면 확인(콘솔 오류 0).

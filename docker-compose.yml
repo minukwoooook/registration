@@ -40,6 +40,7 @@ services:
       <<: *db-env
       INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-local-dev-token}
       EXTERNAL_API_TOKEN: ${EXTERNAL_API_TOKEN:-local-ext-token}  # /api/v1/ext (ADR-0041)
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-https://dept-tool-a.example.com,https://dept-tool-b.example.com}  # /api/v1/ext browser callers (ADR-0043); samples, localhost always allowed
       MAIL_LINK_BASE: http://localhost:5173/dev-shell/reg  # mail deep links (portal /common/v3/reg in the company, ADR-0022)
       MAIL_ALLOWED_DOMAINS: samsung.com,partner.sec.co.kr,partner.samsung.com,example.com  # local only: example.com for the seed users
       DEV_CLOCK_ENABLED: "true"  # local only: POST /internal/dev/clock (D7)

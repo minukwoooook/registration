@@ -2,6 +2,8 @@ import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from starlette.middleware.cors import CORSMiddleware
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app import mail
 from app.actions import registry as action_registry
@@ -53,12 +55,35 @@ def _lifespan(settings: Settings):
     return _run
 
 
+EXT_PATH = "/api/v1/ext/"
+LOCALHOST_ORIGIN = r"https?://(localhost|127\.0\.0\.1)(:\d+)?"
+
+
+class ExtCors:
+    """CORS for /api/v1/ext/* only (ADR-0043); every other path passes through untouched."""
+
+    def __init__(self, app: ASGIApp, origins: str) -> None:
+        self.app = app
+        self.cors = CORSMiddleware(
+            app,
+            allow_origins=[o.strip() for o in origins.split(",") if o.strip()],
+            allow_origin_regex=LOCALHOST_ORIGIN,  # full match
+            allow_methods=["GET"],
+            allow_headers=["Authorization"],
+        )
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        ext = scope["type"] == "http" and scope["path"].startswith(EXT_PATH)
+        await (self.cors if ext else self.app)(scope, receive, send)
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     configure_logging()
     settings = settings or Settings()
     mail.configure(settings.mail_link_base, mail.parse_domains(settings.mail_allowed_domains))
     app = FastAPI(title="Project-System Registration", lifespan=_lifespan(settings))
     install_error_handlers(app)
+    app.add_middleware(ExtCors, origins=settings.cors_allowed_origins)
     if settings.dev_clock_enabled:  # local only (D7)
         app.include_router(dev.router)
     app.include_router(jobs.router)

@@ -21,7 +21,7 @@
 ## Consequences
 
 - 누가 호출했는지 구분할 수 없다. 키가 새면 모든 System의 값이 보이고, 키를 바꾸면 모든 호출 시스템을 함께 고쳐야 한다(사용자 수용).
-- 호출하는 쪽은 키를 서버 설정에만 두어야 한다(브라우저 코드나 git에 넣지 않는다).
+- 호출하는 쪽은 키를 서버 설정에만 두어야 한다(브라우저 코드나 git에 넣지 않는다). 브라우저 호출은 [ADR-0043](0043-ext-api-browser-cors.md)으로 허용했다(키 노출을 수용).
 - Project Code와 Revision 이름이 바뀌면 호출하는 쪽의 매핑이 깨진다(embed와 같다, [ADR-0037](0037-system-page-popup-embed.md)).
 - `updatedSince` 증분 조회로는 삭제된 Registration을 알 수 없다.
 - View 정의가 바뀌면 API 응답도 함께 바뀐다. View를 바꾸는 단계는 이 API 테스트도 함께 돌린다.

@@ -124,6 +124,7 @@ flowchart LR
 | 배치 | 스크립트로 내부 API 호출 | Airflow DAG |
 | Jira 연동 (`JIRA_BASE_URL`, `JIRA_TOKEN`) | 없음(Jira 플러그인 미등록) | Jira Server 주소, `at.sec` 계정의 PAT |
 | Jira 옵션 API 연결 (`JIRA_INSTANCES`=`JIRA_A,JIRA_B,…`, 키마다 `JIRA_A_URL`, `JIRA_A_NAME`, `JIRA_A_TOKEN`) | 가짜 연결 2개(로컬 설정에서만 등록되는 가짜 옵션 API) | Jira Data Center(10.3 이상) 5개의 주소, 표시 이름, `at.sec` PAT. 목록에 있는 키의 URL·토큰이 없으면 시작할 때 멈춘다. **연결 키는 저장된 값에 들어가므로 바꾸지 않는다.** Checkbox용 `JIRA_BASE_URL`과는 따로다 |
+| 외부 조회 API 브라우저 허용 origin (`CORS_ALLOWED_ORIGINS`, 콤마 구분, [ADR-0043](adr/0043-ext-api-browser-cors.md)) | 예시 2개(`https://dept-tool-a.example.com`, `https://dept-tool-b.example.com`). localhost는 설정 없이 늘 허용 | 부서 시스템 origin. 비밀이 아니므로 k8s ConfigMap에 넣는다. 바꾸면 Pod를 재시작한다(시작할 때 읽음). Ingress에서는 CORS를 켜지 않는다(헤더가 두 번 붙으면 브라우저가 거부) |
 | System 담당자 계정 | `REG_OWNER`(docker-init이 만들고 `db/dev`가 View 권한을 줌) | 담당자 계정마다 `db/grants/owner_views.sql` 템플릿으로 권한 부여 |
 
 - 이관할 때는 `db/dev`를 적용하지 않는다. 마이그레이션 적용 후 스모크 테스트로 확인한다.

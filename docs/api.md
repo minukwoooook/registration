@@ -175,6 +175,8 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 ### 외부 조회
 부서 시스템이 호출한다(P9zzg, [ADR-0041](adr/0041-external-read-api-shared-token.md)). 읽기만 하고, 조회는 담당자 View([erd.md](erd.md#8-system-담당자-제공-view))와 같은 기준이다. `Authorization: Bearer <EXTERNAL_API_TOKEN>`이 없거나 틀리면, 또는 서버에 키가 설정되지 않았으면 401 `UNAUTHENTICATED`다. `Bearer`는 이 표기 그대로 쓴다. `{systemCode}`는 `SYSTEM_CODE`이고, 없는 System이면 404다. 사용 중지된 System도 조회할 수 있다.
 
+브라우저에서도 호출할 수 있다([ADR-0043](adr/0043-ext-api-browser-cors.md)). `/ext/*`에만 CORS를 적용하고, 허용 origin은 `localhost`·`127.0.0.1`(모든 포트)과 `CORS_ALLOWED_ORIGINS`에 적은 origin이다. `GET`과 `Authorization` 헤더만 허용하며 쿠키는 쓰지 않는다. preflight(OPTIONS)는 키 없이 응답한다.
+
 | 메서드 · 경로 | 용도 |
 |---|---|
 | `GET /ext/systems/{systemCode}/registrations?status=&updatedSince=` | 그 System의 Registration 목록과 값. `status`는 여러 번 줄 수 있고(`INCOMPLETE`, `IN_PROGRESS`, `DONE`, `DEACTIVATED`), 없으면 `IN_PROGRESS`만 돌려준다. `updatedSince`(ISO 8601, 시간대 없음)를 주면 값·상태·지원 기간이 그 시각 이후(같은 시각 포함)에 바뀐 건만 돌려준다. 알 수 없는 상태나 틀린 시각 형식은 400 `VALIDATION_FAILED`다. |

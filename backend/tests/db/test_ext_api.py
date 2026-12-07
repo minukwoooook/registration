@@ -122,6 +122,19 @@ def test_the_key_is_required_and_no_user_id_is_needed(api, system):
     assert r.json()["registrations"]
 
 
+def test_a_browser_call_from_an_allowed_origin_can_read_the_answer(api, system):
+    """CORS (ADR-0043): the allow header is on the 200 and the 401; the key is still checked."""
+    origin = {"Origin": "http://localhost:3000"}
+    r = api.get(f"{EXT}/DVFS/registrations", headers={**origin, **KEY})
+    assert r.status_code == 200
+    assert r.headers["access-control-allow-origin"] == "http://localhost:3000"
+    r = api.get(f"{EXT}/DVFS/registrations", headers=origin)
+    assert r.status_code == 401
+    assert r.headers["access-control-allow-origin"] == "http://localhost:3000"
+    r = api.get(f"{EXT}/DVFS/registrations", headers={"Origin": "https://evil.example.com", **KEY})
+    assert "access-control-allow-origin" not in r.headers
+
+
 def test_the_internal_token_and_the_ext_key_do_not_open_each_other(api, system):
     r = api.get(f"{EXT}/DVFS/registrations", headers={"Authorization": "Bearer test-token"})
     assert r.status_code == 401
