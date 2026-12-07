@@ -5,6 +5,7 @@ import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react
 import { ApiError, apiFetch } from "../../api/client";
 import { useLookups } from "../../api/lookups";
 import type { ErpProject, ErpSearch, PlmName, ProjectOut } from "../../api/types";
+import { CODE_TOOLTIP, PLACEHOLDER } from "./fieldHints";
 
 type Fields = {
   code: string;
@@ -36,7 +37,7 @@ const rowKey = (e: ErpProject, i: number) => e.plmCode ?? `${e.code}#${i}`;
 
 // S3 신규 모드 (/projects/new): pick an ERP Project to fill the form (its PLM values are locked
 // unless the row lacks them; NickName and code stay editable), or enter a LOCAL one. All six
-// are required. The PRA Date starts from the ERP row's and is never locked (ADR-0028). Saving
+// are required, except the two PLM values of a LOCAL one (PLM may not have it yet, P9zzj). The PRA Date starts from the ERP row's and is never locked (ADR-0028). Saving
 // opens the hub. `?plmCode=` starts with that ERP row chosen (a link from another system, P9s).
 // `?plmName=` opens the Project with that name, or starts with its ERP rows (P9zh).
 export function ProjectNewPage() {
@@ -149,7 +150,10 @@ function NewProject() {
   const editing = local || picked != null;
   // An ERP value is locked where the chosen row has one.
   const locked = (k: "productType" | "plmName" | "plmCode") => !local && !!picked?.row[k];
-  const complete = Object.values(fields).every((v) => !!v?.trim());
+  const plmRequired = !local;
+  const complete = Object.entries(fields).every(
+    ([k, v]) => !!v?.trim() || (!plmRequired && (k === "plmCode" || k === "plmName")),
+  );
 
   // Replaced, so going back does not land on the link again.
   if (namedIds.length === 1) return <Navigate to={`/projects/${namedIds[0]}`} replace />;
@@ -271,17 +275,19 @@ function NewProject() {
                 }))}
               />
             </Form.Item>
-            <Form.Item label="PLM Project Name" htmlFor="p-plm-name" required>
+            <Form.Item label="PLM Project Name" htmlFor="p-plm-name" required={plmRequired}>
               <Input
                 id="p-plm-name"
+                placeholder={PLACEHOLDER.plmName}
                 value={fields.plmName ?? ""}
                 disabled={locked("plmName")}
                 onChange={(e) => set({ plmName: e.target.value || null })}
               />
             </Form.Item>
-            <Form.Item label="PLM Project Code" htmlFor="p-plm-code" required>
+            <Form.Item label="PLM Project Code" htmlFor="p-plm-code" required={plmRequired}>
               <Input
                 id="p-plm-code"
+                placeholder={PLACEHOLDER.plmCode}
                 value={fields.plmCode ?? ""}
                 disabled={locked("plmCode")}
                 onChange={(e) => set({ plmCode: e.target.value || null })}
@@ -290,13 +296,15 @@ function NewProject() {
             <Form.Item label="Project NickName" htmlFor="p-name" required>
               <Input
                 id="p-name"
+                placeholder={PLACEHOLDER.name}
                 value={fields.name}
                 onChange={(e) => set({ name: e.target.value })}
               />
             </Form.Item>
-            <Form.Item label="Project Code" htmlFor="p-code" required>
+            <Form.Item label="Project Code" htmlFor="p-code" required tooltip={CODE_TOOLTIP}>
               <Input
                 id="p-code"
+                placeholder={PLACEHOLDER.code}
                 value={fields.code}
                 onChange={(e) => set({ code: e.target.value })}
               />

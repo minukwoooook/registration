@@ -161,10 +161,10 @@
 ## 3. Project 허브 (Project와 Revision 추가)
 
 - 신규 Project: 전사 목록에서 검색해 선택하면 값이 자동으로 채워진다. 목록에 없으면 직접 입력한다(LOCAL). [ADR-0027](adr/0027-erp-link-by-plm-code-free-project-code.md)
-  - 입력 항목(순서대로)은 Product Type, PLM Project Name, PLM Project Code, Project NickName, Project Code, PRA Date(달력)이고 ERP·LOCAL 모두 6개 필수다.
+  - 입력 항목(순서대로)은 Product Type, PLM Project Name, PLM Project Code, Project NickName, Project Code, PRA Date(달력)이다. ERP는 6개 모두 필수다. LOCAL은 PLM Project Name과 PLM Project Code를 비워 둘 수 있다(PLM에 아직 Project가 없을 때). 나중에 PLM에 생기면 허브의 편집에서 채우고, 그 PLM Project Code가 전사에 있으면 ERP가 된다(아래 '편집'). [P9zzj](plan/P9zzj-local-optional-plm.md)
   - PRA Date는 지원 기간의 기본 종료일이다(4장 '지원 기간'). 전사 행을 고르면 그 행의 PRA로 미리 채우고 고칠 수 있다(잠그지 않는다). 전사 값이 비어 있으면 빈 달력이고 입력해야 저장된다. [ADR-0028](adr/0028-support-end-by-project-pra-date.md)
   - 전사 행을 고르면 Product Type, PLM Project Name, PLM Project Code는 전사 값으로 고정되고(그 칸의 전사 값이 비어 있으면 입력한다), Project NickName과 Project Code는 고칠 수 있다.
-  - 전사 행이 이미 등록되었는지는 PLM Project Code로 판단한다. 같은 PLM Project Code는 두 Project가 쓸 수 없다. 같은 Project Code의 변형은 각각 등록할 수 있다(Project Code는 다르게).
+  - 전사 행이 이미 등록되었는지는 PLM Project Code로 판단한다. 같은 PLM Project Code는 두 Project가 쓸 수 없다(비어 있는 것은 여럿이어도 된다). 같은 Project Code의 변형은 각각 등록할 수 있다(Project Code는 다르게).
   - Milestone·Revision 후보·알람은 우리 Project Code로 전사 데이터를 찾는다. Project Code를 전사와 다르게 고치면 그 Project에는 전사 Milestone이 없다. Related Team은 자동으로 정하지 않는다. 생성 직후에는 비어 있고, ADMIN이 매핑하면 그때부터 그 팀의 "내 팀" Project가 된다.
 - 전사 Project에서 가져온 값과 전사의 현재 값이 다르면 "Differs from PLM"를 표시하고 [Compare & resync](대화상자 확인 버튼 "Update from PLM")를 제공한다. [ADR-0003](adr/0003-snapshot-erp-project.md)
 - 상단에 [Project Systems]를 둔다(PM 화면은 영어, [ADR-0040](adr/0040-pm-screens-in-english.md)). 누르면 목록의 필터, 상세 필터·현황 요약의 펼침, 스크롤이 복원된다.

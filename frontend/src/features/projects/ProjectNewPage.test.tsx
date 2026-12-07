@@ -207,6 +207,62 @@ describe("ProjectNewPage (S3 신규 모드)", () => {
     );
   });
 
+  it("leaves the PLM values optional for a LOCAL project (P9zzj)", async () => {
+    base([]);
+    const sent = capturePost(8);
+    renderAt(tree, "/projects/new");
+    await userEvent.click(screen.getByRole("button", { name: "Not in PLM · Enter manually" }));
+    const required = LABELS.filter((l) =>
+      screen.getByText(l, { selector: "label" }).classList.contains("ant-form-item-required"),
+    );
+    expect(required).toEqual(["Product Type", "Project NickName", "Project Code", "PRA Date"]);
+    await pickProductType("SoC");
+    await userEvent.type(screen.getByLabelText("Project NickName"), "Thetis");
+    await userEvent.type(screen.getByLabelText("Project Code"), "S5X9999");
+    fireEvent.change(screen.getByLabelText("PRA Date"), { target: { value: "2027-03-31" } });
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(sent.body).toEqual({
+        code: "S5X9999",
+        name: "Thetis",
+        source: "LOCAL",
+        productType: "SOC",
+        plmCode: null,
+        plmName: null,
+        praDate: "2027-03-31",
+      }),
+    );
+  });
+
+  it("still needs the PLM values an ERP row lacks", async () => {
+    base([{ ...ERP, plmName: null }]);
+    renderAt(tree, "/projects/new");
+    await userEvent.click(screen.getByLabelText("Search PLM Projects"));
+    await userEvent.click(await screen.findByTitle("PLM-0020 · B-Sensor"));
+    expect(screen.getByLabelText("PLM Project Name")).toHaveValue("");
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    await userEvent.type(screen.getByLabelText("PLM Project Name"), "Line");
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+  });
+
+  it("shows an example in each field and what the Project Code is for (P9zzj)", async () => {
+    base([]);
+    renderAt(tree, "/projects/new");
+    await userEvent.click(screen.getByRole("button", { name: "Not in PLM · Enter manually" }));
+    expect(screen.getByLabelText("PLM Project Name")).toHaveAttribute(
+      "placeholder",
+      "e.g. PG-xxx, xxx-B01, xxx-D01",
+    );
+    expect(screen.getByLabelText("PLM Project Code")).toHaveAttribute(
+      "placeholder",
+      "e.g. RGExxxx-01CS",
+    );
+    expect(screen.getByLabelText("Project NickName")).toHaveAttribute("placeholder", "e.g. Thetis");
+    expect(screen.getByLabelText("Project Code")).toHaveAttribute("placeholder", "e.g. S5x9999");
+    await userEvent.hover(screen.getByLabelText("About Project Code"));
+    expect(await screen.findByText("The code used in the Perforce depot path")).toBeInTheDocument();
+  });
+
   it("points to the existing project when the ERP project is already registered", async () => {
     base([{ ...ERP, registeredProjectId: 9 }]);
     renderAt(tree, "/projects/new");
@@ -298,10 +354,11 @@ describe("ProjectNewPage (S3 신규 모드)", () => {
     expect(screen.getByLabelText("PLM Project Name")).toHaveValue("Gamma Line");
   });
 
-  it("marks all six fields as required, in order", async () => {
-    base([]);
+  it("marks all six fields as required for an ERP project, in order", async () => {
+    base();
     renderAt(tree, "/projects/new");
-    await userEvent.click(screen.getByRole("button", { name: "Not in PLM · Enter manually" }));
+    await userEvent.click(screen.getByLabelText("Search PLM Projects"));
+    await userEvent.click(await screen.findByTitle(ERP_ITEM));
     const els = LABELS.map((l) => screen.getByText(l, { selector: "label" }));
     els.forEach((el) => expect(el).toHaveClass("ant-form-item-required"));
     // Labels come in this order on the page.

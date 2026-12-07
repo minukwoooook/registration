@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from app.compat import StrEnum
 from app.models.base import CamelModel
@@ -62,9 +62,15 @@ class ProjectIn(CamelModel):
     name: str = Field(min_length=1, max_length=200)
     source: ProjectSource
     product_type: str = Field(min_length=1, max_length=50)
-    plm_code: str = Field(min_length=1, max_length=50)
-    plm_name: str = Field(min_length=1, max_length=200)
+    # Required for ERP (checked by the endpoint); a LOCAL Project may not be in PLM yet (P9zzj).
+    plm_code: str | None = Field(default=None, max_length=50)
+    plm_name: str | None = Field(default=None, max_length=200)
     pra_date: date
+
+    @field_validator("plm_code", "plm_name")
+    @classmethod
+    def _blank_is_none(cls, v: str | None) -> str | None:
+        return v if v and v.strip() else None
 
 
 class ProjectPatch(CamelModel):

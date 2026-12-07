@@ -87,7 +87,8 @@ flowchart LR
     P9zzf --> P9zzg[P9zzg 외부 조회 API]
     P9zzg --> P9zzh[P9zzh 옵션 출처 API]
     P9zzh --> P9zzi[P9zzi Dropdown 다중 선택]
-    P9zzi --> P10
+    P9zzi --> P9zzj[P9zzj LOCAL PLM 값 선택 · 입력 예시]
+    P9zzj --> P10
     P10 --> P11[P11 배치 연동 · Airflow]
 ```
 
@@ -218,6 +219,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 | P9zzg. 외부 조회 API | [plan/P9zzg-external-read-api.md](plan/P9zzg-external-read-api.md) |
 | P9zzh. 옵션 출처 API (Jira Project · Issue Type 목록) | [plan/P9zzh-option-api.md](plan/P9zzh-option-api.md) |
 | P9zzi. Dropdown 다중 선택 | [plan/P9zzi-dropdown-multi.md](plan/P9zzi-dropdown-multi.md) |
+| P9zzj. LOCAL PLM 값 선택 · 입력 예시 | [plan/P9zzj-local-optional-plm.md](plan/P9zzj-local-optional-plm.md) |
 
 ## P10. 이관 준비 · 전체 회귀
 

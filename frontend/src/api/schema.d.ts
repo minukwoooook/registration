@@ -3464,9 +3464,9 @@ export interface components {
             /** Producttype */
             productType: string;
             /** Plmcode */
-            plmCode: string;
+            plmCode?: string | null;
             /** Plmname */
-            plmName: string;
+            plmName?: string | null;
             /**
              * Pradate
              * Format: date

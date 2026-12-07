@@ -62,17 +62,53 @@ def _body(code, name="x", source="LOCAL", **fields):
     }
 
 
-def test_new_project_needs_all_six_fields(api):
+def test_new_local_project_needs_four_fields(api):
+    """The PLM values are optional for LOCAL: PLM may not have the Project yet (P9zzj)."""
     r = api.post(BASE, json={"code": "L1", "name": "x", "source": "LOCAL"}, headers=PM)
     assert r.status_code == 400
-    assert {f["field"] for f in r.json()["fields"]} == {
-        "productType",
-        "plmCode",
-        "plmName",
-        "praDate",
-    }
-    r = api.post(BASE, json=_body("L1", plmName=""), headers=PM)
+    assert {f["field"] for f in r.json()["fields"]} == {"productType", "praDate"}
+    r = api.post(BASE, json=_body("L1", name=""), headers=PM)
     assert r.status_code == 400
+
+
+@pytest.mark.parametrize("empty", [None, "", "  "])
+def test_new_erp_project_needs_its_plm_values(api, erp, empty):
+    body = _body("PRJ1", source="ERP", plmCode=empty, plmName=empty)
+    r = api.post(BASE, json=body, headers=PM)
+    assert r.status_code == 400
+    assert r.json()["fields"] == [
+        {"field": "plmCode", "reason": "REQUIRED"},
+        {"field": "plmName", "reason": "REQUIRED"},
+    ]
+
+
+def test_local_project_without_plm_values_stores_null(api, admin_conn):
+    """Left out, empty and null all store NULL, and NULL PLM codes may repeat (P9zzj)."""
+    body = _body("L1")
+    del body["plmCode"], body["plmName"]
+    ids = [
+        api.post(BASE, json=body, headers=PM),
+        api.post(BASE, json=_body("L2", plmCode="", plmName=""), headers=PM),
+        api.post(BASE, json=_body("L3", plmCode=None, plmName="  "), headers=PM),
+    ]
+    assert [r.status_code for r in ids] == [201, 201, 201], [r.json() for r in ids]
+    assert {r.json()["source"] for r in ids} == {"LOCAL"}
+    with admin_conn.cursor() as cur:
+        cur.execute("SELECT PROJECT_CODE, PLM_CODE, PLM_NAME FROM R_PROJECT ORDER BY 1")
+        assert cur.fetchall() == [("L1", None, None), ("L2", None, None), ("L3", None, None)]
+    card = _hub(api, ids[0].json()["id"])
+    assert (card["plmCode"], card["plmName"], card["erpRowMissing"]) == (None, None, False)
+
+
+def test_local_project_gets_its_plm_values_later_and_becomes_erp(api, erp):
+    r = api.post(BASE, json=_body("L1", plmCode=None, plmName=None), headers=PM)
+    pid = r.json()["id"]
+    r = api.patch(f"{BASE}/{pid}", json={"plmName": "Later"}, headers=PM)
+    assert (r.status_code, r.json()["source"]) == (200, "LOCAL")
+    r = api.patch(f"{BASE}/{pid}", json={"plmCode": "PLM-PRJ2"}, headers=PM)
+    assert (r.status_code, r.json()["source"]) == (200, "ERP")
+    card = _hub(api, pid)
+    assert (card["plmCode"], card["plmName"]) == ("PLM-PRJ2", "Later")
 
 
 def test_erp_source_needs_an_erp_plm_code(api, erp):

@@ -22,6 +22,7 @@ import { ApiError, apiFetch } from "../../api/client";
 import type { Lookups, ProjectCard } from "../../api/types";
 import { C, TITLE } from "../../app/theme";
 import { removesRegistrations } from "./hubRows";
+import { CODE_TOOLTIP, PLACEHOLDER } from "./fieldHints";
 
 // Compared/resynced ERP fields (spec.md → Project 허브).
 const FIELD_LABEL: Record<string, string> = {
@@ -348,6 +349,7 @@ function EditDialog({ card, lookups, onDone, onCancel }: DialogProps & { lookups
         <Form.Item label="PLM Project Name" htmlFor="e-plm-name">
           <Input
             id="e-plm-name"
+            placeholder={PLACEHOLDER.plmName}
             value={v.plmName ?? ""}
             disabled={lockedInEdit(card, "plmName")}
             onChange={(e) => set({ plmName: e.target.value || null })}
@@ -356,21 +358,33 @@ function EditDialog({ card, lookups, onDone, onCancel }: DialogProps & { lookups
         <Form.Item label="PLM Project Code" htmlFor="e-plm-code">
           <Input
             id="e-plm-code"
+            placeholder={PLACEHOLDER.plmCode}
             value={v.plmCode ?? ""}
             disabled={lockedInEdit(card, "plmCode")}
             onChange={(e) => set({ plmCode: e.target.value || null })}
           />
         </Form.Item>
         <Form.Item label="Project NickName" htmlFor="e-name" required>
-          <Input id="e-name" value={v.name} onChange={(e) => set({ name: e.target.value })} />
+          <Input
+            id="e-name"
+            placeholder={PLACEHOLDER.name}
+            value={v.name}
+            onChange={(e) => set({ name: e.target.value })}
+          />
         </Form.Item>
         <Form.Item
           label="Project Code"
           htmlFor="e-code"
           required
+          tooltip={CODE_TOOLTIP}
           extra="This change is recorded in history."
         >
-          <Input id="e-code" value={code} onChange={(e) => setCode(e.target.value)} />
+          <Input
+            id="e-code"
+            placeholder={PLACEHOLDER.code}
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+          />
         </Form.Item>
         <Form.Item
           label="PRA Date"

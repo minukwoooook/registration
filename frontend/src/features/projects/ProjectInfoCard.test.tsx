@@ -167,6 +167,22 @@ describe("ProjectInfoCard", () => {
     ]);
   });
 
+  it("shows the same examples and Project Code help as the new form (P9zzj)", async () => {
+    const dialog = within(await openEdit({ ...CARD, source: "LOCAL" }));
+    expect(dialog.getByLabelText("PLM Project Name")).toHaveAttribute(
+      "placeholder",
+      "e.g. PG-xxx, xxx-B01, xxx-D01",
+    );
+    expect(dialog.getByLabelText("PLM Project Code")).toHaveAttribute(
+      "placeholder",
+      "e.g. RGExxxx-01CS",
+    );
+    expect(dialog.getByLabelText("Project NickName")).toHaveAttribute("placeholder", "e.g. Thetis");
+    expect(dialog.getByLabelText("Project Code")).toHaveAttribute("placeholder", "e.g. S5x9999");
+    await userEvent.hover(dialog.getByLabelText("About Project Code"));
+    expect(await screen.findByText("The code used in the Perforce depot path")).toBeInTheDocument();
+  });
+
   it("locks the ERP values of a linked ERP project, but never the PRA Date", async () => {
     const dialog = await openEdit();
     for (const l of LOCKED) expect(within(dialog).getByLabelText(l)).toBeDisabled();

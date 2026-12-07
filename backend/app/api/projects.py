@@ -138,6 +138,16 @@ def create(
     conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
+    if body.source == "ERP":
+        plm = {"plmCode": body.plm_code, "plmName": body.plm_name}
+        missing = [f for f, v in plm.items() if not v]
+        if missing:
+            raise ApiError(
+                400,
+                "VALIDATION_FAILED",
+                "Enter the PLM values",
+                [{"field": f, "reason": "REQUIRED"} for f in missing],
+            )
     values = hub.erp_values(conn, body.plm_code)
     if body.source == "ERP":
         if values is None:
@@ -153,7 +163,8 @@ def create(
     existing = projects.id_by_code(conn, body.code)
     if existing is not None:
         raise _code_in_use(existing)
-    _check_plm_code_free(conn, body.plm_code, None)
+    if body.plm_code:
+        _check_plm_code_free(conn, body.plm_code, None)
     project_id = projects.insert(conn, body, user.user_id)  # Related Teams: ADMIN maps them later
     defaults.register_for_project(conn, project_id, user)
     return _out(project_or_404(conn, project_id))
