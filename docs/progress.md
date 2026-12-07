@@ -87,6 +87,7 @@
 | [P9zzi Dropdown 다중 선택](plan/P9zzi-dropdown-multi.md) | 완료 | 2026-12-04 | `p9zzi-done` |
 | [P9zzj LOCAL PLM 값 선택 · 입력 예시](plan/P9zzj-local-optional-plm.md) | 완료 | 2026-12-07 | `p9zzj-done` |
 | [P9zzk 외부 조회 API: Project 목록](plan/P9zzk-ext-project-list.md) | 완료 | 2026-12-07 | `p9zzk-done` |
+| [P9zzl 외부 조회 API: System 목록](plan/P9zzl-ext-system-list.md) | 완료 | 2026-12-07 | `p9zzl-done` |
 | P10 이관 준비 | 대기 | | |
 | P11 배치 연동 (Airflow) | 대기 | | |
 
