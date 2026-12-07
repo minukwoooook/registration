@@ -1704,6 +1704,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ext/systems": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Systems */
+        get: operations["list_systems_api_v1_ext_systems_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2535,6 +2552,23 @@ export interface components {
             scope: components["schemas"]["Scope"];
             /** Systemgroup */
             systemGroup: string | null;
+        };
+        /** ExtSystemList */
+        ExtSystemList: {
+            /** Systems */
+            systems: components["schemas"]["ExtSystemListed"][];
+        };
+        /** ExtSystemListed */
+        ExtSystemListed: {
+            /** Systemcode */
+            systemCode: string;
+            /** Systemname */
+            systemName: string;
+            scope: components["schemas"]["Scope"];
+            /** Systemgroup */
+            systemGroup: string | null;
+            /** Inuse */
+            inUse: boolean;
         };
         /** FormInput */
         FormInput: {
@@ -9001,6 +9035,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExtProjectList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_systems_api_v1_ext_systems_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtSystemList"];
                 };
             };
             /** @description Validation Error */

@@ -616,3 +616,81 @@ def test_projects_and_revisions_are_read_in_one_read_only_snapshot(admin_conn, p
         with conn.cursor() as cur, pytest.raises(oracledb.DatabaseError, match="ORA-01456"):
             cur.execute("UPDATE R_PROJECT SET STATUS = STATUS WHERE 1 = 0")
         conn.rollback()
+
+
+# --- System list (P9zzl) ----------------------------------------------------------------------
+
+SYSTEMS = "/api/v1/ext/systems"
+
+
+@pytest.fixture
+def systems(api, admin_conn):
+    """ZETA (P, published, group Core), BETA (PR, never published, in use, group Infra),
+    ALPHA (PR, never published, no group, out of use)."""
+    publish_system(api, "ZETA", "P", section("common", text_input("k")))
+    create_system(api, "BETA", "PR", group="Infra")
+    create_system(api, "ALPHA", "PR")
+    with admin_conn.cursor() as cur:
+        cur.execute(
+            "UPDATE R_SYS_SYSTEM SET USE_YN = 'N', SYSTEM_GROUP = NULL WHERE SYSTEM_CODE = 'ALPHA'"
+        )
+    admin_conn.commit()
+
+
+def test_the_system_list_needs_the_key(api, systems):
+    assert api.get(SYSTEMS).status_code == 401
+    assert api.get(SYSTEMS, headers={"Authorization": "Bearer wrong"}).status_code == 401
+    assert api.get(SYSTEMS, headers=PM).status_code == 401
+    r = api.get(SYSTEMS, headers={"Authorization": "Bearer test-token"})  # the internal token
+    assert r.status_code == 401
+    assert r.json()["code"] == "UNAUTHENTICATED"
+
+
+def test_without_a_configured_key_the_system_list_is_refused(admin_conn):
+    settings = make_settings().model_copy(update={"external_api_token": ""})
+    with TestClient(create_app(settings)) as client:
+        assert client.get(SYSTEMS, headers={"Authorization": "Bearer "}).status_code == 401
+
+
+def test_every_system_is_listed_by_code_out_of_use_included(api, systems):
+    r = api.get(SYSTEMS, headers=KEY)  # no X-User-Id
+    assert r.status_code == 200, r.json()
+    assert r.json() == {
+        "systems": [
+            {
+                "systemCode": "ALPHA",
+                "systemName": "ALPHA name",
+                "scope": "PR",
+                "systemGroup": None,
+                "inUse": False,
+            },
+            {
+                "systemCode": "BETA",
+                "systemName": "BETA name",
+                "scope": "PR",
+                "systemGroup": "Infra",
+                "inUse": True,
+            },
+            {
+                "systemCode": "ZETA",
+                "systemName": "ZETA name",
+                "scope": "P",
+                "systemGroup": "Core",
+                "inUse": True,
+            },
+        ]
+    }
+
+
+def test_no_systems_is_an_empty_list(api):
+    r = api.get(SYSTEMS, headers=KEY)
+    assert r.status_code == 200
+    assert r.json() == {"systems": []}
+
+
+def test_a_listed_code_opens_the_system_routes(api, systems):
+    for s in api.get(SYSTEMS, headers=KEY).json()["systems"]:
+        r = api.get(f"{SYSTEMS}/{s['systemCode']}/registrations", headers=KEY)
+        assert r.status_code == 200, r.json()
+        keys = ("systemCode", "systemName", "scope", "systemGroup")
+        assert r.json()["system"] == {k: s[k] for k in keys}

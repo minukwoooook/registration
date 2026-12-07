@@ -17,6 +17,7 @@ from app.models.ext import (
     ExtRegistrationList,
     ExtRegistrationOne,
     ExtStatus,
+    ExtSystemList,
 )
 from app.services import ext as service
 
@@ -31,6 +32,12 @@ def require_key(request: Request, authorization: str | None = Header(default=Non
 
 router = APIRouter(prefix="/ext/systems/{system_code}", dependencies=[Depends(require_key)])
 projects_router = APIRouter(prefix="/ext/projects", dependencies=[Depends(require_key)])
+systems_router = APIRouter(prefix="/ext/systems", dependencies=[Depends(require_key)])
+
+
+@systems_router.get("", response_model=ExtSystemList)
+def list_systems(conn: oracledb.Connection = Depends(get_conn, scope="function")):
+    return service.system_list(conn)
 
 
 @projects_router.get("", response_model=ExtProjectList)

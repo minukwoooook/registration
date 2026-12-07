@@ -90,6 +90,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         option_apis.router,
         ext.router,
         ext.projects_router,
+        ext.systems_router,
     ):
         app.include_router(router, prefix="/api/v1")
 

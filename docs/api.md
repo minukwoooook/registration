@@ -180,6 +180,7 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 | `GET /ext/systems/{systemCode}/registrations?status=&updatedSince=` | 그 System의 Registration 목록과 값. `status`는 여러 번 줄 수 있고(`INCOMPLETE`, `IN_PROGRESS`, `DONE`, `DEACTIVATED`), 없으면 `IN_PROGRESS`만 돌려준다. `updatedSince`(ISO 8601, 시간대 없음)를 주면 값·상태·지원 기간이 그 시각 이후(같은 시각 포함)에 바뀐 건만 돌려준다. 알 수 없는 상태나 틀린 시각 형식은 400 `VALIDATION_FAILED`다. |
 | `GET /ext/systems/{systemCode}/registrations/{projectCode}?revision=` | 단건 확인. 상태에 상관없이 그 Registration을 목록의 한 건과 같은 모양으로 돌려주고, 없으면 404다. PR System에 `revision`이 없거나 P System에 `revision`이 있으면 400 `VALIDATION_FAILED`다. |
 | `GET /ext/systems/{systemCode}/inputs` | 최신 발행 버전의 Section·Input 정의. 발행된 버전이 없으면 `versionNo: null`, `sections: []`. |
+| `GET /ext/systems` | 모든 System(사용 중지 포함), System Code 순(P9zzl). 한 건은 `systemCode`, `systemName`, `scope`, `systemGroup`(없으면 null), `inUse`(사용 여부). 필터와 증분 조회는 없다. |
 | `GET /ext/projects` | 이 시스템에서 관리하는 Project(`R_PROJECT`) 전체, Project Code 순(P9zzk). 필터와 증분 조회는 없다. |
 
 - 값은 Input Key마다 **문자열 배열**이다(단일 값도 배열, 다중 값은 `VALUE_SEQ` 순서). 값이 없는 Input은 키가 없다. 버전에서 빠진 Input의 값과 삭제된 Item의 값은 넣지 않는다. Link 값은 들어간다.

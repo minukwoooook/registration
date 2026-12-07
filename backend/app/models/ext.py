@@ -16,6 +16,14 @@ class ExtSystem(CamelModel):
     system_group: str | None
 
 
+class ExtSystemListed(ExtSystem):
+    in_use: bool
+
+
+class ExtSystemList(CamelModel):
+    systems: list[ExtSystemListed]
+
+
 class ExtItem(CamelModel):
     section: str
     subcat_type: str

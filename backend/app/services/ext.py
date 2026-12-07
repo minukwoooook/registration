@@ -17,6 +17,8 @@ from app.models.ext import (
     ExtRegistrationOne,
     ExtSection,
     ExtSystem,
+    ExtSystemList,
+    ExtSystemListed,
 )
 from app.models.systems import Scope, SystemOut
 from app.repositories import ext as repo
@@ -42,6 +44,16 @@ def _ext_system(s: SystemOut) -> ExtSystem:
     return ExtSystem(
         system_code=s.system_code, system_name=s.system_name, scope=s.scope,
         system_group=s.system_group,
+    )
+
+
+def system_list(conn: oracledb.Connection) -> ExtSystemList:
+    """Every System, out of use included (its Registrations stay readable), by System Code."""
+    return ExtSystemList(
+        systems=[
+            ExtSystemListed(**_ext_system(s).model_dump(), in_use=s.use)
+            for s in systems.list_all(conn)
+        ]
     )
 
 
