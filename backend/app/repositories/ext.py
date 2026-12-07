@@ -99,3 +99,44 @@ def values(
             binds,
         )
         return [ValueRow(*r) for r in cur.fetchall()]
+
+
+class ProjectRow(NamedTuple):
+    project_id: int
+    code: str
+    name: str
+    product_type: str | None
+    product_type_name: str | None  # None when the code is not in PRODUCT_TYPE
+    plm_code: str | None
+    plm_name: str | None
+    pra_date: datetime | None
+    source: str
+    status: str
+    created_at: datetime
+    updated_at: datetime
+
+
+def projects(conn: oracledb.Connection) -> list[ProjectRow]:
+    """Every Project (no owner view covers them, ADR-0041), by Project Code."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT p.PROJECT_ID, p.PROJECT_CODE, p.PROJECT_NAME, p.PRODUCT_TYPE_CODE, t.NAME,"
+            " p.PLM_CODE, p.PLM_NAME, p.PRA_DATE, p.SOURCE, p.STATUS, p.CREATED_AT, p.UPDATED_AT"
+            " FROM R_PROJECT p"
+            " LEFT JOIN PRODUCT_TYPE t ON t.PRODUCT_TYPE_CODE = p.PRODUCT_TYPE_CODE"
+            " ORDER BY p.PROJECT_CODE"
+        )
+        return [ProjectRow(*r) for r in cur.fetchall()]
+
+
+def revision_names(conn: oracledb.Connection) -> dict[int, list[str]]:
+    """Revision names per Project, in the hub's order."""
+    names: dict[int, list[str]] = {}
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT PROJECT_ID, REVISION_NAME FROM R_PROJECT_REVISION"
+            " ORDER BY PROJECT_ID, SORT_ORDER, REVISION_ID"
+        )
+        for project_id, name in cur.fetchall():
+            names.setdefault(project_id, []).append(name)
+    return names

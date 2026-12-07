@@ -9,6 +9,8 @@ from app.main import create_app
 from tests.db.helpers import (
     ADMIN,
     PM,
+    add_erp_project,
+    add_product_types,
     add_revision,
     create_project,
     create_system,
@@ -17,6 +19,7 @@ from tests.db.helpers import (
     put_draft,
     register,
     section,
+    set_teams,
     text_input,
 )
 
@@ -462,4 +465,154 @@ def test_list_and_values_are_read_in_one_read_only_snapshot(admin_conn, system, 
             service.registration(conn, "DVFS", "PRJ1", "EVT0")
         with conn.cursor() as cur, pytest.raises(oracledb.DatabaseError, match="ORA-01456"):
             cur.execute("UPDATE R_REGISTRATION SET MISSING_CNT = MISSING_CNT WHERE 1 = 0")
+        conn.rollback()
+
+
+# --- Project list (P9zzk) ---------------------------------------------------------------------
+
+PROJECTS = "/api/v1/ext/projects"
+
+
+def _project_row(conn, code: str) -> tuple:
+    with conn.cursor() as cur:
+        cur.execute("SELECT CREATED_AT, UPDATED_AT FROM R_PROJECT WHERE PROJECT_CODE = :c", c=code)
+        return cur.fetchone()
+
+
+@pytest.fixture
+def projects(api, admin_conn):
+    """ERP PRJB (SOC, two Revisions), LOCAL PRJA (no PLM values, LSI not in PRODUCT_TYPE,
+    no PRA Date, CLOSED, no Revision)."""
+    add_product_types(admin_conn, "SOC")
+    add_erp_project(admin_conn, "PRJB", "B-Chip", plm_code="PLM-B", plm_name="B Platform")
+    b = create_project(
+        api, "PRJB", "Bee", source="ERP", plmCode="PLM-B", plmName="B Platform",
+        praDate="2027-03-01",
+    )
+    add_revision(api, b["id"], "EVT0")
+    add_revision(api, b["id"], "EVT1")
+    create_project(api, "PRJA", "Ay", productType="LSI", plmCode=None, plmName=None)
+    with admin_conn.cursor() as cur:
+        cur.execute(
+            "UPDATE R_PROJECT SET PRA_DATE = NULL, STATUS = 'CLOSED' WHERE PROJECT_CODE = 'PRJA'"
+        )
+    admin_conn.commit()
+
+
+def test_the_project_list_needs_the_key(api, projects):
+    assert api.get(PROJECTS).status_code == 401
+    assert api.get(PROJECTS, headers={"Authorization": "Bearer wrong"}).status_code == 401
+    assert api.get(PROJECTS, headers=PM).status_code == 401
+    r = api.get(PROJECTS, headers={"Authorization": "Bearer test-token"})  # the internal token
+    assert r.status_code == 401
+    assert r.json()["code"] == "UNAUTHENTICATED"
+
+
+def test_without_a_configured_key_the_project_list_is_refused(admin_conn):
+    settings = make_settings().model_copy(update={"external_api_token": ""})
+    with TestClient(create_app(settings)) as client:
+        assert client.get(PROJECTS, headers={"Authorization": "Bearer "}).status_code == 401
+
+
+def test_every_project_is_listed_by_code_with_its_stored_fields(api, admin_conn, projects):
+    r = api.get(PROJECTS, headers=KEY)  # no X-User-Id
+    assert r.status_code == 200, r.json()
+    a, b = r.json()["projects"]
+    a_created, a_updated = _project_row(admin_conn, "PRJA")
+    b_created, b_updated = _project_row(admin_conn, "PRJB")
+    assert a == {
+        "projectCode": "PRJA",
+        "projectName": "Ay",
+        "productTypeCode": "LSI",
+        "productTypeName": None,  # not in PRODUCT_TYPE, still listed
+        "plmCode": None,
+        "plmName": None,
+        "praDate": None,
+        "source": "LOCAL",
+        "plmLinked": False,
+        "status": "CLOSED",
+        "createdAt": a_created.isoformat(),
+        "updatedAt": a_updated.isoformat(),
+        "revisions": [],
+    }
+    assert b == {
+        "projectCode": "PRJB",
+        "projectName": "Bee",
+        "productTypeCode": "SOC",
+        "productTypeName": "Soc",
+        "plmCode": "PLM-B",
+        "plmName": "B Platform",
+        "praDate": "2027-03-01",
+        "source": "ERP",
+        "plmLinked": True,
+        "status": "ONGOING",
+        "createdAt": b_created.isoformat(),
+        "updatedAt": b_updated.isoformat(),
+        "revisions": ["EVT0", "EVT1"],
+    }
+
+
+def test_revisions_follow_the_hub_order(api, admin_conn, projects):
+    with admin_conn.cursor() as cur:  # EVT1 moved first, as a reorder in the hub would
+        cur.execute(
+            "UPDATE R_PROJECT_REVISION SET SORT_ORDER = -1 WHERE REVISION_NAME = 'EVT1'"
+        )
+        admin_conn.commit()
+        cur.execute("SELECT PROJECT_ID FROM R_PROJECT WHERE PROJECT_CODE = 'PRJB'")
+        [pid] = cur.fetchone()
+    hub = api.get(f"/api/v1/projects/{pid}/hub", headers=PM).json()["revisions"]
+    hub = [r["name"] for r in hub]
+    [_, b] = api.get(PROJECTS, headers=KEY).json()["projects"]
+    assert b["revisions"] == hub == ["EVT1", "EVT0"]
+
+
+def test_only_an_edit_of_the_project_moves_updated_at(api, admin_conn, projects):
+    """Revisions, Related Teams and Aliases leave it; an edit of the Project moves it."""
+    with admin_conn.cursor() as cur:
+        cur.execute("SELECT PROJECT_ID FROM R_PROJECT WHERE PROJECT_CODE = 'PRJA'")
+        [pid] = cur.fetchone()
+    [a, _] = api.get(PROJECTS, headers=KEY).json()["projects"]
+    add_revision(api, pid, "EVT0")
+    set_teams(api, pid, "SOC_DEV")
+    r = api.put(
+        f"/api/v1/projects/{pid}/aliases",
+        json={"aliases": [{"teamCode": "SOC_DEV", "alias": "a"}]},
+        headers=ADMIN,
+    )
+    assert r.status_code == 200, r.json()
+    [after_others, _] = api.get(PROJECTS, headers=KEY).json()["projects"]
+    assert after_others["revisions"] == ["EVT0"]
+    assert after_others["updatedAt"] == a["updatedAt"]
+
+    r = api.patch(f"/api/v1/projects/{pid}", json={"name": "Ay2"}, headers=PM)
+    assert r.status_code == 200, r.json()
+    [edited, _] = api.get(PROJECTS, headers=KEY).json()["projects"]
+    assert edited["projectName"] == "Ay2"
+    assert datetime.fromisoformat(edited["updatedAt"]) > datetime.fromisoformat(a["updatedAt"])
+
+
+def test_revisions_with_the_same_sort_order_follow_their_creation(api, admin_conn, projects):
+    with admin_conn.cursor() as cur:
+        cur.execute("UPDATE R_PROJECT_REVISION SET SORT_ORDER = 0")
+    admin_conn.commit()
+    [_, b] = api.get(PROJECTS, headers=KEY).json()["projects"]
+    assert b["revisions"] == ["EVT0", "EVT1"]  # EVT0 was added first (lower REVISION_ID)
+
+
+def test_no_projects_is_an_empty_list(api):
+    r = api.get(PROJECTS, headers=KEY)
+    assert r.status_code == 200
+    assert r.json() == {"projects": []}
+
+
+def test_projects_and_revisions_are_read_in_one_read_only_snapshot(admin_conn, projects):
+    import oracledb
+
+    from app.services import ext as service
+    from tests.db.conftest import TEST_DB
+
+    with oracledb.connect(**TEST_DB) as conn:
+        service.projects(conn)
+        with conn.cursor() as cur, pytest.raises(oracledb.DatabaseError, match="ORA-01456"):
+            cur.execute("UPDATE R_PROJECT SET STATUS = STATUS WHERE 1 = 0")
         conn.rollback()

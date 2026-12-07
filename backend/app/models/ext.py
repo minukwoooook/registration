@@ -65,3 +65,23 @@ class ExtInputs(CamelModel):
     system: ExtSystem
     version_no: int | None  # None = never published
     sections: list[ExtSection]
+
+
+class ExtProject(CamelModel):
+    project_code: str
+    project_name: str  # the NickName
+    product_type_code: str | None
+    product_type_name: str | None
+    plm_code: str | None
+    plm_name: str | None
+    pra_date: date | None
+    source: Literal["ERP", "LOCAL"]
+    plm_linked: bool  # source == ERP, as judged when the Project was created or edited
+    status: Literal["ONGOING", "CLOSED"]  # Project Status
+    created_at: datetime
+    updated_at: datetime  # moves only when the Project row is edited
+    revisions: list[str]
+
+
+class ExtProjectList(CamelModel):
+    projects: list[ExtProject]

@@ -180,10 +180,12 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 | `GET /ext/systems/{systemCode}/registrations?status=&updatedSince=` | 그 System의 Registration 목록과 값. `status`는 여러 번 줄 수 있고(`INCOMPLETE`, `IN_PROGRESS`, `DONE`, `DEACTIVATED`), 없으면 `IN_PROGRESS`만 돌려준다. `updatedSince`(ISO 8601, 시간대 없음)를 주면 값·상태·지원 기간이 그 시각 이후(같은 시각 포함)에 바뀐 건만 돌려준다. 알 수 없는 상태나 틀린 시각 형식은 400 `VALIDATION_FAILED`다. |
 | `GET /ext/systems/{systemCode}/registrations/{projectCode}?revision=` | 단건 확인. 상태에 상관없이 그 Registration을 목록의 한 건과 같은 모양으로 돌려주고, 없으면 404다. PR System에 `revision`이 없거나 P System에 `revision`이 있으면 400 `VALIDATION_FAILED`다. |
 | `GET /ext/systems/{systemCode}/inputs` | 최신 발행 버전의 Section·Input 정의. 발행된 버전이 없으면 `versionNo: null`, `sections: []`. |
+| `GET /ext/projects` | 이 시스템에서 관리하는 Project(`R_PROJECT`) 전체, Project Code 순(P9zzk). 필터와 증분 조회는 없다. |
 
 - 값은 Input Key마다 **문자열 배열**이다(단일 값도 배열, 다중 값은 `VALUE_SEQ` 순서). 값이 없는 Input은 키가 없다. 버전에서 빠진 Input의 값과 삭제된 Item의 값은 넣지 않는다. Link 값은 들어간다.
 - `projectCode`, `revision`은 현재 값이다. 바뀌면 이전 값으로는 찾을 수 없다. 단건 조회의 Project Code는 대소문자를 그대로 비교하고, `revision`은 저장 규칙대로 정규화해 찾는다(`evt 1` → `EVT1`).
 - 목록·단건 조회는 읽기 전용 트랜잭션 하나에서 읽으므로, 목록과 값은 같은 시점의 것이다.
+- Project 목록의 한 건: `projectCode`, `projectName`(NickName), `productTypeCode`, `productTypeName`(Product Type 테이블에 없으면 null), `plmCode`, `plmName`, `praDate`, `source`(`ERP`/`LOCAL`), `plmLinked`(`source`가 `ERP`이면 true. 생성·편집 때의 판단이고 지금 전사 행이 있는지는 보지 않는다), `status`(Project Status `ONGOING`/`CLOSED`), `createdAt`, `updatedAt`, `revisions`(Revision 이름, 허브와 같은 순서). `updatedAt`은 Project 행을 편집할 때만 바뀌고 Revision·Related Team·Alias 변경에는 바뀌지 않는다. 시각은 DB 시각 그대로 시간대 없이 준다. System별로 등록된 Project와 그 값은 `/ext/systems/{systemCode}/registrations`로 받는다(모든 상태가 필요하면 `status` 4개를 모두 준다).
 - 증분 조회: `updatedSince`로는 삭제된 Registration을 알 수 없고, `status=IN_PROGRESS`와 함께 쓰면 DONE이나 DEACTIVATED로 바뀐 건이 빠진다. 증분으로 받으려면 모든 상태를 요청하고, 가끔 전체를 다시 받는다.
 
 ## 주요 요청 · 응답 예시

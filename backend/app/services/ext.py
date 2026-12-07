@@ -10,6 +10,8 @@ from app.models.ext import (
     ExtInput,
     ExtInputs,
     ExtItem,
+    ExtProject,
+    ExtProjectList,
     ExtRegistration,
     ExtRegistrationList,
     ExtRegistrationOne,
@@ -158,3 +160,28 @@ def inputs(conn: oracledb.Connection, system_code: str) -> ExtInputs:
         for s in definition.sections
     ]
     return ExtInputs(system=_ext_system(system), version_no=version.version_no, sections=sections)
+
+
+def projects(conn: oracledb.Connection) -> ExtProjectList:
+    _one_snapshot(conn)
+    revisions = repo.revision_names(conn)
+    return ExtProjectList(
+        projects=[
+            ExtProject(
+                project_code=p.code,
+                project_name=p.name,
+                product_type_code=p.product_type,
+                product_type_name=p.product_type_name,
+                plm_code=p.plm_code,
+                plm_name=p.plm_name,
+                pra_date=p.pra_date.date() if p.pra_date else None,
+                source=p.source,
+                plm_linked=p.source == "ERP",
+                status=p.status,
+                created_at=p.created_at,
+                updated_at=p.updated_at,
+                revisions=revisions.get(p.project_id, []),
+            )
+            for p in repo.projects(conn)
+        ]
+    )

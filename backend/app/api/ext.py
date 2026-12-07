@@ -11,7 +11,13 @@ from fastapi import APIRouter, Depends, Header, Query, Request
 
 from app.api.errors import ApiError
 from app.db import get_conn
-from app.models.ext import ExtInputs, ExtRegistrationList, ExtRegistrationOne, ExtStatus
+from app.models.ext import (
+    ExtInputs,
+    ExtProjectList,
+    ExtRegistrationList,
+    ExtRegistrationOne,
+    ExtStatus,
+)
 from app.services import ext as service
 
 
@@ -24,6 +30,12 @@ def require_key(request: Request, authorization: str | None = Header(default=Non
 
 
 router = APIRouter(prefix="/ext/systems/{system_code}", dependencies=[Depends(require_key)])
+projects_router = APIRouter(prefix="/ext/projects", dependencies=[Depends(require_key)])
+
+
+@projects_router.get("", response_model=ExtProjectList)
+def list_projects(conn: oracledb.Connection = Depends(get_conn, scope="function")):
+    return service.projects(conn)
 
 
 @router.get("/registrations", response_model=ExtRegistrationList)
