@@ -2,6 +2,10 @@
 
 단계에 속하지 않는 날짜별 작업과 작은 변경(단계 등록 기준은 [루트 CLAUDE.md](../../CLAUDE.md) → Rules everywhere)의 기록이다. 작은 변경은 제목과 1~3줄로 적는다. 단계별 기록은 같은 폴더의 `PN-*.md`.
 
+## 회사 환경 적용 요청 문서: 공용 HTTPS `/registration` 이전 (2026-12-08)
+
+포털·운영 담당·외부 호출 시스템에 요청할 일을 [company-handoff.md](../company-handoff.md)에 모았다(`company_env/` 샘플 기준). 앱 코드 변경은 [P9zzn](../plan/P9zzn-base-path.md)에서 한다. 검사: `verify.py quick`(링크).
+
 ## 외부 조회 API의 브라우저 호출 허용: `/ext/*`에만 CORS (2026-12-07)
 
 [ADR-0043](../adr/0043-ext-api-browser-cors.md). `main.py`의 `ExtCors`가 `/api/v1/ext/`에만 CORSMiddleware를 거친다(localhost·127.0.0.1 모든 포트 + `CORS_ALLOWED_ORIGINS`, GET·Authorization만, credentials 없음). `.env.example`·`docker-compose.yml`에 예시 origin 2개. api.md·architecture.md·ADR-0041 갱신.

@@ -47,6 +47,7 @@ flowchart LR
 | 의존 그래프 | React Flow + dagre | 선행 → 후행을 왼쪽에서 오른쪽으로 자동 배치 |
 
 - **포털 연동**([ADR-0022](adr/0022-portal-integration-contract.md)): 포털 `/common/v3/reg/<앱 경로>`가 iframe src `<앱 경로>?…&userId=`로 넘어온다. 앱은 `userId`를 메모리에 두고 주소에서 지운다. iframe 높이는 100% 고정이고 앱 안에서 스크롤한다. 라우트가 바뀔 때마다 `postMessage`(`reg:route`, `userId` 제외)로 앱 경로를 알리고, 포털은 `replaceState`로 주소창을 맞춘다.
+- **서빙 경로**([ADR-0045](adr/0045-serve-under-base-path.md)): 운영 front는 `/registration` 아래에서 서빙하고(빌드 시점 `VITE_BASE_PATH`), ingress가 앞부분을 떼고 넘긴다. 앱 안의 경로는 모두 base 없는 앱 경로이고, base는 Vite(asset)·React Router `basename`(이동)·`src/app/basePath.ts`(`fetch`, `window.location`)에서만 붙이고 뗀다. 회사 쪽 요청 사항은 [company-handoff.md](company-handoff.md).
 - **System 페이지 팝업 진입**([ADR-0037](adr/0037-system-page-popup-embed.md)): 각 System 페이지가 포털을 거치지 않고 `<앱 호스트>/embed/registration?…&userId=`를 팝업 iframe으로 연다. 그 페이지는 embed 모드(메뉴 없음, 경로 알림 없음, S5·S12만 열림)로 뜬다([screens.md](ui/screens.md#s5-e-system-페이지-팝업-진입)).
 - 목록 화면의 필터, 정렬, 스크롤 상태는 URL 쿼리에 보관한다. 브라우저 뒤로 가기에 의존하지 않고, 화면 안의 [← 목록] 링크로 복원한다.
 
@@ -120,6 +121,7 @@ flowchart LR
 | 메일 | stub 테이블에 INSERT만 함 | 실제 메일 발송 테이블 |
 | 메일 링크 앞부분 (`MAIL_LINK_BASE`, 뒤에 앱 경로를 그대로 붙임) | dev-shell `http://localhost:5173/dev-shell/reg` | `https://<portal>/common/v3/reg` |
 | 경로 알림 대상 (`VITE_PORTAL_ORIGIN`, Frontend 빌드 시점) | 없음(같은 origin의 dev-shell) | 포털 origin `https://<portal>` |
+| 서빙 경로 (`VITE_BASE_PATH`, Frontend 빌드 시점, [ADR-0045](adr/0045-serve-under-base-path.md)) | 없음(`/`) | prod `/registration/`, dev 없음(`/`) |
 | 사용자 ID | 개발용 셸 페이지에서 선택 | 포털이 iframe src 쿼리 `userId`로 넘김 (auth adapter) |
 | 배치 | 스크립트로 내부 API 호출 | Airflow DAG |
 | Jira 연동 (`JIRA_BASE_URL`, `JIRA_TOKEN`) | 없음(Jira 플러그인 미등록) | Jira Server 주소, `at.sec` 계정의 PAT |

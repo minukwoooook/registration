@@ -15,36 +15,41 @@ import { SystemEditPage } from "../features/systems/SystemEditPage";
 import { SystemListPage } from "../features/systems/SystemListPage";
 import { AdminLayout } from "./AdminLayout";
 import { AppLayout } from "./AppLayout";
+import { routerBasename } from "./basePath";
 
 // A function, not a module-level router: the browser router reads the address when it is created,
-// and that must happen after initUserIdFromUrl has removed ?userId= (ADR-0022).
+// and that must happen after initUserIdFromUrl has removed ?userId= (ADR-0022). The routes are app
+// paths; the basename adds and removes the serving base (ADR-0045).
 export const createRouter = () =>
-  createBrowserRouter([
-    {
-      element: <AppLayout />,
-      children: [
-        { index: true, element: <Navigate to="/overview" replace /> },
-        { path: "/overview", element: <OverviewPage /> },
-        { path: "/health", element: <HealthPage /> },
-        { path: "/projects/new", element: <ProjectNewPage /> },
-        { path: "/projects/:pid", element: <ProjectHubPage /> },
-        { path: "/projects/:pid/systems/new", element: <SystemAddPage /> },
-        { path: "/registrations/:regId", element: <RegistrationPage /> },
-        { path: "/embed/registration", element: <EmbedEntryPage /> },
-        { path: "/systems/:sid", element: <SystemViewPage /> },
-        {
-          path: "/admin",
-          element: <AdminLayout />,
-          children: [
-            { path: "systems", element: <SystemListPage /> },
-            { path: "systems/:sid", element: <SystemEditPage /> },
-            { path: "graph", element: <GraphPage /> },
-            { path: "defaults", element: <DefaultsPage /> },
-            { path: "settings", element: <SettingsPage /> },
-            { path: "*", element: <Empty description="없는 화면입니다" /> },
-          ],
-        },
-        { path: "*", element: <Empty description="Page not found" /> },
-      ],
-    },
-  ]);
+  createBrowserRouter(
+    [
+      {
+        element: <AppLayout />,
+        children: [
+          { index: true, element: <Navigate to="/overview" replace /> },
+          { path: "/overview", element: <OverviewPage /> },
+          { path: "/health", element: <HealthPage /> },
+          { path: "/projects/new", element: <ProjectNewPage /> },
+          { path: "/projects/:pid", element: <ProjectHubPage /> },
+          { path: "/projects/:pid/systems/new", element: <SystemAddPage /> },
+          { path: "/registrations/:regId", element: <RegistrationPage /> },
+          { path: "/embed/registration", element: <EmbedEntryPage /> },
+          { path: "/systems/:sid", element: <SystemViewPage /> },
+          {
+            path: "/admin",
+            element: <AdminLayout />,
+            children: [
+              { path: "systems", element: <SystemListPage /> },
+              { path: "systems/:sid", element: <SystemEditPage /> },
+              { path: "graph", element: <GraphPage /> },
+              { path: "defaults", element: <DefaultsPage /> },
+              { path: "settings", element: <SettingsPage /> },
+              { path: "*", element: <Empty description="없는 화면입니다" /> },
+            ],
+          },
+          { path: "*", element: <Empty description="Page not found" /> },
+        ],
+      },
+    ],
+    { basename: routerBasename() },
+  );

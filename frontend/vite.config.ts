@@ -1,7 +1,7 @@
 /// <reference types="vitest/config" />
 import { resolve } from "node:path";
 import react from "@vitejs/plugin-react";
-import { defineConfig, type Plugin } from "vite";
+import { defineConfig, loadEnv, type Plugin } from "vite";
 
 // The dev-shell mirrors the portal's /common/v3/reg/<app path> as /dev-shell/reg/<app path>
 // (ADR-0022): every such address serves the dev-shell page.
@@ -17,7 +17,15 @@ const devShellRoutes: Plugin = {
   },
 };
 
-export default defineConfig({
+// The serving base, fixed at build time (ADR-0045): "/" unless VITE_BASE_PATH is set, e.g.
+// "/registration/" for the company prod image. Leading and trailing slashes are added if missing.
+function servingBase(value: string | undefined): string {
+  const path = (value ?? "").trim().replace(/^\/+|\/+$/g, "");
+  return path ? `/${path}/` : "/";
+}
+
+export default defineConfig(({ mode }) => ({
+  base: servingBase(loadEnv(mode, import.meta.dirname, "VITE_").VITE_BASE_PATH),
   plugins: [react(), devShellRoutes],
   server: {
     port: 5173,
@@ -44,4 +52,4 @@ export default defineConfig({
     // Oracle and the compose stack share this machine's memory; more workers time out tests.
     maxWorkers: 4,
   },
-});
+}));

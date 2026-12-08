@@ -89,6 +89,7 @@
 | [P9zzk 외부 조회 API: Project 목록](plan/P9zzk-ext-project-list.md) | 완료 | 2026-12-07 | `p9zzk-done` |
 | [P9zzl 외부 조회 API: System 목록](plan/P9zzl-ext-system-list.md) | 완료 | 2026-12-07 | `p9zzl-done` |
 | [P9zzm Project Code 중복 허용](plan/P9zzm-project-code-not-unique.md) | 완료 | 2026-12-08 | `p9zzm-done` |
+| [P9zzn 하위 경로 서빙](plan/P9zzn-base-path.md) | 완료 | 2026-12-09 | `p9zzn-done` |
 | P10 이관 준비 | 대기 | | |
 | P11 배치 연동 (Airflow) | 대기 | | |
 

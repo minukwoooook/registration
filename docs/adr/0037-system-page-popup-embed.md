@@ -27,3 +27,4 @@
 - 우리 Project Code가 바뀌면 System 페이지의 URL이 "찾을 수 없습니다"가 된다. 각 System 담당자에게 URL 형식, `userId` 규칙, 우리 Project Code를 전달해야 한다.
 - 저장 때 함께 생기는 Default System이 대상의 선행이면 미리보기와 저장 결과의 Link·Prefill 값이 다를 수 있다.
 - 부모가 팝업을 닫으면 저장 전 입력이 경고 없이 사라질 수 있다.
+- (2026-12-08) 운영의 `<앱 호스트>`는 `https://atf.company.net/registration`이다([ADR-0045](0045-serve-under-base-path.md)). 진입 주소는 `https://atf.company.net/registration/embed/registration?…`이고, embed 판정은 base를 뗀 앱 경로로 한다.

@@ -32,3 +32,4 @@
 - 포털 팀에 위 "포털이 지킬 것"을 요구사항으로 전달해야 한다. 특히 `userId` 덮어쓰기는 포털에서만 막을 수 있다.
 - 로컬 dev-shell은 포털과 같은 방식으로 동작한다: `/dev-shell/reg/<앱 경로>`를 받아 iframe으로 넘긴다.
 - 서빙 위치를 앱 호스트의 하위 경로로 옮기게 되면 서빙용 base를 별도 환경 변수로 추가한다. 포털 네임스페이스와는 묶지 않는다.
+- (2026-12-08) 운영은 `https://atf.company.net/registration`에서 서빙한다([ADR-0045](0045-serve-under-base-path.md)). 위 "앱 호스트"는 이제 이 base까지 포함한 주소다. iframe src는 `https://atf.company.net/registration/<앱 경로>?…&userId=`이고, `reg:route`의 `path`와 메일 링크는 지금처럼 base 없는 앱 경로다.

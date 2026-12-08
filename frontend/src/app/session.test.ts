@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   getEmbedEntry,
   getUserId,
@@ -48,6 +48,7 @@ describe("embed mode (S5-E · ADR-0037)", () => {
   afterEach(() => {
     setUserId(null);
     setEmbedEntry(null);
+    vi.unstubAllEnvs();
     window.history.replaceState(null, "", "/");
   });
 
@@ -58,6 +59,27 @@ describe("embed mode (S5-E · ADR-0037)", () => {
     expect(isEmbedded()).toBe(true);
     expect(getEmbedEntry()).toBe("/embed/registration?projectCode=P1");
     expect(getUserId()).toBe("pm01");
+  });
+
+  it("starts under the serving base, keeping the entry as an app path (ADR-0045)", () => {
+    vi.stubEnv("BASE_URL", "/registration/");
+    window.history.replaceState(
+      null,
+      "",
+      "/registration/embed/registration?projectCode=P1&userId=pm01",
+    );
+    initUserIdFromUrl();
+    initEmbedFromUrl();
+    expect(isEmbedded()).toBe(true);
+    expect(getEmbedEntry()).toBe("/embed/registration?projectCode=P1");
+  });
+
+  it("is off under the serving base for any other first address (ADR-0045)", () => {
+    vi.stubEnv("BASE_URL", "/registration/");
+    window.history.replaceState(null, "", "/registration/registrations/3?userId=pm01");
+    initUserIdFromUrl();
+    initEmbedFromUrl();
+    expect(isEmbedded()).toBe(false);
   });
 
   it("is off for any other first address", () => {

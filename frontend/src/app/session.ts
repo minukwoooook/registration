@@ -1,3 +1,5 @@
+import { toAppPath } from "./basePath";
+
 // The user ID handed over by the portal, kept only in memory (D4, ADR-0022).
 // The portal (locally the dev-shell) passes it as ?userId= in the iframe src. It is removed from
 // the address right away, so it never shows up in the paths we report to the portal.
@@ -27,10 +29,11 @@ export function setUserId(id: string | null): void {
 // Registration returns to.
 let embedEntry: string | null = null;
 
-// Call after initUserIdFromUrl, so the entry address holds no ?userId=.
+// Call after initUserIdFromUrl, so the entry address holds no ?userId=. The entry is kept as an
+// app path (no serving base, ADR-0045), because the router adds the base when it navigates there.
 export function initEmbedFromUrl(): void {
-  const { pathname, search } = window.location;
-  embedEntry = pathname.startsWith("/embed/") ? pathname + search : null;
+  const pathname = toAppPath(window.location.pathname);
+  embedEntry = pathname.startsWith("/embed/") ? pathname + window.location.search : null;
 }
 
 export function isEmbedded(): boolean {

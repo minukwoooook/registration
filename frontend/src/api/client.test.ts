@@ -1,5 +1,5 @@
 import { http, HttpResponse } from "msw";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { server } from "../mocks/server";
 import { setUserId } from "../app/session";
 import { ApiError, apiFetch } from "./client";
@@ -7,7 +7,18 @@ import { ApiError, apiFetch } from "./client";
 const url = (path: string) => `http://localhost:3000/api/v1${path}`;
 
 describe("apiFetch", () => {
-  afterEach(() => setUserId(null));
+  afterEach(() => {
+    setUserId(null);
+    vi.unstubAllEnvs();
+  });
+
+  it("calls the API under the serving base (ADR-0045)", async () => {
+    vi.stubEnv("BASE_URL", "/registration/");
+    server.use(
+      http.get("http://localhost:3000/registration/api/v1/me", () => HttpResponse.json({ ok: 1 })),
+    );
+    await expect(apiFetch("/me")).resolves.toEqual({ ok: 1 });
+  });
 
   it("sends the in-memory user ID as X-User-Id and returns JSON", async () => {
     setUserId("pm01");

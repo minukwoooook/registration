@@ -13,6 +13,7 @@ React + TypeScript (Vite, Ant Design, TanStack Query, React Router, react-hook-f
 ## Runs inside the company portal
 
 - The app is an **iframe in the existing portal**. The user ID arrives from the portal, is kept in memory and sent as `X-User-Id`. The portal strips `/common/v3/reg` and passes the app path plus `?userId=` as the iframe src; the app reports route changes back with `postMessage` ([ADR-0022](../docs/adr/0022-portal-integration-contract.md)).
+- The company prod image is served under `/registration/` (build-time `VITE_BASE_PATH`, [ADR-0045](../docs/adr/0045-serve-under-base-path.md)); locally and in dev it is `/`. Routes and every path inside the app are app paths without the base. Navigate with the router; anything that reads `window.location` or builds a `fetch`/`window.open`/`<a href>` URL goes through `src/app/basePath.ts`, or it breaks only in prod.
 - Locally the `dev-shell` page stands in for the portal (`dev-shell/index.html`).
 - No logo, breadcrumb or footer: the portal already shows the product name.
 

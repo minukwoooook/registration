@@ -1,3 +1,4 @@
+import { withBase } from "../app/basePath";
 import { getUserId } from "../app/session";
 
 const BASE = "/api/v1";
@@ -32,7 +33,7 @@ export async function apiFetch<T = unknown>(path: string, opts: Options = {}): P
   if (userId) headers["X-User-Id"] = userId;
   if (opts.body !== undefined) headers["Content-Type"] = "application/json";
 
-  const res = await fetch(new URL(BASE + path, window.location.origin), {
+  const res = await fetch(new URL(withBase(BASE + path), window.location.origin), {
     method: opts.method ?? "GET",
     headers,
     body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
