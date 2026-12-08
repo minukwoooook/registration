@@ -26,6 +26,7 @@ from app.models.registrations import (
 from app.models.sync import RegistrationSyncOut
 from app.services import copy_values, embed, hub, sync_results
 from app.services import registrations as service
+from app.services.project_ref import ProjectRef
 
 router = APIRouter()
 
@@ -161,14 +162,19 @@ def system_candidates(
 
 @router.get("/embed/registration", response_model=EmbedLookupOut)
 def embed_lookup(
-    projectCode: str,  # noqa: N803 (query parameter name)
-    systemCode: str,  # noqa: N803
+    systemCode: str,  # noqa: N803 (query parameter name)
+    projectId: int | None = None,  # noqa: N803
+    plmCode: str | None = None,  # noqa: N803
+    projectCode: str | None = None,  # noqa: N803
+    projectName: str | None = None,  # noqa: N803
     revisionName: str | None = None,  # noqa: N803
     conn: oracledb.Connection = Depends(get_conn, scope="function"),
     user: CurrentUser = Depends(current_user),
 ):
-    """S5-E: where a System page popup leads. Writes nothing (ADR-0037)."""
-    return embed.lookup(conn, projectCode, systemCode, revisionName)
+    """S5-E: where a System page popup leads. Writes nothing (ADR-0037). The Project is named
+    by exactly one key (ADR-0044)."""
+    ref = ProjectRef(projectId, plmCode, projectCode, projectName)
+    return embed.lookup(conn, ref, systemCode, revisionName)
 
 
 @router.post("/embed/registrations", response_model=CreateOut, status_code=201)

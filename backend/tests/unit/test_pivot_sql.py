@@ -31,7 +31,7 @@ def test_pr_system_keeps_the_revision_and_p_system_drops_it():
 def test_item_section_adds_the_item_name():
     sql = build(_spec(section_key="block", item_section=True))
     assert "v.ITEM_NAME" in sql
-    assert sql.rstrip().endswith("ORDER BY PROJECT_CODE, REVISION_NAME, ITEM_NAME")
+    assert sql.rstrip().endswith("ORDER BY PROJECT_CODE, PROJECT_ID, REVISION_NAME, ITEM_NAME")
 
 
 def test_active_only_keeps_in_progress_registrations():
@@ -77,3 +77,12 @@ def test_long_sql_revision_column_only_for_pr_systems():
 def test_long_sql_active_only_and_quoting():
     assert "AND v.STATUS = 'IN_PROGRESS'" in build_long("DVFS", "P", active_only=True)
     assert "v.SYSTEM_CODE = 'A''B'" in build_long("A'B", "P", active_only=False)
+
+
+def test_registrations_are_matched_by_project_id_not_the_shared_code():
+    """A Project Code may repeat across products (ADR-0044)."""
+    sql = build(_spec())
+    assert "AND v.PROJECT_ID = s.PROJECT_ID" in sql
+    assert "v.PROJECT_CODE = s.PROJECT_CODE" not in sql
+    assert "s.PROJECT_CODE, s.PROJECT_ID, s.REVISION_NAME" in sql
+    assert "v.PROJECT_CODE, v.PROJECT_ID, v.REVISION_NAME" in build_long("DVFS", "PR", False)

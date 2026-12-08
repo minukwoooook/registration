@@ -32,8 +32,10 @@ class ExtItem(CamelModel):
 
 
 class ExtRegistration(CamelModel):
+    project_id: int  # ours, never changes; a Project Code may repeat (ADR-0044)
     project_code: str
     project_name: str
+    plm_code: str | None
     revision: str | None  # None for a P System
     status: ExtStatus
     missing_count: int
@@ -76,6 +78,7 @@ class ExtInputs(CamelModel):
 
 
 class ExtProject(CamelModel):
+    project_id: int
     project_code: str
     project_name: str  # the NickName
     product_type_code: str | None

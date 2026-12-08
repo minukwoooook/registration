@@ -248,7 +248,36 @@ def test_value_view_keeps_its_columns_and_adds_status_at_the_end(admin_conn):
         "UPDATED_AT",
         "STATUS",
         "MISSING_CNT",
+        "PROJECT_ID",  # P9zzm: a Project Code may repeat (ADR-0044)
+        "PROJECT_NAME",
+        "PLM_CODE",
     ]
+
+
+def test_summary_view_adds_the_project_id_and_plm_code_at_the_end(admin_conn):
+    with admin_conn.cursor() as cur:
+        cur.execute("SELECT * FROM R_V_REG_SUMMARY WHERE 1 = 0")
+        names = [d[0] for d in cur.description]
+    assert names[-4:] == ["CREATED_BY", "UPDATED_AT", "PROJECT_ID", "PLM_CODE"]
+
+
+def test_views_tell_projects_sharing_a_code_apart(api, admin_conn):
+    s = publish_system(api, "PSYS", "P", section("common", text_input("note")))
+    pids = []
+    for name, note in (("Alpha", "a"), ("Beta", "b")):
+        p = create_project(api, "TWIN", name, plmCode=f"PLM-{name}")
+        reg = register(api, s["id"], p["id"])
+        _save(api, reg["id"], [{"inputKey": "note", "item": None, "values": [note]}])
+        pids.append(p["id"])
+    summary = sorted(
+        (r["PROJECT_ID"], r["PROJECT_NAME"], r["PLM_CODE"]) for r in _summary(admin_conn, "PSYS")
+    )
+    assert summary == [(pids[0], "Alpha", "PLM-Alpha"), (pids[1], "Beta", "PLM-Beta")]
+    values = sorted(
+        (r["PROJECT_ID"], r["PROJECT_NAME"], r["PLM_CODE"], r["VALUE_TEXT"])
+        for r in _values(admin_conn, "PSYS")
+    )
+    assert values == [(pids[0], "Alpha", "PLM-Alpha", "a"), (pids[1], "Beta", "PLM-Beta", "b")]
 
 
 _BLANK_COLS = (

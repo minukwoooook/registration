@@ -92,6 +92,12 @@ def _list(api, code="DVFS", **params):
     return api.get(f"{EXT}/{code}/registrations", params=params, headers=KEY)
 
 
+def _project_id(conn, code: str) -> int:
+    with conn.cursor() as cur:
+        cur.execute("SELECT PROJECT_ID FROM R_PROJECT WHERE PROJECT_CODE = :c", c=code)
+        return cur.fetchone()[0]
+
+
 def _support_start(conn, revision: str) -> str | None:
     with conn.cursor() as cur:
         cur.execute(
@@ -175,8 +181,10 @@ def test_list_gives_in_progress_registrations_with_their_values(api, admin_conn,
     updated = reg.pop("updatedAt")
     assert datetime.fromisoformat(updated) == _summary_updated_at(admin_conn, "EVT0")
     assert reg == {
+        "projectId": _project_id(admin_conn, "PRJ1"),
         "projectCode": "PRJ1",
         "projectName": "One",
+        "plmCode": "LPLM-PRJ1",
         "revision": "EVT0",
         "status": "IN_PROGRESS",
         "missingCount": 0,
@@ -335,6 +343,101 @@ def test_one_registration_needs_the_key(api, system):
     assert r.status_code == 401
 
 
+# --- Projects sharing a Project Code (ADR-0044) -----------------------------------------------
+
+ONE = f"{EXT}/PSYS/registration"
+
+
+@pytest.fixture
+def twins(api):
+    """P System PSYS on two products sharing Project Code TWIN, each with its own value."""
+    s = publish_system(api, "PSYS", "P", section("common", text_input("note")))
+    out = []
+    for name, plm, note in (("Alpha", "PLM-A", "a"), ("Beta", "PLM-B", "b")):
+        p = create_project(api, "TWIN", name, plmCode=plm)
+        reg = register(api, s["id"], p["id"])
+        r = api.patch(
+            f"{REG}/{reg['id']}/values",
+            json={"changes": [{"inputKey": "note", "item": None, "values": [note]}]},
+            headers=PM,
+        )
+        assert r.status_code == 200, r.json()
+        out.append(p)
+    return out
+
+
+def test_projects_sharing_a_code_are_listed_apart_with_their_own_values(api, twins):
+    alpha, beta = twins
+    regs = _list(api, code="PSYS", status=["INCOMPLETE", "IN_PROGRESS", "DONE"]).json()
+    got = sorted(
+        (g["projectId"], g["projectCode"], g["projectName"], g["plmCode"], g["values"])
+        for g in regs["registrations"]
+    )
+    assert got == sorted(
+        [
+            (alpha["id"], "TWIN", "Alpha", "PLM-A", {"note": ["a"]}),
+            (beta["id"], "TWIN", "Beta", "PLM-B", {"note": ["b"]}),
+        ]
+    )
+
+
+@pytest.mark.parametrize(
+    "key",
+    [
+        lambda p: {"projectId": p["id"]},
+        lambda p: {"plmCode": "PLM-B"},
+        lambda p: {"projectCode": "TWIN", "projectName": " beta"},
+        lambda p: {"projectCode": "Twin ", "projectName": "BETA"},
+    ],
+)
+def test_one_registration_by_any_one_project_key(api, twins, key):
+    beta = twins[1]
+    r = api.get(ONE, params=key(beta), headers=KEY)
+    assert r.status_code == 200, r.json()
+    assert (r.json()["projectId"], r.json()["values"]) == (beta["id"], {"note": ["b"]})
+
+
+def test_a_shared_code_alone_is_ambiguous_on_both_routes(api, twins):
+    for r in (
+        api.get(ONE, params={"projectCode": "TWIN"}, headers=KEY),
+        api.get(f"{EXT}/PSYS/registrations/TWIN", headers=KEY),
+    ):
+        assert r.status_code == 409
+        assert r.json()["fields"] == [{"field": "projectCode", "reason": "AMBIGUOUS"}]
+
+
+@pytest.mark.parametrize(
+    "params", [{}, {"projectId": 1, "plmCode": "PLM-A"}, {"projectName": "Alpha"}]
+)
+def test_one_registration_takes_exactly_one_project_key(api, twins, params):
+    r = api.get(ONE, params=params, headers=KEY)
+    assert r.status_code == 400
+    assert r.json()["fields"] == [{"field": "project", "reason": "ONE_KEY_REQUIRED"}]
+
+
+def test_one_registration_with_a_bad_project_id_or_an_empty_nickname(api, twins):
+    r = api.get(ONE, params={"projectId": "abc"}, headers=KEY)
+    assert (r.status_code, [f["field"] for f in r.json()["fields"]]) == (400, ["projectId"])
+    r = api.get(ONE, params={"projectCode": "TWIN", "projectName": ""}, headers=KEY)
+    assert r.status_code == 409
+    assert r.json()["fields"] == [{"field": "projectCode", "reason": "AMBIGUOUS"}]
+
+
+def test_one_registration_of_an_unknown_or_unregistered_project_is_404(api, twins):
+    assert api.get(ONE, params={"plmCode": "NOPE"}, headers=KEY).status_code == 404
+    other = create_project(api, "TWIN", "Gamma", plmCode="PLM-G")
+    assert api.get(ONE, params={"projectId": other["id"]}, headers=KEY).status_code == 404
+
+
+def test_the_new_route_normalizes_the_revision_and_needs_the_key(api, system):
+    params = {"projectCode": "PRJ1", "revision": "evt 0"}
+    r = api.get(f"{EXT}/DVFS/registration", params=params, headers=KEY)
+    assert (r.status_code, r.json()["revision"]) == (200, "EVT0")
+    assert api.get(f"{EXT}/DVFS/registration", params=params, headers=PM).status_code == 401
+    r = api.get(f"{EXT}/DVFS/registration", params={"projectCode": "PRJ1"}, headers=KEY)
+    assert r.status_code == 400
+
+
 # --- Input definition -------------------------------------------------------------------------
 
 
@@ -469,13 +572,14 @@ def test_list_and_values_are_read_in_one_read_only_snapshot(admin_conn, system, 
     import oracledb
 
     from app.services import ext as service
+    from app.services.project_ref import ProjectRef
     from tests.db.conftest import TEST_DB
 
     with oracledb.connect(**TEST_DB) as conn:
         if call == "list":
             service.registrations(conn, "DVFS", None, None)
         else:
-            service.registration(conn, "DVFS", "PRJ1", "EVT0")
+            service.registration(conn, "DVFS", ProjectRef(project_code="PRJ1"), "EVT0")
         with conn.cursor() as cur, pytest.raises(oracledb.DatabaseError, match="ORA-01456"):
             cur.execute("UPDATE R_REGISTRATION SET MISSING_CNT = MISSING_CNT WHERE 1 = 0")
         conn.rollback()
@@ -534,6 +638,7 @@ def test_every_project_is_listed_by_code_with_its_stored_fields(api, admin_conn,
     a_created, a_updated = _project_row(admin_conn, "PRJA")
     b_created, b_updated = _project_row(admin_conn, "PRJB")
     assert a == {
+        "projectId": _project_id(admin_conn, "PRJA"),
         "projectCode": "PRJA",
         "projectName": "Ay",
         "productTypeCode": "LSI",
@@ -549,6 +654,7 @@ def test_every_project_is_listed_by_code_with_its_stored_fields(api, admin_conn,
         "revisions": [],
     }
     assert b == {
+        "projectId": _project_id(admin_conn, "PRJB"),
         "projectCode": "PRJB",
         "projectName": "Bee",
         "productTypeCode": "SOC",

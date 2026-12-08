@@ -412,4 +412,7 @@ def test_owner_views_and_the_pivot_sql_show_a_multi_dropdown_like_a_multi_button
     rows = [(v["INPUT_KEY"], v["VALUE_SEQ"], v["VALUE_TEXT"]) for v in _values(admin_conn, "MDV")]
     assert rows == [("tags", 1, "A"), ("tags", 2, "C")]
     cols, got = _as_owner(_pivot(api, s["id"]).json()["sql"])
-    assert (cols, got) == (["PROJECT_CODE", "REVISION_NAME", "tags"], [("PRJ8", "EVT1", "A, C")])
+    assert (cols, got) == (
+        ["PROJECT_CODE", "PROJECT_ID", "REVISION_NAME", "tags"],  # PROJECT_ID: P9zzm
+        [("PRJ8", project["id"], "EVT1", "A, C")],
+    )

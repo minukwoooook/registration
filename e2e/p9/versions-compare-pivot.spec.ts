@@ -263,10 +263,11 @@ test("the copied PIVOT SQL gives one wide row per Registration to the owner acco
   expect(sql).toContain(`s.SYSTEM_CODE = '${s.code}'`);
 
   const { columns, rows } = await queryAsOwner(sql);
-  expect(columns).toEqual(["PROJECT_CODE", "REVISION_NAME", "jira", "path"]);
+  // PROJECT_ID tells apart Projects sharing a code (P9zzm, ADR-0044)
+  expect(columns).toEqual(["PROJECT_CODE", "PROJECT_ID", "REVISION_NAME", "jira", "path"]);
   expect(rows).toEqual([
-    [prj.code, "EVT0", "J-1", "/p"],
-    [prj.code, "EVT1", "J-2", null],
+    [prj.code, prj.id, "EVT0", "J-1", "/p"],
+    [prj.code, prj.id, "EVT1", "J-2", null],
   ]);
 
   // the long-format SQL: one row per value as INPUT_DATA (P9zzf)
@@ -274,7 +275,7 @@ test("the copied PIVOT SQL gives one wide row per Registration to the owner acco
   const longSql = await page.evaluate(() => navigator.clipboard.readText());
   const long = await queryAsOwner(longSql);
   expect(long.columns.at(-1)).toBe("INPUT_DATA");
-  expect(long.rows.map((r) => [r[1], r[4], r[6]])).toEqual([
+  expect(long.rows.map((r) => [r[2], r[5], r[7]])).toEqual([
     ["EVT0", "jira", "J-1"],
     ["EVT0", "path", "/p"],
     ["EVT1", "jira", "J-2"],

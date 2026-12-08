@@ -252,7 +252,8 @@ describe("ProjectInfoCard", () => {
     await userEvent.type(within(dialog).getByLabelText("Project Code"), "PRJ9");
     await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
-    expect(code.body).toEqual({ code: "PRJ9" });
+    // The NickName goes with it: the code + NickName pair is checked at once (ADR-0044).
+    expect(code.body).toEqual({ code: "PRJ9", name: CARD.name });
     expect(patch.body).toMatchObject({ name: CARD.name });
   });
 
@@ -293,7 +294,36 @@ describe("ProjectInfoCard", () => {
       "href",
       "/projects/7",
     );
+    expect(
+      within(dialog).getByText("Another Project already uses this Project Code and NickName"),
+    ).toBeInTheDocument();
     expect(patch.body).toBeUndefined();
+    expect(onChanged).not.toHaveBeenCalled();
+  });
+
+  it("links to the project already using the code with a new NickName", async () => {
+    server.use(
+      http.patch(`${API}/projects/1`, () =>
+        HttpResponse.json(
+          {
+            code: "RULE_VIOLATION",
+            message: "server message",
+            fields: [{ field: "code", reason: "IN_USE", detail: "8" }],
+          },
+          { status: 409 },
+        ),
+      ),
+    );
+    const { onChanged } = show();
+    await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.clear(within(dialog).getByLabelText("Project NickName"));
+    await userEvent.type(within(dialog).getByLabelText("Project NickName"), "Beta");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(await within(dialog).findByRole("link", { name: "Open that Project" })).toHaveAttribute(
+      "href",
+      "/projects/8",
+    );
     expect(onChanged).not.toHaveBeenCalled();
   });
 

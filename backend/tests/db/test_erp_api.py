@@ -151,11 +151,26 @@ def test_revision_candidates_are_normalized_with_their_milestones(api, erp):
     ]
 
 
+def _candidates(api, project_id: int | None) -> list[tuple]:
+    params = {} if project_id is None else {"projectId": project_id}
+    got = api.get("/api/v1/erp/projects/PRJ1/revisions", params=params, headers=PM).json()
+    return [(c["name"], c["added"]) for c in got]
+
+
 def test_revision_candidates_say_which_are_already_added(api, erp):
     p = _register_prj1(api)
     api.post(f"/api/v1/projects/{p['id']}/revisions", json={"name": "evt 1"}, headers=PM)
-    got = api.get("/api/v1/erp/projects/PRJ1/revisions", headers=PM).json()
-    assert [(c["name"], c["added"]) for c in got] == [("EVT0", False), ("EVT1", True)]
+    assert _candidates(api, p["id"]) == [("EVT0", False), ("EVT1", True)]
+    assert _candidates(api, None) == [("EVT0", False), ("EVT1", False)]
+
+
+def test_added_is_judged_on_the_given_project_not_others_sharing_the_code(api, erp):
+    """Products may share a Project Code (ADR-0044); each has its own Revisions."""
+    alpha = create_project(api, "PRJ1", "Alpha", plmCode="LPLM-A")
+    beta = create_project(api, "PRJ1", "Beta", plmCode="LPLM-B")
+    api.post(f"/api/v1/projects/{alpha['id']}/revisions", json={"name": "EVT1"}, headers=PM)
+    assert _candidates(api, alpha["id"]) == [("EVT0", False), ("EVT1", True)]
+    assert _candidates(api, beta["id"]) == [("EVT0", False), ("EVT1", False)]
 
 
 def test_get_one_row_by_plm_code(api, erp):

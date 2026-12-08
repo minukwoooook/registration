@@ -11,26 +11,38 @@ const UNAVAILABLE: Record<string, string> = {
   NOT_IN_USE: "Retired",
 };
 
-function problem(e: Error, projectCode: string, systemCode: string): string {
-  const field = e instanceof ApiError ? e.fields[0]?.field : undefined;
-  if (field === "projectCode") return `Project ${projectCode} not found`;
+// The Project keys a System page may send; it names the Project by exactly one (ADR-0044).
+const PROJECT_KEYS = ["projectId", "plmCode", "projectCode", "projectName"] as const;
+
+function problem(e: Error, params: URLSearchParams, systemCode: string): string {
+  const f = e instanceof ApiError ? e.fields[0] : undefined;
+  const field = f?.field;
+  if (f?.reason === "AMBIGUOUS")
+    return `More than one Project uses code ${params.get("projectCode")}. The System page must also send the Project NickName or PLM Project Code.`;
+  if (f?.reason === "ONE_KEY_REQUIRED") return "The System page sent an invalid Project reference";
+  if (field === "projectId" || field === "plmCode" || field === "projectCode")
+    return `Project ${params.get(field)} not found`;
   if (field === "systemCode") return `System ${systemCode} not found`;
   if (field === "revisionName") return "This is a per-Revision System, so a Revision is required";
   return e.message;
 }
 
-// S5-E: a System page popup opens this from codes (screens.md → S5-E, ADR-0037). Opening only
+// S5-E: a System page popup opens this from a Project key and codes (screens.md → S5-E, ADR-0037). Opening only
 // reads: a Registration goes to its S5, otherwise the S4 input step of that one System shows here.
 export function EmbedEntryPage() {
   const [params] = useSearchParams();
-  const projectCode = params.get("projectCode") ?? "";
   const systemCode = params.get("systemCode") ?? "";
   const revisionName = params.get("revisionName");
   const navigate = useNavigate();
-  const query = new URLSearchParams({ projectCode, systemCode });
+  const query = new URLSearchParams();
+  for (const k of PROJECT_KEYS) {
+    const v = params.get(k);
+    if (v != null) query.set(k, v);
+  }
+  query.set("systemCode", systemCode);
   if (revisionName != null) query.set("revisionName", revisionName);
   const found = useQuery({
-    queryKey: ["embed-lookup", projectCode, systemCode, revisionName],
+    queryKey: ["embed-lookup", query.toString()],
     queryFn: () => apiFetch<EmbedLookup>(`/embed/registration?${query}`),
     meta: { silent: true },
     retry: false,
@@ -45,7 +57,7 @@ export function EmbedEntryPage() {
   const lookups = useLookups();
 
   if (found.isError)
-    return <Result status="warning" title={problem(found.error, projectCode, systemCode)} />;
+    return <Result status="warning" title={problem(found.error, params, systemCode)} />;
   if (!entry) return <Spin />;
   if (entry.registrationId != null)
     return <Navigate to={`/registrations/${entry.registrationId}`} replace />;

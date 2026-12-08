@@ -20,6 +20,7 @@ from app.models.ext import (
     ExtSystemList,
 )
 from app.services import ext as service
+from app.services.project_ref import ProjectRef
 
 
 def require_key(request: Request, authorization: str | None = Header(default=None)) -> None:
@@ -55,6 +56,21 @@ def list_registrations(
     return service.registrations(conn, system_code, status, updated_since)
 
 
+@router.get("/registration", response_model=ExtRegistrationOne)
+def find_registration(
+    system_code: str,
+    project_id: int | None = Query(None, alias="projectId"),
+    plm_code: str | None = Query(None, alias="plmCode"),
+    project_code: str | None = Query(None, alias="projectCode"),
+    project_name: str | None = Query(None, alias="projectName"),
+    revision: str | None = None,
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
+):
+    """One Registration, its Project named by exactly one key (ADR-0044)."""
+    ref = ProjectRef(project_id, plm_code, project_code, project_name)
+    return service.registration(conn, system_code, ref, revision)
+
+
 @router.get("/registrations/{project_code}", response_model=ExtRegistrationOne)
 def get_registration(
     system_code: str,
@@ -62,7 +78,8 @@ def get_registration(
     revision: str | None = None,
     conn: oracledb.Connection = Depends(get_conn, scope="function"),
 ):
-    return service.registration(conn, system_code, project_code, revision)
+    """Kept for callers by code; ambiguous when products share the code (ADR-0044)."""
+    return service.registration(conn, system_code, ProjectRef(project_code=project_code), revision)
 
 
 @router.get("/inputs", response_model=ExtInputs)

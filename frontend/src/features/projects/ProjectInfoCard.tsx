@@ -302,10 +302,14 @@ function EditDialog({ card, lookups, onDone, onCancel }: DialogProps & { lookups
   const set = (patch: Partial<typeof v>) => setV((x) => ({ ...x, ...patch }));
   const save = useMutation({
     meta: { silent: true },
-    // The code is checked first: a code another Project uses saves nothing.
+    // The code is checked first, with the new NickName: a code + NickName pair another Project
+    // uses saves nothing (ADR-0044).
     mutationFn: async () => {
       if (code.trim() !== card.code) {
-        await apiFetch(`/projects/${card.id}/code`, { method: "PATCH", body: { code } });
+        await apiFetch(`/projects/${card.id}/code`, {
+          method: "PATCH",
+          body: { code, name: v.name },
+        });
       }
       return apiFetch(`/projects/${card.id}`, {
         method: "PATCH",
@@ -414,7 +418,7 @@ function EditDialog({ card, lookups, onDone, onCancel }: DialogProps & { lookups
         <Alert
           type="error"
           showIcon
-          message="Another Project already uses this code"
+          message="Another Project already uses this Project Code and NickName"
           description={<Link to={`/projects/${inUse}`}>Open that Project</Link>}
         />
       )}

@@ -24,6 +24,8 @@ from app.models.systems import Scope, SystemOut
 from app.repositories import ext as repo
 from app.repositories import systems, versioning
 from app.repositories.ext import SummaryRow, ValueRow
+from app.services import project_ref
+from app.services.project_ref import ProjectRef
 
 
 def _one_snapshot(conn: oracledb.Connection) -> None:
@@ -62,9 +64,11 @@ def assemble(summaries: list[SummaryRow], values: list[ValueRow]) -> list[ExtReg
     Values come sorted (Section, Item, Input Key, VALUE_SEQ), so the arrays keep that order."""
     regs: dict[tuple, ExtRegistration] = {}
     for s in summaries:
-        regs[(s.project_code, s.revision)] = ExtRegistration(
+        regs[(s.project_id, s.revision)] = ExtRegistration(
+            project_id=s.project_id,
             project_code=s.project_code,
             project_name=s.project_name,
+            plm_code=s.plm_code,
             revision=s.revision,
             status=s.status,
             missing_count=s.missing_count,
@@ -76,7 +80,7 @@ def assemble(summaries: list[SummaryRow], values: list[ValueRow]) -> list[ExtReg
             items=[],
         )
     for v in values:
-        reg = regs.get((v.project_code, v.revision))
+        reg = regs.get((v.project_id, v.revision))
         if reg is None:  # not asked for (another status or not updated since)
             continue
         if v.item is None:
@@ -126,10 +130,11 @@ def _bad_revision(reason: str) -> ApiError:
 
 
 def registration(
-    conn: oracledb.Connection, system_code: str, project_code: str, revision: str | None
+    conn: oracledb.Connection, system_code: str, ref: ProjectRef, revision: str | None
 ) -> ExtRegistrationOne:
     _one_snapshot(conn)
     system = _system(conn, system_code)
+    project_id = project_ref.resolve(conn, ref)
     if system.scope == Scope.P:
         if revision is not None:
             raise _bad_revision("NOT_ALLOWED")
@@ -139,7 +144,7 @@ def registration(
             name = normalize_revision(revision or "")
         except ValueError:
             raise _bad_revision("REQUIRED") from None
-    key = {"project_code": project_code, "revision": name}
+    key = {"project_id": project_id, "revision": name}
     rows = repo.summaries(conn, system.system_code, **key)
     if not rows:
         raise ApiError(404, "NOT_FOUND", "No such Registration")
@@ -180,6 +185,7 @@ def projects(conn: oracledb.Connection) -> ExtProjectList:
     return ExtProjectList(
         projects=[
             ExtProject(
+                project_id=p.project_id,
                 project_code=p.code,
                 project_name=p.name,
                 product_type_code=p.product_type,

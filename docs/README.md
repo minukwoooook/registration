@@ -25,4 +25,5 @@
 ## 미결 사항
 
 - **외부 테이블의 실제 이름과 컬럼**: 전사 Project, 전사 Milestone, 인사, Block/Label 목록, 메일 발송, PRODUCT_TYPE. 확인 전까지는 `V_` View 이름을 가정한다. 전사 Project의 PRA 일정 컬럼은 `PRA_DATE`로 가정했다([ADR-0028](adr/0028-support-end-by-project-pra-date.md)).
+- **같은 Project Code의 Project 구분(임시)**: 우리 Project는 Project Code + NickName으로 유일하지만, 전사 Milestone(Revision 후보·알람), Block/Label 목록, ADMIN Query 바인드 `:project_code`(옵션·Action·Health Check·Sync)는 Project Code로만 찾는다. 같은 코드의 Project는 이 데이터를 공유하므로(Sync는 서로의 대상 행을 덮어쓰거나 지울 수 있다) 담당자가 수동으로 처리한다. 전사·운영 데이터에 구분 방안이 생기면 이 조회와 바인드를 고친다([ADR-0044](adr/0044-project-code-not-unique.md)).
 - **ADMIN 목록 테이블 `R_TMP_ADMIN`**: 회사 DB에 이미 있고 `USER_ID` 컬럼이 `V_HR_USER.USER_ID`와 같다고 가정한다. 앱이 View 없이 직접 읽으므로, 실제 이름이 다르면 `backend/app/auth/adapter.py`의 SQL을 고친다.

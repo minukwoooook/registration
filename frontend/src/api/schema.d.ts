@@ -608,7 +608,8 @@ export interface paths {
         };
         /**
          * Embed Lookup
-         * @description S5-E: where a System page popup leads. Writes nothing (ADR-0037).
+         * @description S5-E: where a System page popup leads. Writes nothing (ADR-0037). The Project is named
+         *     by exactly one key (ADR-0044).
          */
         get: operations["embed_lookup_api_v1_embed_registration_get"];
         put?: never;
@@ -1653,6 +1654,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ext/systems/{system_code}/registration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find Registration
+         * @description One Registration, its Project named by exactly one key (ADR-0044).
+         */
+        get: operations["find_registration_api_v1_ext_systems__system_code__registration_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ext/systems/{system_code}/registrations/{project_code}": {
         parameters: {
             query?: never;
@@ -1660,7 +1681,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Registration */
+        /**
+         * Get Registration
+         * @description Kept for callers by code; ambiguous when products share the code (ADR-0044).
+         */
         get: operations["get_registration_api_v1_ext_systems__system_code__registrations__project_code__get"];
         put?: never;
         post?: never;
@@ -1981,6 +2005,8 @@ export interface components {
         CodePatch: {
             /** Code */
             code: string;
+            /** Name */
+            name?: string | null;
         };
         /** CompareCellOut */
         CompareCellOut: {
@@ -2415,6 +2441,8 @@ export interface components {
         };
         /** ExtProject */
         ExtProject: {
+            /** Projectid */
+            projectId: number;
             /** Projectcode */
             projectCode: string;
             /** Projectname */
@@ -2461,10 +2489,14 @@ export interface components {
         };
         /** ExtRegistration */
         ExtRegistration: {
+            /** Projectid */
+            projectId: number;
             /** Projectcode */
             projectCode: string;
             /** Projectname */
             projectName: string;
+            /** Plmcode */
+            plmCode: string | null;
             /** Revision */
             revision: string | null;
             /**
@@ -2500,10 +2532,14 @@ export interface components {
         };
         /** ExtRegistrationOne */
         ExtRegistrationOne: {
+            /** Projectid */
+            projectId: number;
             /** Projectcode */
             projectCode: string;
             /** Projectname */
             projectName: string;
+            /** Plmcode */
+            plmCode: string | null;
             /** Revision */
             revision: string | null;
             /**
@@ -5212,7 +5248,9 @@ export interface operations {
     };
     revision_candidates_api_v1_erp_projects__code__revisions_get: {
         parameters: {
-            query?: never;
+            query?: {
+                projectId?: number | null;
+            };
             header?: {
                 "x-user-id"?: string | null;
             };
@@ -6167,8 +6205,11 @@ export interface operations {
     embed_lookup_api_v1_embed_registration_get: {
         parameters: {
             query: {
-                projectCode: string;
                 systemCode: string;
+                projectId?: number | null;
+                plmCode?: string | null;
+                projectCode?: string | null;
+                projectName?: string | null;
                 revisionName?: string | null;
             };
             header?: {
@@ -8935,6 +8976,45 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExtRegistrationList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    find_registration_api_v1_ext_systems__system_code__registration_get: {
+        parameters: {
+            query?: {
+                projectId?: number | null;
+                plmCode?: string | null;
+                projectCode?: string | null;
+                projectName?: string | null;
+                revision?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                system_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtRegistrationOne"];
                 };
             };
             /** @description Validation Error */

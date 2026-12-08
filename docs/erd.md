@@ -80,7 +80,7 @@ Block과 Label 목록은 `SUBCAT_TYPE.LIST_QUERY_ID`의 ADMIN Query로 조회한
 
 | 테이블 | 컬럼 | 비고 |
 |---|---|---|
-| `PROJECT` | PROJECT_ID, PROJECT_CODE(UK), PROJECT_NAME, PRODUCT_TYPE_CODE, PLM_CODE(UK, NULL 여러 개 허용), PLM_NAME, PRA_DATE, SOURCE(ERP/LOCAL), STATUS(ONGOING/CLOSED) | 화면 이름: PROJECT_NAME = Project NickName, PLM_NAME = PLM Project Name, PLM_CODE = PLM Project Code([ADR-0035](adr/0035-drop-plm-project-code.md)). 연결된 전사 행은 PLM_CODE로 찾고 그 행과 비교해 차이를 표시한다. 등록 여부와 ERP 여부도 PLM_CODE로 판단한다. Milestone은 PROJECT_CODE로 찾는다([ADR-0027](adr/0027-erp-link-by-plm-code-free-project-code.md)). PRA_DATE는 지원 기간의 기본 종료일이다. 생성·편집에서 필수이고, P9n 이전에 만든 Project는 비어 있을 수 있다(PRA 미정) ([ADR-0028](adr/0028-support-end-by-project-pra-date.md)). |
+| `PROJECT` | PROJECT_ID, PROJECT_CODE, PROJECT_NAME, PRODUCT_TYPE_CODE, PLM_CODE(UK, NULL 여러 개 허용), PLM_NAME, PRA_DATE, SOURCE(ERP/LOCAL), STATUS(ONGOING/CLOSED) | 화면 이름: PROJECT_NAME = Project NickName, PLM_NAME = PLM Project Name, PLM_CODE = PLM Project Code([ADR-0035](adr/0035-drop-plm-project-code.md)). 연결된 전사 행은 PLM_CODE로 찾고 그 행과 비교해 차이를 표시한다. 등록 여부와 ERP 여부도 PLM_CODE로 판단한다. Milestone은 PROJECT_CODE로 찾는다([ADR-0027](adr/0027-erp-link-by-plm-code-free-project-code.md)). PROJECT_CODE는 여러 Project가 함께 쓸 수 있고, (UPPER(TRIM(PROJECT_CODE)), UPPER(TRIM(PROJECT_NAME)))이 유일하다(유일 인덱스, 값은 입력한 그대로 저장하고 비교만 대소문자·앞뒤 공백을 무시한다, [ADR-0044](adr/0044-project-code-not-unique.md)). PRA_DATE는 지원 기간의 기본 종료일이다. 생성·편집에서 필수이고, P9n 이전에 만든 Project는 비어 있을 수 있다(PRA 미정) ([ADR-0028](adr/0028-support-end-by-project-pra-date.md)). |
 | `PROJECT_ATTR_DEF` | ATTR_KEY, LABEL, SORT_ORDER, USE_YN | 메타데이터 확장 항목의 정의 |
 | `PROJECT_ATTR` | PROJECT_ID, ATTR_KEY, ATTR_VALUE | |
 | `PROJECT_CODE_HIST` | PROJECT_ID, OLD_CODE, NEW_CODE, CHANGED_BY, CHANGED_AT | |
@@ -165,8 +165,8 @@ Block과 Label 목록은 `SUBCAT_TYPE.LIST_QUERY_ID`의 ADMIN Query로 조회한
 
 | View | 1행의 단위 | 컬럼 |
 |---|---|---|
-| `V_REG_SUMMARY` | Registration | SYSTEM_CODE, SYSTEM_GROUP, PROJECT_CODE, PROJECT_NAME, PRODUCT_TYPE, REVISION_NAME, PRA_DATE, SUPPORT_START, SUPPORT_END_EFF, STATUS, MISSING_CNT, VERSION_NO, ORIGIN, HEALTH_STATUS, CREATED_BY, UPDATED_AT |
-| `V_REG_VALUE` | 값(보이는 값이 없는 Registration은 빈 행 1개) | SYSTEM_CODE, SYSTEM_GROUP, PROJECT_CODE, REVISION_NAME, VERSION_NO, SECTION_KEY, SECTION_NAME, SUBCAT_TYPE, ITEM_NAME, INPUT_KEY, LABEL(Registration이 따르는 버전 기준), VALUE_SEQ, VALUE_TEXT, VALUE_SOURCE, IN_VERSION_YN, UPDATED_AT, STATUS, MISSING_CNT |
+| `V_REG_SUMMARY` | Registration | SYSTEM_CODE, SYSTEM_GROUP, PROJECT_CODE, PROJECT_NAME, PRODUCT_TYPE, REVISION_NAME, PRA_DATE, SUPPORT_START, SUPPORT_END_EFF, STATUS, MISSING_CNT, VERSION_NO, ORIGIN, HEALTH_STATUS, CREATED_BY, UPDATED_AT, PROJECT_ID, PLM_CODE |
+| `V_REG_VALUE` | 값(보이는 값이 없는 Registration은 빈 행 1개) | SYSTEM_CODE, SYSTEM_GROUP, PROJECT_CODE, REVISION_NAME, VERSION_NO, SECTION_KEY, SECTION_NAME, SUBCAT_TYPE, ITEM_NAME, INPUT_KEY, LABEL(Registration이 따르는 버전 기준), VALUE_SEQ, VALUE_TEXT, VALUE_SOURCE, IN_VERSION_YN, UPDATED_AT, STATUS, MISSING_CNT, PROJECT_ID, PROJECT_NAME, PLM_CODE |
 
 - `SUPPORT_END_EFF`는 `SUPPORT_END`가 있으면 그 값을, 없으면 Project의 `PRA_DATE`를 쓴다. 둘 다 비어 있으면 NULL(무기한)이다. `PRA_DATE`는 Project의 PRA Date다(P9n에서 `MTO_DATE` 열을 대신함).
 - `V_REG_SUMMARY.UPDATED_AT`은 그 Registration의 값, 상태, 지원 기간 중 하나라도 바뀐 마지막 시각이다. 값 이력(`REG_VALUE_HIST`)과 이벤트 이력(`REG_EVENT_HIST`: 생성, 상태, 지원 기간, 버전, Item, 비활성화)의 가장 늦은 시각으로 구한다.
@@ -176,6 +176,7 @@ Block과 Label 목록은 `SUBCAT_TYPE.LIST_QUERY_ID`의 ADMIN Query로 조회한
 - `V_REG_VALUE.UPDATED_AT`은 값 행이면 그 값이 바뀐 시각이라 상태·지원 기간 변경에는 움직이지 않는다. 바뀐 Registration을 따라가려면 `V_REG_SUMMARY.UPDATED_AT`을 쓴다.
 - `V_REG_VALUE`는 사용 중인 Item의 값만 보여준다. 삭제된 Item(`REG_ITEM.USE_YN='N'`)의 값은 제외한다.
 - `V_REG_VALUE.IN_VERSION_YN`은 그 Input(Item 값이면 그 Section도)이 Registration이 따르는 버전에 있으면 `Y`다. `N`인 행의 `LABEL`·`SECTION_NAME`은 그 Input·Section이 있는 가장 최근 버전의 것이다.
+- 같은 PROJECT_CODE의 Project가 있을 수 있으므로 Registration은 `SYSTEM_CODE`와 `PROJECT_ID`(PR은 `REVISION_NAME`도)로 구분한다. `PROJECT_ID`·`PROJECT_NAME`·`PLM_CODE`는 기존 열 뒤에 붙였다(P9zzm, [ADR-0044](adr/0044-project-code-not-unique.md)).
 - 담당자 계정 권한은 `db/grants/owner_views.sql` 템플릿으로 준다(두 View의 SELECT 권한과 담당자 계정의 동의어). 로컬에서는 `db/docker-init`이 만드는 `REG_OWNER` 계정으로 확인한다.
 - "선택한 Block이 원본 목록에 없음"은 동적 쿼리를 실행해야 판정할 수 있어서 View에는 없고, 우리 화면에서만 표시한다.
 

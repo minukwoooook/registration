@@ -57,6 +57,14 @@ class RevisionCandidate(CamelModel):
 # --- Project ---------------------------------------------------------------------------------
 
 
+def _not_blank(v: str | None) -> str | None:
+    """A blank Project Code or NickName trims to NULL in Oracle and escapes the code + NickName
+    check (ADR-0044), so it is refused like an empty one."""
+    if v is not None and not v.strip():
+        raise ValueError("Enter a value")
+    return v
+
+
 class ProjectIn(CamelModel):
     code: str = Field(min_length=1, max_length=50)
     name: str = Field(min_length=1, max_length=200)
@@ -72,6 +80,8 @@ class ProjectIn(CamelModel):
     def _blank_is_none(cls, v: str | None) -> str | None:
         return v if v and v.strip() else None
 
+    _blank = field_validator("code", "name")(_not_blank)
+
 
 class ProjectPatch(CamelModel):
     name: str | None = Field(default=None, min_length=1, max_length=200)
@@ -82,6 +92,8 @@ class ProjectPatch(CamelModel):
     status: ProjectStatus | None = None
     attrs: dict[str, str | None] | None = None  # None value clears the attribute
 
+    _blank = field_validator("name")(_not_blank)
+
 
 class ResyncIn(CamelModel):
     fields: list[str] = Field(min_length=1)
@@ -89,6 +101,10 @@ class ResyncIn(CamelModel):
 
 class CodePatch(CamelModel):
     code: str = Field(min_length=1, max_length=50)
+    # The NickName to save with it: the code + NickName pair is judged on both new values.
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+
+    _blank = field_validator("code", "name")(_not_blank)
 
 
 class TeamsPut(CamelModel):

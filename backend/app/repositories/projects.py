@@ -43,9 +43,29 @@ def get(conn: oracledb.Connection, project_id: int) -> ProjectRow | None:
     return _row(row) if row else None
 
 
-def id_by_code(conn: oracledb.Connection, code: str) -> int | None:
+def ids_by_code(conn: oracledb.Connection, code: str) -> list[int]:
+    """Projects with this code, ignoring case and outer spaces: some products share one
+    (ADR-0044)."""
     with conn.cursor() as cur:
-        cur.execute("SELECT PROJECT_ID FROM R_PROJECT WHERE PROJECT_CODE = :c", c=code)
+        cur.execute(
+            "SELECT PROJECT_ID FROM R_PROJECT WHERE UPPER(TRIM(PROJECT_CODE)) = UPPER(TRIM(:c))"
+            " ORDER BY PROJECT_ID",
+            c=code,
+        )
+        return [r[0] for r in cur.fetchall()]
+
+
+def id_by_code_and_name(conn: oracledb.Connection, code: str, name: str) -> int | None:
+    """The one Project with this code and NickName, both ignoring case and outer spaces
+    (the unique index R_UX_PROJECT_CODE_NAME)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT PROJECT_ID FROM R_PROJECT"
+            " WHERE UPPER(TRIM(PROJECT_CODE)) = UPPER(TRIM(:c))"
+            " AND UPPER(TRIM(PROJECT_NAME)) = UPPER(TRIM(:n))",
+            c=code,
+            n=name,
+        )
         row = cur.fetchone()
     return row[0] if row else None
 

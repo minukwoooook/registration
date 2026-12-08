@@ -88,6 +88,7 @@
 | [P9zzj LOCAL PLM 값 선택 · 입력 예시](plan/P9zzj-local-optional-plm.md) | 완료 | 2026-12-07 | `p9zzj-done` |
 | [P9zzk 외부 조회 API: Project 목록](plan/P9zzk-ext-project-list.md) | 완료 | 2026-12-07 | `p9zzk-done` |
 | [P9zzl 외부 조회 API: System 목록](plan/P9zzl-ext-system-list.md) | 완료 | 2026-12-07 | `p9zzl-done` |
+| [P9zzm Project Code 중복 허용](plan/P9zzm-project-code-not-unique.md) | 완료 | 2026-12-08 | `p9zzm-done` |
 | P10 이관 준비 | 대기 | | |
 | P11 배치 연동 (Airflow) | 대기 | | |
 
@@ -113,6 +114,9 @@ P10(이관 준비) 이전에 정리해 둔 것이다. 각 항목의 출처는 �
 - 회사 DB `V027` 적용([P9zzh](plan/P9zzh-option-api.md)): 옵션 출처 코드 `API`와 S8 속성 정의 행만 넣는다. **코드를 먼저 배포한 뒤** 적용한다. API 출처 Input을 발행한 뒤에는 코드 롤백을 하지 않고 Jira 연결 설정을 빼는 것으로 되돌린다(발행 전 코드 롤백이면 `V027`의 `R_CODE` 행도 지운다).
 - 회사 DB `V028` 적용([P9zzi](plan/P9zzi-dropdown-multi.md)): Dropdown `multi_yn` 속성 행과 Dropdown `default_value`의 여러 값 허용. **코드를 먼저 배포한 뒤** 적용한다. 적용 전에 고정 기본값이 2개 이상인 단일 Dropdown·Button을 조회해(0행이어야 한다) 있으면 담당 ADMIN에게 알린다(다음 Draft 저장이 막힌다).
   - `SELECT s.SYSTEM_CODE, i.INPUT_KEY, a.SYS_VERSION_ID, COUNT(*) FROM R_SYS_INPUT_ATTR a JOIN R_SYS_INPUT i ON i.INPUT_ID = a.INPUT_ID JOIN R_SYS_SYSTEM s ON s.SYSTEM_ID = i.SYSTEM_ID WHERE a.ATTR_KEY = 'default_value' AND NOT EXISTS (SELECT 1 FROM R_SYS_INPUT_ATTR m WHERE m.SYS_VERSION_ID = a.SYS_VERSION_ID AND m.INPUT_ID = a.INPUT_ID AND m.ATTR_KEY = 'multi_yn' AND m.ATTR_VALUE = 'Y') GROUP BY s.SYSTEM_CODE, i.INPUT_KEY, a.SYS_VERSION_ID HAVING COUNT(*) > 1`
+- 회사 DB `V029` 적용([P9zzm](plan/P9zzm-project-code-not-unique.md)): Project Code 유일 제약을 지우고 (Project Code, NickName) 유일 인덱스를 만들며 담당자 View 두 개 끝에 열을 붙인다. **`V029`를 먼저 적용하고 코드를 배포한다**(반대면 그 사이 같은 코드 저장이 500). 적용 전에 제약 이름이 `R_UK_PROJECT_CODE`인지 확인하고, `db/company/005_project_code_name_duplicates.sql`로 대소문자·앞뒤 공백만 다른 (Project Code, NickName) 조합이 없는지 본다(행이 나오면 NickName을 고친 뒤 적용). 같은 코드의 Project가 생긴 뒤에는 옛 제약으로 되돌릴 수 없다.
+  - 적용 전에 `SELECT QUERY_ID, PURPOSE FROM R_ADMIN_QUERY WHERE UPPER(SQL_TEXT) LIKE '%V_REG_%'`로 `SELECT *`에 기대는 저장 SQL을 점검하고, 담당자에게 View 열 추가와 PROJECT_ID로 Project를 구분하라는 것, 이전에 복사한 Pivot SQL은 같은 코드의 Project 값이 섞이므로 S8에서 다시 복사하라는 것을 공지한다.
+  - System 페이지 팝업과 외부 조회 단건을 부르는 쪽에 `projectId`·`plmCode`(또는 `projectName`)를 보내도록 안내한다. 같은 코드의 Project가 생기면 코드만 보내는 호출은 409가 된다.
 - 회사 `PRODUCT_TYPE`에서 `PRODUCT_TYPE_CODE`가 유일한지 확인한다. 중복이면 외부 조회 Project 목록(`/ext/projects`)에 같은 Project가 여러 번 나온다(LEFT JOIN) ([P9zzk](progress/P9zzk-ext-project-list.md)).
 - Jira 옵션 API 연결 환경 변수(`JIRA_INSTANCES`와 키마다 `_URL`·`_NAME`·`_TOKEN`, Jira 5개)를 설정하고, 회사 환경에서 401·타임아웃 응답과 실제 목록을 확인한다 ([P9zzh](plan/P9zzh-option-api.md)).
 

@@ -49,9 +49,12 @@
 | [0041](0041-external-read-api-shared-token.md) | 부서 시스템용 외부 조회 API는 읽기 전용이고, 공유 키 하나로 보호한다 | api, integration |
 | [0042](0042-predefined-option-apis.md) | Dropdown·Button 목록은 코드에 등록된 옵션 API로 가져온다 | api, integration |
 | [0043](0043-ext-api-browser-cors.md) | 외부 조회 API는 브라우저에서도 호출할 수 있게 CORS를 연다 (`/ext/*`만) | api, integration |
+| [0044](0044-project-code-not-unique.md) | 우리 Project는 `PROJECT_CODE` + NickName 조합으로 유일하고, 전사·운영 데이터는 지금처럼 `PROJECT_CODE`로 찾는다 | db, api, integration |
 
 [0036](0036-sync-target-admin-responsibility.md)은 [0033](0033-sync-query-writes-to-system-db.md)의 쓰기 대상 제한(앱 스키마, `R_` 접두어)을 대체했다.
 
 [0035](0035-drop-plm-project-code.md)는 [0026](0026-plm-project-code-replaces-boi.md)의 `PLM_PROJECT_CODE`와 [0027](0027-erp-link-by-plm-code-free-project-code.md)의 잠금 필드 중 그 값을 대체했다.
+
+[0044](0044-project-code-not-unique.md)는 [0025](0025-erp-row-by-plm-code.md)·[0027](0027-erp-link-by-plm-code-free-project-code.md)의 `PROJECT_CODE` UNIQUE를 대체했다.
 
 [0009](0009-stored-status-single-engine.md)는 "상태는 저장하지 않고 View로 계산"하던 초기 결정을 대체했다.

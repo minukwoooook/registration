@@ -115,7 +115,7 @@ test("a variant of a repeated ERP code is found, filled from its row, and regist
   }
 });
 
-test("a LOCAL project needs all six fields, cannot take a code in use, and a code change is recorded", async ({
+test("a LOCAL project needs all six fields, cannot take a code + NickName in use, and a code change is recorded", async ({
   page,
 }) => {
   const n = Date.now() % 100000;
@@ -136,27 +136,39 @@ test("a LOCAL project needs all six fields, cannot take a code in use, and a cod
   await expect(app.getByText("로컬 과제", { exact: true })).toBeVisible();
   const id = await hubIdFromUrl(page);
 
+  // Products may share a Project Code; the code + NickName pair is unique (ADR-0044).
   await app.getByRole("button", { name: "Edit" }).click();
   const dialog = app.getByRole("dialog");
-  await dialog.getByLabel("Project Code", { exact: true }).fill("PRJ1"); // the seeded A칩 uses it
+  await dialog.getByLabel("Project Code", { exact: true }).fill("PRJ1"); // the seeded A칩's pair
+  await dialog.getByLabel("Project NickName").fill("a-chip");
   await dialog.getByRole("button", { name: "Save" }).click();
   const link = dialog.getByRole("link", { name: "Open that Project" });
   await expect(link).toBeVisible();
+  await expect(
+    dialog.getByText("Another Project already uses this Project Code and NickName"),
+  ).toBeVisible();
   const [[a칩]] = await query<[number]>(
-    "SELECT PROJECT_ID FROM R_PROJECT WHERE PROJECT_CODE = 'PRJ1'",
+    "SELECT PROJECT_ID FROM R_PROJECT WHERE PROJECT_CODE = 'PRJ1' AND PROJECT_NAME = 'A-Chip'",
   );
   await expect(link).toHaveAttribute("href", `/projects/${a칩}`);
 
+  // The same code with its own NickName is saved.
+  await dialog.getByLabel("Project NickName").fill("로컬 과제");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(app.getByText("PRJ1", { exact: true })).toBeVisible();
+
   const newCode = `LOCAL-NEW-${n}`;
+  await app.getByRole("button", { name: "Edit" }).click();
   await dialog.getByLabel("Project Code", { exact: true }).fill(newCode);
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
   await expect(app.getByText(newCode)).toBeVisible();
   const hist = await query<[string]>(
-    "SELECT NEW_CODE FROM R_PROJECT_CODE_HIST WHERE PROJECT_ID = :id",
+    "SELECT NEW_CODE FROM R_PROJECT_CODE_HIST WHERE PROJECT_ID = :id ORDER BY HIST_ID",
     { id },
   );
-  expect(hist.map((r) => r[0])).toEqual([newCode]);
+  expect(hist.map((r) => r[0])).toEqual(["PRJ1", newCode]);
   const [[source]] = await query<[string]>(
     "SELECT SOURCE FROM R_PROJECT WHERE PROJECT_ID = :id",
     { id },

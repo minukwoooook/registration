@@ -223,6 +223,85 @@ def test_the_project_code_is_the_current_one_only(api):
     assert ok_lookup(api, projectCode="PRJ2", systemCode="JIRA")["projectId"] == p["id"]
 
 
+def _twins(api):
+    """Two products sharing a Project Code, each with the System (ADR-0044)."""
+    s = publish_system(api, "JIRA", "P", needs_k())
+    alpha = create_project(api, "TWIN", "Alpha", plmCode="PLM-A")
+    beta = create_project(api, "TWIN", "Beta", plmCode="PLM-B")
+    return s, alpha, beta, register(api, s["id"], alpha["id"]), register(api, s["id"], beta["id"])
+
+
+@pytest.mark.parametrize(
+    "key",
+    [
+        lambda p: {"projectId": p["id"]},
+        lambda p: {"plmCode": "PLM-B"},
+        lambda p: {"projectCode": "TWIN", "projectName": "Beta"},
+        lambda p: {"projectCode": "TWIN", "projectName": "  bETA "},
+        lambda p: {"projectCode": " twin ", "projectName": "Beta"},
+    ],
+)
+def test_a_project_sharing_its_code_is_found_by_any_one_key(api, key):
+    _, _, beta, _, beta_reg = _twins(api)
+    body = ok_lookup(api, systemCode="JIRA", **key(beta))
+    assert (body["projectId"], body["registrationId"]) == (beta["id"], beta_reg["id"])
+
+
+@pytest.mark.parametrize("code", ["TWIN", "twin "])
+def test_a_shared_code_alone_is_ambiguous(api, code):
+    _twins(api)
+    r = lookup(api, projectCode=code, systemCode="JIRA")
+    assert r.status_code == 409
+    assert r.json()["code"] == "RULE_VIOLATION"
+    assert r.json()["fields"] == [{"field": "projectCode", "reason": "AMBIGUOUS"}]
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"projectId": 1, "plmCode": "PLM-A"},
+        {"plmCode": "PLM-A", "projectCode": "TWIN"},
+        {"projectName": "Alpha"},
+        {"projectId": 1, "projectName": "Alpha"},
+    ],
+)
+def test_exactly_one_project_key(api, params):
+    _twins(api)
+    r = lookup(api, systemCode="JIRA", **params)
+    assert r.status_code == 400
+    assert r.json()["fields"] == [{"field": "project", "reason": "ONE_KEY_REQUIRED"}]
+
+
+def test_a_project_id_that_is_not_a_number_is_400(api):
+    _twins(api)
+    r = lookup(api, projectId="abc", systemCode="JIRA")
+    assert r.status_code == 400
+    assert [f["field"] for f in r.json()["fields"]] == ["projectId"]
+
+
+def test_an_empty_nickname_counts_as_not_given(api):
+    """`projectName=` alone does not pick a Project: the shared code stays ambiguous."""
+    _twins(api)
+    r = lookup(api, projectCode="TWIN", projectName="", systemCode="JIRA")
+    assert r.status_code == 409
+    assert r.json()["fields"] == [{"field": "projectCode", "reason": "AMBIGUOUS"}]
+
+
+@pytest.mark.parametrize(
+    "params,field",
+    [
+        ({"projectId": 999999}, "projectId"),
+        ({"plmCode": "NOPE"}, "plmCode"),
+        ({"projectCode": "TWIN", "projectName": "Gamma"}, "projectCode"),
+    ],
+)
+def test_an_unknown_project_key_is_not_found(api, params, field):
+    _twins(api)
+    r = lookup(api, systemCode="JIRA", **params)
+    assert r.status_code == 404
+    assert r.json()["fields"] == [{"field": field, "reason": "NOT_FOUND"}]
+
+
 @pytest.mark.parametrize("extra", [{}, {"revisionName": "  "}])
 def test_a_pr_system_needs_a_revision_name(api, extra):
     publish_system(api, "DVFS", "PR", needs_k())

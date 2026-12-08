@@ -28,5 +28,9 @@ def by_plm_code(plm_code: str, conn: oracledb.Connection = Depends(get_conn, sco
 
 
 @router.get("/{code}/revisions", response_model=list[RevisionCandidate])
-def revision_candidates(code: str, conn: oracledb.Connection = Depends(get_conn, scope="function")):
-    return hub.revision_candidates(conn, code)
+def revision_candidates(
+    code: str,
+    projectId: int | None = None,  # noqa: N803 (query parameter name)
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
+):
+    return hub.revision_candidates(conn, code, projectId)

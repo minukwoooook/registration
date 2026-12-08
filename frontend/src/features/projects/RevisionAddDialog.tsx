@@ -26,9 +26,12 @@ type Props = {
 // below it (stored upper case, without spaces). Shared by the dialog and the S4 row.
 function useRevisionAdd({ projectId, projectCode, fromErp, added, onDone }: Props) {
   const candidates = useQuery({
-    queryKey: ["erp", "revisions", projectCode],
+    queryKey: ["erp", "revisions", projectCode, projectId],
+    // `added` is judged on this Project: products may share a code (ADR-0044).
     queryFn: () =>
-      apiFetch<RevisionCandidate[]>(`/erp/projects/${encodeURIComponent(projectCode)}/revisions`),
+      apiFetch<RevisionCandidate[]>(
+        `/erp/projects/${encodeURIComponent(projectCode)}/revisions?projectId=${projectId}`,
+      ),
     enabled: fromErp,
   });
   const erp = candidates.data ?? [];

@@ -70,6 +70,27 @@ describe("RevisionAddDialog", () => {
     await waitFor(() => expect(sent.body).toEqual({ name: "EVT1" }));
   });
 
+  it("asks for the ERP Revisions of this Project, since products may share a code", async () => {
+    let asked: string | null = null;
+    server.use(
+      http.get(`${API}/erp/projects/PRJ1/revisions`, ({ request }) => {
+        asked = new URL(request.url).searchParams.get("projectId");
+        return HttpResponse.json([]);
+      }),
+    );
+    renderAt(
+      <RevisionAddDialog
+        projectId={7}
+        projectCode="PRJ1"
+        fromErp
+        added={[]}
+        onDone={() => {}}
+        onCancel={() => {}}
+      />,
+    );
+    await waitFor(() => expect(asked).toBe("7"));
+  });
+
   it("merges the ERP Revisions into EVT0 and EVT1 without listing a name twice", async () => {
     server.use(
       http.get(`${API}/erp/projects/PRJ1/revisions`, () =>

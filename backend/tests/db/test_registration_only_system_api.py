@@ -46,4 +46,4 @@ def test_registering_a_system_without_inputs(api):
 
     pivot = api.get(f"/api/v1/admin/systems/{s['id']}/pivot-sql", headers=ADMIN)
     assert pivot.status_code == 200, pivot.json()
-    assert _as_owner(pivot.json()["sql"]) == [("PRJ1", "EVT0")]
+    assert _as_owner(pivot.json()["sql"]) == [("PRJ1", p["id"], "EVT0")]  # PROJECT_ID: P9zzm

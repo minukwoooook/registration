@@ -370,7 +370,7 @@ describe("ProjectNewPage (S3 신규 모드)", () => {
   });
 
   it.each([
-    ["code", "Another Project already uses this Project Code"],
+    ["code", "Another Project already uses this Project Code and NickName"],
     ["plmCode", "This PLM Project Code is already in use"],
   ])("links to the project that already uses the %s", async (field, message) => {
     base([CHIP]);

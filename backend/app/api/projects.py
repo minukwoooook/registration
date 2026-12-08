@@ -60,13 +60,30 @@ def check_aliases(conn: oracledb.Connection, body: AliasesPut, field: str = "ali
     check_teams(conn, [a.team_code for a in body.aliases], field)
 
 
-def _code_in_use(existing_id: int) -> ApiError:
-    return ApiError(
-        409,
-        "RULE_VIOLATION",
-        "Another Project already uses this code",
-        [{"field": "code", "reason": "IN_USE", "detail": str(existing_id)}],
-    )
+def _check_code_name_free(
+    conn: oracledb.Connection, code: str, name: str, project_id: int | None
+) -> None:
+    """A code may repeat; the code + NickName pair may not (ADR-0044)."""
+    existing = projects.id_by_code_and_name(conn, code, name)
+    if existing is not None and existing != project_id:
+        raise ApiError(
+            409,
+            "RULE_VIOLATION",
+            "Another Project already uses this Project Code and NickName",
+            [{"field": "code", "reason": "IN_USE", "detail": str(existing)}],
+        )
+
+
+def _checked_write(conn: oracledb.Connection, write, p, project_id: int | None):
+    """Run the write; a unique index someone else filled meanwhile (ORA-00001 rolls back only
+    the statement) becomes the same 409 as the check before it."""
+    try:
+        return write()
+    except oracledb.IntegrityError:
+        _check_code_name_free(conn, p.code, p.name, project_id)
+        if p.plm_code:
+            _check_plm_code_free(conn, p.plm_code, project_id)
+        raise
 
 
 def _check_plm_code_free(conn: oracledb.Connection, plm_code: str, project_id: int | None) -> None:
@@ -160,12 +177,12 @@ def create(
         _check_locked(values, body.model_dump(by_alias=True), values)
     elif values is not None:
         body.source = "ERP"  # typed in by hand, but it is a company Project (ADR-0027)
-    existing = projects.id_by_code(conn, body.code)
-    if existing is not None:
-        raise _code_in_use(existing)
+    _check_code_name_free(conn, body.code, body.name, None)
     if body.plm_code:
         _check_plm_code_free(conn, body.plm_code, None)
-    project_id = projects.insert(conn, body, user.user_id)  # Related Teams: ADMIN maps them later
+    project_id = _checked_write(
+        conn, lambda: projects.insert(conn, body, user.user_id), body, None
+    )  # Related Teams: ADMIN maps them later
     defaults.register_for_project(conn, project_id, user)
     return _out(project_or_404(conn, project_id))
 
@@ -199,6 +216,8 @@ def update(
         if field == "name" and value is None:
             continue
         setattr(p, field, value)
+    if "name" in changes and changes["name"] is not None:
+        _check_code_name_free(conn, p.code, p.name, project_id)
     if p.source == "LOCAL" and p.plm_code and erp.exists(conn, p.plm_code):
         p.source = "ERP"  # linked to a company row now; our values stay (ADR-0027)
     if attrs:
@@ -212,7 +231,7 @@ def update(
                 [{"field": "attrs", "reason": "UNKNOWN_ATTR", "detail": k} for k in unknown],
             )
         projects.set_attrs(conn, project_id, attrs, user.user_id)
-    projects.update(conn, p, user.user_id)
+    _checked_write(conn, lambda: projects.update(conn, p, user.user_id), p, project_id)
     _recompute_if_pra_changed(conn, p, old_pra, user)
     return _out(p)
 
@@ -260,14 +279,16 @@ def change_code(
     user: CurrentUser = Depends(current_user),
 ):
     p = project_or_404(conn, project_id)
-    if body.code == p.code:
+    name = body.name if body.name is not None else p.name
+    if body.code == p.code and name == p.name:
         return _out(p)
-    existing = projects.id_by_code(conn, body.code)
-    if existing is not None:
-        raise _code_in_use(existing)
-    projects.record_code_change(conn, project_id, p.code, body.code, user.user_id)
+    _check_code_name_free(conn, body.code, name, project_id)
+    old_code = p.code
     p.code = body.code  # the source stays: ERP-ness is the PLM code (ADR-0027)
-    projects.update(conn, p, user.user_id)
+    p.name = name
+    _checked_write(conn, lambda: projects.update(conn, p, user.user_id), p, project_id)
+    if body.code != old_code:
+        projects.record_code_change(conn, project_id, old_code, body.code, user.user_id)
     return _out(p)
 
 

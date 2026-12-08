@@ -90,18 +90,20 @@ def test_common_section_sql_gives_one_wide_row_per_registration(api, system):
         {"sectionKey": "blk", "name": "Parts"},
     ]
     cols, rows = _as_owner(body["sql"])
-    assert cols == ["PROJECT_CODE", "REVISION_NAME", "jira_key", "mods"]
-    assert rows == [("PRJ1", "EVT0", "DVFS-A", "m1, m2"), ("PRJ1", "EVT1", None, None)]
+    pid = rows[0][1]
+    assert cols == ["PROJECT_CODE", "PROJECT_ID", "REVISION_NAME", "jira_key", "mods"]
+    assert rows == [("PRJ1", pid, "EVT0", "DVFS-A", "m1, m2"), ("PRJ1", pid, "EVT1", None, None)]
 
 
 def test_item_section_sql_gives_one_row_per_item(api, system):
     body = _pivot(api, system["id"], section="blk").json()
     cols, rows = _as_owner(body["sql"])
-    assert cols == ["PROJECT_CODE", "REVISION_NAME", "ITEM_NAME", "spec"]
+    pid = rows[0][1]
+    assert cols == ["PROJECT_CODE", "PROJECT_ID", "REVISION_NAME", "ITEM_NAME", "spec"]
     assert rows == [
-        ("PRJ1", "EVT0", "CPU", "/c"),
-        ("PRJ1", "EVT0", "GPU", "/g"),
-        ("PRJ1", "EVT1", None, None),
+        ("PRJ1", pid, "EVT0", "CPU", "/c"),
+        ("PRJ1", pid, "EVT0", "GPU", "/g"),
+        ("PRJ1", pid, "EVT1", None, None),
     ]
 
 
@@ -113,7 +115,7 @@ def test_active_only_keeps_in_progress_registrations(api, admin_conn, system):
         )
     admin_conn.commit()
     _, rows = _as_owner(_pivot(api, system["id"], activeOnly="true").json()["sql"])
-    assert [r[1] for r in rows] == ["EVT0"]
+    assert [r[2] for r in rows] == ["EVT0"]
 
 
 def test_unknown_version_or_section_is_404(api, system):
@@ -135,6 +137,7 @@ def test_long_sql_gives_one_row_per_value_for_every_section(api, system):
     cols, rows = _as_owner(body["longSql"])
     assert cols == [
         "PROJECT_CODE",
+        "PROJECT_ID",
         "REVISION_NAME",
         "SECTION_KEY",
         "ITEM_NAME",
@@ -142,13 +145,14 @@ def test_long_sql_gives_one_row_per_value_for_every_section(api, system):
         "VALUE_SEQ",
         "INPUT_DATA",
     ]
+    pid = rows[0][1]
     assert rows == [
-        ("PRJ1", "EVT0", "blk", "CPU", "spec", 1, "/c"),
-        ("PRJ1", "EVT0", "blk", "GPU", "spec", 1, "/g"),
-        ("PRJ1", "EVT0", "common", None, "jira_key", 1, "DVFS-A"),
-        ("PRJ1", "EVT0", "common", None, "mods", 1, "m1"),
-        ("PRJ1", "EVT0", "common", None, "mods", 2, "m2"),
-        ("PRJ1", "EVT1", None, None, None, None, None),  # no values: one empty row
+        ("PRJ1", pid, "EVT0", "blk", "CPU", "spec", 1, "/c"),
+        ("PRJ1", pid, "EVT0", "blk", "GPU", "spec", 1, "/g"),
+        ("PRJ1", pid, "EVT0", "common", None, "jira_key", 1, "DVFS-A"),
+        ("PRJ1", pid, "EVT0", "common", None, "mods", 1, "m1"),
+        ("PRJ1", pid, "EVT0", "common", None, "mods", 2, "m2"),
+        ("PRJ1", pid, "EVT1", None, None, None, None, None),  # no values: one empty row
     ]
 
 
@@ -160,7 +164,7 @@ def test_long_sql_active_only_keeps_in_progress_registrations(api, admin_conn, s
         )
     admin_conn.commit()
     _, rows = _as_owner(_pivot(api, system["id"], activeOnly="true").json()["longSql"])
-    assert {r[1] for r in rows} == {"EVT0"}
+    assert {r[2] for r in rows} == {"EVT0"}
 
 
 def test_long_sql_leaves_out_inputs_dropped_from_the_version(api, admin_conn, system):
@@ -183,7 +187,7 @@ def test_long_sql_leaves_out_inputs_dropped_from_the_version(api, admin_conn, sy
     )
     assert r.status_code == 200, r.json()
     _, rows = _as_owner(_pivot(api, sid).json()["longSql"])
-    assert [(r[1], r[4]) for r in rows] == [
+    assert [(r[2], r[5]) for r in rows] == [
         ("EVT0", "spec"),
         ("EVT0", "spec"),
         ("EVT0", "mods"),
@@ -198,4 +202,25 @@ def test_long_sql_p_system_has_no_revision_column(api):
     register(api, s["id"], p["id"])
     cols, rows = _as_owner(_pivot(api, s["id"]).json()["longSql"])
     assert "REVISION_NAME" not in cols
-    assert rows == [("PRJ2", None, None, None, None, None)]  # other Systems' rows stay out
+    assert rows == [("PRJ2", p["id"], None, None, None, None, None)]  # other Systems stay out
+
+
+def test_projects_sharing_a_code_keep_their_own_rows(api):
+    """A Project Code may repeat across products (ADR-0044): rows are told apart by PROJECT_ID."""
+    s = publish_system(api, "PSYS", "P", section("common", text_input("note")))
+    ids = []
+    for name, note in (("Alpha", "a"), ("Beta", "b")):
+        p = create_project(api, "TWIN", name, plmCode=f"PLM-{name}")
+        reg = register(api, s["id"], p["id"])
+        r = api.patch(
+            f"{REG}/{reg['id']}/values",
+            json={"changes": [{"inputKey": "note", "item": None, "values": [note]}]},
+            headers=PM,
+        )
+        assert r.status_code == 200, r.json()
+        ids.append(p["id"])
+    body = _pivot(api, s["id"]).json()
+    _, rows = _as_owner(body["sql"])
+    assert rows == [("TWIN", ids[0], "a"), ("TWIN", ids[1], "b")]
+    _, rows = _as_owner(body["longSql"])
+    assert [(r[1], r[-1]) for r in rows] == [(ids[0], "a"), (ids[1], "b")]

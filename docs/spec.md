@@ -121,11 +121,11 @@
 - **Default System**: System 화면에서 "기본 적용 Product Type"을 체크한다. Product Type별 목록 탭도 따로 둔다. 선행 System이 기본 목록에 없으면 경고한다.
 - **Alarm Rule**: System, Product Type, Milestone, 사전 알림 일수 목록(예: 30, 14, 7)으로 구성한다.
 - **조회 SQL 복사**(S8 조회 SQL 탭): 해당 System의 가로형 조회 SQL(PIVOT SQL)과 값 목록 SQL을 만들어 준다. [ADR-0015](adr/0015-long-format-owner-views.md)
-  - 기준 버전(기본: 최신 발행 버전)과 Section(기본: 공통)을 고르면, 그 버전·Section의 Input이 열이 된다. 행은 Registration마다 1행이고, Sub Category Section이면 `ITEM_NAME` 열이 붙고 Item마다 1행이다. 값이 하나도 없는 Registration도 빈 행으로 나온다.
+  - 기준 버전(기본: 최신 발행 버전)과 Section(기본: 공통)을 고르면, 그 버전·Section의 Input이 열이 된다. 행은 Registration마다 1행이고, Sub Category Section이면 `ITEM_NAME` 열이 붙고 Item마다 1행이다. 값이 하나도 없는 Registration도 빈 행으로 나온다. 앞쪽 고정 열은 `PROJECT_CODE`, `PROJECT_ID`, `REVISION_NAME`(PR System만)이다. Project Code는 여러 Project가 같이 쓸 수 있으므로 Registration은 `PROJECT_ID`로 묶는다([ADR-0044](adr/0044-project-code-not-unique.md)).
   - 다중 값은 `VALUE_SEQ` 순서로 `, `로 잇는다(4000바이트를 넘으면 잘림).
   - "등록 완료만"을 켜면 `STATUS = 'IN_PROGRESS'`인 Registration만 나온다.
   - 열 이름은 Input Key를 큰따옴표로 감싼 소문자 식별자다(`"jira_key"`). 고정 열(`PROJECT_CODE` 등)이나 예약어와 겹치지 않게 하기 위해서다.
-  - 값 목록 SQL은 `V_REG_VALUE`에서 그 System의 값을 값 1개당 1행으로 고른다(기존 시스템과 같은 모양, P9zzf). 모든 Section을 한 SQL에 담고 기준 버전·Section 선택과 관계없다. 열은 `PROJECT_CODE`, `REVISION_NAME`(PR System만), `SECTION_KEY`, `ITEM_NAME`, `INPUT_KEY`, `VALUE_SEQ`, `INPUT_DATA`(`VALUE_TEXT`의 별칭)이고 이 순서로 정렬한다. 다중 값은 `VALUE_SEQ`마다 1행이다. 값이 없는 Registration은 빈 행으로 나온다. Registration이 따르는 버전에 있는 Input만 나온다(`IN_VERSION_YN = 'Y'`. 값이 버전에서 빠진 Input에만 남은 Registration은 나오지 않는다). "등록 완료만"도 똑같이 적용된다.
+  - 값 목록 SQL은 `V_REG_VALUE`에서 그 System의 값을 값 1개당 1행으로 고른다(기존 시스템과 같은 모양, P9zzf). 모든 Section을 한 SQL에 담고 기준 버전·Section 선택과 관계없다. 열은 `PROJECT_CODE`, `PROJECT_ID`, `REVISION_NAME`(PR System만), `SECTION_KEY`, `ITEM_NAME`, `INPUT_KEY`, `VALUE_SEQ`, `INPUT_DATA`(`VALUE_TEXT`의 별칭)이고 이 순서로 정렬한다. 다중 값은 `VALUE_SEQ`마다 1행이다. 값이 없는 Registration은 빈 행으로 나온다. Registration이 따르는 버전에 있는 Input만 나온다(`IN_VERSION_YN = 'Y'`. 값이 버전에서 빠진 Input에만 남은 Registration은 나오지 않는다). "등록 완료만"도 똑같이 적용된다.
 - **기준 정보**: Sub Category 타입, Project 확장 속성, 팀별 과제명·관련 팀 일괄 관리, 코드를 다룬다.
   - Sub Category 타입: **User Defined**(`USER_DEFINED`, 목록 쿼리 없음)는 마이그레이션으로 제공하며, 이름만 바꿀 수 있고 삭제할 수 없다. 기준 정보 화면에서 새로 추가하는 타입은 모두 목록형이므로 목록 쿼리가 반드시 있어야 한다. Section이 쓰고 있는 타입은 삭제할 수 없다.
   - Sub Category 타입의 이름은 코드처럼 겹칠 수 없다(대소문자만 다른 이름도 같은 이름으로 본다). 입력 정의 화면은 이름만 보여주고, 목록형 Section의 이름도 타입 이름에서 오기 때문이다. 추가와 이름 변경 모두에 적용한다.
@@ -164,8 +164,8 @@
   - 입력 항목(순서대로)은 Product Type, PLM Project Name, PLM Project Code, Project NickName, Project Code, PRA Date(달력)이다. ERP는 6개 모두 필수다. LOCAL은 PLM Project Name과 PLM Project Code를 비워 둘 수 있다(PLM에 아직 Project가 없을 때). 나중에 PLM에 생기면 허브의 편집에서 채우고, 그 PLM Project Code가 전사에 있으면 ERP가 된다(아래 '편집'). [P9zzj](plan/P9zzj-local-optional-plm.md)
   - PRA Date는 지원 기간의 기본 종료일이다(4장 '지원 기간'). 전사 행을 고르면 그 행의 PRA로 미리 채우고 고칠 수 있다(잠그지 않는다). 전사 값이 비어 있으면 빈 달력이고 입력해야 저장된다. [ADR-0028](adr/0028-support-end-by-project-pra-date.md)
   - 전사 행을 고르면 Product Type, PLM Project Name, PLM Project Code는 전사 값으로 고정되고(그 칸의 전사 값이 비어 있으면 입력한다), Project NickName과 Project Code는 고칠 수 있다.
-  - 전사 행이 이미 등록되었는지는 PLM Project Code로 판단한다. 같은 PLM Project Code는 두 Project가 쓸 수 없다(비어 있는 것은 여럿이어도 된다). 같은 Project Code의 변형은 각각 등록할 수 있다(Project Code는 다르게).
-  - Milestone·Revision 후보·알람은 우리 Project Code로 전사 데이터를 찾는다. Project Code를 전사와 다르게 고치면 그 Project에는 전사 Milestone이 없다. Related Team은 자동으로 정하지 않는다. 생성 직후에는 비어 있고, ADMIN이 매핑하면 그때부터 그 팀의 "내 팀" Project가 된다.
+  - 전사 행이 이미 등록되었는지는 PLM Project Code로 판단한다. 같은 PLM Project Code는 두 Project가 쓸 수 없다(비어 있는 것은 여럿이어도 된다). Project Code는 여러 Project가 함께 쓸 수 있고, Project Code + Project NickName 조합은 한 Project만 쓸 수 있다(둘 다 대소문자와 앞뒤 공백을 무시한다. 공백뿐인 값은 비어 있는 것과 같다). [ADR-0044](adr/0044-project-code-not-unique.md)
+  - Milestone·Revision 후보·알람은 우리 Project Code로 전사 데이터를 찾는다. Project Code를 전사와 다르게 고치면 그 Project에는 전사 Milestone이 없다. 같은 Project Code의 Project는 전사 Milestone을 공유한다(임시, [README.md](README.md#미결-사항)). Related Team은 자동으로 정하지 않는다. 생성 직후에는 비어 있고, ADMIN이 매핑하면 그때부터 그 팀의 "내 팀" Project가 된다.
 - 전사 Project에서 가져온 값과 전사의 현재 값이 다르면 "Differs from PLM"를 표시하고 [Compare & resync](대화상자 확인 버튼 "Update from PLM")를 제공한다. [ADR-0003](adr/0003-snapshot-erp-project.md)
 - 상단에 [Project Systems]를 둔다(PM 화면은 영어, [ADR-0040](adr/0040-pm-screens-in-english.md)). 누르면 목록의 필터, 상세 필터·현황 요약의 펼침, 스크롤이 복원된다.
 - 허브 맨 위에는 **남은 일 패널**이 있고, 그 아래에 **등록된 System** 표(Project 공통, Revision별)가 있다. 표에는 등록된 칸만 상태 배지로 보인다. 허브에는 추천 System 카드가 없다. 알람이 도래한 추천(추가 필요)만 남은 일 패널에 나오고, 나머지 추천은 System 추가 화면의 [추천]에서 본다.
@@ -189,7 +189,7 @@
   - 알람, 상세(S1 남은 일 카드, S3 남은 일 패널, S4 표의 상태 열): `[<Revision>: ]Add by <Milestone> (<날짜 YY-MM-DD>) · <기한>`. 예: `EVT0: Add by ML2 (26-03-15) · D+212`. 날짜는 알람 판정에 쓴 Milestone 날짜다(PR은 그 Revision, P는 가장 이른 Revision의 Milestone, '6. Milestone 알람'). Revision 이름은 S3에서 PR 대상일 때만 붙인다(S4는 화면에서 Revision을 고르므로 붙이지 않는다).
   - S1 남은 일 카드: 추가 필요는 위 상세 문장(Revision 이름은 카드 제목에 있으므로 붙이지 않는다), 알람과 선행 누락이 함께면 상세 문장 뒤에 ` · Required by <후행 이름>`을 붙인다. 입력 필요는 `N required fields left`(N이 0이면 `Needs input`)이고, 알람이 도래했으면 ` · <기한>`을 붙인다.
 - Revision 이름 후보는 EVT0·EVT1(어느 Project에나 늘 보인다)과 전사 목록이다. 정규화한 이름이 같으면 한 번만 보이고, 이미 추가된 Revision은 고를 수 없다. 후보에 없으면 목록 아래의 입력칸에 직접 입력한다. 저장할 때 대문자로 바꾸고 공백을 없앤다('evt 1' → 'EVT1'). 전사 Milestone과 맞출 때는 전사 쪽 이름도 같은 방식으로 정규화한다.
-- Project Code 변경은 코드와 이력만 바꾸고 SOURCE는 바꾸지 않는다. 그 코드를 이미 다른 Project가 쓰고 있으면 막고, 그 Project로 가는 링크를 보여준다. System 담당자에게 따로 알리지는 않는다.
+- Project Code 변경은 코드와 이력만 바꾸고 SOURCE는 바꾸지 않는다. 바꾼 코드와 이 Project의 NickName 조합을 이미 다른 Project가 쓰고 있으면 막고, 그 Project로 가는 링크를 보여준다. NickName을 고칠 때도 같은 조합 검사로 막는다. System 담당자에게 따로 알리지는 않는다.
 - 연결된 전사 행은 우리 PLM Project Code와 같은 PLM_CODE의 행이다(전사 Table에는 같은 PROJECT_CODE의 변형 행이 여러 개 있을 수 있고 PLM_CODE가 유일하다). 비교·재동기화는 그 행과만 한다. PLM Project Code는 연결 키라 비교하지 않는다. 그 행이 없으면 비교하지 않고 "PLM Project Code not found in PLM"를 안내한다. [ADR-0025](adr/0025-erp-row-by-plm-code.md)
   - 전사 값과 비교·재동기화하는 필드는 PLM Project Name, Product Type, PRA Date다. PRA Date는 편집에서도 늘 고칠 수 있고 필수다(비울 수 없다). 전사 PRA가 비어 있으면 PRA Date는 비교하지 않는다. Project NickName과 Project Code는 우리 값이라 비교하지 않는다.
   - 편집: ERP Project의 Product Type, PLM Project Name, PLM Project Code는 연결된 전사 행에 값이 있으면 고칠 수 없고 [재동기화]로만 바뀐다. 전사 행을 찾지 못하면 모두 고칠 수 있다(PLM Project Code를 고쳐 다시 연결한다). LOCAL은 모두 고칠 수 있고, PLM Project Code를 전사에 있는 값으로 바꾸면 ERP가 된다(우리 값은 덮어쓰지 않고 차이는 "전사 값과 다름"으로 보인다). [ADR-0027](adr/0027-erp-link-by-plm-code-free-project-code.md)
@@ -209,7 +209,7 @@
   - System을 고르면 **그 행 바로 아래**에 추가 설정(추가 단위 안내, Revision별이면 Revision 선택, 미등록 선행 안내, [Enter details →])이 펼쳐진다. 선행은 [Enter details →]를 누르면 뜨는 모달에서 고른다. 필터로 고른 System이 표에서 빠지면 선택을 해제한다.
   - Scope는 화면에서 `P`/`PR` 대신 **Project 공통**/**Revision별**로 쓴다. System을 고르면 패널이 추가 단위를 안내한다("Added once for the whole Project" / "Pick the Revision to add this System to."). Project 공통 System이면 Revision 칸을 보이지 않는다.
   - Revision별 System을 고를 때 Revision이 없거나 원하는 Revision이 없으면, 고른 행 안의 [+ Add Revision]으로 그 자리에서 만든다(허브의 Revision 추가와 같은 규칙과 API). 만든 Revision이 바로 선택된다.
-- **System 페이지 팝업 진입**(S5-E, [ADR-0037](adr/0037-system-page-popup-embed.md)): 각 System 페이지가 Project Code(`PROJECT_CODE`의 현재 값)·System Code(PR이면 Revision 이름)로 연다. 등록되어 있으면(비활성 포함) 그 S5를, 아니면 그 System 하나의 입력 단계를 보여준다.
+- **System 페이지 팝업 진입**(S5-E, [ADR-0037](adr/0037-system-page-popup-embed.md)): 각 System 페이지가 Project·System Code(PR이면 Revision 이름)로 연다. Project는 우리 Project ID, PLM Project Code, Project Code(`PROJECT_CODE`의 현재 값, 필요하면 Project NickName과 함께) 중 하나로 가리킨다. Project Code만으로 여러 Project가 찾아지면 어느 Project인지 정할 수 없다고 안내한다([ADR-0044](adr/0044-project-code-not-unique.md)). 등록되어 있으면(비활성 포함) 그 S5를, 아니면 그 System 하나의 입력 단계를 보여준다.
   - 선행 모달 없이 그 System만 추가한다. 여는 것만으로는 아무것도 저장하지 않고, [Save and add]를 눌러야 추가된다.
   - PR System의 Revision이 이 Project에 없으면 저장할 때 한 트랜잭션에서 Revision을 추가하고(허브의 Revision 추가와 같은 규칙), 그 Revision의 PR Default System을 자동 등록한 뒤 대상을 저장한다. 대상이 그 Default System이면 자동 등록된 건에 입력값을 저장한다. 하나라도 실패하면 아무것도 남지 않는다. 입력 폼 위에 "Saving adds the Revision and its Default Systems."를 알린다.
   - 없는 Project·System, PR인데 Revision 이름이 없음, 추가할 수 없는 System(발행된 버전 없음, 사용 중지)은 안내만 보여준다.
@@ -559,6 +559,8 @@ System 담당자가 등록한 쓰기 문장으로, Registration이 등록 완료
 ### ADMIN Query 바인드 변수
 
 `:project_code`, `:revision`, `:item_name`(Sub Category Section), `:user_id`, `:in_<input_key>`(같은 Registration의 다른 Input 값이며, Link된 선행 값도 포함). 참조하는 Input이 비어 있으면 해당 버튼이나 Action을 비활성화한다. Sync Query의 바인드는 「Sync Query」 절의 규칙을 따른다(다중 값 허용, `:user_id` 금지).
+
+`:project_code`는 Project Code 값이므로 같은 Project Code의 Project는 같은 값을 받는다. 옵션·Action·Health Check·Sync가 같은 운영 데이터를 보고, Sync는 서로의 대상 행을 덮어쓰거나 지울 수 있다. 전사·운영 데이터에 구분 방안이 생기기 전까지는 담당자가 수동으로 처리한다(임시, [ADR-0044](adr/0044-project-code-not-unique.md)).
 
 - **P System의 쿼리는 `:revision`을 쓸 수 없다.** 쿼리를 저장하거나 [테스트 실행]할 때 검사해서 막는다. 아래의 금지 규칙도 같은 방식으로 검사한다.
 - `:in_<key>`는 **단일 값 Input만** 참조할 수 있다. 다중 선택 Dropdown·Button은 참조할 수 없다.

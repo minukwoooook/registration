@@ -17,20 +17,19 @@ from app.models.registrations import (
     RegistrationIn,
     ValuesPatch,
 )
-from app.repositories import projects, revisions, systems
 from app.repositories import registrations as repo
-from app.services import defaults, registrations
+from app.repositories import revisions, systems
+from app.services import defaults, project_ref, registrations
 from app.services.predecessors import unavailable_reason
+from app.services.project_ref import ProjectRef
 
 
 def _not_found(field: str, message: str) -> ApiError:
     return ApiError(404, "NOT_FOUND", message, [{"field": field, "reason": "NOT_FOUND"}])
 
 
-def lookup(conn, project_code: str, system_code: str, revision_name: str | None) -> EmbedLookupOut:
-    project_id = projects.id_by_code(conn, project_code)
-    if project_id is None:
-        raise _not_found("projectCode", "Project not found")
+def lookup(conn, ref: ProjectRef, system_code: str, revision_name: str | None) -> EmbedLookupOut:
+    project_id = project_ref.resolve(conn, ref)
     system = systems.get_by_code(conn, system_code)
     if system is None:
         raise _not_found("systemCode", "System not found")

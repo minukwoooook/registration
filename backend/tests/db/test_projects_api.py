@@ -194,11 +194,138 @@ def test_typed_in_project_with_an_erp_plm_code_is_erp(api, erp):
     assert {d["field"] for d in _hub(api, p["id"])["erpDiff"]} == {"plmName", "productType"}
 
 
-def test_duplicate_code_is_409_with_the_existing_project(api):
-    first = create_project(api, "DUP")
-    r = api.post(BASE, json=_body("DUP", plmCode="LPLM-OTHER"), headers=PM)
+def test_same_code_with_another_nickname_is_a_new_project(api):
+    """Some products share a Project Code; the code + NickName pair is unique (ADR-0044)."""
+    first = create_project(api, "DUP", "Alpha")
+    second = create_project(api, "DUP", "Beta", plmCode="LPLM-OTHER")
+    assert second["id"] != first["id"]
+    assert (second["code"], second["name"]) == ("DUP", "Beta")
+
+
+@pytest.mark.parametrize("name", ["Alpha", "alpha", "  ALPHA  "])
+def test_same_code_and_nickname_is_409_with_the_existing_project(api, name):
+    """The NickName ignores case and surrounding spaces."""
+    first = create_project(api, "DUP", "Alpha")
+    r = api.post(BASE, json=_body("DUP", name=name, plmCode="LPLM-OTHER"), headers=PM)
     assert r.status_code == 409
     assert r.json()["fields"] == [{"field": "code", "reason": "IN_USE", "detail": str(first["id"])}]
+
+
+@pytest.mark.parametrize("blank", ["   ", "\t"])
+def test_a_blank_nickname_is_400_on_every_path(api, blank):
+    """Oracle trims a blank name to NULL, which the code + NickName check cannot match."""
+    r = api.post(BASE, json=_body("DUP", name=blank), headers=PM)
+    assert r.status_code == 400
+    assert [f["field"] for f in r.json()["fields"]] == ["name"]
+    p = create_project(api, "DUP", "Alpha")
+    r = api.patch(f"{BASE}/{p['id']}", json={"name": blank}, headers=PM)
+    assert (r.status_code, [f["field"] for f in r.json()["fields"]]) == (400, ["name"])
+    r = api.patch(f"{BASE}/{p['id']}/code", json={"code": "NEW", "name": blank}, headers=PM)
+    assert (r.status_code, [f["field"] for f in r.json()["fields"]]) == (400, ["name"])
+    assert (_hub(api, p["id"])["code"], _hub(api, p["id"])["name"]) == ("DUP", "Alpha")
+
+
+def test_an_erp_project_may_share_the_code_of_another_erp_row(api, admin_conn, erp):
+    add_erp_project(admin_conn, "PRJ1", "A-Chip Lite", plm_code="PLM-1L", plm_name="A-Chip Lite")
+    first = create_project(
+        api, "PRJ1", "A-Chip", source="ERP", plmCode="PLM-1", plmName="A-Chip Platform"
+    )
+    lite = create_project(
+        api, "PRJ1", "A-Chip Lite", source="ERP", plmCode="PLM-1L", plmName="A-Chip Lite"
+    )
+    assert lite["id"] != first["id"]
+    assert (lite["code"], lite["source"]) == ("PRJ1", "ERP")
+
+
+def _skip_first_pair_check(monkeypatch):
+    """Let the check before the write miss, as when another request commits the same pair
+    between the check and the write: the unique index must still give the same 409."""
+    from app.api import projects as api_projects
+
+    real = api_projects._check_code_name_free
+    calls = {"n": 0}
+
+    def once(*args):
+        calls["n"] += 1
+        if calls["n"] > 1:
+            real(*args)
+
+    monkeypatch.setattr(api_projects, "_check_code_name_free", once)
+    return calls
+
+
+def test_a_pair_saved_meanwhile_is_409_on_create(api, monkeypatch):
+    taken = create_project(api, "DUP", "Alpha")
+    calls = _skip_first_pair_check(monkeypatch)
+    r = api.post(BASE, json=_body("DUP", name="alpha", plmCode="LPLM-OTHER"), headers=PM)
+    assert calls["n"] == 2  # the write was refused by the index and checked again
+    assert r.status_code == 409
+    assert r.json()["fields"] == [{"field": "code", "reason": "IN_USE", "detail": str(taken["id"])}]
+
+
+def test_a_pair_saved_meanwhile_is_409_on_rename(api, monkeypatch):
+    taken = create_project(api, "DUP", "Alpha")
+    other = create_project(api, "DUP", "Beta", plmCode="LPLM-OTHER")
+    calls = _skip_first_pair_check(monkeypatch)
+    r = api.patch(f"{BASE}/{other['id']}", json={"name": "Alpha"}, headers=PM)
+    assert calls["n"] == 2
+    assert r.status_code == 409
+    assert r.json()["fields"] == [{"field": "code", "reason": "IN_USE", "detail": str(taken["id"])}]
+    assert _hub(api, other["id"])["name"] == "Beta"
+
+
+def test_a_pair_saved_meanwhile_is_409_on_code_change(api, admin_conn, monkeypatch):
+    taken = create_project(api, "DUP", "Alpha")
+    other = create_project(api, "OLD", "Alpha", plmCode="LPLM-OTHER")
+    calls = _skip_first_pair_check(monkeypatch)
+    r = api.patch(f"{BASE}/{other['id']}/code", json={"code": "DUP"}, headers=PM)
+    assert calls["n"] == 2
+    assert r.status_code == 409
+    assert r.json()["fields"] == [{"field": "code", "reason": "IN_USE", "detail": str(taken["id"])}]
+    assert _hub(api, other["id"])["code"] == "OLD"
+    with admin_conn.cursor() as cur:
+        cur.execute("SELECT COUNT(*) FROM R_PROJECT_CODE_HIST WHERE PROJECT_ID = :p", p=other["id"])
+        assert cur.fetchone()[0] == 0
+
+
+@pytest.mark.parametrize("code", ["dup", " DUP ", "Dup"])
+def test_the_code_also_ignores_case_and_outer_spaces(api, code):
+    """Both halves of the pair ignore case and surrounding spaces (ADR-0044)."""
+    first = create_project(api, "DUP", "Alpha")
+    r = api.post(BASE, json=_body(code, name="alpha", plmCode="LPLM-OTHER"), headers=PM)
+    assert r.status_code == 409
+    assert r.json()["fields"] == [{"field": "code", "reason": "IN_USE", "detail": str(first["id"])}]
+    other = create_project(api, "OTHER", "Alpha", plmCode="LPLM-O2")
+    r = api.patch(f"{BASE}/{other['id']}/code", json={"code": code}, headers=PM)
+    assert r.status_code == 409
+
+
+def test_a_blank_code_is_400(api):
+    r = api.post(BASE, json=_body("   "), headers=PM)
+    assert (r.status_code, [f["field"] for f in r.json()["fields"]]) == (400, ["code"])
+    p = create_project(api, "DUP", "Alpha")
+    r = api.patch(f"{BASE}/{p['id']}/code", json={"code": "  "}, headers=PM)
+    assert (r.status_code, [f["field"] for f in r.json()["fields"]]) == (400, ["code"])
+
+
+def test_same_nickname_with_another_code_is_allowed(api):
+    create_project(api, "C1", "Alpha")
+    assert create_project(api, "C2", "Alpha")["name"] == "Alpha"
+
+
+def test_renaming_to_a_used_code_and_nickname_is_409(api):
+    taken = create_project(api, "DUP", "Alpha")
+    other = create_project(api, "DUP", "Beta", plmCode="LPLM-OTHER")
+    r = api.patch(f"{BASE}/{other['id']}", json={"name": "ALPHA "}, headers=PM)
+    assert r.status_code == 409
+    assert r.json()["fields"] == [{"field": "code", "reason": "IN_USE", "detail": str(taken["id"])}]
+    assert _hub(api, other["id"])["name"] == "Beta"
+
+
+def test_renaming_within_the_own_nickname_is_not_a_conflict(api):
+    p = create_project(api, "DUP", "Alpha")
+    r = api.patch(f"{BASE}/{p['id']}", json={"name": "ALPHA"}, headers=PM)
+    assert (r.status_code, r.json()["name"]) == (200, "ALPHA")
 
 
 def test_patch_values_status_and_extension_attributes(api):
@@ -437,14 +564,50 @@ def test_plm_code_used_by_another_project_is_409(api, erp):
     ]
 
 
-def test_code_change_to_a_used_code_is_409_with_that_project(api, erp):
+def test_code_change_to_a_used_code_and_nickname_is_409_with_that_project(api, erp):
     taken = create_project(
         api, "PRJ1", "A-Chip", source="ERP", plmCode="PLM-1", plmName="A-Chip Platform"
     )
-    local = create_project(api, "LOCAL-1", "로컬")
+    local = create_project(api, "LOCAL-1", "a-chip")
     r = api.patch(f"{BASE}/{local['id']}/code", json={"code": "PRJ1"}, headers=PM)
     assert r.status_code == 409
     assert r.json()["fields"] == [{"field": "code", "reason": "IN_USE", "detail": str(taken["id"])}]
+
+
+def test_code_change_to_a_used_code_with_another_nickname_is_allowed(api, erp):
+    create_project(api, "PRJ1", "A-Chip", source="ERP", plmCode="PLM-1", plmName="A-Chip Platform")
+    local = create_project(api, "LOCAL-1", "로컬")
+    r = api.patch(f"{BASE}/{local['id']}/code", json={"code": "PRJ1"}, headers=PM)
+    assert (r.status_code, r.json()["code"]) == (200, "PRJ1")
+
+
+def test_code_change_with_a_new_nickname_checks_and_saves_the_pair(api):
+    """The hub edit changes both at once: the pair is judged together (ADR-0044)."""
+    create_project(api, "TWIN", "Alpha")
+    p = create_project(api, "OLD", "Alpha", plmCode="LPLM-X")
+    r = api.patch(f"{BASE}/{p['id']}/code", json={"code": "TWIN", "name": "Beta"}, headers=PM)
+    assert (r.status_code, r.json()["code"], r.json()["name"]) == (200, "TWIN", "Beta")
+
+
+def test_a_new_nickname_with_the_same_code_is_saved(api):
+    """`name` goes with `code`; an unchanged code still saves the NickName (api.md)."""
+    create_project(api, "TWIN", "Alpha")
+    p = create_project(api, "TWIN", "Beta", plmCode="LPLM-X")
+    r = api.patch(f"{BASE}/{p['id']}/code", json={"code": "TWIN", "name": "Gamma"}, headers=PM)
+    assert (r.status_code, r.json()["code"], r.json()["name"]) == (200, "TWIN", "Gamma")
+    r = api.patch(f"{BASE}/{p['id']}/code", json={"code": "TWIN", "name": "ALPHA"}, headers=PM)
+    assert r.status_code == 409
+    assert _hub(api, p["id"])["name"] == "Gamma"
+
+
+def test_code_change_to_a_used_pair_saves_nothing(api):
+    taken = create_project(api, "TWIN", "Alpha")
+    p = create_project(api, "OLD", "Beta", plmCode="LPLM-X")
+    r = api.patch(f"{BASE}/{p['id']}/code", json={"code": "TWIN", "name": "alpha"}, headers=PM)
+    assert r.status_code == 409
+    assert r.json()["fields"] == [{"field": "code", "reason": "IN_USE", "detail": str(taken["id"])}]
+    card = _hub(api, p["id"])
+    assert (card["code"], card["name"]) == ("OLD", "Beta")
 
 
 def test_code_change_keeps_the_source_and_is_recorded(api, admin_conn, erp):

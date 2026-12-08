@@ -28,7 +28,7 @@ const EMPTY: Fields = {
 const erpLabel = (e: ErpProject) => [e.plmName, e.plmCode, e.name].filter(Boolean).join(" · ");
 const SEARCHED = "PLM Project Name, PLM Project Code, Project NickName";
 const IN_USE_MESSAGE: Record<string, string> = {
-  code: "Another Project already uses this Project Code",
+  code: "Another Project already uses this Project Code and NickName",
   plmCode: "This PLM Project Code is already in use",
 };
 // One option per ERP row: a code repeats for variants of a Project and the PLM code is unique

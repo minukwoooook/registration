@@ -24,7 +24,8 @@ def _lit(text: str) -> str:
 
 
 def build(spec: PivotSpec) -> str:
-    keys = ["PROJECT_CODE"] + (["REVISION_NAME"] if spec.scope == "PR" else [])
+    # A Project Code may repeat across products: PROJECT_ID tells Registrations apart (ADR-0044).
+    keys = ["PROJECT_CODE", "PROJECT_ID"] + (["REVISION_NAME"] if spec.scope == "PR" else [])
     where = f"s.SYSTEM_CODE = {_lit(spec.system_code)}"
     if spec.active_only:
         where += "\n           AND s.STATUS = 'IN_PROGRESS'"
@@ -45,7 +46,7 @@ def build(spec: PivotSpec) -> str:
         f"          FROM R_V_REG_SUMMARY s\n"
         f"          LEFT JOIN R_V_REG_VALUE v\n"
         f"            ON v.SYSTEM_CODE = s.SYSTEM_CODE\n"
-        f"           AND v.PROJECT_CODE = s.PROJECT_CODE\n"
+        f"           AND v.PROJECT_ID = s.PROJECT_ID\n"
         f"           AND NVL(v.REVISION_NAME, '-') = NVL(s.REVISION_NAME, '-')\n"
         f"           AND v.SECTION_KEY = {_lit(spec.section_key)}\n"
         f"         WHERE {where}\n"
@@ -60,7 +61,7 @@ def build_long(system_code: str, scope: str, active_only: bool) -> str:
 
     A Registration without values keeps the view's one blank row.
     """
-    keys = ["PROJECT_CODE"] + (["REVISION_NAME"] if scope == "PR" else [])
+    keys = ["PROJECT_CODE", "PROJECT_ID"] + (["REVISION_NAME"] if scope == "PR" else [])
     order = ", ".join(
         f"v.{k}" for k in [*keys, "SECTION_KEY", "ITEM_NAME", "INPUT_KEY", "VALUE_SEQ"]
     )

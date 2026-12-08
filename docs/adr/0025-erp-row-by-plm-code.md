@@ -1,5 +1,7 @@
 # 우리 Project는 PROJECT_CODE 단위, 연결된 전사 행은 PLM_CODE로 찾는다
 
+> **일부 대체됨**: "`PROJECT.PROJECT_CODE` UK"는 [ADR-0044](0044-project-code-not-unique.md)에서 (PROJECT_CODE, NickName) 조합의 유일로 바뀌었다.
+
 **배경**: 실제 전사 Project Table에서 PROJECT_CODE는 유일하지 않다. 같은 Project의 변형(이름 등이 다른 행)이 같은 PROJECT_CODE로 여러 행 있고, 유일한 값은 PLM_CODE다. 앱은 "PROJECT_CODE 하나 = 전사 행 하나"를 전제로 했기 때문에 두 가지가 깨졌다. 전사 검색 목록이 PROJECT_CODE를 항목 key로 써서 key가 겹치면 검색 결과와 다른 항목이 보였고, Hub 비교·재동기화는 같은 코드의 행 중 아무 행과 비교했다.
 
 **결정**:

@@ -251,8 +251,11 @@ def system_candidates(
     return out
 
 
-def revision_candidates(conn: oracledb.Connection, code: str) -> list[RevisionCandidate]:
-    project_id = projects.id_by_code(conn, code)
+def revision_candidates(
+    conn: oracledb.Connection, code: str, project_id: int | None
+) -> list[RevisionCandidate]:
+    """ERP Revisions of the code; `added` is judged on our Project `project_id` only, since
+    products may share a code (ADR-0044)."""
     added = {r.name for r in revisions.list_for(conn, project_id)} if project_id else set()
     return [
         RevisionCandidate(name=name, erp_name=erp_name, added=name in added, milestones=ms)

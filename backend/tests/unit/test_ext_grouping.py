@@ -8,13 +8,13 @@ from app.services.ext import assemble
 T = datetime(2026, 12, 1, 9, 0, 0)
 
 
-def _summary(revision: str | None) -> SummaryRow:
-    return SummaryRow("PRJ1", "One", revision, "IN_PROGRESS", 0, datetime(2026, 10, 1),
-                      datetime(2027, 3, 31), 2, T)
+def _summary(revision: str | None, project_id: int = 1, name: str = "One") -> SummaryRow:
+    return SummaryRow(project_id, "PRJ1", name, f"PLM-{project_id}", revision, "IN_PROGRESS", 0,
+                      datetime(2026, 10, 1), datetime(2027, 3, 31), 2, T)
 
 
-def _value(revision, section, subcat, item, key, seq, text) -> ValueRow:
-    return ValueRow("PRJ1", revision, section, subcat, item, key, seq, text)
+def _value(revision, section, subcat, item, key, seq, text, project_id: int = 1) -> ValueRow:
+    return ValueRow(project_id, revision, section, subcat, item, key, seq, text)
 
 
 def test_common_values_are_arrays_and_items_are_grouped():
@@ -50,8 +50,9 @@ def test_values_go_to_their_own_registration_and_empty_ones_stay_empty():
 
 
 def test_a_p_registration_and_no_support_end():
-    row = SummaryRow("PRJ2", "Two", None, "DONE", 0, datetime(2026, 1, 1), None, 1, T)
-    [reg] = assemble([row], [ValueRow("PRJ2", None, "common", None, None, "note", 1, "x")])
+    row = SummaryRow(2, "PRJ2", "Two", None, None, "DONE", 0, datetime(2026, 1, 1), None, 1, T)
+    [reg] = assemble([row], [ValueRow(2, None, "common", None, None, "note", 1, "x")])
+    assert (reg.project_id, reg.plm_code) == (2, None)
     assert reg.revision is None
     assert reg.support_end is None
     assert reg.values == {"note": ["x"]}
@@ -60,3 +61,18 @@ def test_a_p_registration_and_no_support_end():
 def test_values_of_a_registration_not_listed_are_dropped():
     regs = assemble([_summary("EVT0")], [_value("EVT9", "common", None, None, "jira", 1, "Z")])
     assert regs[0].values == {}
+
+
+def test_projects_sharing_a_code_keep_their_own_values():
+    """The same Project Code on two products (ADR-0044): grouped by our Project ID."""
+    regs = assemble(
+        [_summary("EVT0", 1, "Alpha"), _summary("EVT0", 2, "Beta")],
+        [
+            _value("EVT0", "common", None, None, "jira", 1, "A", project_id=1),
+            _value("EVT0", "common", None, None, "jira", 1, "B", project_id=2),
+        ],
+    )
+    assert [(r.project_id, r.project_name, r.plm_code, r.values) for r in regs] == [
+        (1, "Alpha", "PLM-1", {"jira": ["A"]}),
+        (2, "Beta", "PLM-2", {"jira": ["B"]}),
+    ]

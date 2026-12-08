@@ -146,6 +146,34 @@ describe("EmbedEntryPage (S5-E)", () => {
     });
   });
 
+  it.each([
+    ["projectId=7", { projectId: "7" }],
+    ["plmCode=PLM-B", { plmCode: "PLM-B" }],
+    ["projectCode=TWIN&projectName=Beta", { projectCode: "TWIN", projectName: "Beta" }],
+  ])("passes on the Project key it was opened with (%s)", async (key, sent) => {
+    let asked: URLSearchParams | undefined;
+    server.use(
+      http.get(`${API}/embed/registration`, ({ request }) => {
+        asked = new URL(request.url).searchParams;
+        return HttpResponse.json({ ...FOUND, registrationId: 31 });
+      }),
+    );
+    const router = createMemoryRouter(
+      [
+        { path: "/embed/registration", element: <EmbedEntryPage /> },
+        { path: "/registrations/:regId", element: <Registration /> },
+      ],
+      { initialEntries: [`/embed/registration?${key}&systemCode=BUSCFG`] },
+    );
+    render(
+      <QueryClientProvider client={newQueryClient()}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    );
+    await screen.findByTestId("s5");
+    expect(Object.fromEntries(asked!)).toEqual({ ...sent, systemCode: "BUSCFG" });
+  });
+
   it("opens the S5 of a Registration that exists, replacing the entry", async () => {
     const router = show({ ...FOUND, registrationId: 31 });
     expect(await screen.findByTestId("s5")).toHaveTextContent("/registrations/31");
@@ -327,11 +355,29 @@ describe("EmbedEntryPage (S5-E)", () => {
       fail(400, "revisionName", "REQUIRED"),
       "This is a per-Revision System, so a Revision is required",
     ],
+    [
+      () =>
+        HttpResponse.json(
+          {
+            code: "RULE_VIOLATION",
+            message: "x",
+            fields: [{ field: "projectCode", reason: "AMBIGUOUS" }],
+          },
+          { status: 409 },
+        ),
+      "More than one Project uses code PRJ1. The System page must also send the Project NickName or PLM Project Code.",
+    ],
+    [fail(400, "project", "ONE_KEY_REQUIRED"), "The System page sent an invalid Project reference"],
   ])("only says what is wrong, with nowhere to go (%#)", async (answer, text) => {
     show(answer);
     expect(await screen.findByText(text)).toBeInTheDocument();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("names the Project by the key it was opened with when it is not found", async () => {
+    show(fail(404, "plmCode", "NOT_FOUND"), "/embed/registration?plmCode=PLM-9&systemCode=BUSCFG");
+    expect(await screen.findByText("Project PLM-9 not found")).toBeInTheDocument();
   });
 
   it.each([
