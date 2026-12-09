@@ -14,6 +14,7 @@ from app.db import get_conn
 from app.models.ext import (
     ExtInputs,
     ExtProjectList,
+    ExtProjectSystems,
     ExtRegistrationList,
     ExtRegistrationOne,
     ExtStatus,
@@ -44,6 +45,20 @@ def list_systems(conn: oracledb.Connection = Depends(get_conn, scope="function")
 @projects_router.get("", response_model=ExtProjectList)
 def list_projects(conn: oracledb.Connection = Depends(get_conn, scope="function")):
     return service.projects(conn)
+
+
+@projects_router.get("/systems", response_model=ExtProjectSystems)
+def list_project_systems(
+    project_id: int | None = Query(None, alias="projectId"),
+    plm_code: str | None = Query(None, alias="plmCode"),
+    project_code: str | None = Query(None, alias="projectCode"),
+    project_name: str | None = Query(None, alias="projectName"),
+    status: list[ExtStatus] | None = Query(None),
+    conn: oracledb.Connection = Depends(get_conn, scope="function"),
+):
+    """The Systems one Project is registered on; no status = every status (P9zzo)."""
+    ref = ProjectRef(project_id, plm_code, project_code, project_name)
+    return service.project_systems(conn, ref, status)
 
 
 @router.get("/registrations", response_model=ExtRegistrationList)

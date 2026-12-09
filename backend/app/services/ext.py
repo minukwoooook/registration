@@ -12,6 +12,9 @@ from app.models.ext import (
     ExtItem,
     ExtProject,
     ExtProjectList,
+    ExtProjectRef,
+    ExtProjectSystem,
+    ExtProjectSystems,
     ExtRegistration,
     ExtRegistrationList,
     ExtRegistrationOne,
@@ -19,9 +22,11 @@ from app.models.ext import (
     ExtSystem,
     ExtSystemList,
     ExtSystemListed,
+    ExtSystemRegistration,
 )
 from app.models.systems import Scope, SystemOut
 from app.repositories import ext as repo
+from app.repositories import projects as project_repo
 from app.repositories import systems, versioning
 from app.repositories.ext import SummaryRow, ValueRow
 from app.services import project_ref
@@ -202,4 +207,41 @@ def projects(conn: oracledb.Connection) -> ExtProjectList:
             )
             for p in repo.projects(conn)
         ]
+    )
+
+
+def project_systems(
+    conn: oracledb.Connection, ref: ProjectRef, statuses: list[str] | None
+) -> ExtProjectSystems:
+    """The Systems one Project is registered on, each with its Registrations (no values).
+    `statuses` None = every status."""
+    _one_snapshot(conn)
+    project_id = project_ref.resolve(conn, ref)
+    p = project_repo.get(conn, project_id)
+    grouped: dict[str, ExtProjectSystem] = {}
+    for r in repo.project_registrations(
+        conn, project_id, sorted(set(statuses)) if statuses else None
+    ):
+        s = grouped.get(r.system_code)
+        if s is None:
+            s = grouped[r.system_code] = ExtProjectSystem(
+                system_code=r.system_code, system_name=r.system_name, scope=r.scope,
+                system_group=r.system_group, registrations=[],
+            )
+        s.registrations.append(
+            ExtSystemRegistration(
+                revision=r.revision,
+                status=r.status,
+                missing_count=r.missing_count,
+                support_start=r.support_start.date() if r.support_start else None,
+                support_end=r.support_end.date() if r.support_end else None,
+                version_no=r.version_no,
+                updated_at=r.updated_at,
+            )
+        )
+    return ExtProjectSystems(
+        project=ExtProjectRef(
+            project_id=project_id, project_code=p.code, project_name=p.name, plm_code=p.plm_code
+        ),
+        systems=list(grouped.values()),
     )

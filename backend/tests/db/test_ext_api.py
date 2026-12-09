@@ -813,3 +813,170 @@ def test_a_listed_code_opens_the_system_routes(api, systems):
         assert r.status_code == 200, r.json()
         keys = ("systemCode", "systemName", "scope", "systemGroup")
         assert r.json()["system"] == {k: s[k] for k in keys}
+
+
+# --- Systems a Project is registered on (P9zzo) -----------------------------------------------
+
+PROJECT_SYSTEMS = "/api/v1/ext/projects/systems"
+ALL = ["INCOMPLETE", "IN_PROGRESS", "DONE", "DEACTIVATED"]
+
+
+@pytest.fixture
+def on_project(api, admin_conn, system):
+    """PRJ1 is on DVFS (PR: EVT0 IN_PROGRESS, EVT1 DEACTIVATED) and APSYS (P, group Infra, no
+    required Input so IN_PROGRESS).
+    PRJ2 is on APSYS only and must not show up under PRJ1."""
+    _set_status(admin_conn, "EVT1", "DEACTIVATED")
+    s = publish_system(api, "APSYS", "P", section("common", text_input("note")), group="Infra")
+    register(api, s["id"], _project_id(admin_conn, "PRJ1"))
+    other = create_project(api, "PRJ2", "Two")
+    register(api, s["id"], other["id"])
+
+
+def _on(api, **params):
+    return api.get(PROJECT_SYSTEMS, params=params, headers=KEY)
+
+
+def test_project_systems_need_the_key(api, on_project):
+    params = {"projectCode": "PRJ1"}
+    assert api.get(PROJECT_SYSTEMS, params=params).status_code == 401
+    wrong = {"Authorization": "Bearer wrong"}
+    assert api.get(PROJECT_SYSTEMS, params=params, headers=wrong).status_code == 401
+    assert api.get(PROJECT_SYSTEMS, params=params, headers=PM).status_code == 401
+    internal = {"Authorization": "Bearer test-token"}
+    r = api.get(PROJECT_SYSTEMS, params=params, headers=internal)
+    assert (r.status_code, r.json()["code"]) == (401, "UNAUTHENTICATED")
+
+
+def test_without_a_configured_key_project_systems_are_refused(admin_conn):
+    settings = make_settings().model_copy(update={"external_api_token": ""})
+    with TestClient(create_app(settings)) as client:
+        r = client.get(PROJECT_SYSTEMS, params={"projectCode": "PRJ1"},
+                       headers={"Authorization": "Bearer "})
+        assert r.status_code == 401
+
+
+def test_every_registration_of_the_project_grouped_by_system(api, admin_conn, on_project):
+    r = _on(api, projectCode="PRJ1")  # no X-User-Id, no status: every status
+    assert r.status_code == 200, r.json()
+    body = r.json()
+    assert body["project"] == {
+        "projectId": _project_id(admin_conn, "PRJ1"),
+        "projectCode": "PRJ1",
+        "projectName": "One",
+        "plmCode": "LPLM-PRJ1",
+    }
+    got = [
+        (s["systemCode"], s["systemName"], s["scope"], s["systemGroup"],
+         [(g["revision"], g["status"]) for g in s["registrations"]])
+        for s in body["systems"]
+    ]
+    assert got == [
+        ("APSYS", "APSYS name", "P", "Infra", [(None, "IN_PROGRESS")]),
+        ("DVFS", "DVFS name", "PR", "Core", [("EVT0", "IN_PROGRESS"), ("EVT1", "DEACTIVATED")]),
+    ]
+    # Each field means what it means in the System's own list; values are left out.
+    keep = ("revision", "status", "missingCount", "supportStart", "supportEnd", "versionNo",
+            "updatedAt")
+    for s in body["systems"]:
+        listed = _list(api, code=s["systemCode"], status=ALL).json()["registrations"]
+        mine = [{k: g[k] for k in keep} for g in listed if g["projectCode"] == "PRJ1"]
+        assert s["registrations"] == mine
+        assert all(set(g) == set(keep) for g in s["registrations"])
+
+
+def test_the_status_filter_takes_several_and_may_leave_no_system(api, on_project):
+    body = _on(api, projectCode="PRJ1", status=["DEACTIVATED", "INCOMPLETE"]).json()
+    got = [(s["systemCode"], [g["revision"] for g in s["registrations"]]) for s in body["systems"]]
+    assert got == [("DVFS", ["EVT1"])]  # APSYS and EVT0 are IN_PROGRESS
+    body = _on(api, projectCode="PRJ1", status="IN_PROGRESS").json()
+    got = [(s["systemCode"], [g["revision"] for g in s["registrations"]]) for s in body["systems"]]
+    assert got == [("APSYS", [None]), ("DVFS", ["EVT0"])]
+    r = _on(api, projectCode="PRJ1", status="DONE")
+    assert r.status_code == 200
+    assert r.json()["systems"] == []
+    assert r.json()["project"]["projectCode"] == "PRJ1"
+    r = _on(api, projectCode="PRJ1", status="ACTIVE")
+    assert (r.status_code, r.json()["code"]) == (400, "VALIDATION_FAILED")
+
+
+def test_no_status_gives_all_four_with_stored_support_dates(api, admin_conn, on_project):
+    with admin_conn.cursor() as cur:
+        cur.execute(
+            "UPDATE R_REGISTRATION SET STATUS = 'DONE', SUPPORT_START = DATE '2026-01-05',"
+            " SUPPORT_END = DATE '2026-06-30' WHERE REVISION_ID IS NULL AND PROJECT_ID = :p",
+            p=_project_id(admin_conn, "PRJ1"),
+        )
+    admin_conn.commit()
+    _set_status(admin_conn, "EVT0", "INCOMPLETE")
+    body = _on(api, projectCode="PRJ1").json()
+    got = [(s["systemCode"], g["revision"], g["status"], g["supportStart"], g["supportEnd"])
+           for s in body["systems"] for g in s["registrations"]]
+    assert got == [
+        ("APSYS", None, "DONE", "2026-01-05", "2026-06-30"),
+        ("DVFS", "EVT0", "INCOMPLETE", _support_start(admin_conn, "EVT0"), "2099-12-31"),
+        ("DVFS", "EVT1", "DEACTIVATED", _support_start(admin_conn, "EVT1"), "2099-12-31"),
+    ]
+
+
+def test_the_key_is_checked_before_the_status(api, on_project):
+    r = api.get(PROJECT_SYSTEMS, params={"projectCode": "PRJ1", "status": "ACTIVE"})
+    assert (r.status_code, r.json()["code"]) == (401, "UNAUTHENTICATED")
+
+
+def test_a_project_on_no_system_is_an_empty_list(api, on_project):
+    create_project(api, "PRJ3", "Three")
+    r = _on(api, projectCode="PRJ3")
+    assert r.status_code == 200, r.json()
+    assert r.json()["systems"] == []
+
+
+@pytest.mark.parametrize(
+    "key",
+    [
+        lambda p: {"projectId": p["id"]},
+        lambda p: {"plmCode": "PLM-B"},
+        lambda p: {"projectCode": "twin", "projectName": " Beta "},
+    ],
+)
+def test_project_systems_by_any_one_project_key(api, twins, key):
+    alpha, beta = twins
+    r = _on(api, **key(beta))
+    assert r.status_code == 200, r.json()
+    body = r.json()
+    assert body["project"]["projectId"] == beta["id"]
+    [psys] = body["systems"]
+    assert psys["systemCode"] == "PSYS"
+    assert len(psys["registrations"]) == 1  # Alpha's Registration on the same code stays out
+
+
+def test_project_systems_judge_the_project_like_one_registration(api, twins):
+    r = _on(api, projectCode="TWIN")
+    assert r.status_code == 409
+    assert r.json()["fields"] == [{"field": "projectCode", "reason": "AMBIGUOUS"}]
+    for params in ({}, {"projectId": twins[0]["id"], "plmCode": "PLM-A"}, {"projectName": "Alpha"}):
+        r = _on(api, **params)
+        assert r.status_code == 400
+        assert r.json()["fields"] == [{"field": "project", "reason": "ONE_KEY_REQUIRED"}]
+    for params, field in (
+        ({"plmCode": "NOPE"}, "plmCode"),
+        ({"projectId": 999999}, "projectId"),
+        ({"projectCode": "NOPE"}, "projectCode"),
+    ):
+        r = _on(api, **params)
+        assert r.status_code == 404
+        assert r.json()["fields"] == [{"field": field, "reason": "NOT_FOUND"}]
+
+
+def test_project_systems_are_read_in_one_read_only_snapshot(admin_conn, on_project):
+    import oracledb
+
+    from app.services import ext as service
+    from app.services.project_ref import ProjectRef
+    from tests.db.conftest import TEST_DB
+
+    with oracledb.connect(**TEST_DB) as conn:
+        service.project_systems(conn, ProjectRef(project_code="PRJ1"), None)
+        with conn.cursor() as cur, pytest.raises(oracledb.DatabaseError, match="ORA-01456"):
+            cur.execute("UPDATE R_REGISTRATION SET MISSING_CNT = MISSING_CNT WHERE 1 = 0")
+        conn.rollback()

@@ -96,3 +96,31 @@ class ExtProject(CamelModel):
 
 class ExtProjectList(CamelModel):
     projects: list[ExtProject]
+
+
+class ExtProjectRef(CamelModel):
+    project_id: int
+    project_code: str
+    project_name: str
+    plm_code: str | None
+
+
+class ExtSystemRegistration(CamelModel):
+    """One Registration of the Project on a System; the fields mean what ExtRegistration's do."""
+
+    revision: str | None  # None for a P System
+    status: ExtStatus
+    missing_count: int
+    support_start: date | None
+    support_end: date | None
+    version_no: int
+    updated_at: datetime
+
+
+class ExtProjectSystem(ExtSystem):
+    registrations: list[ExtSystemRegistration]
+
+
+class ExtProjectSystems(CamelModel):
+    project: ExtProjectRef
+    systems: list[ExtProjectSystem]

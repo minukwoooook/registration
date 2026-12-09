@@ -144,3 +144,41 @@ def revision_names(conn: oracledb.Connection) -> dict[int, list[str]]:
         for project_id, name in cur.fetchall():
             names.setdefault(project_id, []).append(name)
     return names
+
+
+class ProjectRegRow(NamedTuple):
+    system_code: str
+    system_name: str
+    scope: str
+    system_group: str | None
+    revision: str | None
+    status: str
+    missing_count: int
+    support_start: datetime | None
+    support_end: datetime | None
+    version_no: int
+    updated_at: datetime
+
+
+def project_registrations(
+    conn: oracledb.Connection, project_id: int, statuses: list[str] | None
+) -> list[ProjectRegRow]:
+    """The Project's Registrations on every System, by System Code then Revision name.
+    `statuses` None = every status."""
+    binds: dict = {"p": project_id}
+    where = ""
+    if statuses is not None:
+        names = [f":st{n}" for n in range(len(statuses))]
+        binds.update({f"st{n}": st for n, st in enumerate(statuses)})
+        where = f" AND v.STATUS IN ({', '.join(names)})"
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT v.SYSTEM_CODE, s.SYSTEM_NAME, s.SCOPE, v.SYSTEM_GROUP, v.REVISION_NAME,"
+            " v.STATUS, v.MISSING_CNT, v.SUPPORT_START, v.SUPPORT_END_EFF, v.VERSION_NO,"
+            " v.UPDATED_AT"
+            " FROM R_V_REG_SUMMARY v JOIN R_SYS_SYSTEM s ON s.SYSTEM_CODE = v.SYSTEM_CODE"
+            " WHERE v.PROJECT_ID = :p" + where +
+            " ORDER BY v.SYSTEM_CODE, v.REVISION_NAME NULLS FIRST",
+            binds,
+        )
+        return [ProjectRegRow(*r) for r in cur.fetchall()]

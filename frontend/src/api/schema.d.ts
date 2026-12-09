@@ -1728,6 +1728,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ext/projects/systems": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Project Systems
+         * @description The Systems one Project is registered on; no status = every status (P9zzo).
+         */
+        get: operations["list_project_systems_api_v1_ext_projects_systems_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ext/systems": {
         parameters: {
             query?: never;
@@ -2487,6 +2507,35 @@ export interface components {
             /** Projects */
             projects: components["schemas"]["ExtProject"][];
         };
+        /** ExtProjectRef */
+        ExtProjectRef: {
+            /** Projectid */
+            projectId: number;
+            /** Projectcode */
+            projectCode: string;
+            /** Projectname */
+            projectName: string;
+            /** Plmcode */
+            plmCode: string | null;
+        };
+        /** ExtProjectSystem */
+        ExtProjectSystem: {
+            /** Systemcode */
+            systemCode: string;
+            /** Systemname */
+            systemName: string;
+            scope: components["schemas"]["Scope"];
+            /** Systemgroup */
+            systemGroup: string | null;
+            /** Registrations */
+            registrations: components["schemas"]["ExtSystemRegistration"][];
+        };
+        /** ExtProjectSystems */
+        ExtProjectSystems: {
+            project: components["schemas"]["ExtProjectRef"];
+            /** Systems */
+            systems: components["schemas"]["ExtProjectSystem"][];
+        };
         /** ExtRegistration */
         ExtRegistration: {
             /** Projectid */
@@ -2605,6 +2654,32 @@ export interface components {
             systemGroup: string | null;
             /** Inuse */
             inUse: boolean;
+        };
+        /**
+         * ExtSystemRegistration
+         * @description One Registration of the Project on a System; the fields mean what ExtRegistration's do.
+         */
+        ExtSystemRegistration: {
+            /** Revision */
+            revision: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "INCOMPLETE" | "IN_PROGRESS" | "DONE" | "DEACTIVATED";
+            /** Missingcount */
+            missingCount: number;
+            /** Supportstart */
+            supportStart: string | null;
+            /** Supportend */
+            supportEnd: string | null;
+            /** Versionno */
+            versionNo: number;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
         };
         /** FormInput */
         FormInput: {
@@ -9115,6 +9190,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExtProjectList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_project_systems_api_v1_ext_projects_systems_get: {
+        parameters: {
+            query?: {
+                projectId?: number | null;
+                plmCode?: string | null;
+                projectCode?: string | null;
+                projectName?: string | null;
+                status?: ("INCOMPLETE" | "IN_PROGRESS" | "DONE" | "DEACTIVATED")[] | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtProjectSystems"];
                 };
             };
             /** @description Validation Error */

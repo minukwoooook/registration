@@ -6,6 +6,7 @@
 - `/api/v1/ext/*`에 **읽기 전용** API 3개를 둔다: System별 Registration 목록, 단건 확인, Input 정의.
   - 추가(P9zzk, 2026-12-07): Project 목록(`/ext/projects`). 담당자 View에 대응하는 것이 없어 `R_PROJECT`를 직접 읽는다. 키와 검사는 같다.
   - 추가(P9zzl, 2026-12-07): System 목록(`/ext/systems`). 사용 중지된 System도 넣고 `inUse`로 표시한다.
+  - 추가(P9zzo, 2026-12-09): Project에 등록된 System 목록(`/ext/projects/systems`). Project는 단건 확인과 같은 키로 가리키고, 입력 값은 넣지 않는다.
 - 인증은 **공유 키 1개**다. `Authorization: Bearer <EXTERNAL_API_TOKEN>`이 맞지 않으면 401이다. 키가 설정되지 않았으면 모두 거부한다. 이 키는 `INTERNAL_API_TOKEN`과 다르고, 서로의 경로에는 쓸 수 없다.
 - 키 하나로 모든 System을 조회할 수 있다. 호출하는 쪽이 부서 시스템뿐이라 System별로 제한하지 않는다(사용자 결정).
 - 조회는 담당자 View(`R_V_REG_SUMMARY`, `R_V_REG_VALUE`)를 읽어, View와 API가 같은 정의를 쓰게 한다.

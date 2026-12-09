@@ -185,6 +185,7 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 | `GET /ext/systems/{systemCode}/inputs` | 최신 발행 버전의 Section·Input 정의. 발행된 버전이 없으면 `versionNo: null`, `sections: []`. |
 | `GET /ext/systems` | 모든 System(사용 중지 포함), System Code 순(P9zzl). 한 건은 `systemCode`, `systemName`, `scope`, `systemGroup`(없으면 null), `inUse`(사용 여부). 필터와 증분 조회는 없다. |
 | `GET /ext/projects` | 이 시스템에서 관리하는 Project(`R_PROJECT`) 전체, Project Code 순(P9zzk). 필터와 증분 조회는 없다. |
+| `GET /ext/projects/systems?projectId=\|plmCode=\|projectCode=(&projectName=)&status=` | 그 Project에 등록된 System과 Registration(P9zzo). Project 지정과 그 오류(400·404·409)는 단건 확인과 같다. `status`는 여러 번 줄 수 있고, 없으면 **모든 상태**를 돌려준다. 알 수 없는 상태는 400 `VALIDATION_FAILED`. 응답은 `{ project: { projectId, projectCode, projectName, plmCode }, systems: [ { systemCode, systemName, scope, systemGroup, registrations: [ { revision, status, missingCount, supportStart, supportEnd, versionNo, updatedAt } ] } ] }`. System Code 순, Registration은 Revision 이름 순이고 P System은 `revision: null` 1건이다. Registration 필드는 목록의 한 건과 같고 입력 값은 넣지 않는다(값은 단건 확인으로 받는다). 등록된 System이 없으면 `systems: []`. |
 
 - 값은 Input Key마다 **문자열 배열**이다(단일 값도 배열, 다중 값은 `VALUE_SEQ` 순서). 값이 없는 Input은 키가 없다. 버전에서 빠진 Input의 값과 삭제된 Item의 값은 넣지 않는다. Link 값은 들어간다.
 - `projectCode`, `revision`은 현재 값이다. 바뀌면 이전 값으로는 찾을 수 없다. 단건 조회의 PLM Project Code는 대소문자를 그대로 비교하고, Project Code와 Project NickName은 대소문자와 앞뒤 공백을 무시하며(P9zzm), `revision`은 저장 규칙대로 정규화해 찾는다(`evt 1` → `EVT1`).
