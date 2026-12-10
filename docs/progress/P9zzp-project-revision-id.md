@@ -16,6 +16,7 @@
 - 독립 검토(2026-12-10): 막는 문제 없음. 반영한 것: V030·plan의 되돌리기 안내(V029의 View 문장만, `R_SCHEMA_VERSION`의 V030 행 삭제), `docker-init/02_owner_account.sql` 주석, `_revision_id`를 Project로 한정, P System 값 행의 NULL과 `/ext/projects/systems`의 DB 값 비교 테스트 추가 → 두 파일 91 passed. 넣지 않은 것: Revision 삭제 후 재추가 테스트(요구 아님), 담당자 동의어 경로(기존 View와 같음).
 - `verify.py full`: PASS 18/18 (backend unit 607, tests/db 933, Vitest 1076, build).
 
+- E2E: 화면 변경이 없어 생략(사용자 결정, 2026-12-10).
+
 ## 남은 일
-1. 화면 변경이 없어 E2E를 생략할지 사용자에게 확인한다.
-2. 완료 시 progress.md 열린 항목에 회사 DB `V030` 적용(순서 `V030` → 백엔드, 담당자 계정마다 새 View 권한·동의어(빠뜨리면 새 View만 ORA-00942), 담당자 공지)을 넣는다.
+- 회사 DB `V030` 적용과 담당자 권한·공지: [progress.md](../progress.md) 열린 항목.
