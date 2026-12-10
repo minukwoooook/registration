@@ -37,6 +37,8 @@ class ExtRegistration(CamelModel):
     project_name: str
     plm_code: str | None
     revision: str | None  # None for a P System
+    # The Revision's key (REVISION_ID), kept over renames; None for a P System (ADR-0046)
+    project_revision_id: int | None
     status: ExtStatus
     missing_count: int
     support_start: date | None
@@ -77,6 +79,11 @@ class ExtInputs(CamelModel):
     sections: list[ExtSection]
 
 
+class ExtProjectRevision(CamelModel):
+    project_revision_id: int
+    revision_name: str
+
+
 class ExtProject(CamelModel):
     project_id: int
     project_code: str
@@ -92,6 +99,7 @@ class ExtProject(CamelModel):
     created_at: datetime
     updated_at: datetime  # moves only when the Project row is edited
     revisions: list[str]
+    project_revisions: list[ExtProjectRevision]  # the same Revisions in the same order
 
 
 class ExtProjectList(CamelModel):
@@ -109,6 +117,7 @@ class ExtSystemRegistration(CamelModel):
     """One Registration of the Project on a System; the fields mean what ExtRegistration's do."""
 
     revision: str | None  # None for a P System
+    project_revision_id: int | None
     status: ExtStatus
     missing_count: int
     support_start: date | None

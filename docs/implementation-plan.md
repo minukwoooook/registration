@@ -93,7 +93,8 @@ flowchart LR
     P9zzl --> P9zzm[P9zzm Project Code 중복 허용]
     P9zzm --> P9zzn[P9zzn 하위 경로 서빙]
     P9zzn --> P9zzo[P9zzo 외부 API: Project의 System 목록]
-    P9zzo --> P10
+    P9zzo --> P9zzp[P9zzp 담당자용 PROJECT_REVISION_ID]
+    P9zzp --> P10
     P10 --> P11[P11 배치 연동 · Airflow]
 ```
 
@@ -230,6 +231,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 | P9zzm. Project Code 중복 허용 (Project Code + NickName 유일) | [plan/P9zzm-project-code-not-unique.md](plan/P9zzm-project-code-not-unique.md) |
 | P9zzn. 하위 경로 서빙 (`VITE_BASE_PATH`, 운영 `/registration`) | [plan/P9zzn-base-path.md](plan/P9zzn-base-path.md) |
 | P9zzo. 외부 조회 API: Project에 등록된 System 목록 (`/ext/projects/systems`) | [plan/P9zzo-ext-project-systems.md](plan/P9zzo-ext-project-systems.md) |
+| P9zzp. 담당자용 고정 키 `PROJECT_REVISION_ID` (View · 외부 조회 API) | [plan/P9zzp-project-revision-id.md](plan/P9zzp-project-revision-id.md) |
 
 ## P10. 이관 준비 · 전체 회귀
 

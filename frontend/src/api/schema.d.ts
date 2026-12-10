@@ -2501,6 +2501,8 @@ export interface components {
             updatedAt: string;
             /** Revisions */
             revisions: string[];
+            /** Projectrevisions */
+            projectRevisions: components["schemas"]["ExtProjectRevision"][];
         };
         /** ExtProjectList */
         ExtProjectList: {
@@ -2517,6 +2519,13 @@ export interface components {
             projectName: string;
             /** Plmcode */
             plmCode: string | null;
+        };
+        /** ExtProjectRevision */
+        ExtProjectRevision: {
+            /** Projectrevisionid */
+            projectRevisionId: number;
+            /** Revisionname */
+            revisionName: string;
         };
         /** ExtProjectSystem */
         ExtProjectSystem: {
@@ -2548,6 +2557,8 @@ export interface components {
             plmCode: string | null;
             /** Revision */
             revision: string | null;
+            /** Projectrevisionid */
+            projectRevisionId: number | null;
             /**
              * Status
              * @enum {string}
@@ -2591,6 +2602,8 @@ export interface components {
             plmCode: string | null;
             /** Revision */
             revision: string | null;
+            /** Projectrevisionid */
+            projectRevisionId: number | null;
             /**
              * Status
              * @enum {string}
@@ -2662,6 +2675,8 @@ export interface components {
         ExtSystemRegistration: {
             /** Revision */
             revision: string | null;
+            /** Projectrevisionid */
+            projectRevisionId: number | null;
             /**
              * Status
              * @enum {string}

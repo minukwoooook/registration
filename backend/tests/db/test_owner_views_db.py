@@ -1,4 +1,4 @@
-"""System owner views V_REG_SUMMARY and V_REG_VALUE (erd.md 8, ADR-0015)."""
+"""System owner views V_REG_SUMMARY, V_REG_VALUE and V_REG_PROJECT_REVISION (erd.md 8, ADR-0015)."""
 
 import oracledb
 import pytest
@@ -251,6 +251,7 @@ def test_value_view_keeps_its_columns_and_adds_status_at_the_end(admin_conn):
         "PROJECT_ID",  # P9zzm: a Project Code may repeat (ADR-0044)
         "PROJECT_NAME",
         "PLM_CODE",
+        "PROJECT_REVISION_ID",  # P9zzp: a key that survives a rename (ADR-0046)
     ]
 
 
@@ -258,7 +259,9 @@ def test_summary_view_adds_the_project_id_and_plm_code_at_the_end(admin_conn):
     with admin_conn.cursor() as cur:
         cur.execute("SELECT * FROM R_V_REG_SUMMARY WHERE 1 = 0")
         names = [d[0] for d in cur.description]
-    assert names[-4:] == ["CREATED_BY", "UPDATED_AT", "PROJECT_ID", "PLM_CODE"]
+    assert names[-5:] == [
+        "CREATED_BY", "UPDATED_AT", "PROJECT_ID", "PLM_CODE", "PROJECT_REVISION_ID"
+    ]
 
 
 def test_views_tell_projects_sharing_a_code_apart(api, admin_conn):
@@ -463,3 +466,92 @@ def test_a_group_with_surrounding_spaces_is_refused_by_the_db(api, admin_conn, g
     with pytest.raises(oracledb.IntegrityError, match="R_CK_SYS_SYSTEM_GROUP"):
         _set_group(admin_conn, s["id"], group)
     admin_conn.rollback()
+
+
+# --- PROJECT_REVISION_ID (P9zzp, ADR-0046) ---------------------------------------------------
+
+
+def test_views_carry_the_project_revision_id_and_keep_it_over_a_rename(api, admin_conn, project):
+    pr = publish_system(api, "PRSYS", "PR", section("common", text_input("a")))
+    p_sys = publish_system(api, "PSYS", "P", section("common", text_input("a")))
+    p_val = publish_system(api, "PVAL", "P", section("common", text_input("a")))
+    r0 = register(api, pr["id"], project["id"], project["evt0"])
+    register(api, pr["id"], project["id"], project["evt1"])  # no value: the blank row
+    register(api, p_sys["id"], project["id"])  # no value: the blank row
+    rp = register(api, p_val["id"], project["id"])  # a value row
+    _save(api, r0["id"], [{"inputKey": "a", "item": None, "values": ["x"]}])
+    _save(api, rp["id"], [{"inputKey": "a", "item": None, "values": ["y"]}])
+
+    def keys():
+        summary = {
+            (s["SYSTEM_CODE"], s["REVISION_NAME"], s["PROJECT_REVISION_ID"])
+            for code in ("PRSYS", "PSYS", "PVAL")
+            for s in _summary(admin_conn, code)
+        }
+        values = {
+            (v["SYSTEM_CODE"], v["REVISION_NAME"], v["PROJECT_REVISION_ID"])
+            for code in ("PRSYS", "PSYS", "PVAL")
+            for v in _values(admin_conn, code)
+        }
+        return summary, values
+
+    expected = {
+        ("PRSYS", "EVT0", project["evt0"]),
+        ("PRSYS", "EVT1", project["evt1"]),
+        ("PSYS", None, None),  # a P System has no Revision
+        ("PVAL", None, None),
+    }
+    assert keys() == (expected, expected)
+
+    r = api.patch(f"/api/v1/revisions/{project['evt0']}", json={"name": "PROTO"}, headers=PM)
+    assert r.status_code == 200, r.json()
+    renamed = (expected - {("PRSYS", "EVT0", project["evt0"])}) | {
+        ("PRSYS", "PROTO", project["evt0"])
+    }
+    assert keys() == (renamed, renamed)
+
+
+def _project_revisions(conn) -> list[tuple]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM R_V_REG_PROJECT_REVISION"
+            " ORDER BY PROJECT_CODE, PROJECT_REVISION_ID NULLS FIRST"
+        )
+        return [tuple(d[0] for d in cur.description), *cur.fetchall()]
+
+
+def test_project_revision_view_has_a_row_per_revision_and_one_for_a_project_without(
+    api, admin_conn, project
+):
+    """No Registration is needed; a Project with Revisions has no NULL row."""
+    bare = create_project(api, "PRJ2", "Two", plmCode=None, plmName=None)
+    names, *rows = _project_revisions(admin_conn)
+    assert names == (
+        "PROJECT_ID", "PROJECT_CODE", "PROJECT_NAME", "PLM_CODE", "PROJECT_REVISION_ID",
+        "REVISION_NAME",
+    )
+    assert rows == [
+        (project["id"], "PRJ1", "One", "LPLM-PRJ1", project["evt0"], "EVT0"),
+        (project["id"], "PRJ1", "One", "LPLM-PRJ1", project["evt1"], "EVT1"),
+        (bare["id"], "PRJ2", "Two", None, None, None),
+    ]
+
+
+def test_project_revision_view_follows_renames_and_deletes(api, admin_conn, project):
+    r = api.patch(
+        f"/api/v1/projects/{project['id']}/code", json={"code": "PRJ1X", "name": "Uno"},
+        headers=PM,
+    )
+    assert r.status_code == 200, r.json()
+    assert api.delete(f"/api/v1/revisions/{project['evt1']}", headers=PM).status_code == 204
+    _, *rows = _project_revisions(admin_conn)
+    assert [(r[0], r[1], r[2], r[4], r[5]) for r in rows] == [
+        (project["id"], "PRJ1X", "Uno", project["evt0"], "EVT0")
+    ]
+
+
+def test_owner_reads_the_project_revision_view(api, project):
+    assert _as_owner(
+        "SELECT PROJECT_REVISION_ID, REVISION_NAME FROM R_V_REG_PROJECT_REVISION"
+        " ORDER BY PROJECT_REVISION_ID"
+    ) == [(project["evt0"], "EVT0"), (project["evt1"], "EVT1")]

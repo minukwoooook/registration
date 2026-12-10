@@ -13,6 +13,7 @@ from app.models.ext import (
     ExtProject,
     ExtProjectList,
     ExtProjectRef,
+    ExtProjectRevision,
     ExtProjectSystem,
     ExtProjectSystems,
     ExtRegistration,
@@ -75,6 +76,7 @@ def assemble(summaries: list[SummaryRow], values: list[ValueRow]) -> list[ExtReg
             project_name=s.project_name,
             plm_code=s.plm_code,
             revision=s.revision,
+            project_revision_id=s.project_revision_id,
             status=s.status,
             missing_count=s.missing_count,
             support_start=s.support_start.date() if s.support_start else None,
@@ -186,7 +188,7 @@ def inputs(conn: oracledb.Connection, system_code: str) -> ExtInputs:
 
 def projects(conn: oracledb.Connection) -> ExtProjectList:
     _one_snapshot(conn)
-    revisions = repo.revision_names(conn)
+    revisions = repo.revisions(conn)
     return ExtProjectList(
         projects=[
             ExtProject(
@@ -203,7 +205,11 @@ def projects(conn: oracledb.Connection) -> ExtProjectList:
                 status=p.status,
                 created_at=p.created_at,
                 updated_at=p.updated_at,
-                revisions=revisions.get(p.project_id, []),
+                revisions=[name for _, name in revisions.get(p.project_id, [])],
+                project_revisions=[
+                    ExtProjectRevision(project_revision_id=rid, revision_name=name)
+                    for rid, name in revisions.get(p.project_id, [])
+                ],
             )
             for p in repo.projects(conn)
         ]
@@ -231,6 +237,7 @@ def project_systems(
         s.registrations.append(
             ExtSystemRegistration(
                 revision=r.revision,
+                project_revision_id=r.project_revision_id,
                 status=r.status,
                 missing_count=r.missing_count,
                 support_start=r.support_start.date() if r.support_start else None,

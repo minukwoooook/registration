@@ -12,6 +12,7 @@ class SummaryRow(NamedTuple):
     project_name: str
     plm_code: str | None
     revision: str | None
+    project_revision_id: int | None
     status: str
     missing_count: int
     support_start: datetime | None
@@ -70,8 +71,8 @@ def summaries(
         if updated_since is not None:  # a DATE bind would drop the fraction of a second
             cur.setinputsizes(since=oracledb.DB_TYPE_TIMESTAMP)
         cur.execute(
-            "SELECT PROJECT_ID, PROJECT_CODE, PROJECT_NAME, PLM_CODE, REVISION_NAME, STATUS,"
-            " MISSING_CNT,"
+            "SELECT PROJECT_ID, PROJECT_CODE, PROJECT_NAME, PLM_CODE, REVISION_NAME,"
+            " PROJECT_REVISION_ID, STATUS, MISSING_CNT,"
             " SUPPORT_START, SUPPORT_END_EFF, VERSION_NO, UPDATED_AT"
             " FROM R_V_REG_SUMMARY WHERE SYSTEM_CODE = :c" + where +
             " ORDER BY PROJECT_CODE, PROJECT_ID, REVISION_NAME NULLS FIRST",
@@ -133,17 +134,17 @@ def projects(conn: oracledb.Connection) -> list[ProjectRow]:
         return [ProjectRow(*r) for r in cur.fetchall()]
 
 
-def revision_names(conn: oracledb.Connection) -> dict[int, list[str]]:
-    """Revision names per Project, in the hub's order."""
-    names: dict[int, list[str]] = {}
+def revisions(conn: oracledb.Connection) -> dict[int, list[tuple[int, str]]]:
+    """(REVISION_ID, name) per Project, in the hub's order."""
+    found: dict[int, list[tuple[int, str]]] = {}
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT PROJECT_ID, REVISION_NAME FROM R_PROJECT_REVISION"
+            "SELECT PROJECT_ID, REVISION_ID, REVISION_NAME FROM R_PROJECT_REVISION"
             " ORDER BY PROJECT_ID, SORT_ORDER, REVISION_ID"
         )
-        for project_id, name in cur.fetchall():
-            names.setdefault(project_id, []).append(name)
-    return names
+        for project_id, revision_id, name in cur.fetchall():
+            found.setdefault(project_id, []).append((revision_id, name))
+    return found
 
 
 class ProjectRegRow(NamedTuple):
@@ -152,6 +153,7 @@ class ProjectRegRow(NamedTuple):
     scope: str
     system_group: str | None
     revision: str | None
+    project_revision_id: int | None
     status: str
     missing_count: int
     support_start: datetime | None
@@ -174,8 +176,8 @@ def project_registrations(
     with conn.cursor() as cur:
         cur.execute(
             "SELECT v.SYSTEM_CODE, s.SYSTEM_NAME, s.SCOPE, v.SYSTEM_GROUP, v.REVISION_NAME,"
-            " v.STATUS, v.MISSING_CNT, v.SUPPORT_START, v.SUPPORT_END_EFF, v.VERSION_NO,"
-            " v.UPDATED_AT"
+            " v.PROJECT_REVISION_ID, v.STATUS, v.MISSING_CNT, v.SUPPORT_START, v.SUPPORT_END_EFF,"
+            " v.VERSION_NO, v.UPDATED_AT"
             " FROM R_V_REG_SUMMARY v JOIN R_SYS_SYSTEM s ON s.SYSTEM_CODE = v.SYSTEM_CODE"
             " WHERE v.PROJECT_ID = :p" + where +
             " ORDER BY v.SYSTEM_CODE, v.REVISION_NAME NULLS FIRST",

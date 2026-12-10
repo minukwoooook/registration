@@ -98,6 +98,19 @@ def _project_id(conn, code: str) -> int:
         return cur.fetchone()[0]
 
 
+def _revision_id(conn, revision: str, project_code: str = "PRJ1") -> int:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT rv.REVISION_ID FROM R_PROJECT_REVISION rv"
+            " JOIN R_PROJECT p ON p.PROJECT_ID = rv.PROJECT_ID"
+            " WHERE p.PROJECT_CODE = :c AND rv.REVISION_NAME = :r",
+            c=project_code,
+            r=revision,
+        )
+        [(rid,)] = cur.fetchall()
+        return rid
+
+
 def _support_start(conn, revision: str) -> str | None:
     with conn.cursor() as cur:
         cur.execute(
@@ -186,6 +199,7 @@ def test_list_gives_in_progress_registrations_with_their_values(api, admin_conn,
         "projectName": "One",
         "plmCode": "LPLM-PRJ1",
         "revision": "EVT0",
+        "projectRevisionId": _revision_id(admin_conn, "EVT0"),
         "status": "IN_PROGRESS",
         "missingCount": 0,
         "supportStart": _support_start(admin_conn, "EVT0"),
@@ -296,6 +310,7 @@ def test_a_p_system_has_no_revision(api):
     [reg] = _list(api, code="PSYS").json()["registrations"]
     assert reg["projectCode"] == "PRJ2"
     assert reg["revision"] is None
+    assert reg["projectRevisionId"] is None
     assert reg["values"] == {}
 
 
@@ -652,6 +667,7 @@ def test_every_project_is_listed_by_code_with_its_stored_fields(api, admin_conn,
         "createdAt": a_created.isoformat(),
         "updatedAt": a_updated.isoformat(),
         "revisions": [],
+        "projectRevisions": [],
     }
     assert b == {
         "projectId": _project_id(admin_conn, "PRJB"),
@@ -668,6 +684,10 @@ def test_every_project_is_listed_by_code_with_its_stored_fields(api, admin_conn,
         "createdAt": b_created.isoformat(),
         "updatedAt": b_updated.isoformat(),
         "revisions": ["EVT0", "EVT1"],
+        "projectRevisions": [
+            {"projectRevisionId": _revision_id(admin_conn, "EVT0", "PRJB"), "revisionName": "EVT0"},
+            {"projectRevisionId": _revision_id(admin_conn, "EVT1", "PRJB"), "revisionName": "EVT1"},
+        ],
     }
 
 
@@ -683,6 +703,7 @@ def test_revisions_follow_the_hub_order(api, admin_conn, projects):
     hub = [r["name"] for r in hub]
     [_, b] = api.get(PROJECTS, headers=KEY).json()["projects"]
     assert b["revisions"] == hub == ["EVT1", "EVT0"]
+    assert [r["revisionName"] for r in b["projectRevisions"]] == hub
 
 
 def test_only_an_edit_of_the_project_moves_updated_at(api, admin_conn, projects):
@@ -876,8 +897,8 @@ def test_every_registration_of_the_project_grouped_by_system(api, admin_conn, on
         ("DVFS", "DVFS name", "PR", "Core", [("EVT0", "IN_PROGRESS"), ("EVT1", "DEACTIVATED")]),
     ]
     # Each field means what it means in the System's own list; values are left out.
-    keep = ("revision", "status", "missingCount", "supportStart", "supportEnd", "versionNo",
-            "updatedAt")
+    keep = ("revision", "projectRevisionId", "status", "missingCount", "supportStart",
+            "supportEnd", "versionNo", "updatedAt")
     for s in body["systems"]:
         listed = _list(api, code=s["systemCode"], status=ALL).json()["registrations"]
         mine = [{k: g[k] for k in keep} for g in listed if g["projectCode"] == "PRJ1"]
@@ -980,3 +1001,40 @@ def test_project_systems_are_read_in_one_read_only_snapshot(admin_conn, on_proje
         with conn.cursor() as cur, pytest.raises(oracledb.DatabaseError, match="ORA-01456"):
             cur.execute("UPDATE R_REGISTRATION SET MISSING_CNT = MISSING_CNT WHERE 1 = 0")
         conn.rollback()
+
+
+# --- projectRevisionId (P9zzp, ADR-0046) ------------------------------------------------------
+
+
+def test_project_revision_id_stays_when_the_revision_is_renamed(api, admin_conn, system):
+    """The single lookup carries it too, and it names the Revision in /ext/projects."""
+    evt1 = _revision_id(admin_conn, "EVT1")
+    r = api.patch(f"/api/v1/revisions/{evt1}", json={"name": "PROTO"}, headers=PM)
+    assert r.status_code == 200, r.json()
+    listed = _list(api, status=["IN_PROGRESS", "INCOMPLETE"]).json()["registrations"]
+    assert {g["revision"]: g["projectRevisionId"] for g in listed} == {
+        "EVT0": _revision_id(admin_conn, "EVT0"),
+        "PROTO": evt1,
+    }
+    one = api.get(
+        f"{EXT}/DVFS/registration",
+        params={"projectCode": "PRJ1", "revision": "PROTO"},
+        headers=KEY,
+    ).json()
+    assert one["projectRevisionId"] == evt1
+    [p] = api.get(PROJECTS, headers=KEY).json()["projects"]
+    assert {"projectRevisionId": evt1, "revisionName": "PROTO"} in p["projectRevisions"]
+
+
+def test_project_systems_carry_the_stored_project_revision_id(api, admin_conn, on_project):
+    body = _on(api, projectCode="PRJ1").json()
+    got = {
+        (s["systemCode"], g["revision"]): g["projectRevisionId"]
+        for s in body["systems"]
+        for g in s["registrations"]
+    }
+    assert got == {
+        ("APSYS", None): None,  # a P System
+        ("DVFS", "EVT0"): _revision_id(admin_conn, "EVT0"),
+        ("DVFS", "EVT1"): _revision_id(admin_conn, "EVT1"),
+    }
