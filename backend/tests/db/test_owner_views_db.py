@@ -252,6 +252,7 @@ def test_value_view_keeps_its_columns_and_adds_status_at_the_end(admin_conn):
         "PROJECT_NAME",
         "PLM_CODE",
         "PROJECT_REVISION_ID",  # P9zzp: a key that survives a rename (ADR-0046)
+        "PROJECT_STATUS",  # P9zzr
     ]
 
 
@@ -259,8 +260,9 @@ def test_summary_view_adds_the_project_id_and_plm_code_at_the_end(admin_conn):
     with admin_conn.cursor() as cur:
         cur.execute("SELECT * FROM R_V_REG_SUMMARY WHERE 1 = 0")
         names = [d[0] for d in cur.description]
-    assert names[-5:] == [
-        "CREATED_BY", "UPDATED_AT", "PROJECT_ID", "PLM_CODE", "PROJECT_REVISION_ID"
+    assert names[-6:] == [
+        "CREATED_BY", "UPDATED_AT", "PROJECT_ID", "PLM_CODE", "PROJECT_REVISION_ID",
+        "PROJECT_STATUS",  # P9zzr
     ]
 
 
@@ -528,12 +530,12 @@ def test_project_revision_view_has_a_row_per_revision_and_one_for_a_project_with
     names, *rows = _project_revisions(admin_conn)
     assert names == (
         "PROJECT_ID", "PROJECT_CODE", "PROJECT_NAME", "PLM_CODE", "PROJECT_REVISION_ID",
-        "REVISION_NAME",
+        "REVISION_NAME", "PROJECT_STATUS",
     )
     assert rows == [
-        (project["id"], "PRJ1", "One", "LPLM-PRJ1", project["evt0"], "EVT0"),
-        (project["id"], "PRJ1", "One", "LPLM-PRJ1", project["evt1"], "EVT1"),
-        (bare["id"], "PRJ2", "Two", None, None, None),
+        (project["id"], "PRJ1", "One", "LPLM-PRJ1", project["evt0"], "EVT0", "ONGOING"),
+        (project["id"], "PRJ1", "One", "LPLM-PRJ1", project["evt1"], "EVT1", "ONGOING"),
+        (bare["id"], "PRJ2", "Two", None, None, None, "ONGOING"),
     ]
 
 
@@ -555,3 +557,50 @@ def test_owner_reads_the_project_revision_view(api, project):
         "SELECT PROJECT_REVISION_ID, REVISION_NAME FROM R_V_REG_PROJECT_REVISION"
         " ORDER BY PROJECT_REVISION_ID"
     ) == [(project["evt0"], "EVT0"), (project["evt1"], "EVT1")]
+
+
+# --- PROJECT_STATUS (P9zzr) -------------------------------------------------------------------
+
+
+def test_every_view_shows_the_project_status_and_follows_a_close(api, admin_conn, project):
+    """Value rows, blank rows and a Project without Revisions all carry it; nothing is dropped."""
+    pr = publish_system(api, "PRSYS", "PR", section("common", text_input("a")))
+    r0 = register(api, pr["id"], project["id"], project["evt0"])
+    register(api, pr["id"], project["id"], project["evt1"])  # no value: the blank row
+    _save(api, r0["id"], [{"inputKey": "a", "item": None, "values": ["x"]}])
+    bare = create_project(api, "PRJ2", "Two", plmCode=None, plmName=None)
+
+    def statuses():
+        summary = {(s["REVISION_NAME"], s["STATUS"], s["PROJECT_STATUS"])
+                   for s in _summary(admin_conn, "PRSYS")}
+        values = {(v["REVISION_NAME"], v["VALUE_TEXT"], v["PROJECT_STATUS"])
+                  for v in _values(admin_conn, "PRSYS")}
+        revisions = {(r[1], r[5], r[6]) for r in _project_revisions(admin_conn)[1:]}
+        return summary, values, revisions
+
+    assert statuses() == (
+        {("EVT0", "IN_PROGRESS", "ONGOING"), ("EVT1", "IN_PROGRESS", "ONGOING")},
+        {("EVT0", "x", "ONGOING"), ("EVT1", None, "ONGOING")},
+        {("PRJ1", "EVT0", "ONGOING"), ("PRJ1", "EVT1", "ONGOING"), ("PRJ2", None, "ONGOING")},
+    )
+    r = api.patch(f"/api/v1/projects/{project['id']}", json={"status": "CLOSED"}, headers=PM)
+    assert r.status_code == 200, r.json()
+    assert statuses() == (  # only PRJ1 closed: PRJ2 still ONGOING
+        {("EVT0", "IN_PROGRESS", "CLOSED"), ("EVT1", "IN_PROGRESS", "CLOSED")},
+        {("EVT0", "x", "CLOSED"), ("EVT1", None, "CLOSED")},
+        {("PRJ1", "EVT0", "CLOSED"), ("PRJ1", "EVT1", "CLOSED"), ("PRJ2", None, "ONGOING")},
+    )
+    r = api.patch(f"/api/v1/projects/{bare['id']}", json={"status": "CLOSED"}, headers=PM)
+    assert r.status_code == 200, r.json()
+    assert statuses() == (
+        {("EVT0", "IN_PROGRESS", "CLOSED"), ("EVT1", "IN_PROGRESS", "CLOSED")},
+        {("EVT0", "x", "CLOSED"), ("EVT1", None, "CLOSED")},
+        {("PRJ1", "EVT0", "CLOSED"), ("PRJ1", "EVT1", "CLOSED"), ("PRJ2", None, "CLOSED")},
+    )
+
+
+def test_owner_reads_the_project_status_in_every_view(api, project):
+    pr = publish_system(api, "PRSYS", "PR", section("common", text_input("a")))
+    register(api, pr["id"], project["id"], project["evt0"])
+    for view in ("R_V_REG_SUMMARY", "R_V_REG_VALUE", "R_V_REG_PROJECT_REVISION"):
+        assert set(_as_owner(f"SELECT PROJECT_STATUS FROM {view}")) == {("ONGOING",)}

@@ -93,6 +93,7 @@
 | [P9zzo 외부 API: Project의 System 목록](plan/P9zzo-ext-project-systems.md) | 완료 | 2026-12-09 | `p9zzo-done` |
 | [P9zzp 담당자용 PROJECT_REVISION_ID](plan/P9zzp-project-revision-id.md) | 완료 | 2026-12-10 | `p9zzp-done` |
 | [P9zzq 외부 API status=ALL](plan/P9zzq-ext-status-all.md) | 진행 중 | 2026-12-11 | |
+| [P9zzr Project Status를 View·외부 API에](plan/P9zzr-project-status-everywhere.md) | 진행 중 | 2026-12-11 | |
 | P10 이관 준비 | 대기 | | |
 | P11 배치 연동 (Airflow) | 대기 | | |
 
@@ -122,6 +123,7 @@ P10(이관 준비) 이전에 정리해 둔 것이다. 각 항목의 출처는 �
   - 적용 전에 `SELECT QUERY_ID, PURPOSE FROM R_ADMIN_QUERY WHERE UPPER(SQL_TEXT) LIKE '%V_REG_%'`로 `SELECT *`에 기대는 저장 SQL을 점검하고, 담당자에게 View 열 추가와 PROJECT_ID로 Project를 구분하라는 것, 이전에 복사한 Pivot SQL은 같은 코드의 Project 값이 섞이므로 S8에서 다시 복사하라는 것을 공지한다.
   - System 페이지 팝업과 외부 조회 단건을 부르는 쪽에 `projectId`·`plmCode`(또는 `projectName`)를 보내도록 안내한다. 같은 코드의 Project가 생기면 코드만 보내는 호출은 409가 된다.
 - 회사 DB `V030` 적용([P9zzp](plan/P9zzp-project-revision-id.md)): 담당자 View 두 개 끝에 `PROJECT_REVISION_ID`, 새 View `R_V_REG_PROJECT_REVISION`. **`V030`을 먼저 적용하고 백엔드를 배포한다**(새 백엔드는 새 열을 읽는다). 담당자 권한 부여와 공지는 하지 않는다(사용자 결정, 2026-12-10).
+- 회사 DB `V031` 적용([P9zzr](plan/P9zzr-project-status-everywhere.md)): 담당자 View 세 개 끝에 `PROJECT_STATUS`. **`V030` 다음에 `V031`을 적용하고 백엔드를 배포한다**(새 백엔드는 `R_V_REG_SUMMARY.PROJECT_STATUS`를 읽는다).
 - 회사 `PRODUCT_TYPE`에서 `PRODUCT_TYPE_CODE`가 유일한지 확인한다. 중복이면 외부 조회 Project 목록(`/ext/projects`)에 같은 Project가 여러 번 나온다(LEFT JOIN) ([P9zzk](progress/P9zzk-ext-project-list.md)).
 - Jira 옵션 API 연결 환경 변수(`JIRA_INSTANCES`와 키마다 `_URL`·`_NAME`·`_TOKEN`, Jira 5개)를 설정하고, 회사 환경에서 401·타임아웃 응답과 실제 목록을 확인한다 ([P9zzh](plan/P9zzh-option-api.md)).
 

@@ -198,6 +198,7 @@ def test_list_gives_in_progress_registrations_with_their_values(api, admin_conn,
         "projectCode": "PRJ1",
         "projectName": "One",
         "plmCode": "LPLM-PRJ1",
+        "projectStatus": "ONGOING",  # P9zzr: the Project Status, not the Registration's
         "revision": "EVT0",
         "projectRevisionId": _revision_id(admin_conn, "EVT0"),
         "status": "IN_PROGRESS",
@@ -886,6 +887,7 @@ def test_every_registration_of_the_project_grouped_by_system(api, admin_conn, on
         "projectCode": "PRJ1",
         "projectName": "One",
         "plmCode": "LPLM-PRJ1",
+        "status": "ONGOING",  # P9zzr: the Project Status
     }
     got = [
         (s["systemCode"], s["systemName"], s["scope"], s["systemGroup"],
@@ -1092,3 +1094,29 @@ def test_all_with_another_status_is_400(api, on_project, url, params):
 def test_status_all_still_needs_the_key(api, on_project, url, params):
     r = api.get(url, params={**params, "status": "ALL"})
     assert (r.status_code, r.json()["code"]) == (401, "UNAUTHENTICATED")
+
+
+# --- Project Status beside the Project (P9zzr) ------------------------------------------------
+
+
+def test_a_closed_project_shows_in_every_project_field(api, admin_conn, on_project):
+    pid = _project_id(admin_conn, "PRJ1")
+    r = api.patch(f"/api/v1/projects/{pid}", json={"status": "CLOSED"}, headers=PM)
+    assert r.status_code == 200, r.json()
+    listed = _list(api, status="ALL").json()["registrations"]
+    assert [(g["revision"], g["projectStatus"], g["status"]) for g in listed] == [
+        ("EVT0", "CLOSED", "IN_PROGRESS"),  # the Registration Status stays its own
+        ("EVT1", "CLOSED", "DEACTIVATED"),
+    ]
+    one = api.get(f"{EXT}/DVFS/registration", params={"projectId": pid, "revision": "EVT0"},
+                  headers=KEY)
+    assert one.json()["projectStatus"] == "CLOSED"
+    old = api.get(f"{EXT}/DVFS/registrations/PRJ1", params={"revision": "EVT0"}, headers=KEY)
+    assert old.json()["projectStatus"] == "CLOSED"
+    body = _on(api, projectId=pid).json()
+    assert body["project"]["status"] == "CLOSED"
+    other = _list(api, code="APSYS").json()["registrations"]
+    assert {(g["projectCode"], g["projectStatus"]) for g in other} == {
+        ("PRJ1", "CLOSED"),
+        ("PRJ2", "ONGOING"),
+    }

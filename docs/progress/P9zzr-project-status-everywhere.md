@@ -1,0 +1,17 @@
+# P9zzr. Project Status를 담당자 View와 외부 조회 API에 함께
+
+계획: [plan/P9zzr-project-status-everywhere.md](../plan/P9zzr-project-status-everywhere.md)
+
+## 한 일
+- 2026-12-11: 사용자 요청(Project 정보를 주는 API·View에 Project Status도). 결정(View 3개 + 외부 API 3곳, 이름은 View `PROJECT_STATUS`·Registration 한 건 `projectStatus`·`project` 블록 `status`). 계획, [erd.md](../erd.md#8-system-담당자-제공-view), [api.md](../api.md#외부-조회), progress 미결 사항(회사 DB `V031`) 작성.
+- 테스트 먼저: `tests/db/test_owner_views_db.py`(열 목록 3건을 끝에 한 열 붙는 것으로 수정, 새 2건), `tests/db/test_ext_api.py`(정확한 dict 비교 2건에 필드 추가, 새 1건). Red: `Right contains one more item: 'PROJECT_STATUS'`, `ORA-00904: "PROJECT_STATUS": invalid identifier`, `KeyError: 'projectStatus'`.
+- 구현: `db/migrations/V031__project_status_in_views.sql`(V030의 세 View에 `p.STATUS AS PROJECT_STATUS`를 맨 끝에, `V_REG_VALUE`는 두 갈래 모두), `app/repositories/ext.py`(`SummaryRow.project_status`), `app/models/ext.py`(`ExtProjectStatus`, `ExtRegistration.project_status`, `ExtProjectRef.status`), `app/services/ext.py`, `tests/unit/test_ext_grouping.py`(`SummaryRow` 위치 인자), `make gen-api`.
+
+## 확인
+- `tests/unit/test_ext_grouping.py`, `tests/db/test_owner_views_db.py`, `tests/db/test_ext_api.py` 105 passed.
+- `tests/db/test_pivot_sql_api.py`, `tests/db/test_migrate_db.py` 18 passed.
+- `make db-reset` 두 번 모두 성공. `make gen-api`, `verify.py focused` PASS(12/12, `REVIEW REQUIRED`: migration).
+- 독립 검토(`harness/prompts/test-reviewer.md`): 결함 없음(V031은 V030과 `PROJECT_STATUS` 네 줄만 다름, SELECT↔`SummaryRow` 순서 일치, 문서 일치, 115 passed). 보완: Project 두 개를 한 번에 닫던 View 테스트를 PRJ1만 닫고 PRJ2는 ONGOING인지 본 뒤 PRJ2를 닫도록 나눔(2 passed, `verify.py quick` PASS 9/9). 메모(변경 없음): Project 종료는 `UPDATED_AT`을 움직이지 않으므로 `updatedSince` 증분 조회는 `projectStatus` 변경을 다음 전체 조회 때 봄.
+
+## 남은 일
+- `verify.py full`(P9zzq와 함께), 사용자 확인 후 완료 처리.

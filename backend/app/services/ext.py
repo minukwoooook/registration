@@ -75,6 +75,7 @@ def assemble(summaries: list[SummaryRow], values: list[ValueRow]) -> list[ExtReg
             project_code=s.project_code,
             project_name=s.project_name,
             plm_code=s.plm_code,
+            project_status=s.project_status,
             revision=s.revision,
             project_revision_id=s.project_revision_id,
             status=s.status,
@@ -264,7 +265,11 @@ def project_systems(
         )
     return ExtProjectSystems(
         project=ExtProjectRef(
-            project_id=project_id, project_code=p.code, project_name=p.name, plm_code=p.plm_code
+            project_id=project_id,
+            project_code=p.code,
+            project_name=p.name,
+            plm_code=p.plm_code,
+            status=p.status,
         ),
         systems=list(grouped.values()),
     )

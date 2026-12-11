@@ -11,6 +11,7 @@ class SummaryRow(NamedTuple):
     project_code: str
     project_name: str
     plm_code: str | None
+    project_status: str  # ONGOING/CLOSED; `status` is the Registration's
     revision: str | None
     project_revision_id: int | None
     status: str
@@ -71,8 +72,8 @@ def summaries(
         if updated_since is not None:  # a DATE bind would drop the fraction of a second
             cur.setinputsizes(since=oracledb.DB_TYPE_TIMESTAMP)
         cur.execute(
-            "SELECT PROJECT_ID, PROJECT_CODE, PROJECT_NAME, PLM_CODE, REVISION_NAME,"
-            " PROJECT_REVISION_ID, STATUS, MISSING_CNT,"
+            "SELECT PROJECT_ID, PROJECT_CODE, PROJECT_NAME, PLM_CODE, PROJECT_STATUS,"
+            " REVISION_NAME, PROJECT_REVISION_ID, STATUS, MISSING_CNT,"
             " SUPPORT_START, SUPPORT_END_EFF, VERSION_NO, UPDATED_AT"
             " FROM R_V_REG_SUMMARY WHERE SYSTEM_CODE = :c" + where +
             " ORDER BY PROJECT_CODE, PROJECT_ID, REVISION_NAME NULLS FIRST",

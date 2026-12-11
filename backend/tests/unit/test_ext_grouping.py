@@ -10,8 +10,9 @@ T = datetime(2026, 12, 1, 9, 0, 0)
 
 def _summary(revision: str | None, project_id: int = 1, name: str = "One") -> SummaryRow:
     revision_id = 100 + int(revision[-1]) if revision else None
-    return SummaryRow(project_id, "PRJ1", name, f"PLM-{project_id}", revision, revision_id,
-                      "IN_PROGRESS", 0, datetime(2026, 10, 1), datetime(2027, 3, 31), 2, T)
+    return SummaryRow(project_id, "PRJ1", name, f"PLM-{project_id}", "ONGOING", revision,
+                      revision_id, "IN_PROGRESS", 0, datetime(2026, 10, 1), datetime(2027, 3, 31),
+                      2, T)
 
 
 def _value(revision, section, subcat, item, key, seq, text, project_id: int = 1) -> ValueRow:
@@ -53,10 +54,10 @@ def test_values_go_to_their_own_registration_and_empty_ones_stay_empty():
 
 def test_a_p_registration_and_no_support_end():
     row = SummaryRow(
-        2, "PRJ2", "Two", None, None, None, "DONE", 0, datetime(2026, 1, 1), None, 1, T
+        2, "PRJ2", "Two", None, "CLOSED", None, None, "DONE", 0, datetime(2026, 1, 1), None, 1, T
     )
     [reg] = assemble([row], [ValueRow(2, None, "common", None, None, "note", 1, "x")])
-    assert (reg.project_id, reg.plm_code) == (2, None)
+    assert (reg.project_id, reg.plm_code, reg.project_status) == (2, None, "CLOSED")
     assert reg.revision is None
     assert reg.project_revision_id is None
     assert reg.support_end is None

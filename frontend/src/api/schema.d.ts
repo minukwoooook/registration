@@ -2519,6 +2519,11 @@ export interface components {
             projectName: string;
             /** Plmcode */
             plmCode: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ONGOING" | "CLOSED";
         };
         /** ExtProjectRevision */
         ExtProjectRevision: {
@@ -2555,6 +2560,11 @@ export interface components {
             projectName: string;
             /** Plmcode */
             plmCode: string | null;
+            /**
+             * Projectstatus
+             * @enum {string}
+             */
+            projectStatus: "ONGOING" | "CLOSED";
             /** Revision */
             revision: string | null;
             /** Projectrevisionid */
@@ -2600,6 +2610,11 @@ export interface components {
             projectName: string;
             /** Plmcode */
             plmCode: string | null;
+            /**
+             * Projectstatus
+             * @enum {string}
+             */
+            projectStatus: "ONGOING" | "CLOSED";
             /** Revision */
             revision: string | null;
             /** Projectrevisionid */

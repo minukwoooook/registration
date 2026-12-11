@@ -95,7 +95,8 @@ flowchart LR
     P9zzn --> P9zzo[P9zzo 외부 API: Project의 System 목록]
     P9zzo --> P9zzp[P9zzp 담당자용 PROJECT_REVISION_ID]
     P9zzp --> P9zzq[P9zzq 외부 API status=ALL]
-    P9zzq --> P10
+    P9zzq --> P9zzr[P9zzr Project Status를 View·외부 API에]
+    P9zzr --> P10
     P10 --> P11[P11 배치 연동 · Airflow]
 ```
 
@@ -234,6 +235,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 | P9zzo. 외부 조회 API: Project에 등록된 System 목록 (`/ext/projects/systems`) | [plan/P9zzo-ext-project-systems.md](plan/P9zzo-ext-project-systems.md) |
 | P9zzp. 담당자용 고정 키 `PROJECT_REVISION_ID` (View · 외부 조회 API) | [plan/P9zzp-project-revision-id.md](plan/P9zzp-project-revision-id.md) |
 | P9zzq. 외부 조회 API `status=ALL` | [plan/P9zzq-ext-status-all.md](plan/P9zzq-ext-status-all.md) |
+| P9zzr. Project Status를 담당자 View·외부 조회 API에 (`PROJECT_STATUS`, `projectStatus`) | [plan/P9zzr-project-status-everywhere.md](plan/P9zzr-project-status-everywhere.md) |
 
 ## P10. 이관 준비 · 전체 회귀
 

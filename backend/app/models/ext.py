@@ -7,6 +7,7 @@ from app.models.base import CamelModel
 from app.models.systems import InputType, Scope
 
 ExtStatus = Literal["INCOMPLETE", "IN_PROGRESS", "DONE", "DEACTIVATED"]
+ExtProjectStatus = Literal["ONGOING", "CLOSED"]  # Project Status, not a Registration's
 ExtStatusFilter = Literal["INCOMPLETE", "IN_PROGRESS", "DONE", "DEACTIVATED", "ALL"]  # ALL alone
 
 
@@ -37,6 +38,7 @@ class ExtRegistration(CamelModel):
     project_code: str
     project_name: str
     plm_code: str | None
+    project_status: ExtProjectStatus
     revision: str | None  # None for a P System
     # The Revision's key (REVISION_ID), kept over renames; None for a P System (ADR-0046)
     project_revision_id: int | None
@@ -96,7 +98,7 @@ class ExtProject(CamelModel):
     pra_date: date | None
     source: Literal["ERP", "LOCAL"]
     plm_linked: bool  # source == ERP, as judged when the Project was created or edited
-    status: Literal["ONGOING", "CLOSED"]  # Project Status
+    status: ExtProjectStatus
     created_at: datetime
     updated_at: datetime  # moves only when the Project row is edited
     revisions: list[str]
@@ -112,6 +114,7 @@ class ExtProjectRef(CamelModel):
     project_code: str
     project_name: str
     plm_code: str | None
+    status: ExtProjectStatus
 
 
 class ExtSystemRegistration(CamelModel):
