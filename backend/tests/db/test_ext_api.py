@@ -1038,3 +1038,57 @@ def test_project_systems_carry_the_stored_project_revision_id(api, admin_conn, o
         ("DVFS", "EVT0"): _revision_id(admin_conn, "EVT0"),
         ("DVFS", "EVT1"): _revision_id(admin_conn, "EVT1"),
     }
+
+
+# --- status=ALL (P9zzq) -----------------------------------------------------------------------
+
+
+def test_status_all_lists_what_the_four_statuses_list(api, admin_conn, system):
+    """One Registration in each of the four statuses: EVT2 starts INCOMPLETE (jira_key empty)."""
+    p = _project_id(admin_conn, "PRJ1")
+    for name in ("EVT2", "EVT3"):
+        register(api, system["id"], p, add_revision(api, p, name)["id"])
+    _set_status(admin_conn, "EVT1", "DEACTIVATED")
+    _set_status(admin_conn, "EVT3", "DONE")
+    r = _list(api, status="ALL")
+    assert r.status_code == 200, r.json()
+    assert r.json() == _list(api, status=ALL).json()
+    regs = r.json()["registrations"]
+    assert [(g["revision"], g["status"]) for g in regs] == [
+        ("EVT0", "IN_PROGRESS"),
+        ("EVT1", "DEACTIVATED"),
+        ("EVT2", "INCOMPLETE"),
+        ("EVT3", "DONE"),
+    ]
+    since = _list(api, status="ALL", updatedSince="2000-01-01T00:00:00")
+    assert since.status_code == 200, since.json()
+    assert since.json() == r.json()
+
+
+def test_project_systems_status_all_is_the_same_as_no_status(api, on_project):
+    r = _on(api, projectCode="PRJ1", status="ALL")
+    assert r.status_code == 200, r.json()
+    assert r.json() == _on(api, projectCode="PRJ1").json()
+
+
+ALL_URLS = [
+    (f"{EXT}/DVFS/registrations", {}),
+    (PROJECT_SYSTEMS, {"projectCode": "PRJ1"}),
+]
+
+
+@pytest.mark.parametrize("url,params", ALL_URLS)
+def test_all_with_another_status_is_400(api, on_project, url, params):
+    r = api.get(url, params={**params, "status": ["ALL", "DONE"]}, headers=KEY)
+    assert r.status_code == 400
+    assert r.json()["code"] == "VALIDATION_FAILED"
+    assert r.json()["fields"] == [{"field": "status", "reason": "ALL_WITH_OTHERS"}]
+    r = api.get(url, params={**params, "status": ["ALL", "ALL"]}, headers=KEY)
+    assert r.status_code == 200, r.json()
+    assert r.json() == api.get(url, params={**params, "status": "ALL"}, headers=KEY).json()
+
+
+@pytest.mark.parametrize("url,params", ALL_URLS)
+def test_status_all_still_needs_the_key(api, on_project, url, params):
+    r = api.get(url, params={**params, "status": "ALL"})
+    assert (r.status_code, r.json()["code"]) == (401, "UNAUTHENTICATED")

@@ -7,6 +7,7 @@ from app.models.base import CamelModel
 from app.models.systems import InputType, Scope
 
 ExtStatus = Literal["INCOMPLETE", "IN_PROGRESS", "DONE", "DEACTIVATED"]
+ExtStatusFilter = Literal["INCOMPLETE", "IN_PROGRESS", "DONE", "DEACTIVATED", "ALL"]  # ALL alone
 
 
 class ExtSystem(CamelModel):

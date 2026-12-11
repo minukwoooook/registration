@@ -9046,7 +9046,7 @@ export interface operations {
     list_registrations_api_v1_ext_systems__system_code__registrations_get: {
         parameters: {
             query?: {
-                status?: ("INCOMPLETE" | "IN_PROGRESS" | "DONE" | "DEACTIVATED")[] | null;
+                status?: ("INCOMPLETE" | "IN_PROGRESS" | "DONE" | "DEACTIVATED" | "ALL")[] | null;
                 updatedSince?: string | null;
             };
             header?: {
@@ -9225,7 +9225,7 @@ export interface operations {
                 plmCode?: string | null;
                 projectCode?: string | null;
                 projectName?: string | null;
-                status?: ("INCOMPLETE" | "IN_PROGRESS" | "DONE" | "DEACTIVATED")[] | null;
+                status?: ("INCOMPLETE" | "IN_PROGRESS" | "DONE" | "DEACTIVATED" | "ALL")[] | null;
             };
             header?: {
                 authorization?: string | null;

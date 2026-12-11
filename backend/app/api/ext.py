@@ -17,7 +17,7 @@ from app.models.ext import (
     ExtProjectSystems,
     ExtRegistrationList,
     ExtRegistrationOne,
-    ExtStatus,
+    ExtStatusFilter,
     ExtSystemList,
 )
 from app.services import ext as service
@@ -53,7 +53,7 @@ def list_project_systems(
     plm_code: str | None = Query(None, alias="plmCode"),
     project_code: str | None = Query(None, alias="projectCode"),
     project_name: str | None = Query(None, alias="projectName"),
-    status: list[ExtStatus] | None = Query(None),
+    status: list[ExtStatusFilter] | None = Query(None),
     conn: oracledb.Connection = Depends(get_conn, scope="function"),
 ):
     """The Systems one Project is registered on; no status = every status (P9zzo)."""
@@ -64,7 +64,7 @@ def list_project_systems(
 @router.get("/registrations", response_model=ExtRegistrationList)
 def list_registrations(
     system_code: str,
-    status: list[ExtStatus] | None = Query(None),
+    status: list[ExtStatusFilter] | None = Query(None),
     updated_since: datetime | None = Query(None, alias="updatedSince"),
     conn: oracledb.Connection = Depends(get_conn, scope="function"),
 ):

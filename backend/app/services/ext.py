@@ -113,6 +113,23 @@ def _no_zone(t: datetime | None) -> None:
         )
 
 
+def _status_filter(statuses: list[str] | None, default: list[str] | None) -> list[str] | None:
+    """The statuses asked for; None = every status. ALL means every status and stands alone."""
+    if not statuses:
+        return default
+    asked = set(statuses)
+    if "ALL" not in asked:
+        return sorted(asked)
+    if len(asked) > 1:
+        raise ApiError(
+            400,
+            "VALIDATION_FAILED",
+            "Give ALL alone",
+            [{"field": "status", "reason": "ALL_WITH_OTHERS"}],
+        )
+    return None
+
+
 def registrations(
     conn: oracledb.Connection,
     system_code: str,
@@ -120,9 +137,9 @@ def registrations(
     updated_since: datetime | None,
 ) -> ExtRegistrationList:
     _no_zone(updated_since)
+    statuses = _status_filter(statuses, ["IN_PROGRESS"])
     _one_snapshot(conn)
     system = _system(conn, system_code)
-    statuses = sorted(set(statuses)) if statuses else ["IN_PROGRESS"]
     rows = repo.summaries(
         conn, system.system_code, statuses=statuses, updated_since=updated_since
     )
@@ -221,13 +238,12 @@ def project_systems(
 ) -> ExtProjectSystems:
     """The Systems one Project is registered on, each with its Registrations (no values).
     `statuses` None = every status."""
+    statuses = _status_filter(statuses, None)
     _one_snapshot(conn)
     project_id = project_ref.resolve(conn, ref)
     p = project_repo.get(conn, project_id)
     grouped: dict[str, ExtProjectSystem] = {}
-    for r in repo.project_registrations(
-        conn, project_id, sorted(set(statuses)) if statuses else None
-    ):
+    for r in repo.project_registrations(conn, project_id, statuses):
         s = grouped.get(r.system_code)
         if s is None:
             s = grouped[r.system_code] = ExtProjectSystem(
