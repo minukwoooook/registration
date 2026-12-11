@@ -241,9 +241,10 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 
 **목표**: 회사 19c 환경으로 옮길 수 있는 상태를 만든다. Airflow 연동은 P11로 넘긴다.
 
+**축소 완료(2026-12-11, 사용자 결정)**: 앱이 이 단계 전에 회사 운영 환경에 적용되어 실사용 중이므로, 아래 전체 회귀·응답 시간·이관 문서·스모크는 운영 적용으로 대신했다. 배치 작업 명세는 P11로 옮겼고, 남은 외부 연계는 [progress.md](progress.md) 열린 항목에 둔다. 기록: [progress/P10-migration-prep.md](progress/P10-migration-prep.md).
+
 - 전체 E2E 회귀, 운영 규모 seed(예: Project 50 × System 30)로 화면 단위 조회 응답 시간 확인.
 - 이관 문서: 환경 변수 목록(`INTERNAL_API_TOKEN`, `EXTERNAL_API_TOKEN` 포함), `V_` View 재정의 대상과 컬럼 대응표, 메일 adapter 교체 지점, auth adapter 교체 지점, 마이그레이션 적용 절차, `V013` 적용 뒤 기존 System의 `SYSTEM_GROUP`을 ADMIN이 DB에서 채우는 절차(앞뒤 공백 없이, 같은 그룹은 같은 표기로).
-- 배치 작업 명세(P11에서 회사 Airflow repo의 DAG가 따를 내용): 작업 5종의 엔드포인트, 주기(`recompute-status` 00:10, `milestone-alarm` 08:00, `health-check` 매시간, `purge-history` 매일, `sync-retry` 5분마다, KST), 인증 헤더, 응답, 다시 실행해도 되는지, 겹쳐 실행하면 안 되는지.
 - 19c 스모크 테스트 체크리스트: 마이그레이션 적용, `/me`, System 정의·발행, Registration 생성·저장, Link 동기화, 배치 5종(`scripts/run-job.sh`나 curl로 회사 Backend의 `/internal/jobs/*`를 직접 호출), 담당자 View 조회.
 - `README.md`의 미결 사항(iframe 높이, 외부 테이블 이름, ID 전달, 딥링크) 중 확정된 것을 반영한다.
 
@@ -251,10 +252,11 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 
 ## P11. 배치 연동 (Airflow)
 
-**목표**: 회사 Airflow가 배치 작업 5종을 주기대로 실행한다. 회사 환경에 Backend·DB가 올라가고 P10 스모크 테스트를 통과한 뒤 시작한다.
+**목표**: 회사 Airflow가 배치 작업 5종을 주기대로 실행한다. 회사 환경에 Backend·DB가 올라간 뒤 시작한다.
 
-- DAG는 **회사 Airflow repo**에 둔다. 이 repo에는 DAG 코드를 두지 않고, P10의 배치 작업 명세만 유지한다. 명세가 바뀌면 이 repo의 문서를 먼저 고친다.
-- DAG 5종: P10 명세의 엔드포인트를 주기대로 호출한다. 업무 로직은 넣지 않는다([ADR-0004](adr/0004-airflow-calls-backend.md)).
+- 배치 작업 명세(회사 Airflow repo의 DAG가 따를 내용, P10에서 옮김): 작업 5종의 엔드포인트, 주기(`recompute-status` 00:10, `milestone-alarm` 08:00, `health-check` 매시간, `purge-history` 매일, `sync-retry` 5분마다, KST), 인증 헤더, 응답, 다시 실행해도 되는지, 겹쳐 실행하면 안 되는지.
+- DAG는 **회사 Airflow repo**에 둔다. 이 repo에는 DAG 코드를 두지 않고, 위 배치 작업 명세만 유지한다. 명세가 바뀌면 이 repo의 문서를 먼저 고친다.
+- DAG 5종: 명세의 엔드포인트를 주기대로 호출한다. 업무 로직은 넣지 않는다([ADR-0004](adr/0004-airflow-calls-backend.md)).
 - Airflow 설정: Backend 주소와 `INTERNAL_API_TOKEN`은 Connection·Variable에 저장한다. 재시도, 호출 타임아웃, `max_active_runs=1`(같은 작업이 겹치지 않게), 실패 알림을 둔다.
 
 **완료 기준**: 로컬에는 Airflow가 없으므로 공통 완료 기준 대신 회사 환경에서 아래를 확인한다.

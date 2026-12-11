@@ -94,7 +94,7 @@
 | [P9zzp 담당자용 PROJECT_REVISION_ID](plan/P9zzp-project-revision-id.md) | 완료 | 2026-12-10 | `p9zzp-done` |
 | [P9zzq 외부 API status=ALL](plan/P9zzq-ext-status-all.md) | 진행 중 | 2026-12-11 | |
 | [P9zzr Project Status를 View·외부 API에](plan/P9zzr-project-status-everywhere.md) | 진행 중 | 2026-12-11 | |
-| P10 이관 준비 | 대기 | | |
+| [P10 이관 준비 (축소)](progress/P10-migration-prep.md) | 완료 | 2026-12-11 | `p10-done` |
 | P11 배치 연동 (Airflow) | 대기 | | |
 
 ## 열린 항목
@@ -105,7 +105,8 @@ P10(이관 준비) 이전에 정리해 둔 것이다. 각 항목의 출처는 �
 - `R_V_ERP_MILESTONE`을 회사 실제 테이블 위에 다시 정의한다. 회사 테이블 정보를 받지 못해 대기 중이다. 그 전에는 Milestone 알람, Revision 후보, Milestone 표시가 비어 있다 ([README.md](README.md) → 미결 사항).
 - Label 목록 ADMIN Query가 아직 가정 테이블 `R_EXT_LABEL`을 읽는다 ([README.md](README.md) → 미결 사항).
 - `PRODUCT_TYPE`은 대체 테이블이라 전사 Project와 동기화되지 않는다. 전사 Project 값으로 만드는 View로 바꿀지 나중에 정한다(사용자 결정, 2026-12-11). 대체 테이블은 PK라 `/ext/projects` 중복 행 걱정은 없다 ([P9zzk](progress/P9zzk-ext-project-list.md)).
-- 배치 작업 명세(P10)와 Airflow 연동(P11)은 나중에 한다(사용자 결정, 2026-12-11).
+- 회사 DB에 `db/company/006_admin_view.sql`을 적용한 뒤 백엔드를 배포한다(ADMIN 목록 View `R_V_ADMIN`). 적용 전에 회사 role 테이블에 사용 여부 열이 있으면 조건에 넣을지 확인한다(독립 검토) ([notes.md](progress/notes.md) 「ADMIN 목록을 View `R_V_ADMIN`으로」).
+- 배치 작업 명세와 Airflow 연동은 P11에서 한다(P10에서 옮김, 사용자 결정 2026-12-11).
 
 **확인하지 못한 것**
 - P9e에서 사용자 피드백 4가지를 고쳤지만 실제 사용자가 풀렸다고 보는지는 아직 모른다. 같은 사용자에게 다시 보여 주고 막히는 곳을 확인한다 ([P9e](progress/P9e-ux-clarity.md)).
