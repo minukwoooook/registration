@@ -2,6 +2,15 @@
 
 단계에 속하지 않는 날짜별 작업과 작은 변경(단계 등록 기준은 [루트 CLAUDE.md](../../CLAUDE.md) → Rules everywhere)의 기록이다. 작은 변경은 제목과 1~3줄로 적는다. 단계별 기록은 같은 폴더의 `PN-*.md`.
 
+## ADMIN 목록을 View `R_V_ADMIN`으로: 회사 role 테이블 기준 (2026-12-11)
+
+auth adapter가 예전 테이블 `R_TMP_ADMIN` 대신 View `R_V_ADMIN`을 읽는다(사용자 결정, 마이그레이션 없음). 로컬은 stub `DEV_ADMIN`(PK 없음, 회사 View처럼 같은 ID가 여러 행일 수 있음) 위의 View, 회사는 `db/company/006_admin_view.sql`로 `SDPUSER.TN_CF_USER`·`TN_CF_USER_ROLE`(`ROLE_ID='SYSTEM_ADMIN'`, `SINGLE_ID` = 포털 사용자 ID) 위에 만든다. **회사 배포 순서: `006` → 백엔드**, 되돌리기는 이전 백엔드 재배포(`R_TMP_ADMIN`은 그대로 두었다가 나중에 지움). spec·CONTEXT·erd·architecture·README·backend/CLAUDE.md 갱신.
+검사: 바뀐 테스트가 `ORA-00942`로 먼저 실패 → `test_me_api`·`test_migrate_db` 17 passed(같은 ID 두 행도 ADMIN 하나), `verify.py focused` 9/9, `tests/db` 전체, E2E p0 7/7. 회사 테이블 흉내 schema에서 View SQL 확인. 로컬 `REG` schema에는 `DEV_ADMIN`·`R_V_ADMIN`을 추가만 했다(`R_TMP_ADMIN`은 남음, 다음 `make db-reset` 때 사라짐).
+
+## 회사 운영 환경 적용 확인 (2026-12-11)
+
+사용자 확인: 회사 DB 마이그레이션 `V023`~`V031`, Jira 연결(P5 플러그인·옵션 API), `VITE_PORTAL_ORIGIN`·`MAIL_LINK_BASE`, 포털 연동(`userId` 덮어쓰기 포함), 메일 발송, Block 목록 ADMIN Query가 운영에 적용되었다. 메일은 운영 배포본의 `mail.py`만 `ANTS_EMAIL`로 고쳤고 이 저장소는 `DEV_MAIL_OUTBOX`를 유지한다(사용자 결정). P10의 전체 E2E 회귀·운영 규모 응답 시간·19c 스모크는 운영 적용으로 대신해 하지 않았다. 남은 것(`R_V_ERP_MILESTONE`, Label, `PRODUCT_TYPE`, 배치 명세·Airflow)은 [progress.md](../progress.md) 열린 항목에 두고, README 미결 사항과 architecture.md 메일 항목을 고쳤다. 검사: `verify.py quick`(링크).
+
 ## 회사 환경 적용 요청 문서: 공용 HTTPS `/registration` 이전 (2026-12-08)
 
 포털·운영 담당·외부 호출 시스템에 요청할 일을 [company-handoff.md](../company-handoff.md)에 모았다(`company_env/` 샘플 기준). 앱 코드 변경은 [P9zzn](../plan/P9zzn-base-path.md)에서 한다. 검사: `verify.py quick`(링크).

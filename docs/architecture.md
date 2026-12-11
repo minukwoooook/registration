@@ -55,7 +55,7 @@ flowchart LR
 
 | 모듈 | 책임 |
 |---|---|
-| **auth adapter** | `X-User-Id` 헤더에서 사용자 ID를 꺼내 `V_HR_USER`로 사용자를 조회하고(없으면 401), 사용자 ID가 `R_TMP_ADMIN` 테이블에 있으면 ADMIN으로 판별한다(팀과 무관, 이름은 가정). `/admin/*`은 ADMIN만 호출할 수 있다. ID는 포털이 iframe src 쿼리로 넘긴 값이고 위조 위험은 받아들였다([ADR-0022](adr/0022-portal-integration-contract.md)). 서명된 토큰으로 바뀌면 이 모듈만 바꾼다. |
+| **auth adapter** | `X-User-Id` 헤더에서 사용자 ID를 꺼내 `V_HR_USER`로 사용자를 조회하고(없으면 401), 사용자 ID가 `V_ADMIN`에 있으면 ADMIN으로 판별한다(팀과 무관. 회사 DB에서는 role `SYSTEM_ADMIN` 사용자, `db/company/006_admin_view.sql`). `/admin/*`은 ADMIN만 호출할 수 있다. ID는 포털이 iframe src 쿼리로 넘긴 값이고 위조 위험은 받아들였다([ADR-0022](adr/0022-portal-integration-contract.md)). 서명된 토큰으로 바뀌면 이 모듈만 바꾼다. |
 | **트랜잭션 경계** (`app/db.py`) | 요청 하나 = 연결 하나 = 트랜잭션 하나. `unit_of_work(pool)`가 커밋·롤백·연결 반환을 맡고, `get_conn`(모든 라우트에서 `scope="function"`)과 job runner가 이를 쓴다. 엔드포인트가 끝나면 **응답 전에 커밋**하므로 2xx는 커밋된 뒤에만 나간다. 커밋 뒤에 할 일은 `after_commit(conn, fn)`으로 등록하고, 커밋에 성공했을 때만 실행된다(실패해도 응답은 그대로이므로 놓쳐도 회복되는 일만 맡긴다). [ADR-0034](adr/0034-commit-before-response-and-after-commit.md) |
 | **screen queries** | 화면 단위 조회 API의 조합과 계산(추천, 칸 우선순위, 표시명). [ADR-0018](adr/0018-screen-level-read-apis.md) |
 | **repositories** | 테이블 단위 SQL. 결과는 Pydantic 모델로 변환한다. |
@@ -133,7 +133,7 @@ flowchart LR
 
 #### 실제 테이블 확정 전: 가정 테이블로 먼저 띄우기
 
-외부 테이블의 실제 이름이 정해지기 전에도 회사 환경에서 동작을 확인할 수 있도록, 마이그레이션 다음에 `db/company/001_assumed_external.sql`을 한 번 직접 적용한다. 이 파일은 가정 테이블과 그 위의 `V_` View를 만든다. 초기 데이터(사용자, Product Type) INSERT 예시는 파일 끝에 주석으로 있다. ADMIN 목록 `R_TMP_ADMIN`은 회사에 이미 있다고 보고 이 파일이 만들지 않으며, 앱이 View 없이 직접 읽는다(INSERT 예시만 있다).
+외부 테이블의 실제 이름이 정해지기 전에도 회사 환경에서 동작을 확인할 수 있도록, 마이그레이션 다음에 `db/company/001_assumed_external.sql`을 한 번 직접 적용한다. 이 파일은 가정 테이블과 그 위의 `V_` View를 만든다. 초기 데이터(사용자, Product Type) INSERT 예시는 파일 끝에 주석으로 있다. ADMIN 목록 View `R_V_ADMIN`은 이 파일이 만들지 않는다. 회사에서는 `db/company/006_admin_view.sql`로 회사 role 테이블(`SDPUSER.TN_CF_USER`, `TN_CF_USER_ROLE`의 `SYSTEM_ADMIN`) 위에 만든다. 이 View를 먼저 만들고 백엔드를 배포한다(새 백엔드는 이 View를 읽는다). 예전 ADMIN 목록 테이블 `R_TMP_ADMIN`은 되돌릴 때를 위해 한동안 남겼다가 지운다.
 
 | 외부 데이터 | 가정 테이블 | 앱이 읽는 곳 | 실제 테이블로 바꿀 때 |
 |---|---|---|---|
@@ -146,5 +146,6 @@ flowchart LR
 
 - `PRODUCT_TYPE`과 `DEV_MAIL_OUTBOX`는 코드가 그 이름을 쓰므로 접두어를 붙이지 않았다. 회사 DB에 `PRODUCT_TYPE`이 이미 있으면 그 `CREATE`는 건너뛴다.
 - 가정 테이블의 `DEV_MAIL_OUTBOX`에 쌓인 메일은 발송되지 않는다.
+- 회사 운영 배포본은 `mail.py`를 회사 `ANTS_EMAIL`에 쓰도록 고쳐 배포한다. 이 저장소에는 반영하지 않으므로 운영 이미지를 만들 때마다 그 수정을 다시 적용한다(사용자 결정, 2026-12-11. 현황은 [README.md](README.md) → 미결 사항).
 - `RECIPIENT`에는 같은 내용의 메일 수신자를 `", "`로 이어 한 행으로 넣는다. 허용 도메인(`MAIL_ALLOWED_DOMAINS`, 기본 `samsung.com`, `partner.sec.co.kr`, `partner.samsung.com`)이 아닌 주소는 adapter가 뺀다([spec.md](spec.md) → 메일 수신자). 회사 테이블의 `RECIPIENT`는 길이 제한이 없어야 한다(CLOB).
 - 교체를 마치면 쓰지 않게 된 가정 테이블을 지운다.

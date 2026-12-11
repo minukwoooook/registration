@@ -25,6 +25,11 @@
 
 ## 미결 사항
 
-- **외부 테이블의 실제 이름과 컬럼**: 전사 Project, 전사 Milestone, 인사, Block/Label 목록, 메일 발송, PRODUCT_TYPE. 확인 전까지는 `V_` View 이름을 가정한다. 전사 Project의 PRA 일정 컬럼은 `PRA_DATE`로 가정했다([ADR-0028](adr/0028-support-end-by-project-pra-date.md)).
+- **외부 테이블의 실제 이름과 컬럼**: 회사 운영 환경(2026-12-11 기준)에서 인사(`R_V_HR_USER`), 전사 Project(`R_V_ERP_PROJECT`), Block 목록(ADMIN Query), 메일 발송은 실제 테이블로 연결되었다. 남은 것:
+  - ADMIN 목록: 백엔드가 예전 테이블 `R_TMP_ADMIN` 대신 View `R_V_ADMIN`을 읽는다. 회사 role 테이블 위에 이 View를 만드는 SQL(`db/company/006_admin_view.sql`)을 회사 DB에 적용한 뒤 백엔드를 배포한다. 적용 뒤 ADMIN은 회사 role `SYSTEM_ADMIN`으로 관리한다.
+  - 전사 Milestone: `R_V_ERP_MILESTONE`이 아직 가정 테이블 위에 있다(회사 테이블 정보 대기). 연결 전에는 Milestone 알람, Revision 후보, Milestone 표시가 비어 있다.
+  - Label 목록: ADMIN Query가 아직 가정 테이블 `R_EXT_LABEL`을 읽는다.
+  - `PRODUCT_TYPE`: `db/company/001_assumed_external.sql`의 대체 테이블이고 전사 Project와 동기화되지 않는다. 새 Product Type은 직접 INSERT 해야 기본 System·알람 규칙을 설정하고 LOCAL Project에서 고를 수 있다. 전사 Project 값으로 만드는 View로 바꿀지는 나중에 정한다.
+  - 메일 발송: 운영 배포본은 `backend/app/mail.py`를 회사 `ANTS_EMAIL`에 쓰도록 고쳐 배포한다. 이 저장소는 `DEV_MAIL_OUTBOX`를 유지하므로, 이 저장소로 운영 이미지를 만들 때는 그 수정을 다시 적용해야 한다(사용자 결정, 2026-12-11).
+  - 전사 Project의 PRA 일정 컬럼은 `PRA_DATE`로 가정했다([ADR-0028](adr/0028-support-end-by-project-pra-date.md)).
 - **같은 Project Code의 Project 구분(임시)**: 우리 Project는 Project Code + NickName으로 유일하지만, 전사 Milestone(Revision 후보·알람), Block/Label 목록, ADMIN Query 바인드 `:project_code`(옵션·Action·Health Check·Sync)는 Project Code로만 찾는다. 같은 코드의 Project는 이 데이터를 공유하므로(Sync는 서로의 대상 행을 덮어쓰거나 지울 수 있다) 담당자가 수동으로 처리한다. 전사·운영 데이터에 구분 방안이 생기면 이 조회와 바인드를 고친다([ADR-0044](adr/0044-project-code-not-unique.md)).
-- **ADMIN 목록 테이블 `R_TMP_ADMIN`**: 회사 DB에 이미 있고 `USER_ID` 컬럼이 `V_HR_USER.USER_ID`와 같다고 가정한다. 앱이 View 없이 직접 읽으므로, 실제 이름이 다르면 `backend/app/auth/adapter.py`의 SQL을 고친다.

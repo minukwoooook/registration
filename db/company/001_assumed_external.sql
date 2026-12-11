@@ -95,9 +95,8 @@ CREATE OR REPLACE VIEW R_V_ERP_MILESTONE AS
 -- INSERT INTO R_EXT_HR_USER (USER_ID, USER_NAME, EMAIL, TEAM_CODE, TEAM_NAME)
 --   VALUES ('<portal user id>', '<name>', '<email>', '<team code>', '<team name>');
 --
--- -- Users listed in R_TMP_ADMIN are ADMIN (USER_ID = R_EXT_HR_USER.USER_ID). The table is assumed
--- -- to exist already in the company DB, so it is not created here.
--- INSERT INTO R_TMP_ADMIN (USER_ID) VALUES ('<portal user id>');
+-- -- ADMINs: the view R_V_ADMIN is not created here; 006_admin_view.sql builds it over the company
+-- -- role tables (ROLE_ID 'SYSTEM_ADMIN'), so ADMINs are managed there.
 --
 -- INSERT INTO PRODUCT_TYPE (PRODUCT_TYPE_CODE, NAME) VALUES ('SOC', 'SoC');
 --

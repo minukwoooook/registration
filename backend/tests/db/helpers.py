@@ -178,5 +178,5 @@ def add_user(conn, user_id: str, team_code: str, *, admin: bool = False) -> None
             [user_id, f"name-{user_id}", f"{user_id}@example.com", team_code, f"team-{team_code}"],
         )
         if admin:
-            cur.execute("INSERT INTO R_TMP_ADMIN (USER_ID) VALUES (:1)", [user_id])
+            cur.execute("INSERT INTO DEV_ADMIN (USER_ID) VALUES (:1)", [user_id])
     conn.commit()

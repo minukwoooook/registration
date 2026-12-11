@@ -99,36 +99,13 @@
 
 ## 열린 항목
 
-P10(이관 준비) 이전에 정리해 둔 것이다. 각 항목의 출처는 괄호 안의 기록이다.
+P10(이관 준비) 이전에 정리해 둔 것이다. 각 항목의 출처는 괄호 안의 기록이다. 회사 운영 환경 적용(마이그레이션 `V031`까지, Jira, 포털, 메일)은 끝났다([notes.md](progress/notes.md) 「회사 운영 환경 적용 확인」).
 
-**P10 이관 문서에 넣을 것**
-- `R_V_ERP_MILESTONE`을 회사 실제 테이블 위에 다시 정의한다(`R_V_ERP_PROJECT`, `R_V_HR_USER`는 연계 완료) ([notes.md](progress/notes.md) 「DB 객체 `R_` 접두어」).
-- `VITE_PORTAL_ORIGIN`, `MAIL_LINK_BASE` 값 ([notes.md](progress/notes.md) 「포털 연동 확정」).
-- 회사 DB `V023` 적용([P9zr](plan/P9zr-remove-plm-project-code.md) → 이관):
-  - 적용 전에 `SELECT QUERY_ID, PURPOSE FROM R_ADMIN_QUERY WHERE UPPER(SQL_TEXT) LIKE '%PLM_PROJECT_CODE%'`로 저장된 SQL을 점검하고, 행이 나오면 그 SQL을 고친다(Sync Query도 함께 찾아진다). 그대로 두면 실행할 때 `ORA-00904`가 난다.
-  - 배포 순서는 백엔드·프론트 → `V023`이다(`V019`, `V022`와 반대). 구버전 백엔드는 이 컬럼을 조회하므로 `V023`을 먼저 적용하면 Project 조회 전체가 실패한다. 프론트는 백엔드와 함께 배포하고, 열려 있던 화면은 새로고침해야 한다.
-  - 회사 `R_V_ERP_PROJECT`에서 컬럼이 이미 빠졌다면 현재 배포본의 전사 조회(전사 검색, ERP Project 허브, 수정, 재동기화)가 `ORA-00904`로 실패한다. 먼저 확인하고, 실패하면 이 단계를 우선 배포한다.
-  - 사용자에게 공지한다: 'PLM Project Code'가 이제 PLM-0012 같은 값을 보여 주고, 예전 PPC-0012 값은 없어진다.
-  - `docs/db-guide.html`의 옛 컬럼·화면 이름은 사용자가 고친다(에이전트 접근 막힘).
-- 회사 DB `V024` 적용([P9zs](progress/P9zs-sync-target-rules.md)): Sync Query 변경 이력 보호 트리거 2개라 `CREATE TRIGGER` 권한이 필요하다. 이 단계의 백엔드(앱 스키마·`R_` 테이블에도 쓸 수 있음)와 함께 배포한다.
-- 회사 DB `V025` 적용([P9zw](progress/P9zw-s8-form-builder-ui.md)): S8 속성 라벨·옵션 출처 이름만 바꾸는 `UPDATE`라 배포 순서와 상관없다. 적용 전에는 S8에 옛 라벨("정적 목록/쿼리", "옵션 쿼리" 등)이 보인다.
-- 회사 DB `V026` 적용([P9zzd](plan/P9zzd-owner-value-status.md)): `R_V_REG_VALUE` 재생성(끝에 `STATUS`, `MISSING_CNT`, 값이 없는 Registration은 빈 행 1개)이라 배포 순서와 상관없고 권한은 유지된다.
-  - 적용 전에 `SELECT QUERY_ID, PURPOSE FROM R_ADMIN_QUERY WHERE UPPER(SQL_TEXT) LIKE '%V_REG_VALUE%'`로 저장된 SQL을 점검한다.
-  - 담당자에게 공지한다: 열 개수에 기대는 SQL(`INSERT INTO … SELECT *`)은 열 이름을 적고, 빈 행 때문에 `COUNT(*)`·`GROUP BY INPUT_KEY`·`VALUE_TEXT IS NULL`·행 단위 동기화 결과가 달라질 수 있다. 상태 변경을 따라가려면 `V_REG_SUMMARY.UPDATED_AT`을 쓴다.
-- 실제 Jira 연결 확인(`jira_project_admin` 플러그인, `JIRA_BASE_URL`, `at.sec` PAT)은 회사 환경에서 한다 ([P5](progress/P5-registration-extensions.md)).
-- 회사 DB `V027` 적용([P9zzh](plan/P9zzh-option-api.md)): 옵션 출처 코드 `API`와 S8 속성 정의 행만 넣는다. **코드를 먼저 배포한 뒤** 적용한다. API 출처 Input을 발행한 뒤에는 코드 롤백을 하지 않고 Jira 연결 설정을 빼는 것으로 되돌린다(발행 전 코드 롤백이면 `V027`의 `R_CODE` 행도 지운다).
-- 회사 DB `V028` 적용([P9zzi](plan/P9zzi-dropdown-multi.md)): Dropdown `multi_yn` 속성 행과 Dropdown `default_value`의 여러 값 허용. **코드를 먼저 배포한 뒤** 적용한다. 적용 전에 고정 기본값이 2개 이상인 단일 Dropdown·Button을 조회해(0행이어야 한다) 있으면 담당 ADMIN에게 알린다(다음 Draft 저장이 막힌다).
-  - `SELECT s.SYSTEM_CODE, i.INPUT_KEY, a.SYS_VERSION_ID, COUNT(*) FROM R_SYS_INPUT_ATTR a JOIN R_SYS_INPUT i ON i.INPUT_ID = a.INPUT_ID JOIN R_SYS_SYSTEM s ON s.SYSTEM_ID = i.SYSTEM_ID WHERE a.ATTR_KEY = 'default_value' AND NOT EXISTS (SELECT 1 FROM R_SYS_INPUT_ATTR m WHERE m.SYS_VERSION_ID = a.SYS_VERSION_ID AND m.INPUT_ID = a.INPUT_ID AND m.ATTR_KEY = 'multi_yn' AND m.ATTR_VALUE = 'Y') GROUP BY s.SYSTEM_CODE, i.INPUT_KEY, a.SYS_VERSION_ID HAVING COUNT(*) > 1`
-- 회사 DB `V029` 적용([P9zzm](plan/P9zzm-project-code-not-unique.md)): Project Code 유일 제약을 지우고 (Project Code, NickName) 유일 인덱스를 만들며 담당자 View 두 개 끝에 열을 붙인다. **`V029`를 먼저 적용하고 코드를 배포한다**(반대면 그 사이 같은 코드 저장이 500). 적용 전에 제약 이름이 `R_UK_PROJECT_CODE`인지 확인하고, `db/company/005_project_code_name_duplicates.sql`로 대소문자·앞뒤 공백만 다른 (Project Code, NickName) 조합이 없는지 본다(행이 나오면 NickName을 고친 뒤 적용). 같은 코드의 Project가 생긴 뒤에는 옛 제약으로 되돌릴 수 없다.
-  - 적용 전에 `SELECT QUERY_ID, PURPOSE FROM R_ADMIN_QUERY WHERE UPPER(SQL_TEXT) LIKE '%V_REG_%'`로 `SELECT *`에 기대는 저장 SQL을 점검하고, 담당자에게 View 열 추가와 PROJECT_ID로 Project를 구분하라는 것, 이전에 복사한 Pivot SQL은 같은 코드의 Project 값이 섞이므로 S8에서 다시 복사하라는 것을 공지한다.
-  - System 페이지 팝업과 외부 조회 단건을 부르는 쪽에 `projectId`·`plmCode`(또는 `projectName`)를 보내도록 안내한다. 같은 코드의 Project가 생기면 코드만 보내는 호출은 409가 된다.
-- 회사 DB `V030` 적용([P9zzp](plan/P9zzp-project-revision-id.md)): 담당자 View 두 개 끝에 `PROJECT_REVISION_ID`, 새 View `R_V_REG_PROJECT_REVISION`. **`V030`을 먼저 적용하고 백엔드를 배포한다**(새 백엔드는 새 열을 읽는다). 담당자 권한 부여와 공지는 하지 않는다(사용자 결정, 2026-12-10).
-- 회사 DB `V031` 적용([P9zzr](plan/P9zzr-project-status-everywhere.md)): 담당자 View 세 개 끝에 `PROJECT_STATUS`. **`V030` 다음에 `V031`을 적용하고 백엔드를 배포한다**(새 백엔드는 `R_V_REG_SUMMARY.PROJECT_STATUS`를 읽는다).
-- 회사 `PRODUCT_TYPE`에서 `PRODUCT_TYPE_CODE`가 유일한지 확인한다. 중복이면 외부 조회 Project 목록(`/ext/projects`)에 같은 Project가 여러 번 나온다(LEFT JOIN) ([P9zzk](progress/P9zzk-ext-project-list.md)).
-- Jira 옵션 API 연결 환경 변수(`JIRA_INSTANCES`와 키마다 `_URL`·`_NAME`·`_TOKEN`, Jira 5개)를 설정하고, 회사 환경에서 401·타임아웃 응답과 실제 목록을 확인한다 ([P9zzh](plan/P9zzh-option-api.md)).
-
-**외부 전달**
-- 포털 팀에 [ADR-0022](adr/0022-portal-integration-contract.md)의 "포털이 지킬 것"을 전달한다(특히 `userId` 덮어쓰기) ([notes.md](progress/notes.md) 「포털 연동 확정」).
+**회사 환경에서 남은 것**
+- `R_V_ERP_MILESTONE`을 회사 실제 테이블 위에 다시 정의한다. 회사 테이블 정보를 받지 못해 대기 중이다. 그 전에는 Milestone 알람, Revision 후보, Milestone 표시가 비어 있다 ([README.md](README.md) → 미결 사항).
+- Label 목록 ADMIN Query가 아직 가정 테이블 `R_EXT_LABEL`을 읽는다 ([README.md](README.md) → 미결 사항).
+- `PRODUCT_TYPE`은 대체 테이블이라 전사 Project와 동기화되지 않는다. 전사 Project 값으로 만드는 View로 바꿀지 나중에 정한다(사용자 결정, 2026-12-11). 대체 테이블은 PK라 `/ext/projects` 중복 행 걱정은 없다 ([P9zzk](progress/P9zzk-ext-project-list.md)).
+- 배치 작업 명세(P10)와 Airflow 연동(P11)은 나중에 한다(사용자 결정, 2026-12-11).
 
 **확인하지 못한 것**
 - P9e에서 사용자 피드백 4가지를 고쳤지만 실제 사용자가 풀렸다고 보는지는 아직 모른다. 같은 사용자에게 다시 보여 주고 막히는 곳을 확인한다 ([P9e](progress/P9e-ux-clarity.md)).

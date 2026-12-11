@@ -71,6 +71,7 @@ erDiagram
 | `V_ERP_PROJECT` | PROJECT_CODE, PROJECT_NAME, PLM_CODE, PLM_NAME, PRODUCT_TYPE, PRA_DATE(비어 있을 수 있음, 이름은 가정 [ADR-0028](adr/0028-support-end-by-project-pra-date.md)). PROJECT_NAME은 비어 있을 수 있다(우리 `PROJECT.PROJECT_NAME`은 필수라 등록할 때 사용자가 입력한다). PROJECT_CODE는 중복될 수 있고(같은 Project의 변형) PLM_CODE가 유일하다. 우리 Project와 연결된 행은 `PROJECT.PLM_CODE`로 찾는다([ADR-0025](adr/0025-erp-row-by-plm-code.md), [ADR-0027](adr/0027-erp-link-by-plm-code-free-project-code.md)). |
 | `V_ERP_MILESTONE` | PROJECT_CODE, REVISION, MS_CODE, MS_DATE |
 | `V_HR_USER` | USER_ID, USER_NAME, EMAIL, TEAM_CODE, TEAM_NAME |
+| `V_ADMIN` | USER_ID. ADMIN 목록: 여기에 있는 `V_HR_USER.USER_ID`가 ADMIN이다(같은 ID가 여러 행이어도 된다). 회사 DB에서는 회사 role `SYSTEM_ADMIN`인 사용자(`db/company/006_admin_view.sql`), 로컬은 stub `DEV_ADMIN` |
 | `PRODUCT_TYPE` | PRODUCT_TYPE_CODE, NAME (기존 테이블) |
 | 메일 발송 테이블 | 미확인. 로컬 stub은 `DEV_MAIL_OUTBOX`(MAIL_ID, RECIPIENT, SUBJECT, BODY, CREATED_AT)이고, 메일 adapter 한 곳에서만 INSERT한다(D8). |
 

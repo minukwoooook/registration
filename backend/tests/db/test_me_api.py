@@ -1,4 +1,4 @@
-"""GET /api/v1/me through the auth adapter (X-User-Id → V_HR_USER → R_TMP_ADMIN)."""
+"""GET /api/v1/me through the auth adapter (X-User-Id → V_HR_USER → V_ADMIN)."""
 
 import pytest
 from fastapi.testclient import TestClient
@@ -52,7 +52,7 @@ def test_unknown_user_is_401(client):
 
 def test_removing_the_admin_row_revokes_admin(admin_conn, client):
     with admin_conn.cursor() as cur:
-        cur.execute("DELETE FROM R_TMP_ADMIN WHERE USER_ID = 'adm01'")
+        cur.execute("DELETE FROM DEV_ADMIN WHERE USER_ID = 'adm01'")
     admin_conn.commit()
     r = client.get("/api/v1/me", headers={"X-User-Id": "adm01"})
     assert r.json()["isAdmin"] is False
@@ -60,9 +60,20 @@ def test_removing_the_admin_row_revokes_admin(admin_conn, client):
 
 def test_admin_row_without_an_hr_user_is_401(admin_conn, client):
     with admin_conn.cursor() as cur:
-        cur.execute("INSERT INTO R_TMP_ADMIN (USER_ID) VALUES ('ghost')")
+        cur.execute("INSERT INTO DEV_ADMIN (USER_ID) VALUES ('ghost')")
     admin_conn.commit()
     assert client.get("/api/v1/me", headers={"X-User-Id": "ghost"}).status_code == 401
+
+
+def test_user_listed_twice_in_the_admin_view_is_one_admin(admin_conn, client):
+    # The company view joins user and role tables, so one ID can come back more than once.
+    with admin_conn.cursor() as cur:
+        cur.execute("INSERT INTO DEV_ADMIN (USER_ID) VALUES ('adm01')")
+    admin_conn.commit()
+    r = client.get("/api/v1/me", headers={"X-User-Id": "adm01"})
+    assert r.status_code == 200
+    assert r.json()["userId"] == "adm01"
+    assert r.json()["isAdmin"] is True
 
 
 def test_healthz_needs_no_user(client):

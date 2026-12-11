@@ -41,7 +41,7 @@ def test_reset_loads_dev_seed(admin_conn, db_root):
         assert cur.fetchone()[0] == 4
         cur.execute("SELECT COUNT(*) FROM PRODUCT_TYPE")
         assert cur.fetchone()[0] == 3
-        cur.execute("SELECT COUNT(*) FROM R_TMP_ADMIN")
+        cur.execute("SELECT COUNT(*) FROM R_V_ADMIN")
         assert cur.fetchone()[0] == 2
 
 
