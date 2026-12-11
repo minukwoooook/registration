@@ -1,6 +1,8 @@
 -- P9zzr: the owner views show the Project Status (ONGOING/CLOSED) beside the Project, as
 -- PROJECT_STATUS at the end of all three views (STATUS on the same row is the Registration's).
 -- Rows are not filtered by it. CREATE OR REPLACE keeps grants and the earlier column order.
+-- R_V_REG_SUMMARY.UPDATED_AT also takes R_PROJECT.UPDATED_AT, so any Project edit (closing,
+-- renaming, PRA Date, ...) moves its Registrations into updatedSince.
 -- Apply after V030 and before deploying the backend (the new backend reads
 -- R_V_REG_SUMMARY.PROJECT_STATUS; the old backend still works with this applied).
 -- Rollback: roll the backend back first, re-run V030's three CREATE OR REPLACE VIEW statements,
@@ -28,7 +30,8 @@ SELECT s.SYSTEM_CODE,
          NVL((SELECT MAX(e.CHANGED_AT) FROM R_REG_EVENT_HIST e WHERE e.REG_ID = r.REG_ID),
              r.CREATED_AT),
          NVL((SELECT MAX(vh.CHANGED_AT) FROM R_REG_VALUE_HIST vh WHERE vh.REG_ID = r.REG_ID),
-             r.CREATED_AT)
+             r.CREATED_AT),
+         p.UPDATED_AT
        ) AS UPDATED_AT,
        p.PROJECT_ID,
        p.PLM_CODE,

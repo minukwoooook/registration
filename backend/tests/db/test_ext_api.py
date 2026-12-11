@@ -1120,3 +1120,28 @@ def test_a_closed_project_shows_in_every_project_field(api, admin_conn, on_proje
         ("PRJ1", "CLOSED"),
         ("PRJ2", "ONGOING"),
     }
+
+
+def test_closing_a_project_brings_only_its_registrations_into_updated_since(
+    api, admin_conn, on_project
+):
+    with admin_conn.cursor() as cur:
+        cur.execute("SELECT MAX(UPDATED_AT) FROM R_V_REG_SUMMARY")
+        latest = cur.fetchone()[0]
+    later = (latest + timedelta(microseconds=1)).isoformat()
+    for code in ("DVFS", "APSYS"):
+        assert _list(api, code=code, status="ALL", updatedSince=later).json()["registrations"] == []
+    pid = _project_id(admin_conn, "PRJ1")
+    r = api.patch(f"/api/v1/projects/{pid}", json={"status": "CLOSED"}, headers=PM)
+    assert r.status_code == 200, r.json()
+    dvfs = _list(api, status="ALL", updatedSince=later).json()["registrations"]
+    assert [(g["revision"], g["projectStatus"]) for g in dvfs] == [
+        ("EVT0", "CLOSED"),
+        ("EVT1", "CLOSED"),
+    ]
+    assert all(datetime.fromisoformat(g["updatedAt"]) > latest for g in dvfs)
+    apsys = _list(api, code="APSYS", status="ALL", updatedSince=later).json()["registrations"]
+    assert [g["projectCode"] for g in apsys] == ["PRJ1"]  # PRJ2 was not edited
+    on = _on(api, projectId=pid).json()["systems"]
+    assert all(datetime.fromisoformat(g["updatedAt"]) > latest
+               for s in on for g in s["registrations"])

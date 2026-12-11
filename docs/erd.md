@@ -170,7 +170,7 @@ Block과 Label 목록은 `SUBCAT_TYPE.LIST_QUERY_ID`의 ADMIN Query로 조회한
 | `V_REG_PROJECT_REVISION` | Revision(Revision이 없는 Project는 1행) | PROJECT_ID, PROJECT_CODE, PROJECT_NAME, PLM_CODE, PROJECT_REVISION_ID, REVISION_NAME, PROJECT_STATUS |
 
 - `SUPPORT_END_EFF`는 `SUPPORT_END`가 있으면 그 값을, 없으면 Project의 `PRA_DATE`를 쓴다. 둘 다 비어 있으면 NULL(무기한)이다. `PRA_DATE`는 Project의 PRA Date다(P9n에서 `MTO_DATE` 열을 대신함).
-- `V_REG_SUMMARY.UPDATED_AT`은 그 Registration의 값, 상태, 지원 기간 중 하나라도 바뀐 마지막 시각이다. 값 이력(`REG_VALUE_HIST`)과 이벤트 이력(`REG_EVENT_HIST`: 생성, 상태, 지원 기간, 버전, Item, 비활성화)의 가장 늦은 시각으로 구한다.
+- `V_REG_SUMMARY.UPDATED_AT`은 그 Registration의 값, 상태, 지원 기간, 또는 그 Project 중 하나라도 바뀐 마지막 시각이다. 값 이력(`REG_VALUE_HIST`)과 이벤트 이력(`REG_EVENT_HIST`: 생성, 상태, 지원 기간, 버전, Item, 비활성화), `PROJECT.UPDATED_AT`(Project 편집: Project Status 종료·재개, 이름, Code, PLM Code, PRA Date 등) 중 가장 늦은 시각으로 구한다(P9zzr). Revision 이름 변경은 들어가지 않는다.
 - `SYSTEM_GROUP`은 표시와 묶음용이다. 그룹 이름은 바뀔 수 있으므로, 담당자 SQL의 조건에는 `SYSTEM_CODE`를 쓴다.
 - `V_REG_VALUE.STATUS`·`MISSING_CNT`는 그 값이 속한 Registration의 것으로, `V_REG_SUMMARY`와 같다. 상태로 행을 거르지 않으므로 상태 조건은 담당자 SQL에 둔다. 열은 끝에 붙여 기존 열의 순서를 지킨다(P9zzd).
 - **빈 행**: 이 View에 보이는 값 행이 하나도 없는 Registration(Input이 없는 System, 아직 아무 값도 없는 건, 값이 모두 삭제된 Item에만 있던 건)은 1행으로 나온다. System·Project·Revision·`VERSION_NO`·`STATUS`·`MISSING_CNT`를 채우고, `UPDATED_AT`은 Registration을 만든 시각, `IN_VERSION_YN`은 `Y`, Section·Item·Input·값 열(`SECTION_KEY`~`LABEL`, `VALUE_SEQ`, `VALUE_TEXT`, `VALUE_SOURCE`)은 NULL이다. 첫 값을 저장하면 빈 행이 없어지고, 값을 모두 비우면(값 행이 지워진다) 다시 생긴다. 일부만 입력된 Registration의 빈 Input은 행이 없다. 값이 버전에서 빠진 Input(`IN_VERSION_YN='N'`)에만 남은 Registration은 그 행이 보이므로 빈 행이 없고, `IN_VERSION_YN = 'Y'`로 거르면 나오지 않는다(P9zzd, [ADR-0015](adr/0015-long-format-owner-views.md)).
