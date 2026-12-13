@@ -92,8 +92,8 @@
 | [P9zzn 하위 경로 서빙](plan/P9zzn-base-path.md) | 완료 | 2026-12-09 | `p9zzn-done` |
 | [P9zzo 외부 API: Project의 System 목록](plan/P9zzo-ext-project-systems.md) | 완료 | 2026-12-09 | `p9zzo-done` |
 | [P9zzp 담당자용 PROJECT_REVISION_ID](plan/P9zzp-project-revision-id.md) | 완료 | 2026-12-10 | `p9zzp-done` |
-| [P9zzq 외부 API status=ALL](plan/P9zzq-ext-status-all.md) | 진행 중 | 2026-12-11 | |
-| [P9zzr Project Status를 View·외부 API에](plan/P9zzr-project-status-everywhere.md) | 진행 중 | 2026-12-11 | |
+| [P9zzq 외부 API status=ALL](plan/P9zzq-ext-status-all.md) | 완료 | 2026-12-14 | `p9zzq-done` |
+| [P9zzr Project Status를 View·외부 API에](plan/P9zzr-project-status-everywhere.md) | 완료 | 2026-12-14 | `p9zzr-done` |
 | [P10 이관 준비 (축소)](progress/P10-migration-prep.md) | 완료 | 2026-12-11 | `p10-done` |
 | P11 배치 연동 (Airflow) | 대기 | | |
 

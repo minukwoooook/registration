@@ -14,6 +14,7 @@
 - `tests/db/test_ext_api.py` 72 passed(새 6건 포함), ruff 통과.
 - `make gen-api`, `verify.py focused` PASS(9/9).
 - 검토 후속 뒤 `tests/db/test_ext_api.py` 72 passed, ruff 통과.
-
-## 남은 일
-- 사용자 결정(2026-12-11): 검토 후 커밋·push. 그 다음 `verify.py full`, 사용자 확인 후 완료 처리.
+- 사용자 결정(2026-12-11): 검토 후 커밋·push(`d3def70`).
+- `verify.py full`(커밋 `8470ae2`, P9zzq·P9zzr 함께): PASS 18/18 (backend unit 607, tests/db 943, Vitest 1076, build).
+- E2E: 화면 변경이 없어 생략(P9zzo·P9zzp와 같음).
+- 완료(사용자 확인, 2026-12-14). 회사 DB `V031`은 운영에 적용됨([notes.md](notes.md) 「회사 운영 환경 적용 확인」).
