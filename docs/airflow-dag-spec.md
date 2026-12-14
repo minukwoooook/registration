@@ -146,10 +146,27 @@ with DAG(
 
 나머지 4개는 작업 표의 DAG ID, cron, endpoint, 재시도와 `execution_timeout`만 바꿉니다. 다섯 개를 한 파일에서 반복문으로 만들어도 됩니다.
 
+## 디버깅할 곳
+
+응답에는 개수만 담습니다. 무엇이 바뀌었는지는 Backend가 DB에 남기고, 실행 시각·걸린 시간·실패 원인은 Backend 로그에 남깁니다. DAG에는 디버깅용 로직을 넣지 않습니다.
+
+| 알고 싶은 것 | 볼 곳 |
+|---|---|
+| 호출 성공 여부와 개수 | Airflow task 로그(`log_response=True`) |
+| Backend에서 언제 시작·끝났고 얼마나 걸렸나, `504` 뒤에 실제로 끝났나, 같은 작업이 겹쳤나 | Backend Pod 로그. 작업마다 `job <작업> started`와 `job <작업> finished in 42.3s: {"changed": 12}`(응답과 같은 JSON) 두 줄을 남깁니다. 실패하면 `job <작업> failed after 3.1s`와 traceback입니다. 로거 이름은 `app.api.jobs`입니다 |
+| 어떤 Registration의 상태가 바뀌었나 | 이벤트 이력(이유 `DATE`, 변경자 `SYSTEM`) |
+| 어떤 알림을 누구에게 보냈나 | `NOTI_LOG`, 메일 발송 테이블(운영은 `ANTS_EMAIL`) |
+| 상태 체크 결과와 연속 FAIL 횟수 | 상태 체크 이력·최신 결과(`HEALTH_HIST`, `HEALTH_LATEST`), S8 System 편집 화면의 상태 체크 탭 |
+| Sync 시도와 실패 이유 | `SYNC_RUN`, `SYNC_STATE`, S8 System 편집 화면의 Sync 탭 실행 결과 |
+
+- 표의 테이블 이름은 설계 문서 표기이고, DB에서 조회할 때는 앞에 `R_`를 붙입니다(예: `R_NOTI_LOG`). 메일 테이블은 운영에서 `ANTS_EMAIL`입니다.
+- `finished` 줄은 커밋 직전에 남습니다. 그 뒤 커밋이 실패하면 `500`과 traceback이 따로 남습니다.
+- Airflow 로그와 Backend 로그를 시각으로 맞춰 봅니다. Backend 로그 시각은 Pod 시간대를 따릅니다.
+
 ## 적용 후 확인
 
-1. DAG 5개를 하나씩 **수동 실행**해 모두 성공하고, 로그의 응답 JSON 필드가 위와 같은지 봅니다.
+1. DAG 5개를 하나씩 **수동 실행**해 모두 성공하고, 로그의 응답 JSON 필드가 위와 같은지 봅니다. Backend 로그에 같은 작업의 `started`·`finished` 줄이 있는지도 봅니다.
 2. 실행 로그와 task의 Rendered Template 화면에서 `Authorization` 헤더의 토큰이 `***`로 가려져 보이는지 확인합니다. 그대로 보이면 사내 Airflow의 비밀값 가림 설정을 확인합니다.
 3. Connection의 password를 잠시 틀린 값으로 바꿔 한 DAG를 수동 실행하면 `401`로 실패하고 실패 알림이 오는지 봅니다. 확인 뒤 되돌립니다.
-4. 하루가 지난 뒤 각 DAG가 스케줄대로 한 번 이상 실행된 기록이 있는지 봅니다. `recompute-status`가 00:10 KST에 실행됐는지(UTC 15:10이 아닌지) 확인합니다.
+4. 하루가 지난 뒤 각 DAG가 스케줄대로 한 번 이상 실행된 기록이 있는지 봅니다. `recompute-status`가 00:10 KST에 실행됐는지 확인합니다. Airflow UI가 UTC로 표시하면 전날 15:10으로 보이는 것이 정상이고, 00:10 UTC(09:10 KST)에 실행됐다면 시간대 설정이 잘못된 것입니다.
 5. 결과 확인: 상태가 바뀐 Registration의 이벤트 이력(`DATE`), 메일 발송 테이블(운영은 `ANTS_EMAIL`), 상태 체크 최신 결과, 이력 정리 건수.
