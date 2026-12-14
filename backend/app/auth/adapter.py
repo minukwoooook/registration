@@ -9,6 +9,7 @@ from fastapi import Depends, Header, Request
 
 from app.api.errors import ApiError
 from app.db import get_conn, unit_of_work
+from app.logging_config import set_user
 from app.models.base import CamelModel
 
 
@@ -47,6 +48,7 @@ def current_user_released(
 
 def _resolve(conn: oracledb.Connection, x_user_id: str | None) -> CurrentUser:
     if x_user_id:
+        set_user(x_user_id)  # the request log line shows who called, even when refused
         with conn.cursor() as cur:
             cur.execute(_SQL, user_id=x_user_id)
             row = cur.fetchone()

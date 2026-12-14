@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.engine.query_executor import QueryPurpose, QueryRejected, validate
+from app.engine.query_executor import QueryPurpose, QueryRejected, execute, validate
 
 P = QueryPurpose.SUBCAT_LIST
 
@@ -172,3 +172,14 @@ def test_other_purposes_may_use_user_id():
 def test_all_violations_are_reported_together():
     got = reason_set("DELETE FROM T WHERE A = :foo")
     assert {"NOT_SELECT", "FORBIDDEN_KEYWORD", "BIND_NOT_ALLOWED"} <= got
+
+
+def test_a_rejected_run_is_logged_with_its_purpose_and_reasons(caplog):
+    """Callers often turn a rejection into an empty list or a FAIL; the log keeps the reason."""
+    with pytest.raises(QueryRejected):
+        execute(None, "DELETE FROM T", P, {})  # rejected before the connection is used
+    (rec,) = [r for r in caplog.records if r.name == "app.engine.query_executor"]
+    assert rec.levelname == "WARNING"
+    assert rec.getMessage().startswith("SUBCAT_LIST query rejected: ")
+    assert "NOT_SELECT" in rec.getMessage()
+    assert "DELETE FROM T" not in rec.getMessage()  # the SQL itself is not logged

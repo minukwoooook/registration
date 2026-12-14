@@ -146,6 +146,13 @@ def test_oracle_error_is_rejected_with_its_message(admin_conn):
     assert "ORA-00942" in field["detail"]
 
 
+def test_an_oracle_error_is_logged_with_its_message(admin_conn, caplog):
+    with pytest.raises(QueryRejected):
+        execute(admin_conn, "SELECT X VALUE FROM NO_SUCH_TABLE", SUBCAT, {})
+    (rec,) = [r for r in caplog.records if r.name == "app.engine.query_executor"]
+    assert rec.levelname == "WARNING" and "ORA-00942" in rec.getMessage()
+
+
 def test_static_violations_are_rejected_before_running(admin_conn, blocks):
     with pytest.raises(QueryRejected) as e:
         execute(admin_conn, "DELETE FROM DEV_BLOCK", SUBCAT, {})

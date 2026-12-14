@@ -30,6 +30,7 @@ from app.api import (
     users,
 )
 from app.api.errors import install_error_handlers
+from app.api.request_log import RequestLog
 from app.config import Settings
 from app.db import lifespan
 from app.logging_config import configure_logging
@@ -78,12 +79,13 @@ class ExtCors:
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
-    configure_logging()
     settings = settings or Settings()
+    configure_logging(settings.log_dir)
     mail.configure(settings.mail_link_base, mail.parse_domains(settings.mail_allowed_domains))
     app = FastAPI(title="Project-System Registration", lifespan=_lifespan(settings))
     install_error_handlers(app)
     app.add_middleware(ExtCors, origins=settings.cors_allowed_origins)
+    app.add_middleware(RequestLog)  # added last = outermost: logs CORS preflights too
     if settings.dev_clock_enabled:  # local only (D7)
         app.include_router(dev.router)
     app.include_router(jobs.router)

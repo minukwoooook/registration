@@ -123,3 +123,17 @@ def test_an_unregistered_option_api_fails():
     with pytest.raises(ApiError) as e:
         OptionApiCalls().run(ApiCall("gone", (), CTX))
     assert e.value.code == "OPTION_API_FAILED"
+
+
+def test_a_failed_call_is_logged(fake, caplog):
+    """The screen shows only the failure text; the log keeps which API and why."""
+    fake.fail["BOOM"] = RuntimeError("bad json")
+    calls = OptionApiCalls()
+    with pytest.raises(ApiError):
+        calls.run(_call("DOWN"))
+    with pytest.raises(ApiError):
+        calls.run(_call("BOOM", jira="JIRA_B"))
+    warnings = [r for r in caplog.records if r.name == "app.services.runtime"]
+    assert [r.levelname for r in warnings] == ["WARNING", "WARNING"]
+    assert "t_types" in warnings[0].getMessage() and "DS Jira timed out" in warnings[0].getMessage()
+    assert warnings[1].exc_info and "bad json" in str(warnings[1].exc_info[1])

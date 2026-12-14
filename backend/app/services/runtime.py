@@ -5,6 +5,7 @@ The caller says where :in_* values come from with a Lookup; queries always go th
 executor (ADR-0005).
 """
 
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
@@ -29,6 +30,9 @@ Lookup = Callable[[str, str | None], list[str]]
 OPTION_ATTRS = ("option_query_id",)
 DEFAULT_ATTRS = ("default_query_id",)
 ACTION_ATTRS = ("action_query_id",)
+
+
+log = logging.getLogger(__name__)
 
 
 def _attr(inp: InputDef, key: str) -> list[str]:
@@ -163,10 +167,12 @@ class OptionApiCalls:
         try:
             return [(str(v), str(lab)) for v, lab in api.run(params, call.ctx)]
         except OptionApiError as e:
+            log.warning("option API %s failed: %s", call.api_key, e)
             if e.connection is not None:
                 self._down[e.connection] = str(e)
             return OptionApiFailed(str(e))
         except Exception as e:  # a broken option API is a failed call, not a server error
+            log.warning("option API %s failed", call.api_key, exc_info=True)
             return OptionApiFailed(f"{api.label} failed: {e}")
 
 
@@ -279,6 +285,7 @@ def _plugin_action(inp: InputDef, b: dict, item: str | None, user_id: str) -> tu
     try:
         status, message = plugin.run(params, ctx)
     except Exception as e:  # a plugin failing is an execution error, not a server error
+        log.warning("plugin %s failed", key, exc_info=True)
         return "ERROR", f"Plugin failed: {e}"
     return (status, message) if status in ("OK", "FAIL") else ("ERROR", f"Invalid result: {status}")
 

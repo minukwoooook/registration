@@ -25,6 +25,7 @@
 | 페이지 나누기 | 목록은 전체를 반환한다. **이력만** 커서 방식(`?cursor=&limit=`, 응답 `nextCursor`)이다. |
 | 커밋 | 쓰기 요청의 2xx 응답은 트랜잭션이 커밋된 뒤에만 나간다. 커밋이 실패하면 오류 응답이고 아무것도 저장되지 않는다. [ADR-0034](adr/0034-commit-before-response-and-after-commit.md) |
 | 동시 편집 | 잠금 없음. 값 저장은 변경된 칸만 보내고, 같은 칸은 마지막 저장이 이긴다. [ADR-0017](adr/0017-changed-fields-last-write-wins.md) |
+| 요청 ID | 모든 응답에 `X-Request-Id` 헤더(요청마다 새로 만든 ID). Backend 로그의 그 요청 줄마다 같은 ID가 찍힌다([architecture.md](architecture.md#로그)). 처리되지 않은 예외의 500과 `/healthz`에는 없다. |
 
 ### 오류 응답
 

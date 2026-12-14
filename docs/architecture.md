@@ -8,6 +8,7 @@
 | [Frontend](#frontend) | 앱 구조, 포털 iframe |
 | [Backend 모듈](#backend-모듈) | 모듈 책임, 새 모듈의 자리 |
 | [배치 작업 (Airflow → Backend)](#배치-작업-airflow--backend) | `/internal/jobs/*` 5종, 주기 |
+| [로그](#로그) | Backend 로그 파일, 요청 ID, 남기는 것과 남기지 않는 것 |
 | [연동 가정](#연동-가정) | 외부 시스템에 대해 가정한 것 |
 | [개발·검증 환경](#개발검증-환경) | 로컬과 회사 환경의 차이, 이관 |
 
@@ -84,6 +85,16 @@ flowchart LR
 
 부서 시스템이 호출하는 외부 조회 API(`/api/v1/ext/*`)는 읽기 전용이고, 내부 API와 다른 공유 키(`EXTERNAL_API_TOKEN`)로 보호한다. 키가 설정되지 않으면 모든 호출을 거부한다. [ADR-0041](adr/0041-external-read-api-shared-token.md)
 
+## 로그
+
+Backend 로그는 표준 출력(stderr, `kubectl logs`로 보인다)에 쓰고, 환경 변수 `LOG_DIR`가 있으면 같은 줄을 파일에도 쓴다(`app/logging_config.py`, [plan/P12-logging.md](plan/P12-logging.md)). 줄 모양: `2026-12-14 09:00:00.123 INFO [요청 ID] 로거 이름 메시지`. 시각은 KST다.
+
+- **파일**: `$LOG_DIR/app-YYYY-MM-DD.log`. 날짜는 그 줄을 쓴 실제 시각의 KST 날짜다(`app.clock`의 고정 날짜를 따르지 않는다). 자정 직후에 늦게 넘어온 전날 줄은 새 날짜 파일에 쓴다(지난 파일을 다시 만들지 않는다). 파일 이름을 바꾸지 않고 날짜 이름 파일에 이어 쓰므로 프로세스가 여럿이어도 깨지지 않는다. `LOG_DIR`를 만들거나 쓸 수 없으면 시작할 때 멈춘다.
+- **정리**: 새 날짜 파일을 열 때(시작 포함) 백그라운드 thread가 한다. 지난 달들의 일별 파일을 달마다 `app-YYYY-MM.tar.gz`로 묶고 원본을 지운다. 이번 달 기준 4개월 이상 지난 달(이번 달이 12월이면 8월과 그 이전)의 압축·일별 파일을 지운다. `$LOG_DIR/.housekeeping.lock`(`flock`)을 잡은 프로세스 하나만 한다.
+- **요청 ID**: 요청마다 만들어 응답 헤더 `X-Request-Id`로 돌려주고, 그 요청에서 찍힌 모든 줄에 붙인다. 요청 밖(Sync worker, job runner thread, 시작·종료)의 줄은 `-`다.
+- **남기는 것**: 요청마다 한 줄(method, 경로, 상태 코드, 걸린 시간, 사용자 ID. `/healthz` 제외. 걸린 시간에는 응답 뒤 같은 요청에서 도는 background task(전체 Health Check 시작 등)가 들어간다), 처리되지 않은 예외의 traceback, 오류 응답의 상태·코드·메시지·fields, 화면에는 빈 값이나 실패 문구로만 보이는 실패(Query executor 거부·시간 초과·SQL 오류, 옵션 API 실패, Action 플러그인 실패), 배치 작업의 시작·끝·실패, Sync 시도 중 예외, after-commit 작업 실패, 메일 수신자 제외.
+- **남기지 않는 것**: 입력값 내용, 토큰, ADMIN SQL 전문, 요청 query string.
+
 ## 연동 가정
 
 - 외부 테이블은 모두 `V_` 접두어의 읽기 전용 View 뒤에 둔다(물리 이름은 `R_V_…`, [ADR-0021](adr/0021-r-prefix-for-db-objects.md)). 실제 이름이 확정되면 View만 다시 정의한다.
@@ -126,6 +137,7 @@ flowchart LR
 | 배치 | 스크립트로 내부 API 호출 | Airflow DAG |
 | Jira 연동 (`JIRA_BASE_URL`, `JIRA_TOKEN`) | 없음(Jira 플러그인 미등록) | Jira Server 주소, `at.sec` 계정의 PAT |
 | Jira 옵션 API 연결 (`JIRA_INSTANCES`=`JIRA_A,JIRA_B,…`, 키마다 `JIRA_A_URL`, `JIRA_A_NAME`, `JIRA_A_TOKEN`) | 가짜 연결 2개(로컬 설정에서만 등록되는 가짜 옵션 API) | Jira Data Center(10.3 이상) 5개의 주소, 표시 이름, `at.sec` PAT. 목록에 있는 키의 URL·토큰이 없으면 시작할 때 멈춘다. **연결 키는 저장된 값에 들어가므로 바꾸지 않는다.** Checkbox용 `JIRA_BASE_URL`과는 따로다 |
+| 로그 파일 (`LOG_DIR`, [로그](#로그)) | 없음(표준 출력만) | PVC 마운트 경로 `/logs`. 컨테이너 사용자가 쓸 수 있어야 한다. |
 | 외부 조회 API 브라우저 허용 origin (`CORS_ALLOWED_ORIGINS`, 콤마 구분, [ADR-0043](adr/0043-ext-api-browser-cors.md)) | 예시 2개(`https://dept-tool-a.example.com`, `https://dept-tool-b.example.com`). localhost는 설정 없이 늘 허용 | 부서 시스템 origin. 비밀이 아니므로 k8s ConfigMap에 넣는다. 바꾸면 Pod를 재시작한다(시작할 때 읽음). Ingress에서는 CORS를 켜지 않는다(헤더가 두 번 붙으면 브라우저가 거부) |
 | System 담당자 계정 | `REG_OWNER`(docker-init이 만들고 `db/dev`가 View 권한을 줌) | 담당자 계정마다 `db/grants/owner_views.sql` 템플릿으로 권한 부여 |
 

@@ -98,6 +98,7 @@ flowchart LR
     P9zzq --> P9zzr[P9zzr Project Status를 View·외부 API에]
     P9zzr --> P10
     P10 --> P11[P11 배치 연동 · Airflow]
+    P10 --> P12[P12 로그 파일 · 디버깅 로그]
 ```
 
 ### 단계 완료 기준 (모든 단계 공통)
@@ -263,6 +264,14 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 - DAG 5종을 수동 실행하면 성공하고, 응답과 결과(이벤트 이력 `DATE`, `NOTI_LOG`·메일 테이블, `HEALTH_LATEST`, 정리된 이력)가 명세와 맞다.
 - 토큰이 틀리면 401로 실패하고 Airflow 실패 알림이 온다.
 - 스케줄로 한 번씩 실제 실행된 기록이 남는다.
+
+---
+
+## P12. Backend 로그 파일 · 디버깅 로그
+
+**목표**: 회사 Backend Pod의 PVC에 KST 날짜별 로그 파일을 남기고(지난 달은 월별 압축, 3개월 지나면 삭제), 요청 ID로 요청 하나를 따라갈 수 있게 로그를 보강한다. 계획: [plan/P12-logging.md](plan/P12-logging.md).
+
+**완료 기준**: 공통 완료 기준(화면 변경이 없어 E2E는 `make e2e-smoke`)과 계획 파일의 완료 기준. 회사 환경에서 `/logs`에 날짜 파일이 생기는지 확인한다.
 
 ---
 

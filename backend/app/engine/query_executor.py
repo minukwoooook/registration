@@ -13,6 +13,8 @@ quoted identifiers are blanked, so keywords and colons inside them never count. 
 unclosed quote or comment would go unchecked, so that is rejected outright.
 """
 
+import json
+import logging
 import re
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -22,6 +24,8 @@ import oracledb
 
 from app.api.errors import ApiError
 from app.compat import StrEnum
+
+log = logging.getLogger(__name__)
 
 TIMEOUT_MS = 5000
 MAX_ROWS = 1000
@@ -370,6 +374,22 @@ def execute(
 ) -> QueryResult:
     """Validate, then run on `conn` (the caller's transaction). `binds` may hold extra keys;
     only the binds the SQL uses are passed, and missing ones are NULL."""
+    try:
+        return _execute(conn, sql, purpose, binds, timeout_ms)
+    except (QueryRejected, QueryConnectionLost) as e:
+        # Many callers turn a rejection into an empty list or a FAIL, so the reason is kept here
+        # (reasons and Oracle messages only, never the SQL: architecture.md → 로그).
+        log.warning("%s query rejected: %s", purpose, json.dumps(e.fields, ensure_ascii=False))
+        raise
+
+
+def _execute(
+    conn: oracledb.Connection,
+    sql: str,
+    purpose: QueryPurpose,
+    binds: dict[str, Any],
+    timeout_ms: int,
+) -> QueryResult:
     used = validate(sql, purpose)
     params = {name: binds.get(name) for name in used}
     previous = conn.call_timeout

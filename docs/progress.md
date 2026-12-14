@@ -96,6 +96,7 @@
 | [P9zzr Project Status를 View·외부 API에](plan/P9zzr-project-status-everywhere.md) | 완료 | 2026-12-14 | `p9zzr-done` |
 | [P10 이관 준비 (축소)](progress/P10-migration-prep.md) | 완료 | 2026-12-11 | `p10-done` |
 | [P11 배치 연동 (Airflow)](plan/P11-airflow.md) | 진행 중 | | |
+| [P12 로그 파일 · 디버깅 로그](plan/P12-logging.md) | 진행 중 | | |
 
 ## 열린 항목
 
