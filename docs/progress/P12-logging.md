@@ -28,4 +28,8 @@
 
 **독립 검토**(2026-12-14): 막는 문제 없음, 커밋해도 됨. 검토자가 단위 90 passed, `test_auth_adapter`·`test_query_executor_db` 24 passed를 직접 확인. 반영: 자정에 늦게 온 전날 줄이 지난 파일을 다시 만들지 않게(테스트 먼저, Red `assert 'new day\n' == 'new day\nlate\n'`), 표준 출력이 stderr임을 문서에, `/healthz`에 `X-Request-Id`가 없음을 api.md에, 걸린 시간에 background task가 들어감을 문서에. 남긴 참고: 줄마다 flush(네트워크 PVC면 지켜볼 것), Query 거부 WARNING이 많을 수 있음, `.tmp`·flock 경합·쓰기 오류 테스트 없음.
 
-**다음 행동**: 회사 환경 적용과 확인, 그 뒤 단계 완료(`verify.py full`, `make e2e-smoke`, 사용자 확인).
+**단계 완료 검사**(2026-12-14, 커밋 `b87a255`)
+- `verify.py full`: 17/18. Backend 단위 633·DB 950 passed, Frontend build PASS. 실패 1건은 Frontend `SystemEditPage.test.tsx` 「after the first publish, shows the published form from the versions tab (P9zx)」(문구 찾기 시간 초과, 5.4초). 이 단계는 Frontend를 바꾸지 않았고, 그 파일만 다시 돌리면 14 passed, Frontend 전체를 다시 돌리면 1076 passed(105 파일)라 부하로 인한 흔들림으로 본다.
+- `make e2e-smoke`: 12 passed. 화면 변경이 없어 전체 회귀는 생략(계획의 검증 항목).
+
+**다음 행동**: 회사 환경 적용과 확인(`/logs` 날짜 파일, 요청 줄), 그 뒤 사용자 확인으로 완료.
