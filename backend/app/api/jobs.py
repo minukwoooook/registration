@@ -17,8 +17,11 @@ from app.services import alarms, health, registrations, sync_retry
 
 
 def require_token(request: Request, authorization: str | None = Header(default=None)) -> None:
-    expected = f"Bearer {request.app.state.settings.internal_api_token}"
-    if not authorization or not hmac.compare_digest(authorization, expected):
+    token = request.app.state.settings.internal_api_token
+    # Bytes, not str: compare_digest raises on a non-ASCII str (a header may carry any byte).
+    given = (authorization or "").encode("utf-8", "surrogateescape")
+    # No token set = every call refused, or "Bearer " alone would pass.
+    if not token or not hmac.compare_digest(given, f"Bearer {token}".encode()):
         raise ApiError(401, "UNAUTHENTICATED", "내부 API 토큰이 필요합니다")
 
 

@@ -95,7 +95,7 @@
 | [P9zzq 외부 API status=ALL](plan/P9zzq-ext-status-all.md) | 완료 | 2026-12-14 | `p9zzq-done` |
 | [P9zzr Project Status를 View·외부 API에](plan/P9zzr-project-status-everywhere.md) | 완료 | 2026-12-14 | `p9zzr-done` |
 | [P10 이관 준비 (축소)](progress/P10-migration-prep.md) | 완료 | 2026-12-11 | `p10-done` |
-| P11 배치 연동 (Airflow) | 대기 | | |
+| [P11 배치 연동 (Airflow)](plan/P11-airflow.md) | 진행 중 | | |
 
 ## 열린 항목
 
@@ -106,7 +106,7 @@ P10(이관 준비) 이전에 정리해 둔 것이다. 각 항목의 출처는 �
 - Label 목록 ADMIN Query가 아직 가정 테이블 `R_EXT_LABEL`을 읽는다 ([README.md](README.md) → 미결 사항).
 - `PRODUCT_TYPE`은 대체 테이블이라 전사 Project와 동기화되지 않는다. 전사 Project 값으로 만드는 View로 바꿀지 나중에 정한다(사용자 결정, 2026-12-11). 대체 테이블은 PK라 `/ext/projects` 중복 행 걱정은 없다 ([P9zzk](progress/P9zzk-ext-project-list.md)).
 - 회사 DB에 `db/company/006_admin_view.sql`을 적용한 뒤 백엔드를 배포한다(ADMIN 목록 View `R_V_ADMIN`). 적용 전에 회사 role 테이블에 사용 여부 열이 있으면 조건에 넣을지 확인한다(독립 검토) ([notes.md](progress/notes.md) 「ADMIN 목록을 View `R_V_ADMIN`으로」).
-- 배치 작업 명세와 Airflow 연동은 P11에서 한다(P10에서 옮김, 사용자 결정 2026-12-11).
+- 배치 작업 명세와 Airflow 연동은 P11에서 한다(P10에서 옮김, 사용자 결정 2026-12-11). 명세: [airflow-dag-spec.md](airflow-dag-spec.md), 기록: [progress/P11-airflow.md](progress/P11-airflow.md).
 
 **확인하지 못한 것**
 - P9e에서 사용자 피드백 4가지를 고쳤지만 실제 사용자가 풀렸다고 보는지는 아직 모른다. 같은 사용자에게 다시 보여 주고 막히는 곳을 확인한다 ([P9e](progress/P9e-ux-clarity.md)).
@@ -115,7 +115,6 @@ P10(이관 준비) 이전에 정리해 둔 것이다. 각 항목의 출처는 �
 - Vitest 전체 실행에서 `HealthTab` "shows the binds of this System's check query"가 한 번씩 실패한다(P9ze·P9zf에서 각 1회, 단독 재실행은 통과). 원인은 조사하지 않았다 ([P9zf](progress/P9zf-s6-filters.md)).
 
 **보완이 필요한 오류**
-- `/internal/jobs/*`의 토큰 검사(`app/api/jobs.py` `require_token`)는 `Authorization`에 ASCII가 아닌 문자가 있으면 `hmac.compare_digest`가 `TypeError`를 내 401 대신 500이다(우회는 없음). P9zzg 독립 검토에서 확인했고, 외부 조회 API는 바이트로 비교하도록 고쳤다 ([P9zzg](progress/P9zzg-external-read-api.md)).
 - 요청 모델이 글자 수로만 제한하고 DB 컬럼은 바이트인 곳이 더 있다(2026-11-16 Revision·Input 이름 수정 중 확인, 재현은 안 함): Input `description`(4000자 / `VARCHAR2(4000)`), Section `name`(200자 / 200), Project `name`·`code` 등(`models/projects.py`). 한글이 많으면 ORA-12899로 500일 수 있다.
 - S8 상태 체크 탭에서 저장하지 않은 SQL·사용 여부는 탭을 옮기면 경고 없이 사라진다(P9zv 이전과 같음). 미저장 판정이 없어 탭 점·이탈 경고 대상이 아니고, 최근 결과를 다시 불러오려고 숨길 때 내린다. 보존하려면 미저장 판정과 점을 넣고, 내용은 남기되 최근 결과는 다시 불러오게 해야 한다(사용자 결정 2026-11-11: 열린 항목으로 남김) ([P9zv](progress/P9zv-s8-edit-keep-and-preview.md)).
 

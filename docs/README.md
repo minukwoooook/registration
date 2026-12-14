@@ -12,6 +12,7 @@
 | [spec.md](spec.md) | 기능 명세(페이지별)와 비즈니스 규칙 | 기능 동작·업무 규칙을 바꿀 때 (목차에서 절만) |
 | [erd.md](erd.md) | 테이블, 관계, 담당자 View | SQL, 마이그레이션, 테이블·컬럼을 건드릴 때 |
 | [ext-api-guide.md](ext-api-guide.md) | 외부 조회 API 사용 안내: 키, 호출 예, 응답 필드, 증분 조회, 오류. 호출하는 부서 시스템에 그대로 전달하는 문서 | 외부 조회 API를 바꿨을 때(api.md와 함께 고침), 호출 시스템에 안내할 때 |
+| [airflow-dag-spec.md](airflow-dag-spec.md) | Airflow DAG 명세: 배치 작업 5종의 호출 규약, 응답, 다시 실행, 주기·재시도·타임아웃, Connection, Airflow 3.0.2 작성 규칙. DAG를 작성하는 쪽(LLM 포함)에 그대로 전달하는 문서 | 배치 작업이나 그 응답을 바꿨을 때(api.md·architecture.md와 함께 고침), DAG를 만들거나 고칠 때 |
 | [company-handoff.md](company-handoff.md) | 회사 환경 적용 요청: 포털·운영 담당·외부 호출 시스템이 저장소 밖에서 확인·수정할 일, 배포 순서, 적용 후 확인 | 회사 환경(ingress, Dockerfile, 포털 iframe)에 영향을 주는 변경을 할 때, 담당자에게 요청할 때 |
 | [api.md](api.md) | API 규약, 엔드포인트, 요청·응답 예시 | 엔드포인트나 응답 모양을 건드릴 때 |
 | [architecture.md](architecture.md) | 시스템 구성, Backend 모듈, 배치, 외부 연동, 개발·검증 환경 | 새 모듈·배치·연동을 만들 때, 환경 차이를 확인할 때 |

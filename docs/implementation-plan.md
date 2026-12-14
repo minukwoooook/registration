@@ -255,7 +255,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 **목표**: 회사 Airflow가 배치 작업 5종을 주기대로 실행한다. 회사 환경에 Backend·DB가 올라간 뒤 시작한다.
 
 - 배치 작업 명세(회사 Airflow repo의 DAG가 따를 내용, P10에서 옮김): 작업 5종의 엔드포인트, 주기(`recompute-status` 00:10, `milestone-alarm` 08:00, `health-check` 매시간, `purge-history` 매일, `sync-retry` 5분마다, KST), 인증 헤더, 응답, 다시 실행해도 되는지, 겹쳐 실행하면 안 되는지.
-- DAG는 **회사 Airflow repo**에 둔다. 이 repo에는 DAG 코드를 두지 않고, 위 배치 작업 명세만 유지한다. 명세가 바뀌면 이 repo의 문서를 먼저 고친다.
+- DAG는 **회사 Airflow repo**에 둔다. 이 repo에는 DAG 코드를 두지 않고, 위 배치 작업 명세만 유지한다. 명세 문서: [airflow-dag-spec.md](airflow-dag-spec.md), 계획: [plan/P11-airflow.md](plan/P11-airflow.md). 명세가 바뀌면 이 repo의 문서를 먼저 고친다.
 - DAG 5종: 명세의 엔드포인트를 주기대로 호출한다. 업무 로직은 넣지 않는다([ADR-0004](adr/0004-airflow-calls-backend.md)).
 - Airflow 설정: Backend 주소와 `INTERNAL_API_TOKEN`은 Connection·Variable에 저장한다. 재시도, 호출 타임아웃, `max_active_runs=1`(같은 작업이 겹치지 않게), 실패 알림을 둔다.
 
