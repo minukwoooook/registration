@@ -22,8 +22,9 @@ from app.clock import KST
 log = logging.getLogger(__name__)
 
 KEEP_MONTHS = 3  # archives of the last three months stay; older months are removed
-_DAILY = re.compile(r"^app-(\d{4})-(\d{2})-\d{2}\.log$")
-_ARCHIVE = re.compile(r"^app-(\d{4})-(\d{2})\.tar\.gz$")
+PREFIX = "registration"  # file names: <PREFIX>-YYYY-MM-DD.log, <PREFIX>-YYYY-MM.tar.gz
+_DAILY = re.compile(rf"^{PREFIX}-(\d{{4}})-(\d{{2}})-\d{{2}}\.log$")
+_ARCHIVE = re.compile(rf"^{PREFIX}-(\d{{4}})-(\d{{2}})\.tar\.gz$")
 _LOCK = ".housekeeping.lock"
 _USER_MAX = 64
 
@@ -80,7 +81,7 @@ def _month(year: str, month: str) -> int:
 
 
 def housekeep(log_dir: str, today: date) -> None:
-    """Pack each past month's daily files into app-YYYY-MM.tar.gz and remove months older than
+    """Pack each past month's daily files into <PREFIX>-YYYY-MM.tar.gz and remove months older than
     KEEP_MONTHS. One process at a time (flock); safe to run again."""
     d = Path(log_dir)
     with open(d / _LOCK, "w") as lock:
@@ -101,7 +102,7 @@ def housekeep(log_dir: str, today: date) -> None:
             elif daily and month < this:
                 past.setdefault(month, []).append(p)
         for month, files in past.items():
-            archive = d / f"app-{month // 12:04d}-{month % 12 + 1:02d}.tar.gz"
+            archive = d / f"{PREFIX}-{month // 12:04d}-{month % 12 + 1:02d}.tar.gz"
             # An archive already there was written whole (renamed into place): its daily files
             # were left by a run that stopped before removing them.
             if not archive.exists():
@@ -122,7 +123,7 @@ def _housekeep_quietly(log_dir: str, today: date) -> None:
 
 
 class KstDailyFileHandler(logging.Handler):
-    """Appends to LOG_DIR/app-YYYY-MM-DD.log, the KST date of each record. No renaming, so
+    """Appends to LOG_DIR/<PREFIX>-YYYY-MM-DD.log, the KST date of each record. No renaming, so
     several processes may write to the same directory."""
 
     def __init__(self, log_dir: str, today: date | None = None) -> None:
@@ -136,7 +137,7 @@ class KstDailyFileHandler(logging.Handler):
         self._open(today or datetime.now(KST).date())
 
     def _open(self, day: date) -> None:
-        stream = open(Path(self.log_dir) / f"app-{day:%Y-%m-%d}.log", "a", encoding="utf-8")
+        stream = open(Path(self.log_dir) / f"{PREFIX}-{day:%Y-%m-%d}.log", "a", encoding="utf-8")
         if self._stream is not None:
             self._stream.close()
         self._stream, self._day = stream, day

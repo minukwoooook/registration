@@ -44,16 +44,16 @@ def test_each_line_goes_to_the_file_of_its_kst_date(tmp_path):
     handler.emit(_record("same day", 2026, 12, 15, 1, 0, 0))
     handler.close()
     _join(handler)
-    assert (tmp_path / "app-2026-12-14.log").read_text() == "before midnight\n"
-    assert (tmp_path / "app-2026-12-15.log").read_text() == "after midnight\nsame day\n"
+    assert (tmp_path / "registration-2026-12-14.log").read_text() == "before midnight\n"
+    assert (tmp_path / "registration-2026-12-15.log").read_text() == "after midnight\nsame day\n"
 
 
 def test_a_new_day_file_starts_the_cleanup(tmp_path):
-    (tmp_path / "app-2020-01-01.log").write_text("old\n")
+    (tmp_path / "registration-2020-01-01.log").write_text("old\n")
     handler = KstDailyFileHandler(str(tmp_path))
     handler.close()
     _join(handler)
-    assert not (tmp_path / "app-2020-01-01.log").exists()
+    assert not (tmp_path / "registration-2020-01-01.log").exists()
 
 
 def _touch(d, *names):
@@ -64,30 +64,36 @@ def _touch(d, *names):
 def test_cleanup_packs_last_months_and_removes_what_is_older_than_three_months(tmp_path):
     _touch(
         tmp_path,
-        "app-2026-12-01.log",
-        "app-2026-12-14.log",
-        "app-2026-11-01.log",
-        "app-2026-11-30.log",
-        "app-2026-10.tar.gz",
-        "app-2026-09.tar.gz",
-        "app-2026-08.tar.gz",
-        "app-2026-07-03.log",
+        "registration-2026-12-01.log",
+        "registration-2026-12-14.log",
+        "registration-2026-11-01.log",
+        "registration-2026-11-30.log",
+        "registration-2026-10.tar.gz",
+        "registration-2026-09.tar.gz",
+        "registration-2026-08.tar.gz",
+        "registration-2026-07-03.log",
         "notes.txt",
     )
     housekeep(str(tmp_path), date(2026, 12, 14))
 
     names = sorted(p.name for p in tmp_path.iterdir() if not p.name.startswith("."))
     assert names == [
-        "app-2026-09.tar.gz",
-        "app-2026-10.tar.gz",
-        "app-2026-11.tar.gz",
-        "app-2026-12-01.log",
-        "app-2026-12-14.log",
         "notes.txt",
+        "registration-2026-09.tar.gz",
+        "registration-2026-10.tar.gz",
+        "registration-2026-11.tar.gz",
+        "registration-2026-12-01.log",
+        "registration-2026-12-14.log",
     ]
-    with tarfile.open(tmp_path / "app-2026-11.tar.gz") as tar:
-        assert sorted(tar.getnames()) == ["app-2026-11-01.log", "app-2026-11-30.log"]
-        assert tar.extractfile("app-2026-11-30.log").read() == b"app-2026-11-30.log\n"
+    with tarfile.open(tmp_path / "registration-2026-11.tar.gz") as tar:
+        assert sorted(tar.getnames()) == [
+            "registration-2026-11-01.log",
+            "registration-2026-11-30.log",
+        ]
+        assert (
+            tar.extractfile("registration-2026-11-30.log").read()
+            == b"registration-2026-11-30.log\n"
+        )
 
     housekeep(str(tmp_path), date(2026, 12, 14))  # again: nothing changes
     assert sorted(p.name for p in tmp_path.iterdir() if not p.name.startswith(".")) == names
@@ -95,13 +101,13 @@ def test_cleanup_packs_last_months_and_removes_what_is_older_than_three_months(t
 
 def test_daily_files_left_beside_their_archive_are_removed(tmp_path):
     """A run that stopped after writing the archive but before removing the daily files."""
-    _touch(tmp_path, "app-2026-11-01.log")
-    with tarfile.open(tmp_path / "app-2026-11.tar.gz", "w:gz") as tar:
-        tar.add(tmp_path / "app-2026-11-01.log", arcname="app-2026-11-01.log")
+    _touch(tmp_path, "registration-2026-11-01.log")
+    with tarfile.open(tmp_path / "registration-2026-11.tar.gz", "w:gz") as tar:
+        tar.add(tmp_path / "registration-2026-11-01.log", arcname="registration-2026-11-01.log")
     housekeep(str(tmp_path), date(2026, 12, 1))
-    assert not (tmp_path / "app-2026-11-01.log").exists()
-    with tarfile.open(tmp_path / "app-2026-11.tar.gz") as tar:
-        assert tar.getnames() == ["app-2026-11-01.log"]
+    assert not (tmp_path / "registration-2026-11-01.log").exists()
+    with tarfile.open(tmp_path / "registration-2026-11.tar.gz") as tar:
+        assert tar.getnames() == ["registration-2026-11-01.log"]
 
 
 def test_without_log_dir_no_file_is_written(tmp_path, root_handlers, monkeypatch):
@@ -118,12 +124,12 @@ def test_with_log_dir_lines_carry_kst_time_and_request_id(tmp_path, root_handler
     files = [h for h in logging.getLogger().handlers if isinstance(h, KstDailyFileHandler)]
     assert len(files) == 1
     logging.getLogger("app.test").info("hello")
-    (log_file,) = (tmp_path / "logs").glob("app-*.log")
+    (log_file,) = (tmp_path / "logs").glob("registration-*.log")
     line = log_file.read_text().splitlines()[-1]
     kst_now = datetime.now(timezone(timedelta(hours=9)))
     assert line.startswith(kst_now.strftime("%Y-%m-%d"))
     assert line.endswith("INFO [-] app.test hello")
-    assert log_file.name == kst_now.strftime("app-%Y-%m-%d.log")
+    assert log_file.name == kst_now.strftime("registration-%Y-%m-%d.log")
 
 
 def test_a_log_dir_that_cannot_be_written_stops_the_start(tmp_path, root_handlers):
@@ -135,11 +141,11 @@ def test_a_log_dir_that_cannot_be_written_stops_the_start(tmp_path, root_handler
 def test_a_late_record_from_the_previous_day_stays_in_the_new_file(tmp_path):
     """Threads may hand records over slightly out of order at midnight; going back would recreate
     a file the cleanup may already have packed (and later drop it as a leftover)."""
-    handler = KstDailyFileHandler(str(tmp_path), today=date(2026, 11, 30))
+    handler = KstDailyFileHandler(str(tmp_path), today=date(2026, 12, 1))
     handler.setFormatter(logging.Formatter("%(message)s"))
     handler.emit(_record("new day", 2026, 11, 30, 15, 0, 0))  # 2026-12-01 00:00 KST
     handler.emit(_record("late", 2026, 11, 30, 14, 59, 59))  # 2026-11-30 23:59:59 KST
     handler.close()
     _join(handler)
-    assert (tmp_path / "app-2026-12-01.log").read_text() == "new day\nlate\n"
-    assert not (tmp_path / "app-2026-11-30.log").exists()
+    assert (tmp_path / "registration-2026-12-01.log").read_text() == "new day\nlate\n"
+    assert not (tmp_path / "registration-2026-11-30.log").exists()
