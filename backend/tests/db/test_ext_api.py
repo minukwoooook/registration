@@ -213,6 +213,14 @@ def test_list_gives_in_progress_registrations_with_their_values(api, admin_conn,
             {"section": "blk", "subcatType": "USER_DEFINED", "name": "GPU",
              "values": {"spec": ["/g"]}},
         ],
+        # P9zzs: the same values again, by the zones of the input form (ADR-0047)
+        "groups": [
+            {"name": "Common", "sectionKey": "common", "subcatType": None,
+             "values": {"jira_key": ["DVFS-A"], "mods": ["m3", "m2"]}, "items": None},
+            {"name": "Parts", "sectionKey": "blk", "subcatType": "USER_DEFINED", "values": None,
+             "items": [{"name": "CPU", "values": {"spec": ["/c"]}},
+                       {"name": "GPU", "values": {"spec": ["/g"]}}]},
+        ],
     }
 
 
@@ -227,6 +235,10 @@ def test_status_filter_takes_several_and_empty_registrations_have_no_values(
     ]
     assert regs[1]["values"] == {}
     assert regs[1]["items"] == []
+    assert [(g["name"], g["values"], g["items"]) for g in regs[1]["groups"]] == [
+        ("Common", {}, None),
+        ("Parts", None, []),
+    ]  # P9zzs: the zones are there without values
     assert regs[1]["missingCount"] == 2  # the required jira_key and the one Item Parts needs
     assert [g["revision"] for g in _list(api, status="INCOMPLETE").json()["registrations"]] == [
         "EVT1"
@@ -472,9 +484,9 @@ def test_inputs_of_the_latest_published_version(api, system):
             "subcatType": None,
             "inputs": [
                 {"key": "jira_key", "label": "jira_key", "type": "TEXT", "required": True,
-                 "multi": False},
+                 "multi": False, "inputGroupName": "Common"},
                 {"key": "mods", "label": "mods", "type": "BUTTON", "required": False,
-                 "multi": True},
+                 "multi": True, "inputGroupName": "Common"},
             ],
         },
         {
@@ -483,7 +495,7 @@ def test_inputs_of_the_latest_published_version(api, system):
             "subcatType": "USER_DEFINED",
             "inputs": [
                 {"key": "spec", "label": "spec", "type": "TEXT", "required": False,
-                 "multi": False},
+                 "multi": False, "inputGroupName": "Parts"},
             ],
         },
     ]
@@ -1145,3 +1157,154 @@ def test_closing_a_project_brings_only_its_registrations_into_updated_since(
     on = _on(api, projectId=pid).json()["systems"]
     assert all(datetime.fromisoformat(g["updatedAt"]) > latest
                for s in on for g in s["registrations"])
+
+
+# --- groups: the values by the zones of the input form (P9zzs, ADR-0047) ----------------------
+
+
+@pytest.fixture
+def zoned(api):
+    """PR System ZONED, v1: Input Groups Regression and Environment (no ungrouped common Input),
+    Item Sections Suites (no Item yet) before Parts (the Section order, not the key order), and
+    Empty without Inputs. PRJ1 EVT0 has values."""
+    s = publish_system(
+        api,
+        "ZONED",
+        "PR",
+        section(
+            "common",
+            text_input("r1", inputGroup="Regression"),
+            text_input("r2", inputGroup="Regression"),
+            text_input("e1", inputGroup="Environment"),
+        ),
+        section("sui", text_input("path"), subcat="USER_DEFINED", name="Suites"),
+        section("blk", text_input("spec"), subcat="USER_DEFINED", name="Parts"),
+        section("emp", subcat="USER_DEFINED", name="Empty"),
+    )
+    p = create_project(api, "PRJ1", "One")
+    evt0 = add_revision(api, p["id"], "EVT0")
+    r0 = register(api, s["id"], p["id"], evt0["id"])
+    r = api.patch(
+        f"{REG}/{r0['id']}/values",
+        json={
+            "changes": [
+                {"inputKey": "r2", "item": None, "values": ["b"]},
+                {"inputKey": "r1", "item": None, "values": ["a"]},
+                {"inputKey": "spec", "item": "NPU", "values": ["/n"]},
+                {"inputKey": "spec", "item": "CPU", "values": ["/c"]},
+            ],
+            "itemsAdded": [
+                {"sectionKey": "blk", "name": "NPU"},
+                {"sectionKey": "blk", "name": "CPU"},
+            ],
+        },
+        headers=PM,
+    )
+    assert r.status_code == 200, r.json()
+    return {"system": s, "reg": r0}
+
+
+def _one(api, code: str, revision: str) -> dict:
+    r = api.get(f"{EXT}/{code}/registrations/PRJ1", params={"revision": revision}, headers=KEY)
+    assert r.status_code == 200, r.json()
+    return r.json()
+
+
+def test_groups_follow_the_zones_of_the_input_form(api, zoned):
+    reg = _one(api, "ZONED", "EVT0")
+    assert reg["groups"] == [
+        # no Common: every common Input is in an Input Group
+        {"name": "Regression", "sectionKey": "common", "subcatType": None,
+         "values": {"r1": ["a"], "r2": ["b"]}, "items": None},
+        {"name": "Environment", "sectionKey": "common", "subcatType": None,
+         "values": {}, "items": None},  # a zone without values is there
+        {"name": "Suites", "sectionKey": "sui", "subcatType": "USER_DEFINED",
+         "values": None, "items": []},
+        {"name": "Parts", "sectionKey": "blk", "subcatType": "USER_DEFINED", "values": None,
+         "items": [{"name": "CPU", "values": {"spec": ["/c"]}},
+                   {"name": "NPU", "values": {"spec": ["/n"]}}]},
+        # Empty has no Inputs: not a zone
+    ]
+    # the flat fields are as before
+    assert reg["values"] == {"r1": ["a"], "r2": ["b"]}
+    assert [(i["section"], i["name"]) for i in reg["items"]] == [("blk", "CPU"), ("blk", "NPU")]
+    listed = _list(api, code="ZONED", status="ALL").json()["registrations"]
+    assert listed[0]["groups"] == reg["groups"]
+
+
+def test_each_registration_gets_the_zones_of_its_own_version(api, admin_conn, zoned):
+    sid = zoned["system"]["id"]
+    p = _project_id(admin_conn, "PRJ1")
+    evt1 = add_revision(api, p, "EVT1")
+    register(api, sid, p, evt1["id"])  # follows v1 as well
+    api.post(f"/api/v1/admin/systems/{sid}/draft", headers=ADMIN)
+    put_draft(
+        api,
+        sid,
+        section(
+            "common",
+            text_input("r1"),
+            text_input("r2", inputGroup="Nightly"),
+            text_input("e1", inputGroup="Environment"),
+        ),
+        section("sui", text_input("path"), subcat="USER_DEFINED", name="Suites"),
+        section("blk", text_input("spec"), subcat="USER_DEFINED", name="Parts"),
+    )
+    v2 = api.post(f"/api/v1/admin/systems/{sid}/draft/publish", json={}, headers=ADMIN).json()
+    r = api.post(
+        f"/api/v1/admin/versions/{v2['versionId']}/apply",
+        json={"registrationIds": [zoned["reg"]["id"]]},
+        headers=ADMIN,
+    )
+    assert r.status_code == 200, r.json()
+
+    def zones(revision):
+        return [(g["name"], g["values"]) for g in _one(api, "ZONED", revision)["groups"]][:3]
+
+    assert zones("EVT0") == [
+        ("Common", {"r1": ["a"]}),
+        ("Nightly", {"r2": ["b"]}),
+        ("Environment", {}),
+    ]
+    assert zones("EVT1") == [("Regression", {}), ("Environment", {}), ("Suites", None)]
+    # one list answer with both versions: each Registration keeps its own zones
+    listed = {g["revision"]: g for g in _list(api, code="ZONED", status="ALL").json()[
+        "registrations"]}
+    assert (listed["EVT0"]["versionNo"], listed["EVT1"]["versionNo"]) == (2, 1)
+    assert [g["name"] for g in listed["EVT0"]["groups"]] == [
+        "Common", "Nightly", "Environment", "Suites", "Parts"
+    ]
+    assert [g["name"] for g in listed["EVT1"]["groups"]] == [
+        "Regression", "Environment", "Suites", "Parts"
+    ]
+    assert listed["EVT0"]["groups"] == _one(api, "ZONED", "EVT0")["groups"]
+
+
+def test_inputs_give_the_zone_of_each_input(api, zoned):
+    body = api.get(f"{EXT}/ZONED/inputs", headers=KEY).json()
+    assert [
+        (s["key"], i["key"], i["inputGroupName"]) for s in body["sections"] for i in s["inputs"]
+    ] == [
+        ("common", "r1", "Regression"),
+        ("common", "r2", "Regression"),
+        ("common", "e1", "Environment"),
+        ("sui", "path", "Suites"),
+        ("blk", "spec", "Parts"),
+    ]
+
+
+def test_groups_name_each_value_as_the_owner_view_does(api, admin_conn, zoned):
+    """The API (Python) and the view (SQL) compute the zone apart: they must agree."""
+    with admin_conn.cursor() as cur:
+        cur.execute(
+            "SELECT INPUT_KEY, ITEM_NAME, INPUT_GROUP_NAME FROM R_V_REG_VALUE"
+            " WHERE SYSTEM_CODE = 'ZONED' AND INPUT_KEY IS NOT NULL"
+        )
+        from_view = set(cur.fetchall())
+    from_api = set()
+    for g in _one(api, "ZONED", "EVT0")["groups"]:
+        items = g["items"] if g["items"] is not None else [{"name": None, "values": g["values"]}]
+        for item in items:
+            from_api |= {(key, item["name"], g["name"]) for key in item["values"]}
+    assert from_api == from_view
+    assert len(from_view) == 4

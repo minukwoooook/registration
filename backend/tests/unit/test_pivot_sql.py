@@ -62,6 +62,8 @@ def test_long_sql_reads_the_value_view_with_input_data_and_current_inputs_only()
     assert "FROM R_V_REG_VALUE v" in sql
     assert "R_V_REG_SUMMARY" not in sql
     assert "v.VALUE_TEXT AS INPUT_DATA" in sql
+    assert "v.SECTION_KEY, v.INPUT_GROUP_NAME, v.ITEM_NAME" in sql  # P9zzs, ordered as before
+    assert "INPUT_GROUP_NAME" not in sql.split("ORDER BY")[1]
     assert "v.SYSTEM_CODE = 'DVFS'" in sql
     assert "v.IN_VERSION_YN = 'Y'" in sql
     assert "SECTION_KEY =" not in sql

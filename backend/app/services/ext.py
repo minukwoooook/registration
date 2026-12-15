@@ -6,7 +6,10 @@ import oracledb
 
 from app.api.errors import ApiError
 from app.engine.project_rules import normalize_revision
+from app.engine.zones import Zone, zones_of
 from app.models.ext import (
+    ExtGroup,
+    ExtGroupItem,
     ExtInput,
     ExtInputs,
     ExtItem,
@@ -65,9 +68,46 @@ def system_list(conn: oracledb.Connection) -> ExtSystemList:
     )
 
 
-def assemble(summaries: list[SummaryRow], values: list[ValueRow]) -> list[ExtRegistration]:
-    """One Registration per summary row; each value goes to the common values or its Item.
-    Values come sorted (Section, Item, Input Key, VALUE_SEQ), so the arrays keep that order."""
+def _zones(
+    conn: oracledb.Connection, system_id: int, version_nos: set[int]
+) -> dict[int, list[Zone]]:
+    """The input form's zones of each version asked for, by version number."""
+    ids = {v.version_no: v.version_id for v in versioning.list_versions(conn, system_id)}
+    return {no: zones_of(versioning.load_definition(conn, ids[no])) for no in version_nos}
+
+
+def _empty_groups(zones: list[Zone]) -> list[ExtGroup]:
+    return [
+        ExtGroup(
+            name=z.name,
+            section_key=z.section_key,
+            subcat_type=z.subcat_type,
+            values=None if z.subcat_type else {},
+            items=[] if z.subcat_type else None,
+        )
+        for z in zones
+    ]
+
+
+def _zone_index(zones: list[Zone]) -> dict[tuple[str, str], int]:
+    """Where a value goes in `groups`: ("input", key) in Common and the Input Groups,
+    ("section", key) for an Item Section."""
+    index: dict[tuple[str, str], int] = {}
+    for n, z in enumerate(zones):
+        if z.subcat_type:
+            index[("section", z.section_key)] = n
+        else:
+            index.update({("input", k): n for k in z.input_keys})
+    return index
+
+
+def assemble(
+    summaries: list[SummaryRow], values: list[ValueRow], zones: dict[int, list[Zone]]
+) -> list[ExtRegistration]:
+    """One Registration per summary row; each value goes to the common values or its Item, and
+    again to its zone in `groups` (`zones` by version number). Values come sorted (Section, Item,
+    Input Key, VALUE_SEQ), so the arrays keep that order and Items come by name."""
+    index = {no: _zone_index(z) for no, z in zones.items()}
     regs: dict[tuple, ExtRegistration] = {}
     for s in summaries:
         regs[(s.project_id, s.revision)] = ExtRegistration(
@@ -86,11 +126,25 @@ def assemble(summaries: list[SummaryRow], values: list[ValueRow]) -> list[ExtReg
             updated_at=s.updated_at,
             values={},
             items=[],
+            groups=_empty_groups(zones[s.version_no]),
         )
     for v in values:
         reg = regs.get((v.project_id, v.revision))
         if reg is None:  # not asked for (another status or not updated since)
             continue
+        # None for an Input outside the version (the view leaves those out)
+        n = index[reg.version_no].get(
+            ("input", v.input_key) if v.item is None else ("section", v.section)
+        )
+        if n is not None:
+            group = reg.groups[n]
+            if group.items is None:
+                group_target = group.values
+            else:
+                if not group.items or group.items[-1].name != v.item:
+                    group.items.append(ExtGroupItem(name=v.item, values={}))
+                group_target = group.items[-1].values
+            group_target.setdefault(v.input_key, []).append(v.text)
         if v.item is None:
             target = reg.values
         else:
@@ -145,7 +199,10 @@ def registrations(
         conn, system.system_code, statuses=statuses, updated_since=updated_since
     )
     vals = repo.values(conn, system.system_code, statuses=statuses) if rows else []
-    return ExtRegistrationList(system=_ext_system(system), registrations=assemble(rows, vals))
+    zones = _zones(conn, system.id, {r.version_no for r in rows})
+    return ExtRegistrationList(
+        system=_ext_system(system), registrations=assemble(rows, vals, zones)
+    )
 
 
 def _bad_revision(reason: str) -> ApiError:
@@ -173,7 +230,8 @@ def registration(
     rows = repo.summaries(conn, system.system_code, **key)
     if not rows:
         raise ApiError(404, "NOT_FOUND", "No such Registration")
-    [reg] = assemble(rows, repo.values(conn, system.system_code, **key))
+    zones = _zones(conn, system.id, {r.version_no for r in rows})
+    [reg] = assemble(rows, repo.values(conn, system.system_code, **key), zones)
     return ExtRegistrationOne(system=_ext_system(system), **reg.model_dump())
 
 
@@ -183,6 +241,7 @@ def inputs(conn: oracledb.Connection, system_code: str) -> ExtInputs:
     if version is None:
         return ExtInputs(system=_ext_system(system), version_no=None, sections=[])
     definition = versioning.load_definition(conn, version.version_id)
+    zone_of = {k: z.name for z in zones_of(definition) for k in z.input_keys}
     sections = [
         ExtSection(
             key=s.section_key,
@@ -195,6 +254,7 @@ def inputs(conn: oracledb.Connection, system_code: str) -> ExtInputs:
                     type=i.type,
                     required=i.required,
                     multi=i.takes_many,
+                    input_group_name=zone_of[i.input_key],
                 )
                 for i in s.inputs
             ],

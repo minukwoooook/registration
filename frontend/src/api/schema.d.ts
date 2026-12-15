@@ -2426,6 +2426,34 @@ export interface components {
             /** Reason */
             reason: string | null;
         };
+        /**
+         * ExtGroup
+         * @description One zone of the input form with its values (P9zzs, ADR-0047). Common and Input Groups
+         *     carry `values` (items None); an Item Section carries `items` (values None).
+         */
+        ExtGroup: {
+            /** Name */
+            name: string;
+            /** Sectionkey */
+            sectionKey: string;
+            /** Subcattype */
+            subcatType: string | null;
+            /** Values */
+            values: {
+                [key: string]: string[];
+            } | null;
+            /** Items */
+            items: components["schemas"]["ExtGroupItem"][] | null;
+        };
+        /** ExtGroupItem */
+        ExtGroupItem: {
+            /** Name */
+            name: string;
+            /** Values */
+            values: {
+                [key: string]: string[];
+            };
+        };
         /** ExtInput */
         ExtInput: {
             /** Key */
@@ -2437,6 +2465,8 @@ export interface components {
             required: boolean;
             /** Multi */
             multi: boolean;
+            /** Inputgroupname */
+            inputGroupName: string;
         };
         /** ExtInputs */
         ExtInputs: {
@@ -2593,6 +2623,8 @@ export interface components {
             };
             /** Items */
             items: components["schemas"]["ExtItem"][];
+            /** Groups */
+            groups: components["schemas"]["ExtGroup"][];
         };
         /** ExtRegistrationList */
         ExtRegistrationList: {
@@ -2643,6 +2675,8 @@ export interface components {
             };
             /** Items */
             items: components["schemas"]["ExtItem"][];
+            /** Groups */
+            groups: components["schemas"]["ExtGroup"][];
             system: components["schemas"]["ExtSystem"];
         };
         /** ExtSection */

@@ -167,7 +167,7 @@ Block과 Label 목록은 `SUBCAT_TYPE.LIST_QUERY_ID`의 ADMIN Query로 조회한
 | View | 1행의 단위 | 컬럼 |
 |---|---|---|
 | `V_REG_SUMMARY` | Registration | SYSTEM_CODE, SYSTEM_GROUP, PROJECT_CODE, PROJECT_NAME, PRODUCT_TYPE, REVISION_NAME, PRA_DATE, SUPPORT_START, SUPPORT_END_EFF, STATUS, MISSING_CNT, VERSION_NO, ORIGIN, HEALTH_STATUS, CREATED_BY, UPDATED_AT, PROJECT_ID, PLM_CODE, PROJECT_REVISION_ID, PROJECT_STATUS |
-| `V_REG_VALUE` | 값(보이는 값이 없는 Registration은 빈 행 1개) | SYSTEM_CODE, SYSTEM_GROUP, PROJECT_CODE, REVISION_NAME, VERSION_NO, SECTION_KEY, SECTION_NAME, SUBCAT_TYPE, ITEM_NAME, INPUT_KEY, LABEL(Registration이 따르는 버전 기준), VALUE_SEQ, VALUE_TEXT, VALUE_SOURCE, IN_VERSION_YN, UPDATED_AT, STATUS, MISSING_CNT, PROJECT_ID, PROJECT_NAME, PLM_CODE, PROJECT_REVISION_ID, PROJECT_STATUS |
+| `V_REG_VALUE` | 값(보이는 값이 없는 Registration은 빈 행 1개) | SYSTEM_CODE, SYSTEM_GROUP, PROJECT_CODE, REVISION_NAME, VERSION_NO, SECTION_KEY, SECTION_NAME, SUBCAT_TYPE, ITEM_NAME, INPUT_KEY, LABEL(Registration이 따르는 버전 기준), VALUE_SEQ, VALUE_TEXT, VALUE_SOURCE, IN_VERSION_YN, UPDATED_AT, STATUS, MISSING_CNT, PROJECT_ID, PROJECT_NAME, PLM_CODE, PROJECT_REVISION_ID, PROJECT_STATUS, INPUT_GROUP_NAME |
 | `V_REG_PROJECT_REVISION` | Revision(Revision이 없는 Project는 1행) | PROJECT_ID, PROJECT_CODE, PROJECT_NAME, PLM_CODE, PROJECT_REVISION_ID, REVISION_NAME, PROJECT_STATUS |
 
 - `SUPPORT_END_EFF`는 `SUPPORT_END`가 있으면 그 값을, 없으면 Project의 `PRA_DATE`를 쓴다. 둘 다 비어 있으면 NULL(무기한)이다. `PRA_DATE`는 Project의 PRA Date다(P9n에서 `MTO_DATE` 열을 대신함).
@@ -181,6 +181,7 @@ Block과 Label 목록은 `SUBCAT_TYPE.LIST_QUERY_ID`의 ADMIN Query로 조회한
 - 같은 PROJECT_CODE의 Project가 있을 수 있으므로 Registration은 `SYSTEM_CODE`와 `PROJECT_ID`(PR은 `REVISION_NAME`도)로 구분한다. `PROJECT_ID`·`PROJECT_NAME`·`PLM_CODE`는 기존 열 뒤에 붙였다(P9zzm, [ADR-0044](adr/0044-project-code-not-unique.md)).
 - **고정 키**: `PROJECT_ID`(Project)와 `PROJECT_REVISION_ID`(Project 안의 Revision 하나, `PROJECT_REVISION.REVISION_ID`)는 Project Code, NickName, Revision 이름이 바뀌어도 그대로다. 담당자가 등록 대상을 저장할 때는 이 키를 쓰고, 이름은 `V_REG_PROJECT_REVISION`에서 찾는다. P System의 Registration은 `PROJECT_REVISION_ID`가 NULL이므로 `PROJECT_ID`를 쓴다. Revision을 지웠다가 같은 이름으로 다시 추가하면 새 키다. 두 View의 `PROJECT_REVISION_ID`는 기존 열 뒤에 붙였다(P9zzp, [ADR-0046](adr/0046-project-revision-id-for-owners.md)).
 - `PROJECT_STATUS`는 그 Project의 Project Status(`ONGOING`/`CLOSED`)다. 같은 행의 `STATUS`는 Registration Status다. 세 View 모두 맨 끝에 붙였고(P9zzr), Project Status로 행을 거르지 않는다(CLOSED Project의 Registration도 나온다).
+- `V_REG_VALUE.INPUT_GROUP_NAME`은 그 값이 화면(S5)에서 보이는 구역 이름이다(P9zzs, [ADR-0047](adr/0047-zone-name-for-owners.md)). 공통 Section의 Input이면 `SYS_INPUT_VER.INPUT_GROUP`, 없으면 `Common`이고, Item Section의 Input이면 그 행의 `SECTION_NAME`이다(`IN_VERSION_YN='N'` 행도 같아서 두 열이 어긋나지 않는다). 빈 행은 NULL이다. 공통 Section의 Input은 `LABEL`과 같은 버전 기준이다(`IN_VERSION_YN='N'`이면 그 Input이 있는 가장 최근 발행 버전의 Input Group). 그래서 따르는 버전이 다르면 같은 Input이라도 값이 다를 수 있다. 표시와 묶음용이므로 담당자 SQL의 조건에는 `SECTION_KEY`·`INPUT_KEY`를 쓴다. 맨 끝에 붙였다.
 - `V_REG_PROJECT_REVISION`은 Registration과 상관없이 모든 Project를 보여 준다. Revision마다 1행이고, Revision이 하나도 없는 Project는 `PROJECT_REVISION_ID`·`REVISION_NAME`이 NULL인 1행이다(Revision이 있으면 이 행은 없다). 상태나 System으로 거르지 않는다.
 - 담당자 계정 권한은 `db/grants/owner_views.sql` 템플릿으로 준다(세 View의 SELECT 권한과 담당자 계정의 동의어). 로컬에서는 `db/docker-init`이 만드는 `REG_OWNER` 계정으로 확인한다.
 - "선택한 Block이 원본 목록에 없음"은 동적 쿼리를 실행해야 판정할 수 있어서 View에는 없고, 우리 화면에서만 표시한다.

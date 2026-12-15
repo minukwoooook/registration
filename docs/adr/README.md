@@ -52,6 +52,7 @@
 | [0044](0044-project-code-not-unique.md) | 우리 Project는 `PROJECT_CODE` + NickName 조합으로 유일하고, 전사·운영 데이터는 지금처럼 `PROJECT_CODE`로 찾는다 | db, api, integration |
 | [0045](0045-serve-under-base-path.md) | 운영 front는 모든 진입로에서 `/registration` 아래에서 서빙하고, 경로는 빌드 시점(`VITE_BASE_PATH`)에 정한다 | integration, ui |
 | [0046](0046-project-revision-id-for-owners.md) | 담당자에게 (Project, Revision)의 고정 키로 `REVISION_ID`를 `PROJECT_REVISION_ID`라는 이름으로 내보낸다 | db, api, integration |
+| [0047](0047-zone-name-for-owners.md) | 담당자 View와 외부 조회 API에 화면 구역 이름을 내보낸다 (Input Group은 Section으로 바꾸지 않는다) | db, api, integration |
 
 [0036](0036-sync-target-admin-responsibility.md)은 [0033](0033-sync-query-writes-to-system-db.md)의 쓰기 대상 제한(앱 스키마, `R_` 접두어)을 대체했다.
 

@@ -3,7 +3,7 @@
 **배경**: ADMIN 요청(2026-10-26). A System의 Input을 Regression / Common / Environment 같은 묶음으로 나눠 받고 싶다. 묶음마다 Input이 다르고, 모든 묶음이 입력되어야 System이 정상 동작한다. 지금 Input을 묶는 장치는 Sub Category Section(Item마다 같은 Input을 반복)뿐이다.
 
 **결정**:
-- 공통 Section의 Input에 표시 속성 **Input Group**(`SYS_INPUT_VER.INPUT_GROUP`)을 둔다. 값 저장, 상태 계산, 바인드, Link/Prefill, Health Check, 담당자 View는 Input Group을 보지 않는다. "모든 묶음이 입력되어야 한다"는 기존 필수 Input 규칙이 그대로 처리한다.
+- 공통 Section의 Input에 표시 속성 **Input Group**(`SYS_INPUT_VER.INPUT_GROUP`)을 둔다. 값 저장, 상태 계산, 바인드, Link/Prefill, Health Check, 담당자 View는 Input Group을 보지 않는다. (담당자 View와 외부 조회 API는 [ADR-0047](0047-zone-name-for-owners.md)에서 화면 구역 이름을 내보내도록 바꿨다.) "모든 묶음이 입력되어야 한다"는 기존 필수 Input 규칙이 그대로 처리한다.
 - 화면(S8 트리·미리보기, S5)은 `Common` → Input Group들 → Item별 Input Group(Sub Category Section)들을 같은 모양의 구역으로 나눈다. Sub Category Section의 화면 이름은 "Item별 입력 그룹"에서 "Item별 Input Group"으로 바꾼다.
 - 공통 Section의 Input 순서는 "Input Group 없는 Input → Input Group별 연속 묶음"이다. `SORT_ORDER`만 보는 화면도 S5와 순서가 같다.
 - Input Group은 버전 관리 대상이다(Draft에서 바꾸고 발행).

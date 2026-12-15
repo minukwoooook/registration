@@ -140,6 +140,7 @@ def test_long_sql_gives_one_row_per_value_for_every_section(api, system):
         "PROJECT_ID",
         "REVISION_NAME",
         "SECTION_KEY",
+        "INPUT_GROUP_NAME",  # P9zzs: the zone on the input form (ADR-0047)
         "ITEM_NAME",
         "INPUT_KEY",
         "VALUE_SEQ",
@@ -147,12 +148,12 @@ def test_long_sql_gives_one_row_per_value_for_every_section(api, system):
     ]
     pid = rows[0][1]
     assert rows == [
-        ("PRJ1", pid, "EVT0", "blk", "CPU", "spec", 1, "/c"),
-        ("PRJ1", pid, "EVT0", "blk", "GPU", "spec", 1, "/g"),
-        ("PRJ1", pid, "EVT0", "common", None, "jira_key", 1, "DVFS-A"),
-        ("PRJ1", pid, "EVT0", "common", None, "mods", 1, "m1"),
-        ("PRJ1", pid, "EVT0", "common", None, "mods", 2, "m2"),
-        ("PRJ1", pid, "EVT1", None, None, None, None, None),  # no values: one empty row
+        ("PRJ1", pid, "EVT0", "blk", "Parts", "CPU", "spec", 1, "/c"),
+        ("PRJ1", pid, "EVT0", "blk", "Parts", "GPU", "spec", 1, "/g"),
+        ("PRJ1", pid, "EVT0", "common", "Common", None, "jira_key", 1, "DVFS-A"),
+        ("PRJ1", pid, "EVT0", "common", "Common", None, "mods", 1, "m1"),
+        ("PRJ1", pid, "EVT0", "common", "Common", None, "mods", 2, "m2"),
+        ("PRJ1", pid, "EVT1", None, None, None, None, None, None),  # no values: one empty row
     ]
 
 
@@ -187,7 +188,7 @@ def test_long_sql_leaves_out_inputs_dropped_from_the_version(api, admin_conn, sy
     )
     assert r.status_code == 200, r.json()
     _, rows = _as_owner(_pivot(api, sid).json()["longSql"])
-    assert [(r[2], r[5]) for r in rows] == [
+    assert [(r[2], r[6]) for r in rows] == [
         ("EVT0", "spec"),
         ("EVT0", "spec"),
         ("EVT0", "mods"),
@@ -202,7 +203,7 @@ def test_long_sql_p_system_has_no_revision_column(api):
     register(api, s["id"], p["id"])
     cols, rows = _as_owner(_pivot(api, s["id"]).json()["longSql"])
     assert "REVISION_NAME" not in cols
-    assert rows == [("PRJ2", p["id"], None, None, None, None, None)]  # other Systems stay out
+    assert rows == [("PRJ2", p["id"], None, None, None, None, None, None)]  # other Systems stay out
 
 
 def test_projects_sharing_a_code_keep_their_own_rows(api):

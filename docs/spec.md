@@ -70,7 +70,8 @@
   - Input이 없는 Section은 PM 입력 화면에 보이지 않고, 상태 계산에서도 빠진다.
 - **Input Group**을 정의한다(P9zg, [ADR-0031](adr/0031-input-group-not-subcategory.md)). Item 반복 없이 공통 Section의 Input을 이름 붙은 구역으로 묶어 보여 준다.
   - 공통 Section의 Input에만 지정할 수 있다. Input마다 Input Group은 0~1개이고, 지정하지 않은 Input은 `Common` 구역에 보인다. Item Section(Item별 Input Group)의 Input에는 지정할 수 없다.
-  - 표시 전용이다. 값 저장, 상태 계산(필수 Input 누락), 바인드(`:in_<key>`), Link/Prefill, Health Check, 담당자 View는 Input Group을 보지 않는다.
+  - 표시 전용이다. 값 저장, 상태 계산(필수 Input 누락), 바인드(`:in_<key>`), Link/Prefill, Health Check는 Input Group을 보지 않는다.
+  - 담당자 View와 외부 조회 API는 값이 화면의 어느 구역에 있는지 구역 이름으로 알려 준다(P9zzs, [ADR-0047](adr/0047-zone-name-for-owners.md)). 구역 이름은 공통 Section의 Input이면 Input Group 이름(없으면 `Common`), Item Section의 Input이면 Section 이름이고, Registration이 따르는 버전 기준이다. 열·필드는 [erd.md](erd.md#8-system-담당자-제공-view)의 `INPUT_GROUP_NAME`과 [api.md](api.md#외부-조회)의 `groups`·`inputGroupName`이다.
   - 이름: 앞뒤 공백을 지우고, UTF-8 100바이트 이내다. 같은 System 버전의 다른 구역 이름(`Common`, 다른 Input Group, Item별 Input Group의 Section 이름)과 대소문자 구분 없이 겹칠 수 없다. 화면에서 모두 같은 모양의 구역이라 이름으로만 구별되기 때문이다. Section 이름을 바꿔 기존 Input Group과 겹치게 하는 것도 막는다. 화면은 이 규칙을 입력하는 동안 바로 검사한다(Input Group 추가 대화상자, Item별 Input Group 추가 대화상자, 속성 패널의 이름 칸). [저장]까지 가지 않고 칸 아래에 오류를 보이며, 대화상자면 [추가]를 비활성으로 둔다.
   - Input Group은 그 이름을 가진 Input으로만 존재한다(별도 정의 행이 없다). Input이 없는 Input Group은 저장되지 않는다.
   - **순서**: 공통 Section의 Input 순서(`SORT_ORDER`)는 "Input Group 없는 Input 전부 → Input Group별로 연속된 묶음"이어야 한다. 그래서 `Common` 구역은 항상 맨 위이고, Input Group 순서는 그 묶음의 위치이며, 같은 Input Group의 Input은 떨어지지 않는다. 구역 없이 `SORT_ORDER`대로 나열하는 화면(등록 완료 메일, 값 비교, 불러오기 미리보기)도 S5와 같은 순서가 된다. 이 규칙은 Draft 저장·발행뿐 아니라 새 버전 없이 순서를 바꾸는 표시 수정(아래 '버전 관리')에도 적용한다.
@@ -125,7 +126,7 @@
   - 다중 값은 `VALUE_SEQ` 순서로 `, `로 잇는다(4000바이트를 넘으면 잘림).
   - "등록 완료만"을 켜면 `STATUS = 'IN_PROGRESS'`인 Registration만 나온다.
   - 열 이름은 Input Key를 큰따옴표로 감싼 소문자 식별자다(`"jira_key"`). 고정 열(`PROJECT_CODE` 등)이나 예약어와 겹치지 않게 하기 위해서다.
-  - 값 목록 SQL은 `V_REG_VALUE`에서 그 System의 값을 값 1개당 1행으로 고른다(기존 시스템과 같은 모양, P9zzf). 모든 Section을 한 SQL에 담고 기준 버전·Section 선택과 관계없다. 열은 `PROJECT_CODE`, `PROJECT_ID`, `REVISION_NAME`(PR System만), `SECTION_KEY`, `ITEM_NAME`, `INPUT_KEY`, `VALUE_SEQ`, `INPUT_DATA`(`VALUE_TEXT`의 별칭)이고 이 순서로 정렬한다. 다중 값은 `VALUE_SEQ`마다 1행이다. 값이 없는 Registration은 빈 행으로 나온다. Registration이 따르는 버전에 있는 Input만 나온다(`IN_VERSION_YN = 'Y'`. 값이 버전에서 빠진 Input에만 남은 Registration은 나오지 않는다). "등록 완료만"도 똑같이 적용된다.
+  - 값 목록 SQL은 `V_REG_VALUE`에서 그 System의 값을 값 1개당 1행으로 고른다(기존 시스템과 같은 모양, P9zzf). 모든 Section을 한 SQL에 담고 기준 버전·Section 선택과 관계없다. 열은 `PROJECT_CODE`, `PROJECT_ID`, `REVISION_NAME`(PR System만), `SECTION_KEY`, `INPUT_GROUP_NAME`(화면 구역 이름, P9zzs), `ITEM_NAME`, `INPUT_KEY`, `VALUE_SEQ`, `INPUT_DATA`(`VALUE_TEXT`의 별칭)이고 `INPUT_GROUP_NAME`을 뺀 이 순서로 정렬한다. 다중 값은 `VALUE_SEQ`마다 1행이다. 값이 없는 Registration은 빈 행으로 나온다. Registration이 따르는 버전에 있는 Input만 나온다(`IN_VERSION_YN = 'Y'`. 값이 버전에서 빠진 Input에만 남은 Registration은 나오지 않는다). "등록 완료만"도 똑같이 적용된다.
 - **기준 정보**: Sub Category 타입, Project 확장 속성, 팀별 과제명·관련 팀 일괄 관리, 코드를 다룬다.
   - Sub Category 타입: **User Defined**(`USER_DEFINED`, 목록 쿼리 없음)는 마이그레이션으로 제공하며, 이름만 바꿀 수 있고 삭제할 수 없다. 기준 정보 화면에서 새로 추가하는 타입은 모두 목록형이므로 목록 쿼리가 반드시 있어야 한다. Section이 쓰고 있는 타입은 삭제할 수 없다.
   - Sub Category 타입의 이름은 코드처럼 겹칠 수 없다(대소문자만 다른 이름도 같은 이름으로 본다). 입력 정의 화면은 이름만 보여주고, 목록형 Section의 이름도 타입 이름에서 오기 때문이다. 추가와 이름 변경 모두에 적용한다.

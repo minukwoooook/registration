@@ -65,11 +65,13 @@ def build_long(system_code: str, scope: str, active_only: bool) -> str:
     order = ", ".join(
         f"v.{k}" for k in [*keys, "SECTION_KEY", "ITEM_NAME", "INPUT_KEY", "VALUE_SEQ"]
     )
+    # The zone on the input form (P9zzs) beside its Section; shown, not sorted by.
+    cols = order.replace("v.SECTION_KEY,", "v.SECTION_KEY, v.INPUT_GROUP_NAME,")
     where = f"v.SYSTEM_CODE = {_lit(system_code)}\n   AND v.IN_VERSION_YN = 'Y'"
     if active_only:
         where += "\n   AND v.STATUS = 'IN_PROGRESS'"
     return (
-        f"SELECT {order},\n"
+        f"SELECT {cols},\n"
         f"       v.VALUE_TEXT AS INPUT_DATA\n"
         f"  FROM R_V_REG_VALUE v\n"
         f" WHERE {where}\n"

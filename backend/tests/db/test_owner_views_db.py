@@ -253,6 +253,7 @@ def test_value_view_keeps_its_columns_and_adds_status_at_the_end(admin_conn):
         "PLM_CODE",
         "PROJECT_REVISION_ID",  # P9zzp: a key that survives a rename (ADR-0046)
         "PROJECT_STATUS",  # P9zzr
+        "INPUT_GROUP_NAME",  # P9zzs: the zone the value shows in (ADR-0047)
     ]
 
 
@@ -604,3 +605,157 @@ def test_owner_reads_the_project_status_in_every_view(api, project):
     register(api, pr["id"], project["id"], project["evt0"])
     for view in ("R_V_REG_SUMMARY", "R_V_REG_VALUE", "R_V_REG_PROJECT_REVISION"):
         assert set(_as_owner(f"SELECT PROJECT_STATUS FROM {view}")) == {("ONGOING",)}
+
+
+# --- INPUT_GROUP_NAME (P9zzs, ADR-0047) --------------------------------------------------------
+
+
+def _zones(conn, system_code: str) -> list[tuple]:
+    return [
+        (v["REVISION_NAME"], v["INPUT_KEY"], v["ITEM_NAME"], v["INPUT_GROUP_NAME"])
+        for v in _values(conn, system_code)
+    ]
+
+
+def test_input_group_name_is_the_zone_the_value_shows_in(api, admin_conn, project):
+    pr = publish_system(
+        api,
+        "PRSYS",
+        "PR",
+        section(
+            "common",
+            text_input("a"),
+            text_input("r1", inputGroup="Regression"),
+            text_input("r2", inputGroup="Regression"),
+            text_input("e1", inputGroup="Environment"),
+        ),
+        section("ud", text_input("b"), subcat="USER_DEFINED", name="Parts"),
+    )
+    r = register(api, pr["id"], project["id"], project["evt0"])
+    register(api, pr["id"], project["id"], project["evt1"])  # no values: the blank row
+    _save(
+        api,
+        r["id"],
+        [
+            {"inputKey": key, "item": None, "values": [key]}
+            for key in ("a", "r1", "r2", "e1")
+        ]
+        + [{"inputKey": "b", "item": "P1", "values": ["y"]}],
+        itemsAdded=[{"sectionKey": "ud", "name": "P1"}],
+    )
+
+    assert sorted(_zones(admin_conn, "PRSYS"), key=str) == sorted(
+        [
+            ("EVT0", "a", None, "Common"),
+            ("EVT0", "b", "P1", "Parts"),
+            ("EVT0", "e1", None, "Environment"),
+            ("EVT0", "r1", None, "Regression"),
+            ("EVT0", "r2", None, "Regression"),
+            ("EVT1", None, None, None),
+        ],
+        key=str,
+    )
+
+
+def test_input_group_name_follows_the_version_the_registration_follows(
+    api, admin_conn, project
+):
+    pr = publish_system(api, "PRSYS", "PR", section("common", text_input("a"), text_input("r")))
+    r = register(api, pr["id"], project["id"], project["evt0"])
+    _save(api, r["id"], [{"inputKey": "r", "item": None, "values": ["x"]}])
+    v1 = _rows(admin_conn, "SELECT SYS_VERSION_ID FROM R_REGISTRATION WHERE REG_ID = :r",
+               r=r["id"])[0]["SYS_VERSION_ID"]
+    v2 = _new_version(
+        api, pr["id"], section("common", text_input("a"), text_input("r", inputGroup="Regression"))
+    )
+    assert _zones(admin_conn, "PRSYS") == [("EVT0", "r", None, "Common")]  # still on v1
+    _point(admin_conn, r["id"], v2)
+    assert _zones(admin_conn, "PRSYS") == [("EVT0", "r", None, "Regression")]
+    _point(admin_conn, r["id"], v1)
+    assert _zones(admin_conn, "PRSYS") == [("EVT0", "r", None, "Common")]
+
+
+def test_input_group_name_of_an_input_dropped_from_the_version_is_its_last_zone(
+    api, admin_conn, project
+):
+    pr = publish_system(
+        api, "PRSYS", "PR",
+        section("common", text_input("a"), text_input("old", inputGroup="G1")),
+    )
+    r = register(api, pr["id"], project["id"], project["evt0"])
+    _save(api, r["id"], [{"inputKey": "old", "item": None, "values": ["keep"]}])
+    _new_version(
+        api, pr["id"], section("common", text_input("a"), text_input("old", inputGroup="G2"))
+    )
+    v3 = _new_version(api, pr["id"], section("common", text_input("a")))
+    _point(admin_conn, r["id"], v3)
+
+    (row,) = _values(admin_conn, "PRSYS")
+    assert (row["INPUT_KEY"], row["IN_VERSION_YN"], row["INPUT_GROUP_NAME"]) == ("old", "N", "G2")
+
+
+def test_owner_reads_the_input_group_name(api, project):
+    pr = publish_system(
+        api, "PRSYS", "PR", section("common", text_input("a", inputGroup="Regression"))
+    )
+    r = register(api, pr["id"], project["id"], project["evt0"])
+    _save(api, r["id"], [{"inputKey": "a", "item": None, "values": ["x"]}])
+    assert _as_owner("SELECT INPUT_GROUP_NAME FROM R_V_REG_VALUE") == [("Regression",)]
+
+
+def test_input_group_name_falls_back_to_common_and_skips_a_draft(api, admin_conn, project):
+    pr = publish_system(
+        api, "PRSYS", "PR",
+        section("common", text_input("a"), text_input("old", inputGroup="G1")),
+    )
+    r = register(api, pr["id"], project["id"], project["evt0"])
+    _save(api, r["id"], [{"inputKey": "old", "item": None, "values": ["keep"]}])
+    _new_version(api, pr["id"], section("common", text_input("a"), text_input("old")))
+    v3 = _new_version(api, pr["id"], section("common", text_input("a")))
+    _point(admin_conn, r["id"], v3)
+    assert _zones(admin_conn, "PRSYS") == [("EVT0", "old", None, "Common")]  # last: no group
+
+    rd = api.post(f"/api/v1/admin/systems/{pr['id']}/draft", headers=ADMIN)
+    assert rd.status_code == 201, rd.json()
+    assert put_draft(
+        api, pr["id"], section("common", text_input("a"), text_input("old", inputGroup="G3"))
+    ).status_code == 200
+    assert _zones(admin_conn, "PRSYS") == [("EVT0", "old", None, "Common")]  # Draft not read
+
+
+def test_input_group_name_of_an_item_section_follows_its_name_in_the_version(
+    api, admin_conn, project
+):
+    pr = publish_system(
+        api, "PRSYS", "PR",
+        section("common", text_input("a")),
+        section("ud", text_input("b"), text_input("gone"), subcat="USER_DEFINED", name="Parts"),
+    )
+    r0 = register(api, pr["id"], project["id"], project["evt0"])
+    r1 = register(api, pr["id"], project["id"], project["evt1"])
+    for reg in (r0, r1):
+        _save(
+            api, reg["id"],
+            [{"inputKey": "b", "item": "P1", "values": ["y"]},
+             {"inputKey": "gone", "item": "P1", "values": ["z"]}],
+            itemsAdded=[{"sectionKey": "ud", "name": "P1"}],
+        )
+    v2 = _new_version(
+        api, pr["id"],
+        section("common", text_input("a")),
+        section("ud", text_input("b"), subcat="USER_DEFINED", name="Blocks"),
+    )
+    _point(admin_conn, r1["id"], v2)
+
+    rows = [
+        (v["REVISION_NAME"], v["INPUT_KEY"], v["IN_VERSION_YN"], v["SECTION_NAME"],
+         v["INPUT_GROUP_NAME"])
+        for v in _values(admin_conn, "PRSYS")
+    ]
+    assert sorted(rows) == [
+        ("EVT0", "b", "Y", "Parts", "Parts"),
+        ("EVT0", "gone", "Y", "Parts", "Parts"),
+        ("EVT1", "b", "Y", "Blocks", "Blocks"),
+        # an Input dropped from a Section still in the version: the row's SECTION_NAME
+        ("EVT1", "gone", "N", "Blocks", "Blocks"),
+    ]

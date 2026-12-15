@@ -33,6 +33,22 @@ class ExtItem(CamelModel):
     values: dict[str, list[str]]
 
 
+class ExtGroupItem(CamelModel):
+    name: str
+    values: dict[str, list[str]]
+
+
+class ExtGroup(CamelModel):
+    """One zone of the input form with its values (P9zzs, ADR-0047). Common and Input Groups
+    carry `values` (items None); an Item Section carries `items` (values None)."""
+
+    name: str
+    section_key: str
+    subcat_type: str | None
+    values: dict[str, list[str]] | None
+    items: list[ExtGroupItem] | None
+
+
 class ExtRegistration(CamelModel):
     project_id: int  # ours, never changes; a Project Code may repeat (ADR-0044)
     project_code: str
@@ -50,6 +66,7 @@ class ExtRegistration(CamelModel):
     updated_at: datetime
     values: dict[str, list[str]]  # common Section, every Input Key an array
     items: list[ExtItem]
+    groups: list[ExtGroup]  # the same values by the zones of the Registration's version
 
 
 class ExtRegistrationList(CamelModel):
@@ -67,6 +84,7 @@ class ExtInput(CamelModel):
     type: InputType
     required: bool
     multi: bool
+    input_group_name: str  # the zone the Input shows in (P9zzs)
 
 
 class ExtSection(CamelModel):

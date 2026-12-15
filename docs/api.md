@@ -183,7 +183,7 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 | `GET /ext/systems/{systemCode}/registrations?status=&updatedSince=` | 그 System의 Registration 목록과 값. `status`는 여러 번 줄 수 있고(`INCOMPLETE`, `IN_PROGRESS`, `DONE`, `DEACTIVATED`), 없으면 `IN_PROGRESS`만 돌려준다. `status=ALL`은 4개 상태 전부다(P9zzq). `ALL`은 혼자서만 쓰고, 다른 상태와 함께 주면 400 `VALIDATION_FAILED`(`{ field: "status", reason: "ALL_WITH_OTHERS" }`)다. `updatedSince`(ISO 8601, 시간대 없음)를 주면 값·상태·지원 기간, 또는 그 Project(종료·재개, 이름, PRA Date 등, P9zzr)가 그 시각 이후(같은 시각 포함)에 바뀐 건만 돌려준다. 알 수 없는 상태나 틀린 시각 형식은 400 `VALIDATION_FAILED`다. |
 | `GET /ext/systems/{systemCode}/registration?projectId=\|plmCode=\|projectCode=(&projectName=)&revision=` | 단건 확인. 상태에 상관없이 그 Registration을 목록의 한 건과 같은 모양으로 돌려주고, 없으면 404다. Project는 `projectId`(우리 Project ID), `plmCode`(PLM Project Code), `projectCode`(`PROJECT_CODE`의 현재 값, 선택 `projectName`과 함께) 중 **정확히 하나**로 가리킨다. `projectName`은 Project NickName이다. `projectCode`·`projectName`은 대소문자와 앞뒤 공백을 무시한다. 빈 값(공백만 포함)은 주지 않은 것과 같다. 키가 없거나 둘 이상이거나 `projectName`만 주면 400 `VALIDATION_FAILED`(`{ field: "project", reason: "ONE_KEY_REQUIRED" }`), `projectCode`만으로 여러 Project가 찾아지면 409 `RULE_VIOLATION`(`{ field: "projectCode", reason: "AMBIGUOUS" }`)다([ADR-0044](adr/0044-project-code-not-unique.md)). PR System에 `revision`이 없거나 P System에 `revision`이 있으면 400 `VALIDATION_FAILED`다(P9zzm). |
 | `GET /ext/systems/{systemCode}/registrations/{projectCode}?revision=` | 단건 확인(호환용). 위 경로에 `projectCode`만 준 것과 같다. 그 코드의 Project가 여럿이면 409 `RULE_VIOLATION`(reason `AMBIGUOUS`)이다. |
-| `GET /ext/systems/{systemCode}/inputs` | 최신 발행 버전의 Section·Input 정의. 발행된 버전이 없으면 `versionNo: null`, `sections: []`. |
+| `GET /ext/systems/{systemCode}/inputs` | 최신 발행 버전의 Section·Input 정의. 발행된 버전이 없으면 `versionNo: null`, `sections: []`. Input마다 `inputGroupName`(화면 구역 이름, 아래 `groups`의 `name`과 같은 규칙, P9zzs)이 있다. |
 | `GET /ext/systems` | 모든 System(사용 중지 포함), System Code 순(P9zzl). 한 건은 `systemCode`, `systemName`, `scope`, `systemGroup`(없으면 null), `inUse`(사용 여부). 필터와 증분 조회는 없다. |
 | `GET /ext/projects` | 이 시스템에서 관리하는 Project(`R_PROJECT`) 전체, Project Code 순(P9zzk). 필터와 증분 조회는 없다. |
 | `GET /ext/projects/systems?projectId=\|plmCode=\|projectCode=(&projectName=)&status=` | 그 Project에 등록된 System과 Registration(P9zzo). Project 지정과 그 오류(400·404·409)는 단건 확인과 같다. `status`는 여러 번 줄 수 있고, 없으면 **모든 상태**를 돌려준다. `status=ALL`도 모든 상태이고, 다른 상태와 함께 주면 400(`ALL_WITH_OTHERS`, 목록과 같음). 알 수 없는 상태는 400 `VALIDATION_FAILED`. 응답은 `{ project: { projectId, projectCode, projectName, plmCode, status }, systems: [ { systemCode, systemName, scope, systemGroup, registrations: [ { revision, projectRevisionId, status, missingCount, supportStart, supportEnd, versionNo, updatedAt } ] } ] }`. System Code 순, Registration은 Revision 이름 순이고 P System은 `revision: null` 1건이다. `project.status`는 Project Status(`ONGOING`/`CLOSED`, P9zzr)다. Registration 필드는 목록의 한 건과 같고 입력 값은 넣지 않는다(값은 단건 확인으로 받는다). 등록된 System이 없으면 `systems: []`. |
@@ -191,6 +191,10 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 - 값은 Input Key마다 **문자열 배열**이다(단일 값도 배열, 다중 값은 `VALUE_SEQ` 순서). 값이 없는 Input은 키가 없다. 버전에서 빠진 Input의 값과 삭제된 Item의 값은 넣지 않는다. Link 값은 들어간다.
 - `projectCode`, `revision`은 현재 값이다. 바뀌면 이전 값으로는 찾을 수 없다. 단건 조회의 PLM Project Code는 대소문자를 그대로 비교하고, Project Code와 Project NickName은 대소문자와 앞뒤 공백을 무시하며(P9zzm), `revision`은 저장 규칙대로 정규화해 찾는다(`evt 1` → `EVT1`).
 - Registration 한 건에는 `projectId`(우리 Project ID, 바뀌지 않는다), `projectCode`, `projectName`(NickName), `plmCode`(없으면 null), `projectStatus`(Project Status `ONGOING`/`CLOSED`, P9zzr. 같은 건의 `status`는 Registration Status)가 있다. Project Code는 여러 Project가 같이 쓸 수 있으므로 Project를 구분할 때는 `projectId`를 쓴다(P9zzm, [ADR-0044](adr/0044-project-code-not-unique.md)). `projectRevisionId`는 그 Revision(Project 안의 Revision 하나)의 키로, Revision 이름이 바뀌어도 그대로다. P System은 null이다(P9zzp, [ADR-0046](adr/0046-project-revision-id-for-owners.md)).
+- **`groups`**(P9zzs, [ADR-0047](adr/0047-zone-name-for-owners.md)): Registration 한 건의 값을 화면(S5) 구역대로 담은 배열이다. 기존 `values`·`items`와 같은 값을 한 번 더 담으며, 그 둘은 그대로 있다. 구역 하나는 `{ name, sectionKey, subcatType, values, items }`다.
+  - 순서는 화면과 같다: `Common` → Input Group(공통 Section의 Input 순서상 처음 나오는 순서) → Item별 Input Group(Section 순서). 그 Registration이 따르는 버전(`versionNo`)에 Input이 하나 이상 있는 구역만 넣고, 값이 없어도 구역은 나온다.
+  - `name`은 구역 이름이다: `Common`, Input Group 이름, Item별 Input Group의 Section 이름. 담당자 View의 `INPUT_GROUP_NAME`과 같다. `sectionKey`는 그 구역 Input의 Section Key라 `Common`과 Input Group은 공통 Section의 키다. `subcatType`은 Item별 구역이면 Sub Category 타입, 아니면 `null`이다.
+  - Item 없는 구역(`Common`, Input Group)은 `values`에 값을 담고 `items: null`이다. Item별 구역은 `items: [ { name, values } ]`(값이 있는 Item만, Item 이름 순)이고 `values: null`이다. 값 규칙은 위 `values`와 같다.
 - 목록·단건 조회는 읽기 전용 트랜잭션 하나에서 읽으므로, 목록과 값은 같은 시점의 것이다.
 - Project 목록의 한 건: `projectId`, `projectCode`, `projectName`(NickName), `productTypeCode`, `productTypeName`(Product Type 테이블에 없으면 null), `plmCode`, `plmName`, `praDate`, `source`(`ERP`/`LOCAL`), `plmLinked`(`source`가 `ERP`이면 true. 생성·편집 때의 판단이고 지금 전사 행이 있는지는 보지 않는다), `status`(Project Status `ONGOING`/`CLOSED`), `createdAt`, `updatedAt`, `revisions`(Revision 이름, 허브와 같은 순서), `projectRevisions`(`[{ projectRevisionId, revisionName }]`, `revisions`와 같은 순서. 이름으로 저장하지 않고 키로 저장해 둔 Revision의 지금 이름을 찾는 데 쓴다, P9zzp). `updatedAt`은 Project 행을 편집할 때만 바뀌고 Revision·Related Team·Alias 변경에는 바뀌지 않는다. 시각은 DB 시각 그대로 시간대 없이 준다. System별로 등록된 Project와 그 값은 `/ext/systems/{systemCode}/registrations`로 받는다(모든 상태가 필요하면 `status=ALL`).
 - 증분 조회: `updatedSince`로는 삭제된 Registration을 알 수 없고, `status=IN_PROGRESS`와 함께 쓰면 DONE이나 DEACTIVATED로 바뀐 건이 빠진다. 증분으로 받으려면 모든 상태를 요청하고, 가끔 전체를 다시 받는다.
@@ -478,7 +482,14 @@ Input의 `inputGroup`이 바뀌면 `changes`에 `{ "kind": "INPUT_GROUP_CHANGED"
       "values": { "jira_key": ["ALPHA"], "regions": ["KR", "US"] },
       "items": [
         { "section": "blocks", "subcatType": "BLOCK", "name": "CPU",
-          "values": { "owner_mail": ["a@samsung.com"] } } ] } ] }
+          "values": { "owner_mail": ["a@samsung.com"] } } ],
+      "groups": [
+        { "name": "Common", "sectionKey": "common", "subcatType": null,
+          "values": { "jira_key": ["ALPHA"] }, "items": null },
+        { "name": "Regression", "sectionKey": "common", "subcatType": null,
+          "values": { "regions": ["KR", "US"] }, "items": null },
+        { "name": "Blocks", "sectionKey": "blocks", "subcatType": "BLOCK", "values": null,
+          "items": [ { "name": "CPU", "values": { "owner_mail": ["a@samsung.com"] } } ] } ] } ] }
 ```
 `values`는 공통 Section의 값, `items`는 Item별 Input Group의 Item마다 그 Item의 값이다. 단건 조회는 `registrations`의 한 건과 같은 모양에 `system`을 더한 것이다. `supportEnd`는 지원 종료일이 비어 있으면 PRA Date이고, 둘 다 없으면 `null`이다. `updatedAt`은 DB에 저장된 시각 그대로이고 시간대가 없다(DB 서버 시간대를 따른다). `updatedSince`도 시간대 없이 같은 기준으로 주고, 시간대를 붙이면 400 `VALIDATION_FAILED`다. 증분으로 받을 때는 이전 응답의 `updatedAt` 최댓값을 다시 넘긴다. 목록은 Project Code, Revision 순이고, `items`는 Section Key, Item 이름 순이다.
 
@@ -488,7 +499,8 @@ Input의 `inputGroup`이 바뀌면 `changes`에 `{ "kind": "INPUT_GROUP_CHANGED"
   "versionNo": 3,
   "sections": [
     { "key": "common", "name": "Common", "subcatType": null,
-      "inputs": [ { "key": "jira_key", "label": "Jira Project Key", "type": "TEXT", "required": true, "multi": false } ] },
+      "inputs": [ { "key": "jira_key", "label": "Jira Project Key", "type": "TEXT", "required": true, "multi": false, "inputGroupName": "Common" },
+                  { "key": "regions", "label": "Regions", "type": "DROPDOWN", "required": false, "multi": true, "inputGroupName": "Regression" } ] },
     { "key": "blocks", "name": "Blocks", "subcatType": "BLOCK",
-      "inputs": [ { "key": "owner_mail", "label": "Owner", "type": "TEXT", "required": false, "multi": false } ] } ] }
+      "inputs": [ { "key": "owner_mail", "label": "Owner", "type": "TEXT", "required": false, "multi": false, "inputGroupName": "Blocks" } ] } ] }
 ```
