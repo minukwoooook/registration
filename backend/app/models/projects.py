@@ -22,6 +22,14 @@ class ProjectStatus(StrEnum):
 # --- ERP (read-only views) -------------------------------------------------------------------
 
 
+class RegisteredProject(CamelModel):
+    """A Project of ours on an ERP row: its ID, Project Code and NickName."""
+
+    id: int
+    code: str
+    name: str
+
+
 class ErpProjectOut(CamelModel):
     code: str
     name: str | None  # the company table has Projects without a name
@@ -29,7 +37,8 @@ class ErpProjectOut(CamelModel):
     plm_name: str | None
     product_type: str | None
     pra_date: date | None = None
-    registered_project_id: int | None = None
+    # Several Projects may share the row's PLM code (ADR-0048), by ID.
+    registered_projects: list[RegisteredProject] = []
 
 
 class ErpSearchOut(CamelModel):

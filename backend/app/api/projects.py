@@ -81,21 +81,7 @@ def _checked_write(conn: oracledb.Connection, write, p, project_id: int | None):
         return write()
     except oracledb.IntegrityError:
         _check_code_name_free(conn, p.code, p.name, project_id)
-        if p.plm_code:
-            _check_plm_code_free(conn, p.plm_code, project_id)
         raise
-
-
-def _check_plm_code_free(conn: oracledb.Connection, plm_code: str, project_id: int | None) -> None:
-    """An ERP row is registered once (ADR-0027)."""
-    existing = projects.id_by_plm_code(conn, plm_code)
-    if existing is not None and existing != project_id:
-        raise ApiError(
-            409,
-            "RULE_VIOLATION",
-            "Another Project already uses this PLM Project Code",
-            [{"field": "plmCode", "reason": "IN_USE", "detail": str(existing)}],
-        )
 
 
 def _check_locked(current: dict, new: dict, erp_values: dict | None) -> None:
@@ -144,7 +130,7 @@ def by_plm_name(
             [{"field": "name", "reason": "REQUIRED"}],
         )
     rows = erp.by_plm_name(conn, name)
-    linked = {r.registered_project_id for r in rows if r.registered_project_id is not None}
+    linked = {p.id for r in rows for p in r.registered_projects}
     ids = sorted(set(projects.ids_by_plm_name(conn, name)) | linked)
     return PlmNameOut(project_ids=ids, erp_rows=rows)
 
@@ -178,8 +164,6 @@ def create(
     elif values is not None:
         body.source = "ERP"  # typed in by hand, but it is a company Project (ADR-0027)
     _check_code_name_free(conn, body.code, body.name, None)
-    if body.plm_code:
-        _check_plm_code_free(conn, body.plm_code, None)
     project_id = _checked_write(
         conn, lambda: projects.insert(conn, body, user.user_id), body, None
     )  # Related Teams: ADMIN maps them later
@@ -210,8 +194,6 @@ def update(
         )
     old_pra = p.pra_date
     attrs = changes.pop("attrs", None)
-    if changes.get("plm_code") and changes["plm_code"] != p.plm_code:
-        _check_plm_code_free(conn, changes["plm_code"], project_id)
     for field, value in changes.items():
         if field == "name" and value is None:
             continue

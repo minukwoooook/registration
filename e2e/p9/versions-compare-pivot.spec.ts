@@ -275,7 +275,10 @@ test("the copied PIVOT SQL gives one wide row per Registration to the owner acco
   const longSql = await page.evaluate(() => navigator.clipboard.readText());
   const long = await queryAsOwner(longSql);
   expect(long.columns.at(-1)).toBe("INPUT_DATA");
-  expect(long.rows.map((r) => [r[2], r[5], r[7]])).toEqual([
+  // by name: P9zzs put INPUT_GROUP_NAME beside SECTION_KEY and shifted the positions
+  const col = (name: string) => long.columns.indexOf(name);
+  const [rev, key, data] = [col("REVISION_NAME"), col("INPUT_KEY"), col("INPUT_DATA")];
+  expect(long.rows.map((r) => [r[rev], r[key], r[data]])).toEqual([
     ["EVT0", "jira", "J-1"],
     ["EVT0", "path", "/p"],
     ["EVT1", "jira", "J-2"],

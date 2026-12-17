@@ -71,10 +71,12 @@ describe("ProjectInfoCard", () => {
     expect(screen.queryByText("Close this Project?")).not.toBeInTheDocument();
   });
 
-  it("shows the project with its PLM name, NickName and attributes", () => {
+  it("shows the project under its code, with NickName, PLM name and attributes", () => {
     show();
-    expect(screen.getByRole("heading", { name: "A-Chip Platform" })).toBeInTheDocument();
+    // The code, not the PLM name: Projects may share a PLM Project (ADR-0048).
+    expect(screen.getByRole("heading", { name: "PRJ1" })).toBeInTheDocument();
     expect(screen.getByText("A-Chip")).toBeInTheDocument();
+    expect(screen.getByText("A-Chip Platform").parentElement).toHaveTextContent("PLM Project Name");
     expect(screen.queryByText(/공통명/)).not.toBeInTheDocument();
     expect(screen.getByText("SoC")).toBeInTheDocument();
     expect(screen.getByText("System LSI")).toBeInTheDocument();
@@ -83,10 +85,11 @@ describe("ProjectInfoCard", () => {
     expect(screen.queryByText(/Differs from PLM/)).not.toBeInTheDocument();
   });
 
-  it("falls back to the display name when there is no PLM name", () => {
-    show({ ...CARD, plmName: null });
-    expect(screen.getByRole("heading", { name: "A칩" })).toBeInTheDocument();
-    expect(screen.queryByText("A-Chip")).not.toBeInTheDocument();
+  it("keeps the code and NickName when there is no PLM name (a LOCAL Project)", () => {
+    show({ ...CARD, plmName: null, source: "LOCAL" });
+    expect(screen.getByRole("heading", { name: "PRJ1" })).toBeInTheDocument();
+    expect(screen.getByText("A-Chip")).toBeInTheDocument();
+    expect(screen.getByText(/^PLM Project Name/)).toHaveTextContent("PLM Project Name ─");
   });
 
   it("shows no related teams or team aliases (ADMIN maps them in 기준 정보)", () => {

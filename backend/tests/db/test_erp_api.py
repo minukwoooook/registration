@@ -45,7 +45,7 @@ def test_search_by_nickname(api, erp):
         "plmName": "A-Chip Platform",
         "productType": "SOC",
         "praDate": "2026-12-15",  # the PRA Date the new Project form starts from
-        "registeredProjectId": None,
+        "registeredProjects": [],
     }
     got = api.get("/api/v1/erp/projects?q=b-sens", headers=PM).json()["items"]
     assert [(p["code"], p["praDate"]) for p in got] == [("PRJ2", None)]
@@ -116,13 +116,46 @@ def test_search_marks_only_the_row_of_our_plm_code(api, erp, admin_conn):
     add_erp_project(admin_conn, "PRJ1", "Uly", plm_code="PLM-0013")
     ours = _register_prj1(api)
     got = api.get("/api/v1/erp/projects?q=plm-001", headers=PM).json()["items"]
-    assert [p["registeredProjectId"] for p in got] == [ours["id"], None]
+    assert [p["registeredProjects"] for p in got] == [
+        [{"id": ours["id"], "code": "PRJ1", "name": "A-Chip"}],
+        [],
+    ]
 
 
 def test_search_marks_projects_already_registered_whatever_our_code(api, erp):
     ours = _register_prj1(api, "MY-PRJ1")
     got = api.get("/api/v1/erp/projects?q=chip", headers=PM).json()["items"]
-    assert got[0]["registeredProjectId"] == ours["id"]
+    assert [r["id"] for r in got[0]["registeredProjects"]] == [ours["id"]]
+
+
+def _register_twice(api):
+    """Two Projects of the PLM-0012 row (ADR-0048)."""
+    first = _register_prj1(api, "PRJ1")
+    second = create_project(
+        api, "PRJ1-B", "A-Chip B", source="ERP", plmCode="PLM-0012", plmName="A-Chip Platform"
+    )
+    return [
+        {"id": first["id"], "code": "PRJ1", "name": "A-Chip"},
+        {"id": second["id"], "code": "PRJ1-B", "name": "A-Chip B"},
+    ]
+
+
+def test_a_row_used_by_two_projects_is_listed_once_with_both(api, erp):
+    both = _register_twice(api)
+    got = api.get("/api/v1/erp/projects?q=", headers=PM).json()
+    assert [p["plmCode"] for p in got["items"]] == ["PLM-0012", "PLM-PRJ2"]
+    assert got["total"] == 2
+    assert got["items"][0]["registeredProjects"] == both
+    assert got["items"][1]["registeredProjects"] == []
+
+
+def test_the_row_limit_counts_erp_rows_not_projects(api, admin_conn, erp):
+    for i in range(25):
+        add_erp_project(admin_conn, f"Z{i:02}", f"Zed {i}", plm_code=f"PLM-Z{i:02}")
+    _register_twice(api)
+    got = api.get("/api/v1/erp/projects?q=", headers=PM).json()
+    codes = [p["plmCode"] for p in got["items"]]
+    assert (len(codes), len(set(codes)), got["total"]) == (20, 20, 27)
 
 
 def test_no_single_row_lookup_by_code(api, erp):
@@ -178,13 +211,19 @@ def test_get_one_row_by_plm_code(api, erp):
     assert got.status_code == 200
     assert got.json()["code"] == "PRJ1"
     assert got.json()["plmName"] == "A-Chip Platform"
-    assert got.json()["registeredProjectId"] is None
+    assert got.json()["registeredProjects"] == []
 
 
 def test_get_by_plm_code_marks_a_registered_row(api, erp):
     pid = _register_prj1(api)["id"]
     got = api.get("/api/v1/erp/projects/by-plm-code/PLM-0012", headers=PM).json()
-    assert got["registeredProjectId"] == pid
+    assert [r["id"] for r in got["registeredProjects"]] == [pid]
+
+
+def test_get_by_plm_code_lists_every_project_of_the_row(api, erp):
+    both = _register_twice(api)
+    got = api.get("/api/v1/erp/projects/by-plm-code/PLM-0012", headers=PM).json()
+    assert (got["plmCode"], got["registeredProjects"]) == ("PLM-0012", both)
 
 
 def test_get_by_unknown_plm_code_is_404(api, erp):

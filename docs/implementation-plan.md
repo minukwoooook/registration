@@ -97,7 +97,8 @@ flowchart LR
     P9zzp --> P9zzq[P9zzq 외부 API status=ALL]
     P9zzq --> P9zzr[P9zzr Project Status를 View·외부 API에]
     P9zzr --> P9zzs[P9zzs 구역 이름을 View·외부 API에]
-    P9zzs --> P10
+    P9zzs --> P9zzt[P9zzt PLM 코드 공유 · Project Code 제목]
+    P9zzt --> P10
     P10 --> P11[P11 배치 연동 · Airflow]
     P10 --> P12[P12 로그 파일 · 디버깅 로그]
 ```
@@ -239,6 +240,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 | P9zzq. 외부 조회 API `status=ALL` | [plan/P9zzq-ext-status-all.md](plan/P9zzq-ext-status-all.md) |
 | P9zzr. Project Status를 담당자 View·외부 조회 API에 (`PROJECT_STATUS`, `projectStatus`) | [plan/P9zzr-project-status-everywhere.md](plan/P9zzr-project-status-everywhere.md) |
 | P9zzs. 화면 구역 이름(Input Group)을 담당자 View·외부 조회 API에 (`INPUT_GROUP_NAME`, `groups`) | [plan/P9zzs-input-group-name-for-owners.md](plan/P9zzs-input-group-name-for-owners.md) |
+| P9zzt. 같은 PLM Project Code를 여러 Project가 쓰기 · Project 제목은 Project Code | [plan/P9zzt-plm-code-shared.md](plan/P9zzt-plm-code-shared.md) |
 
 ## P10. 이관 준비 · 전체 회귀
 

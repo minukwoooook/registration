@@ -2,6 +2,8 @@
 
 > **일부 대체됨**: "우리 PROJECT_CODE는 UNIQUE이므로 둘째부터는 다른 코드를 쓴다"는 [ADR-0044](0044-project-code-not-unique.md)에서 바뀌었다. 같은 코드의 Project는 NickName이 다르면 함께 등록할 수 있다.
 
+> **일부 대체됨**: "우리 `PROJECT.PLM_CODE`는 UNIQUE다"와 "PLM_CODE 중복 허용: 기각"은 [ADR-0048](0048-plm-code-shared-by-projects.md)에서 바뀌었다. 같은 PLM 코드를 여러 Project가 쓸 수 있다.
+
 > **일부 대체됨**: `PLM_PROJECT_CODE`는 [ADR-0035](0035-drop-plm-project-code.md)에서 지웠다. 이 문서의 'PLM Project Code'는 그 예전 값(PPC-0012)을 뜻한다.
 
 **배경**: Project 추가 폼을 PLM 기준으로 바꾸면서(P9m) 전사에서 고른 PLM 값은 잠그고 Project NickName(PROJECT_NAME)과 Project Code(PROJECT_CODE)는 사용자가 고칠 수 있게 했다. [ADR-0025](0025-erp-row-by-plm-code.md)는 "ERP 등록 검사·코드 변경 시 SOURCE는 PROJECT_CODE로 판단하고, 같은 코드의 변형은 한 Project"로 정했다. PROJECT_CODE를 고칠 수 있으면 이 판정이 맞지 않는다. 회사의 다른 데이터(Milestone 등)는 PROJECT_CODE로 관리하고, 보통 PLM_CODE와 PROJECT_CODE는 1:1이다.

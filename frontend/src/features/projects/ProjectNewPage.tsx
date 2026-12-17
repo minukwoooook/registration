@@ -27,12 +27,9 @@ const EMPTY: Fields = {
 // The searched values, in this order; the company table has rows without some of them.
 const erpLabel = (e: ErpProject) => [e.plmName, e.plmCode, e.name].filter(Boolean).join(" · ");
 const SEARCHED = "PLM Project Name, PLM Project Code, Project NickName";
-const IN_USE_MESSAGE: Record<string, string> = {
-  code: "Another Project already uses this Project Code and NickName",
-  plmCode: "This PLM Project Code is already in use",
-};
+const IN_USE_MESSAGE = "Another Project already uses this Project Code and NickName";
 // One option per ERP row: a code repeats for variants of a Project and the PLM code is unique
-// (ADR-0025). Keying by code left stale rows on screen.
+// in the company table (ADR-0025). Keying by code left stale rows on screen.
 const rowKey = (e: ErpProject, i: number) => e.plmCode ?? `${e.code}#${i}`;
 
 // S3 신규 모드 (/projects/new): pick an ERP Project to fill the form (its PLM values are locked
@@ -40,6 +37,11 @@ const rowKey = (e: ErpProject, i: number) => e.plmCode ?? `${e.code}#${i}`;
 // are required, except the two PLM values of a LOCAL one (PLM may not have it yet, P9zzj). The PRA Date starts from the ERP row's and is never locked (ADR-0028). Saving
 // opens the hub. `?plmCode=` starts with that ERP row chosen (a link from another system, P9s).
 // `?plmName=` opens the Project with that name, or starts with its ERP rows (P9zh).
+// A row may already back Projects of ours: they are listed, and saving another is allowed
+// (ADR-0048). Opening one keeps what was typed in this history entry for the way back.
+type Picked = { key: string; row: ErpProject };
+type Draft = { q: string; picked: Picked | null; local: boolean; fields: Fields };
+
 export function ProjectNewPage() {
   // The router keeps the page mounted when only the query changes (the menu, another link).
   return <NewProject key={useLocation().search} />;
@@ -47,19 +49,22 @@ export function ProjectNewPage() {
 
 function NewProject() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const draft = (location.state as { draft?: Draft } | null)?.draft;
   const [params] = useSearchParams();
   const linkedPlmCode = params.get("plmCode");
   // plmCode wins; an empty name is no link.
   const linkedPlmName = linkedPlmCode ? null : params.get("plmName")?.trim() || null;
   const lookups = useLookups();
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(draft?.q ?? "");
   const [open, setOpen] = useState(false);
-  const [picked, setPicked] = useState<{ key: string; row: ErpProject } | null>(null);
-  const [local, setLocal] = useState(false);
-  const [fields, setFields] = useState<Fields>(EMPTY);
-  const [inUse, setInUse] = useState<{ field: string; id: string } | null>(null);
+  const [picked, setPicked] = useState<Picked | null>(draft?.picked ?? null);
+  const [local, setLocal] = useState(draft?.local ?? false);
+  const [fields, setFields] = useState<Fields>(draft?.fields ?? EMPTY);
+  const [inUse, setInUse] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [seeded, setSeeded] = useState(false);
+  // A kept draft wins over the link's row or name.
+  const [seeded, setSeeded] = useState(!!draft);
 
   // Empty q lists the first ERP Projects, so the box shows something before typing.
   const found = useQuery({
@@ -101,7 +106,7 @@ function NewProject() {
     onSuccess: (p) => navigate(`/projects/${p.id}`),
     onError: (e) => {
       const f = e instanceof ApiError ? e.fields.find((x) => x.reason === "IN_USE") : undefined;
-      setInUse(f ? { field: f.field ?? "code", id: f.detail ?? "" } : null);
+      setInUse(f ? (f.detail ?? "") : null);
       if (!f) setError(e.message);
     },
   });
@@ -146,7 +151,15 @@ function NewProject() {
     setFields({ ...EMPTY, code });
     setInUse(null);
   };
-  const alreadyRegistered = !local && picked?.row.registeredProjectId != null;
+  const registered = local ? [] : (picked?.row.registeredProjects ?? []);
+  // Replace this entry with the draft first, then go: the way back finds it.
+  const openKept = async (e: React.MouseEvent, id: number) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    const kept: Draft = { q, picked, local, fields };
+    await navigate(location, { replace: true, state: { draft: kept } });
+    await navigate(`/projects/${id}`);
+  };
   const editing = local || picked != null;
   // An ERP value is locked where the chosen row has one.
   const locked = (k: "productType" | "plmName" | "plmCode") => !local && !!picked?.row[k];
@@ -240,15 +253,27 @@ function NewProject() {
       {(linked.isError || (named.data && namedRows.length === 0)) && (
         <Alert type="warning" showIcon message="Not found in PLM" />
       )}
-      {alreadyRegistered && (
+      {registered.length > 0 && (
         <Alert
           type="info"
           showIcon
-          message="This PLM Project has already been added"
+          title={`This PLM Project is already used by ${registered.length} Project${
+            registered.length > 1 ? "s" : ""
+          }`}
           description={
-            <Link to={`/projects/${picked!.row.registeredProjectId}`}>
-              Open the existing Project
-            </Link>
+            <>
+              <ul style={{ margin: "4px 0", paddingLeft: 18 }}>
+                {registered.map((p) => (
+                  <li key={p.id}>
+                    <span>{[picked!.row.plmCode, p.code, p.name].join(" · ")}</span>{" "}
+                    <Link to={`/projects/${p.id}`} onClick={(e) => void openKept(e, p.id)}>
+                      Open
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              You can still add it with a different Project Code or NickName.
+            </>
           }
         />
       )}
@@ -329,15 +354,15 @@ function NewProject() {
               type="error"
               showIcon
               style={{ marginBottom: 12 }}
-              message={IN_USE_MESSAGE[inUse.field] ?? IN_USE_MESSAGE.code}
-              description={<Link to={`/projects/${inUse.id}`}>Open that Project</Link>}
+              message={IN_USE_MESSAGE}
+              description={<Link to={`/projects/${inUse}`}>Open that Project</Link>}
             />
           )}
           {error && <Alert type="error" showIcon style={{ marginBottom: 12 }} message={error} />}
           <Button
             type="primary"
             loading={save.isPending}
-            disabled={alreadyRegistered || !complete}
+            disabled={!complete}
             onClick={() => {
               setError(null);
               save.mutate();

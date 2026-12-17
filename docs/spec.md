@@ -143,7 +143,7 @@
   - 순서는 기한(D-값) 오름차순(기한 지남부터)이고, 기한이 없는 건은 뒤에 System 이름 순으로 둔다. 처음 2건만 보이고 [Show all to-dos]로 편다.
   - 남은 일이 없으면 "Nothing to enter or add in this range."라고 쓴다(모든 System이 추가되었다는 뜻이 아니다). 추가한 System이 하나도 없는 Project는 "No Systems added yet."라고 쓴다.
 - **Project 기준 보기(기본)**: Project 1개를 1줄로 보여준다. 열은 Project, Revision, 남은 일, PRA Date, System이다. 개수 열과 정렬은 두지 않는다(수는 요약에만 있다).
-  - Project 칸은 두 줄이다. 큰 글씨는 PLM Project Name(비어 있으면 아래 표시명)이고, 그 아래 작은 글씨는 표시명(조회자 팀의 Team Alias, 없으면 Project NickName)이다. Project Code는 쓰지 않는다. 그 아래에 Product Type과 진행 중/종료를 작게 쓴다.
+  - Project 칸은 두 줄이다. 큰 글씨는 Project Code이고, 그 아래 작은 글씨는 표시명(조회자 팀의 Team Alias, 없으면 Project NickName)이다. PLM Project Name은 쓰지 않는다([ADR-0048](adr/0048-plm-code-shared-by-projects.md)). 그 아래에 Product Type과 진행 중/종료를 작게 쓴다.
   - **Project 이름**을 누르면 Project 허브로 이동한다. 행 전체를 누르는 동작과 펼침 영역은 두지 않는다. 필터, 상세 필터·현황 요약의 펼침, 스크롤 상태는 URL에 보관하고, 허브의 [Project Systems]로 돌아오면 복원한다.
   - Revision 칸은 이 Project의 Revision 이름만 나열한다(상태를 넣지 않는다). 없으면 "No Revisions added".
   - PRA Date는 `YYYY-MM-DD`(없으면 "PRA not set")이고, 지났으면 아래에 "PRA passed"를 쓴다. 열 머리의 도움말은 PRA Date가 지원 기간의 기본 종료일임을 설명한다(4장 '지원 기간').
@@ -165,7 +165,7 @@
   - 입력 항목(순서대로)은 Product Type, PLM Project Name, PLM Project Code, Project NickName, Project Code, PRA Date(달력)이다. ERP는 6개 모두 필수다. LOCAL은 PLM Project Name과 PLM Project Code를 비워 둘 수 있다(PLM에 아직 Project가 없을 때). 나중에 PLM에 생기면 허브의 편집에서 채우고, 그 PLM Project Code가 전사에 있으면 ERP가 된다(아래 '편집'). [P9zzj](plan/P9zzj-local-optional-plm.md)
   - PRA Date는 지원 기간의 기본 종료일이다(4장 '지원 기간'). 전사 행을 고르면 그 행의 PRA로 미리 채우고 고칠 수 있다(잠그지 않는다). 전사 값이 비어 있으면 빈 달력이고 입력해야 저장된다. [ADR-0028](adr/0028-support-end-by-project-pra-date.md)
   - 전사 행을 고르면 Product Type, PLM Project Name, PLM Project Code는 전사 값으로 고정되고(그 칸의 전사 값이 비어 있으면 입력한다), Project NickName과 Project Code는 고칠 수 있다.
-  - 전사 행이 이미 등록되었는지는 PLM Project Code로 판단한다. 같은 PLM Project Code는 두 Project가 쓸 수 없다(비어 있는 것은 여럿이어도 된다). Project Code는 여러 Project가 함께 쓸 수 있고, Project Code + Project NickName 조합은 한 Project만 쓸 수 있다(둘 다 대소문자와 앞뒤 공백을 무시한다. 공백뿐인 값은 비어 있는 것과 같다). [ADR-0044](adr/0044-project-code-not-unique.md)
+  - 전사 행이 이미 등록되었는지는 PLM Project Code로 판단한다. 같은 PLM Project Code는 여러 Project가 쓸 수 있다. 이미 등록된 전사 행을 고르면 그 Project들을 안내하지만 저장은 막지 않는다([ADR-0048](adr/0048-plm-code-shared-by-projects.md)). Project Code는 여러 Project가 함께 쓸 수 있고, Project Code + Project NickName 조합은 한 Project만 쓸 수 있다(둘 다 대소문자와 앞뒤 공백을 무시한다. 공백뿐인 값은 비어 있는 것과 같다). [ADR-0044](adr/0044-project-code-not-unique.md)
   - Milestone·Revision 후보·알람은 우리 Project Code로 전사 데이터를 찾는다. Project Code를 전사와 다르게 고치면 그 Project에는 전사 Milestone이 없다. 같은 Project Code의 Project는 전사 Milestone을 공유한다(임시, [README.md](README.md#미결-사항)). Related Team은 자동으로 정하지 않는다. 생성 직후에는 비어 있고, ADMIN이 매핑하면 그때부터 그 팀의 "내 팀" Project가 된다.
 - 전사 Project에서 가져온 값과 전사의 현재 값이 다르면 "Differs from PLM"를 표시하고 [Compare & resync](대화상자 확인 버튼 "Update from PLM")를 제공한다. [ADR-0003](adr/0003-snapshot-erp-project.md)
 - 상단에 [Project Systems]를 둔다(PM 화면은 영어, [ADR-0040](adr/0040-pm-screens-in-english.md)). 누르면 목록의 필터, 상세 필터·현황 요약의 펼침, 스크롤이 복원된다.
@@ -191,7 +191,7 @@
   - S1 남은 일 카드: 추가 필요는 위 상세 문장(Revision 이름은 카드 제목에 있으므로 붙이지 않는다), 알람과 선행 누락이 함께면 상세 문장 뒤에 ` · Required by <후행 이름>`을 붙인다. 입력 필요는 `N required fields left`(N이 0이면 `Needs input`)이고, 알람이 도래했으면 ` · <기한>`을 붙인다.
 - Revision 이름 후보는 EVT0·EVT1(어느 Project에나 늘 보인다)과 전사 목록이다. 정규화한 이름이 같으면 한 번만 보이고, 이미 추가된 Revision은 고를 수 없다. 후보에 없으면 목록 아래의 입력칸에 직접 입력한다. 저장할 때 대문자로 바꾸고 공백을 없앤다('evt 1' → 'EVT1'). 전사 Milestone과 맞출 때는 전사 쪽 이름도 같은 방식으로 정규화한다.
 - Project Code 변경은 코드와 이력만 바꾸고 SOURCE는 바꾸지 않는다. 바꾼 코드와 이 Project의 NickName 조합을 이미 다른 Project가 쓰고 있으면 막고, 그 Project로 가는 링크를 보여준다. NickName을 고칠 때도 같은 조합 검사로 막는다. System 담당자에게 따로 알리지는 않는다.
-- 연결된 전사 행은 우리 PLM Project Code와 같은 PLM_CODE의 행이다(전사 Table에는 같은 PROJECT_CODE의 변형 행이 여러 개 있을 수 있고 PLM_CODE가 유일하다). 비교·재동기화는 그 행과만 한다. PLM Project Code는 연결 키라 비교하지 않는다. 그 행이 없으면 비교하지 않고 "PLM Project Code not found in PLM"를 안내한다. [ADR-0025](adr/0025-erp-row-by-plm-code.md)
+- 연결된 전사 행은 우리 PLM Project Code와 같은 PLM_CODE의 행이다(전사 Table에는 같은 PROJECT_CODE의 변형 행이 여러 개 있을 수 있고 PLM_CODE가 유일하다). 비교·재동기화는 그 행과만 한다. 같은 PLM Project Code의 Project가 여럿이면 각자 그 행과 비교한다([ADR-0048](adr/0048-plm-code-shared-by-projects.md)). PLM Project Code는 연결 키라 비교하지 않는다. 그 행이 없으면 비교하지 않고 "PLM Project Code not found in PLM"를 안내한다. [ADR-0025](adr/0025-erp-row-by-plm-code.md)
   - 전사 값과 비교·재동기화하는 필드는 PLM Project Name, Product Type, PRA Date다. PRA Date는 편집에서도 늘 고칠 수 있고 필수다(비울 수 없다). 전사 PRA가 비어 있으면 PRA Date는 비교하지 않는다. Project NickName과 Project Code는 우리 값이라 비교하지 않는다.
   - 편집: ERP Project의 Product Type, PLM Project Name, PLM Project Code는 연결된 전사 행에 값이 있으면 고칠 수 없고 [재동기화]로만 바뀐다. 전사 행을 찾지 못하면 모두 고칠 수 있다(PLM Project Code를 고쳐 다시 연결한다). LOCAL은 모두 고칠 수 있고, PLM Project Code를 전사에 있는 값으로 바꾸면 ERP가 된다(우리 값은 덮어쓰지 않고 차이는 "전사 값과 다름"으로 보인다). [ADR-0027](adr/0027-erp-link-by-plm-code-free-project-code.md)
 - Revision 이름은 바꿀 수 있고 이력을 남긴다.
@@ -307,7 +307,7 @@
   - `:project_code`·`:revision`은 샘플의 값이다. `:in_<key>`는 그 Project(·Revision)에 이 System의 Registration이 있으면 저장된 값으로 미리 채우고, 없으면 비운다. ADMIN이 테스트용으로 고칠 수 있고 저장하지 않는다. 빈 값은 NULL이다.
 - 결과는 최신값(`HEALTH_LATEST`)과 이력(`HEALTH_HIST`, 90일)으로 저장한다.
 - FAIL이 **연속 2회** 나면 System Owner에게 메일을 보낸다. 연속 횟수가 정확히 2가 되는 순간에만 보내고, 3회째부터는 보내지 않는다. OK나 WARN이 한 번이라도 나오면 연속 횟수를 0으로 되돌린다.
-  - 메일: 제목 `[상태 체크 오류] <Project>/<Revision> · <System 이름>`, 본문에 메시지, 연속 횟수, 마지막 체크 시각, 입력 화면 바로가기.
+  - 메일: 제목 `[상태 체크 오류] <Project>/<Revision> · <System 이름>`(Project 이름은 등록 완료 메일과 같음), 본문에 메시지, 연속 횟수, 마지막 체크 시각, 입력 화면 바로가기.
 - 체크 쿼리 자체의 실행 오류(타임아웃, SQL 오류)는 FAIL로 기록하고, 메시지에 "Check query failed: …"를 담는다. 단, 타임아웃으로 연결이 끊기면 그 실행 전체가 중단된다(api.md → `QUERY_REJECTED`).
 
 ## 6. Milestone 알람
@@ -322,7 +322,7 @@
 - 알람 대상은 **미등록이거나 INCOMPLETE인** System이다. Registration이 IN_PROGRESS, DONE, DEACTIVATED 중 하나가 되면 그 System의 알람을 멈춘다.
 - 화면 표시: 미등록 건은 "추가 필요"(추천 → System 추가 화면)로, INCOMPLETE 건은 "입력 필요"에 남은 날짜를 덧붙여(→ 입력 화면) 보여준다. Project System 현황에서는 행의 남은 일 카드로 나온다(2장 '남은 일'). 한 건이 입력 필요와 추가 필요로 중복되지 않는다.
 - 메일은 영어다([ADR-0040](adr/0040-pm-screens-in-english.md)). 제목 `[Action needed] Add <System> to <Project>/<Revision> by <Milestone> (D-<N>)`(P System은 Revision 생략), 본문은 "Please add or complete <System> for <Project>/<Revision>.", "Milestone <M>: <날짜> (D-<남은 일수>)"(당일이면 `D-day`), "Status: Not added" 또는 "Status: Needs input (<n> fields)"(1개면 `1 field`), 선행 목록 "Predecessors:", 마지막 줄 "Open: <링크>"다. 상태명은 화면과 같다.
-- 메일에는 선행 System의 상태와 딥링크를 넣는다. 미등록이면 `/projects/{id}/systems/new?revision={rev}&system={sid}`(P System이면 `revision` 생략), INCOMPLETE이면 `/registrations/{regId}`다. 제목과 본문의 Project 이름은 PLM Project Name을 쓴다(비면 Project NickName). 팀 Alias는 메일에 쓰지 않는다.
+- 메일에는 선행 System의 상태와 딥링크를 넣는다. 미등록이면 `/projects/{id}/systems/new?revision={rev}&system={sid}`(P System이면 `revision` 생략), INCOMPLETE이면 `/registrations/{regId}`다. 제목과 본문의 Project 이름은 `<Project Code> (<Project NickName>)`이다([ADR-0048](adr/0048-plm-code-shared-by-projects.md)). 팀 Alias는 메일에 쓰지 않는다.
 - 같은 대상(규칙, Project, Revision, 단계)의 메일은 수신자 전원을 한 통에 담는다(→ 메일 수신자).
 - `NOTI_LOG`의 UK(규칙, Project, Revision, 일수, 수신자)로 중복 발송을 막는다. P System은 Revision을 NULL로 기록해, 기준 Revision이 바뀌어도 같은 단계는 한 번만 보낸다.
 
@@ -433,9 +433,9 @@
   - `V_HR_USER`에 없거나 메일 주소가 없는 사람은 건너뛴다.
 - 상태 변경과 같은 트랜잭션에서 메일 발송 테이블에 INSERT한다. 기본은 건별 한 통이다. 일괄 적용(버전)·Link 동기화로 여러 건이 바뀌어도 건마다 한 통이다.
 - **Default System 자동 등록**(Project 생성, Revision 생성, "기존 진행 중 Project에 적용")으로 만들어지자마자 등록 완료가 된 건은 **수신자별, Project·Revision별로 묶어** 한 통으로 보낸다. 묶을 건이 그 수신자에게 1개뿐이면 건별 메일과 같다. 같은 요청에서 입력이 남아 INCOMPLETE로 만들어진 건은 묶음에 넣지 않고, 나중에 처음 등록 완료가 될 때 건별로 보낸다.
-  - 제목 `[Registered] <Project>/<Revision> · <N> Systems`(P System은 Revision 생략, Project 이름은 PLM Project Name). 본문 제목은 `<N> Systems`, 그 아래 "These Systems are now Registered.", 버튼은 [Open Project], 목록 머리는 "Systems"다.
+  - 제목 `[Registered] <Project>/<Revision> · <N> Systems`(P System은 Revision 생략, Project 이름은 `<Project Code> (<Project NickName>)`). 본문 제목은 `<N> Systems`, 그 아래 "These Systems are now Registered.", 버튼은 [Open Project], 목록 머리는 "Systems"다.
   - 본문은 맨 위에 그 Project의 허브(`/projects/{projectId}`) 바로가기, 이어서 Project·Revision 요약과 System 이름 목록이다. 입력 값은 넣지 않는다.
-- 제목은 `[Registered] <Project>/<Revision> · <System 이름>`(P System은 Revision 생략)이다. 메일 문구는 영어다([ADR-0040](adr/0040-pm-screens-in-english.md)): 배지 "Registered", 본문 "<System> is now Registered.", 버튼 [Open form], 맨 아래 "This email is sent automatically the first time a System becomes Registered." Project 이름은 PLM Project Name을 쓴다(비면 Project NickName).
+- 제목은 `[Registered] <Project>/<Revision> · <System 이름>`(P System은 Revision 생략)이다. 메일 문구는 영어다([ADR-0040](adr/0040-pm-screens-in-english.md)): 배지 "Registered", 본문 "<System> is now Registered.", 버튼 [Open form], 맨 아래 "This email is sent automatically the first time a System becomes Registered." Project 이름은 `<Project Code> (<Project NickName>)`이다.
 - 본문은 **HTML**이다(메일 인프라가 HTML 본문을 그대로 발송한다). 인라인 스타일과 표 레이아웃만 쓴다. 위에서 아래로 다음 순서다.
   1. 입력 화면 바로가기(`/registrations/{regId}`의 Direct Access URL)를 **맨 위**에 둔다.
   2. 한 줄 요약과 정보 표: Project, Revision(P System은 생략), System, Registered at(등록 완료 시각).

@@ -162,9 +162,10 @@ export function ProjectTable({ rows, productType, onLeave, onPreview, empty }: P
             render: (_, r) => (
               <div>
                 <Link to={`/projects/${r.projectId}`} onClick={onLeave} className="reg-work-name">
-                  {r.plmName ?? r.displayName} <ArrowRightOutlined aria-hidden />
+                  {r.code} <ArrowRightOutlined aria-hidden />
                 </Link>
-                {r.plmName && <div className="reg-sub">{r.displayName}</div>}
+                {/* Code over display name: Projects may share a PLM Project (ADR-0048). */}
+                <div className="reg-sub">{r.displayName}</div>
                 <div className="reg-work-tags">
                   {r.productType && (
                     <span className="reg-work-tag">{productType(r.productType)}</span>

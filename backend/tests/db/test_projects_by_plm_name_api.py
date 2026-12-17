@@ -24,7 +24,20 @@ def test_a_registered_project_by_its_plm_name(api, erp):
     assert got.status_code == 200
     assert got.json()["projectIds"] == [p["id"]]
     assert [r["plmCode"] for r in got.json()["erpRows"]] == ["PLM-1"]
-    assert got.json()["erpRows"][0]["registeredProjectId"] == p["id"]
+    assert [r["id"] for r in got.json()["erpRows"][0]["registeredProjects"]] == [p["id"]]
+
+
+def test_two_projects_of_one_row_come_once_each(api, admin_conn, erp):
+    """Projects may share a PLM code (ADR-0048); the row stays one row."""
+    a = create_project(api, "PRJ1", "A", source="ERP", plmCode="PLM-1", plmName="A-Chip Platform")
+    b = create_project(api, "PRJ1B", "B", source="ERP", plmCode="PLM-1", plmName="A-Chip Platform")
+    with admin_conn.cursor() as cur:  # the company renamed the row: ours are found through it
+        cur.execute("UPDATE DEV_ERP_PROJECT SET PLM_NAME = 'A-Chip Next' WHERE PLM_CODE = 'PLM-1'")
+    admin_conn.commit()
+    got = _get(api, "A-Chip Next").json()
+    assert got["projectIds"] == sorted([a["id"], b["id"]])
+    assert [r["plmCode"] for r in got["erpRows"]] == ["PLM-1"]
+    assert [r["id"] for r in got["erpRows"][0]["registeredProjects"]] == sorted([a["id"], b["id"]])
 
 
 def test_every_project_with_the_name_local_and_closed_too(api, admin_conn, erp):
@@ -58,9 +71,9 @@ def test_only_unregistered_erp_rows(api, admin_conn, erp):
     add_erp_project(admin_conn, "PRJ1", "A-Chip", plm_code="PLM-2", plm_name="A-Chip Platform")
     got = _get(api, "A-Chip Platform").json()
     assert got["projectIds"] == []
-    assert [(r["plmCode"], r["registeredProjectId"]) for r in got["erpRows"]] == [
-        ("PLM-1", None),
-        ("PLM-2", None),
+    assert [(r["plmCode"], r["registeredProjects"]) for r in got["erpRows"]] == [
+        ("PLM-1", []),
+        ("PLM-2", []),
     ]
 
 

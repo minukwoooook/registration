@@ -119,7 +119,7 @@ afterEach(() => sessionStorage.clear());
 describe("ProjectHubPage (S3 상세 모드)", () => {
   it("shows the steps, the project card and the Revision columns", async () => {
     show();
-    expect(await screen.findByRole("heading", { name: "A-Chip Platform" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "PRJ1" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Go to Project Systems" })).toHaveAttribute(
       "href",
       "/overview",
@@ -285,9 +285,7 @@ describe("ProjectHubPage (S3 상세 모드)", () => {
       a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING;
     const addRevision = screen.getByRole("button", { name: "+ Add Revision" });
     const addSystem = screen.getByRole("link", { name: "+ Add System" });
-    expect(
-      before(screen.getByRole("heading", { name: "A-Chip Platform" }), addRevision),
-    ).toBeTruthy();
+    expect(before(screen.getByRole("heading", { name: "PRJ1" }), addRevision)).toBeTruthy();
     expect(before(addSystem, panel)).toBeTruthy();
     expect(before(panel, card("Per-Project Systems"))).toBeTruthy();
   });
@@ -427,7 +425,7 @@ describe("ProjectHubPage (S3 상세 모드)", () => {
 
   it("says in one line under each card what its Systems are", async () => {
     show({ ...HUB, revisions: [] });
-    await screen.findByRole("heading", { name: "A-Chip Platform" });
+    await screen.findByRole("heading", { name: "PRJ1" });
     expect(screen.getByText("Added once per Project, regardless of Revision")).toBeInTheDocument();
     expect(
       screen.getByText(

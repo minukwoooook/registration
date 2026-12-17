@@ -80,7 +80,7 @@ def test_becoming_in_progress_mails_the_adder_and_the_owners_once(api, admin_con
     mails = outbox(admin_conn)
     assert [m[0] for m in mails] == ["own01@example.com, pm01@example.com"]  # one mail for both
     recipient, subject, body = mails[0]
-    assert subject == "[Registered] One/EVT0 · SYS1 name"
+    assert subject == "[Registered] PRJ1 (One)/EVT0 · SYS1 name"
     assert body.index(f'href="{BASE}/registrations/{reg["id"]}"') < body.index("One")
     assert "kv" in body
     assert "(empty)" in body  # the optional `note`
@@ -91,10 +91,11 @@ def test_a_p_system_mail_has_no_revision(api, admin_conn):
     p = create_project(api, "PRJ1", "One", plmName="One")
     reg = register(api, s["id"], p["id"])
     fill(api, reg["id"], "k", "kv")
-    assert [m[1] for m in outbox(admin_conn)] == ["[Registered] One · SYS1 name"]
+    assert [m[1] for m in outbox(admin_conn)] == ["[Registered] PRJ1 (One) · SYS1 name"]
 
 
-def test_the_project_name_is_the_plm_name_whatever_the_teams_alias(api, admin_conn):
+def test_the_project_name_is_the_code_and_nickname_whatever_the_alias(api, admin_conn):
+    """Not the PLM name: Projects may share it (ADR-0048)."""
     s = publish_system(api, "SYS1", "P", needs_k())
     owned(api, s, "own01")
     p = create_project(api, "PRJ1", "One", plmName="Uno Platform")
@@ -107,11 +108,11 @@ def test_the_project_name_is_the_plm_name_whatever_the_teams_alias(api, admin_co
     reg = register(api, s["id"], p["id"])
     fill(api, reg["id"], "k", "kv")
     assert [(m[0], m[1]) for m in outbox(admin_conn)] == [
-        ("own01@example.com, pm01@example.com", "[Registered] Uno Platform · SYS1 name")
+        ("own01@example.com, pm01@example.com", "[Registered] PRJ1 (One) · SYS1 name")
     ]
 
 
-def test_an_empty_plm_name_falls_back_to_the_nickname(api, admin_conn):
+def test_an_empty_plm_name_does_not_change_the_project_name(api, admin_conn):
     s = publish_system(api, "SYS1", "P", needs_k())
     p = create_project(api, "PRJ1", "One", plmName="x")
     with admin_conn.cursor() as cur:
@@ -119,7 +120,7 @@ def test_an_empty_plm_name_falls_back_to_the_nickname(api, admin_conn):
     admin_conn.commit()
     reg = register(api, s["id"], p["id"])
     fill(api, reg["id"], "k", "kv")
-    assert [m[1] for m in outbox(admin_conn)] == ["[Registered] One · SYS1 name"]
+    assert [m[1] for m in outbox(admin_conn)] == ["[Registered] PRJ1 (One) · SYS1 name"]
 
 
 def test_an_address_outside_the_allowed_domains_is_not_mailed(api, admin_conn):
@@ -209,8 +210,8 @@ def test_defaults_complete_on_project_creation_go_out_as_one_bundle(api, admin_c
     p = create_project(api, "PRJ1", "One", plmName="One", productType="SOC")
 
     # The creator gets one bundle; the owner of DEF2 has only that one System: a single mail.
-    assert subjects(admin_conn, "pm01@example.com") == ["[Registered] One · 2 Systems"]
-    assert subjects(admin_conn, "own01@example.com") == ["[Registered] One · DEF2 name"]
+    assert subjects(admin_conn, "pm01@example.com") == ["[Registered] PRJ1 (One) · 2 Systems"]
+    assert subjects(admin_conn, "own01@example.com") == ["[Registered] PRJ1 (One) · DEF2 name"]
     bundle_body = next(m[2] for m in outbox(admin_conn) if m[0] == "pm01@example.com")
     assert bundle_body.index(f'href="{BASE}/projects/{p["id"]}"') < bundle_body.index("One")
     assert bundle_body.index("DEF1 name") < bundle_body.index("DEF2 name")
@@ -227,21 +228,21 @@ def test_users_with_the_same_bundle_share_one_mail(api, admin_conn):
 
     # The creator and the owner both get "System 2건": one mail with both addresses.
     assert [(m[0], m[1]) for m in outbox(admin_conn)] == [
-        ("own01@example.com, pm01@example.com", "[Registered] One · 2 Systems")
+        ("own01@example.com, pm01@example.com", "[Registered] PRJ1 (One) · 2 Systems")
     ]
 
 
 def test_a_single_complete_default_is_a_normal_mail(api, admin_conn):
     as_default(api, easy(api, "DEF1"))
     create_project(api, "PRJ1", "One", plmName="One", productType="SOC")
-    assert subjects(admin_conn, "pm01@example.com") == ["[Registered] One · DEF1 name"]
+    assert subjects(admin_conn, "pm01@example.com") == ["[Registered] PRJ1 (One) · DEF1 name"]
 
 
 def test_a_default_left_incomplete_is_not_in_the_bundle_and_is_mailed_later(api, admin_conn):
     needs = publish_system(api, "DEF3", "P", needs_k())
     as_default(api, easy(api, "DEF1"), easy(api, "DEF2"), needs)
     create_project(api, "PRJ1", "One", plmName="One", productType="SOC")
-    assert subjects(admin_conn, "pm01@example.com") == ["[Registered] One · 2 Systems"]
+    assert subjects(admin_conn, "pm01@example.com") == ["[Registered] PRJ1 (One) · 2 Systems"]
 
     with admin_conn.cursor() as cur:
         cur.execute("SELECT REG_ID FROM R_REGISTRATION WHERE STATUS = 'INCOMPLETE'")
@@ -249,8 +250,8 @@ def test_a_default_left_incomplete_is_not_in_the_bundle_and_is_mailed_later(api,
     fill(api, reg_id, "k", "kv", headers={"X-User-Id": "pm02"})
 
     assert subjects(admin_conn, "pm01@example.com") == [
-        "[Registered] One · 2 Systems",
-        "[Registered] One · DEF3 name",
+        "[Registered] PRJ1 (One) · 2 Systems",
+        "[Registered] PRJ1 (One) · DEF3 name",
     ]
 
 
@@ -258,7 +259,7 @@ def test_defaults_complete_on_revision_creation_are_bundled_per_revision(api, ad
     p = create_project(api, "PRJ1", "One", plmName="One", productType="SOC")
     as_default(api, easy(api, "DEF1", "PR"), easy(api, "DEF2", "PR"))
     add_revision(api, p["id"], "EVT0")
-    assert subjects(admin_conn, "pm01@example.com") == ["[Registered] One/EVT0 · 2 Systems"]
+    assert subjects(admin_conn, "pm01@example.com") == ["[Registered] PRJ1 (One)/EVT0 · 2 Systems"]
 
 
 def test_apply_existing_bundles_per_project_and_revision(api, admin_conn):
@@ -272,9 +273,9 @@ def test_apply_existing_bundles_per_project_and_revision(api, admin_conn):
     assert r.status_code == 200, r.json()
 
     assert sorted(subjects(admin_conn, "pm01@example.com")) == [
-        "[Registered] One · 2 Systems",
-        "[Registered] One/EVT0 · DEF3 name",
-        "[Registered] Two · 2 Systems",
+        "[Registered] PRJ1 (One) · 2 Systems",
+        "[Registered] PRJ1 (One)/EVT0 · DEF3 name",
+        "[Registered] PRJ2 (Two) · 2 Systems",
     ]
 
 

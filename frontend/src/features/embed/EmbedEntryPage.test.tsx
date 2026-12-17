@@ -365,7 +365,7 @@ describe("EmbedEntryPage (S5-E)", () => {
           },
           { status: 409 },
         ),
-      "More than one Project uses code PRJ1. The System page must also send the Project NickName or PLM Project Code.",
+      "More than one Project uses code PRJ1. The System page must also send the Project NickName.",
     ],
     [fail(400, "project", "ONE_KEY_REQUIRED"), "The System page sent an invalid Project reference"],
   ])("only says what is wrong, with nowhere to go (%#)", async (answer, text) => {
@@ -373,6 +373,16 @@ describe("EmbedEntryPage (S5-E)", () => {
     expect(await screen.findByText(text)).toBeInTheDocument();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("says a shared PLM Project Code names no single Project (ADR-0048)", async () => {
+    show(fail(409, "plmCode", "AMBIGUOUS"), "/embed/registration?plmCode=PLM-1&systemCode=BUSCFG");
+    expect(
+      await screen.findByText(
+        "More than one Project uses PLM Project Code PLM-1. The System page must send the Project ID or the Project Code and NickName.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
   it("names the Project by the key it was opened with when it is not found", async () => {

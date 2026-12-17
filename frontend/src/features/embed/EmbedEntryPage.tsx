@@ -17,8 +17,11 @@ const PROJECT_KEYS = ["projectId", "plmCode", "projectCode", "projectName"] as c
 function problem(e: Error, params: URLSearchParams, systemCode: string): string {
   const f = e instanceof ApiError ? e.fields[0] : undefined;
   const field = f?.field;
+  // A PLM Project Code may be shared too (ADR-0048).
+  if (f?.reason === "AMBIGUOUS" && field === "plmCode")
+    return `More than one Project uses PLM Project Code ${params.get("plmCode")}. The System page must send the Project ID or the Project Code and NickName.`;
   if (f?.reason === "AMBIGUOUS")
-    return `More than one Project uses code ${params.get("projectCode")}. The System page must also send the Project NickName or PLM Project Code.`;
+    return `More than one Project uses code ${params.get("projectCode")}. The System page must also send the Project NickName.`;
   if (f?.reason === "ONE_KEY_REQUIRED") return "The System page sent an invalid Project reference";
   if (field === "projectId" || field === "plmCode" || field === "projectCode")
     return `Project ${params.get(field)} not found`;

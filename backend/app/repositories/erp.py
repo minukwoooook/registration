@@ -4,14 +4,13 @@ from datetime import date
 
 import oracledb
 
-from app.models.projects import ErpProjectOut
+from app.models.projects import ErpProjectOut, RegisteredProject
 
 MAX_RESULTS = 20
 
 _SELECT = (
-    "SELECT e.PROJECT_CODE, e.PROJECT_NAME, e.PLM_CODE, e.PLM_NAME, e.PRODUCT_TYPE,"
-    " p.PROJECT_ID, e.PRA_DATE"
-    " FROM R_V_ERP_PROJECT e LEFT JOIN R_PROJECT p ON p.PLM_CODE = e.PLM_CODE"
+    "SELECT e.PROJECT_CODE, e.PROJECT_NAME, e.PLM_CODE, e.PLM_NAME, e.PRODUCT_TYPE, e.PRA_DATE"
+    " FROM R_V_ERP_PROJECT e"
 )
 
 
@@ -22,9 +21,29 @@ def _out(r) -> ErpProjectOut:
         plm_code=r[2],
         plm_name=r[3],
         product_type=r[4],
-        registered_project_id=r[5],
-        pra_date=r[6].date() if r[6] else None,
+        pra_date=r[5].date() if r[5] else None,
     )
+
+
+def _with_registered(conn: oracledb.Connection, rows: list[ErpProjectOut]) -> list[ErpProjectOut]:
+    """Attach our Projects of each row's PLM code. Not a join: a row stays one row however
+    many Projects share its PLM code (ADR-0048)."""
+    codes = sorted({r.plm_code for r in rows if r.plm_code})
+    if not codes:
+        return rows
+    binds = {f"c{i}": c for i, c in enumerate(codes)}
+    found: dict[str, list[RegisteredProject]] = {}
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT PLM_CODE, PROJECT_ID, PROJECT_CODE, PROJECT_NAME FROM R_PROJECT"
+            f" WHERE PLM_CODE IN ({', '.join(':' + k for k in binds)}) ORDER BY PROJECT_ID",
+            binds,
+        )
+        for plm_code, pid, code, name in cur.fetchall():
+            found.setdefault(plm_code, []).append(RegisteredProject(id=pid, code=code, name=name))
+    for r in rows:
+        r.registered_projects = found.get(r.plm_code, [])
+    return rows
 
 
 # Not PROJECT_CODE: ours may differ from the company's (P9m).
@@ -46,7 +65,8 @@ def search(conn: oracledb.Connection, q: str) -> tuple[list[ErpProjectOut], int]
         )
         items = [_out(r) for r in cur.fetchall()]
         cur.execute(f"SELECT COUNT(*) FROM R_V_ERP_PROJECT e{_MATCH}", q=q)
-        return items, cur.fetchone()[0]
+        total = cur.fetchone()[0]
+    return _with_registered(conn, items), total
 
 
 def exists(conn: oracledb.Connection, plm_code: str) -> bool:
@@ -63,7 +83,7 @@ def get_by_plm(conn: oracledb.Connection, plm_code: str | None) -> ErpProjectOut
     with conn.cursor() as cur:
         cur.execute(f"{_SELECT} WHERE e.PLM_CODE = :p", p=plm_code)
         row = cur.fetchone()
-    return _out(row) if row else None
+    return _with_registered(conn, [_out(row)])[0] if row else None
 
 
 def by_plm_name(conn: oracledb.Connection, plm_name: str) -> list[ErpProjectOut]:
@@ -74,7 +94,8 @@ def by_plm_name(conn: oracledb.Connection, plm_name: str) -> list[ErpProjectOut]
             " ORDER BY e.PROJECT_CODE, e.PLM_CODE",
             n=plm_name,
         )
-        return [_out(r) for r in cur.fetchall()]
+        rows = [_out(r) for r in cur.fetchall()]
+    return _with_registered(conn, rows)
 
 
 def milestone_codes(conn: oracledb.Connection, product_type: str) -> list[str]:

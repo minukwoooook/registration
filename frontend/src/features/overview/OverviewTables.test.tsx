@@ -98,18 +98,20 @@ describe("ProjectTable (S1 Project 기준)", () => {
     expect(screen.queryByRole("img", { name: /진행:/ })).not.toBeInTheDocument();
   });
 
-  it("links only the Project name to the hub, with the display name, type and state below", async () => {
+  it("links only the Project Code to the hub, with the display name, type and state below", async () => {
     const onLeave = vi.fn();
     showProjects([ROW, EMPTY], { onLeave });
-    const name = screen.getByRole("link", { name: "A-Chip Platform" });
+    // The code, not the PLM name: Projects may share a PLM Project (ADR-0048).
+    const name = screen.getByRole("link", { name: "PRJ1" });
     expect(name).toHaveAttribute("href", "/projects/1");
     const row = name.closest("tr")!;
     expect(within(row).getByText("A칩")).toHaveClass("reg-sub");
-    expect(within(row).queryByText("PRJ1")).not.toBeInTheDocument();
+    expect(within(row).queryByText("A-Chip Platform")).not.toBeInTheDocument();
     expect(within(row).getByText("SoC")).toBeInTheDocument();
     expect(within(row).getByText("Ongoing")).toBeInTheDocument();
-    const closed = screen.getByRole("link", { name: "D커스텀" }).closest("tr")!;
-    expect(closed.querySelector(".reg-sub")).toBeNull();
+    // No PLM name (LOCAL): the same code and display name.
+    const closed = screen.getByRole("link", { name: "PRJ4" }).closest("tr")!;
+    expect(within(closed).getByText("D커스텀")).toHaveClass("reg-sub");
     expect(within(closed).getByText("Closed")).toBeInTheDocument();
     await userEvent.click(row.querySelector("td")!); // a cell is not a link
     expect(onLeave).not.toHaveBeenCalled();
@@ -165,11 +167,18 @@ describe("ProjectTable (S1 Project 기준)", () => {
     showProjects([
       ROW,
       { ...EMPTY },
-      { ...ROW, projectId: 9, displayName: "옛칩", plmName: null, praDate: "2020-01-01" },
+      {
+        ...ROW,
+        projectId: 9,
+        code: "OLD9",
+        displayName: "옛칩",
+        plmName: null,
+        praDate: "2020-01-01",
+      },
     ]);
     expect(screen.getByText("2099-07-22")).toBeInTheDocument();
     expect(screen.getByText("PRA not set")).toBeInTheDocument();
-    const old = screen.getByRole("link", { name: "옛칩" }).closest("tr")!;
+    const old = screen.getByRole("link", { name: "OLD9" }).closest("tr")!;
     expect(within(old).getByText("PRA passed")).toBeInTheDocument();
     expect(screen.getAllByText("PRA passed")).toHaveLength(1);
   });

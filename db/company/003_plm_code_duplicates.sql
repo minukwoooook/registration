@@ -1,6 +1,8 @@
--- Company DB only, before migrations/V017 (P9m, ADR-0027): V017 makes R_PROJECT.PLM_CODE
--- unique. List the Projects that share a PLM code; fix or clear the extra ones by hand
--- (PATCH /projects/{id} or the hub edit dialog), then apply V017. No rows means ready.
+-- Company DB only. Lists the Projects that share a PLM code.
+-- Since V033 (P9zzt, ADR-0048) several Projects may share one PLM code, so rows here are
+-- normal. Run it before undoing V033 (re-adding R_UK_PROJECT_PLM_CODE): no rows means the
+-- constraint can come back; otherwise fix or clear the extra codes first.
+-- Before V017 (P9m, ADR-0027) it checked the same thing before that constraint was first added.
 
 SELECT p.PLM_CODE, p.PROJECT_ID, p.PROJECT_CODE, p.PROJECT_NAME, p.SOURCE
   FROM R_PROJECT p

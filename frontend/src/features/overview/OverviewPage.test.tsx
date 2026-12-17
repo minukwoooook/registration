@@ -317,9 +317,9 @@ describe("OverviewPage (S1 Project System 현황)", () => {
     expect(screen.queryByRole("button", { name: /초기화|Reset/i })).not.toBeInTheDocument();
   });
 
-  it("opens the hub from the Project name and remembers the list address", async () => {
+  it("opens the hub from the Project Code and remembers the list address", async () => {
     const router = show("/overview?team=mine&adv=1");
-    await userEvent.click(await screen.findByRole("link", { name: "A칩" }));
+    await userEvent.click(await screen.findByRole("link", { name: "PRJ1" }));
     expect(router.state.location.pathname).toBe("/projects/1");
     expect(overviewUrl()).toBe("/overview?team=mine&adv=1&scroll=0");
   });
@@ -335,7 +335,7 @@ describe("OverviewPage (S1 Project System 현황)", () => {
   it("opens the System preview of a row", async () => {
     show();
     await userEvent.click(await screen.findByRole("button", { name: "View A칩 Systems" }));
-    const drawer = await screen.findByRole("dialog", { name: "Quick look at A칩 Systems" });
+    const drawer = await screen.findByRole("dialog", { name: "Quick look at PRJ1 Systems" });
     expect(
       await within(drawer).findByRole("link", { name: "Enter details for DVFS Per Project" }),
     ).toHaveAttribute("href", "/registrations/31");
@@ -400,7 +400,7 @@ describe("OverviewPage in English (P9zze)", () => {
     await screen.findByText("A칩");
     expect(hangulIn(document.body, DATA_NAMES)).toEqual([]);
     await userEvent.click(screen.getByRole("button", { name: "View A칩 Systems" }));
-    const drawer = await screen.findByRole("dialog", { name: "Quick look at A칩 Systems" });
+    const drawer = await screen.findByRole("dialog", { name: "Quick look at PRJ1 Systems" });
     await within(drawer).findByRole("link", { name: "Enter details for DVFS Per Project" });
     expect(hangulIn(document.body, DATA_NAMES)).toEqual([]);
   });

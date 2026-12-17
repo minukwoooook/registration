@@ -89,18 +89,17 @@ export function ProjectPickerDrawer({
       ) : data.data.rows.length ? (
         data.data.rows.map((r) => {
           const reg = existing.get(r.projectId);
-          const name = r.plmName ?? r.displayName;
           const go = reg ? "Enter details" : "Select";
           return (
             <button
               key={r.projectId}
               type="button"
               className="reg-work-choice"
-              aria-label={`${name} ${go}`}
+              aria-label={`${r.code} ${r.displayName} ${go}`}
               onClick={() => pick(r.projectId)}
             >
               <span>
-                <strong>{name}</strong>
+                <strong>{r.code}</strong>
                 <small>
                   {[
                     r.displayName,

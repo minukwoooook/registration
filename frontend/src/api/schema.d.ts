@@ -2387,8 +2387,11 @@ export interface components {
             productType: string | null;
             /** Pradate */
             praDate?: string | null;
-            /** Registeredprojectid */
-            registeredProjectId?: number | null;
+            /**
+             * Registeredprojects
+             * @default []
+             */
+            registeredProjects: components["schemas"]["RegisteredProject"][];
         };
         /** ErpSearchOut */
         ErpSearchOut: {
@@ -3987,6 +3990,18 @@ export interface components {
             deletable: boolean;
             /** Successors */
             successors: components["schemas"]["SuccessorRef"][];
+        };
+        /**
+         * RegisteredProject
+         * @description A Project of ours on an ERP row: its ID, Project Code and NickName.
+         */
+        RegisteredProject: {
+            /** Id */
+            id: number;
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
         };
         /** RegistrationHeader */
         RegistrationHeader: {

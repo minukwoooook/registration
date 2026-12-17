@@ -143,7 +143,7 @@ def test_job_sends_the_smallest_reached_step_once_per_recipient(api, admin_conn,
     assert [m[0] for m in mails] == ["own01@example.com, pm01@example.com"]
     _, subject, body = mails[0]
     assert subject.startswith("[Action needed] Add PERF name to ")
-    assert subject.endswith("Platform/EVT1 by ML2 (D-14)")
+    assert subject.endswith(" PRA (A-Chip)/EVT1 by ML2 (D-14)")
     assert "Please add or complete PERF name for " in body
     assert "Milestone ML2: 2026-05-15 (D-10)" in body
     assert "\nOpen: " in body
@@ -253,7 +253,7 @@ def test_p_system_uses_the_earliest_revision_and_logs_no_revision(api, admin_con
     assert run_job(api, "2026-05-05") == 1  # only A-Chip (EVT1); B-Chip has no Revision yet
     add_revision(api, p["id"], "EVT0")
     assert run_job(api, "2026-05-12") == 1  # B-Chip EVT0: 13 days left, mail to the creator
-    assert outbox(admin_conn)[1][1] == "[Action needed] Add JIRA name to Platform by ML2 (D-14)"
+    assert outbox(admin_conn)[1][1] == "[Action needed] Add JIRA name to PRB (B-Chip) by ML2 (D-14)"
     add_revision(api, p["id"], "EVT1")  # an earlier ML2 now, same step: not sent again
     assert run_job(api, "2026-05-13") == 0
     with admin_conn.cursor() as cur:
@@ -261,7 +261,8 @@ def test_p_system_uses_the_earliest_revision_and_logs_no_revision(api, admin_con
         assert cur.fetchall() == [(None,)]
 
 
-def test_project_name_is_the_plm_name_whatever_the_teams_alias(api, admin_conn, perf):
+def test_project_name_is_the_code_and_nickname_whatever_the_teams_alias(api, admin_conn, perf):
+    """Not the PLM name: Projects may share it (ADR-0048)."""
     r = api.put(
         f"/api/v1/projects/{perf['project']['id']}/aliases",
         json={"aliases": [{"teamCode": "SOC_DEV", "alias": "A칩"}]},
@@ -271,8 +272,9 @@ def test_project_name_is_the_plm_name_whatever_the_teams_alias(api, admin_conn, 
     run_job(api, "2026-05-05")
     mails = outbox(admin_conn)
     assert len(mails) == 1
-    assert "Platform/EVT1" in mails[0][1]
+    assert "PRA (A-Chip)/EVT1" in mails[0][1]
     assert "A칩" not in mails[0][1] + mails[0][2]
+    assert "Platform" not in mails[0][1]
 
 
 def test_the_recipients_of_one_alarm_share_one_mail(api, admin_conn, perf):
@@ -303,12 +305,12 @@ def test_no_allowed_recipient_sends_nothing(api, admin_conn, perf):
     assert outbox(admin_conn) == []
 
 
-def test_the_nickname_stands_in_for_an_empty_plm_name(api, admin_conn, perf):
+def test_an_empty_plm_name_does_not_change_the_project_name(api, admin_conn, perf):
     with admin_conn.cursor() as cur:
         cur.execute("UPDATE R_PROJECT SET PLM_NAME = NULL")
     admin_conn.commit()
     run_job(api, "2026-05-05")
-    assert "A-Chip/EVT1" in outbox(admin_conn)[0][1]
+    assert "PRA (A-Chip)/EVT1" in outbox(admin_conn)[0][1]
 
 
 def test_mail_shows_predecessor_status(api, admin_conn, perf):

@@ -70,11 +70,13 @@ def id_by_code_and_name(conn: oracledb.Connection, code: str, name: str) -> int 
     return row[0] if row else None
 
 
-def id_by_plm_code(conn: oracledb.Connection, plm_code: str) -> int | None:
+def ids_by_plm_code(conn: oracledb.Connection, plm_code: str) -> list[int]:
+    """Several Projects may share a PLM code (ADR-0048)."""
     with conn.cursor() as cur:
-        cur.execute("SELECT PROJECT_ID FROM R_PROJECT WHERE PLM_CODE = :p", p=plm_code)
-        row = cur.fetchone()
-    return row[0] if row else None
+        cur.execute(
+            "SELECT PROJECT_ID FROM R_PROJECT WHERE PLM_CODE = :p ORDER BY PROJECT_ID", p=plm_code
+        )
+        return [r[0] for r in cur.fetchall()]
 
 
 def ids_by_plm_name(conn: oracledb.Connection, plm_name: str) -> list[int]:

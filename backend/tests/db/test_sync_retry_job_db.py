@@ -138,6 +138,7 @@ def test_new_failures_go_in_one_mail_per_system_once_each_time_they_fail(
     assert subject == f"[Sync 실패] {system['systemName']} · 2건"
     assert body.count("ORA-01400") == 2 and "시도 3회" in body and "문장 2" in body
     assert f"/registrations/{a}" in body and f"/registrations/{b}" in body
+    assert "PRJA (Prja)" in body and "PRJB (Prjb)" in body  # code (NickName), ADR-0048
     assert f"/admin/systems/{system['id']}?tab=sync&result=fail" in body
 
     assert job(api)["failMails"] == 0  # already in a mail

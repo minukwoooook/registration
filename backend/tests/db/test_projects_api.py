@@ -143,17 +143,37 @@ def test_a_value_empty_in_the_erp_row_is_typed_by_the_pm(api, admin_conn):
     assert _hub(api, p["id"])["plmName"] == "Typed"
 
 
-def test_an_erp_row_registers_once(api, erp):
+def test_an_erp_row_registers_as_several_projects(api, erp):
+    """One PLM code may back Projects with other codes or NickNames (ADR-0048)."""
     first = create_project(
         api, "PRJ1", "A-Chip", source="ERP", plmCode="PLM-1", plmName="A-Chip Platform"
     )
-    body = _body("PRJ1-B", source="ERP", plmCode="PLM-1", plmName="A-Chip Platform")
+    second = create_project(
+        api, "PRJ1-B", "A-Chip B", source="ERP", plmCode="PLM-1", plmName="A-Chip Platform"
+    )
+    third = create_project(
+        api, "PRJ1", "A-Chip C", source="ERP", plmCode="PLM-1", plmName="A-Chip Platform"
+    )
+    assert len({first["id"], second["id"], third["id"]}) == 3
+    assert {p["source"] for p in (first, second, third)} == {"ERP"}
+    for p in (first, second, third):
+        assert _hub(api, p["id"])["plmCode"] == "PLM-1"
+
+
+def test_local_projects_may_share_a_plm_code_not_in_erp(api):
+    a = create_project(api, "L1", "One", plmCode="LPLM-SHARED")
+    b = create_project(api, "L2", "Two", plmCode="LPLM-SHARED")
+    assert (a["source"], b["source"]) == ("LOCAL", "LOCAL")
+
+
+def test_a_shared_plm_code_still_needs_a_free_code_and_nickname(api, erp):
+    first = create_project(
+        api, "PRJ1", "A-Chip", source="ERP", plmCode="PLM-1", plmName="A-Chip Platform"
+    )
+    body = _body("prj1 ", name=" a-chip", source="ERP", plmCode="PLM-1", plmName="A-Chip Platform")
     r = api.post(BASE, json=body, headers=PM)
     assert r.status_code == 409
-    assert r.json()["message"] == "Another Project already uses this PLM Project Code"
-    assert r.json()["fields"] == [
-        {"field": "plmCode", "reason": "IN_USE", "detail": str(first["id"])}
-    ]
+    assert r.json()["fields"] == [{"field": "code", "reason": "IN_USE", "detail": str(first["id"])}]
 
 
 def test_variants_of_a_code_register_as_separate_projects(api, admin_conn):
@@ -554,14 +574,44 @@ def test_local_project_becomes_erp_with_an_erp_plm_code(api, erp):
     assert {d["field"] for d in card["erpDiff"]} == {"plmName", "productType"}
 
 
-def test_plm_code_used_by_another_project_is_409(api, erp):
+def test_local_project_takes_a_plm_code_another_project_uses(api, erp):
+    """The PLM code is no longer a key of ours (ADR-0048); the LOCAL one becomes ERP."""
     taken = create_project(api, "PRJ2", "B", source="ERP", productType="SENSOR")
     local = create_project(api, "LOCAL-1", "로컬")
     r = api.patch(f"{BASE}/{local['id']}", json={"plmCode": "PLM-PRJ2"}, headers=PM)
-    assert r.status_code == 409
-    assert r.json()["fields"] == [
-        {"field": "plmCode", "reason": "IN_USE", "detail": str(taken["id"])}
-    ]
+    assert (r.status_code, r.json()["source"]) == (200, "ERP")
+    assert _hub(api, taken["id"])["plmCode"] == _hub(api, local["id"])["plmCode"] == "PLM-PRJ2"
+
+
+def test_erp_project_whose_row_is_gone_takes_a_plm_code_another_project_uses(
+    api, admin_conn, erp
+):
+    """Nothing is locked without a row, and the PLM code is not a key of ours (ADR-0048)."""
+    taken = create_project(api, "PRJ2", "B", source="ERP", productType="SENSOR")
+    gone = create_project(
+        api, "PRJ1", "A-Chip", source="ERP", plmCode="PLM-1", plmName="A-Chip Platform"
+    )
+    with admin_conn.cursor() as cur:
+        cur.execute("DELETE FROM DEV_ERP_PROJECT WHERE PLM_CODE = 'PLM-1'")
+    admin_conn.commit()
+    r = api.patch(f"{BASE}/{gone['id']}", json={"plmCode": "PLM-PRJ2"}, headers=PM)
+    assert r.status_code == 200, r.json()
+    assert _hub(api, taken["id"])["plmCode"] == _hub(api, gone["id"])["plmCode"] == "PLM-PRJ2"
+
+
+def test_projects_sharing_a_plm_code_compare_and_resync_on_their_own(api, admin_conn):
+    add_erp_project(admin_conn, "PRJ1", "A-Chip", plm_code="PLM-0012", plm_name="A")
+    a = create_project(api, "PRJ1", "A-Chip", source="ERP", plmCode="PLM-0012", plmName="A")
+    b = create_project(api, "PRJ1-X", "Other", source="ERP", plmCode="PLM-0012", plmName="A")
+    with admin_conn.cursor() as cur:
+        cur.execute("UPDATE DEV_ERP_PROJECT SET PLM_NAME = 'A2' WHERE PLM_CODE = 'PLM-0012'")
+    admin_conn.commit()
+    diff = [{"field": "plmName", "ours": "A", "erp": "A2"}]
+    assert _hub(api, a["id"])["erpDiff"] == _hub(api, b["id"])["erpDiff"] == diff
+    r = api.post(f"{BASE}/{a['id']}/resync", json={"fields": ["plmName"]}, headers=PM)
+    assert r.status_code == 200
+    assert (_hub(api, a["id"])["plmName"], _hub(api, a["id"])["erpDiff"]) == ("A2", [])
+    assert (_hub(api, b["id"])["plmName"], _hub(api, b["id"])["erpDiff"]) == ("A", diff)
 
 
 def test_code_change_to_a_used_code_and_nickname_is_409_with_that_project(api, erp):

@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, http, HttpResponse } from "msw";
-import { Link, Route, Routes, useLocation } from "react-router";
+import { Link, Route, Routes, useLocation, useNavigate } from "react-router";
 import { describe, expect, it } from "vitest";
 import type { ErpProject, Lookups } from "../../api/types";
 import { server } from "../../mocks/server";
@@ -28,7 +28,7 @@ const ERP: ErpProject = {
   plmName: "B-Sensor Line",
   productType: "SENSOR",
   praDate: "2026-11-30",
-  registeredProjectId: null,
+  registeredProjects: [],
 };
 
 function Where() {
@@ -41,6 +41,32 @@ const tree = (
     <Route path="/projects/:pid" element={<Where />} />
   </Routes>
 );
+
+function HubWithBack() {
+  const navigate = useNavigate();
+  return (
+    <>
+      <Where />
+      <button onClick={() => navigate(-1)}>Back</button>
+    </>
+  );
+}
+
+const withBack = (
+  <Routes>
+    <Route path="/projects/new" element={<ProjectNewPage />} />
+    <Route path="/projects/:pid" element={<HubWithBack />} />
+  </Routes>
+);
+
+// Two Projects already on the PLM-0020 row (ADR-0048).
+const USED: ErpProject = {
+  ...ERP,
+  registeredProjects: [
+    { id: 9, code: "PRJ2", name: "B-Sensor" },
+    { id: 12, code: "PRJ2-X", name: "Sensor X" },
+  ],
+};
 
 const CHIP: ErpProject = {
   ...ERP,
@@ -263,16 +289,64 @@ describe("ProjectNewPage (S3 신규 모드)", () => {
     expect(await screen.findByText("The code used in the Perforce depot path")).toBeInTheDocument();
   });
 
-  it("points to the existing project when the ERP project is already registered", async () => {
-    base([{ ...ERP, registeredProjectId: 9 }]);
+  it("lists the Projects already on the PLM Project and still saves a new one", async () => {
+    base([USED]);
+    const sent = capturePost(13);
     renderAt(tree, "/projects/new");
     await userEvent.type(screen.getByLabelText("Search PLM Projects"), "sensor");
     await userEvent.click(await screen.findByTitle(ERP_ITEM));
-    expect(screen.getByRole("link", { name: "Open the existing Project" })).toHaveAttribute(
-      "href",
-      "/projects/9",
-    );
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(screen.getByText("This PLM Project is already used by 2 Projects")).toBeInTheDocument();
+    expect(screen.getByText("PLM-0020 · PRJ2 · B-Sensor")).toBeInTheDocument();
+    expect(screen.getByText("PLM-0020 · PRJ2-X · Sensor X")).toBeInTheDocument();
+    expect(
+      screen.getByText("You can still add it with a different Project Code or NickName."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByRole("link", { name: "Open" }).map((a) => a.getAttribute("href")),
+    ).toEqual(["/projects/9", "/projects/12"]);
+    await userEvent.clear(screen.getByLabelText("Project NickName"));
+    await userEvent.type(screen.getByLabelText("Project NickName"), "Sensor Y");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("at /projects/13")).toBeInTheDocument();
+    expect(sent.body).toMatchObject({ plmCode: "PLM-0020", name: "Sensor Y", source: "ERP" });
+  });
+
+  it("says one Project when one uses the PLM Project, and nothing for a free row", async () => {
+    base([{ ...ERP, registeredProjects: [USED.registeredProjects[0]] }, CHIP]);
+    renderAt(tree, "/projects/new");
+    await userEvent.click(screen.getByLabelText("Search PLM Projects"));
+    await userEvent.click(await screen.findByTitle(ERP_ITEM));
+    expect(screen.getByText("This PLM Project is already used by 1 Project")).toBeInTheDocument();
+    await userEvent.click(screen.getByLabelText("Search PLM Projects"));
+    await userEvent.click(await screen.findByTitle(CHIP_ITEM));
+    expect(screen.queryByText(/already used by/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Open" })).not.toBeInTheDocument();
+  });
+
+  it("keeps what was typed when the PM opens an existing Project and comes back", async () => {
+    base([USED]);
+    renderAt(withBack, "/projects/new");
+    await userEvent.type(screen.getByLabelText("Search PLM Projects"), "sensor");
+    await userEvent.click(await screen.findByTitle(ERP_ITEM));
+    await userEvent.clear(screen.getByLabelText("Project NickName"));
+    await userEvent.type(screen.getByLabelText("Project NickName"), "Sensor Y");
+    await userEvent.clear(screen.getByLabelText("Project Code"));
+    await userEvent.type(screen.getByLabelText("Project Code"), "PRJ2-Y");
+    fireEvent.change(screen.getByLabelText("PRA Date"), { target: { value: "2027-01-31" } });
+    // a single Select shows the picked row, not the search text, once it closes
+    const searchBefore = (screen.getByLabelText("Search PLM Projects") as HTMLInputElement).value;
+    await userEvent.click(screen.getAllByRole("link", { name: "Open" })[1]);
+    expect(await screen.findByText("at /projects/12")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(await screen.findByLabelText("Project NickName")).toHaveValue("Sensor Y");
+    expect(screen.getByLabelText("Search PLM Projects")).toHaveValue(searchBefore);
+    expect(screen.getByTitle(ERP_ITEM)).toBeInTheDocument();
+    expect(screen.getByLabelText("Project Code")).toHaveValue("PRJ2-Y");
+    expect(screen.getByLabelText("PRA Date")).toHaveValue("2027-01-31");
+    expect(screen.getByLabelText("PLM Project Code")).toHaveValue("PLM-0020");
+    expect(screen.getByLabelText("PLM Project Code")).toBeDisabled();
+    expect(screen.getByText("This PLM Project is already used by 2 Projects")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
   });
 
   it("creates a LOCAL project once all six fields are typed", async () => {
@@ -369,10 +443,7 @@ describe("ProjectNewPage (S3 신규 모드)", () => {
       );
   });
 
-  it.each([
-    ["code", "Another Project already uses this Project Code and NickName"],
-    ["plmCode", "This PLM Project Code is already in use"],
-  ])("links to the project that already uses the %s", async (field, message) => {
+  it("links to the project that already uses the code and NickName", async () => {
     base([CHIP]);
     server.use(
       http.post(`${API}/projects`, () =>
@@ -380,7 +451,7 @@ describe("ProjectNewPage (S3 신규 모드)", () => {
           {
             code: "RULE_VIOLATION",
             message: "server message",
-            fields: [{ field, reason: "IN_USE", detail: "3" }],
+            fields: [{ field: "code", reason: "IN_USE", detail: "3" }],
           },
           { status: 409 },
         ),
@@ -390,7 +461,9 @@ describe("ProjectNewPage (S3 신규 모드)", () => {
     await userEvent.click(screen.getByLabelText("Search PLM Projects"));
     await userEvent.click(await screen.findByTitle(CHIP_ITEM));
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(
+      await screen.findByText("Another Project already uses this Project Code and NickName"),
+    ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open that Project" })).toHaveAttribute(
       "href",
       "/projects/3",
@@ -419,17 +492,21 @@ describe("ProjectNewPage (S3 신규 모드)", () => {
       expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
     });
 
-    it("shows the already-registered notice for a registered row", async () => {
+    it("lists the Projects on a used row and keeps the edits after a visit to one", async () => {
       base();
-      byPlm({ ...ERP, registeredProjectId: 9 });
-      renderAt(tree, "/projects/new?plmCode=PLM-0020");
+      byPlm(USED);
+      renderAt(withBack, "/projects/new?plmCode=PLM-0020");
       expect(
-        await screen.findByText("This PLM Project has already been added"),
+        await screen.findByText("This PLM Project is already used by 2 Projects"),
       ).toBeInTheDocument();
-      expect(screen.getByRole("link", { name: "Open the existing Project" })).toHaveAttribute(
-        "href",
-        "/projects/9",
-      );
+      expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+      await userEvent.clear(screen.getByLabelText("Project NickName"));
+      await userEvent.type(screen.getByLabelText("Project NickName"), "Sensor Y");
+      await userEvent.click(screen.getAllByRole("link", { name: "Open" })[0]);
+      expect(await screen.findByText("at /projects/9")).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Back" }));
+      // The link's row is not chosen again over what the PM typed.
+      expect(await screen.findByLabelText("Project NickName")).toHaveValue("Sensor Y");
     });
 
     it("says so and leaves the page empty when the ERP has no such row", async () => {
@@ -519,7 +596,10 @@ describe("ProjectNewPage (S3 신규 모드)", () => {
 
     it("opens the hub of the one Project with that name", async () => {
       base();
-      const asked = byName([7], [{ ...ERP, registeredProjectId: 7 }]);
+      const asked = byName(
+        [7],
+        [{ ...ERP, registeredProjects: [{ id: 7, code: "PRJ2", name: "B" }] }],
+      );
       renderAt(routes, `/projects/new?plmName=${encodeURIComponent(NAME)}`);
       expect(await screen.findByText("at /projects/7")).toBeInTheDocument();
       expect(asked).toEqual([NAME]);

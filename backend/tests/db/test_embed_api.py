@@ -256,6 +256,17 @@ def test_a_shared_code_alone_is_ambiguous(api, code):
     assert r.json()["fields"] == [{"field": "projectCode", "reason": "AMBIGUOUS"}]
 
 
+def test_a_shared_plm_code_is_ambiguous(api):
+    """Projects may share a PLM code (ADR-0048)."""
+    _, alpha, _, alpha_reg, _ = _twins(api)
+    create_project(api, "OTHER", "Gamma", plmCode="PLM-B")
+    r = lookup(api, plmCode="PLM-B", systemCode="JIRA")
+    assert r.status_code == 409
+    assert r.json()["fields"] == [{"field": "plmCode", "reason": "AMBIGUOUS"}]
+    body = ok_lookup(api, plmCode="PLM-A", systemCode="JIRA")
+    assert (body["projectId"], body["registrationId"]) == (alpha["id"], alpha_reg["id"])
+
+
 @pytest.mark.parametrize(
     "params",
     [
@@ -438,7 +449,7 @@ def test_a_default_target_keeps_one_registration_with_the_values(api, admin_conn
     assert regs_of(admin_conn, soc["p"]["id"]) == [("DFLT", "EVT2", "DEFAULT_SYS", "IN_PROGRESS")]
     assert cell(api, body["id"], "k") == ["kv"]
     # Completed by this save: the one input-complete mail for it.
-    assert [m[1] for m in outbox(admin_conn)] == ["[Registered] One/EVT2 · DFLT name"]
+    assert [m[1] for m in outbox(admin_conn)] == ["[Registered] PRJ1 (One)/EVT2 · DFLT name"]
 
 
 def test_a_default_target_complete_by_its_defaults_mails_once_and_syncs_the_last_values(

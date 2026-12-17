@@ -104,10 +104,11 @@ async function latest(regId: number) {
   return rows[0] ?? null;
 }
 
-async function mails(projectName: string) {
+/** The mails of the Project, named `<Project Code> (<NickName>)` (ADR-0048). */
+async function mails(prj: { code: string; name: string }) {
   return query<[string, string]>(
     "SELECT RECIPIENT, SUBJECT FROM DEV_MAIL_OUTBOX WHERE SUBJECT LIKE :s ORDER BY MAIL_ID",
-    { s: `[상태 체크 오류] ${projectName}%` },
+    { s: `[상태 체크 오류] ${prj.code} (${prj.name})%` },
   );
 }
 
@@ -166,17 +167,17 @@ test("S8 → health-check: two FAILs in a row mail the Owner once; an OK resets 
 
   await runJob(request);
   expect(await latest(reg.id)).toEqual(["FAIL", `spec 없음: ${prj.code}`, 1]);
-  expect(await mails(prj.name)).toEqual([]);
+  expect(await mails(prj)).toEqual([]);
   await runJob(request);
-  expect(await mails(prj.name)).toEqual([
+  expect(await mails(prj)).toEqual([
     [
       "adm02@example.com",
-      `[상태 체크 오류] ${prj.name} PLM/EVT0 · ${dvfs.name}`,
+      `[상태 체크 오류] ${prj.code} (${prj.name})/EVT0 · ${dvfs.name}`,
     ],
   ]);
   await runJob(request);
   expect((await latest(reg.id))?.[2]).toBe(3);
-  expect(await mails(prj.name)).toHaveLength(1);
+  expect(await mails(prj)).toHaveLength(1);
 
   await pm(request, "patch", `/registrations/${reg.id}/values`, {
     changes: [{ inputKey: "k", item: null, values: ["good"] }],

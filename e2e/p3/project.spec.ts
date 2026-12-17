@@ -45,9 +45,9 @@ test("an ERP project locks its PLM values, keeps our NickName, and resyncs only 
   await expect(app.getByRole("button", { name: "Save" })).toBeDisabled();
   await app.getByLabel("PRA Date").fill("2027-04-30");
   await app.getByRole("button", { name: "Save" }).click();
-  await expect(
-    app.getByRole("heading", { name: "B-Sensor Line" }),
-  ).toBeVisible();
+  // The Project Code is the title; the PLM name is in the details (ADR-0048).
+  await expect(app.getByRole("heading", { name: "PRJ2" })).toBeVisible();
+  await expect(app.getByText("B-Sensor Line", { exact: true })).toBeVisible();
   await expect(app.getByText("B센서", { exact: true })).toBeVisible();
   await expect(app.getByText("2027-04-30")).toBeVisible();
   await expect(app.getByText(/^Differs from PLM/)).toBeHidden(); // the NickName is ours
@@ -68,7 +68,7 @@ test("an ERP project locks its PLM values, keeps our NickName, and resyncs only 
   await expect(dialog).toBeHidden();
 
   await expect(
-    again.getByRole("heading", { name: "B-Sensor Line v2" }),
+    again.getByText("B-Sensor Line v2", { exact: true }),
   ).toBeVisible(); // resynced
   await expect(again.getByText("2027-04-30")).toBeVisible(); // PRA Date kept ours
   await expect(again.getByText("B센서", { exact: true })).toBeVisible();
@@ -108,8 +108,8 @@ test("a variant of a repeated ERP code is found, filled from its row, and regist
     await app.getByTitle("SoC", { exact: true }).click();
     await codeBox(app).fill("PRJ3-U");
     await app.getByRole("button", { name: "Save" }).click();
-    await expect(app.getByRole("heading", { name: "Uly Line" })).toBeVisible();
-    await expect(app.getByText("PRJ3-U")).toBeVisible();
+    await expect(app.getByRole("heading", { name: "PRJ3-U" })).toBeVisible();
+    await expect(app.getByText("Uly Line", { exact: true })).toBeVisible();
   } finally {
     await execute("DELETE FROM DEV_ERP_PROJECT WHERE PLM_CODE = 'PLM-ULY'");
   }
@@ -120,9 +120,7 @@ test("a LOCAL project needs all six fields, cannot take a code + NickName in use
 }) => {
   const n = Date.now() % 100000;
   const app = await newProject(page);
-  await app
-    .getByRole("button", { name: "Enter manually" })
-    .click();
+  await app.getByRole("button", { name: "Enter manually" }).click();
   await app.getByLabel("Product Type").click();
   await app.getByTitle("SoC", { exact: true }).click();
   await app.getByLabel("PLM Project Name").fill("로컬 라인");
@@ -132,7 +130,7 @@ test("a LOCAL project needs all six fields, cannot take a code + NickName in use
   await expect(app.getByRole("button", { name: "Save" })).toBeDisabled();
   await app.getByLabel("PRA Date").fill("2027-12-31");
   await app.getByRole("button", { name: "Save" }).click();
-  await expect(app.getByRole("heading", { name: "로컬 라인" })).toBeVisible();
+  await expect(app.getByRole("heading", { name: `LOCAL-${n}` })).toBeVisible();
   await expect(app.getByText("로컬 과제", { exact: true })).toBeVisible();
   const id = await hubIdFromUrl(page);
 
@@ -145,7 +143,9 @@ test("a LOCAL project needs all six fields, cannot take a code + NickName in use
   const link = dialog.getByRole("link", { name: "Open that Project" });
   await expect(link).toBeVisible();
   await expect(
-    dialog.getByText("Another Project already uses this Project Code and NickName"),
+    dialog.getByText(
+      "Another Project already uses this Project Code and NickName",
+    ),
   ).toBeVisible();
   const [[a칩]] = await query<[number]>(
     "SELECT PROJECT_ID FROM R_PROJECT WHERE PROJECT_CODE = 'PRJ1' AND PROJECT_NAME = 'A-Chip'",
@@ -156,14 +156,14 @@ test("a LOCAL project needs all six fields, cannot take a code + NickName in use
   await dialog.getByLabel("Project NickName").fill("로컬 과제");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
-  await expect(app.getByText("PRJ1", { exact: true })).toBeVisible();
+  await expect(app.getByRole("heading", { name: "PRJ1" })).toBeVisible();
 
   const newCode = `LOCAL-NEW-${n}`;
   await app.getByRole("button", { name: "Edit" }).click();
   await dialog.getByLabel("Project Code", { exact: true }).fill(newCode);
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
-  await expect(app.getByText(newCode)).toBeVisible();
+  await expect(app.getByRole("heading", { name: newCode })).toBeVisible();
   const hist = await query<[string]>(
     "SELECT NEW_CODE FROM R_PROJECT_CODE_HIST WHERE PROJECT_ID = :id ORDER BY HIST_ID",
     { id },
@@ -176,19 +176,46 @@ test("a LOCAL project needs all six fields, cannot take a code + NickName in use
   expect(source).toBe("LOCAL");
 });
 
-test("an ERP row already registered by its PLM code points to that project", async ({
+// One ERP row may back several Projects with their own code or NickName (ADR-0048).
+test("an ERP row already registered lists its Projects, keeps the form across a visit, and registers again", async ({
   page,
+  request,
 }) => {
   const app = await newProject(page);
-  // The seed registered PRJ1 from the PLM-0012 row.
+  // The seed registered PRJ1 (A-Chip) from the PLM-0012 row.
   await pickErp(app, "PLM-0012", "A-Chip Platform · PLM-0012 · A-Chip");
   const [[a칩]] = await query<[number]>(
     "SELECT PROJECT_ID FROM R_PROJECT WHERE PLM_CODE = 'PLM-0012'",
   );
   await expect(
-    app.getByRole("link", { name: "Open the existing Project" }),
-  ).toHaveAttribute("href", `/projects/${a칩}`);
-  await expect(app.getByRole("button", { name: "Save" })).toBeDisabled();
+    app.getByText("This PLM Project is already used by 1 Project"),
+  ).toBeVisible();
+  await expect(app.getByText("PLM-0012 · PRJ1 · A-Chip")).toBeVisible();
+  await app.getByLabel("Project NickName").fill("A-Chip Lite");
+  await codeBox(app).fill("PRJ1-L");
+
+  // Look at the existing one and come back: what was typed is still there.
+  await app.getByRole("link", { name: "Open" }).click();
+  await expect(page.getByTestId("route")).toHaveText(`/projects/${a칩}`);
+  await expect(app.getByRole("heading", { name: "PRJ1" })).toBeVisible();
+  await page.goBack();
+  await expect(app.getByLabel("Project NickName")).toHaveValue("A-Chip Lite");
+  await expect(codeBox(app)).toHaveValue("PRJ1-L");
+  await expect(app.getByLabel("PLM Project Code")).toHaveValue("PLM-0012");
+
+  await app.getByRole("button", { name: "Save" }).click();
+  await expect(app.getByRole("heading", { name: "PRJ1-L" })).toBeVisible();
+  const id = await hubIdFromUrl(page);
+  try {
+    const rows = await query<[number]>(
+      "SELECT PROJECT_ID FROM R_PROJECT WHERE PLM_CODE = 'PLM-0012' ORDER BY PROJECT_ID",
+    );
+    expect(rows.map((r) => r[0])).toEqual([a칩, id]);
+  } finally {
+    // Other scenarios expect PLM-0012 on the seeded A칩 alone.
+    const gone = await request.delete(`${API}/projects/${id}`, { headers: PM });
+    expect(gone.ok()).toBeTruthy();
+  }
 });
 
 test("Revision 'evt 1' is stored as EVT1 and shows its ERP milestones, with no MTO", async ({
@@ -198,9 +225,7 @@ test("Revision 'evt 1' is stored as EVT1 and shows its ERP milestones, with no M
   await pickErp(app, "PLM-0044", "D-Chip Platform · PLM-0044 · D-Chip");
   await expect(app.getByLabel("PRA Date")).toHaveValue("2027-03-31"); // the ERP row's
   await app.getByRole("button", { name: "Save" }).click();
-  await expect(
-    app.getByRole("heading", { name: "D-Chip Platform" }),
-  ).toBeVisible();
+  await expect(app.getByRole("heading", { name: "PRJ4" })).toBeVisible();
 
   await app.getByRole("button", { name: "+ Add Revision" }).click();
   const dialog = app.getByRole("dialog");
@@ -229,7 +254,9 @@ test("a team's alias is what that team sees under the PLM name, and search finds
   // Related Teams and Team Aliases are mapped by ADMIN in 기준 정보; the hub does not show them.
   await page.goto(shell("pm01", `/projects/${id}`));
   const app = page.frameLocator("#app");
-  await expect(app.getByText(/관련 팀|팀별 과제명|Related teams?|Team aliases?/i)).toHaveCount(0);
+  await expect(
+    app.getByText(/관련 팀|팀별 과제명|Related teams?|Team aliases?/i),
+  ).toHaveCount(0);
   await expect(app.getByRole("button", { name: /관리|Manage/ })).toHaveCount(0);
 
   const mapped = await request.put(`${API}/projects/${id}/aliases`, {
@@ -238,18 +265,19 @@ test("a team's alias is what that team sees under the PLM name, and search finds
   });
   expect(mapped.ok()).toBeTruthy();
   await page.goto(shell("pm01", `/projects/${id}`));
-  // The hub shows the PLM name and the NickName to everyone.
-  await expect(
-    app.getByRole("heading", { name: "Omega Chip PLM" }),
-  ).toBeVisible();
+  // The hub shows the code, the NickName and the PLM name to everyone.
+  await expect(app.getByRole("heading", { name: code })).toBeVisible();
+  await expect(app.getByText("Omega Chip PLM", { exact: true })).toBeVisible();
   await expect(app.getByText("Omega Chip", { exact: true })).toBeVisible();
 
-  // S1: the PLM name, and under it what the viewer's team calls the Project.
+  // S1: the code, and under it what the viewer's team calls the Project.
   await page.goto(shell("pm02", `/overview?q=${code}`));
   const row = page
     .frameLocator("#app")
     .getByRole("row")
-    .filter({ hasText: "Omega Chip PLM" });
+    .filter({
+      has: page.frameLocator("#app").getByRole("link", { name: code }),
+    });
   await expect(row.getByText("오메가", { exact: true })).toBeVisible();
 
   for (const q of ["omega", "오메가"]) {

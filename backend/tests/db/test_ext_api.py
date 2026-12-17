@@ -434,6 +434,17 @@ def test_a_shared_code_alone_is_ambiguous_on_both_routes(api, twins):
         assert r.json()["fields"] == [{"field": "projectCode", "reason": "AMBIGUOUS"}]
 
 
+def test_a_shared_plm_code_is_ambiguous_on_the_project_routes(api, twins):
+    """Projects may share a PLM code (ADR-0048): it no longer names one Project."""
+    create_project(api, "OTHER", "Gamma", plmCode="PLM-B")
+    for r in (api.get(ONE, params={"plmCode": "PLM-B"}, headers=KEY), _on(api, plmCode="PLM-B")):
+        assert r.status_code == 409
+        assert r.json()["code"] == "RULE_VIOLATION"
+        assert r.json()["fields"] == [{"field": "plmCode", "reason": "AMBIGUOUS"}]
+    r = api.get(ONE, params={"plmCode": "PLM-A"}, headers=KEY)  # still one Project
+    assert (r.status_code, r.json()["projectId"]) == (200, twins[0]["id"])
+
+
 @pytest.mark.parametrize(
     "params", [{}, {"projectId": 1, "plmCode": "PLM-A"}, {"projectName": "Alpha"}]
 )

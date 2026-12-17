@@ -192,7 +192,9 @@ test("cycles and PR → P predecessors are refused", async ({
   const app = await open(page, `/admin/systems/${c.a.id}?tab=deps`, "adm01");
   const preds = app.getByRole("region", { name: "선행 System" });
   await expect(preds.getByText(`${c.z.name} · P`)).toBeVisible();
-  await preds.getByLabel("선행 추가").click();
+  // search first: the dropdown is a virtual list, and in a full run other stages' Systems
+  // push B out of the rendered rows
+  await preds.getByLabel("선행 추가").fill(c.b.name);
   await app.getByTitle(c.b.name).click();
   await preds.getByRole("button", { name: "추가" }).click();
   await expect(preds.getByText("순환 관계가 생깁니다")).toBeVisible();

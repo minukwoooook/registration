@@ -412,7 +412,7 @@ export function OverviewPage() {
         <SystemPreviewDrawer
           project={{
             projectId: preview.projectId,
-            name: preview.plmName ?? preview.displayName,
+            name: preview.code,
             displayName: preview.displayName,
           }}
           group={group}

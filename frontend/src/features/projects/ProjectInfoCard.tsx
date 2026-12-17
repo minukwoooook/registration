@@ -102,18 +102,15 @@ export function ProjectInfoCard({ card, lookups, registrationCount, onChanged, o
       <Space orientation="vertical" size={8} style={{ width: "100%" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
           <div>
+            {/* The code: Projects may share a PLM Project, and a LOCAL one has no PLM name
+                (ADR-0048). */}
             <Typography.Title level={1} style={TITLE}>
-              {card.plmName ?? card.displayName}
+              {card.code}
             </Typography.Title>
-            {card.plmName && (
-              <Typography.Text type="secondary" style={{ fontSize: 13 }}>
-                {card.name}
-              </Typography.Text>
-            )}
+            <Typography.Text type="secondary" style={{ fontSize: 13 }}>
+              {card.name}
+            </Typography.Text>
           </div>
-          <span className="mono" style={{ color: C.muted }}>
-            {card.code}
-          </span>
           {card.productType && <Tag variant="filled">{productType(card.productType)}</Tag>}
           {card.source === "LOCAL" && <Tag variant="filled">LOCAL</Tag>}
           <Pill closed={closed} />
@@ -184,6 +181,9 @@ export function ProjectInfoCard({ card, lookups, registrationCount, onChanged, o
           </Dropdown>
         </div>
         <div style={{ display: "flex", gap: 18, flexWrap: "wrap", fontSize: 12, color: C.muted }}>
+          <span>
+            PLM Project Name <b style={{ color: C.text }}>{card.plmName ?? "─"}</b>
+          </span>
           <span>PLM Project Code {strong(card.plmCode)}</span>
           {/* The default support end of every Registration (ADR-0028). */}
           <span>

@@ -53,11 +53,14 @@
 | [0045](0045-serve-under-base-path.md) | 운영 front는 모든 진입로에서 `/registration` 아래에서 서빙하고, 경로는 빌드 시점(`VITE_BASE_PATH`)에 정한다 | integration, ui |
 | [0046](0046-project-revision-id-for-owners.md) | 담당자에게 (Project, Revision)의 고정 키로 `REVISION_ID`를 `PROJECT_REVISION_ID`라는 이름으로 내보낸다 | db, api, integration |
 | [0047](0047-zone-name-for-owners.md) | 담당자 View와 외부 조회 API에 화면 구역 이름을 내보낸다 (Input Group은 Section으로 바꾸지 않는다) | db, api, integration |
+| [0048](0048-plm-code-shared-by-projects.md) | 여러 Project가 같은 PLM Project Code를 쓸 수 있고, Project 제목은 Project Code다 | db, api, ui, integration |
 
 [0036](0036-sync-target-admin-responsibility.md)은 [0033](0033-sync-query-writes-to-system-db.md)의 쓰기 대상 제한(앱 스키마, `R_` 접두어)을 대체했다.
 
 [0035](0035-drop-plm-project-code.md)는 [0026](0026-plm-project-code-replaces-boi.md)의 `PLM_PROJECT_CODE`와 [0027](0027-erp-link-by-plm-code-free-project-code.md)의 잠금 필드 중 그 값을 대체했다.
 
 [0044](0044-project-code-not-unique.md)는 [0025](0025-erp-row-by-plm-code.md)·[0027](0027-erp-link-by-plm-code-free-project-code.md)의 `PROJECT_CODE` UNIQUE를 대체했다.
+
+[0048](0048-plm-code-shared-by-projects.md)은 [0027](0027-erp-link-by-plm-code-free-project-code.md)의 `PLM_CODE` UNIQUE를 대체했다.
 
 [0009](0009-stored-status-single-engine.md)는 "상태는 저장하지 않고 View로 계산"하던 초기 결정을 대체했다.

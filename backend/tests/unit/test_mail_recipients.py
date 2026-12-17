@@ -90,14 +90,15 @@ def test_a_mail_with_no_allowed_recipient_is_not_made():
     assert got == [(["a@samsung.com"], "T", "B")]
 
 
-def project(name="Nick", plm_name=None):
-    return SimpleNamespace(name=name, plm_name=plm_name)
+def project(code="PRJ1", name="Nick", plm_name=None):
+    return SimpleNamespace(code=code, name=name, plm_name=plm_name)
 
 
-def test_the_project_label_is_the_plm_name():
-    assert mail.project_label(project(plm_name="A Platform")) == "A Platform"
+def test_the_project_label_is_the_code_and_nickname_whatever_the_plm_name():
+    """Projects may share a PLM name and code; the code + NickName pair is unique (ADR-0048)."""
+    assert mail.project_label(project(plm_name="A Platform")) == "PRJ1 (Nick)"
+    assert mail.project_label(project(plm_name=None)) == "PRJ1 (Nick)"
 
 
-def test_the_project_label_falls_back_to_the_name():
-    assert mail.project_label(project(plm_name=" ")) == "Nick"
-    assert mail.project_label(project(plm_name=None)) == "Nick"
+def test_the_project_label_trims_what_was_typed():
+    assert mail.project_label(project(code=" PRJ1 ", name=" Nick ")) == "PRJ1 (Nick)"
