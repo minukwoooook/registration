@@ -196,7 +196,10 @@
   - 편집: ERP Project의 Product Type, PLM Project Name, PLM Project Code는 연결된 전사 행에 값이 있으면 고칠 수 없고 [재동기화]로만 바뀐다. 전사 행을 찾지 못하면 모두 고칠 수 있다(PLM Project Code를 고쳐 다시 연결한다). LOCAL은 모두 고칠 수 있고, PLM Project Code를 전사에 있는 값으로 바꾸면 ERP가 된다(우리 값은 덮어쓰지 않고 차이는 "전사 값과 다름"으로 보인다). [ADR-0027](adr/0027-erp-link-by-plm-code-free-project-code.md)
 - Revision 이름은 바꿀 수 있고 이력을 남긴다.
 - Revision과 Project는 남은 Registration이 모두 요청자가 삭제할 수 있는 건(아래 '삭제' 규칙)일 때만 삭제할 수 있다. 확인을 받은 뒤 그 Registration들과 함께 지운다. 확인 창에는 함께 지워지는 Registration 수를 보여준다(상태와 상관없이 센다. Revision 삭제에는 P 등록을 넣지 않는다). 하나라도 삭제할 수 없는 건이 있으면 막는다.
-- Project Status(진행/종료): PRA Date가 지나면 "Close this Project?" 배지를 보여주고, 전환은 수동으로 한다.
+- Project Status(진행/종료): PRA Date가 지나면 "Close this Project?" 배지를 보여준다. 사람은 언제든 [Mark as closed]/[Mark as ongoing]으로 바꿀 수 있다.
+  - **자동 종료**(배치 `close-projects`, [ADR-0049](adr/0049-auto-close-projects.md)): 다음을 모두 만족하는 Project를 매일 종료한다. ① 진행 중이다. ② PRA Date가 있다(비어 있으면 자동 종료하지 않는다). ③ 오늘(KST) ≥ PRA Date + 30일(예: 2025-09-01 → 2025-10-01부터, 2026-01-31 → 2026-03-02부터). ④ 그 Project의 모든 Registration(Project 공통·Revision별)이 `DONE` 또는 `DEACTIVATED`다(Registration이 없으면 ①~③만 본다). ⑤ 사람이 다시 연 Project가 아니다.
+  - 사람이 종료된 Project를 [Mark as ongoing]으로 다시 열면 그 Project는 자동 종료 대상에서 영구히 빠진다. 사람이 다시 종료하는 것은 언제든 된다.
+  - 자동 종료의 효과는 사람이 종료한 것과 같다. 변경자는 `SYSTEM`이다.
   - 종료는 **표시·필터용**이다. Registration의 상태와 Health Check에는 영향을 주지 않으므로, 종료된 Project에 등록 완료(IN_PROGRESS)인 Registration이 남을 수 있다.
   - 종료된 Project에는 알람 메일을 보내지 않고 추천도 하지 않는다.
 - Related Team과 Team Alias를 보여준다. 편집([관리])은 ADMIN만 할 수 있다(위 '사용자와 권한'의 예외).

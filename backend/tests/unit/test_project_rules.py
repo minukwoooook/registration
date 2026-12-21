@@ -7,6 +7,7 @@ import pytest
 from app.engine.project_rules import (
     ERP_FIELDS,
     LOCKED_FIELDS,
+    close_due,
     display_name,
     erp_diff,
     locked_changes,
@@ -99,3 +100,26 @@ def test_a_value_empty_in_the_erp_row_can_be_typed():
 
 def test_nothing_is_locked_without_a_linked_erp_row():
     assert locked_changes(OURS, {"plmCode": "PLM-FIXED", "plmName": "x"}, None) == []
+
+
+# --- automatic close (spec.md → Project Status, ADR-0049) -----------------------------------
+
+
+@pytest.mark.parametrize(
+    ("pra", "day_before", "first_day"),
+    [
+        (date(2025, 9, 1), date(2025, 9, 30), date(2025, 10, 1)),
+        (date(2025, 10, 1), date(2025, 10, 30), date(2025, 10, 31)),  # a 31-day month
+        (date(2026, 1, 31), date(2026, 3, 1), date(2026, 3, 2)),  # over February
+        (date(2028, 1, 31), date(2028, 2, 29), date(2028, 3, 1)),  # leap year
+        (date(2025, 12, 31), date(2026, 1, 29), date(2026, 1, 30)),  # over the year end
+    ],
+)
+def test_a_project_is_due_30_days_after_its_pra_date(pra, day_before, first_day):
+    assert not close_due(pra, day_before)
+    assert close_due(pra, first_day)
+    assert close_due(pra, date(2030, 1, 1))
+
+
+def test_no_pra_date_is_never_due():
+    assert not close_due(None, date(2030, 1, 1))

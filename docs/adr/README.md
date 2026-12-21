@@ -54,6 +54,7 @@
 | [0046](0046-project-revision-id-for-owners.md) | 담당자에게 (Project, Revision)의 고정 키로 `REVISION_ID`를 `PROJECT_REVISION_ID`라는 이름으로 내보낸다 | db, api, integration |
 | [0047](0047-zone-name-for-owners.md) | 담당자 View와 외부 조회 API에 화면 구역 이름을 내보낸다 (Input Group은 Section으로 바꾸지 않는다) | db, api, integration |
 | [0048](0048-plm-code-shared-by-projects.md) | 여러 Project가 같은 PLM Project Code를 쓸 수 있고, Project 제목은 Project Code다 | db, api, ui, integration |
+| [0049](0049-auto-close-projects.md) | PRA Date 30일 뒤 모든 Registration이 끝난 Project는 배치가 종료하고, 사람이 다시 연 Project는 건드리지 않는다 | db, batch |
 
 [0036](0036-sync-target-admin-responsibility.md)은 [0033](0033-sync-query-writes-to-system-db.md)의 쓰기 대상 제한(앱 스키마, `R_` 접두어)을 대체했다.
 

@@ -271,6 +271,45 @@ def list_all(conn: oracledb.Connection) -> list[ProjectRow]:
         return [_row(r) for r in cur.fetchall()]
 
 
+# --- automatic close (ADR-0049) ---------------------------------------------------------------
+
+# Ongoing, not reopened by a person, with a PRA Date and no Registration still running.
+_CLOSABLE = (
+    "p.STATUS = 'ONGOING' AND p.AUTO_CLOSE_YN = 'Y' AND p.PRA_DATE IS NOT NULL"
+    " AND NOT EXISTS (SELECT 1 FROM R_REGISTRATION r WHERE r.PROJECT_ID = p.PROJECT_ID"
+    " AND r.STATUS NOT IN ('DONE', 'DEACTIVATED'))"
+)
+
+
+def close_candidates(conn: oracledb.Connection) -> list[tuple[int, date]]:
+    """(id, PRA Date) of the Projects the date alone may still keep open."""
+    with conn.cursor() as cur:
+        cur.execute(
+            f"SELECT p.PROJECT_ID, p.PRA_DATE FROM R_PROJECT p WHERE {_CLOSABLE}"
+            " ORDER BY p.PROJECT_ID"
+        )
+        return [(r[0], r[1].date()) for r in cur.fetchall()]
+
+
+def close_automatically(conn: oracledb.Connection, project_id: int) -> bool:
+    """Close it if it still qualifies: a reopen or a new Registration since the read wins."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE R_PROJECT p SET STATUS = 'CLOSED', UPDATED_BY = 'SYSTEM',"
+            f" UPDATED_AT = SYSTIMESTAMP WHERE p.PROJECT_ID = :id AND {_CLOSABLE}",
+            id=project_id,
+        )
+        return cur.rowcount == 1
+
+
+def mark_reopened(conn: oracledb.Connection, project_id: int) -> None:
+    """A person reopened it: the batch leaves it alone from now on."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE R_PROJECT SET AUTO_CLOSE_YN = 'N' WHERE PROJECT_ID = :id", id=project_id
+        )
+
+
 # --- search ----------------------------------------------------------------------------------
 
 

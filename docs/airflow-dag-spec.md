@@ -1,6 +1,14 @@
-# Airflow DAG 명세 (배치 작업 5종)
+# Airflow DAG 명세 (배치 작업 6종)
 
 Registry Backend의 배치 작업을 사내 Airflow에서 주기적으로 호출하는 DAG를 만들기 위한 명세입니다. 이 문서만 보고 DAG 코드를 작성할 수 있도록 썼습니다. DAG 코드는 사내 Airflow repo에 두고, 이 repo에는 이 명세만 둡니다. 작업이 바뀌면 이 문서를 먼저 고칩니다([implementation-plan.md → P11](implementation-plan.md#p11-배치-연동-airflow)).
+
+## 변경 사항
+
+이미 만든 DAG에서 바꿀 것만 적습니다. 본문은 늘 최신 전체 명세입니다.
+
+| 날짜 | 바꿀 것 |
+|---|---|
+| 2026-12 (P9zzu) | `registry_recompute_status` DAG에 두 번째 task `close_projects`(`close-projects` 호출)를 추가하고 `recompute >> close_projects`로 잇습니다. 첫 task의 `task_id`는 `recompute`로 둡니다(이전 예시의 `call`이면 바꿉니다). 설정은 [close-projects](#close-projects), 코드는 [예시](#예시-dag-하나)를 봅니다. 다른 DAG 4개는 그대로입니다. Backend(V034 포함)가 먼저 배포된 뒤에 추가합니다. 그 전에 부르면 `404`입니다 |
 
 ## 대상 환경
 
@@ -28,7 +36,7 @@ Registry Backend의 배치 작업을 사내 Airflow에서 주기적으로 호출
 | 성공 | `200`, `Content-Type: application/json`, 작업별 JSON(아래). 필드 이름은 camelCase |
 | 토큰 없음·틀림 | `401`, 본문 `{"code": "UNAUTHENTICATED", "message": "...", "fields": []}`. 재시도해도 성공하지 않습니다. 다만 `HttpOperator`는 401도 재시도하므로, 실패 알림은 재시도를 다 쓴 뒤에 옵니다 |
 | 서버 오류 | `500`. 작업은 하나의 DB 트랜잭션이라 **실패하면 전부 롤백**되고 아무것도 반영되지 않습니다. 예외는 `sync-retry`로, 끊긴 시도 정리와 실패 메일을 먼저 커밋한 뒤 Sync worker에 넘깁니다(다시 실행해도 안전합니다) |
-| 응답 대기 한도 | 공용 ingress의 `proxy-read-timeout`이 **330초**입니다. 330초를 넘기면 ingress가 `504`를 돌려주지만 **Backend는 작업을 끝까지 하고 커밋합니다.** 그래서 `504`는 "실패"가 아니라 "결과를 모름"입니다. Airflow는 이를 실패로 보고 재시도하므로, 재시도가 아직 돌고 있는 첫 실행과 겹칠 수 있습니다(`max_active_runs=1`로는 막지 못합니다). 재시도하는 세 작업은 겹쳐도 결과가 같습니다. `recompute-status`는 첫 실행이 잡은 행 잠금을 기다려 늦어질 뿐입니다 |
+| 응답 대기 한도 | 공용 ingress의 `proxy-read-timeout`이 **330초**입니다. 330초를 넘기면 ingress가 `504`를 돌려주지만 **Backend는 작업을 끝까지 하고 커밋합니다.** 그래서 `504`는 "실패"가 아니라 "결과를 모름"입니다. Airflow는 이를 실패로 보고 재시도하므로, 재시도가 아직 돌고 있는 첫 실행과 겹칠 수 있습니다(`max_active_runs=1`로는 막지 못합니다). 재시도하는 네 작업은 겹쳐도 결과가 같습니다. `recompute-status`는 첫 실행이 잡은 행 잠금을 기다려 늦어질 뿐입니다 |
 
 - 성공 판정은 **HTTP 200**만 봅니다. 응답 JSON의 숫자는 로그로 남기기만 하고 성공·실패 판정에 쓰지 않습니다(0도 정상입니다).
 - `INTERNAL_API_TOKEN`은 Backend 환경 변수와 같은 값입니다. Registry 담당자에게 받습니다.
@@ -37,7 +45,7 @@ Registry Backend의 배치 작업을 사내 Airflow에서 주기적으로 호출
 
 | DAG ID | 작업 (`{job}`) | 주기 (KST) | cron | 재시도 | 재시도 간격 |
 |---|---|---|---|---|---|
-| `registry_recompute_status` | `recompute-status` | 매일 00:10 | `10 0 * * *` | 2 | 10분 |
+| `registry_recompute_status` | `recompute-status` → `close-projects` (task 2개, 순서대로) | 매일 00:10 | `10 0 * * *` | 각 2 | 10분 |
 | `registry_milestone_alarm` | `milestone-alarm` | 매일 08:00 | `0 8 * * *` | 2 | 10분 |
 | `registry_health_check` | `health-check` | 매시간 정각 | `0 * * * *` | 0 | - |
 | `registry_purge_history` | `purge-history` | 매일 03:00 | `0 3 * * *` | 2 | 10분 |
@@ -49,6 +57,14 @@ Registry Backend의 배치 작업을 사내 Airflow에서 주기적으로 호출
 - **응답**: `{"changed": 12}`: 상태가 바뀐 Registration 수.
 - **다시 실행**: 안전합니다. 같은 날 다시 돌리면 이미 반영된 상태라 `changed`가 0입니다.
 - **주의**: 실행하는 동안 Registration 행을 잠그고 끝에 한 번 커밋합니다. 그동안 사용자 저장이 기다리므로 사용자가 적은 00:10에 돌립니다. 시각을 낮 시간으로 옮기지 않습니다.
+
+### close-projects
+
+- **하는 일**: 자동 종료 조건을 채운 진행 중 Project를 종료합니다([spec.md](spec.md) → Project Status). 조건: PRA Date + 30일이 지났고, 그 Project의 모든 Registration이 DONE 또는 DEACTIVATED이고, 사람이 다시 연 Project가 아닙니다. 변경자는 `SYSTEM`입니다.
+- **실행 위치**: `registry_recompute_status` DAG의 두 번째 task입니다(`recompute >> close_projects`). 저장된 Registration Status를 읽으므로 그날의 `recompute-status`가 성공한 뒤에 돌아야 같은 날 DONE이 된 건까지 보고 닫습니다. `recompute-status`가 최종 실패하면 그날은 돌지 않습니다(Airflow 기본 `all_success`). 다음 날 실행이 이어받으므로 정상입니다.
+- **응답**: `{"closed": 2}`: 이번에 종료한 Project 수.
+- **다시 실행·겹침**: 안전합니다. 같은 날 다시 돌리면 이미 닫혀 `closed`가 0입니다. 겹쳐 돌아도 종료하는 UPDATE가 조건을 다시 확인하므로 같은 Project를 두 번 세지 않습니다.
+- **재시도**: 2번, 간격 10분. `execution_timeout` 10분. 보통 몇 초 안에 끝납니다.
 
 ### milestone-alarm
 
@@ -80,7 +96,7 @@ Registry Backend의 배치 작업을 사내 Airflow에서 주기적으로 호출
 
 | 설정 | 값 | 이유 |
 |---|---|---|
-| DAG 하나에 task 하나 | `HttpOperator` 하나 | 업무 로직은 Backend에 있습니다. DAG는 호출만 합니다 |
+| DAG 하나에 task 하나 | `HttpOperator` 하나. 예외: `registry_recompute_status`는 `recompute >> close_projects` 두 개 | 업무 로직은 Backend에 있습니다. DAG는 호출만 합니다. `close-projects`는 `recompute-status`가 끝난 뒤에 돌아야 해서 같은 DAG에 둡니다 |
 | `start_date` | 배포일 이전의 고정 날짜, `tz="Asia/Seoul"` (`pendulum.datetime(2026, 12, 1, tz="Asia/Seoul")`) | cron을 KST로 해석하게 합니다. Airflow 기본 시간대가 UTC일 수 있습니다 |
 | `catchup` | `False` (명시) | 켜는 순간 지난 날짜 실행이 몰리지 않게 합니다. 3.0의 기본값도 `False`지만 사내 설정에 따라 다를 수 있어 적습니다 |
 | `max_active_runs` | `1` | 같은 작업이 겹쳐 실행되지 않게 합니다 |
@@ -109,7 +125,7 @@ Registry Backend의 배치 작업을 사내 Airflow에서 주기적으로 호출
 - `HttpOperator`는 `endpoint`가 `/`로 시작하지 않으면 Connection Host 뒤에 `/`를 넣어 붙입니다. `endpoint="internal/jobs/recompute-status"`로 주고, 실제 호출 URL이 `https://at.company.net/registration/internal/jobs/recompute-status`인지 첫 실행 로그에서 확인합니다.
 - 위 내용이 설치된 버전과 다르면 설치된 버전의 문서를 따르고, 이 명세의 설정 값(주기, 재시도, 타임아웃, 겹침 방지)은 그대로 지킵니다.
 
-### 예시 (작업 하나)
+### 예시 (DAG 하나)
 
 ```python
 from datetime import timedelta
@@ -133,8 +149,8 @@ with DAG(
         # "on_failure_callback": <사내 실패 알림>,
     },
 ) as dag:
-    HttpOperator(
-        task_id="call",
+    recompute = HttpOperator(
+        task_id="recompute",
         http_conn_id="registry_backend",
         endpoint="internal/jobs/recompute-status",
         method="POST",
@@ -142,9 +158,19 @@ with DAG(
         extra_options={"timeout": 340},
         log_response=True,
     )
+    close_projects = HttpOperator(
+        task_id="close_projects",
+        http_conn_id="registry_backend",
+        endpoint="internal/jobs/close-projects",
+        method="POST",
+        headers={"Authorization": "Bearer {{ conn.registry_backend.password }}"},
+        extra_options={"timeout": 340},
+        log_response=True,
+    )
+    recompute >> close_projects
 ```
 
-나머지 4개는 작업 표의 DAG ID, cron, endpoint, 재시도와 `execution_timeout`만 바꿉니다. 다섯 개를 한 파일에서 반복문으로 만들어도 됩니다.
+나머지 4개는 task 하나(`HttpOperator` 하나)로, 작업 표의 DAG ID, cron, endpoint, 재시도와 `execution_timeout`만 바꿉니다. 한 파일에서 반복문으로 만들어도 됩니다.
 
 ## 디버깅할 곳
 
@@ -155,6 +181,7 @@ with DAG(
 | 호출 성공 여부와 개수 | Airflow task 로그(`log_response=True`) |
 | Backend에서 언제 시작·끝났고 얼마나 걸렸나, `504` 뒤에 실제로 끝났나, 같은 작업이 겹쳤나 | Backend Pod 로그. 작업마다 `job <작업> started`와 `job <작업> finished in 42.3s: {"changed": 12}`(응답과 같은 JSON) 두 줄을 남깁니다. 실패하면 `job <작업> failed after 3.1s`와 traceback입니다. 로거 이름은 `app.api.jobs`입니다 |
 | 어떤 Registration의 상태가 바뀌었나 | 이벤트 이력(이유 `DATE`, 변경자 `SYSTEM`) |
+| 어떤 Project가 자동 종료됐나 | Backend 로그의 `closed Projects [12, 15]`(로거 `app.services.project_close`), `R_PROJECT`의 `STATUS = 'CLOSED'`이고 `UPDATED_BY = 'SYSTEM'`인 행 |
 | 어떤 알림을 누구에게 보냈나 | `NOTI_LOG`, 메일 발송 테이블(운영은 `ANTS_EMAIL`) |
 | 상태 체크 결과와 연속 FAIL 횟수 | 상태 체크 이력·최신 결과(`HEALTH_HIST`, `HEALTH_LATEST`), S8 System 편집 화면의 상태 체크 탭 |
 | Sync 시도와 실패 이유 | `SYNC_RUN`, `SYNC_STATE`, S8 System 편집 화면의 Sync 탭 실행 결과 |
@@ -165,8 +192,8 @@ with DAG(
 
 ## 적용 후 확인
 
-1. DAG 5개를 하나씩 **수동 실행**해 모두 성공하고, 로그의 응답 JSON 필드가 위와 같은지 봅니다. Backend 로그에 같은 작업의 `started`·`finished` 줄이 있는지도 봅니다.
+1. DAG 5개를 하나씩 **수동 실행**해 모두 성공하고(`registry_recompute_status`는 `recompute` 다음에 `close_projects`가 이어 돌고), 로그의 응답 JSON 필드가 위와 같은지 봅니다. Backend 로그에 같은 작업의 `started`·`finished` 줄이 있는지도 봅니다.
 2. 실행 로그와 task의 Rendered Template 화면에서 `Authorization` 헤더의 토큰이 `***`로 가려져 보이는지 확인합니다. 그대로 보이면 사내 Airflow의 비밀값 가림 설정을 확인합니다.
 3. Connection의 password를 잠시 틀린 값으로 바꿔 한 DAG를 수동 실행하면 `401`로 실패하고 실패 알림이 오는지 봅니다. 확인 뒤 되돌립니다.
-4. 하루가 지난 뒤 각 DAG가 스케줄대로 한 번 이상 실행된 기록이 있는지 봅니다. `recompute-status`가 00:10 KST에 실행됐는지 확인합니다. Airflow UI가 UTC로 표시하면 전날 15:10으로 보이는 것이 정상이고, 00:10 UTC(09:10 KST)에 실행됐다면 시간대 설정이 잘못된 것입니다.
-5. 결과 확인: 상태가 바뀐 Registration의 이벤트 이력(`DATE`), 메일 발송 테이블(운영은 `ANTS_EMAIL`), 상태 체크 최신 결과, 이력 정리 건수.
+4. 하루가 지난 뒤 각 DAG가 스케줄대로 한 번 이상 실행된 기록이 있는지 봅니다. `recompute-status`가 00:10 KST에 실행됐고 `close_projects`가 그 뒤에 이어 돌았는지 확인합니다. Airflow UI가 UTC로 표시하면 전날 15:10으로 보이는 것이 정상이고, 00:10 UTC(09:10 KST)에 실행됐다면 시간대 설정이 잘못된 것입니다.
+5. 결과 확인: 상태가 바뀐 Registration의 이벤트 이력(`DATE`), 자동 종료된 Project(`UPDATED_BY = 'SYSTEM'`), 메일 발송 테이블(운영은 `ANTS_EMAIL`), 상태 체크 최신 결과, 이력 정리 건수.

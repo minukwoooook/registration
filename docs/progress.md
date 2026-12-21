@@ -96,6 +96,7 @@
 | [P9zzr Project Status를 View·외부 API에](plan/P9zzr-project-status-everywhere.md) | 완료 | 2026-12-14 | `p9zzr-done` |
 | [P9zzs 구역 이름을 View·외부 API에](plan/P9zzs-input-group-name-for-owners.md) ([기록](progress/P9zzs-input-group-name-for-owners.md)) | 완료 | 2026-12-15 | `p9zzs-done` |
 | [P9zzt PLM 코드 공유 · Project Code 제목](plan/P9zzt-plm-code-shared.md) ([기록](progress/P9zzt-plm-code-shared.md)) | 완료 | 2026-12-17 | `p9zzt-done` |
+| [P9zzu Project 자동 종료 배치](plan/P9zzu-auto-close-projects.md) ([기록](progress/P9zzu-auto-close-projects.md)) | 완료 | 2026-12-21 | `p9zzu-done` |
 | [P10 이관 준비 (축소)](progress/P10-migration-prep.md) | 완료 | 2026-12-11 | `p10-done` |
 | [P11 배치 연동 (Airflow)](plan/P11-airflow.md) | 진행 중 | | |
 | [P12 로그 파일 · 디버깅 로그](plan/P12-logging.md) | 진행 중 | | |

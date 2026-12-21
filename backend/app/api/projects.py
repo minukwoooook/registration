@@ -193,6 +193,7 @@ def update(
             [{"field": "praDate", "reason": "REQUIRED"}],
         )
     old_pra = p.pra_date
+    reopened = p.status == "CLOSED" and changes.get("status") == "ONGOING"
     attrs = changes.pop("attrs", None)
     for field, value in changes.items():
         if field == "name" and value is None:
@@ -214,6 +215,8 @@ def update(
             )
         projects.set_attrs(conn, project_id, attrs, user.user_id)
     _checked_write(conn, lambda: projects.update(conn, p, user.user_id), p, project_id)
+    if reopened:
+        projects.mark_reopened(conn, project_id)  # the batch leaves it open (ADR-0049)
     _recompute_if_pra_changed(conn, p, old_pra, user)
     return _out(p)
 

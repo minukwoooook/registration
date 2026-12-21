@@ -1,6 +1,7 @@
 """Project rules that need no DB (spec.md → Project 허브)."""
 
 import re
+from datetime import date, timedelta
 from typing import Any
 
 # Fields compared with (and resynced from) the ERP Project.
@@ -55,3 +56,9 @@ def erp_diff(ours: dict[str, Any], erp: dict[str, Any] | None) -> list[dict[str,
         for f in ERP_FIELDS
         if ours.get(f) != erp.get(f) and not (f == "praDate" and erp.get(f) is None)
     ]
+
+
+def close_due(pra_date: date | None, today: date) -> bool:
+    """Automatic close (ADR-0049): from 30 days after the PRA Date (9/1 → 10/1). No PRA Date:
+    never."""
+    return pra_date is not None and today >= pra_date + timedelta(days=30)

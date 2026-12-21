@@ -7,7 +7,7 @@
 | [구성](#구성) | 전체 구성도 |
 | [Frontend](#frontend) | 앱 구조, 포털 iframe |
 | [Backend 모듈](#backend-모듈) | 모듈 책임, 새 모듈의 자리 |
-| [배치 작업 (Airflow → Backend)](#배치-작업-airflow--backend) | `/internal/jobs/*` 5종, 주기 |
+| [배치 작업 (Airflow → Backend)](#배치-작업-airflow--backend) | `/internal/jobs/*` 6종, 주기 |
 | [로그](#로그) | Backend 로그 파일, 요청 ID, 남기는 것과 남기지 않는 것 |
 | [연동 가정](#연동-가정) | 외부 시스템에 대해 가정한 것 |
 | [개발·검증 환경](#개발검증-환경) | 로컬과 회사 환경의 차이, 이관 |
@@ -68,7 +68,7 @@ flowchart LR
 | **option APIs** (`app/option_apis/`) | Dropdown·Button의 옵션 출처 `API`. 코드에 등록된 외부 조회(Jira Project·Issue Type 목록 등)이고, query executor를 거치지 않는 별도 출처다. 연결 정보는 환경 설정에서만 읽는다. `/runtime/options`와 옵션 API 테스트는 정의와 참조 값을 읽은 뒤 **DB 연결을 돌려주고** 호출한다(외부 장애가 요청 pool을 붙잡지 않게). 저장 재확인은 저장 트랜잭션 안에서 호출하고, 저장 한 번 안에서 같은 인자의 결과를 재사용하며 실패한 Jira 연결은 다시 부르지 않는다. [spec.md](spec.md#옵션-api), [ADR-0042](adr/0042-predefined-option-apis.md) |
 | **versioning** | System Version의 Draft 생성, 발행, 일괄 적용(미리보기 포함). [ADR-0008](adr/0008-input-definition-versioning.md) |
 | **sync runner** | Sync Query 실행([spec.md](spec.md#sync-query), [ADR-0033](adr/0033-sync-query-writes-to-system-db.md)). ① 상태 재계산이 `R_REGISTRATION` 행을 먼저 `FOR UPDATE`로 잠그고 읽은 값으로 상태를 판정해 갱신한 뒤, 같은 트랜잭션에서 그 값으로 반영 대상 값의 지문을 계산해 트리거 조건이면 `SYNC_STATE`를 MERGE한다(요청 번호 +1, 지문, 시도 횟수 0. [spec.md](spec.md#registration-status)). 잠근 뒤에 읽으므로 동시에 온 저장이 옛 값으로 상태나 지문을 덮어쓰지 않는다. 그리고 System이 Sync 멈춤이 아니면 `after_commit(conn, …)`으로 그 Registration ID를 Sync worker에 넘기도록 등록한다([ADR-0034](adr/0034-commit-before-response-and-after-commit.md)). ② **Sync worker**는 Backend 프로세스 안의 thread pool과 크기가 정해진 queue다(uvicorn 프로세스마다 하나, Airflow와 무관). 넘기기는 기다리지 않는 put이고 queue가 가득 차면 버린다(`sync-retry`가 처리). queue에 이미 있는 Registration ID는 다시 넣지 않는다. 크기는 환경 변수로 받는다: `SYNC_WORKERS`(thread 수, 기본 2. 0이면 Sync pool과 worker를 띄우지 않아 저장해도 Sync가 실행되지 않는다. db 테스트가 실행기를 직접 부르려고 쓴다), `SYNC_QUEUE_SIZE`(기본 1000). Sync용 연결은 요청용과 다른 pool(같은 계정, 최대 `SYNC_WORKERS` × 2: 시도마다 실행 연결과 관리 연결)에서 받아 요청을 굶기지 않는다. ③ 실행 연결이 `SYNC_REG_LOCK` 행을 `FOR UPDATE SKIP LOCKED`로 잡는다. 행이 없으면 INSERT해 커밋한 뒤 다시 잡는다(다른 worker가 동시에 만들어 ORA-00001이면 이미 있는 것으로 본다). 못 잡으면 다른 시도가 이 Registration을 실행 중이므로 그대로 끝낸다(그 시도가 ⑦에서 남은 요청을 본다). ④ 관리 연결이 `SYNC_STATE`와 System의 Sync 멈춤 여부를 읽어, 반영할 것이 없거나, 실패로 멈췄거나, 실행 시각 전이거나, System이 멈춤이면 잠금을 풀고 끝낸다(시도 기록 없음). 아니면 이때 읽은 요청 번호를 이 시도의 `r`로 정하고, `SYNC_RUN`(`REQ_SEQ = r`)을 RUNNING으로 넣고 `SYNC_STATE.LAST_RUN_ID`를 그 시도로 바꿔 바로 커밋한다. `r`을 실행 직전 확인과 값 읽기보다 **먼저** 정한다: 확인이나 값 읽기 뒤에 읽으면, 그 사이에 커밋된 요청(INCOMPLETE를 보고 건너뛰려는 순간 IN_PROGRESS가 된 저장, 또는 옛 값을 읽은 뒤의 저장)을 반영한 것으로 적게 된다. 먼저 정하면 더 새 상태·값을 읽을 뿐이고 남는 요청은 한 번 더 실행된다. ⑤ 실행 연결이 실행 직전 확인과 대상 재확인을 하고 최신 정의·값을 한 번 읽는다. 건너뜀이면 반영 번호를 `GREATEST(DONE_SEQ, r)`로 올리고 `SYNC_RUN` SKIPPED로 커밋한다. 아니면 query executor SYNC 용도로 실행한다(전체 30초, 매 호출 전에 `call_timeout`을 남은 시간으로 건다). 모든 Sync 문장이 끝난 **뒤에**, 커밋 바로 전에 `SYNC_STATE`(`DONE_SEQ = GREATEST(DONE_SEQ, r)`, 시도 횟수 0)와 `SYNC_RUN` OK를 갱신하고 커밋해 잠금을 푼다. `SYNC_STATE` 행 잠금을 마지막에 잡으므로 PM 저장의 MERGE는 커밋 한 번만큼만 기다린다. ⑥ 실패하면 롤백한다(잠금이 풀림. 제한 시간 초과면 driver가 연결을 이미 끊었다). 롤백과 아래 처리 사이에 다른 worker가 잠금을 잡고 시작할 수 있으므로, 관리 연결의 처리는 모두 조건부 UPDATE 한 번이고 조건이 맞지 않으면 자기 `SYNC_RUN`만 FAIL로 닫는다. System 멈춤 오류(spec → Sync Query)이면 `SYS_SYSTEM`의 멈춤 칸을 `SYNC_STOP_AT IS NULL`일 때만 채우고, 1행이 바뀐 시도만 같은 트랜잭션에서 `[Sync 멈춤]` 메일을 넣는다. `SYNC_STATE`는 바꾸지 않는다(요청은 대기로 남음). 그 밖의 오류는 `UPDATE SYNC_STATE … WHERE REG_ID = :id AND LAST_RUN_ID = :run AND DONE_SEQ < :r`로 처리한다: 그사이 요청 번호가 `r`보다 커졌으면 시도 횟수 0·바로 실행, 아니면 시도 횟수 +1과 5분 뒤, 또는 3번째면 실패로 멈춤(실패 메일 대기 `FAIL_MAIL_YN = 'N'`). 0행이면 그사이 다른 시도가 시작했거나 반영한 것이다. `sync-retry`의 끊긴 시도 처리도 같은 조건을 쓴다. ⑦ 잠금을 **푼 뒤에** `SYNC_STATE`를 다시 읽어, 실행 시각이 된 남은 요청이 있으면 ③부터 다시 한다. 잠금을 쥔 채 확인하면 lost wakeup이 생긴다: 확인과 잠금 해제 사이에 커밋된 저장의 넘기기가 ③에서 잠금을 못 잡고 끝나, 그 요청이 다음 `sync-retry`까지 늦어진다. 풀고 나서 확인하면, 넘겨받은 쪽이 잠금을 못 잡은 경우 그 요청은 이미 커밋되어 있고 잠금 해제는 그 뒤이므로 다시 읽을 때 반드시 보인다. 저장 트랜잭션은 잠금 행을 건드리지 않으므로 PM 저장은 기다리지 않는다. ⑧ 종료(lifespan 끝) 때는 새 넘기기를 받지 않고 진행 중인 시도만 최대 30초 기다린 뒤 pool을 닫는다. queue에 남은 건은 `SYNC_STATE`가 남아 있어 `sync-retry`가 처리하고, 끊긴 시도는 DB가 롤백하며 끊긴 시도 규칙(30분)으로 실패 1번이 된다. |
-| **jobs** | `/internal/jobs/*`: 상태 일일 재계산, Milestone 알람, Health Check, 이력 정리, Sync 재시도 |
+| **jobs** | `/internal/jobs/*`: 상태 일일 재계산, Project 자동 종료, Milestone 알람, Health Check, 이력 정리, Sync 재시도 |
 | **job runner** | 화면에서 요청한 장시간 작업(전체 Health Check)을 백그라운드로 실행하고 `GET /jobs/{id}`로 진행률을 제공한다. 진행률은 `JOB_RUN`에 저장한다(D6). |
 
 ## 배치 작업 (Airflow → Backend)
@@ -76,6 +76,7 @@ flowchart LR
 | 작업 | 주기 | 내용 |
 |---|---|---|
 | `recompute-status` | 매일 00:10 (KST) | 모든 Registration의 상태를 다시 계산한다. 날짜가 지나 DONE이 된 건과 전사 데이터 변경을 반영한다. |
+| `close-projects` | 매일, `recompute-status`가 끝난 뒤(같은 DAG의 다음 task) | 자동 종료 조건([spec.md](spec.md) → Project Status)을 채운 진행 중 Project를 종료한다. 저장된 Registration Status를 읽으므로 그날의 `recompute-status`가 끝난 뒤 실행한다. |
 | `milestone-alarm` | 매일 08:00 (KST) | Alarm Rule과 전사 Milestone을 대조해 대상에게 메일을 INSERT한다. `NOTI_LOG`로 중복을 막는다. |
 | `health-check` | 매시간 | IN_PROGRESS이면서 Health Check 쿼리가 있는 System의 Registration을 체크한다. |
 | `purge-history` | 매일 | 90일이 지난 `HEALTH_HIST`, `JOB_RUN`, `SYNC_RUN`과, 삭제된 Registration의 `SYNC_STATE` 중 마지막 시도 뒤 90일이 지난 것을 삭제한다. |

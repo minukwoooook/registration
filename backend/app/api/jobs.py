@@ -18,7 +18,7 @@ from app.db import get_conn
 from app.models.base import CamelModel
 from app.models.health import CheckJobOut, PurgeOut
 from app.models.sync import SyncRetryOut
-from app.services import alarms, health, registrations, sync_retry
+from app.services import alarms, health, project_close, registrations, sync_retry
 
 log = logging.getLogger(__name__)
 Out = TypeVar("Out", bound=CamelModel)
@@ -64,6 +64,18 @@ class RecomputeJobOut(CamelModel):
 def recompute_status(conn: oracledb.Connection = Depends(get_conn, scope="function")):
     return _logged(
         "recompute-status", lambda: RecomputeJobOut(changed=registrations.recompute_daily(conn))
+    )
+
+
+class CloseProjectsJobOut(CamelModel):
+    closed: int
+
+
+@router.post("/close-projects", response_model=CloseProjectsJobOut)
+def close_projects(conn: oracledb.Connection = Depends(get_conn, scope="function")):
+    return _logged(
+        "close-projects",
+        lambda: CloseProjectsJobOut(closed=project_close.close_projects(conn)),
     )
 
 
