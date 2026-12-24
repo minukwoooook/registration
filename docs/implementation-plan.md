@@ -102,6 +102,7 @@ flowchart LR
     P9zzu --> P10
     P9zzu --> P9zzv[P9zzv 외부 API 클라이언트별 토큰]
     P9zzv --> P9zzw[P9zzw 다른 시스템용 토큰 검증 View]
+    P9zzw --> P9zzx[P9zzx 외부 API 전용 인스턴스 · 호출 Host]
     P10 --> P11[P11 배치 연동 · Airflow]
     P10 --> P12[P12 로그 파일 · 디버깅 로그]
 ```
@@ -247,6 +248,7 @@ scripts/               run-job.sh (Airflow 대신 /internal/jobs/* 호출)
 | P9zzu. PRA Date 30일 뒤 Project 자동 종료 (`close-projects` 배치) | [plan/P9zzu-auto-close-projects.md](plan/P9zzu-auto-close-projects.md) |
 | P9zzv. 외부 API 클라이언트별 토큰 · 호출 기록 · API Token 관리 화면 (S13) | [plan/P9zzv-ext-api-clients.md](plan/P9zzv-ext-api-clients.md) |
 | P9zzw. 다른 시스템 API용 토큰 검증 View (`V_EXT_TOKEN_CHECK`) | [plan/P9zzw-ext-token-check-view.md](plan/P9zzw-ext-token-check-view.md) |
+| P9zzx. 외부 조회 API 전용 인스턴스 (`EXT_ONLY`, 폐쇄망) · 호출 기록에 Host (`REQUEST_HOST`) | [plan/P9zzx-ext-only-instance.md](plan/P9zzx-ext-only-instance.md) |
 
 ## P10. 이관 준비 · 전체 회귀
 

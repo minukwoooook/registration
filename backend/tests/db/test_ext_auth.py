@@ -70,7 +70,7 @@ def _logs(conn) -> list[dict]:
     with conn.cursor() as cur:
         cur.execute(
             "SELECT CLIENT_ID, TOKEN_ID, METHOD, PATH, ROUTE, QUERY_STRING, STATUS_CODE,"
-            " DURATION_MS, RES_SIZE, ERROR_BODY, REQUESTED_AT, REQUEST_ID"
+            " DURATION_MS, RES_SIZE, ERROR_BODY, REQUESTED_AT, REQUEST_ID, REQUEST_HOST"
             " FROM R_EXT_CALL_LOG ORDER BY LOG_ID"
         )
         cols = [d[0].lower() for d in cur.description]
@@ -100,6 +100,23 @@ def test_an_issued_token_opens_the_api_and_the_call_is_recorded(api, admin_conn)
     assert log["error_body"] is None  # a success body is never stored
     assert before <= log["requested_at"] <= after  # the DB clock, at the start of the call
     assert log["request_id"] == r.headers["x-request-id"]
+    assert log["request_host"] == "testserver"  # the Host the call came in on (P9zzx)
+
+
+def test_the_host_the_call_came_in_on_is_recorded_with_its_port(api, admin_conn):
+    t = _client(api)
+
+    api.get(SYSTEMS, headers={**_bearer(t["token"]), "Host": "closed-host.example.net:8000"})
+
+    [log] = _logs(admin_conn)
+    assert log["request_host"] == "closed-host.example.net:8000"
+
+
+def test_a_long_host_is_clipped_to_255_bytes(api, admin_conn):
+    api.get(SYSTEMS, headers={**LEGACY_KEY, "Host": "h" * 300})
+
+    [log] = _logs(admin_conn)
+    assert log["request_host"] == "h" * 255
 
 
 def test_the_route_is_the_template_not_the_path(api, admin_conn):

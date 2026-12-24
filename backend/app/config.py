@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     # Browser origins allowed to call /api/v1/ext/*, comma separated (ADR-0043). localhost and
     # 127.0.0.1 on any port are always allowed; empty = localhost only.
     cors_allowed_origins: str = ""
+    # An instance that serves only /api/v1/ext/* and /healthz, without the Sync worker (P9zzx:
+    # the closed network). The screen API trusts X-User-Id alone, so it is never served there.
+    ext_only: bool = False
     # Mail deep links: this prefix + the app path (the portal's /common/v3/reg in the company).
     mail_link_base: str = ""
     # Mail goes only to these domains, comma separated (spec.md → 메일 수신자). The default is the

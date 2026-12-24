@@ -86,6 +86,8 @@ flowchart LR
 
 부서 시스템과 개인이 호출하는 외부 조회 API(`/api/v1/ext/*`)는 읽기 전용이고, ADMIN이 API Client마다 발행한 API Token으로 보호한다(내부 API 토큰과 다름). 호출은 모두 `EXT_CALL_LOG`에 남긴다. 응답을 보낸 뒤 별도 연결로 쓰고, 실패해도 호출 결과는 그대로다. 전환 기간에는 공유 키(`EXTERNAL_API_TOKEN`)도 받고 `LEGACY` 클라이언트로 기록한다. 공유 키가 설정되지 않았거나 `LEGACY`가 사용 중지면 공유 키 호출을 거부한다. [ADR-0041](adr/0041-external-read-api-shared-token.md), [ADR-0050](adr/0050-ext-api-client-tokens.md)
 
+**외부 조회 API 전용 인스턴스**: 같은 소스를 `EXT_ONLY=true`로 띄우면 `/api/v1/ext/*`와 `/healthz`만 등록한다. 화면용 API, API 문서(`/docs`, `/redoc`, `/openapi.json`. 부서 시스템에는 [ext-api-guide.md](ext-api-guide.md)를 준다), `/internal/jobs/*`, `/internal/dev/*`는 404이고(화면용 API는 `X-User-Id`만으로 사용자를 정하므로 포털 밖에 열지 않는다), Checkbox Action 플러그인·옵션 API·Sync worker도 띄우지 않는다. 사내 폐쇄망에서 같은 DB로 외부 조회 API를 제공할 때 쓴다([폐쇄망 외부 조회 API 인스턴스](#폐쇄망-외부-조회-api-인스턴스), [P9zzx](plan/P9zzx-ext-only-instance.md)). 어느 환경으로 들어온 호출인지는 `EXT_CALL_LOG.REQUEST_HOST`(요청의 Host)로 구분한다.
+
 ## 로그
 
 Backend 로그는 표준 출력(stderr, `kubectl logs`로 보인다)에 쓰고, 환경 변수 `LOG_DIR`가 있으면 같은 줄을 파일에도 쓴다(`app/logging_config.py`, [plan/P12-logging.md](plan/P12-logging.md)). 줄 모양: `2026-12-14 09:00:00.123 INFO [요청 ID] 로거 이름 메시지`. 시각은 KST다.
@@ -141,9 +143,31 @@ Backend 로그는 표준 출력(stderr, `kubectl logs`로 보인다)에 쓰고, 
 | 로그 파일 (`LOG_DIR`, [로그](#로그)) | 없음(표준 출력만) | PVC 마운트 경로 `/logs`. 컨테이너 사용자가 쓸 수 있어야 한다. |
 | 외부 조회 API 토큰 암호화 키 (`EXT_TOKEN_KEY`, Fernet 키, [ADR-0050](adr/0050-ext-api-client-tokens.md)) | 로컬 전용 고정 키(compose 기본값) | k8s Secret. 한 번 만들고 바꾸지 않는다(바꾸면 그 전 토큰을 [보기]로 볼 수 없다. 인증은 그대로). 비어 있으면 토큰 발급·보기만 막힌다 |
 | 외부 조회 API 브라우저 허용 origin (`CORS_ALLOWED_ORIGINS`, 콤마 구분, [ADR-0043](adr/0043-ext-api-browser-cors.md)) | 예시 2개(`https://dept-tool-a.example.com`, `https://dept-tool-b.example.com`). localhost는 설정 없이 늘 허용 | 부서 시스템 origin. 비밀이 아니므로 k8s ConfigMap에 넣는다. 바꾸면 Pod를 재시작한다(시작할 때 읽음). Ingress에서는 CORS를 켜지 않는다(헤더가 두 번 붙으면 브라우저가 거부) |
+| 외부 조회 API 전용 (`EXT_ONLY`) | 없음(`false`) | 운영 Backend는 넣지 않는다(`false`). 폐쇄망 인스턴스만 `true`([아래](#폐쇄망-외부-조회-api-인스턴스)) |
 | System 담당자 계정 | `REG_OWNER`(docker-init이 만들고 `db/dev`가 View 권한을 줌) | 담당자 계정마다 `db/grants/owner_views.sql` 템플릿으로 권한 부여 |
 
 - 이관할 때는 `db/dev`를 적용하지 않는다. 마이그레이션 적용 후 스모크 테스트로 확인한다.
+
+#### 폐쇄망 외부 조회 API 인스턴스
+
+폐쇄망은 k8s가 아니고 Linux에서 명령어로 띄운다. 운영과 같은 Oracle DB·계정에 접속한다. `backend/`에서 `pip install -r requirements.txt`(Python 3.10) 뒤:
+
+```bash
+EXT_ONLY=true \
+DB_DSN=<운영과 같은 DSN> DB_USER=<계정> DB_PASSWORD=<비밀번호> \
+INTERNAL_API_TOKEN=<Airflow 토큰과 다른 임의 값> \
+EXTERNAL_API_TOKEN=<운영과 같은 공유 키> \
+CORS_ALLOWED_ORIGINS=<폐쇄망 부서 시스템 origin, 콤마 구분> \
+LOG_DIR=<로그 경로> \
+uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000
+```
+
+- 설정을 파일로 둘 때: 앱은 `.env`를 직접 읽지 않으므로 uvicorn에 넘긴다. 예시 [backend/ext-only.env.example](../backend/ext-only.env.example)을 `backend/ext-only.env`로 복사해 값을 채우고(`ext-only.env`는 git이 무시한다, 저장소의 로컬 `.env`와 따로 둔다) `chmod 600`으로 막은 뒤 `uvicorn app.main:create_app --factory --env-file ext-only.env --host 0.0.0.0 --port 8000`. 셸에 같은 이름의 변수가 이미 있으면 파일보다 셸 값이 먼저다(`EXT_ONLY`가 셸에 `false`로 남아 있으면 화면용 API가 열린다).
+- **`EXT_ONLY=true`를 빠뜨리면 화면용 API가 모두 열린다.** 띄운 뒤 `curl -i http://<host>:8000/api/v1/me`가 404인지 확인한다.
+- `EXTERNAL_API_TOKEN`은 운영과 같은 공유 키를 넣는다(사용자 결정 2026-12-24). 전환 기간에는 공유 키로 부르는 부서 시스템도 폐쇄망에서 통하고 `LEGACY`로 기록된다. 전환이 끝나 운영에서 비울 때 폐쇄망 설정에서도 비운다. `LEGACY` 행을 사용 중지하면 두 인스턴스 모두 바로 막힌다(같은 DB).
+- `INTERNAL_API_TOKEN`은 필수 설정이라 넣지만 이 인스턴스에서는 쓰지 않는다. `EXT_TOKEN_KEY`, `JIRA_*`, `MAIL_LINK_BASE`는 넣지 않는다(토큰 인증에 `EXT_TOKEN_KEY`는 필요 없다). `SYNC_WORKERS`는 무시된다.
+- 요청 pool(`DB_POOL_MAX`, 기본 10)만큼 운영 DB 연결이 늘어난다.
+- 토큰은 S13에서 발급한 것이 그대로 통하고, 호출 기록은 같은 `EXT_CALL_LOG`에 `REQUEST_HOST`로 구분되어 남는다.
 
 #### 실제 테이블 확정 전: 가정 테이블로 먼저 띄우기
 

@@ -167,3 +167,14 @@ spec:
 | V0 | 운영(DB) | 3절 T1(`V035`) 뒤 마이그레이션 `V036` 적용. | 요청 전 |
 | V1 | 운영(DB) | 토큰을 검증할 System의 DB 계정마다 [db/grants/ext_token_check.sql](../db/grants/ext_token_check.sql)로 `SELECT`와 synonym을 준다. | 요청 전, System마다 |
 | V2 | API를 여는 System의 개발자 | [ext-token-check-guide.md](ext-token-check-guide.md)를 받아 검증을 넣는다. | V1 뒤 |
+
+## 5. 폐쇄망 외부 조회 API 인스턴스 — 2026-12-24
+
+**왜**: 사내 폐쇄망에서도 외부 조회 API를 제공한다. 같은 소스를 `EXT_ONLY=true`로 띄워 외부 조회 API만 연다. 앱 쪽 변경은 [P9zzx](plan/P9zzx-ext-only-instance.md), 실행 방법은 [architecture.md](architecture.md#폐쇄망-외부-조회-api-인스턴스).
+
+| # | 받는 쪽 | 할 일 | 상태 |
+|---|---|---|---|
+| X0 | 운영(DB) | 4절 V0(`V036`) 뒤 마이그레이션 `V037` 적용(`R_EXT_CALL_LOG.REQUEST_HOST`). | 요청 전 |
+| X1 | 운영(배포) | X0 뒤 운영 Backend 배포. 먼저 배포하면 호출 기록만 실패하고 응답은 그대로다. `EXT_ONLY`는 넣지 않는다. | 요청 전 |
+| X2 | 폐쇄망 서버 담당(우리) | X0 뒤 폐쇄망 Linux에서 `EXT_ONLY=true`로 실행하고(`EXTERNAL_API_TOKEN`은 운영과 같은 값) `/api/v1/me`가 404, `/api/v1/ext/systems`(토큰 포함)가 200인지 확인한다. | 요청 전 |
+| X3 | 폐쇄망 부서 시스템 | 폐쇄망 인스턴스 주소로 호출한다. 토큰·경로·응답은 운영과 같다. | X2 뒤 |

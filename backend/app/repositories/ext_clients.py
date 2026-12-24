@@ -85,11 +85,12 @@ def insert_call(conn: oracledb.Connection, **record) -> None:
     with conn.cursor() as cur:
         cur.execute(
             "INSERT INTO R_EXT_CALL_LOG (CLIENT_ID, TOKEN_ID, METHOD, PATH, ROUTE, QUERY_STRING,"
-            " STATUS_CODE, DURATION_MS, RES_SIZE, ERROR_BODY, REQUESTED_AT, REQUEST_ID)"
+            " STATUS_CODE, DURATION_MS, RES_SIZE, ERROR_BODY, REQUESTED_AT, REQUEST_ID,"
+            " REQUEST_HOST)"
             " VALUES (:client_id, :token_id, :method, :path, :route, :query_string,"
             " :status_code, :duration_ms, :res_size, :error_body,"
             " CAST(SYSTIMESTAMP AS TIMESTAMP) - NUMTODSINTERVAL(:duration_ms / 1000, 'SECOND'),"
-            " :request_id)",
+            " :request_id, :request_host)",
             record,
         )
 

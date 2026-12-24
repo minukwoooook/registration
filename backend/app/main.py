@@ -48,7 +48,7 @@ def _lifespan(settings: Settings):
     @asynccontextmanager
     async def _run(app: FastAPI):
         async with base(app):
-            started = sync_runner.start(settings)
+            started = None if settings.ext_only else sync_runner.start(settings)
             try:
                 yield
             finally:
@@ -83,11 +83,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings()
     configure_logging(settings.log_dir)
     mail.configure(settings.mail_link_base, mail.parse_domains(settings.mail_allowed_domains))
-    app = FastAPI(title="Project-System Registration", lifespan=_lifespan(settings))
+    # EXT_ONLY: no /docs, /redoc or /openapi.json either (ext-api-guide.md is the API's guide).
+    no_docs = dict(docs_url=None, redoc_url=None, openapi_url=None) if settings.ext_only else {}
+    app = FastAPI(title="Project-System Registration", lifespan=_lifespan(settings), **no_docs)
     install_error_handlers(app)
     app.add_middleware(ExtCallLog)  # inside CORS: preflights are not recorded
     app.add_middleware(ExtCors, origins=settings.cors_allowed_origins)
     app.add_middleware(RequestLog)  # added last = outermost: logs CORS preflights too
+
+    @app.get("/healthz", include_in_schema=False)
+    def healthz():
+        return {"status": "ok"}
+
+    if settings.ext_only:  # P9zzx: the external read API alone
+        for router in (ext.router, ext.projects_router, ext.systems_router):
+            app.include_router(router, prefix="/api/v1")
+        return app
     if settings.dev_clock_enabled:  # local only (D7)
         app.include_router(dev.router)
     app.include_router(jobs.router)
@@ -122,9 +133,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ext.systems_router,
     ):
         app.include_router(router, prefix="/api/v1")
-
-    @app.get("/healthz", include_in_schema=False)
-    def healthz():
-        return {"status": "ok"}
 
     return app

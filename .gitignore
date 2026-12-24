@@ -12,3 +12,4 @@ AGENTS.md
 
 # Harness reports (scripts/verify.py --json-report)
 .harness-reports/
+ext-only.env

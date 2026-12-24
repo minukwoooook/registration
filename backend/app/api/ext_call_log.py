@@ -2,7 +2,7 @@
 
 Written after the response is sent, on its own connection (the API's reads are a read-only
 transaction). A failed write is logged and never changes the answer. Only error bodies are kept;
-no token text, success body or IP is stored.
+no token text, success body or IP is stored. The Host header is kept (REQUEST_HOST, P9zzx).
 """
 
 import logging
@@ -20,6 +20,7 @@ log = logging.getLogger(__name__)
 API_PREFIX = "/api/v1"  # the include prefix of every ext router (app.main), not in route.path
 EXT_PATH = f"{API_PREFIX}/ext/"
 TEXT_MAX = 4000  # bytes: QUERY_STRING, ERROR_BODY
+HOST_MAX = 255  # bytes: REQUEST_HOST
 
 
 class ExtCallLog:
@@ -70,8 +71,17 @@ class ExtCallLog:
                 if status >= 400
                 else None,
                 "request_id": info.id if info else None,
+                "request_host": clip_bytes(_host(scope), HOST_MAX),
             }
             await run_in_threadpool(_write, scope["app"].state.pool, record)
+
+
+def _host(scope: Scope) -> str | None:
+    """The Host the call came in on (P9zzx); sent by the caller, so for the record only."""
+    for name, value in scope.get("headers", []):
+        if name == b"host":
+            return value.decode("latin-1") or None
+    return None
 
 
 def _write(pool, record: dict) -> None:
