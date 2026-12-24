@@ -142,7 +142,7 @@ _Avoid_: 삭제, 비활성(Registration의 DEACTIVATED와 혼동)
 _Avoid_: System(Registry의 System과 혼동), 사용자(PM·ADMIN과 혼동)
 
 **API Token**:
-API Client에 발급한 외부 조회 API 인증 값. 클라이언트 하나에 여러 개일 수 있고(재발급), 만료일은 선택이며, 폐기하면 되돌릴 수 없다. ADMIN은 "API Token 관리"에서 원문을 다시 볼 수 있다([보기], 본 기록이 남는다).
+API Client에 발급한 외부 조회 API 인증 값. 클라이언트 하나에 여러 개일 수 있고(재발급), 만료일은 선택이며, 폐기하면 되돌릴 수 없다. ADMIN은 "API Token 관리"에서 원문을 다시 볼 수 있다([보기], 본 기록이 남는다). 다른 System도 자기 REST API에서 이 토큰을 받아, 검증용 View(`V_EXT_TOKEN_CHECK`)로 해시를 찾아 확인할 수 있다.
 _Avoid_: API 키(공유 키 `EXTERNAL_API_TOKEN`을 가리킬 때만 쓴다)
 
 **Alarm Rule**:

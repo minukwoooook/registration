@@ -157,3 +157,13 @@ spec:
 | T1 | 운영(배포) | 순서대로: T0 → 마이그레이션 `V035` 적용 → Backend 배포 → Frontend 배포. Backend만 먼저 배포하면 테이블이 없어 외부 조회 API가 모두 500이다. `EXTERNAL_API_TOKEN`은 전환이 끝날 때까지 그대로 둔다. | 요청 전 |
 | T2 | 외부 조회 API를 부르는 부서 시스템·개인([ext-api-guide.md](ext-api-guide.md)) | ADMIN이 "API Token 관리"에서 발급한 토큰으로 `Authorization` 값을 바꾼다. 주소·경로·응답은 같다. | 요청 전 |
 | T3 | ADMIN(우리) | 공유 키 행의 마지막 호출 시각이 더 갱신되지 않으면 공유 키 행을 사용 중지하고, 다음 배포에서 `EXTERNAL_API_TOKEN`을 비운다. | T2 뒤 |
+
+## 4. 다른 System API용 토큰 검증 View — 2026-12-24
+
+**왜**: 다른 System이 자기 REST API에서 우리가 발급한 API Token을 그대로 받아 검증할 수 있게 한다. 앱 쪽 변경은 [P9zzw](plan/P9zzw-ext-token-check-view.md), 결정은 [ADR-0051](adr/0051-ext-token-check-view.md). Backend·Frontend 배포는 없다.
+
+| # | 받는 쪽 | 할 일 | 상태 |
+|---|---|---|---|
+| V0 | 운영(DB) | 3절 T1(`V035`) 뒤 마이그레이션 `V036` 적용. | 요청 전 |
+| V1 | 운영(DB) | 토큰을 검증할 System의 DB 계정마다 [db/grants/ext_token_check.sql](../db/grants/ext_token_check.sql)로 `SELECT`와 synonym을 준다. | 요청 전, System마다 |
+| V2 | API를 여는 System의 개발자 | [ext-token-check-guide.md](ext-token-check-guide.md)를 받아 검증을 넣는다. | V1 뒤 |

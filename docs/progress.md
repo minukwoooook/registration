@@ -98,6 +98,7 @@
 | [P9zzt PLM 코드 공유 · Project Code 제목](plan/P9zzt-plm-code-shared.md) ([기록](progress/P9zzt-plm-code-shared.md)) | 완료 | 2026-12-17 | `p9zzt-done` |
 | [P9zzu Project 자동 종료 배치](plan/P9zzu-auto-close-projects.md) ([기록](progress/P9zzu-auto-close-projects.md)) | 완료 | 2026-12-21 | `p9zzu-done` |
 | [P9zzv 외부 API 클라이언트별 토큰](plan/P9zzv-ext-api-clients.md) ([기록](progress/P9zzv-ext-api-clients.md)) | 완료 | 2026-12-24 | `p9zzv-done` |
+| [P9zzw 다른 시스템용 토큰 검증 View](plan/P9zzw-ext-token-check-view.md) ([기록](progress/P9zzw-ext-token-check-view.md)) | 완료 | 2026-12-24 | `p9zzw-done` |
 | [P10 이관 준비 (축소)](progress/P10-migration-prep.md) | 완료 | 2026-12-11 | `p10-done` |
 | [P11 배치 연동 (Airflow)](plan/P11-airflow.md) | 진행 중 | | |
 | [P12 로그 파일 · 디버깅 로그](plan/P12-logging.md) | 진행 중 | | |
