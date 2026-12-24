@@ -178,3 +178,67 @@ spec:
 | X1 | 운영(배포) | X0 뒤 운영 Backend 배포. 먼저 배포하면 호출 기록만 실패하고 응답은 그대로다. `EXT_ONLY`는 넣지 않는다. | 요청 전 |
 | X2 | 폐쇄망 서버 담당(우리) | X0 뒤 폐쇄망 Linux에서 `EXT_ONLY=true`로 실행하고(`EXTERNAL_API_TOKEN`은 운영과 같은 값) `/api/v1/me`가 404, `/api/v1/ext/systems`(토큰 포함)가 200인지 확인한다. | 요청 전 |
 | X3 | 폐쇄망 부서 시스템 | 폐쇄망 인스턴스 주소로 호출한다. 토큰·경로·응답은 운영과 같다. | X2 뒤 |
+
+## 6. 공용 backend HTTPS ingress에서 화면용 API 막기 — 2026-12-24 (요청 보류)
+
+**왜**: 다른 사이트의 Backend 코드가 `https://at.company.net/registration/api/v1/overview`처럼 화면용 API를 직접 부르고 있다. 화면용 API는 `X-User-Id` 헤더만으로 사용자를 정하므로(위조 위험은 [ADR-0022](adr/0022-portal-integration-contract.md)에서 수용), 서버에서 사번만 넣으면 그 사람(ADMIN이면 `/admin/*` 쓰기까지)으로 부를 수 있다. 우리 화면은 front 주소(`atf.company.net`, front nginx → Backend Service)만 쓰므로 공용 backend ingress `at-ing`에서는 외부 조회 API·배치·`/healthz`만 열고, 나머지 `/registration…`은 우리 Backend의 404로 끝낸다.
+
+**한계**: 보안 경계가 아니라 정해진 길로 유도하는 장치다. front 주소(`atf…/registration/api/v1/...`)로 서버가 부르는 길은 남는다(화면이 그 길을 쓴다). 그 길까지 막으려면 포털의 서명 토큰이 필요하다(ADR-0022 → 위조 위험 수용).
+
+| # | 받는 쪽 | 할 일 | 상태 |
+|---|---|---|---|
+| G0 | 우리 | `at-ing` 접근 로그에서 `/registration/` 아래 중 `api/v1/ext/`, `internal/jobs/`, `healthz` 밖을 부르는 호출을 찾는다(출발 IP·User-Agent). 지금 아는 곳은 `/api/v1/overview`를 부르는 다른 사이트 하나다. | 보류 |
+| G1 | 그 사이트(들) | 외부 조회 API([ext-api-guide.md](ext-api-guide.md))로 옮긴다. 필요한 값이 외부 API에 없으면 우리가 외부 API를 늘린다(단계). **G2보다 먼저**: 먼저 막으면 그 사이트가 바로 깨진다. | 보류 |
+| G2 | 운영(ingress) | 1절 O3에서 넣은 `at-ing`의 우리 경로 `/registration(/|$)(.*)` 한 줄을 아래 ①② 두 줄로 바꾼다. service·annotation(`rewrite-target: /$2`, timeout, body-size)·다른 경로는 그대로다. | 보류 |
+| G3 | 우리 | 적용 후 확인(아래). | G2 뒤 |
+
+**G2 경로** (`at-ing`, namespace `atservice-prod`)
+
+```yaml
+        # ① 허용: ext API, 배치, healthz → 원래 경로로 전달
+        - backend:
+            service:
+                name: pdep003--registration-backend-prod-svc
+                port:
+                    number: 80
+          path: /registration(/)((?:api/v1/ext|internal/jobs)/.*|healthz)
+          pathType: ImplementationSpecific
+        # ② 나머지 /registration… → 우리 Backend의 없는 경로(/registration)로 → 404
+        - backend:
+            service:
+                name: pdep003--registration-backend-prod-svc
+                port:
+                    number: 80
+          path: /()(registration)(/|$).*
+          pathType: ImplementationSpecific
+```
+
+**동작**
+- ingress-nginx는 이 경로를 정규식 location(`~* "^…"`, 대소문자 무시, 앞만 고정)으로 만들고, 맞으면 경로 **전체**를 `rewrite-target`의 `/$2`로 바꿔 넘긴다. `$N`은 N번째 괄호에 맞은 글자다. `(?: )`는 번호를 붙이지 않는 괄호다. 쿼리 스트링은 그대로 붙는다.
+- ①: `$1` = `/`, `$2` = `api/v1/ext/…`·`internal/jobs/…`·`healthz`. 예전 경로의 `$2`와 같은 자리라 annotation을 고치지 않는다.
+- ②: `$1` = 빈 괄호(자리 채움), `$2` = 글자 그대로 `registration`, `(/|$)`로 `/registrationX` 같은 남의 경로는 가져오지 않는다. 무엇이 오든 `/registration`으로 바뀌고, Backend에 그 경로가 없어 FastAPI가 `404 {"detail":"Not Found"}`로 답한다(화면용 API 코드는 실행되지 않음).
+- 한 host 안의 정규식 경로는 긴 것부터 비교하고 처음 맞은 것을 쓴다: ① → ② → at-django의 catch-all `/()(.*)`. ②가 없으면 막힌 요청이 at-django로 넘어간다.
+- nginx는 비교 전에 경로를 정리하므로 `/registration/api/v1/ext/../overview`는 `/registration/api/v1/overview`로 비교되어 ②에 걸린다.
+
+| 요청 (`https://at.company.net` 뒤) | 바꾸기 전 | 바꾼 후 |
+|---|---|---|
+| `/registration/api/v1/ext/systems?x=1` | Backend `/api/v1/ext/systems?x=1` | ① 같음 |
+| `/registration/internal/jobs/sync-retry` | Backend `/internal/jobs/sync-retry` | ① 같음 |
+| `/registration/healthz` | Backend `/healthz` | ① 같음 |
+| `/registration/api/v1/overview` | Backend `/api/v1/overview` (열림) | ② Backend `/registration` → 404 |
+| `/registration/api/v1/admin/…`, `/registration/docs` | Backend로 전달 (열림) | ② 404 |
+| `/registration` | Backend `/` → 404 | ② 404 |
+| `/registrationX`, `/pbd/…` 등 남의 경로 | at-django 등 | 같음 |
+
+- 우리 Backend 요청 로그에는 막힌 호출이 `GET /registration 404`로 남는다(원래 경로·출발 IP는 ingress 접근 로그). 원래 경로까지 우리 로그에 남기려면 rewrite 없는 별도 Ingress 객체가 필요하다(annotation이 객체마다라서). 운영 작업과 namespace 확인(O6)이 늘어 지금은 두 줄 방식을 쓴다.
+- 함께 막히는 것: backend 주소의 `/docs`·`/openapi.json`. 우리 화면은 영향 없음(`atf` 주소).
+
+**G3 확인**
+- `curl -i https://at.company.net/registration/api/v1/ext/systems -H "Authorization: Bearer <토큰>"` → 200.
+- `curl -i https://at.company.net/registration/api/v1/overview -H "X-User-Id: <사번>"` → `404 {"detail":"Not Found"}`, 우리 Backend 로그에 `GET /registration 404`.
+- `curl -i https://at.company.net/registration/healthz` → 200. Airflow 배치(`/internal/jobs/*`)가 그대로 성공.
+- 화면(`https://atf.company.net/registration/overview`)이 그대로 동작.
+
+**되돌리기**: ①② 두 줄을 예전 `/registration(/|$)(.*)` 한 줄로 바꾼다.
+
+**전용 HTTP backend ingress**(`pdep003--registration-backend-{prod,dev}-ing`)는 이번 범위가 아니다. 같은 방식으로 막을 때는 `rewrite-target: /` annotation을 지우고 경로를 `/api/v1/ext/`(Prefix), `/internal/jobs/`(Prefix, prod는 배치가 공용 HTTPS를 쓰므로 빼도 됨), `/healthz`(Exact)로 나눈다. annotation을 남기면 맞은 앞부분이 `/`로 바뀌어 `/api/v1/ext/systems`가 `/systems`로 넘어간다.

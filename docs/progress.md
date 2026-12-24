@@ -113,6 +113,7 @@ P10(이관 준비) 이전에 정리해 둔 것이다. 각 항목의 출처는 �
 - Label 목록 ADMIN Query가 아직 가정 테이블 `R_EXT_LABEL`을 읽는다 ([README.md](README.md) → 미결 사항).
 - `PRODUCT_TYPE`은 대체 테이블이라 전사 Project와 동기화되지 않는다. 전사 Project 값으로 만드는 View로 바꿀지 나중에 정한다(사용자 결정, 2026-12-11). 대체 테이블은 PK라 `/ext/projects` 중복 행 걱정은 없다 ([P9zzk](progress/P9zzk-ext-project-list.md)).
 - 회사 DB에 `db/company/006_admin_view.sql`을 적용한 뒤 백엔드를 배포한다(ADMIN 목록 View `R_V_ADMIN`). 적용 전에 회사 role 테이블에 사용 여부 열이 있으면 조건에 넣을지 확인한다(독립 검토) ([notes.md](progress/notes.md) 「ADMIN 목록을 View `R_V_ADMIN`으로」).
+- 다른 사이트의 Backend가 공용 backend 주소로 화면용 API(`/api/v1/overview`)를 `X-User-Id`로 직접 부른다. 그 사이트를 외부 조회 API로 옮긴 뒤 `at-ing`에서 화면용 API를 막는다(요청 보류, [company-handoff.md](company-handoff.md#6-공용-backend-https-ingress에서-화면용-api-막기--2026-12-24-요청-보류) G0~G3). front 주소로 부르는 길은 포털 서명 토큰 전까지 남는다.
 - 배치 작업 명세와 Airflow 연동은 P11에서 한다(P10에서 옮김, 사용자 결정 2026-12-11). 명세: [airflow-dag-spec.md](airflow-dag-spec.md), 기록: [progress/P11-airflow.md](progress/P11-airflow.md).
 
 **확인하지 못한 것**

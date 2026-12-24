@@ -266,3 +266,6 @@ PM 화면(S4·S5 목록, S6 지금 체크)에 그대로 나오는 Query executor
 
 ## 외부 조회 API 사용 안내 문서 (2026-12-03)
 호출하는 부서 시스템에 전달할 `docs/ext-api-guide.md`를 추가했다(키, curl·Python 호출 예, 응답 필드, 값 다루기, 증분 조회, 오류). 기준은 api.md → 외부 조회이고 바뀌면 함께 고친다. docs/README.md 색인에 추가. `verify.py quick` 실행.
+
+## 공용 backend ingress에서 화면용 API 막기: 요청 문서 (2026-12-24)
+company-handoff.md 6절(G0~G3)에 `at-ing` 경로를 ①(ext API·배치·healthz) ②(나머지 `/registration…` → 우리 Backend 404) 두 줄로 바꾸는 요청, 정규식 동작, 전후 비교, 확인·되돌리기를 남겼다(요청 보류: 그 사이트를 외부 조회 API로 옮긴 뒤). progress.md 열린 항목 추가. 검사: `verify.py quick`.
