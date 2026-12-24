@@ -18,6 +18,7 @@ const ADMIN_MENU: NonNullable<MenuProps["items"]>[number] = {
     { key: "/admin/graph", label: "의존 그래프" },
     { key: "/admin/defaults", label: "기본 구성" },
     { key: "/admin/settings", label: "기준 정보" },
+    { key: "/admin/api-tokens", label: "API Token 관리" },
   ],
 };
 

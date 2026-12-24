@@ -1,5 +1,6 @@
 import { Empty } from "antd";
 import { createBrowserRouter, Navigate } from "react-router";
+import { ApiTokensPage } from "../features/apiTokens/ApiTokensPage";
 import { DefaultsPage } from "../features/defaults/DefaultsPage";
 import { EmbedEntryPage } from "../features/embed/EmbedEntryPage";
 import { GraphPage } from "../features/graph/GraphPage";
@@ -44,6 +45,7 @@ export const createRouter = () =>
               { path: "graph", element: <GraphPage /> },
               { path: "defaults", element: <DefaultsPage /> },
               { path: "settings", element: <SettingsPage /> },
+              { path: "api-tokens", element: <ApiTokensPage /> },
               { path: "*", element: <Empty description="없는 화면입니다" /> },
             ],
           },

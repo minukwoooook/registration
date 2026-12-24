@@ -23,7 +23,11 @@ TEST_DB = {
 # Per-test cleanup keeps what the applier and the migrations own:
 # applier record tables and migration-seeded reference data stay; only rows tests add go.
 _KEEP = {"R_SCHEMA_VERSION", "DEV_SCRIPT_LOG", "R_INPUT_TYPE_ATTR_DEF"}
-_DELETE_WHERE = {"R_CODE": "SYSTEM_YN = 'N'", "R_SUBCAT_TYPE": "TYPE_CODE <> 'USER_DEFINED'"}
+_DELETE_WHERE = {
+    "R_CODE": "SYSTEM_YN = 'N'",
+    "R_SUBCAT_TYPE": "TYPE_CODE <> 'USER_DEFINED'",
+    "R_EXT_CLIENT": "CLIENT_TYPE <> 'LEGACY'",  # the migration's shared-key row (V035)
+}
 # They refuse every DELETE (V024), so they are off while a test's history is cleaned up.
 _HISTORY_TRIGGERS = ("R_TRG_SYNC_DEF_HIST_RO", "R_TRG_SYNC_DEF_STMT_RO")
 
@@ -91,5 +95,6 @@ def clean_tables(request):
             pending = blocked
         for trigger in _HISTORY_TRIGGERS:
             cur.execute(f"ALTER TRIGGER {trigger} ENABLE")
+        cur.execute("UPDATE R_EXT_CLIENT SET USE_YN = 'Y' WHERE CLIENT_TYPE = 'LEGACY'")
     conn.commit()
     yield

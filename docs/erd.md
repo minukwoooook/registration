@@ -16,7 +16,7 @@
 | [4. System 정의 (버전 관리 대상이 아님)](#4-system-정의-버전-관리-대상이-아님) | System, Group, 선후행, Sync Query 문장·변경 이력 |
 | [5. System 정의 (버전 관리 대상)](#5-system-정의-버전-관리-대상) | Section·Input 정의, 속성, 옵션, 버전 |
 | [6. Registration](#6-registration) | Registration, 값, 이력 |
-| [7. 운영](#7-운영) | 알람, Health Check, 작업 테이블, Sync 상태·시도 기록 |
+| [7. 운영](#7-운영) | 알람, Health Check, 작업 테이블, Sync 상태·시도 기록, 외부 조회 API 클라이언트·토큰·호출 기록 |
 | [8. System 담당자 제공 View](#8-system-담당자-제공-view) | `V_REG_SUMMARY`, `V_REG_VALUE`, `V_REG_PROJECT_REVISION` |
 
 DB 규칙(19c, 30자, `R_`)의 소유자는 [db/CLAUDE.md](../db/CLAUDE.md)다.
@@ -159,6 +159,24 @@ Block과 Label 목록은 `SUBCAT_TYPE.LIST_QUERY_ID`의 ADMIN Query로 조회한
 | `SYNC_STATE` | REG_ID(PK), SYSTEM_ID, REQ_SEQ, DONE_SEQ, REQ_FP, REQ_EVENT(REGISTERED/CHANGED), REQ_AT, TRY_CNT, NEXT_RUN_AT, FAILED_YN, FAIL_MAIL_YN, LAST_RUN_ID | Registration별 Sync 상태(P9zo). REQ_SEQ는 요청 번호, DONE_SEQ는 반영 번호이고 `REQ_SEQ > DONE_SEQ`이면 반영할 것이 남아 있다. REQ_FP는 마지막으로 요청할 때의 반영 대상 값 지문(SHA-256 hex, `VARCHAR2(64)`). REQ_EVENT는 반영되지 않은 요청 중 등록 완료가 있으면 REGISTERED. 저장 트랜잭션은 `R_REGISTRATION` 행을 갱신한 **뒤에** 이 행을 MERGE한다(같은 Registration의 저장끼리는 그 행 잠금으로 줄을 선다). 실행기는 이 행을 넣지 않고 갱신만 하며, 갱신은 조건을 문장 안에 쓴 UPDATE 한 번으로 한다(먼저 읽고 나중에 쓰지 않음). FAILED_YN `Y`이면 NEXT_RUN_AT은 NULL. FAIL_MAIL_YN은 실패가 될 때 `N`, `sync-retry`가 System별 실패 메일에 넣으면 `Y`(메일 INSERT와 같은 트랜잭션). LAST_RUN_ID는 마지막으로 시작한 시도로, 시도가 시작할 때(RUNNING 커밋과 함께) 바꾸고, 실패·끊긴 시도 처리는 `LAST_RUN_ID = 자기 시도 AND DONE_SEQ < 자기 REQ_SEQ`일 때만 이 행을 바꾼다(늦게 끝난 옛 시도가 새 시도의 결과를 덮어쓰지 않음). REG_ID에는 FK를 걸지 않는다(Registration을 지워도 결과를 남김). 상태와 규칙은 [spec.md](spec.md#sync-query) |
 | `SYNC_REG_LOCK` | REG_ID(PK) | 같은 Registration의 Sync 실행을 하나로 줄 세우는 잠금 행. Sync worker가 처음 실행할 때 만들고(동시에 만들어 ORA-00001이면 이미 있는 것으로 봄), 실행하는 동안 `FOR UPDATE SKIP LOCKED`로 잡는다. 저장 트랜잭션은 건드리지 않는다. FK 없음 |
 | `SYNC_RUN` | RUN_ID, REG_ID, SYSTEM_ID, REQ_SEQ, EVENT(REGISTERED/CHANGED), TRY_NO, DEF_HIST_ID, STATUS(RUNNING/OK/FAIL/SKIPPED), SKIP_REASON(SYNC_OFF/NOT_IN_PROGRESS/REG_DELETED), ROW_CNT, FAIL_SEQ, FAIL_ITEM_NAME, ERROR_MSG, STARTED_AT, FINISHED_AT | 시도 1번당 1행. 시작할 때 RUNNING으로 넣어 바로 커밋하고, 끝나면 결과로 바꾼다. REQ_SEQ는 시작할 때(실행 직전 확인과 값 읽기보다 먼저) 읽은 요청 번호, DEF_HIST_ID는 그 시도가 쓴 정의(`SYNC_DEF_HIST`). 실패하면 실패한 문장 순번과 Item 이름, ORA 메시지. 90일 보관 |
+| `EXT_CLIENT` | CLIENT_ID, CLIENT_TYPE(SYSTEM/USER/LEGACY), CLIENT_NAME, USER_ID, OWNER_ID, DESCRIPTION, USE_YN | 외부 조회 API를 부르는 쪽(API Client, P9zzv, [ADR-0050](adr/0050-ext-api-client-tokens.md)). 타입은 코드 그룹 `EXT_CLIENT_TYPE`. `USER`는 USER_ID가 필수이고 만들 때 `V_HR_USER`에 있어야 한다(나중에 없어져도 막지 않는다). OWNER_ID는 `SYSTEM`의 담당자 Knox ID(선택)이고 `USER`는 USER_ID와 같다. `LEGACY`는 공유 키(`EXTERNAL_API_TOKEN`) 호출을 기록하는 1행으로 마이그레이션이 넣고, 화면에서는 사용 여부만 바꾼다. 지우지 않는다(사용 중지만). |
+| `EXT_TOKEN` | TOKEN_ID, CLIENT_ID, TOKEN_HASH, TOKEN_ENC, TOKEN_PREFIX, EXPIRES_ON, REVOKED_AT, REVOKED_BY | API Token. TOKEN_HASH는 원문의 SHA-256 hex(`VARCHAR2(64)`, UK)이고 인증은 이것으로 찾는다. TOKEN_ENC는 원문을 Backend 환경 변수 `EXT_TOKEN_KEY`(Fernet)로 암호화한 값(`VARCHAR2(400)`)으로, ADMIN의 [보기]에만 쓴다. 평문은 저장하지 않는다. TOKEN_PREFIX는 원문 앞 12자(화면에서 구분용). EXPIRES_ON(DATE)이 NULL이면 만료 없음, 있으면 그 날까지 유효하다. REVOKED_AT이 있으면 폐기(되돌리지 않는다). |
+| `EXT_CALL_LOG` | LOG_ID, CLIENT_ID, TOKEN_ID, METHOD, PATH, ROUTE, QUERY_STRING, STATUS_CODE, DURATION_MS, RES_SIZE, ERROR_BODY, REQUESTED_AT, REQUEST_ID | 외부 조회 API 호출 1건당 1행(CORS preflight 제외). 응답을 보낸 뒤 별도 트랜잭션으로 넣고, 실패해도 호출 결과는 그대로다. 401이면 알아본 토큰(폐기·만료·사용 중지, 꺼진 `LEGACY`)의 CLIENT_ID·TOKEN_ID를 채우고, 모르는 값이면 NULL이다. ROUTE는 경로 템플릿(예: `/api/v1/ext/systems/{system_code}/registrations`, 없는 경로면 NULL). QUERY_STRING·ERROR_BODY는 4000바이트에서 자른다. ERROR_BODY는 응답 코드 400 이상일 때만이고, 처리되지 않은 예외의 500은 body가 비어 있다(원인은 같은 REQUEST_ID의 앱 로그). 성공 응답 body·요청 body·IP는 저장하지 않는다. REQUEST_ID는 앱 로그의 요청 ID. REQUESTED_AT은 다른 시각 컬럼처럼 DB 시각이다(넣을 때의 `SYSTIMESTAMP`에서 소요 시간을 뺀 요청 시작 시각). FK 없음. 기한 없이 보관한다(`purge-history` 대상 아님). 인덱스 (REQUESTED_AT), (CLIENT_ID, REQUESTED_AT), (TOKEN_ID, REQUESTED_AT) |
+| `EXT_TOKEN_VIEW` | VIEW_ID, TOKEN_ID, VIEWED_BY, VIEWED_AT | ADMIN이 [보기]로 토큰 원문을 본 기록(1번에 1행). 지우지 않는다. FK 없음 |
+
+`EXT_CALL_LOG` 집계는 화면 없이 DB에서 직접 한다. 기간을 걸어 인덱스로 읽는다. 예: 클라이언트·경로별 호출 수, 오류 수, 소요 시간.
+
+```sql
+SELECT c.CLIENT_NAME, l.ROUTE, COUNT(*) AS CALLS,
+       SUM(CASE WHEN l.STATUS_CODE >= 400 THEN 1 ELSE 0 END) AS ERRORS,
+       ROUND(AVG(l.DURATION_MS)) AS AVG_MS, MAX(l.DURATION_MS) AS MAX_MS
+  FROM R_EXT_CALL_LOG l
+  LEFT JOIN R_EXT_CLIENT c ON c.CLIENT_ID = l.CLIENT_ID
+ WHERE l.REQUESTED_AT >= TIMESTAMP '2026-12-01 00:00:00'
+   AND l.REQUESTED_AT <  TIMESTAMP '2027-01-01 00:00:00'
+ GROUP BY c.CLIENT_NAME, l.ROUTE
+ ORDER BY CALLS DESC;
+```
 
 ## 8. System 담당자 제공 View
 

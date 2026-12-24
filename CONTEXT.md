@@ -137,5 +137,13 @@ _Avoid_: 제안, 권장, 영어 화면의 "Suggested"
 System이 신규 Registration을 더 받지 않는 상태. 기존 Registration은 영향을 받지 않는다.
 _Avoid_: 삭제, 비활성(Registration의 DEACTIVATED와 혼동)
 
+**API Client (API 클라이언트)**:
+외부 조회 API(`/api/v1/ext/*`)를 부르는 쪽. 부서 시스템(`SYSTEM`)이나 개인(`USER`, Knox ID)이며, ADMIN이 "API Token 관리" 화면에서 API Token을 발급할 때 함께 만든다. 화면에서는 "주체"라고 부른다. 공유 키로 부르는 호출은 `LEGACY` 클라이언트 하나로 기록한다.
+_Avoid_: System(Registry의 System과 혼동), 사용자(PM·ADMIN과 혼동)
+
+**API Token**:
+API Client에 발급한 외부 조회 API 인증 값. 클라이언트 하나에 여러 개일 수 있고(재발급), 만료일은 선택이며, 폐기하면 되돌릴 수 없다. ADMIN은 "API Token 관리"에서 원문을 다시 볼 수 있다([보기], 본 기록이 남는다).
+_Avoid_: API 키(공유 키 `EXTERNAL_API_TOKEN`을 가리킬 때만 쓴다)
+
 **Alarm Rule**:
 "이 System은 이 Product Type의 이 Milestone보다 N일 전에 등록되어야 한다"는 알림 규칙.

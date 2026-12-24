@@ -146,3 +146,14 @@ spec:
 | `https://atf.company.net/registrations/3`, 다른 시스템 경로(`/pbd/...`) | 우리 앱이 응답하지 않는다 |
 | `https://at.company.net/registration/api/v1/ext/systems` (키 포함) | 200 |
 | 메일 링크 | 포털 주소로 열리고 해당 화면이 뜬다 |
+
+## 3. 외부 조회 API 토큰 전환 — 2026-12-23
+
+**왜**: 외부 조회 API를 공유 키 하나 대신 호출하는 쪽(API Client)마다 발행한 토큰으로 부르게 해, 누가 부르는지 기록하고 새어 나간 토큰만 끊는다. 앱 쪽 변경은 [P9zzv](plan/P9zzv-ext-api-clients.md), 결정은 [ADR-0050](adr/0050-ext-api-client-tokens.md).
+
+| # | 받는 쪽 | 할 일 | 상태 |
+|---|---|---|---|
+| T0 | 운영(비밀) | 토큰 암호화 키 `EXT_TOKEN_KEY`를 새로 만들어 backend의 k8s Secret에 넣는다. 만드는 법: `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`. `.env.example`·`docker-compose.yml`의 로컬 키는 공개된 값이라 쓰지 않는다. DB와 다른 곳에 보관하고 바꾸지 않는다(바꾸면 발급한 토큰을 화면에서 다시 볼 수 없다. 호출은 그대로 된다). | 요청 전 |
+| T1 | 운영(배포) | 순서대로: T0 → 마이그레이션 `V035` 적용 → Backend 배포 → Frontend 배포. Backend만 먼저 배포하면 테이블이 없어 외부 조회 API가 모두 500이다. `EXTERNAL_API_TOKEN`은 전환이 끝날 때까지 그대로 둔다. | 요청 전 |
+| T2 | 외부 조회 API를 부르는 부서 시스템·개인([ext-api-guide.md](ext-api-guide.md)) | ADMIN이 "API Token 관리"에서 발급한 토큰으로 `Authorization` 값을 바꾼다. 주소·경로·응답은 같다. | 요청 전 |
+| T3 | ADMIN(우리) | 공유 키 행의 마지막 호출 시각이 더 갱신되지 않으면 공유 키 행을 사용 중지하고, 다음 배포에서 `EXTERNAL_API_TOKEN`을 비운다. | T2 뒤 |

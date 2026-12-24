@@ -14,9 +14,12 @@ class Settings(BaseSettings):
     sync_workers: int = 2
     sync_queue_size: int = 1000
     internal_api_token: str
-    # /api/v1/ext/* (ADR-0041): one key shared by department systems. Empty = every call is
-    # refused, so the API stays closed until the key is set.
+    # /api/v1/ext/*: the shared key, accepted as the LEGACY API Client while callers move to their
+    # own API Tokens (ADR-0050). Empty = only tokens open the API.
     external_api_token: str = ""
+    # Fernet key that encrypts the API Token text so an ADMIN can view it again (ADR-0050).
+    # Empty or malformed = issuing and viewing are refused; authentication never needs it.
+    ext_token_key: str = ""
     # Browser origins allowed to call /api/v1/ext/*, comma separated (ADR-0043). localhost and
     # 127.0.0.1 on any port are always allowed; empty = localhost only.
     cors_allowed_origins: str = ""

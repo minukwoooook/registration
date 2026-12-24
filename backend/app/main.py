@@ -30,6 +30,7 @@ from app.api import (
     users,
 )
 from app.api.errors import install_error_handlers
+from app.api.ext_call_log import ExtCallLog
 from app.api.request_log import RequestLog
 from app.config import Settings
 from app.db import lifespan
@@ -84,6 +85,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     mail.configure(settings.mail_link_base, mail.parse_domains(settings.mail_allowed_domains))
     app = FastAPI(title="Project-System Registration", lifespan=_lifespan(settings))
     install_error_handlers(app)
+    app.add_middleware(ExtCallLog)  # inside CORS: preflights are not recorded
     app.add_middleware(ExtCors, origins=settings.cors_allowed_origins)
     app.add_middleware(RequestLog)  # added last = outermost: logs CORS preflights too
     if settings.dev_clock_enabled:  # local only (D7)

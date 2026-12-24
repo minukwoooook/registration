@@ -26,6 +26,18 @@ describe("AdminLayout", () => {
     expect(screen.queryByText(/^at /)).not.toBeInTheDocument();
   });
 
+  it("leaves the System 관리 header off S13 API Token 관리 and still blocks a PM there", async () => {
+    server.use(meHandler(ADMIN_ME));
+    const { unmount } = renderAt(tree, "/admin/api-tokens");
+    expect(await screen.findByText("at /admin/api-tokens")).toBeInTheDocument();
+    expect(screen.queryByText("System 관리")).not.toBeInTheDocument();
+    expect(screen.queryByText("의존 그래프")).not.toBeInTheDocument();
+    unmount();
+    server.use(meHandler(PM_ME));
+    renderAt(tree, "/admin/api-tokens");
+    expect(await screen.findByText("권한이 없습니다")).toBeInTheDocument();
+  });
+
   it("shows the ADMIN page and the switch buttons to an ADMIN", async () => {
     server.use(meHandler(ADMIN_ME));
     renderAt(tree, "/admin/settings");

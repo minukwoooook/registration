@@ -14,6 +14,8 @@ export type Code = S["CodeOut"];
 export type Lookups = S["LookupsOut"];
 export type InputTypeAttrDef = S["InputTypeAttrDefOut"];
 export type UserSummary = S["UserOut"];
+export type ExtTokenRow = S["ExtTokenRowOut"];
+export type ExtTokenIssued = S["ExtTokenIssued"];
 
 export type Scope = S["Scope"];
 export type InputType = S["InputType"];

@@ -1,16 +1,18 @@
-"""/api/v1/ext/*: the read-only API department systems call with one shared key (ADR-0041).
+"""/api/v1/ext/*: the read-only API API Clients call with API Tokens (ADR-0041, ADR-0050).
 
-No X-User-Id: callers are systems, not portal users. The key is not the internal job token.
+No X-User-Id: callers are systems or people outside the portal. The tokens are not the internal job
+token. During the move to tokens the shared key still opens it as the LEGACY client.
 """
 
-import hmac
 from datetime import datetime
 
 import oracledb
 from fastapi import APIRouter, Depends, Header, Query, Request
 
+from app import clock
 from app.api.errors import ApiError
 from app.db import get_conn
+from app.logging_config import set_user
 from app.models.ext import (
     ExtInputs,
     ExtProjectList,
@@ -21,15 +23,22 @@ from app.models.ext import (
     ExtSystemList,
 )
 from app.services import ext as service
+from app.services import ext_auth
 from app.services.project_ref import ProjectRef
 
 
 def require_key(request: Request, authorization: str | None = Header(default=None)) -> None:
-    key = request.app.state.settings.external_api_token
-    # Bytes, not str: compare_digest raises on a non-ASCII str (a header may carry any byte).
-    given = (authorization or "").encode("utf-8", "surrogateescape")
-    if not key or not hmac.compare_digest(given, f"Bearer {key}".encode()):
-        raise ApiError(401, "UNAUTHENTICATED", "A valid API key is required")
+    """Its own short connection: the endpoint's transaction must start with SET TRANSACTION READ
+    ONLY. The caller goes to request.state for the call record (app.api.ext_call_log)."""
+    with request.app.state.pool.acquire() as conn:
+        caller = ext_auth.authenticate(
+            conn, authorization, request.app.state.settings.external_api_token, clock.today()
+        )
+    request.state.ext_caller = caller
+    if caller.client_id is not None:
+        set_user(f"ext-client:{caller.client_id}")
+    if not caller.ok:
+        raise ApiError(401, "UNAUTHENTICATED", "A valid API token is required")
 
 
 router = APIRouter(prefix="/ext/systems/{system_code}", dependencies=[Depends(require_key)])

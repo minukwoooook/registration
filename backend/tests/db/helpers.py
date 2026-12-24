@@ -5,6 +5,8 @@ from tests.db.conftest import TEST_DB
 
 PM = {"X-User-Id": "pm01"}
 ADMIN = {"X-User-Id": "adm01"}
+# A fixed Fernet key for the tests (never a real one).
+TEST_TOKEN_KEY = "dGVzdC1vbmx5LWtleS0wMTIzNDU2Nzg5YWJjZGVmMDE="
 
 
 def make_settings() -> Settings:
@@ -14,6 +16,7 @@ def make_settings() -> Settings:
         db_password=TEST_DB["password"],
         internal_api_token="test-token",
         external_api_token="ext-token",  # /api/v1/ext (ADR-0041)
+        ext_token_key=TEST_TOKEN_KEY,  # API Token text encryption (ADR-0050)
         dev_plugins_enabled=True,  # the fake plugin (app.actions.dev_fake)
         mail_allowed_domains="samsung.com, @example.com",
         sync_workers=0,  # tests run Sync attempts themselves (sync_runner.run)

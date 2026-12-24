@@ -6,7 +6,7 @@ Registry의 등록 정보를 다른 부서 시스템에서 읽어 갈 때 쓰는
 
 - **읽기 전용**입니다. 이 API로는 아무것도 바꿀 수 없습니다.
 - **System 단위**로 조회합니다. 호출할 때 System Code를 넘기면, 그 System이 지원하는 Project 목록과 입력된 값을 돌려줍니다. PR System이면 Revision 단위로 돌려줍니다.
-- 공유 **API 키 하나**로 인증합니다. 키는 Registry 담당자에게 받으세요. 키가 있으면 모든 System을 조회할 수 있습니다.
+- **API 토큰**으로 인증합니다. 호출하는 시스템(또는 개인)마다 Registry 담당자가 토큰을 발급해 드립니다. 토큰이 있으면 모든 System을 조회할 수 있고, 호출은 토큰별로 기록됩니다. 예전 공유 키는 전환 기간 동안만 받습니다.
 
 | 하고 싶은 일 | 호출 |
 |---|---|
@@ -17,7 +17,7 @@ Registry의 등록 정보를 다른 부서 시스템에서 읽어 갈 때 쓰는
 ## 호출 방법
 
 - 주소: `https://<Registry 서버>/api/v1` 뒤에 위 경로를 붙입니다. 서버 주소는 Registry 담당자에게 확인하세요.
-- 헤더: `Authorization: Bearer <API 키>`. `Bearer`는 대소문자까지 이 표기 그대로 씁니다.
+- 헤더: `Authorization: Bearer <API 토큰>`. `Bearer`는 대소문자까지 이 표기 그대로 씁니다.
 - 응답은 UTF-8 JSON이고, 필드 이름은 camelCase입니다.
 
 ```bash
@@ -39,7 +39,7 @@ for reg in r.json()["registrations"]:
     print(reg["projectCode"], reg["revision"], reg["values"].get("jira_key"))
 ```
 
-API 키는 코드나 저장소에 직접 적지 말고 환경 변수나 비밀 저장소에 두세요.
+API 토큰은 코드나 저장소에 직접 적지 말고 환경 변수나 비밀 저장소에 두세요. 토큰을 잃어버렸으면 Registry 담당자에게 다시 받을 수 있습니다. 토큰이 새었으면 알려 주세요. 그 토큰만 폐기하고 새로 발급합니다.
 
 ## 1. 목록 조회
 
@@ -149,11 +149,11 @@ API 키는 코드나 저장소에 직접 적지 말고 환경 변수나 비밀 �
 | HTTP | `code` | 경우 |
 |---|---|---|
 | 400 | `VALIDATION_FAILED` | 알 수 없는 `status`, 잘못된 시각 형식, 시간대가 붙은 `updatedSince`, PR System에 `revision` 없음, P System에 `revision` 있음 |
-| 401 | `UNAUTHENTICATED` | 키가 없거나 틀림(서버에 키가 아직 설정되지 않은 경우 포함) |
+| 401 | `UNAUTHENTICATED` | 토큰이 없거나 틀림, 폐기되었거나 만료됨 |
 | 404 | `NOT_FOUND` | 없는 System Code, 등록되지 않은 Project·Revision |
 
-401이 나면 키와 `Bearer ` 표기를 먼저 확인하세요. 사용 중지된 System도 조회할 수 있으므로, 404는 System Code가 틀렸거나 등록 건이 없다는 뜻입니다.
+401이 나면 토큰과 `Bearer ` 표기를 먼저 확인하고, 그래도 나면 Registry 담당자에게 토큰이 유효한지 물어보세요. 사용 중지된 System도 조회할 수 있으므로, 404는 System Code가 틀렸거나 등록 건이 없다는 뜻입니다.
 
 ## 문의
 
-키 발급, 서버 주소, 새로 필요한 조회는 Registry 담당자에게 문의하세요.
+토큰 발급, 서버 주소, 새로 필요한 조회는 Registry 담당자에게 문의하세요.

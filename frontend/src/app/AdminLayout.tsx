@@ -39,8 +39,9 @@ export function AdminLayout() {
     );
   }
 
-  const insideSystem = /^\/admin\/systems\/[^/]+/.test(pathname);
-  if (insideSystem) return <Outlet />;
+  // S8 and S13 (not System management) draw their own header.
+  const ownHeader = /^\/admin\/(systems\/[^/]+|api-tokens)/.test(pathname);
+  if (ownHeader) return <Outlet />;
   const current = SCREENS.find((s) => pathname.startsWith(s.value))?.value;
   return (
     <Space orientation="vertical" size={12} style={{ width: "100%" }}>

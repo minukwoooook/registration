@@ -84,7 +84,7 @@ flowchart LR
 
 내부 API는 Airflow만 호출할 수 있도록 공유 토큰으로 보호한다.
 
-부서 시스템이 호출하는 외부 조회 API(`/api/v1/ext/*`)는 읽기 전용이고, 내부 API와 다른 공유 키(`EXTERNAL_API_TOKEN`)로 보호한다. 키가 설정되지 않으면 모든 호출을 거부한다. [ADR-0041](adr/0041-external-read-api-shared-token.md)
+부서 시스템과 개인이 호출하는 외부 조회 API(`/api/v1/ext/*`)는 읽기 전용이고, ADMIN이 API Client마다 발행한 API Token으로 보호한다(내부 API 토큰과 다름). 호출은 모두 `EXT_CALL_LOG`에 남긴다. 응답을 보낸 뒤 별도 연결로 쓰고, 실패해도 호출 결과는 그대로다. 전환 기간에는 공유 키(`EXTERNAL_API_TOKEN`)도 받고 `LEGACY` 클라이언트로 기록한다. 공유 키가 설정되지 않았거나 `LEGACY`가 사용 중지면 공유 키 호출을 거부한다. [ADR-0041](adr/0041-external-read-api-shared-token.md), [ADR-0050](adr/0050-ext-api-client-tokens.md)
 
 ## 로그
 
@@ -139,6 +139,7 @@ Backend 로그는 표준 출력(stderr, `kubectl logs`로 보인다)에 쓰고, 
 | Jira 연동 (`JIRA_BASE_URL`, `JIRA_TOKEN`) | 없음(Jira 플러그인 미등록) | Jira Server 주소, `at.sec` 계정의 PAT |
 | Jira 옵션 API 연결 (`JIRA_INSTANCES`=`JIRA_A,JIRA_B,…`, 키마다 `JIRA_A_URL`, `JIRA_A_NAME`, `JIRA_A_TOKEN`) | 가짜 연결 2개(로컬 설정에서만 등록되는 가짜 옵션 API) | Jira Data Center(10.3 이상) 5개의 주소, 표시 이름, `at.sec` PAT. 목록에 있는 키의 URL·토큰이 없으면 시작할 때 멈춘다. **연결 키는 저장된 값에 들어가므로 바꾸지 않는다.** Checkbox용 `JIRA_BASE_URL`과는 따로다 |
 | 로그 파일 (`LOG_DIR`, [로그](#로그)) | 없음(표준 출력만) | PVC 마운트 경로 `/logs`. 컨테이너 사용자가 쓸 수 있어야 한다. |
+| 외부 조회 API 토큰 암호화 키 (`EXT_TOKEN_KEY`, Fernet 키, [ADR-0050](adr/0050-ext-api-client-tokens.md)) | 로컬 전용 고정 키(compose 기본값) | k8s Secret. 한 번 만들고 바꾸지 않는다(바꾸면 그 전 토큰을 [보기]로 볼 수 없다. 인증은 그대로). 비어 있으면 토큰 발급·보기만 막힌다 |
 | 외부 조회 API 브라우저 허용 origin (`CORS_ALLOWED_ORIGINS`, 콤마 구분, [ADR-0043](adr/0043-ext-api-browser-cors.md)) | 예시 2개(`https://dept-tool-a.example.com`, `https://dept-tool-b.example.com`). localhost는 설정 없이 늘 허용 | 부서 시스템 origin. 비밀이 아니므로 k8s ConfigMap에 넣는다. 바꾸면 Pod를 재시작한다(시작할 때 읽음). Ingress에서는 CORS를 켜지 않는다(헤더가 두 번 붙으면 브라우저가 거부) |
 | System 담당자 계정 | `REG_OWNER`(docker-init이 만들고 `db/dev`가 View 권한을 줌) | 담당자 계정마다 `db/grants/owner_views.sql` 템플릿으로 권한 부여 |
 

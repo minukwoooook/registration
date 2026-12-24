@@ -97,6 +97,7 @@
 | [P9zzs 구역 이름을 View·외부 API에](plan/P9zzs-input-group-name-for-owners.md) ([기록](progress/P9zzs-input-group-name-for-owners.md)) | 완료 | 2026-12-15 | `p9zzs-done` |
 | [P9zzt PLM 코드 공유 · Project Code 제목](plan/P9zzt-plm-code-shared.md) ([기록](progress/P9zzt-plm-code-shared.md)) | 완료 | 2026-12-17 | `p9zzt-done` |
 | [P9zzu Project 자동 종료 배치](plan/P9zzu-auto-close-projects.md) ([기록](progress/P9zzu-auto-close-projects.md)) | 완료 | 2026-12-21 | `p9zzu-done` |
+| [P9zzv 외부 API 클라이언트별 토큰](plan/P9zzv-ext-api-clients.md) ([기록](progress/P9zzv-ext-api-clients.md)) | 완료 | 2026-12-24 | `p9zzv-done` |
 | [P10 이관 준비 (축소)](progress/P10-migration-prep.md) | 완료 | 2026-12-11 | `p10-done` |
 | [P11 배치 연동 (Airflow)](plan/P11-airflow.md) | 진행 중 | | |
 | [P12 로그 파일 · 디버깅 로그](plan/P12-logging.md) | 진행 중 | | |
@@ -114,7 +115,7 @@ P10(이관 준비) 이전에 정리해 둔 것이다. 각 항목의 출처는 �
 
 **확인하지 못한 것**
 - P9e에서 사용자 피드백 4가지를 고쳤지만 실제 사용자가 풀렸다고 보는지는 아직 모른다. 같은 사용자에게 다시 보여 주고 막히는 곳을 확인한다 ([P9e](progress/P9e-ux-clarity.md)).
-- E2E가 한 번씩 실패하고 원인을 조사하지 않았다: P3 "a team's alias …", P4 "a regex mismatch and a value over 4000 bytes …"(P9l 전체 실행에서 실패, 단독 재실행은 통과. 2026-11-12 단독 10회 반복에서는 재현되지 않았다). 다시 나오면 해당 대기 조건을 본다. P0 "an ADMIN sees the ADMIN menu"는 원인을 확인·수정했다([notes.md](progress/notes.md) 「P0 ADMIN 메뉴 E2E flake」). P8 상태 체크 탭 대기는 [P9zi](progress/P9zi-s8-form-editor-layout.md)에서 원인을 확인·수정하고 3회 연속 통과했다. P9zx 전체 실행(2026-11-14)에서 S4 세 건(p9e "S4: the page says how it works …", p9f "S4: a new Revision already holds the Default System …", p9f "S4 → S5: a deactivated one asks before 해제 …")이 5초 대기 초과로 실패했고 두 파일 단독 재실행은 통과했다(trace 없음, 메모리 부족 중 실행). 그 전 구역 카드 확인 실행(p9zm·p9zg·p9zq)에서 p9zg "Input Groups made in S8 show as zones …"도 한 번 실패 후 5회 연속 통과했다(출력 없음).
+- E2E가 한 번씩 실패하고 원인을 조사하지 않았다: P3 "a team's alias …", P4 "a regex mismatch and a value over 4000 bytes …"(P9l 전체 실행에서 실패, 단독 재실행은 통과. 2026-11-12 단독 10회 반복에서는 재현되지 않았다). 다시 나오면 해당 대기 조건을 본다. P0 "an ADMIN sees the ADMIN menu"는 원인을 확인·수정했다([notes.md](progress/notes.md) 「P0 ADMIN 메뉴 E2E flake」). P8 상태 체크 탭 대기는 [P9zi](progress/P9zi-s8-form-editor-layout.md)에서 원인을 확인·수정하고 3회 연속 통과했다. P9zx 전체 실행(2026-11-14)에서 S4 세 건(p9e "S4: the page says how it works …", p9f "S4: a new Revision already holds the Default System …", p9f "S4 → S5: a deactivated one asks before 해제 …")이 5초 대기 초과로 실패했고 두 파일 단독 재실행은 통과했다(trace 없음, 메모리 부족 중 실행). 그 전 구역 카드 확인 실행(p9zm·p9zg·p9zq)에서 p9zg "Input Groups made in S8 show as zones …"도 한 번 실패 후 5회 연속 통과했다(출력 없음). P9zzv 전체 실행(2026-12-23)에서 다시 실패했다(Environment [위로] 뒤 `zones(tree)` 순서가 5초 안에 바뀌지 않음, `e2e/p9zg/input-group.spec.ts:128`). 단독 3회는 통과. 두 번째 재발이라 다음에는 [위로] 클릭 뒤 대기 조건부터 본다.
 - Vitest가 전체 실행(`verify.py full`)에서 한 번씩 `waitFor`·문구 대기 시간 초과로 실패하고, 그 파일만 다시 돌리면 통과한다(원인 미조사): `InputsTab.test.tsx` "leads from a problem in the review to the Input's settings (P9zx)"([P9zzh](progress/P9zzh-option-api.md) 완료 때, 단독 3회 50 passed), `SystemEditPage.test.tsx` "after the first publish, shows the published form from the versions tab (P9zx)"([P9zzi](progress/P9zzi-dropdown-multi.md) 완료 때, 그 파일이 전체 실행에서 60초 걸림. 단독 3회 14 passed). 둘 다 S8 발행 흐름이다. 다시 나오면 그 테스트의 대기 조건과 시간 제한을 본다.
 - Vitest 전체 실행에서 `HealthTab` "shows the binds of this System's check query"가 한 번씩 실패한다(P9ze·P9zf에서 각 1회, 단독 재실행은 통과). 원인은 조사하지 않았다 ([P9zf](progress/P9zf-s6-filters.md)).
 

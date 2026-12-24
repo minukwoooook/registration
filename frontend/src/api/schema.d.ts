@@ -1620,6 +1620,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/ext-tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Tokens */
+        get: operations["list_tokens_api_v1_admin_ext_tokens_get"];
+        put?: never;
+        /** Create */
+        post: operations["create_api_v1_admin_ext_tokens_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ext-clients/{client_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Patch Client */
+        patch: operations["patch_client_api_v1_admin_ext_clients__client_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/admin/ext-clients/{client_id}/tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reissue */
+        post: operations["reissue_api_v1_admin_ext_clients__client_id__tokens_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ext-clients/{client_id}/tokens/{token_id}/reveal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reveal */
+        post: operations["reveal_api_v1_admin_ext_clients__client_id__tokens__token_id__reveal_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ext-clients/{client_id}/tokens/{token_id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke */
+        post: operations["revoke_api_v1_admin_ext_clients__client_id__tokens__token_id__revoke_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/option-apis": {
         parameters: {
             query?: never;
@@ -2451,6 +2537,17 @@ export interface components {
             /** Reason */
             reason: string | null;
         };
+        /** ExtClientPatch */
+        ExtClientPatch: {
+            /** Name */
+            name?: string | null;
+            /** Ownerid */
+            ownerId?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Use */
+            use?: boolean | null;
+        };
         /**
          * ExtGroup
          * @description One zone of the input form with its values (P9zzs, ADR-0047). Common and Input Groups
@@ -2769,6 +2866,98 @@ export interface components {
              * Format: date-time
              */
             updatedAt: string;
+        };
+        /** ExtTokenCellOut */
+        ExtTokenCellOut: {
+            /** Tokenid */
+            tokenId: number;
+            /** Prefix */
+            prefix: string;
+            /** State */
+            state: string;
+            /** Expireson */
+            expiresOn: string | null;
+            /** Revokedat */
+            revokedAt: string | null;
+            /** Revokedby */
+            revokedBy: string | null;
+            /** Createdby */
+            createdBy: string | null;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /** Lastcalledat */
+            lastCalledAt: string | null;
+            /** Viewable */
+            viewable: boolean;
+        };
+        /**
+         * ExtTokenCreate
+         * @description [Token 발급]: a new API Client and its first token.
+         */
+        ExtTokenCreate: {
+            /** Type */
+            type: string;
+            /** Name */
+            name: string;
+            /** Userid */
+            userId?: string | null;
+            /** Ownerid */
+            ownerId?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Expireson */
+            expiresOn?: string | null;
+        };
+        /**
+         * ExtTokenIn
+         * @description [재발급].
+         */
+        ExtTokenIn: {
+            /** Expireson */
+            expiresOn?: string | null;
+        };
+        /** ExtTokenIssued */
+        ExtTokenIssued: {
+            row: components["schemas"]["ExtTokenRowOut"];
+            /** Token */
+            token: string;
+        };
+        /**
+         * ExtTokenRowOut
+         * @description One S13 row: a token with its client; token None for a client with none (LEGACY).
+         */
+        ExtTokenRowOut: {
+            /** Clientid */
+            clientId: number;
+            /** Type */
+            type: string;
+            /** Name */
+            name: string;
+            /** Userid */
+            userId: string | null;
+            /** Username */
+            userName: string | null;
+            /** Ownerid */
+            ownerId: string | null;
+            /** Ownername */
+            ownerName: string | null;
+            /** Description */
+            description: string | null;
+            /** Use */
+            use: boolean;
+            /** Usermissing */
+            userMissing: boolean;
+            /** Lastcalledat */
+            lastCalledAt: string | null;
+            token: components["schemas"]["ExtTokenCellOut"] | null;
+        };
+        /** ExtTokenText */
+        ExtTokenText: {
+            /** Token */
+            token: string;
         };
         /** FormInput */
         FormInput: {
@@ -9082,6 +9271,210 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PivotOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_tokens_api_v1_admin_ext_tokens_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtTokenRowOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_api_v1_admin_ext_tokens_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtTokenCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtTokenIssued"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_client_api_v1_admin_ext_clients__client_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path: {
+                client_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtClientPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reissue_api_v1_admin_ext_clients__client_id__tokens_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path: {
+                client_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtTokenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtTokenIssued"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reveal_api_v1_admin_ext_clients__client_id__tokens__token_id__reveal_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path: {
+                client_id: number;
+                token_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtTokenText"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_api_v1_admin_ext_clients__client_id__tokens__token_id__revoke_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-user-id"?: string | null;
+            };
+            path: {
+                client_id: number;
+                token_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

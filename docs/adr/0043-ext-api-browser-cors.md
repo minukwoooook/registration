@@ -1,5 +1,7 @@
 # 외부 조회 API는 브라우저에서도 호출할 수 있게 CORS를 연다 (`/ext/*`만)
 
+> **참고**: 공유 키는 [ADR-0050](0050-ext-api-client-tokens.md)에서 호출하는 쪽별 API Token으로 바뀌었다. 아래 "공유 키"는 브라우저에 들어가는 토큰으로 읽는다. 새면 그 토큰만 폐기한다.
+
 **배경**: 부서 시스템의 브라우저 화면이 외부 조회 API([ADR-0041](0041-external-read-api-shared-token.md))를 직접 호출하려 했고, origin이 달라 CORS 오류로 막혔다(사용자 요청, 2026-12-07). 지금 Backend에는 CORS 설정이 없다. 우리 Frontend는 같은 origin으로 호출하므로 필요가 없었다.
 
 **결정**:

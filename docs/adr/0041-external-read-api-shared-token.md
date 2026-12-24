@@ -1,5 +1,7 @@
 # 부서 시스템용 외부 조회 API는 읽기 전용이고, 공유 키 하나로 보호한다
 
+> **일부 대체됨**: "공유 키 1개" 인증과 "호출 시스템별 키: 기각"은 [ADR-0050](0050-ext-api-client-tokens.md)에서 바뀌었다. 호출하는 쪽마다 API Token을 발행하고 호출을 기록한다. 공유 키는 전환 기간에만 `LEGACY` 클라이언트로 받는다. 읽기 전용과 조회 범위(모든 System)는 그대로다.
+
 **배경**: ADMIN(부서원)이 만든 다른 시스템이 "이 System이 지원하는 Project·Revision과 입력 값"을 HTTP로 조회하려 한다(사용자 요청, 2026-12-01). 지금 담당자가 정보를 받는 방법은 DB View([ADR-0015](0015-long-format-owner-views.md))와 Sync Query([ADR-0033](0033-sync-query-writes-to-system-db.md))다. 호출하는 쪽은 사람이 아닌 시스템이라 포털 사용자 ID(`X-User-Id`, [ADR-0022](0022-portal-integration-contract.md))로는 인증할 수 없다.
 
 **결정**:

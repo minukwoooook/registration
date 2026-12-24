@@ -3,6 +3,7 @@ name = "reg-backend"
 version = "0.1.0"
 requires-python = ">=3.10"
 dependencies = [
+    "cryptography>=50.0.1",  # API Token text encryption (ADR-0050); already pulled in by oracledb
     "fastapi>=0.141.1",
     "oracledb>=26.0.1",
     "pydantic-settings>=2.15.0",

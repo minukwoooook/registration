@@ -20,7 +20,7 @@
 | 사용자 | 모든 요청에 `X-User-Id` 헤더. Frontend는 포털이 iframe에 넘긴 ID를 메모리에 보관해 붙인다. Backend는 auth adapter에서만 읽는다. (확정·위조 위험 수용, [ADR-0022](adr/0022-portal-integration-contract.md)) |
 | 권한 | `/admin/*`은 ADMIN만 호출할 수 있다. 그 밖의 API는 로그인한 사용자 누구나 호출할 수 있다. |
 | 내부 API | `/internal/*`는 Airflow만 호출하며, 공유 토큰(`Authorization: Bearer …`)으로 보호한다. |
-| 외부 조회 API | `/api/v1/ext/*`는 부서 시스템이 호출하는 읽기 전용 API다. `X-User-Id` 대신 공유 키(`Authorization: Bearer <EXTERNAL_API_TOKEN>`, 내부 API 토큰과 다름)로 보호한다. [ADR-0041](adr/0041-external-read-api-shared-token.md) |
+| 외부 조회 API | `/api/v1/ext/*`는 부서 시스템과 개인(API Client)이 호출하는 읽기 전용 API다. `X-User-Id` 대신 ADMIN이 발행한 API Token(`Authorization: Bearer <토큰>`, 내부 API 토큰과 다름)으로 보호한다. [ADR-0041](adr/0041-external-read-api-shared-token.md), [ADR-0050](adr/0050-ext-api-client-tokens.md) |
 | 조회와 쓰기 | **조회는 화면 단위**로, 상태·추천·우선순위를 계산한 결과를 돌려준다. **쓰기는 자원 단위**다. [ADR-0018](adr/0018-screen-level-read-apis.md) |
 | 페이지 나누기 | 목록은 전체를 반환한다. **이력만** 커서 방식(`?cursor=&limit=`, 응답 `nextCursor`)이다. |
 | 커밋 | 쓰기 요청의 2xx 응답은 트랜잭션이 커밋된 뒤에만 나간다. 커밋이 실패하면 오류 응답이고 아무것도 저장되지 않는다. [ADR-0034](adr/0034-commit-before-response-and-after-commit.md) |
@@ -165,6 +165,12 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 | `GET/POST/PATCH/DELETE /admin/subcat-types` · `/admin/project-attr-defs` | 기준 정보. Sub Category 타입을 추가할 때 `listQueryId`가 없으면 400. `USER_DEFINED`는 이름만 수정할 수 있고(목록 쿼리 지정·삭제는 409), Section이 쓰는 타입의 삭제도 409. 이미 있는 타입 코드나 이름(대소문자 무시)으로 추가하거나 이름을 바꾸면 409 |
 | `GET /admin/codes` · `PUT /admin/codes/{group}` | 코드(`SYSTEM_YN='Y'` 그룹은 409) |
 | `GET /admin/aliases` · `PUT /admin/aliases` | 팀별 과제명 일괄 관리 |
+| `GET /admin/ext-tokens` | S13 표(P9zzv, [ADR-0050](adr/0050-ext-api-client-tokens.md)). 토큰 1개 = 1행이고, 토큰이 없는 클라이언트(`LEGACY` 등)는 토큰 칸이 빈 1행이다. 순서는 `LEGACY` → `SYSTEM` → `USER`, 같은 타입은 이름 순, 한 클라이언트 안은 발급 최신순. 한 행: `{ clientId, type, name, userId, userName, ownerId, ownerName, description, use, userMissing, token }`. `token`은 없거나 `{ tokenId, prefix, state, expiresOn, revokedAt, revokedBy, createdBy, createdAt, lastCalledAt, viewable }`이다. `state`는 `VALID`/`EXPIRED`/`REVOKED`(폐기가 먼저), `viewable`은 암호문이 있고 폐기되지 않음. `userName`·`ownerName`은 `V_HR_USER`에 없으면 null, `userMissing`은 `USER`인데 `V_HR_USER`에 없음. `LEGACY` 행은 `token` 대신 `lastCalledAt`(그 클라이언트의 401이 아닌 마지막 호출)을 행에 둔다. 토큰 행의 `lastCalledAt`도 401이 아닌 마지막 호출이다. |
+| `POST /admin/ext-tokens` | [Token 발급]: 주체와 첫 토큰을 한 트랜잭션에서 만든다. 요청 `{ type: "SYSTEM" \| "USER", name, userId?, ownerId?, description?, expiresOn? }` → 201 `{ row, token }`(`row`는 위 표의 한 행, `token`은 원문). `name`은 앞뒤 공백을 지운 뒤 비었거나 UTF-8 200바이트를 넘으면 400(`MISSING_ATTR`·`TOO_LONG`). `USER`는 `userId`가 필수이고 `V_HR_USER`에 있어야 하며(400 `{ field: "userId", reason: "UNKNOWN_USER" }`), `ownerId`는 보내도 `userId`로 저장한다. `SYSTEM`의 `ownerId`는 선택(Knox ID 그대로). `LEGACY`나 없는 타입은 400(`type`의 `BAD_VALUE`). `description`은 UTF-8 1000바이트까지. `expiresOn`이 오늘 이전이면 400 `PAST_DATE`. 서버에 `EXT_TOKEN_KEY`가 없거나 틀리면 409 `RULE_VIOLATION`(`{ field: "token", reason: "TOKEN_KEY_MISSING" }`)이고 아무것도 만들지 않는다. |
+| `PATCH /admin/ext-clients/{id}` | [수정] `{ name?, ownerId?, description?, use? }`(보내지 않은 필드는 그대로). 타입과 `userId`는 바꾸지 않는다. `LEGACY`는 `use`만 받고 다른 필드는 400(`LEGACY_READ_ONLY`). `USER`의 `ownerId`는 무시한다. 없는 id는 404. 응답 204 |
+| `POST /admin/ext-clients/{id}/tokens` | [재발급]: 같은 주체에 새 토큰 `{ expiresOn? }` → 201 `{ row, token }`. 기존 토큰은 그대로 유효하다. `LEGACY`에는 발급할 수 없다(400 `LEGACY_READ_ONLY`). 사용 중지된 클라이언트에도 발급은 되지만 사용할 때까지 401이다. `PAST_DATE`·`TOKEN_KEY_MISSING`은 위와 같다. 없는 id는 404 |
+| `POST /admin/ext-clients/{id}/tokens/{tokenId}/reveal` | [보기]: `{ token }`(원문)을 돌려주고 `EXT_TOKEN_VIEW`에 본 사람·시각을, 앱 로그에 한 줄을 남긴다. 폐기된 토큰은 409 `RULE_VIOLATION`(`REVOKED`), 키가 없으면 `TOKEN_KEY_MISSING`, 키가 바뀌어 풀 수 없으면 `TOKEN_UNREADABLE`(409). 다른 클라이언트의 토큰이면 404. 원문을 담은 응답(이 경로, `POST /admin/ext-tokens`, 재발급)은 `Cache-Control: no-store`다 |
+| `POST /admin/ext-clients/{id}/tokens/{tokenId}/revoke` | [폐기]. 응답 204. 이미 폐기된 토큰은 그대로 204(처음 폐기 시각 유지). 다른 클라이언트의 토큰이면 404 |
 
 ### 내부
 `POST /internal/jobs/{recompute-status|close-projects|milestone-alarm|health-check|purge-history|sync-retry}`
@@ -174,7 +180,7 @@ Project·Revision 삭제의 응답은 `{ "deletable": false, "registrations": [ 
 `POST /internal/dev/clock` `{ "date": "YYYY-MM-DD" | null }`: 테스트용으로 "오늘"을 고정하거나 푼다(D7). 로컬 설정(`DEV_CLOCK_ENABLED=true`)에서만 라우트를 등록하고, 운영에는 없다.
 
 ### 외부 조회
-부서 시스템이 호출한다(P9zzg, [ADR-0041](adr/0041-external-read-api-shared-token.md)). 읽기만 하고, 조회는 담당자 View([erd.md](erd.md#8-system-담당자-제공-view))와 같은 기준이다. `Authorization: Bearer <EXTERNAL_API_TOKEN>`이 없거나 틀리면, 또는 서버에 키가 설정되지 않았으면 401 `UNAUTHENTICATED`다. `Bearer`는 이 표기 그대로 쓴다. `{systemCode}`는 `SYSTEM_CODE`이고, 없는 System이면 404다. 사용 중지된 System도 조회할 수 있다.
+부서 시스템과 개인(API Client)이 호출한다(P9zzg, [ADR-0041](adr/0041-external-read-api-shared-token.md)). 읽기만 하고, 조회는 담당자 View([erd.md](erd.md#8-system-담당자-제공-view))와 같은 기준이다. 인증은 `Authorization: Bearer <API Token>`이다. 토큰은 ADMIN이 API Client마다 발행한다(S13, P9zzv, [ADR-0050](adr/0050-ext-api-client-tokens.md)). 전환 기간에는 공유 키(`EXTERNAL_API_TOKEN`)도 받고 `LEGACY` 클라이언트의 호출로 본다. 헤더가 없거나, 모르는 토큰이거나, 폐기된 토큰, 만료된 토큰(만료일 다음 날부터), 사용 중지된 클라이언트의 토큰이면 401 `UNAUTHENTICATED`다. 공유 키는 서버에 설정되어 있고 `LEGACY`가 사용 중일 때만 통한다. 어느 토큰이든 모든 System을 조회할 수 있다. `Bearer`는 이 표기 그대로 쓴다. 호출은 모두 기록한다(preflight 제외, [erd.md](erd.md#7-운영) `EXT_CALL_LOG`). 공유 키를 받는 `LEGACY` 행이 DB에 없으면 공유 키도 401이다. `{systemCode}`는 `SYSTEM_CODE`이고, 없는 System이면 404다. 사용 중지된 System도 조회할 수 있다.
 
 브라우저에서도 호출할 수 있다([ADR-0043](adr/0043-ext-api-browser-cors.md)). `/ext/*`에만 CORS를 적용하고, 허용 origin은 `localhost`·`127.0.0.1`(모든 포트)과 `CORS_ALLOWED_ORIGINS`에 적은 origin이다. `GET`과 `Authorization` 헤더만 허용하며 쿠키는 쓰지 않는다. preflight(OPTIONS)는 키 없이 응답한다.
 
