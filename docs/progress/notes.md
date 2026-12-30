@@ -269,3 +269,6 @@ PM 화면(S4·S5 목록, S6 지금 체크)에 그대로 나오는 Query executor
 
 ## 공용 backend ingress에서 화면용 API 막기: 요청 문서 (2026-12-24)
 company-handoff.md 6절(G0~G3)에 `at-ing` 경로를 ①(ext API·배치·healthz) ②(나머지 `/registration…` → 우리 Backend 404) 두 줄로 바꾸는 요청, 정규식 동작, 전후 비교, 확인·되돌리기를 남겼다(요청 보류: 그 사이트를 외부 조회 API로 옮긴 뒤). progress.md 열린 항목 추가. 검사: `verify.py quick`.
+
+## EXT_ONLY는 폐쇄망 전용, 운영 제한은 Ingress로 (2026-12-30)
+architecture.md(외부 조회 API 전용 인스턴스 단락, 회사 환경 표의 `EXT_ONLY` 행)와 `backend/ext-only.env.example`에 적었다. `EXT_ONLY=true`는 폐쇄망에서만 넣는다. 운영에서 외부 조회 API 말고는 막으려면 Ingress를 바꾼다(company-handoff 6절). 확인: `verify.py quick`.

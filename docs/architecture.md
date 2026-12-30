@@ -88,6 +88,8 @@ flowchart LR
 
 **외부 조회 API 전용 인스턴스**: 같은 소스를 `EXT_ONLY=true`로 띄우면 `/api/v1/ext/*`와 `/healthz`만 등록한다. 화면용 API, API 문서(`/docs`, `/redoc`, `/openapi.json`. 부서 시스템에는 [ext-api-guide.md](ext-api-guide.md)를 준다), `/internal/jobs/*`, `/internal/dev/*`는 404이고(화면용 API는 `X-User-Id`만으로 사용자를 정하므로 포털 밖에 열지 않는다), Checkbox Action 플러그인·옵션 API·Sync worker도 띄우지 않는다. 사내 폐쇄망에서 같은 DB로 외부 조회 API를 제공할 때 쓴다([폐쇄망 외부 조회 API 인스턴스](#폐쇄망-외부-조회-api-인스턴스), [P9zzx](plan/P9zzx-ext-only-instance.md)). 어느 환경으로 들어온 호출인지는 `EXT_CALL_LOG.REQUEST_HOST`(요청의 Host)로 구분한다.
 
+**`EXT_ONLY`는 폐쇄망 인스턴스 전용이다. `true`는 폐쇄망에서만 넣는다.** 운영 Backend에 켜면 우리 프론트가 부르는 화면용 API, Airflow가 부르는 `/internal/jobs/*`, Sync worker까지 모두 멈춘다. 운영에서 외부 호출자가 외부 조회 API만 쓰게 하려면 이 환경변수 대신 공용 Backend Ingress 경로를 바꾼다([company-handoff.md 6절](company-handoff.md#6-공용-backend-https-ingress에서-화면용-api-막기--2026-12-24-요청-보류)).
+
 ## 로그
 
 Backend 로그는 표준 출력(stderr, `kubectl logs`로 보인다)에 쓰고, 환경 변수 `LOG_DIR`가 있으면 같은 줄을 파일에도 쓴다(`app/logging_config.py`, [plan/P12-logging.md](plan/P12-logging.md)). 줄 모양: `2026-12-14 09:00:00.123 INFO [요청 ID] 로거 이름 메시지`. 시각은 KST다.
@@ -143,7 +145,7 @@ Backend 로그는 표준 출력(stderr, `kubectl logs`로 보인다)에 쓰고, 
 | 로그 파일 (`LOG_DIR`, [로그](#로그)) | 없음(표준 출력만) | PVC 마운트 경로 `/logs`. 컨테이너 사용자가 쓸 수 있어야 한다. |
 | 외부 조회 API 토큰 암호화 키 (`EXT_TOKEN_KEY`, Fernet 키, [ADR-0050](adr/0050-ext-api-client-tokens.md)) | 로컬 전용 고정 키(compose 기본값) | k8s Secret. 한 번 만들고 바꾸지 않는다(바꾸면 그 전 토큰을 [보기]로 볼 수 없다. 인증은 그대로). 비어 있으면 토큰 발급·보기만 막힌다 |
 | 외부 조회 API 브라우저 허용 origin (`CORS_ALLOWED_ORIGINS`, 콤마 구분, [ADR-0043](adr/0043-ext-api-browser-cors.md)) | 예시 2개(`https://dept-tool-a.example.com`, `https://dept-tool-b.example.com`). localhost는 설정 없이 늘 허용 | 부서 시스템 origin. 비밀이 아니므로 k8s ConfigMap에 넣는다. 바꾸면 Pod를 재시작한다(시작할 때 읽음). Ingress에서는 CORS를 켜지 않는다(헤더가 두 번 붙으면 브라우저가 거부) |
-| 외부 조회 API 전용 (`EXT_ONLY`) | 없음(`false`) | 운영 Backend는 넣지 않는다(`false`). 폐쇄망 인스턴스만 `true`([아래](#폐쇄망-외부-조회-api-인스턴스)) |
+| 외부 조회 API 전용 (`EXT_ONLY`) | 없음(`false`) | 폐쇄망 인스턴스 전용. 운영 Backend는 넣지 않는다(`false`. 켜면 화면·배치·Sync가 멈춘다). 폐쇄망 인스턴스만 `true`([아래](#폐쇄망-외부-조회-api-인스턴스)). 운영의 화면용 API 제한은 Ingress로 한다([company-handoff.md 6절](company-handoff.md#6-공용-backend-https-ingress에서-화면용-api-막기--2026-12-24-요청-보류)) |
 | System 담당자 계정 | `REG_OWNER`(docker-init이 만들고 `db/dev`가 View 권한을 줌) | 담당자 계정마다 `db/grants/owner_views.sql` 템플릿으로 권한 부여 |
 
 - 이관할 때는 `db/dev`를 적용하지 않는다. 마이그레이션 적용 후 스모크 테스트로 확인한다.
