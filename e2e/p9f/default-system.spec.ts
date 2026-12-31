@@ -86,10 +86,10 @@ test("S4: a new Revision already holds the Default System, so 정보 입력으�
   const route = page.getByTestId("route");
 
   await app.getByRole("radio", { name: `Select ${s.systemName}` }).click();
-  const plan = app.getByRole("region", { name: `Settings for adding ${s.systemName}` });
-  await plan.getByRole("button", { name: "Add Revision" }).click();
-  await plan.getByLabel("Not listed? Type it").fill("EVT1");
-  await plan.getByRole("button", { name: "Add and select" }).click();
+  const plan = app.getByRole("region", {
+    name: `Settings for adding ${s.systemName}`,
+  });
+  await plan.getByRole("radio", { name: "EVT1 · New" }).check();
 
   const next = plan.getByRole("button", { name: "Enter details →" });
   await expect(next).toBeEnabled();
@@ -123,7 +123,9 @@ test("S4 → S5: a deactivated one asks before 해제 and then opens an editable
   const app = await open(page, `/projects/${s.projectId}/systems/new`);
   const route = page.getByTestId("route");
   await app.getByRole("radio", { name: `Select ${s.systemName}` }).click();
-  const plan = app.getByRole("region", { name: `Settings for adding ${s.systemName}` });
+  const plan = app.getByRole("region", {
+    name: `Settings for adding ${s.systemName}`,
+  });
   await plan.getByRole("radio", { name: "EVT1" }).click();
 
   await expect(plan.getByText("Deactivated for this Revision")).toBeVisible();

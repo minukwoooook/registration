@@ -569,7 +569,6 @@ describe("PreviewPane query defaults", () => {
     );
     await pickSample();
     expect(await screen.findByRole("button", { name: "Look up 담당 모듈" })).toBeEnabled();
-    expect(screen.getByText("Nothing selected")).toBeInTheDocument();
     expect(await checked()).toEqual([]);
   });
 
@@ -581,7 +580,7 @@ describe("PreviewPane query defaults", () => {
     );
     await pickSample();
     expect(await screen.findByRole("button", { name: "Look up 담당 모듈" })).toBeEnabled();
-    expect(screen.getByText("Nothing selected")).toBeInTheDocument();
+    expect(await checked()).toEqual([]);
     expect(purposes).not.toContain("DEFAULT");
   });
 });

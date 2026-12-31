@@ -7,6 +7,19 @@ import { InputRenderer } from "./InputRenderer";
 
 const base = { required: false, attrs: [], options: [] };
 
+/** Opens a Button's [Look up] dialog, ticks the labels and confirms with [Select]. */
+async function pickInDialog(label: string, ticks: string[]) {
+  await userEvent.click(screen.getByRole("button", { name: `Look up ${label}` }));
+  const dialog = await screen.findByRole("dialog", { name: label });
+  for (const t of ticks) await userEvent.click(within(dialog).getByLabelText(t));
+  await waitFor(
+    async () => {
+      await userEvent.click(within(dialog).getByRole("button", { name: "Select" }));
+    },
+    { timeout: 5000 },
+  );
+}
+
 describe("InputRenderer (preview)", () => {
   it("renders a Text input with its label, required mark and help", () => {
     const input: InputDef = {
@@ -86,12 +99,11 @@ describe("InputRenderer (preview)", () => {
       ],
     };
     render(<InputRenderer input={input} />);
-    await userEvent.click(screen.getByLabelText(/담당 모듈/));
-    await userEvent.click(await screen.findByTitle("Mod 1"));
-    await userEvent.click(await screen.findByTitle("Mod 2"));
-    const field = screen.getByLabelText(/담당 모듈/).closest(".ant-select")!;
-    expect(field).toHaveTextContent("Mod 1");
-    expect(field).toHaveTextContent("Mod 2");
+    await pickInDialog("담당 모듈", ["Mod 1", "Mod 2"]);
+    await userEvent.click(screen.getByRole("button", { name: "Look up 담당 모듈" }));
+    const dialog = await screen.findByRole("dialog", { name: "담당 모듈" });
+    expect(within(dialog).getByLabelText("Mod 1")).toBeChecked();
+    expect(within(dialog).getByLabelText("Mod 2")).toBeChecked();
   });
 
   it("holds back query options in the preview with the given reason (P9zv)", () => {
@@ -137,8 +149,11 @@ describe("InputRenderer (preview)", () => {
       ],
     };
     render(<InputRenderer input={input} values={["m1"]} onChange={onChange} />);
-    await userEvent.click(screen.getByLabelText(/담당 모듈/));
-    await userEvent.click(await screen.findByTitle("Mod 2"));
+    // A static Button is a [Look up] button too, its values seen in the dialog only.
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    const lookUp = screen.getByRole("button", { name: "Look up 담당 모듈" });
+    expect(lookUp.closest(".ant-space")).not.toHaveTextContent("Mod 1");
+    await pickInDialog("담당 모듈", ["Mod 2"]);
     expect(onChange).toHaveBeenLastCalledWith(["m1", "m2"]);
   });
 
@@ -160,8 +175,7 @@ describe("InputRenderer (preview)", () => {
       ],
     };
     render(<InputRenderer input={input} values={["m3"]} onChange={onChange} />);
-    await userEvent.click(screen.getByLabelText(/담당 모듈/));
-    await userEvent.click(await screen.findByTitle("Mod 1"));
+    await pickInDialog("담당 모듈", ["Mod 1"]);
     expect(onChange).toHaveBeenLastCalledWith(["m1", "m3"]);
   });
 

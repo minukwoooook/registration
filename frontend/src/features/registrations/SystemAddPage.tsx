@@ -1,4 +1,4 @@
-import { PlusOutlined, RightOutlined, SearchOutlined } from "@ant-design/icons";
+import { RightOutlined, SearchOutlined } from "@ant-design/icons";
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Button,
@@ -22,6 +22,7 @@ import type {
   Form,
   Hub,
   RegistrationPlan,
+  Revision,
   SystemCandidate,
   ValuesPatch,
 } from "../../api/types";
@@ -31,7 +32,7 @@ import { PredecessorBadges } from "../../components/PredecessorBadges";
 import { ProjectHubLink } from "../../components/ProjectHubLink";
 import { alarmText, reasonText } from "../../components/recommendText";
 import { StatusBadge } from "../../components/StatusBadge";
-import { RevisionAddInline } from "../projects/RevisionAddDialog";
+import { HINT, normalize, useRevisionCandidates } from "../projects/revisionCandidates";
 import { SystemGroupFilter } from "../systems/SystemGroupFilter";
 import { groupMatches, inGroup } from "../systems/systemGroup";
 import { InputForm } from "./InputForm";
@@ -50,6 +51,18 @@ const candidatesOptions = (projectId: number, revisionId: number | null) =>
       apiFetch<SystemCandidate[]>(
         `/projects/${projectId}/system-candidates${revisionId != null ? `?revisionId=${revisionId}` : ""}`,
       ),
+  });
+
+// The one place that builds the plan request, so S4 can fetch it right after adding a Revision
+// and the row's query reads the same cache entry.
+const planOptions = (projectId: number, systemId: number, revisionId: number | null) =>
+  queryOptions({
+    queryKey: ["registration-plan", projectId, { systemId, revision: revisionId }],
+    queryFn: () =>
+      apiFetch<RegistrationPlan>("/registration-plans", {
+        method: "POST",
+        body: { systemId, projectId, revisionId },
+      }),
   });
 
 const where = (hub: Hub, revision: number | null) => {
@@ -330,21 +343,21 @@ function Picker({
   );
   const [announce, setAnnounce] = useState("");
   const [planRev, setPlanRev] = useState<number | null>(revision);
-  const [addingRev, setAddingRev] = useState(false);
+  // A Revision not created yet: a New candidate, or a name typed under "Type a new Revision" (screens.md → S4).
+  const [newRev, setNewRev] = useState<{ name: string; other: boolean } | null>(null);
+  const newName = newRev ? normalize(newRev.name) : "";
   // A pick the new filter hides is dropped, so no hidden System goes on to the input step.
   const refilter = (patch: Partial<Filter>) => {
     const next = { ...filter, ...patch };
     setFilter(next);
     if (picked != null && !visible(next).some((c) => c.systemId === picked)) {
       setPicked(null);
-      setAddingRev(false);
       setAnnounce("Cleared the selection because the System is filtered out.");
     }
   };
   const choose = (c: SystemCandidate) => {
     if (c.registrationId || picked === c.systemId) return;
     setPicked(c.systemId);
-    setAddingRev(false);
     setAnnounce(
       c.scope === "PR"
         ? `${c.name} selected. Choose a Revision just below.`
@@ -352,22 +365,12 @@ function Picker({
     );
   };
   const pick = candidates.find((c) => c.systemId === picked);
-  const needsRev = pick?.scope === "PR" && planRev == null;
-  const planFor = pick
-    ? { systemId: pick.systemId, revision: pick.scope === "PR" ? planRev : null }
-    : null;
+  const isNew = pick?.scope === "PR" && newRev != null;
+  const needsRev = pick?.scope === "PR" && planRev == null && !newName;
   const plan = useQuery({
-    queryKey: ["registration-plan", hub.project.id, planFor],
-    enabled: planFor != null && !needsRev,
-    queryFn: () =>
-      apiFetch<RegistrationPlan>("/registration-plans", {
-        method: "POST",
-        body: {
-          systemId: planFor!.systemId,
-          projectId: hub.project.id,
-          revisionId: planFor!.revision,
-        },
-      }),
+    ...planOptions(hub.project.id, pick?.systemId ?? 0, pick?.scope === "PR" ? planRev : null),
+    // A new Revision is judged once it exists, on [Enter details →].
+    enabled: pick != null && !needsRev && !isNew,
   });
   const [asking, setAsking] = useState(false); // the predecessor dialog of [정보 입력으로 →]
   const predecessors = plan.data?.steps.slice(0, -1) ?? [];
@@ -413,6 +416,56 @@ function Picker({
       onOk: () => reactivate.mutateAsync(c.registrationId!),
     });
   const revName = hub.revisions.find((r) => r.id === planRev)?.name;
+  const revCandidates = useRevisionCandidates({
+    projectId: hub.project.id,
+    projectCode: hub.project.code,
+    fromErp: hub.project.source === "ERP",
+    added: hub.revisions.map((r) => r.name),
+  });
+  const offered = revCandidates.options.filter((o) => !revCandidates.taken.has(o.name));
+  const addRev = useMutation({
+    mutationFn: (name: string) =>
+      apiFetch<Revision>(`/projects/${hub.project.id}/revisions`, {
+        method: "POST",
+        body: { name },
+      }),
+  });
+  const [revError, setRevError] = useState<string>();
+  // [Enter details →] with the System's Registration, its predecessors or neither.
+  const proceed = (
+    c: SystemCandidate,
+    rev: number | null,
+    found: SystemCandidate | undefined,
+    steps: Step[],
+  ) => {
+    if (found) {
+      navigate(`/registrations/${found.registrationId}`, { state: { autoRegistered: true } });
+      return;
+    }
+    if (steps.length > 1) setAsking(true);
+    else onNext(c.systemId, rev, steps);
+  };
+  // A new Revision is created on [Enter details →], then judged like a picked one.
+  const addAndProceed = async (c: SystemCandidate) => {
+    setRevError(undefined);
+    try {
+      const created = await addRev.mutateAsync(newName);
+      qc.invalidateQueries({ queryKey: ["hub", hub.project.id] });
+      qc.invalidateQueries({ queryKey: ["system-candidates"] });
+      setNewRev(null);
+      setPlanRev(created.id);
+      setAnnounce(`Added ${created.name}.`);
+      const inNew = await qc.fetchQuery(candidatesOptions(hub.project.id, created.id));
+      const found = inNew.find((x) => x.systemId === c.systemId && x.registrationId != null);
+      if (found?.status === "DEACTIVATED") return; // the row now offers [Reactivate]
+      const p = found
+        ? null
+        : await qc.fetchQuery(planOptions(hub.project.id, c.systemId, created.id));
+      proceed(c, created.id, found, p?.steps ?? []);
+    } catch (e) {
+      setRevError(e instanceof Error ? e.message : "Couldn't add the Revision");
+    }
+  };
   const project = hub.project.displayName;
 
   // The settings under the picked row (screens.md → S4 행 안 추가 설정).
@@ -435,43 +488,60 @@ function Picker({
               Pick the Revision to add this System to.
             </span>
           </legend>
-          <Space wrap size={8}>
-            {hub.revisions.length === 0 ? (
-              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                This Project has no Revisions yet
-              </Typography.Text>
-            ) : (
-              <Radio.Group
-                value={planRev}
-                onChange={(e) => setPlanRev(e.target.value as number)}
-                options={hub.revisions.map((r) => ({ value: r.id, label: r.name }))}
+          <Radio.Group
+            aria-label="Revision"
+            value={
+              planRev ?? (newRev ? (newRev.other ? "other" : `new:${newRev.name}`) : undefined)
+            }
+            onChange={(e) => {
+              const v = e.target.value as number | string;
+              setRevError(undefined);
+              if (typeof v === "number") {
+                setPlanRev(v);
+                setNewRev(null);
+              } else {
+                setPlanRev(null);
+                setNewRev(
+                  v === "other" ? { name: "", other: true } : { name: v.slice(4), other: false },
+                );
+              }
+            }}
+          >
+            <Space wrap size={[16, 6]}>
+              {hub.revisions.map((r) => (
+                <Radio key={r.id} value={r.id}>
+                  {r.name}
+                </Radio>
+              ))}
+              {offered.map((o) => (
+                <Radio key={o.name} value={`new:${o.name}`}>
+                  {o.name}
+                  {o.erpName !== o.name && ` (PLM ${o.erpName})`}{" "}
+                  <span style={{ color: C.muted }}>· New</span>
+                </Radio>
+              ))}
+              <Radio value="other">Type a new Revision</Radio>
+            </Space>
+          </Radio.Group>
+          {newRev?.other && (
+            <div style={{ marginTop: 10 }}>
+              <label
+                htmlFor="s4-rev-name"
+                style={{ display: "block", fontSize: 12, fontWeight: 600, marginBottom: 6 }}
+              >
+                Revision name
+              </label>
+              <Input
+                id="s4-rev-name"
+                autoFocus
+                placeholder="e.g. EVT2"
+                autoComplete="off"
+                style={{ width: 240 }}
+                value={newRev.name}
+                onChange={(e) => setNewRev({ name: e.target.value, other: true })}
               />
-            )}
-            <Button
-              type="text"
-              icon={<PlusOutlined aria-hidden />}
-              aria-expanded={addingRev}
-              style={{ color: C.primary }}
-              onClick={() => setAddingRev((o) => !o)}
-            >
-              Add Revision
-            </Button>
-          </Space>
-          {addingRev && (
-            <RevisionAddInline
-              projectId={hub.project.id}
-              projectCode={hub.project.code}
-              fromErp={hub.project.source === "ERP"}
-              added={hub.revisions.map((r) => r.name)}
-              onCancel={() => setAddingRev(false)}
-              onDone={(created) => {
-                setAddingRev(false);
-                setPlanRev(created.id);
-                setAnnounce(`Added and selected ${created.name}.`);
-                qc.invalidateQueries({ queryKey: ["hub", hub.project.id] });
-                qc.invalidateQueries({ queryKey: ["system-candidates"] });
-              }}
-            />
+              <div style={{ marginTop: 5, color: C.muted, fontSize: 11 }}>{HINT}</div>
+            </div>
           )}
         </fieldset>
       )}
@@ -498,24 +568,26 @@ function Picker({
       >
         <Button
           type="primary"
-          disabled={needsRev || checking || existingOff || (!existing && !plan.data)}
+          disabled={needsRev || checking || existingOff || (!existing && !plan.data && !isNew)}
+          loading={addRev.isPending}
           onClick={() => {
-            if (existing) {
-              navigate(`/registrations/${existing.registrationId}`, {
-                state: { autoRegistered: true },
-              });
+            if (isNew) {
+              void addAndProceed(c);
               return;
             }
-            if (!plan.data) return;
-            if (plan.data.steps.length > 1) setAsking(true);
-            else onNext(c.systemId, c.scope === "PR" ? planRev : null, plan.data.steps);
+            if (!existing && !plan.data) return;
+            proceed(c, c.scope === "PR" ? planRev : null, existing, plan.data?.steps ?? []);
           }}
         >
           Enter details →
         </Button>
         {needsRev ? (
           <Typography.Text style={{ color: C.incText, fontSize: 12 }}>
-            {hub.revisions.length === 0 ? "Add a Revision first" : "Choose a Revision first"}
+            Choose a Revision first
+          </Typography.Text>
+        ) : revError ? (
+          <Typography.Text type="danger" style={{ fontSize: 12 }}>
+            {revError}
           </Typography.Text>
         ) : existingOff && existing ? (
           <Space size={8}>
@@ -528,7 +600,11 @@ function Picker({
           </Space>
         ) : (
           <Typography.Text style={{ color: C.textSub, fontSize: 12 }}>
-            {c.scope === "PR" ? `Adding to ${project} · ${revName}` : `${project} · Per Project`}
+            {c.scope !== "PR"
+              ? `${project} · Per Project`
+              : isNew
+                ? `Adding to ${project} · ${newName} (new Revision)`
+                : `Adding to ${project} · ${revName}`}
           </Typography.Text>
         )}
       </div>

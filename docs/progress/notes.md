@@ -272,3 +272,15 @@ company-handoff.md 6절(G0~G3)에 `at-ing` 경로를 ①(ext API·배치·health
 
 ## EXT_ONLY는 폐쇄망 전용, 운영 제한은 Ingress로 (2026-12-30)
 architecture.md(외부 조회 API 전용 인스턴스 단락, 회사 환경 표의 `EXT_ONLY` 행)와 `backend/ext-only.env.example`에 적었다. `EXT_ONLY=true`는 폐쇄망에서만 넣는다. 운영에서 외부 조회 API 말고는 막으려면 Ingress를 바꾼다(company-handoff 6절). 확인: `verify.py quick`.
+
+## S5 쿼리·API Button: 고른 값 나열 제거, Look up을 버튼답게 (2026-12-30)
+`InputRenderer`의 QueryButton에서 버튼 옆 태그·"Nothing selected"를 빼고, [Look up]을 기본 크기 + 돋보기 아이콘으로 바꿨다(고른 값은 대화상자에서 본다). screens.md S5 한 줄 추가. 검사: Vitest 3파일 104건, e2e `p5/registration-extended` query Button 1건, `verify.py focused`, 1440·820px 화면 확인.
+
+## S5 직접 목록 Button도 Look up 대화상자로 (2026-12-31)
+직접 목록 Button은 입력 화면에서 Dropdown과 같은 선택 상자였다. 쿼리 Button과 같은 [Look up] + 선택 대화상자로 바꿨다(다중 선택 값은 옵션 순서 유지, S8 미리보기도 같음). screens.md S5 줄 수정. 검사: Vitest(InputRenderer 3건 Red→Green), e2e `p9zu/static-option-order`·`p5` query Button, `verify.py focused`, 화면 확인.
+
+## S4 Revision 고르기를 목록 하나로, 새 Revision은 Enter details에서 생성 (2026-12-31)
+S4 행 안 설정에서 [+ Add Revision]·[Add and select]를 없애고 한 라디오 목록(있는 Revision → `EVT0 · New` 등 → `Other…`)으로 합쳤다. 새 Revision은 [Enter details →]를 누를 때 만들고 이어서 판단한다(자동 등록 S5 / 선행 모달 / 입력 단계). 후보 목록은 `projects/revisionCandidates.ts`로 옮겨 S3 대화상자와 함께 쓴다. screens.md S4 수정. 검사: Vitest(SystemAddPage 8건 Red→Green, revisionCandidates 3건), e2e `p5` Revision 없는 Project·`p9f` Default System, `verify.py focused`, 1440·1100·820px 확인.
+
+## S4 `Other…` → `Type a new Revision` (2026-12-31)
+새 이름을 적는 라디오가 이미 있는 Revision과 헷갈리지 않게 이름을 바꿨다. 테스트·e2e·screens.md 문구 함께 수정. 검사: `verify.py quick`, SystemAddPage Vitest, e2e `p5` Revision 없는 Project.

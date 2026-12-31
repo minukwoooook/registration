@@ -126,14 +126,12 @@ test("reordered static options set the default and the saved order", async ({
   // 3. S5: the list shows the option order; Beta picked last is still saved last in that order
   await page.goto(shell("pm01", `/registrations/${reg.id}`));
   app = page.frameLocator("#app");
-  await app.getByLabel(/Mods/).click();
-  await expect(app.locator(".ant-select-item-option-content")).toHaveText([
-    "Gamma",
-    "Alpha",
-    "Beta",
-  ]);
-  await app.getByTitle("Beta", { exact: true }).last().click();
-  await page.keyboard.press("Escape");
+  await app.getByRole("button", { name: "Look up Mods" }).click();
+  const dialog = app.getByRole("dialog", { name: "Mods" });
+  await expect(dialog.getByRole("checkbox")).toHaveCount(3);
+  await expect(dialog.locator("label")).toHaveText(["Gamma", "Alpha", "Beta"]);
+  await dialog.getByLabel("Beta", { exact: true }).check();
+  await dialog.getByRole("button", { name: "Select" }).click();
   await app
     .getByRole("button")
     .filter({ hasText: /^Save$/ })

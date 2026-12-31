@@ -1,3 +1,4 @@
+import { SearchOutlined } from "@ant-design/icons";
 import { Button, Checkbox, Input, Modal, Radio, Select, Space, Spin, Tag, Typography } from "antd";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
@@ -154,7 +155,7 @@ function Field({
     );
   } else if (fromQuery && editing) {
     control = (
-      <QueryButton
+      <ListButton
         input={input}
         multi={multi}
         values={shown}
@@ -162,6 +163,19 @@ function Field({
         onChange={set}
         loadOptions={loadOptions}
         optionsKey={optionsKey}
+      />
+    );
+  } else if (input.type === "BUTTON" && editing) {
+    // A static Button is picked in the same dialog (screens.md → S5).
+    control = (
+      <ListButton
+        input={input}
+        multi={multi}
+        values={shown}
+        disabled={off}
+        // Static options set the saved order (spec.md → 다중 선택 값의 순서).
+        onChange={(v) => set(inOptionOrder(v, input.options))}
+        staticOptions={input.options}
       />
     );
   } else if (input.type === "DROPDOWN" || editing) {
@@ -279,8 +293,7 @@ function useOptions(loadOptions?: () => Promise<RuntimeOption[]>, key = "") {
       if (request === latest.current) setLoading(false);
     }
   };
-  const labelOf = (v: string) => options?.find((o) => o.value === v)?.label ?? v;
-  return { options, loading, error, load, labelOf };
+  return { options, loading, error, load };
 }
 
 function QueryDropdown({
@@ -332,7 +345,9 @@ function QueryDropdown({
   );
 }
 
-function QueryButton({
+/** A Button: [Look up] opens a dialog to pick from the list, the static options or the ones
+ * the server lists when it opens. */
+function ListButton({
   input,
   multi,
   values,
@@ -340,6 +355,7 @@ function QueryButton({
   onChange,
   loadOptions,
   optionsKey,
+  staticOptions,
 }: {
   input: InputDef;
   multi: boolean;
@@ -348,16 +364,19 @@ function QueryButton({
   onChange: (values: string[]) => void;
   loadOptions?: () => Promise<RuntimeOption[]>;
   optionsKey?: string;
+  staticOptions?: RuntimeOption[];
 }) {
   const q = useOptions(loadOptions, optionsKey);
+  const list = staticOptions ?? q.options ?? [];
   const [picking, setPicking] = useState<string[]>();
   const open = async () => {
-    if (await q.load()) setPicking(values);
+    if (staticOptions || (await q.load())) setPicking(values);
   };
   return (
     <Space wrap>
+      {/* The chosen values are seen in the dialog, not listed beside the button. */}
       <Button
-        size="small"
+        icon={<SearchOutlined />}
         aria-label={`Look up ${input.label}`}
         disabled={disabled}
         loading={q.loading}
@@ -365,11 +384,6 @@ function QueryButton({
       >
         Look up
       </Button>
-      {values.length === 0 ? (
-        <Typography.Text type="secondary">Nothing selected</Typography.Text>
-      ) : (
-        values.map((v) => <Tag key={v}>{q.labelOf(v)}</Tag>)
-      )}
       {q.error && <Typography.Text type="danger">{q.error}</Typography.Text>}
       <Modal
         open={picking !== undefined}
@@ -382,21 +396,21 @@ function QueryButton({
           setPicking(undefined);
         }}
       >
-        {(q.options ?? []).length === 0 ? (
+        {list.length === 0 ? (
           <Typography.Text type="secondary">No options</Typography.Text>
         ) : multi ? (
           <Checkbox.Group
             style={{ display: "flex", flexDirection: "column", gap: 6 }}
             value={picking}
             onChange={(v) => setPicking(v as string[])}
-            options={(q.options ?? []).map((o) => ({ value: o.value, label: o.label }))}
+            options={list.map((o) => ({ value: o.value, label: o.label }))}
           />
         ) : (
           <Radio.Group
             style={{ display: "flex", flexDirection: "column", gap: 6 }}
             value={picking?.[0]}
             onChange={(e) => setPicking([e.target.value])}
-            options={(q.options ?? []).map((o) => ({ value: o.value, label: o.label }))}
+            options={list.map((o) => ({ value: o.value, label: o.label }))}
           />
         )}
       </Modal>

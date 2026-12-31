@@ -332,7 +332,9 @@ test("a PM cannot delete a registration with typed values but an ADMIN can; hist
   let app = await open(page, `/registrations/${reg.id}`);
   await app.getByRole("button", { name: "History" }).click();
   await expect(app.getByText("Added: Added manually")).toBeVisible();
-  await expect(app.getByText("Status: (none) → Registered (Created)")).toBeVisible();
+  await expect(
+    app.getByText("Status: (none) → Registered (Created)"),
+  ).toBeVisible();
   await expect(app.getByText("Item added: Core")).toBeVisible();
   await expect(app.getByText("Jira Key: (none) → DV-A")).toBeVisible();
   await expect(app.getByText("메모 · Core: (none) → n1")).toBeVisible();
@@ -358,7 +360,7 @@ test("a PM cannot delete a registration with typed values but an ADMIN can; hist
   ).toEqual([[0]]);
 });
 
-test("a Revision별 System on a Project without Revisions: add the Revision from the plan panel", async ({
+test("a Revision별 System on a Project without Revisions: name the Revision and create it on Enter details", async ({
   page,
   request,
 }) => {
@@ -379,18 +381,22 @@ test("a Revision별 System on a Project without Revisions: add the Revision from
   await app.getByRole("link", { name: "+ Add System" }).click();
   await app.getByLabel("Search System name").fill(sys.name);
   await expect(
-    app.getByRole("row").filter({ hasText: sys.name }).getByText("Per Revision"),
+    app
+      .getByRole("row")
+      .filter({ hasText: sys.name })
+      .getByText("Per Revision"),
   ).toBeVisible();
   await app.getByRole("radio", { name: `Select ${sys.name}` }).check();
-  const plan = app.getByRole("region", { name: `Settings for adding ${sys.name}` });
-  await expect(plan.getByRole("group", { name: /Choose a Revision/ })).toBeVisible();
+  const plan = app.getByRole("region", {
+    name: `Settings for adding ${sys.name}`,
+  });
   await expect(
-    plan.getByText("This Project has no Revisions yet"),
+    plan.getByRole("group", { name: /Choose a Revision/ }),
   ).toBeVisible();
-  await plan.getByRole("button", { name: "Add Revision" }).click();
-  await plan.getByLabel("Not listed? Type it").fill("evt 0");
-  await plan.getByRole("button", { name: "Add and select" }).click();
-  await expect(plan.getByRole("radio", { name: "EVT0" })).toBeChecked();
+  await expect(plan.getByText("Choose a Revision first")).toBeVisible();
+  // the Revision is created on Enter details, not when it is picked
+  await plan.getByRole("radio", { name: "Type a new Revision" }).check();
+  await plan.getByLabel("Revision name").fill("evt 0");
   await plan.getByRole("button", { name: "Enter details →" }).click();
   await expect(app.getByText(/\/ EVT0$/)).toBeVisible();
   await app.getByRole("button", { name: "Save and add" }).click();

@@ -1,15 +1,9 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { Button, Form, Input, Modal, Radio, Space } from "antd";
+import { useMutation } from "@tanstack/react-query";
+import { Form, Input, Modal, Radio, Space } from "antd";
 import { useState } from "react";
 import { apiFetch } from "../../api/client";
-import type { Revision, RevisionCandidate } from "../../api/types";
-import { C } from "../../app/theme";
-
-// Offered in every Project, ERP or not: most Projects have them.
-const FIXED = ["EVT0", "EVT1"];
-// The server's rule: upper case, no spaces.
-const normalize = (name: string) => name.toUpperCase().replace(/\s/g, "");
-const HINT = "Saved in upper case without spaces (evt 2 → EVT2)";
+import type { Revision } from "../../api/types";
+import { HINT, useRevisionCandidates } from "./revisionCandidates";
 
 type Props = {
   projectId: number;
@@ -22,24 +16,11 @@ type Props = {
   onCancel: () => void;
 };
 
-// One Revision to add: EVT0, EVT1 and the ERP Revisions as a list, or a name typed in the field
-// below it (stored upper case, without spaces). Shared by the dialog and the S4 row.
-function useRevisionAdd({ projectId, projectCode, fromErp, added, onDone }: Props) {
-  const candidates = useQuery({
-    queryKey: ["erp", "revisions", projectCode, projectId],
-    // `added` is judged on this Project: products may share a code (ADR-0044).
-    queryFn: () =>
-      apiFetch<RevisionCandidate[]>(
-        `/erp/projects/${encodeURIComponent(projectCode)}/revisions?projectId=${projectId}`,
-      ),
-    enabled: fromErp,
-  });
-  const erp = candidates.data ?? [];
-  const taken = new Set(added.map(normalize));
-  const options = [
-    ...FIXED.map((name) => erp.find((c) => c.name === name) ?? { name, erpName: name }),
-    ...erp.filter((c) => !FIXED.includes(c.name)),
-  ];
+// One Revision to add: the candidates as a list, or a name typed in the field below it (stored
+// upper case, without spaces).
+function useRevisionAdd(props: Props) {
+  const { projectId, onDone } = props;
+  const { options, taken } = useRevisionCandidates(props);
   const [choice, setChoice] = useState("");
   const [name, setName] = useState("");
   const add = useMutation({
@@ -54,17 +35,16 @@ function useRevisionAdd({ projectId, projectCode, fromErp, added, onDone }: Prop
   return { options, taken, choice, setChoice, name, setName, add, ready };
 }
 
-function Choices({ s, inline }: { s: ReturnType<typeof useRevisionAdd>; inline?: boolean }) {
+function Choices({ s }: { s: ReturnType<typeof useRevisionAdd> }) {
   return (
     <Radio.Group
-      aria-label={inline ? "Revision" : undefined}
       value={s.choice}
       onChange={(e) => {
         s.setChoice(e.target.value);
         s.setName("");
       }}
     >
-      <Space orientation={inline ? "horizontal" : "vertical"} wrap={inline}>
+      <Space orientation="vertical">
         {s.options.map((c) => {
           const done = s.taken.has(c.name);
           return (
@@ -109,55 +89,5 @@ export function RevisionAddDialog(props: Props) {
         </Form.Item>
       </Form>
     </Modal>
-  );
-}
-
-// [+ Revision 추가] inside the picked S4 row (screens.md → S4 행 안 추가 설정): the same list and
-// field, [Add and select] adds it on the server; Escape or [취소] closes it.
-export function RevisionAddInline(props: Props) {
-  const s = useRevisionAdd(props);
-  return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (s.ready && !s.add.isPending) s.add.mutate();
-      }}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") {
-          e.preventDefault();
-          props.onCancel();
-        }
-      }}
-      style={{ marginTop: 14, maxWidth: 560 }}
-    >
-      <Choices s={s} inline />
-      <label
-        htmlFor="rev-name-inline"
-        style={{ display: "block", fontSize: 12, fontWeight: 600, margin: "12px 0 6px" }}
-      >
-        Not listed? Type it
-      </label>
-      <Space wrap size={8}>
-        <Input
-          id="rev-name-inline"
-          autoFocus
-          placeholder="e.g. EVT2"
-          autoComplete="off"
-          style={{ width: 240 }}
-          value={s.name}
-          onChange={(e) => {
-            s.setName(e.target.value);
-            s.setChoice("");
-          }}
-        />
-        <Button htmlType="submit" disabled={!s.ready} loading={s.add.isPending}>
-          Add and select
-        </Button>
-        <Button type="text" style={{ color: C.primary }} onClick={props.onCancel}>
-          Cancel
-        </Button>
-      </Space>
-      <div style={{ marginTop: 5, color: C.muted, fontSize: 11 }}>{HINT}</div>
-    </form>
   );
 }

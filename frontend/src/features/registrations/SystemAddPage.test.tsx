@@ -453,8 +453,9 @@ describe("SystemAddPage (S4)", () => {
     expect(router.state.location.search).toBe("?system=8");
   });
 
-  it("adds a missing Revision inside the row and picks it", async () => {
+  it("offers EVT0 as New and creates it only on Enter details", async () => {
     let added = false;
+    let posts = 0;
     const created = { id: 7, name: "EVT0", milestones: [] };
     server.use(
       http.get(`${API}/lookups`, () => HttpResponse.json(LOOKUPS)),
@@ -465,6 +466,7 @@ describe("SystemAddPage (S4)", () => {
       http.get(`${API}/erp/projects/:code/revisions`, () => HttpResponse.json([])),
       http.post(`${API}/projects/1/revisions`, () => {
         added = true;
+        posts += 1;
         return HttpResponse.json(created, { status: 201 });
       }),
       targetOnly,
@@ -480,22 +482,67 @@ describe("SystemAddPage (S4)", () => {
     );
     await userEvent.click(await screen.findByRole("radio", { name: "Select Bus Config" }));
     const plan = screen.getByRole("region", { name: "Settings for adding Bus Config" });
-    expect(within(plan).getByText("This Project has no Revisions yet")).toBeInTheDocument();
-    expect(within(plan).getByText("Add a Revision first")).toBeInTheDocument();
-    await userEvent.click(within(plan).getByRole("button", { name: "Add Revision" }));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument(); // inside the row, no dialog
-    await userEvent.type(within(plan).getByLabelText("Not listed? Type it"), "evt0");
-    await userEvent.click(within(plan).getByRole("button", { name: "Add and select" }));
-    await waitFor(() =>
-      expect(within(plan).getByRole("button", { name: "Enter details →" })).toBeEnabled(),
-    );
-    expect(within(plan).getByRole("radio", { name: "EVT0" })).toBeChecked();
-    expect(within(plan).queryByLabelText("Not listed? Type it")).not.toBeInTheDocument();
-    await userEvent.click(within(plan).getByRole("button", { name: "Enter details →" }));
-    expect(router.state.location.search).toBe("?system=3&revision=7");
+    // One list: no separate add panel to open, no button to confirm the pick
+    expect(within(plan).queryByRole("button", { name: /Add Revision/ })).not.toBeInTheDocument();
+    expect(within(plan).queryByRole("button", { name: "Add and select" })).not.toBeInTheDocument();
+    expect(within(plan).getByText("Choose a Revision first")).toBeInTheDocument();
+    const next = within(plan).getByRole("button", { name: "Enter details →" });
+    expect(next).toBeDisabled();
+    await userEvent.click(within(plan).getByRole("radio", { name: "EVT0 · New" }));
+    expect(next).toBeEnabled();
+    expect(within(plan).getByText("Adding to A칩 · EVT0 (new Revision)")).toBeInTheDocument();
+    expect(posts).toBe(0); // picking creates nothing
+    await userEvent.click(next);
+    await waitFor(() => expect(router.state.location.search).toBe("?system=3&revision=7"));
+    expect(posts).toBe(1);
   });
 
-  it("offers EVT0, EVT1 and the ERP Revisions inside the row; Escape and 취소 close it", async () => {
+  it("types a new Revision name, sent upper case without spaces", async () => {
+    let body: unknown;
+    server.use(
+      http.get(`${API}/erp/projects/:code/revisions`, () => HttpResponse.json([])),
+      http.post(`${API}/projects/1/revisions`, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ id: 9, name: "EVT3", milestones: [] }, { status: 201 });
+      }),
+    );
+    const router = show("/projects/1/systems/new");
+    await userEvent.click(await screen.findByRole("radio", { name: "Select Bus Config" }));
+    const plan = screen.getByRole("region", { name: "Settings for adding Bus Config" });
+    const next = within(plan).getByRole("button", { name: "Enter details →" });
+    await userEvent.click(within(plan).getByRole("radio", { name: "Type a new Revision" }));
+    const field = within(plan).getByLabelText("Revision name");
+    expect(field).toHaveFocus();
+    expect(next).toBeDisabled(); // no name yet
+    expect(within(plan).getByText("Choose a Revision first")).toBeInTheDocument();
+    await userEvent.type(field, "evt 3");
+    expect(next).toBeEnabled();
+    await userEvent.click(next);
+    await waitFor(() => expect(body).toEqual({ name: "EVT3" }));
+    await waitFor(() => expect(router.state.location.search).toBe("?system=3&revision=9"));
+  });
+
+  it("stays and shows why when the Revision can't be created", async () => {
+    server.use(
+      http.get(`${API}/erp/projects/:code/revisions`, () => HttpResponse.json([])),
+      http.post(`${API}/projects/1/revisions`, () =>
+        HttpResponse.json(
+          { code: "DUPLICATE", message: "Revision EVT3 already exists", fields: [] },
+          { status: 409 },
+        ),
+      ),
+    );
+    const router = show("/projects/1/systems/new");
+    await userEvent.click(await screen.findByRole("radio", { name: "Select Bus Config" }));
+    const plan = screen.getByRole("region", { name: "Settings for adding Bus Config" });
+    await userEvent.click(within(plan).getByRole("radio", { name: "Type a new Revision" }));
+    await userEvent.type(within(plan).getByLabelText("Revision name"), "evt3");
+    await userEvent.click(within(plan).getByRole("button", { name: "Enter details →" }));
+    expect(await within(plan).findByText("Revision EVT3 already exists")).toBeInTheDocument();
+    expect(router.state.location.search).toBe("");
+  });
+
+  it("lists the Project's Revisions, then EVT0 and the ERP Revisions not added yet as New", async () => {
     let body: unknown;
     server.use(
       http.get(`${API}/erp/projects/:code/revisions`, () =>
@@ -510,21 +557,17 @@ describe("SystemAddPage (S4)", () => {
     // the ERP Project (fromErp) of the fixture asks the ERP for its Revisions
     await userEvent.click(await screen.findByRole("radio", { name: "Select Bus Config" }));
     const plan = screen.getByRole("region", { name: "Settings for adding Bus Config" });
-    await userEvent.click(within(plan).getByRole("button", { name: "Add Revision" }));
-    const input = within(plan).getByLabelText("Not listed? Type it");
-    await userEvent.type(input, "x{Escape}");
-    expect(within(plan).queryByLabelText("Not listed? Type it")).not.toBeInTheDocument();
-    await userEvent.click(within(plan).getByRole("button", { name: "Add Revision" }));
-    expect(within(plan).getByLabelText("Not listed? Type it")).toHaveValue("");
-    await userEvent.click(within(plan).getByRole("button", { name: "Cancel" }));
-    expect(within(plan).queryByLabelText("Not listed? Type it")).not.toBeInTheDocument();
-
-    await userEvent.click(within(plan).getByRole("button", { name: "Add Revision" }));
     const choices = within(plan).getByRole("radiogroup", { name: "Revision" });
-    expect(within(choices).getByRole("radio", { name: "EVT0" })).toBeEnabled();
-    expect(within(choices).getByRole("radio", { name: /EVT1 · already added/ })).toBeDisabled();
-    await userEvent.click(await within(choices).findByRole("radio", { name: "PVT0" }));
-    await userEvent.click(within(plan).getByRole("button", { name: "Add and select" }));
+    await within(choices).findByRole("radio", { name: "PVT0 · New" });
+    // EVT1 is the Project's own, so it is offered once and not as New
+    expect(
+      within(choices)
+        .getAllByRole("radio")
+        .map((r) => r.closest("label")!.textContent),
+    ).toEqual(["EVT1", "EVT2", "EVT0 · New", "PVT0 · New", "Type a new Revision"]);
+    expect(within(plan).queryByLabelText("Revision name")).not.toBeInTheDocument();
+    await userEvent.click(within(choices).getByRole("radio", { name: "PVT0 · New" }));
+    await userEvent.click(within(plan).getByRole("button", { name: "Enter details →" }));
     await waitFor(() => expect(body).toEqual({ name: "PVT0" }));
   });
 
@@ -565,12 +608,9 @@ describe("SystemAddPage (S4)", () => {
     );
     await userEvent.click(await screen.findByRole("radio", { name: "Select Bus Config" }));
     const plan = screen.getByRole("region", { name: "Settings for adding Bus Config" });
-    await userEvent.click(within(plan).getByRole("button", { name: "Add Revision" }));
-    await userEvent.type(within(plan).getByLabelText("Not listed? Type it"), "evt0");
-    await userEvent.click(within(plan).getByRole("button", { name: "Add and select" }));
-    await waitFor(() =>
-      expect(within(plan).getByRole("button", { name: "Enter details →" })).toBeEnabled(),
-    );
+    await userEvent.click(within(plan).getByRole("radio", { name: "EVT0 · New" }));
+    await userEvent.click(within(plan).getByRole("button", { name: "Enter details →" }));
+    await waitFor(() => expect(router.state.location.search).toBe("?system=3&revision=7"));
     expect(asked).not.toContain("null");
     expect(asked).toContain("7");
   });
@@ -687,12 +727,9 @@ describe("SystemAddPage (S4)", () => {
       );
       await userEvent.click(await screen.findByRole("radio", { name: "Select Bus Config" }));
       const plan = screen.getByRole("region", { name: "Settings for adding Bus Config" });
-      await userEvent.click(within(plan).getByRole("button", { name: "Add Revision" }));
-      await userEvent.type(within(plan).getByLabelText("Not listed? Type it"), "evt3");
-      await userEvent.click(within(plan).getByRole("button", { name: "Add and select" }));
-      const next = within(plan).getByRole("button", { name: "Enter details →" });
-      await waitFor(() => expect(next).toBeEnabled());
-      await userEvent.click(next);
+      await userEvent.click(within(plan).getByRole("radio", { name: "Type a new Revision" }));
+      await userEvent.type(within(plan).getByLabelText("Revision name"), "evt3");
+      await userEvent.click(within(plan).getByRole("button", { name: "Enter details →" }));
       expect(await screen.findByText("입력 화면")).toBeInTheDocument();
       expect(router.state.location.pathname).toBe("/registrations/55");
       expect(router.state.location.state).toEqual({ autoRegistered: true });
@@ -900,6 +937,31 @@ describe("SystemAddPage (S4) · registration plan", () => {
     expect(within(dialog).getByText("Yotta: can't add (Not published)")).toBeInTheDocument();
     // Nothing moves until the dialog is confirmed.
     expect(router.state.location.search).toBe("?revision=5");
+  });
+
+  it("creates a New Revision first, then asks about predecessors for it", async () => {
+    let asked: unknown;
+    const router = showPlan("/projects/1/systems/new");
+    server.use(
+      http.get(`${API}/erp/projects/:code/revisions`, () => HttpResponse.json([])),
+      http.post(`${API}/projects/1/revisions`, () =>
+        HttpResponse.json({ id: 7, name: "EVT0", milestones: [] }, { status: 201 }),
+      ),
+      http.post(`${API}/registration-plans`, async ({ request }) => {
+        asked = await request.json();
+        return HttpResponse.json(PLAN);
+      }),
+    );
+    await userEvent.click(await screen.findByRole("radio", { name: "Select Bus Config" }));
+    const panel = screen.getByRole("region", { name: "Settings for adding Bus Config" });
+    await userEvent.click(within(panel).getByRole("radio", { name: "EVT0 · New" }));
+    // Not created yet, so there is nothing to judge predecessors by
+    expect(within(panel).queryByText(/isn't added yet/)).not.toBeInTheDocument();
+    await userEvent.click(within(panel).getByRole("button", { name: "Enter details →" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Choose Systems to add too")).toBeInTheDocument();
+    expect(asked).toEqual({ systemId: 3, projectId: 1, revisionId: 7 });
+    expect(router.state.location.search).toBe("");
   });
 
   it("starts the input step with every checked System, predecessors first", async () => {
@@ -1209,8 +1271,8 @@ describe("SystemAddPage in English (P9zze)", () => {
 
     await userEvent.click(screen.getByRole("radio", { name: "Select Bus Config" }));
     const settings = screen.getByRole("region", { name: "Settings for adding Bus Config" });
-    await userEvent.click(within(settings).getByRole("button", { name: "Add Revision" }));
-    await within(settings).findByText("Add and select");
+    await userEvent.click(within(settings).getByRole("radio", { name: "Type a new Revision" }));
+    await within(settings).findByLabelText("Revision name");
     expect(hangulIn(document.body, DATA)).toEqual([]);
 
     await userEvent.click(screen.getByRole("button", { name: "Reactivate Offline" }));

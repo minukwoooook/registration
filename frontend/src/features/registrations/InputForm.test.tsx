@@ -398,13 +398,19 @@ describe("InputForm runtime (P5)", () => {
     const runtime = fakeRuntime();
     const { onSave } = show(withCommon(queryInput("mods", "BUTTON", true)), { runtime });
     await userEvent.type(screen.getByLabelText(/Jira/), "DV-A");
-    expect(screen.getByText("Nothing selected")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Look up 담당 모듈" }));
+    const lookUp = screen.getByRole("button", { name: "Look up 담당 모듈" });
+    await userEvent.click(lookUp);
     const dialog = await screen.findByRole("dialog", { name: "담당 모듈" });
     await userEvent.click(within(dialog).getByLabelText("Core"));
     await userEvent.click(within(dialog).getByLabelText("L2"));
     await userEvent.click(within(dialog).getByRole("button", { name: "Select" }));
-    expect(screen.getByText("Core")).toBeInTheDocument();
+    // The chosen values are not listed beside the button; the dialog shows them.
+    expect(lookUp.closest(".ant-space")).not.toHaveTextContent(/Core|L2/);
+    await userEvent.click(lookUp);
+    const again = await screen.findByRole("dialog", { name: "담당 모듈" });
+    expect(within(again).getByLabelText("Core")).toBeChecked();
+    expect(within(again).getByLabelText("L2")).toBeChecked();
+    await userEvent.click(within(again).getByRole("button", { name: "Cancel" }));
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(onSave.mock.calls[0][0].changes).toContainEqual({
       inputKey: "mods",
